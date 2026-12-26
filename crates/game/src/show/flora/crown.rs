@@ -51,12 +51,31 @@ fn branch(from: Vec3, to: Vec3, radius: f32, steps: u8) -> Vec<(Vec3, f32)> {
     (0..=steps).map(at).collect()
 }
 
+/// How many of the twigs of a crown every step of detail shows, and how large they are. They make its
+/// outline, so it stays the same from any distance.
+const OUTLINE: (f32, f32) = (0.36, 1.42);
+/// How large the twigs are that fill the crown up close.
+const INSIDE: f32 = 0.92;
+
+/// The tips of the twigs stay this share of a twig outside of the clouds at most.
+const LEAVES_REACH: f32 = 0.1;
+
 impl Crown<'_> {
+    /// How far the clouds reach from the stem, in metres.
+    fn reaches(&self) -> f32 {
+        self.clouds
+            .iter()
+            .map(|(at, half)| at.xz().length() + half.x.max(half.z))
+            .fold(0.0, f32::max)
+    }
+
+    /// Each step of detail has the branches and the twigs of the step below it, at the same places, and
+    /// more twigs between them.
     pub(super) fn grow(&self, plant: &mut Plant, detail: Detail, rng: &mut Rng) {
         let (sides, steps) = match detail {
             Detail::Best => (14, 6),
             Detail::Good => (10, 5),
-            Detail::Some => (6, 2),
+            Detail::Some => (6, 3),
             Detail::Far => (3, 1),
         };
         if detail == Detail::Far {
@@ -80,24 +99,38 @@ impl Crown<'_> {
                 }
             }
         }
-        // Fewer twigs are larger, so that the crown hides as much of the sky.
-        let (share, larger) = match detail {
-            Detail::Best => (2.25, 0.94),
-            Detail::Good => (1.65, 0.98),
-            Detail::Some => (0.31, 1.55),
-            Detail::Far => (0.085, 2.15),
+        // From far, fewer twigs are larger, so that the crown hides as much of the sky.
+        let (outline, larger, all) = match detail {
+            Detail::Best => (OUTLINE.0, OUTLINE.1, 2.1),
+            Detail::Good => (OUTLINE.0, OUTLINE.1, 1.5),
+            Detail::Some => (OUTLINE.0, OUTLINE.1, 0.0),
+            Detail::Far => (0.085, 2.15, 0.0),
         };
-        let area = |half: Vec3| 4.0 * half.x.max(half.z) * half.y.max(half.x * 0.5) * 3.0;
-        for &(cloud, size) in self.clouds {
-            let count = (area(size) * self.thick * share).round().max(2.0) as usize;
-            if self.thick > 0.0 && matches!(detail, Detail::Best | Detail::Good) {
+        if self.thick > 0.0 && detail != Detail::Far {
+            for &(cloud, size) in self.clouds {
                 let inside = Paint { cell: Cell::Mass, color: self.leaves.color };
                 let middle = cloud + Vec3::Y * size.y * 0.1;
-                plant.ball(middle, size * 0.5, 8, inside, [0.3, 0.55]);
+                let sides = if detail == Detail::Some { 4 } else { 8 };
+                plant.ball(middle, size * 0.5, sides, inside, [0.3, 0.55]);
             }
-            for number in 0..count {
-                self.twig(plant, (cloud, size), (middle, half), larger, number, rng);
+        }
+        let seed = rng.u64(..);
+        let area = |half: Vec3| 4.0 * half.x.max(half.z) * half.y.max(half.x * 0.5) * 3.0;
+        let count = |size: Vec3, share: f32| (area(size) * self.thick * share).round() as usize;
+        let mut twigs = |(place, larger): (usize, f32), numbers: std::ops::Range<usize>| {
+            let cloud = self.clouds[place];
+            for number in numbers {
+                // A twig is the same one, however many others there are.
+                let own = (place * 4096 + number) as u64;
+                let mut rng = Rng::with_seed(seed ^ own.wrapping_mul(0x9e37_79b9_7f4a_7c15));
+                self.twig(plant, cloud, (middle, half), larger, number, &mut rng);
             }
+        };
+        for (place, &(_, size)) in self.clouds.iter().enumerate() {
+            twigs((place, larger), 0..count(size, outline).max(2));
+        }
+        for (place, &(_, size)) in self.clouds.iter().enumerate() {
+            twigs((place, INSIDE), count(size, outline).max(2)..count(size, all));
         }
     }
 
@@ -118,12 +151,16 @@ impl Crown<'_> {
         let long = self.twig * larger * (0.8 + 0.4 * rng.f32());
         // Its tip ends at the surface of the cloud, or a little outside.
         // Some stand out, so that no part of the crown is a ball.
-        let stands_out = if number % 8 == 3 { 0.22 } else { 0.0 };
+        let stands_out = if number % 8 == 3 { 0.16 } else { 0.0 };
         let end = cloud + way * size * (0.86 + 0.24 * rng.f32() + stands_out);
         let grows = (way + Vec3::Y * 0.35 + any_way(rng) * 0.45).normalize_or(Vec3::Y);
         let grows = grows.lerp(Vec3::NEG_Y, self.hangs * (0.5 + 0.5 * rng.f32()));
         let grows = grows.normalize_or(Vec3::NEG_Y);
         let foot = end - grows * long * (1.0 - 0.38 / larger);
+        // A leaf that hangs far out would go through the wall beside the tree.
+        let out = (foot + grows * long).xz();
+        let inwards = (out.length() - self.reaches() - LEAVES_REACH * long).max(0.0);
+        let foot = foot - (out.normalize_or_zero() * inwards).extend(0.0).xzy();
         let tip = foot + grows * long;
         // It shows its flat side to someone outside, more or less.
         let facing = (way + any_way(rng) * 0.7).normalize_or(Vec3::X);

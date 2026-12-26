@@ -1,0 +1,48 @@
+// What `leafy.wesl` and `portrait.wesl` share: the wind, and how a plant comes and goes with the
+// distance.
+
+import bevy_pbr::render::mesh_view_bindings::globals;
+
+// Where the wind blows to.
+const WAY: vec3<f32> = vec3(0.83, 0.0, 0.55);
+
+// From -1 to 1. Gusts cross the town, so two trees never move together.
+fn wind(at: vec2<f32>, when: f32) -> vec2<f32> {
+    let gust = 0.55 + 0.45 * sin(globals.time * 0.37 - dot(at, WAY.xz) * 0.045);
+    let slow = sin(globals.time * 1.25 - dot(at, WAY.xz) * 0.21 + when * 1.6);
+    let fast = sin(globals.time * 4.3 + when * 6.2832 + at.x * 0.7);
+    return vec2(0.35 + 0.65 * slow, fast) * gust;
+}
+
+// How long a copy takes to come or go when the camera rides on, in metres. As in `Span::fade`.
+fn fade(at: f32) -> f32 {
+    return 1.0 + 0.1 * at;
+}
+
+// Two steps of detail never have the same holes between their leaves. So all of the one that comes is
+// there halfway, and only then the other one begins to go, or the sky would shine through both.
+fn early(level: i32) -> i32 {
+    if (level < 0) {
+        return min(2 * level + 16, 0);
+    }
+    return max(2 * level - 16, 0);
+}
+
+// How much of a copy shows, as Bevy counts it: nothing at -16 and 16, and all of it at 0.
+fn shows(code: f32, away: f32) -> i32 {
+    let until = floor(code / 1024.0);
+    let start = code - until * 1024.0;
+    if (away >= until) {
+        return early(i32(round(clamp((away - until) / fade(until), 0.0, 1.0) * 16.0)));
+    }
+    if (start == 0.0) {
+        return 0;
+    }
+    return early(i32(round(clamp((away - start) / fade(start), 0.0, 1.0) * 16.0)) - 16);
+}
+
+// Where the wind moves a place to, that it moves by so many metres.
+fn blown(at: vec3<f32>, when: f32, by: f32) -> vec3<f32> {
+    let blows = wind(at.xz, when) * by;
+    return at + WAY * blows.x + vec3(0.0, 0.5, 0.0) * blows.y;
+}

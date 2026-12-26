@@ -158,7 +158,7 @@ fn prepare(
     // Those of the last map left with it.
     squares.here.clear();
     let (verge, solid, pieces) = (Verge::of(&town.0), solid.clone(), pieces(&town.0));
-    commands.insert_resource(Field { verge, solid, pieces, material: paint.0.clone() });
+    commands.insert_resource(Field { verge, solid, pieces, material: paint.leaves.clone() });
 }
 
 fn area_of(growth: Growth, (_, column, row): Square) -> Area {

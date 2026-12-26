@@ -249,7 +249,7 @@ fn show(
         let mut square = commands.entity(entity);
         square.remove::<(Growing, Mesh3d, NotShadowCaster)>();
         let Some(mesh) = work.finish() else { continue };
-        let material: MeshMaterial3d<Leafy> = MeshMaterial3d(paint.0.clone());
+        let material: MeshMaterial3d<Leafy> = MeshMaterial3d(paint.leaves.clone());
         square.insert((Mesh3d(meshes.add(mesh)), material, not_mirrored()));
         if !has_shadow {
             square.insert(NotShadowCaster);
