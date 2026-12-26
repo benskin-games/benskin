@@ -30,9 +30,7 @@ impl Look {
             (BuildingKind::TwoStorey, 0) => &[(1.0, 2.5)],
             (BuildingKind::TwoStorey, 1) => &[(-0.85, 2.5)],
             (BuildingKind::TwoStorey, _) => &[(-1.6, 2.5)],
-            (BuildingKind::TallBuilding | BuildingKind::Bank | BuildingKind::GlassOffice, _) => {
-                &[(0.0, 2.5)]
-            }
+            (BuildingKind::Bank | BuildingKind::GlassOffice, _) => &[(0.0, 2.5)],
             // One of the two rooms in the middle: no tap and no washing in front of it.
             (BuildingKind::Rooms, 0) => &[(0.75, 2.6)],
             (BuildingKind::Rooms, _) => &[(1.21, 2.6)],
@@ -80,6 +78,8 @@ impl Look {
             (BuildingKind::CoveredMarket, _) => &[(-1.72, 3.2)],
             (
                 BuildingKind::Shop
+                // Closed shutters all along its front.
+                | BuildingKind::TallBuilding
                 | BuildingKind::Callbox
                 | BuildingKind::Stall
                 | BuildingKind::Kitchen

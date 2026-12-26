@@ -24,7 +24,7 @@ use crate::{
     quality::{self, QualityChoice},
     seeds::Seeds,
     sky::{Air, StreetLight},
-    travel::Stays,
+    travel::{SkyTurn, Stays},
     view::CREAM,
     weather::{self, Day, DaysBefore},
     wet::embedded,
@@ -90,6 +90,7 @@ struct Look {
     steps: f32,
     flash: f32,
     flash_at: Vec2,
+    turn: Vec4,
 }
 
 impl Material for Heaven {
@@ -155,7 +156,7 @@ type LastSeen = Option<(u64, f32)>;
 /// The dome follows the player, and shows the hour and the weather.
 pub(crate) fn color(
     time: Res<Time>,
-    (light, air, day): (Res<StreetLight>, Res<Air>, Res<Day>),
+    (light, air, day, turn): (Res<StreetLight>, Res<Air>, Res<Day>, Option<Res<SkyTurn>>),
     (days, seeds): (Option<Res<DaysBefore>>, Option<Res<Seeds>>),
     tier: Option<Res<QualityChoice>>,
     camera: Single<&Transform, (Eye, Without<Dome>)>,
@@ -171,6 +172,7 @@ pub(crate) fn color(
     let is_other = before.is_none_or(|(seen, hour)| seen != today && hour < SEES_THE_MORNING);
     let fresh = is_other.then(|| anywhere(today));
     let steps = quality::now(tier).settings().cloud_steps;
+    let turn = turn.map_or(Vec2::X, |it| it.back());
     for (material, mut place) in &mut domes {
         place.translation = camera.translation;
         let Some(mut heaven) = heavens.get_mut(&material.0) else { continue };
@@ -180,6 +182,7 @@ pub(crate) fn color(
         let hour = Daylight::at(day.hour());
         heaven.look = Look { drift, living, ..Look::of(&hour, &light, &air) };
         heaven.look.steps = f32::from(steps);
+        heaven.look.turn = turn.extend(0.0).extend(0.0);
         (heaven.look.flash, heaven.look.flash_at) =
             lightning::at(time.elapsed_secs(), air.rain(), &seeds);
     }

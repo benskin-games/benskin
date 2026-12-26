@@ -1,7 +1,9 @@
 // The shade of the sun, which costs no second drawing of the street. `sun_map.rs` makes a picture of
 // the ground around the player: how high the shade of the houses and of the trees reaches there.
-// The materials of the town, of the ground and of the plants carry it in place of a glow.
+// The materials of the town, of the ground and of the plants carry it in place of a glow. The picture
+// lies on the metres of the country, so it stays when the next map takes over.
 
+import benskin::show::country::{in_the_country, turned_to_the_country};
 import bevy_pbr::render::{
     mesh_view_bindings::{lights, view},
     pbr_bindings::{emissive_texture, emissive_sampler},
@@ -35,8 +37,9 @@ fn noise(at: vec2<f32>) -> f32 {
     return mix(near, far, ease.y);
 }
 
-// The shade of the houses, that of the leaves, and how closed in the place is, each from 0 to 1.
-fn shades(place: vec3<f32>, normal: vec3<f32>, to_sun: vec3<f32>) -> vec3<f32> {
+// The shade of the houses, that of the leaves, and how closed in the place is, each from 0 to 1. The
+// place and the ways are those of the country, and `away` is how far the camera is.
+fn shades(place: vec3<f32>, normal: vec3<f32>, to_sun: vec3<f32>, away: f32) -> vec3<f32> {
     let width = f32(textureDimensions(emissive_texture).x) * CELL;
     let flat_way = max(length(to_sun.xz), 0.2);
     let off = mix(OFF_THE_GROUND, OFF_A_WALL, 1.0 - smoothstep(0.3, 0.8, abs(normal.y)));
@@ -53,8 +56,7 @@ fn shades(place: vec3<f32>, normal: vec3<f32>, to_sun: vec3<f32>) -> vec3<f32> {
     let leaves = dot(below * above, vec2(0.5)) * (0.35 + 0.65 * smoothstep(0.66, 0.42, holes));
     let closed = clamp(((one.a + other.a) * 0.5 - place.y) / 5.0, 0.0, 1.0);
     // The picture ends before the haze does. Nobody sees where.
-    let away = distance(place.xz, view.world_position.xz) / width;
-    return vec3(dot(houses, vec2(0.5)), leaves, closed) * (1.0 - smoothstep(0.28, 0.37, away));
+    return vec3(dot(houses, vec2(0.5)), leaves, closed) * (1.0 - smoothstep(0.28, 0.37, away / width));
 }
 
 // Takes the light of the sun from what lies in the shade. `strength` is the share that it takes.
@@ -62,8 +64,12 @@ fn under_the_sun(color: vec4<f32>, it: PbrInput, strength: f32) -> vec4<f32> {
     if strength <= 0.0 {
         return color;
     }
-    let to_sun = lights.directional_lights[0].direction_to_light;
-    let found = shades(it.world_position.xyz, it.world_normal, to_sun);
+    let light = lights.directional_lights[0].direction_to_light;
+    let to_sun = vec3(turned_to_the_country(light.xz), light.y).xzy;
+    let place = vec3(in_the_country(it.world_position.xz), it.world_position.y).xzy;
+    let normal = vec3(turned_to_the_country(it.world_normal.xz), it.world_normal.y).xzy;
+    let away = distance(it.world_position.xz, view.world_position.xz);
+    let found = shades(place, normal, to_sun, away);
     let shade = max(found.x, found.y) * strength;
     var sun = vec3(0.0);
     for (var number = 0u; number < lights.n_directional_lights; number++) {

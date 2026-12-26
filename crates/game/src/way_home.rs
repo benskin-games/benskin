@@ -184,14 +184,14 @@ pub(crate) fn find_the_doors(mut commands: Commands, map: ThisMap) {
 }
 
 fn ways(town: &Town) -> WaysHome {
-    let doors = town.0.buildings().into_iter().filter_map(|building| {
+    let doors = town.0.shown().buildings().into_iter().filter_map(|building| {
         Door::of(&building, Look::of(building.kind, building.variant).door())
     });
     let around = |at, size: Vec3| Area::around(at, (size.x / 2.0, size.z / 2.0));
     let kiosk = town.0.kiosk.map(|at| around(at, purse::KIOSK_SIZE));
     let workshop = town.0.workshop.map(|at| around(at, parts::WORKSHOP_SIZE));
     let others: Vec<_> = kiosk.into_iter().chain(workshop).collect();
-    WaysHome(Ways::of(&town.0, doors.collect(), &others))
+    WaysHome(Ways::of(town.0.shown(), doors.collect(), &others))
 }
 
 pub(crate) fn set_down(

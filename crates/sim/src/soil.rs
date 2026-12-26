@@ -2,8 +2,11 @@
 //!
 //! Lengths are in metres. Each quarter of a map names its soil, so one town can have several.
 
+use std::sync::Arc;
+
 use crate::{
     layout,
+    map::Join,
     map::{Area, Map},
 };
 
@@ -64,11 +67,15 @@ impl Soil {
 pub const MOST_SOILS: usize = 4;
 /// How far from the edge of its ground a soil still mixes with the next one.
 const MIXES_OVER: f32 = 18.0;
+/// How far before and behind a gate the soils of two maps mix, in metres.
+const MEET_OVER: f32 = 40.0;
 
 /// Where each soil of a map lies.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Soils {
     parts: Vec<(Area, Soil)>,
+    /// The soils of the maps behind the gates.
+    behind: Vec<(Join, Self)>,
 }
 
 impl Soils {
@@ -83,15 +90,36 @@ impl Soils {
             }
             kinds.contains(&part.1)
         };
-        Self { parts: parts.into_iter().filter(is_known).collect() }
+        Self { parts: parts.into_iter().filter(is_known).collect(), behind: Vec::new() }
     }
 
-    /// The kinds of earth of this map, each once.
+    /// The same with what lies behind the gates, on the ground that shows there.
+    pub(crate) fn and_behind(self, next: &[(Join, Arc<Map>)]) -> Self {
+        let behind = next.iter().map(|(join, there)| {
+            let mut soils = there.soils();
+            let mut seen = [0.0_f32; MOST_SOILS];
+            let places = there.ground.iter().flat_map(Area::squares).map(|it| it.middle());
+            for (x, z) in places.filter(|it| join.shows(*it)) {
+                for (seen, share) in seen.iter_mut().zip(soils.shares(x, z)) {
+                    *seen = seen.max(share);
+                }
+            }
+            let kinds = soils.kinds().into_iter().zip(seen).filter(|it| it.1 > 0.0);
+            let kinds: Vec<Soil> = kinds.map(|it| it.0).collect();
+            // A map has few kinds of earth, so it leaves out those that are too far away.
+            soils.parts.retain(|it| kinds.contains(&it.1));
+            (*join, soils)
+        });
+        Self { behind: behind.collect(), ..self }
+    }
+
+    /// The kinds of earth of this map, each once, and then those behind its gates.
     #[must_use]
     pub fn kinds(&self) -> Vec<Soil> {
         let mut kinds = Vec::new();
-        for (_, soil) in &self.parts {
-            if !kinds.contains(soil) {
+        let behind = self.behind.iter().flat_map(|(_, soils)| &soils.parts);
+        for (_, soil) in self.parts.iter().chain(behind) {
+            if !kinds.contains(soil) && kinds.len() < MOST_SOILS {
                 kinds.push(*soil);
             }
         }
@@ -101,11 +129,26 @@ impl Soils {
     /// How much of each kind lies at a place, in the order of [`Self::kinds`]. The sum is 1.
     #[must_use]
     pub fn shares(&self, x: f32, z: f32) -> [f32; MOST_SOILS] {
+        let kinds = self.kinds();
+        let mut shares = self.own_shares(&kinds, x, z);
+        let there = self.behind.iter().find_map(|(join, soils)| {
+            let (there, share) = join.mixes((x, z), MEET_OVER)?;
+            Some((soils.own_shares(&kinds, there.0, there.1), share))
+        });
+        if let Some((there, share)) = there {
+            for (own, there) in shares.iter_mut().zip(there) {
+                *own += (there - *own) * share;
+            }
+        }
+        shares
+    }
+
+    /// The same without what is behind the gates, in the order of these kinds.
+    fn own_shares(&self, kinds: &[Soil], x: f32, z: f32) -> [f32; MOST_SOILS] {
         let mut shares = [0.0; MOST_SOILS];
         let far = |part: &(Area, Soil)| part.0.distance(x, z);
         // Outside every part, the nearest one goes on.
         let nearest = self.parts.iter().map(far).fold(f32::MAX, f32::min);
-        let kinds = self.kinds();
         for part in &self.parts {
             let share = 1.0 - (far(part) - nearest) / MIXES_OVER;
             if let Some(at) = kinds.iter().position(|soil| *soil == part.1) {
@@ -134,6 +177,9 @@ impl Map {
     /// Where each kind of earth lies. Outside the neighbourhoods, the nearest one goes on.
     #[must_use]
     pub fn soils(&self) -> Soils {
+        if let Some(soils) = self.soils_with_those_behind() {
+            return soils.clone();
+        }
         let has_a_beach = !self.waters.shore().is_empty();
         let beach = layout::BEACH;
         // The sand of the beach covers the soil of a neighbourhood beside the sea.

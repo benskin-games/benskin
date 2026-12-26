@@ -19,7 +19,7 @@ import bevy_pbr::render::{
 @if(VISIBILITY_RANGE_DITHER)
 import bevy_pbr::render::pbr_functions::visibility_range_dither;
 
-// The share of the sunlight that the shade takes away, from 0 to 1, then nothing.
+// The share of the sunlight that the shade takes away, from 0 to 1, then how the map lies in the country.
 @group(constants::MATERIAL_BIND_GROUP) @binding(100) var<uniform> shade: vec4<f32>;
 
 @vertex
@@ -28,7 +28,7 @@ fn vertex(packed: Vertex) -> VertexOutput {
     let vertex = decompress_vertex(packed, packed.instance_index);
     let world_from_local = mesh_functions::get_world_from_local(packed.instance_index);
     let still = mesh_functions::mesh_position_local_to_world(world_from_local, vec4(vertex.position, 1.0));
-    let moved = blown(still.xyz, vertex.uv_b.y, vertex.uv_b.x);
+    let moved = blown(still.xyz, vertex.uv_b.y, vertex.uv_b.x, shade.yzw);
     out.world_position = vec4(moved, 1.0);
     out.position = position_world_to_clip(moved);
     out.world_normal = mesh_functions::mesh_normal_local_to_world(vertex.normal, packed.instance_index);

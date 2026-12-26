@@ -67,9 +67,7 @@ pub(crate) fn saved(nights: u32, seeds: Option<&Seeds>) -> Days {
 /// Starts the game on this map, after the nights of a saved game.
 pub(crate) fn go_on(app: &mut App, region: Region, nights: u32) {
     let days = saved(nights, app.world().get_resource());
-    if (region, days.nights) != (Region::default(), 0) {
-        start_after(app, region, days);
-    }
+    start_after(app, region, days);
 }
 
 impl Making {

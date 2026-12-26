@@ -2,7 +2,7 @@
 // that it sees. `Plant::portrait` in `flora/plant.rs` writes the mesh, and `flora/portrait.rs` paints the
 // pictures. Everything else is the standard material.
 
-import benskin::show::flora::breeze::{blown, early, is_of_the_other, shows};
+import benskin::show::flora::breeze::{blown, early, in_the_country, is_of_the_other, shows};
 import benskin::show::sun_map::under_the_sun;
 import bevy_pbr::render::{
     forward_io::{FragmentOutput, Vertex, VertexOutput, decompress_vertex},
@@ -15,7 +15,7 @@ import bevy_pbr::render::{
 @if(VISIBILITY_RANGE_DITHER)
 import bevy_pbr::render::pbr_functions::visibility_range_dither;
 
-// The share of the sunlight that the shade takes away, from 0 to 1, then nothing.
+// The share of the sunlight that the shade takes away, from 0 to 1, then how the map lies in the country.
 @group(constants::MATERIAL_BIND_GROUP) @binding(100) var<uniform> shade: vec4<f32>;
 
 // Pictures of a plant in half a turn, as in `flora/portrait.rs`.
@@ -55,8 +55,9 @@ fn vertex(packed: Vertex) -> VertexOutput {
 
     let right = vec3(eye.y, 0.0, -eye.x);
     let still = foot + right * vertex.uv_b.x * length(axis) + up * vertex.uv_b.y;
-    let moved = blown(still, fract(foot.x * 0.37 + foot.z * 0.61),
-        0.0011 * vertex.uv_b.y * vertex.uv_b.y);
+    let root = in_the_country(foot.xz, shade.yzw);
+    let moved = blown(still, fract(root.x * 0.37 + root.y * 0.61),
+        0.0011 * vertex.uv_b.y * vertex.uv_b.y, shade.yzw);
     out.world_position = vec4(moved, 1.0);
     out.position = position_world_to_clip(moved);
     if (gone >= 16) {

@@ -3,7 +3,7 @@
 
 use std::collections::BTreeMap;
 
-use benskin_sim::map::Building;
+use benskin_sim::map::{Building, Map};
 use bevy::{
     asset::RenderAssetUsages,
     camera::visibility::VisibilityRange,
@@ -138,10 +138,11 @@ impl Bases {
 /// The bases of a town, by the square that they stand in.
 fn parts(town: &Town, shape: &Shape) -> BTreeMap<(i32, i32), Bases> {
     let mut parts: BTreeMap<_, Bases> = BTreeMap::new();
-    if town.0.hills.is_empty() {
+    let has_hills = |map: &Map| !map.hills.is_empty();
+    if !has_hills(&town.0) && !town.0.shown().joins().any(|(_, map)| has_hills(map)) {
         return parts;
     }
-    for building in town.0.buildings() {
+    for building in town.0.shown().buildings() {
         if let Some(base) = Base::of(&building, shape) {
             let part = (Vec2::from(building.area.middle()) / PART).floor().as_ivec2();
             parts.entry((part.x, part.y)).or_default().add(&base, middle(part.into()));
@@ -293,7 +294,8 @@ mod tests {
 
     #[test]
     fn a_level_town_has_no_bases() {
-        let (town, shape) = on(Region::LargeTown);
+        // Alone, because the first road behind its gate has hills.
+        let (town, shape) = (Town(crate::street::map()), Shape(crate::street::relief()));
         assert!(parts(&town, &shape).is_empty());
     }
 

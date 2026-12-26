@@ -112,6 +112,9 @@ pub fn map() -> Map {
 /// The holes that the map digs. The main street already has its own.
 #[must_use]
 pub fn pits(map: &Map) -> Vec<Pit> {
+    if let Some(all) = map.and_behind(pits) {
+        return all;
+    }
     // Beside the main road, the ground has too few corners to show a hole of another street.
     let strip = is_dug_by_hand(map).then(|| Area::around((0.0, 0.0), (STRIP, HALF_LENGTH)));
     let mut taken: Vec<_> = strip.into_iter().collect();
@@ -135,6 +138,11 @@ fn is_dug_by_hand(map: &Map) -> bool {
 /// The uneven ground of a map, with a hole under each pothole and each puddle.
 #[must_use]
 pub fn relief_of(map: &Map) -> Relief {
+    let own = own_relief(map.alone());
+    own.and_behind(map, own_relief)
+}
+
+fn own_relief(map: &Map) -> Relief {
     let pits = pits(map).into_iter().map(
         |Pit { at: (x, z), water }| {
             if water.is_some() { dip(x, z) } else { hole(x, z) }

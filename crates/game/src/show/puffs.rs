@@ -22,6 +22,7 @@ use crate::{
     sky::{self, Air},
     soil_look,
     stir::{Stirs, Waters},
+    travel::{Over, RidesOver},
     washing::Washing,
     weather::Wetness,
 };
@@ -83,12 +84,21 @@ impl Plugin for PuffsViewPlugin {
             .register_required_components::<Motorbike, WetTyres>()
             .register_required_components::<Car, WetTyres>()
             .add_systems(Startup, prepare)
+            .add_systems(RidesOver, go_on)
             .add_systems(
                 Update,
                 (pass, wheels::roll, blow, smoke, burst, rinse, draw)
                     .chain()
                     .after(sky::light_the_street),
             );
+    }
+}
+
+/// Dust in the air keeps its place in the country when the next map takes over.
+fn go_on(over: Res<Over>, mut puffs: ResMut<Puffs>) {
+    for puff in &mut puffs.alive {
+        puff.at = over.place(puff.at);
+        puff.velocity = over.turn() * puff.velocity;
     }
 }
 
@@ -114,7 +124,7 @@ fn blow(
 ) {
     let seconds = time.delta_secs();
     let puffs = &mut *puffs;
-    let soils = town.0.soils();
+    let soils = town.0.shown().soils();
     // Drops hit the water of a river, not its bed.
     let on_the_ground =
         |at: Vec2| Vec3::new(at.x, shape.0.height(at.x, at.y).max(waters.open_level(at)), at.y);
@@ -190,7 +200,7 @@ fn burst(
 ) {
     for (bike, knocked) in &bikes {
         let at = bike.translation - knocked.away * bike::WHEELBASE / 2.0;
-        let earth = soil_look::dust(&town.0.soils(), at.xz());
+        let earth = soil_look::dust(&town.0.shown().soils(), at.xz());
         let dry = 1.0 - wetness.0.clamp(0.0, 0.7);
         let count = (PUFFS_AT_A_HIT * knocked.shock.lost()) as u16;
         let ground = at.with_y(shape.0.height(at.x, at.z) + 0.2);

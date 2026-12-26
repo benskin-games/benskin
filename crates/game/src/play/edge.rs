@@ -92,12 +92,12 @@ fn on_the_hills(map: &Map, relief: &Relief) -> Option<Collider> {
 
 fn spawn(mut commands: Commands, (town, shape): (Res<Town>, Res<Shape>)) {
     if goes_on(&town.0) {
-        if let Some(bank) = on_the_hills(&town.0, &shape.0) {
+        if let Some(bank) = on_the_hills(town.0.shown(), &shape.0) {
             commands.spawn((Name::new("Bank"), RigidBody::Static, bank, Transform::default()));
         }
         return;
     }
-    for (from, to) in town.0.outline() {
+    for (from, to) in town.0.shown().outline() {
         for (from, to, is_open) in parts(&town.0.waters, from.into(), to.into()) {
             let place = side(from, to, if is_open { DEEP } else { FOOT });
             let mut bank = commands.spawn((

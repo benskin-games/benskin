@@ -114,7 +114,7 @@ impl Land<'_> {
     /// all wet ground.
     pub(crate) fn stands_from(&self) -> impl Fn(Vec2) -> f32 + Sync {
         let known = self.shape.as_ref().zip(self.town.as_ref());
-        let known = known.map(|(shape, town)| (&shape.0, town.0.soils()));
+        let known = known.map(|(shape, town)| (&shape.0, town.0.shown().soils()));
         let waters = self.town.as_ref().map(|town| &town.0.waters);
         move |at| {
             if waters.is_some_and(|waters| waters.depth(at.x, at.y) > 0.0) {

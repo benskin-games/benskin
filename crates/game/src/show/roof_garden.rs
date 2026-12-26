@@ -4,19 +4,23 @@
 //! All plants on the roofs of one square of the map are one mesh, or each house would cost a draw call.
 //! Another thread makes it long before the camera is close enough to see it.
 
-use std::{collections::HashMap, sync::Arc};
+use std::{
+    collections::{HashMap, HashSet},
+    sync::Arc,
+};
 
 use benskin_sim::{map::BuildingKind, quality::Level};
 use bevy::{camera::visibility::VisibilityRange, light::NotShadowCaster, prelude::*};
 use fastrand::Rng;
 
 use crate::{
-    flora::{Detail, OnRoof, PlantPaint, RoofNursery, RoofPlants},
+    flora::{Detail, Net, OnRoof, PlantPaint, RoofNursery, RoofPlants},
+    ground::Town,
     mirror::{Eye, not_mirrored},
     quality::{self, QualityChoice},
     soup::Top,
     town_look::Look,
-    travel::{MapStage, OnEachMap},
+    travel::{Journey, MapStage, OnEachMap, Over, RidesOver, rides_over},
     work::Work,
 };
 
@@ -30,6 +34,8 @@ const AHEAD: f32 = 45.0;
 const LATER: f32 = 20.0;
 /// The time between two looks at the map, in seconds.
 const EVERY: f32 = 0.25;
+/// So long after a ride over a gate, all houses of the next map are there, in seconds.
+const SETTLED: f32 = 15.0;
 /// Plants grow where the moss is so far over the place where it begins.
 const THICK: f32 = 0.06;
 /// Mushrooms show up to this share of the distance of the ferns.
@@ -39,6 +45,7 @@ pub(crate) fn add_to(app: &mut App) {
     app.init_resource::<Roofs>()
         .init_resource::<Gardens>()
         .on_each_map(MapStage::Now, || forget)
+        .add_systems(RidesOver, keep)
         .add_systems(Update, (plant, show).chain());
 }
 
@@ -109,15 +116,20 @@ impl Roofs {
     }
 }
 
-/// One roof on the map.
+/// A house, by its look and its place in the country, in metres: the same one on both maps of a gate.
+type House = (IVec2, Look);
+
+/// One roof, on the metres of the country.
 #[derive(Clone)]
 struct Roof {
+    house: IVec2,
     tops: Arc<[Top]>,
+    /// Seen from the middle of its square.
     place: GlobalTransform,
 }
 
 /// The houses of a square whose roofs are there.
-type Houses = Vec<(Entity, Look)>;
+type Houses = Vec<House>;
 
 /// What grows in one square.
 struct Garden {
@@ -131,6 +143,8 @@ pub(crate) struct Gardens {
     level: Option<Level>,
     nursery: Option<Arc<RoofNursery>>,
     since_asked: f32,
+    /// How long the player has been on this map, in seconds.
+    since_here: f32,
     squares: HashMap<IVec2, Garden>,
     growing: Option<(IVec2, Houses, Work<Option<Mesh>>)>,
 }
@@ -148,18 +162,33 @@ fn away(square: IVec2, from: Vec2) -> f32 {
     ((middle(square) - from).abs() - SQUARE / 2.0).max(Vec2::ZERO).length()
 }
 
-/// The plants of the last map left with it.
-fn forget(mut gardens: ResMut<Gardens>) {
+/// A place of the map as the mesh of a square has it, on the metres of the country.
+fn in_the_square(net: Net, square: IVec2, place: &GlobalTransform) -> GlobalTransform {
+    let onto_the_map = net.place(middle(square)).compute_affine();
+    GlobalTransform::from(onto_the_map.inverse() * place.affine())
+}
+
+/// The plants of the last map left with it. After a ride over a gate they stay, for the same houses stand
+/// on both maps.
+fn forget(mut gardens: ResMut<Gardens>, journey: Option<Res<Journey>>) {
+    gardens.since_here = 0.0;
+    if rides_over(journey) {
+        return;
+    }
     *gardens = Gardens { level: gardens.level, nursery: gardens.nursery.take(), ..default() };
+}
+
+fn keep(over: Res<Over>, gardens: Res<Gardens>) {
+    gardens.squares.values().filter_map(|it| it.shown).for_each(|it| over.keep(it));
 }
 
 /// Lets go of the squares behind the camera, and starts on the nearest one that lacks a roof.
 fn plant(
     mut commands: Commands,
     (time, choice): (Res<Time<Real>>, Option<Res<QualityChoice>>),
-    (roofs, mut gardens): (Res<Roofs>, ResMut<Gardens>),
+    (roofs, town, mut gardens): (Res<Roofs>, Option<Res<Town>>, ResMut<Gardens>),
     camera: Query<&GlobalTransform, Eye>,
-    looks: Query<(Entity, &Look, &GlobalTransform)>,
+    looks: Query<(&Look, &GlobalTransform)>,
 ) {
     let gardens = &mut *gardens;
     let level = quality::now(choice);
@@ -172,46 +201,59 @@ fn plant(
         gardens.nursery = reach(level).map(|(_, detail)| Arc::new(RoofNursery::of(detail)));
     }
     gardens.since_asked += time.delta_secs();
+    gardens.since_here += time.delta_secs();
     let (Some((reach, _)), Some(nursery)) = (reach(level), &gardens.nursery) else { return };
     if gardens.growing.is_some() || gardens.since_asked < EVERY {
         return;
     }
     gardens.since_asked = 0.0;
-    let Some(eye) = camera.iter().next().map(|it| it.translation().xz()) else { return };
+    let Some(net) = town.map(|town| Net::over(town.0.region)) else { return };
+    let Some(eye) = camera.iter().next().map(|it| net.out(it.translation().xz())) else { return };
+    let mut standing: HashSet<House> = HashSet::new();
+    let mut there: HashMap<IVec2, Vec<(House, Roof)>> = HashMap::new();
+    for (look, place) in &looks {
+        let look = look.on(level);
+        if !has_an_old_roof(look) {
+            continue;
+        }
+        let at = net.out(place.translation().xz());
+        let square = (at / SQUARE).floor().as_ivec2();
+        if away(square, eye) > reach + AHEAD + LATER {
+            continue;
+        }
+        let house = (at.round().as_ivec2(), look);
+        standing.insert(house);
+        if away(square, eye) < reach + AHEAD
+            && let Some(tops) = roofs.0.get(&look)
+        {
+            let place = in_the_square(net, square, place);
+            let roof = Roof { house: house.0, tops: tops.clone(), place };
+            there.entry(square).or_default().push((house, roof));
+        }
+    }
+    let is_settled = gardens.since_here > SETTLED;
+    let has_lost_one =
+        |garden: &Garden| is_settled && garden.houses.iter().any(|house| !standing.contains(house));
     gardens.squares.retain(|square, garden| {
-        let stays = away(*square, eye) < reach + AHEAD + LATER;
+        // A square that lost a house grows again, if it has another one.
+        let is_empty = has_lost_one(garden) && !there.contains_key(square);
+        let stays = away(*square, eye) < reach + AHEAD + LATER && !is_empty;
         if let Some(entity) = garden.shown.filter(|_| !stays) {
             commands.entity(entity).despawn();
         }
         stays
     });
-    let mut there: HashMap<IVec2, Vec<(Entity, Look, Roof)>> = HashMap::new();
-    for (entity, look, place) in &looks {
-        let square = (place.translation().xz() / SQUARE).floor().as_ivec2();
-        let look = look.on(level);
-        if has_an_old_roof(look)
-            && away(square, eye) < reach + AHEAD
-            && let Some(tops) = roofs.0.get(&look)
-        {
-            let roof = Roof { tops: tops.clone(), place: *place };
-            there.entry(square).or_default().push((entity, look, roof));
-        }
-    }
-    let lacks = |square: &IVec2, houses: &[(Entity, Look, Roof)]| {
+    let lacks = |square: &IVec2, houses: &[(House, Roof)]| {
         gardens.squares.get(square).is_none_or(|garden| {
-            let known = garden.houses.iter().copied();
-            !known.eq(houses.iter().map(|(entity, look, _)| (*entity, *look)))
+            has_lost_one(garden) || houses.iter().any(|(it, _)| !garden.houses.contains(it))
         })
     };
-    let mut there: Vec<_> = there.into_iter().collect();
-    there.iter_mut().for_each(|(_, houses)| houses.sort_by_key(|it| it.0));
     let next = there
         .into_iter()
         .filter(|(square, houses)| lacks(square, houses))
         .min_by(|(one, _), (other, _)| away(*one, eye).total_cmp(&away(*other, eye)));
     let Some((square, houses)) = next else { return };
-    let (names, roofs): (Houses, Vec<Roof>) =
-        houses.into_iter().map(|(entity, look, roof)| ((entity, look), roof)).unzip();
+    let (names, roofs): (Houses, Vec<Roof>) = houses.into_iter().unzip();
     let nursery = nursery.clone();
     let work = Work::start(move || grown(&roofs, middle(square), reach, &nursery).mesh());
     gardens.growing = Some((square, names, work));
@@ -220,16 +262,17 @@ fn plant(
 /// The plants on these roofs, seen from the middle of their square.
 fn grown(roofs: &[Roof], middle: Vec2, reach: f32, nursery: &RoofNursery) -> RoofPlants {
     let mut plants = RoofPlants::default();
-    for Roof { tops, place } in roofs {
-        for top in tops.iter() {
+    for Roof { house, tops, place } in roofs {
+        // Far from the seed of the next house, or both would have the same plants.
+        let [x, z] = house.to_array().map(|it| u64::from(it.cast_unsigned()));
+        let of_house = Rng::with_seed(x << 32 | z).u64(..);
+        for (number, top) in tops.iter().enumerate() {
             let at = place.transform_point(top.at);
             // The same plants come again when the player does.
-            let [x, z] = [at.x, at.z].map(|it| (it * 100.0).round() as i32);
-            let seed = u64::from(x.cast_unsigned()) << 32 | u64::from(z.cast_unsigned());
-            let mut rng = Rng::with_seed(seed ^ 0x6d05);
+            let mut rng = Rng::with_seed(of_house ^ number as u64);
             rng.u64(..);
             let aside = Vec2::new(rng.f32() - 0.5, rng.f32() - 0.5) * 0.2;
-            let thick = moss::thick(at.xz() + aside);
+            let thick = moss::thick(middle + at.xz() + aside);
             if thick < THICK {
                 continue;
             }
@@ -245,8 +288,7 @@ fn grown(roofs: &[Roof], middle: Vec2, reach: f32, nursery: &RoofNursery) -> Roo
                 _ => continue,
             };
             let until = if kind == OnRoof::Mushrooms { SMALL * reach } else { reach };
-            let foot = at - Vec3::new(middle.x, 0.0, middle.y);
-            plants.add(kind, (foot, normal), until, nursery, &mut rng);
+            plants.add(kind, (at, normal), until, nursery, &mut rng);
         }
     }
     plants
@@ -256,19 +298,18 @@ fn grown(roofs: &[Roof], middle: Vec2, reach: f32, nursery: &RoofNursery) -> Roo
 fn show(
     mut commands: Commands,
     mut gardens: ResMut<Gardens>,
-    (paint, mut meshes): (Res<PlantPaint>, ResMut<Assets<Mesh>>),
+    (paint, town, mut meshes): (Res<PlantPaint>, Res<Town>, ResMut<Assets<Mesh>>),
 ) {
     let Some((square, houses, work)) = gardens.growing.take_if(|it| it.2.is_ready()) else {
         return;
     };
-    let at = middle(square);
     let shown = work.finish().map(|mesh| {
         let plants = (
             Name::new("Plants on roofs"),
             OnRoofs,
             Mesh3d(meshes.add(mesh)),
             MeshMaterial3d(paint.leaves.clone()),
-            Transform::from_xyz(at.x, 0.0, at.y),
+            Net::over(town.0.region).place(middle(square)),
             // The shader decides for each plant how far it shows.
             VisibilityRange { start_margin: 0.0..0.0, end_margin: 1e6..2e6, use_aabb: false },
             not_mirrored(),

@@ -26,6 +26,8 @@ struct Heaven {
     steps: f32,
     flash: f32,
     flash_at: vec2<f32>,
+    // How far the sky is turned over the map: a cosine and a sine.
+    turn: vec4<f32>,
 }
 
 @group(constants::MATERIAL_BIND_GROUP) @binding(0) var<uniform> heaven: Heaven;
@@ -172,7 +174,9 @@ fn stars(ray: vec3<f32>) -> f32 {
 
 @fragment
 fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
-    let ray = normalize(in.world_position.xyz - view.world_position.xyz);
+    let seen = normalize(in.world_position.xyz - view.world_position.xyz);
+    let turn = heaven.turn.xy;
+    let ray = vec3(seen.x * turn.x - seen.z * turn.y, seen.y, seen.x * turn.y + seen.z * turn.x);
     let up = max(ray.y, 0.0);
     let jitter = grain(in.position.xy);
 

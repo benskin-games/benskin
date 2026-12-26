@@ -15,6 +15,7 @@ use super::{
     sheet::{self, Sheet},
 };
 use crate::{
+    ground::Town,
     town_look::Look,
     travel::{MapStage, OnEachMap},
     work::Work,
@@ -27,7 +28,8 @@ pub(crate) type Leafy = ExtendedMaterial<StandardMaterial, Wind>;
 /// Moves the corners of a plant, and darkens what lies in the shade. `leafy.wesl` does it.
 #[derive(Asset, AsBindGroup, TypePath, Debug, Clone, Default)]
 pub(crate) struct Wind {
-    /// The share of the sunlight that the shade takes away, from 0 to 1, then nothing.
+    /// The share of the sunlight that the shade takes away, from 0 to 1. Then how the map lies in the
+    /// country, as in [`Laid`](benskin_sim::country::Laid): how far it is turned, and where its zero is.
     #[uniform(100)]
     pub(crate) shade: Vec4,
 }
@@ -95,7 +97,24 @@ impl Plugin for FloraPlugin {
             .init_resource::<Shapes>()
             .init_resource::<Solid>()
             .add_systems(PreUpdate, hang_pictures.run_if(|it: Res<Album>| !it.is_painted()))
-            .on_each_map(MapStage::Now, || measure);
+            .on_each_map(MapStage::Now, || (measure, lay_the_wind));
+    }
+}
+
+/// The gusts cross the country, so that no leaf jumps when the next map takes over.
+fn lay_the_wind(
+    town: Res<Town>,
+    paint: Res<PlantPaint>,
+    mut leaves: ResMut<Assets<Leafy>>,
+    mut portraits: ResMut<Assets<Portrait>>,
+) {
+    let laid = town.0.region.laid();
+    let lie = |shade: &mut Vec4| *shade = Vec4::new(shade.x, laid.turn, laid.at.0, laid.at.1);
+    if let Some(mut paint) = leaves.get_mut(&paint.leaves) {
+        lie(&mut paint.extension.shade);
+    }
+    if let Some(mut paint) = portraits.get_mut(&paint.portraits) {
+        lie(&mut paint.extension.shade);
     }
 }
 

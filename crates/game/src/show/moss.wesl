@@ -1,4 +1,4 @@
-// Moss on the roofs. Where it grows depends only on the place in the world, so a house keeps its moss at
+// Moss on the roofs. Where it grows depends only on the place in the country, so a house keeps its moss at
 // every distance. `roof_garden/moss.rs` has the same rule, for the plants that grow on it.
 
 import benskin::show::sun_map::noise;
@@ -24,7 +24,7 @@ fn thick(at: vec2<f32>) -> f32 {
     return patches - 1.0 + 0.66 * damp;
 }
 
-// The moss on a roof, seen from above at this place of the world, in metres.
+// The moss on a roof, seen from above at this place of the country, in metres.
 fn moss(at: vec2<f32>, pixel: f32) -> Moss {
     let grain = noise(at * 23.0);
     let fine = noise(at * 71.0 + 3.0);

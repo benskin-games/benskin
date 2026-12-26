@@ -155,9 +155,7 @@ fn bench() -> Result<AppExit, Box<dyn std::error::Error>> {
     app.add_plugins((SimulationPlugin, YardsPlugin));
     // Before the ride, which asks how long the main street is.
     let region = travel::asked_region();
-    if let Some(region) = region {
-        travel::start_on(&mut app, region);
-    }
+    travel::start_on(&mut app, region.unwrap_or_default());
     app.add_plugins((
         RidePlugin { in_the_market, ..default() },
         BenchPlugin::for_platform(options, platform.name())?,

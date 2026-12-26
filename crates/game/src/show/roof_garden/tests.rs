@@ -1,3 +1,5 @@
+use benskin_sim::region::Region;
+
 use super::*;
 
 const HALF: i32 = 13;
@@ -7,7 +9,11 @@ fn roof(at: Vec2) -> Roof {
     let places = (-HALF..=HALF).flat_map(|x| (-HALF..=HALF).map(move |z| (x, z)));
     let tops = places
         .map(|(x, z)| Top { at: Vec3::new(x as f32 * 0.3, 3.0, z as f32 * 0.3), normal: Vec3::Y });
-    Roof { tops: tops.collect(), place: GlobalTransform::from_xyz(at.x, 0.0, at.y) }
+    Roof {
+        house: at.round().as_ivec2(),
+        tops: tops.collect(),
+        place: GlobalTransform::from_xyz(at.x, 0.0, at.y),
+    }
 }
 
 /// The triangles on each of many roofs across a town.
@@ -44,4 +50,18 @@ fn the_same_roof_always_has_the_same_plants() {
 fn a_square_is_near_when_the_camera_stands_in_it() {
     assert_eq!(away(IVec2::ZERO, Vec2::splat(3.0)), 0.0);
     assert_eq!(away(IVec2::ZERO, Vec2::new(-10.0, 5.0)), 10.0);
+}
+
+#[test]
+fn a_roof_keeps_its_plants_when_the_next_map_takes_over() {
+    let at = Vec2::new(1930.0, -1110.0);
+    let square = (at / SQUARE).floor().as_ivec2();
+    // The same house, as each map has it.
+    for net in Region::ALL.map(Net::over) {
+        let place = in_the_square(net, square, &net.place(at).into());
+        let corner = place.transform_point(Vec3::new(4.0, 3.0, -2.0));
+        let from_middle = at - middle(square);
+        let expected = Vec3::new(4.0 + from_middle.x, 3.0, from_middle.y - 2.0);
+        assert!(corner.distance(expected) < 0.01, "{corner} is not {expected}");
+    }
 }

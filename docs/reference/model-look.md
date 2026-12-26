@@ -54,7 +54,7 @@ meter, pipes, coolers, a dish. A house that it does not name gets only the detai
 
 ## Moss on the roofs
 
-Some roofs are damp, and moss grows on them. Where it grows depends only on the place in the world, so a
+Some roofs are damp, and moss grows on them. Where it grows depends only on the place in the country, so a
 roof looks the same from near and from far. `moss.wesl` paints it with numbers, without a picture.
 `roof_garden/moss.rs` has the same rule, and a test compares the two.
 
