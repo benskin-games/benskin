@@ -18,14 +18,11 @@ use crate::{
     wet::Wet,
 };
 
-/// The new ground needs this many frames to have all its shapes near the player.
+/// The new ground needs this many frames to have all its shapes near the player. Nobody sees it before
+/// that: a phone cannot pay for both at once.
 const FRAMES: u16 = 60;
 /// After this many, the far houses go too, whatever is still on its way.
 const AT_LAST: u16 = 900;
-
-/// The new ground is flat and pale for so many frames, until its first shapes are there. Nobody sees it
-/// before that.
-const WAITS: u16 = 3;
 
 /// Ground of the next map that nobody sees yet.
 #[derive(Component)]
@@ -89,7 +86,7 @@ fn wait(
     mut ground: Query<(Entity, &mut Visibility, Has<Waits>), NewGround>,
     mut waits: Local<bool>,
 ) {
-    let is_new = last.iter().any(|it| it.is_ground && it.frames < WAITS);
+    let is_new = last.iter().any(|it| it.is_ground && it.frames < FRAMES);
     if !is_new && !std::mem::replace(&mut *waits, is_new) {
         return;
     }
