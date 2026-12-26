@@ -47,7 +47,7 @@ use ahead::{see_as_far_as_the_level, shape_the_roads_ahead};
 pub(crate) use camera::follow;
 use camera::{look_around, spawn_camera};
 use dressing::{dress_the_ground, dress_the_map, join_the_far_look, prepare_the_ground};
-pub(crate) use ground_mesh::show_slope;
+pub(crate) use ground_mesh::{earth_mesh, show_slope};
 #[cfg(test)]
 pub(crate) use input::keyboard_controls;
 use input::{WasUsed, read_input};

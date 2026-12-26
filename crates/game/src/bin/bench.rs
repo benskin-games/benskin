@@ -9,6 +9,7 @@ use benskin::{
     air_wave::AirWavePlugin,
     bar_view::BarViewPlugin,
     bench::RidePlugin,
+    beyond::BeyondPlugin,
     bike::{Bike, Fitted},
     bike_joined::BikeJoinedPlugin,
     bike_mirrors::BikeMirrorsPlugin,
@@ -28,9 +29,11 @@ use benskin::{
     floored_view::FlooredViewPlugin,
     foot_down::FootDownViewPlugin,
     forest_view::ForestViewPlugin,
+    foundations::FoundationsPlugin,
     groves_view::GrovesViewPlugin,
     kick_view::KickViewPlugin,
     kit_view::KitViewPlugin,
+    moving_view::MovingViewPlugin,
     mud_view::MudViewPlugin,
     on_foot_view::OnFootViewPlugin,
     onlookers::OnlookersPlugin,
@@ -56,6 +59,7 @@ use benskin::{
     town_view::TownViewPlugin,
     townsfolk::TownsfolkPlugin,
     townsfolk_view::TownsfolkViewPlugin,
+    travel,
     travel_view::TravelViewPlugin,
     view::ViewPlugin,
     walking::WalkingPlugin,
@@ -118,7 +122,8 @@ fn bench() -> Result<AppExit, Box<dyn std::error::Error>> {
             (BikeMotionPlugin, BikeJoinedPlugin, MudViewPlugin),
             (BreakageViewPlugin, WaresViewPlugin),
             // One call takes 15 plugins at most.
-            (TownViewPlugin, WeedsPlugin, ForestViewPlugin, GrovesViewPlugin),
+            (TownViewPlugin, WeedsPlugin, ForestViewPlugin, GrovesViewPlugin, BeyondPlugin),
+            FoundationsPlugin,
             PropsViewPlugin,
             PurseViewPlugin,
             RunawayViewPlugin,
@@ -132,6 +137,7 @@ fn bench() -> Result<AppExit, Box<dyn std::error::Error>> {
         .add_plugins((
             StreetPeoplePlugin,
             KitViewPlugin,
+            MovingViewPlugin,
             KickViewPlugin,
             OnFootViewPlugin,
             BarViewPlugin,
@@ -204,6 +210,10 @@ fn bench() -> Result<AppExit, Box<dyn std::error::Error>> {
     if let Some(camera) = camera.filter(|_| has_picture) {
         let note = format!("seen from the camera {}", camera.name());
         app.world_mut().resource_mut::<Scene>().notes.push(note);
+    }
+    if let Some(region) = travel::asked_region() {
+        travel::start_on(&mut app, region);
+        app.world_mut().resource_mut::<Scene>().notes.push(format!("on the map {}", region.key()));
     }
     if let Some(hour) = daylight::asked_hour() {
         app.insert_resource(FirstHour(hour));

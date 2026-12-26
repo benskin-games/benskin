@@ -1,4 +1,7 @@
-use benskin_sim::bandit::{Clues, Stranger};
+use benskin_sim::{
+    bandit::{Clues, Stranger},
+    moving::Luggage,
+};
 use bevy::prelude::*;
 
 use super::{AfterTheScene, Scene, Stage, Unit, ready::is_ready, unit};
@@ -6,6 +9,7 @@ use crate::{
     bike::Bike,
     client::{self, Client, Passenger},
     ground::Shape,
+    moving::Everyone,
     riders::{Traffic, Waving},
     rides::{GoesTo, Travels},
     runaway::Flees,
@@ -33,6 +37,10 @@ pub(super) const UNITS: &[Unit] = &[
         waits(app, Passenger::MarketTrader);
     }),
     unit("two", "A second client waits", |app, _| waits(app, Passenger::MarketTrader)),
+    unit("moves", "Someone moves house, with a whole room", |app, scene| {
+        brings(app, scene, Luggage::Household);
+    }),
+    unit("pig", "Someone brings a live pig home", |app, scene| brings(app, scene, Luggage::Pig)),
     unit("gets-off", "The client is there, pays and gets off", |app, scene| {
         sits(scene, Passenger::Businesswoman);
         app.add_systems(FixedUpdate, arrive.run_if(is_ready));
@@ -66,6 +74,12 @@ fn waits(app: &mut App, passenger: Passenger) {
         };
     app.insert_resource(Traffic { clients: 1, ..Traffic::EMPTY })
         .add_systems(Stage, stand.in_set(AfterTheScene));
+}
+
+fn brings(app: &mut App, scene: &mut Scene, luggage: Luggage) {
+    scene.client = None;
+    waits(app, Passenger::LateStudent);
+    app.insert_resource(Everyone(Some(luggage)));
 }
 
 fn stranger(app: &mut App, who: Passenger, is_bandit: bool) {

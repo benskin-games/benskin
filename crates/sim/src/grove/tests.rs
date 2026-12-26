@@ -110,7 +110,8 @@ fn nobody_waits_hides_or_goes_through_a_trunk() {
     let (waiting, destinations) = (WaitingPlaces::of(&map), Destinations::of(&map));
     for (turn, street) in (0..).zip(map.streets.iter().step_by(4)) {
         let from = street.point(street.length() / 2.0, 0.0);
-        let places = waiting.near(from, 5, turn).into_iter().chain(destinations.choose(from, 0.4));
+        let places =
+            waiting.near(from, 5, turn).into_iter().chain(destinations.choose(from, [0.4, 0.4]));
         for place in places {
             assert!(is_free(place), "{place:?}");
         }

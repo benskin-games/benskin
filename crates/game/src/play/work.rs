@@ -149,7 +149,6 @@ pub(crate) async fn pause() {
 }
 
 /// Does work that has pauses, without any.
-#[cfg(any(test, not(target_arch = "wasm32")))]
 pub(crate) fn now<T>(work: impl Future<Output = T>) -> T {
     let mut work = pin!(work);
     let mut context = Context::from_waker(Waker::noop());
