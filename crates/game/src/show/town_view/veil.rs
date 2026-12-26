@@ -12,6 +12,7 @@ use super::{
     near::{AT_THE_START, FIRST_RIDE},
 };
 use crate::{
+    groves_view,
     mirror::Eye,
     quality::{self, QualityChoice},
     work::Steps,
@@ -96,13 +97,15 @@ pub(super) fn open(
     (real, mut ride): (Res<Time<Real>>, ResMut<Time<Virtual>>),
     mut veil: ResMut<Veil>,
     (loading, looks, far): (Res<Loading>, Res<Looks>, Res<FarTowns>),
+    groves: Option<Res<groves_view::Around>>,
     (camera, choice): (Query<&GlobalTransform, Eye>, Option<Res<QualityChoice>>),
 ) {
     let seconds = real.delta_secs();
     if let Some(waits) = veil.waits {
         let eye = camera.iter().next().map_or(Vec2::ZERO, |eye| eye.translation().xz());
         let reach = far_until(quality::now(choice)).min(AT_THE_START) + FIRST_RIDE;
-        let is_there = loading.has_the_first(&looks)
+        let is_there = groves.is_none_or(|it| it.is_there())
+            && loading.has_the_first(&looks)
             && far.has_the_nearest(eye, reach, |look| loading.is_first(*look));
         veil.waits = Some(waits + seconds);
         if is_there || waits > LONGEST {
