@@ -50,7 +50,7 @@ pub use play::{
     pieces, police, power, reaction, rides, rivals, runaway, second_client, soak, speech, stir,
     strangers, street, theft, touch, travel, trunks, watering, weather,
 };
-pub(crate) use play::{footing, standing, work};
+pub(crate) use play::{footing, river_level, standing, work};
 pub use show::bar_view;
 pub(crate) use show::bike_in_water;
 pub use show::floored_view;

@@ -10,7 +10,7 @@ Nobody knows where the rivers start. All of them end in the sea, in the south.
 | River | Width | Depth | Its way |
 |---|---|---|---|
 | Large | 10 m | 3.2 m, too deep | Down the west of the town, about `x` = -530, then past the plantations |
-| Brook | 2 m | 0.35 m. One walks or rides through it | Between the hill and the old quarter. It joins the large river at -527, -205 |
+| Brook | 2 m | 0.35 m. One walks or rides through it, except after [a hard rain](#after-a-hard-rain) | Between the hill and the old quarter. It joins the large river at -527, -205 |
 | Narrow | 2 m | 2.2 m, too deep | Down the east of the town, past the stadium |
 
 No river is as wide everywhere, and none has an even edge. `crates/sim/src/water/wild.rs` makes each
@@ -41,13 +41,33 @@ Behind each post of a bridge, the water swings from side to side and carries foa
 the large river, its clearer water flows beside the brown water for 55 m, with foam on the line between
 them. `BridgeLook::posts` lists the posts of each model: a new model of a bridge needs its line there.
 
+## After a hard rain
+
+`Sky::flood` in `crates/sim/src/weather/flood.rs` says how full the rivers are, from 0 to 1:
+
+| Weather | What the rivers do |
+|---|---|
+| A torrential rain | They rise by up to 0.45 m within 90 seconds |
+| A lighter rain | They rise by 0.11 m at most |
+| No rain | They fall back within 270 seconds |
+
+In a flood, the water is browner and up to 80% faster. The brook is then too deep to ride through, for about
+two minutes after the rain: one hour of the game. The player takes a bridge, or waits. The sea does not
+rise. `play/river_level.rs` gives the level to the rest of the game: ask it, not `Waters::depth`, how deep
+the water is now. The simple copy of a river from far does not rise. The people of the street and the mud
+on the shoes do not look at the level yet.
+
+`just demo weather flood` starts in front of the brook right after such a rain.
+
+## The coast
+
 The coast goes along the whole south, about `z` = 700 to 750. Its beach is 9 metres wide, with pale
 sand like the one of Kribi. The sea is as deep as a person about 7 metres out.
 
 The brown water of a river spreads in the green sea, further for a wide mouth. A line of foam shows where
 the two meet. `Waters::mouths` finds each mouth.
 
-All water is level, 0.8 m under the ground. That keeps the shape of the ground simple, and a mirror
+Without rain, all water is level, 0.8 m under the ground. That keeps the shape of the ground simple, and a mirror
 for the water needs one height only.
 
 ## The bridges
@@ -68,7 +88,7 @@ bike. A narrow bridge of planks for a path of 1 m has its own models, `building-
 
 ## What water does to the player
 
-- **Water up to 0.6 m** slows a fast bike down to about 4 metres per second. It splashes.
+- **Water up to 0.6 m**, such as the brook, slows a fast bike down to about 4 metres per second. It splashes.
 - **Deeper water** takes the bike or the walker. After 1.6 seconds, the player is back on the last
   safe place, turned around. It costs nothing.
 
