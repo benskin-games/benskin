@@ -8,7 +8,7 @@ use benskin_sim::{
 use bevy::{ecs::system::SystemParam, prelude::*};
 
 use super::{
-    Arrives, FADES, Journey, Kinds, Land, Making, Prepared, Ready, go_to, land_after, start_after,
+    Arrives, FADES, Journey, Kinds, Making, Prepared, Ready, go_to, land_after, start_after,
 };
 use crate::{
     bike::{self, Bike},

@@ -23,7 +23,6 @@ use crate::{
     floored::Floored,
     footing::Footing,
     games::OpenGame,
-    ground::Town,
     noise::{self, Hears},
     on_foot::{OnFoot, Player},
     seeds::{Behaviour, ReadSeeds, Seeds},

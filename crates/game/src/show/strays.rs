@@ -141,14 +141,17 @@ struct MovesIn {
 }
 
 fn look_for_homes(
-    (town, seeds): (Res<Town>, Res<Seeds>),
+    (tier, town, seeds): (Res<QualityChoice>, Res<Town>, Res<Seeds>),
     neighbours: Neighbours,
     mut moves_in: ResMut<MovesIn>,
 ) {
+    *moves_in = MovesIn::default();
+    if tier.level().is_light() {
+        return;
+    }
     let (map, seed) = (town.0.clone(), seeds.of(Behaviour::HomesOfStrays));
     let others = ground_of(&neighbours);
-    *moves_in =
-        MovesIn { homes: Some(Work::aside(move || homes(&map, seed, others))), left: vec![] };
+    moves_in.homes = Some(Work::aside(move || homes(&map, seed, others)));
 }
 
 fn move_in(
