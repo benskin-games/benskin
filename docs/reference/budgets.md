@@ -63,6 +63,11 @@ The maintainer set these limits on 2026-12-24. 1 MB is 1,000,000 bytes.
 | Computer, first download | 2 GB | `just package`, so also the `daily` workflow |
 | Computer, in all | 12 GB | Nothing yet: no build loads files after the install |
 | Phone, first download | 200 MB | `just android`, `just android-test` and `just android-release` |
+| Phone, files of the game | 150 MB | `just test-scripts`, so also `just quick` and each pull request |
+
+The files of the game are the models, pictures and sounds, as the package holds them. Their limit is a part of
+the 200 MB: it leaves 50 MB for the code. The package holds the code compressed, and the phone unpacks it once,
+when it installs the game.
 
 The package of a phone holds copies of the models that pack smaller: `scripts/pack-models.mjs` rounds each
 corner by less than a tenth of a millimetre. It leaves out the files that a phone never opens, such as

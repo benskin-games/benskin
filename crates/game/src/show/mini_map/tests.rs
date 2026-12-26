@@ -168,3 +168,11 @@ fn the_bike_shows_only_while_it_waits_for_a_driver_on_foot() {
     world.entity_mut(bike).remove::<OnStand>();
     assert_eq!(sign_of_the_bike(&mut world, sign), None, "a stolen bike");
 }
+
+#[test]
+fn a_phone_or_an_older_chip_limits_the_drawing_and_a_computer_does_not() {
+    assert_eq!(most(Platform::Phone, Some(16_384)), 2048);
+    assert_eq!(most(Platform::Phone, None), 2048);
+    assert_eq!(most(Platform::Computer, Some(2048)), 2048);
+    assert_eq!(most(Platform::Computer, Some(16_384)), 16_384);
+}
