@@ -57,8 +57,30 @@ fn shades(place: vec3<f32>, normal: vec3<f32>, to_sun: vec3<f32>) -> vec3<f32> {
     return vec3(dot(houses, vec2(0.5)), leaves, closed) * (1.0 - smoothstep(0.28, 0.37, away));
 }
 
+// The brightest that a lamp makes a thing at night, before the eye gets used to it, and how much
+// brighter it can still get. White paint in the sun has 1 and more.
+const DAZZLES: f32 = 0.2;
+const DAZZLES_MORE: f32 = 0.25;
+// The moon is never brighter than this.
+const MOONLIGHT: f32 = 0.35;
+
+// Light grows with the square of the closeness, so a lamp right in front of a tree would burn it white.
+// The eye gets used to it. By day the sun is brighter than any lamp, and this changes nothing.
+fn not_dazzled(color: vec4<f32>) -> vec4<f32> {
+    var sun = 0.0;
+    for (var number = 0u; number < lights.n_directional_lights; number++) {
+        sun += lights.directional_lights[number].color.g;
+    }
+    let limit = DAZZLES + 3.0 * max(sun * view.exposure / 3.14159 - MOONLIGHT, 0.0);
+    let most = max(color.r, max(color.g, color.b));
+    let over = max(most - limit, 0.0);
+    let eased = min(most, limit) + over / (1.0 + over / DAZZLES_MORE);
+    return vec4(color.rgb * (eased / max(most, 0.0001)), color.a);
+}
+
 // Takes the light of the sun from what lies in the shade. `strength` is the share that it takes.
-fn under_the_sun(color: vec4<f32>, it: PbrInput, strength: f32) -> vec4<f32> {
+fn under_the_sun(lit: vec4<f32>, it: PbrInput, strength: f32) -> vec4<f32> {
+    let color = not_dazzled(lit);
     if strength <= 0.0 {
         return color;
     }
