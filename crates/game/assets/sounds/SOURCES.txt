@@ -24,6 +24,9 @@ radio-highlife.ogg      e957f2dbb88519d7814d8129c716b0f2c15affdd  CC-BY-4.0  94a
 radio-makossa.ogg       6465bbb2f572605cfb3ffe5326290b0ba796ea2e  CC-BY-4.0  f97bfad27f797c46776e1ed65a92efad06d03f86f278cdad8956c749eb7cea8c
 radio-mbole.ogg         e957f2dbb88519d7814d8129c716b0f2c15affdd  CC-BY-4.0  0886f7c763e04f30126c80fecff55ab0c20d2a74abdcc76ab7fa85ce6c9f1905
 rain.ogg                6465bbb2f572605cfb3ffe5326290b0ba796ea2e  CC-BY-4.0  82b81f2c3ebc3dac562b4bdd7f621642c78e741d65fac0024608c54cfc133efe
+river-calm.ogg          f9c0ed649f24664e8cb2cdb6ce394c864e837387  CC-BY-4.0  84c6f126af85f009f86fea3f61750e492fcd9b7d69b1ef2e3f3b77c9f2ee3324
+river-torrent.ogg       f9c0ed649f24664e8cb2cdb6ce394c864e837387  CC-BY-4.0  ef808309eb2dce81cf7e6797b467cb125a7dbca8cd31d946e16e82390496ab13
+sea-waves.ogg           f9c0ed649f24664e8cb2cdb6ce394c864e837387  CC-BY-4.0  4eb2b03d4288fdf91448a78f2d3b7457384ac5106c54d20581a1549a51e64d94
 shout-fright.ogg        3ebee449b34227097094fe7d021f0aaf01862855  CC-BY-4.0  f4febbe9f3a82bc314a2984de9cb3f9c88dde603eddc8acf3f46062b402765b1
 shout-hey.ogg           6465bbb2f572605cfb3ffe5326290b0ba796ea2e  CC-BY-4.0  a5c68834617bcc50d1715cdc96301480521c3979cf53cba94dc777e667577635
 shout-man.ogg           e957f2dbb88519d7814d8129c716b0f2c15affdd  CC-BY-4.0  984a81b00033a6aaf3c582cedfe8e70c62533b8a932e1e7e1d8ab62eb31ba4fc
