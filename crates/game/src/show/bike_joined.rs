@@ -157,7 +157,8 @@ fn groups_in(
     for entity in entities {
         let Ok((mesh, material, visibility)) = parts.get(entity) else { continue };
         let Some(shape) = meshes.get(mesh) else { continue };
-        if !visibility.get() || shape.indices().is_none() {
+        // A shape that is only on the graphics chip cannot be read.
+        if !visibility.get() || !shape.try_indices().is_ok_and(|order| !order.is_empty()) {
             continue;
         }
         let attributes = shape.attributes().map(|(attribute, _)| attribute.id).collect();
