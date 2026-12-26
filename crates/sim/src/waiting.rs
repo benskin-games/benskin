@@ -50,18 +50,17 @@ impl WaitingPlaces {
             let is_free = |&(x, z): &(f32, f32)| {
                 let is_near = |at: &&(f32, f32)| (at.0 - x).hypot(at.1 - z) < FREE_CROSSING;
                 let is_on =
-                    |street: &Street| !street.main && street.area(HALF_WIDTH).contains(x, z);
+                    |street: &Street| !street.main && street.area(street.half_width).contains(x, z);
                 map.has_ground(x, z)
                     && !map.waters.is_near(x, z, ROOM)
                     && !crossings.iter().any(is_near)
                     && !near.streets.iter().any(is_on)
                     && taken.iter().all(|lot| lot.distance(x, z) > ROOM)
             };
+            let across = lane.half_width + BESIDE_THE_ROAD;
             let steps = 1..(lane.length() / APART) as u16;
             let both = steps.flat_map(|step| {
-                [-1.0, 1.0].map(|side| {
-                    lane.point(f32::from(step) * APART, side * (HALF_WIDTH + BESIDE_THE_ROAD))
-                })
+                [-1.0, 1.0].map(|side| lane.point(f32::from(step) * APART, side * across))
             });
             both.filter(is_free).filter(|&at| places.is_beside_a_lane(at)).collect::<Vec<_>>()
         });
@@ -95,6 +94,7 @@ impl WaitingPlaces {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::{map::HALF_PATH, region::Region};
 
     #[test]
     fn someone_waits_near_every_lane() {
@@ -111,6 +111,22 @@ mod tests {
                 let away = (x - driver.0).hypot(z - driver.1);
                 assert!((60.0..150.0).contains(&away), "{away} m from the driver at {driver:?}");
             }
+        }
+    }
+
+    #[test]
+    fn in_the_village_people_wait_right_beside_the_path() {
+        let map = Map::of(Region::ForestVillage, 21);
+        let places = WaitingPlaces::of(&map);
+        for path in map.streets.iter().step_by(7) {
+            let driver = path.point(path.length() / 2.0, 0.0);
+            let (x, z) = places.near(driver, 3, 0).unwrap();
+            let away = |it: &Street| {
+                let place = it.locate(x, z);
+                place.across.abs().max(place.beyond)
+            };
+            let nearest = map.streets.iter().map(away).fold(f32::MAX, f32::min);
+            assert!((HALF_PATH..2.0).contains(&nearest), "{nearest} m from a path");
         }
     }
 
