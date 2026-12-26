@@ -79,8 +79,12 @@ fn worn(bark: vec3<f32>, at: vec3<f32>, faces: vec3<f32>, breaks: bool) -> vec3<
 }
 
 // How far the bark stands out, from 0 to 1: long plates with grooves between them, or a smooth skin.
-fn relief(at: vec3<f32>, kind: i32) -> f32 {
-    let fine = grain(at * vec3(70.0, 20.0, 70.0));
+// `close` is 1 where its smallest grains are larger than a pixel.
+fn relief(at: vec3<f32>, kind: i32, close: f32) -> f32 {
+    var fine = grain(at * vec3(70.0, 20.0, 70.0));
+    if (close > 0.0) {
+        fine += 0.8 * close * (grain(at * vec3(260.0, 75.0, 260.0)) - 0.5);
+    }
     if (kind != 1) {
         return 0.6 + 0.3 * fine;
     }
@@ -104,13 +108,14 @@ fn carved(
     if (near <= 0.0) {
         return skin;
     }
-    // No groove is straight, and some plates are paler.
+    let close = 1.0 - smoothstep(0.0015, 0.004, length(right) + length(down));
+    // No groove is straight, their edges are ragged, and some plates are paler.
     let bend = grain(place * vec3(5.0, 3.0, 5.0) + 5.0);
-    let at = place + 0.05 * bend;
-    let here = relief(at, kind);
+    let at = place + 0.05 * bend + 0.02 * grain(place * vec3(48.0, 26.0, 48.0) + 61.0);
+    let here = relief(at, kind, close);
     let deep = 0.016 * near;
-    let along = deep * (relief(at + right, kind) - here);
-    let below = deep * (relief(at + down, kind) - here);
+    let along = deep * (relief(at + right, kind, close) - here);
+    let below = deep * (relief(at + down, kind, close) - here);
     let one = cross(down, skin.faces);
     let two = cross(skin.faces, right);
     let size = dot(right, one);

@@ -61,7 +61,7 @@ pub(super) fn mango(plant: &mut Plant, detail: Detail, rng: &mut Rng) {
     crown.grow(plant, detail, rng);
     if matches!(detail, Detail::Best | Detail::Good) {
         let ripe = [[1.0, 0.86, 0.36], [1.0, 0.62, 0.32], [0.75, 0.9, 0.4]];
-        let sides = if detail == Detail::Best { 10 } else { 7 };
+        let sides = if detail == Detail::Best { 10 } else { 8 };
         for number in 0..26usize {
             let (cloud, half) = clouds[number % 6];
             let turn = Vec2::from_angle(rng.f32() * TAU);
