@@ -1,15 +1,13 @@
-//! How far each thing in the town is seen, and where its light is.
+//! How far each thing in the town is seen.
 
 use benskin_sim::{
     clutter::Clutter,
     map::{BuildingKind, Crop, ObjectKind, VehicleKind},
-    market::Pitch,
     quality::Level,
 };
-use bevy::prelude::*;
 
-use super::{Look, Part, Reach};
-use crate::{ministry_look, vehicle_look, village_look};
+use super::{Look, Reach, Tree};
+use crate::{goods_look, landmark_look, ministry_look, vehicle_look, village_look};
 
 impl Look {
     /// Whether anybody would miss it from far. The goods in front of a shop are too small, and the
@@ -45,10 +43,15 @@ impl Look {
             }
             // Its light copy is a file. From far, its fence, its hut, its gate and its sign are boxes.
             Self::Building(BuildingKind::Scrapyard, _) => [2_950, 132],
-            Self::Building(..) if self.textured().is_some() => ministry_look::MOST_FROM_AFAR,
+            Self::Building(kind, _) if landmark_look::models(kind).is_some() => {
+                landmark_look::MOST_FROM_AFAR
+            }
+            Self::Building(..) if self.is_textured() => ministry_look::MOST_FROM_AFAR,
+            Self::Tree(Tree::Kapok) => [1_400, 240],
             // No light level shows it.
             Self::Tree(_) => [900, 240],
             Self::Beside(Clutter::Bougainvillea) => [210, 48],
+            Self::Beside(_) if self.is_spread_goods() => goods_look::MOST_FROM_AFAR[1],
             Self::Beside(_) => [400, 16],
             // Without most of its leaves, a palm is a post.
             Self::Object(ObjectKind::Palm) => [480, 150],
@@ -124,6 +127,7 @@ impl Look {
             // Its rails tell it from the road.
             Self::Bridge(_) => [500, 60],
             // With fewer, a house loses its doors and its windows.
+            Self::Ware(_) if self.is_spread_goods() => goods_look::MOST_FROM_AFAR[0],
             _ => [220, 18],
         }
     }
@@ -140,6 +144,7 @@ impl Look {
             }
             // Without its goods, a street of traders looks deserted from here.
             Self::Beside(Clutter::Market(_)) => by_level([50.0, 60.0, 200.0, 200.0, 200.0]),
+            Self::Ware(_) if self.is_spread_goods() => by_level([30.0, 40.0, 60.0, 90.0, 120.0]),
             Self::Beside(_) => by_level([40.0, 50.0, 85.0, 130.0, 130.0]),
             Self::Lamp => by_level([110.0, 130.0, 200.0, 380.0, 380.0]),
             // From here, a bush is about 5 pixels high.
@@ -149,6 +154,8 @@ impl Look {
             }
             // Its goods have many triangles, and they are as small as a cone.
             Self::Building(BuildingKind::Display, _) => by_level([25.0, 35.0, 130.0, 250.0, 250.0]),
+            // The trunk under it shows as far as a building.
+            Self::Tree(Tree::Kapok) => None,
             _ if self.is_plant() => Some(250.0),
             Self::Object(PowerPole) => by_level([90.0, 110.0, 180.0, 250.0, 250.0]),
             // Each kind of sign in a view is a draw call, and a full street has many.
@@ -162,7 +169,9 @@ impl Look {
         let reach = self.reach_from_afar(level);
         match self.last_seen(level) {
             // No farther look takes over.
-            Some(middle) if !self.is_plant() => Reach { middle, ..reach },
+            Some(middle) if !self.is_plant() && !self.is_spread_goods() => {
+                Reach { middle, ..reach }
+            }
             Some(last) => Reach { middle: reach.middle.min(last * 0.8), ..reach },
             None => reach,
         }
@@ -176,6 +185,9 @@ impl Look {
             // much for a light level. Only somebody on foot comes this near.
             let (whole, middle) = if level == Level::Least { (3.0, 28.0) } else { (3.5, 30.0) };
             return Reach { whole, middle };
+        }
+        if self.is_spread_goods() {
+            return goods_look::reach(level);
         }
         let is_yard = matches!(self, Self::Building(BuildingKind::Scrapyard, _));
         if is_yard || matches!(self, Self::Vehicle(_)) {
@@ -194,7 +206,12 @@ impl Look {
         if matches!(self, Self::Building(BuildingKind::EarthHouse | BuildingKind::OpenHut, _)) {
             return village_look::reach(level);
         }
-        if matches!(self, Self::Building(..)) && self.textured().is_some() {
+        if let Self::Building(kind, _) = self
+            && landmark_look::models(kind).is_some()
+        {
+            return landmark_look::reach(level);
+        }
+        if matches!(self, Self::Building(..)) && self.is_textured() {
             return ministry_look::reach(level);
         }
         if matches!(self, Self::Building(BuildingKind::Villa, 2..)) {
@@ -305,83 +322,5 @@ impl Look {
             Level::Strong => 20.0,
             Level::Full => 30.0,
         }
-    }
-
-    /// The middle of each bulb that lights what it sells, in the space of its `parts`, in metres:
-    /// up from the ground, and in front of the wall. `lamps.rs` makes the light.
-    pub(crate) fn bulbs(self) -> &'static [Vec3] {
-        let (kind, edition) = match self {
-            Self::Building(kind, edition) => (kind, edition),
-            Self::Kiosk => return const { &[Vec3::new(0.0, 1.95, 1.4)] },
-            Self::Workshop => return const { &[Vec3::new(0.0, 2.3, 1.4)] },
-            Self::Beside(Clutter::Market(pitch)) => return bulb_of(pitch),
-            _ => return &[],
-        };
-        // Each model of a shop has a bulb on a wire here.
-        match (kind, edition) {
-            // Under the roof of its porch.
-            (BuildingKind::PoliceHut, _) => const { &[Vec3::new(0.0, 2.1, 1.3)] },
-            (BuildingKind::Shop, 0) => const { &[Vec3::new(-0.75, 2.18, 1.93)] },
-            (BuildingKind::Shop, 1) => const { &[Vec3::new(-0.55, 2.02, 2.49)] },
-            (BuildingKind::Shop, 2) => const { &[Vec3::new(0.0, 2.2, 2.21)] },
-            (BuildingKind::Shop, _) => const { &[Vec3::new(-1.55, 2.2, 1.93)] },
-            (BuildingKind::Bar, _) => {
-                const { &[Vec3::new(-1.1, 2.2, 1.76), Vec3::new(1.9, 2.08, 2.36)] }
-            }
-            (BuildingKind::Callbox, _) => const { &[Vec3::new(0.22, 1.86, 0.49)] },
-            (BuildingKind::Stall, 0) => const { &[Vec3::new(0.3, 1.86, 0.8)] },
-            (BuildingKind::Stall, _) => const { &[Vec3::new(0.3, 1.86, 0.78)] },
-            (BuildingKind::Kitchen, _) => const { &[Vec3::new(0.2, 1.9, 1.15)] },
-            // On the pole of the parasol, but for the stand of cloth, which has its own.
-            (BuildingKind::Goods, 0) => const { &[Vec3::new(-1.2, 1.7, 0.2)] },
-            (BuildingKind::Goods, 1) => const { &[Vec3::new(-1.0, 1.86, 0.78)] },
-            (BuildingKind::Goods, 2) => const { &[Vec3::new(-1.7, 1.7, 0.1)] },
-            (BuildingKind::Goods, 3) => const { &[Vec3::new(-0.6, 1.7, 0.2)] },
-            (BuildingKind::Goods, 4) => const { &[Vec3::new(-0.7, 1.7, 0.2)] },
-            (BuildingKind::Goods, 5) => const { &[Vec3::new(-1.1, 1.7, 0.2)] },
-            (BuildingKind::Goods, _) => const { &[Vec3::new(1.1, 1.7, 0.2)] },
-            _ => &[],
-        }
-    }
-
-    /// The middle of each fire that this place cooks on after dark, in the space of its `parts`.
-    pub(crate) fn fires(self) -> Vec<Vec3> {
-        let flame = |part: Part| {
-            let Part::Model(name, place) = part else { return None };
-            // The height of its coals or of its flames, in metres.
-            let height = match name {
-                "prop-grill" => 0.86,
-                "prop-food-soya" => 0.64,
-                "prop-food-braise" => 0.32,
-                "prop-food-beignet-fire" | "prop-cooking-fire" => 0.12,
-                _ => return None,
-            };
-            Some(place * (Vec3::Y * height))
-        };
-        self.parts().into_iter().filter_map(flame).collect()
-    }
-
-    /// The parasol that a bulb hangs under. Its cloth lets the light through.
-    pub(crate) fn lit_cloth(self) -> Option<(Vec3, Part)> {
-        let &bulb = self.bulbs().first()?;
-        // A parasol further away than its pole has no bulb.
-        let is_over_it = |part: &Part| {
-            matches!(part, Part::Model(name, place) if name.starts_with("prop-parasol")
-                && place.translation.xz().distance(bulb.xz()) < 0.5)
-        };
-        Some((bulb, self.parts().into_iter().find(is_over_it)?))
-    }
-}
-
-/// The bulb on the pole of the parasol of this pitch. The small ones get light from their neighbours.
-fn bulb_of(pitch: Pitch) -> &'static [Vec3] {
-    match pitch {
-        Pitch::Vegetables => const { &[Vec3::new(0.35, 1.7, 0.1)] },
-        Pitch::Fruit => const { &[Vec3::new(-0.35, 1.7, 0.15)] },
-        Pitch::Roots => const { &[Vec3::new(0.75, 1.7, 0.1)] },
-        Pitch::Fish => const { &[Vec3::new(-0.85, 1.7, 0.02)] },
-        Pitch::Pots => const { &[Vec3::new(-0.15, 1.7, 0.1)] },
-        Pitch::Food => const { &[Vec3::new(-0.25, 1.7, 0.1)] },
-        Pitch::Sacks | Pitch::Plantains | Pitch::Tomatoes => &[],
     }
 }

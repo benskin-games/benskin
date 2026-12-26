@@ -114,6 +114,7 @@ there from 1911 to 1991. These parts of it are on the map:
 | Mission | A hill of 9 m around 361, -302 | Gardens and quiet streets. The cathedral has no model yet: we found no photo of it |
 | Quarters with numbers | `x` 190 to 510, `z` 60 to 480 | Planned streets that nobody finished |
 | Low ground | `x` -190 to 190, `z` 300 to 480 | Crooked lanes on wet clay |
+| Statue of the railway worker | -286, 338 | Across the street from the station |
 
 `STANDING` in `mountain_town.rs` places these buildings. Photos of the real town inspired their models, but no
 place has to be a copy.
@@ -127,6 +128,7 @@ because it is level again before the edge of the map.
 | Part | Where | What is there |
 |---|---|---|
 | First village | -470, 770 | Traders on both sides of the road, on black earth |
+| Kapok tree | 15, 806 | Where the path to the forest village leaves the road |
 | First pass | 210, 740 | A hill of 9 m, with nobody on it |
 | Second village | 690, 560 | The largest one, where the road turns back |
 | Third village | -430, 30 | The last one before the mountains |
@@ -135,7 +137,7 @@ because it is level again before the edge of the map.
 ### The road to Mbouda
 
 Eight hills, none steeper than 12%, and two villages, one in each large bend. The first village has a
-small market with cattle. Between the bends, an earth track goes straight over the back of a hill:
+small market with cattle. An old baobab stands in the second, at -443, 22. Between the bends, an earth track goes straight over the back of a hill:
 shorter, but slower for a careful rider.
 
 Fog lies on this road in the morning, and a little of it in Mbouda. It lifts from 7:30 to 9:30:

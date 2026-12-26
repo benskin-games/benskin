@@ -66,7 +66,7 @@ const TENDED: f32 = 24.0;
 
 impl Clutter {
     /// All of them.
-    pub const ALL: [Self; 27] = [
+    pub const ALL: [Self; 33] = [
         Self::Sand,
         Self::Blocks,
         Self::Concrete,
@@ -94,6 +94,12 @@ impl Clutter {
         Self::Market(Pitch::Sacks),
         Self::Market(Pitch::Plantains),
         Self::Market(Pitch::Tomatoes),
+        Self::Market(Pitch::Leaves),
+        Self::Market(Pitch::Smoked),
+        Self::Market(Pitch::Medicine),
+        Self::Market(Pitch::Orchard),
+        Self::Market(Pitch::Cane),
+        Self::Market(Pitch::Harvest),
     ];
 
     /// Their width along the front of the building, their depth and their height, in metres.

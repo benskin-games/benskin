@@ -64,9 +64,9 @@ const HILLS: [(Point, f32, f32); 8] = [
 /// The lane of the small market is not straight across: this is the way from its left to its right.
 const ACROSS: (f32, f32) = (-0.132_163_7, 0.991_227_9);
 
-/// The roofs of the small market and the pens beside it.
-pub(super) const STANDING: [Standing; 5] = {
-    use BuildingKind::{CattlePen, CattleRamp, MarketShed};
+/// The roofs of the small market, the pens beside it, and the tree of the other village.
+pub(super) const STANDING: [Standing; 6] = {
+    use BuildingKind::{CattlePen, CattleRamp, MarketShed, OldBaobab};
     const RIGHT: (f32, f32) = ACROSS;
     const LEFT: (f32, f32) = (-ACROSS.0, -ACROSS.1);
     [
@@ -75,6 +75,8 @@ pub(super) const STANDING: [Standing; 5] = {
         Standing { kind: CattlePen, at: (620.1, -452.95), towards: LEFT },
         Standing { kind: CattlePen, at: (631.0, -451.5), towards: LEFT },
         Standing { kind: CattleRamp, at: (624.88, -473.7), towards: RIGHT },
+        // The second village meets under it.
+        Standing { kind: OldBaobab, at: (-443.5, 22.0), towards: (-0.905, -0.426) },
     ]
 };
 

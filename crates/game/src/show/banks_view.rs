@@ -19,6 +19,7 @@ use crate::{
     view::Earth,
 };
 
+mod coast;
 mod sheet;
 
 use sheet::Sheet;
@@ -156,7 +157,7 @@ fn dress(
         let (ground, water) = sheet::far(waters, waters, &squares);
         show(ground, water, middle, Some(Part { is_far: true }));
     }
-    let sea = sheet::beyond_the_coast(&town.0)
+    let sea = coast::beyond_the_coast(&town.0)
         .map(|(ground, water, starts)| (show(ground, water, Vec2::ZERO, None), starts));
     if let Some((sea, starts)) = sea {
         commands.entity(sea).insert(OpenSea(starts));

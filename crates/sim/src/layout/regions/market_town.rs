@@ -11,10 +11,10 @@ use crate::{
 const AREA: Area = Area { low: (-310.0, -300.0), high: (310.0, 300.0) };
 
 /// What people built at a spot of its own.
-pub(super) const STANDING: [Standing; 8] = {
+pub(super) const STANDING: [Standing; 11] = {
     use BuildingKind::{
-        BananaShed, CattlePen, CattleRamp, CattleShed, CocoaDryer, DrumMonument, RiderMonument,
-        ZebuStatue,
+        BananaShed, BananaTree, CattlePen, CattleRamp, CattleShed, CocoaDryer, CocoaTree,
+        DrumMonument, RiderMonument, TraderStatue, ZebuStatue,
     };
     const NORTH: (f32, f32) = (0.0, -1.0);
     const SOUTH: (f32, f32) = (0.0, 1.0);
@@ -27,6 +27,11 @@ pub(super) const STANDING: [Standing; 8] = {
         Standing { kind: CattleRamp, at: (120.0, 224.0), towards: NORTH },
         Standing { kind: CocoaDryer, at: (-60.0, 224.0), towards: NORTH },
         Standing { kind: BananaShed, at: (-100.0, 224.0), towards: NORTH },
+        // Where the street of the traders meets the main street.
+        Standing { kind: TraderStatue, at: (14.0, 196.0), towards: (-1.0, 0.0) },
+        // In line with the fronts of the shops, so that no wall hides them.
+        Standing { kind: CocoaTree, at: (-49.0, 219.5), towards: NORTH },
+        Standing { kind: BananaTree, at: (-88.0, 219.5), towards: NORTH },
     ]
 };
 
