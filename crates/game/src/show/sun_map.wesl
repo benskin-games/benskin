@@ -1,0 +1,79 @@
+// The shade of the sun, which costs no second drawing of the street. `sun_map.rs` makes a picture of
+// the ground around the player: how high the shade of the houses and of the trees reaches there.
+// The materials of the town, of the ground and of the plants carry it in place of a glow.
+
+import bevy_pbr::render::{
+    mesh_view_bindings::{lights, view},
+    pbr_bindings::{emissive_texture, emissive_sampler},
+    pbr_types::PbrInput,
+};
+
+// The width of a texel, in metres. As `CELL` in `sun_map.rs`.
+const CELL: f32 = 0.6;
+// The edge of a shade is this soft, in metres of height.
+const SOFT: f32 = 0.35;
+// The nearest part of a wall never shades itself: the picture knows no roof that stands out over it.
+const OFF_A_WALL: f32 = 1.3;
+const OFF_THE_GROUND: f32 = 0.3;
+// The sky is blue, so the shade is a little blue too.
+const SKY_TINT: vec3<f32> = vec3(0.93, 0.99, 1.13);
+// How much of the light of the sky a narrow passage loses.
+const CLOSED_IN: f32 = 0.42;
+
+fn hash(at: vec2<f32>) -> f32 {
+    var p = fract(vec3<f32>(at.xyx) * vec3<f32>(0.1031, 0.1030, 0.0973));
+    p += dot(p, p.yzx + 33.33);
+    return fract((p.x + p.y) * p.z);
+}
+
+fn noise(at: vec2<f32>) -> f32 {
+    let cell = floor(at);
+    let part = fract(at);
+    let ease = part * part * (3.0 - 2.0 * part);
+    let near = mix(hash(cell), hash(cell + vec2(1.0, 0.0)), ease.x);
+    let far = mix(hash(cell + vec2(0.0, 1.0)), hash(cell + vec2(1.0, 1.0)), ease.x);
+    return mix(near, far, ease.y);
+}
+
+// The shade of the houses, that of the leaves, and how closed in the place is, each from 0 to 1.
+fn shades(place: vec3<f32>, normal: vec3<f32>, to_sun: vec3<f32>) -> vec3<f32> {
+    let width = f32(textureDimensions(emissive_texture).x) * CELL;
+    let flat_way = max(length(to_sun.xz), 0.2);
+    let off = mix(OFF_THE_GROUND, OFF_A_WALL, 1.0 - smoothstep(0.3, 0.8, abs(normal.y)));
+    let start = place + normal * 0.1 + to_sun * (off / flat_way);
+    let side = vec2(-to_sun.z, to_sun.x) / flat_way * 0.45 * CELL;
+    let one = textureSampleLevel(emissive_texture, emissive_sampler, (start.xz + side) / width, 0.0);
+    let other = textureSampleLevel(emissive_texture, emissive_sampler, (start.xz - side) / width, 0.0);
+    let houses = smoothstep(vec2(-SOFT), vec2(SOFT), vec2(one.r, other.r) - start.y);
+    let below = smoothstep(vec2(-SOFT), vec2(SOFT), vec2(one.g, other.g) - start.y);
+    let above = smoothstep(vec2(-SOFT), vec2(SOFT), start.y - vec2(one.b, other.b));
+    // Light falls through between the leaves. Along a ray of the sun, the holes stay the same.
+    let on_the_ground = start.xz - to_sun.xz / max(to_sun.y, 0.1) * start.y;
+    let holes = noise(on_the_ground * 1.7) * 0.6 + noise(on_the_ground * 4.3) * 0.4;
+    let leaves = dot(below * above, vec2(0.5)) * (0.35 + 0.65 * smoothstep(0.66, 0.42, holes));
+    let closed = clamp(((one.a + other.a) * 0.5 - place.y) / 5.0, 0.0, 1.0);
+    // The picture ends before the haze does. Nobody sees where.
+    let away = distance(place.xz, view.world_position.xz) / width;
+    return vec3(dot(houses, vec2(0.5)), leaves, closed) * (1.0 - smoothstep(0.28, 0.37, away));
+}
+
+// Takes the light of the sun from what lies in the shade. `strength` is the share that it takes.
+fn under_the_sun(color: vec4<f32>, it: PbrInput, strength: f32) -> vec4<f32> {
+    if strength <= 0.0 {
+        return color;
+    }
+    let to_sun = lights.directional_lights[0].direction_to_light;
+    let found = shades(it.world_position.xyz, it.world_normal, to_sun);
+    let shade = max(found.x, found.y) * strength;
+    var sun = vec3(0.0);
+    for (var number = 0u; number < lights.n_directional_lights; number++) {
+        let light = lights.directional_lights[number];
+        sun += light.color.rgb * max(dot(it.N, light.direction_to_light), 0.0);
+    }
+    let base = it.material.base_color.rgb;
+    let taken = base * sun * (view.exposure / 3.14159) * shade;
+    // Where a sharp shadow of the engine took the light before, nothing is left to take.
+    let least = min(color.rgb, base * lights.ambient_color.rgb * view.exposure * 0.7);
+    let left = max(color.rgb - taken, least);
+    return vec4(left * mix(vec3(1.0), SKY_TINT, shade) * (1.0 - CLOSED_IN * found.z * (0.45 + 0.55 * shade)), color.a);
+}

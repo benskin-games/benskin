@@ -62,6 +62,7 @@ pub(crate) use alone::Alone;
 use bridges::Wholes;
 pub use far::FarTown;
 use far::{FarTowns, far_range, region};
+pub(crate) use far_groups::FarShapes;
 pub use loading::Loading;
 use looks::Looks;
 pub(crate) use mipmaps::with_smaller_copies;

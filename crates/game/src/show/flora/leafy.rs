@@ -18,11 +18,19 @@ use benskin_sim::quality::Platform;
 /// Leaves, grass and bark.
 pub(crate) type Leafy = ExtendedMaterial<StandardMaterial, Wind>;
 
-/// Moves the corners of a plant. `leafy.wesl` does it.
+/// Moves the corners of a plant, and darkens what lies in the shade. `leafy.wesl` does it.
 #[derive(Asset, AsBindGroup, TypePath, Debug, Clone, Default)]
-pub(crate) struct Wind {}
+pub(crate) struct Wind {
+    /// The share of the sunlight that the shade takes away, from 0 to 1, then nothing.
+    #[uniform(100)]
+    pub(crate) shade: Vec4,
+}
 
 impl MaterialExtension for Wind {
+    fn fragment_shader() -> ShaderRef {
+        Self::vertex_shader()
+    }
+
     fn vertex_shader() -> ShaderRef {
         ShaderRef::Path(
             AssetPath::from_path_buf(embedded_path!("leafy.wesl")).with_source("embedded"),

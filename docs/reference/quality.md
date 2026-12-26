@@ -24,7 +24,25 @@ A browser on a computer counts as a browser. The code asks for the level, never 
 Some graphics chips do not offer 2 samples: Medium then turns
 anti-aliasing off. Where a chip does not offer 8, Full takes 4.
 
-The evening casts shadows from 16:00 until the sun sets at 18:30. When the weather or the hour
+## The shade of the sun
+
+By day, everything that people built and every tree casts a shade on every level, also on Light. No
+level draws the street a second time for it. Another thread works out how high the shade reaches over
+each place around the player, and the materials of the ground, the town and the plants read it from one
+picture: `show/sun_map.rs`. The picture is made again when the sun turned by half a degree, or when the
+player went 40 m.
+
+| Level | Texels | Width | Memory |
+|---|---|---|---|
+| Least, Light | 640 x 640 | 384 m | 3.3 MB |
+| Medium and up | 1024 x 1024 | 614 m | 8.4 MB |
+
+It holds what stands still. People, vehicles that drive and the bike cast no shade in it, and take none.
+White clouds make the shade paler, and the clouds of the rain leave none.
+
+The column "Shadows" above is about the sharp shadows of the engine, near the player.
+
+The evening casts these shadows from 16:00 until the sun sets at 18:30. When the weather or the hour
 changes, all shadows get darker or paler together, and they always reach equally far.
 The moon and the lamps cast none. The browser draws one cascade at most.
 
