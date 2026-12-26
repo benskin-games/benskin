@@ -103,6 +103,25 @@ fn the_middle_tier_draws_whoever_is_far_away_with_fewer_triangles() {
     assert_eq!(plain_shapes(&mut app), 0);
 }
 
+/// Whoever comes into view must not show all their triangles in the first frame.
+#[test]
+fn whoever_is_hidden_and_far_away_wears_fewer_triangles_already() {
+    let mut app = loaded_from_the_start(at_the_best());
+    let world = app.world_mut();
+    let mut bodies = world.query_filtered::<(&Crosser, &mut Visibility), With<Crosser>>();
+    for (crosser, mut visibility) in bodies.iter_mut(world) {
+        if crosser.who == Who::Handcart {
+            *visibility = Visibility::Hidden;
+        }
+    }
+    app.insert_resource(on_a_phone(Quality::Medium));
+    let start = Instant::now();
+    while triangles(&mut app, Who::Handcart)[0] > 1_600 + 2_800 {
+        assert!(start.elapsed() < LONGEST_LOAD, "they keep all their triangles while hidden");
+        app.update();
+    }
+}
+
 /// Whether each part of this model wears a picture, and one that says how it shines.
 fn is_painted(app: &mut App, model: Model) -> bool {
     let world = app.world_mut();
