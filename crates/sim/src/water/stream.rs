@@ -38,6 +38,15 @@ pub struct Meeting {
     pub is_on_the_right: bool,
 }
 
+/// Where a river flows into the sea.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Mouth {
+    /// The place on the middle of the river where the sea starts.
+    pub at: (f32, f32),
+    /// Half the width of the river there.
+    pub half_width: f32,
+}
+
 impl Stream {
     /// Beside a bank, the water is this fast, as a share of the fastest water.
     const BESIDE_A_BANK: f32 = 0.25;
@@ -89,6 +98,18 @@ impl Reach<'_> {
 }
 
 impl Waters {
+    /// Every place where a river flows into the sea.
+    #[must_use]
+    pub fn mouths(&self) -> Vec<Mouth> {
+        let ends_in_the_sea = |river: &River| {
+            let is_out = |&(x, z): &(f32, f32)| self.out_at_sea(x, z) >= 0.0;
+            let at = river.points().iter().position(is_out)?;
+            let (left, right) = river.edges_of(at);
+            Some(Mouth { at: river.points()[at], half_width: f32::midpoint(left, right) })
+        };
+        self.rivers.iter().filter_map(ends_in_the_sea).collect()
+    }
+
     /// Every place where a river ends in another one.
     #[must_use]
     pub fn meetings(&self) -> Vec<Meeting> {
