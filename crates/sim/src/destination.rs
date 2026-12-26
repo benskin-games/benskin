@@ -12,7 +12,7 @@ mod strangers;
 
 /// The shortest and the longest ride that a client asks for, along the streets, in metres.
 const SHORTEST: f32 = 90.0;
-const LONGEST: f32 = 160.0;
+const LONGEST: f32 = 150.0;
 /// From the edge of the road to where the client gets off, in metres.
 const FROM_THE_EDGE: f32 = 1.0;
 

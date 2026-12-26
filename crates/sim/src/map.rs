@@ -16,14 +16,17 @@ mod area;
 pub(crate) mod beside;
 mod building;
 mod bump;
+mod filling;
 mod hill;
 mod known;
 mod lamp;
 mod landmark;
 mod life;
 mod object;
+mod row;
 mod runners;
 mod street;
+mod surface;
 mod ways;
 
 pub use area::{Area, Lot};
@@ -36,6 +39,7 @@ pub use object::{Object, ObjectKind, Vehicle, VehicleKind};
 pub(crate) use street::{MAIN_SETBACK, POLE_ASIDE};
 use street::{ON_IT, apart};
 pub use street::{OnStreet, Street};
+pub(crate) use surface::quality;
 
 /// The quality of a street that nobody looked after since long ago: patches of asphalt and ruts.
 pub const WORN: f32 = 0.4;
@@ -253,29 +257,6 @@ impl Map {
         }
         lines
     }
-}
-
-/// The quality of the road at `x`, `z` with these streets, the main ones first.
-pub(crate) fn quality(streets: &[Street], x: f32, z: f32) -> f32 {
-    let mut quality = WORN;
-    let mut main_road: f32 = 0.0;
-    for street in streets.iter().filter(|street| street.main) {
-        let place = street.locate(x, z);
-        let near = 1.0 - smooth(HALF_WIDTH + 1.0, HALF_WIDTH + 8.0, place.across.abs());
-        // Two main streets that follow each other share the metres where one becomes the other.
-        let half = QUALITY_CHANGES_OVER / 2.0;
-        let inside = place.along.min(street.length() - place.along).max(0.0);
-        let here = smooth(-half, half, inside - place.beyond);
-        quality += (street.quality - WORN) * near * here;
-        // Another street may go on from the end of the last one.
-        main_road = main_road.max(near * (1.0 - smooth(0.0, half, place.beyond)));
-    }
-    for street in streets.iter().filter(|street| !street.main) {
-        let place = street.locate(x, z);
-        let near = 1.0 - smooth(HALF_WIDTH, HALF_WIDTH + 4.0, place.across.abs().max(place.beyond));
-        quality += (street.quality - quality) * near * (1.0 - main_road);
-    }
-    quality
 }
 
 /// Whether the whole lot is on this ground.
