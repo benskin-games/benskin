@@ -20,7 +20,7 @@ use bevy::{
 use crate::{
     daylight::Daylight,
     finish::{Finished, TownPaint},
-    flora::{Leafy, PlantPaint},
+    flora::{Leafy, PlantPaint, Portrait},
     ground::{Shape, Town},
     mirror::Eye,
     play::groves::Groves,
@@ -238,6 +238,7 @@ struct Shaded<'w> {
     grounds: Option<ResMut<'w, Assets<Wet>>>,
     houses: Option<ResMut<'w, Assets<Finished>>>,
     leaves: Option<ResMut<'w, Assets<Leafy>>>,
+    portraits: Option<ResMut<'w, Assets<Portrait>>>,
 }
 
 /// Gives the picture and its strength to the materials, when they change.
@@ -274,7 +275,13 @@ fn darken(
         paint.extension.show.shade.x = strength;
     }
     if let (Some(one), Some(all)) = (&shaded.plants, &mut shaded.leaves)
-        && let Some(mut paint) = all.get_mut(&one.0)
+        && let Some(mut paint) = all.get_mut(&one.leaves)
+    {
+        paint.base.emissive_texture = Some(picture.clone());
+        paint.extension.shade.x = strength;
+    }
+    if let (Some(one), Some(all)) = (&shaded.plants, &mut shaded.portraits)
+        && let Some(mut paint) = all.get_mut(&one.portraits)
     {
         paint.base.emissive_texture = Some(picture);
         paint.extension.shade.x = strength;

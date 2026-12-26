@@ -6,7 +6,8 @@
 use avian3d::prelude::*;
 use benskin_sim::{
     cars::{
-        self as rule, BESIDE, Crosses, DRIVES, Driver, InFront, Lane, SEES, gives_way, stops_for,
+        self as rule, BESIDE, Crosses, DRIVES, Driver, InFront, LOST, Lane, SEES, bend, gives_way,
+        stops_for,
     },
     crash::Obstacle,
     crossing as people,
@@ -39,6 +40,12 @@ const ON_THE_STREET: f32 = 5.0;
 const JUMPED: f32 = 30.0;
 /// So many steps are enough to fill a street. One car comes in each.
 const FILLS: u8 = 100;
+
+/// The eye of the player and the middle of a car, above the road, in metres.
+const EYE: f32 = 4.0;
+const MIDDLE: f32 = 1.0;
+/// For so many steps, a car looks for a place that something hides. Then it takes one far away.
+const LOOKS_FOR: u8 = 64;
 
 /// How many cars drive.
 #[derive(Resource, Debug, Clone, Copy, PartialEq, Eq)]
@@ -133,6 +140,8 @@ struct Lanes {
     player: Option<Vec2>,
     /// For so many steps still, the street fills with cars, because the player is suddenly there.
     fills: u8,
+    /// For so many steps, no place was hidden.
+    looked: u8,
 }
 
 fn spawn(mut commands: Commands, cars: Res<Cars>, town: Res<Town>) {
@@ -142,6 +151,7 @@ fn spawn(mut commands: Commands, cars: Res<Cars>, town: Res<Town>) {
         dice: Dice::default(),
         player: None,
         fills: 0,
+        looked: 0,
     });
     bring(&mut commands, 0..cars.count);
 }
@@ -193,15 +203,28 @@ pub fn put(car: &mut EntityWorldMut, lane: Lane, along: f32) {
     car.insert((place, Visibility::Inherited)).remove::<ColliderDisabled>();
 }
 
-/// A car that the player left behind goes away, and comes back somewhere else out of sight.
+/// What hides a car from the player: anything that stands still.
+type Hides = (With<RigidBody>, Without<Car>, Without<Motorbike>, Without<Crosser>, Without<Sensor>);
+
+/// A car that the player left behind goes away, and comes back somewhere else. The player sees neither.
 fn come_and_go(
     mut commands: Commands,
-    (cars_of_the_game, seeds): (Res<Cars>, Res<Seeds>),
+    (space, hides): (SpatialQuery, Query<&RigidBody, Hides>),
+    (cars_of_the_game, seeds, shape): (Res<Cars>, Res<Seeds>, Res<Shape>),
     mut lanes: ResMut<Lanes>,
     player: Single<&Transform, (With<Bike>, Without<Car>)>,
     mut cars: Query<(Entity, &mut Car, &Transform, &mut LinearVelocity)>,
 ) {
+    let eye = player.translation + Vec3::Y * EYE;
     let player = player.translation.xz();
+    let is_hidden = |at: Vec3| {
+        let way = at + Vec3::Y * MIDDLE - eye;
+        let stands = |it: Entity| hides.get(it).is_ok_and(RigidBody::is_static);
+        let filter = SpatialQueryFilter::default();
+        Dir3::new(way).is_ok_and(|to| {
+            space.cast_ray_predicate(eye, to, way.length(), true, &filter, &stands).is_some()
+        })
+    };
     if lanes.player.replace(player).is_none_or(|last| last.distance(player) > JUMPED) {
         lanes.fills = FILLS;
     }
@@ -216,21 +239,40 @@ fn come_and_go(
     for (entity, mut car, place, mut velocity) in &mut cars {
         if let Some(lane) = &car.lane {
             let at = place.translation.xz();
-            let is_over = !lane.goes_on(lane.locate(at.into()).0);
-            if is_over || car.driver.is_lost(at.distance(player)) {
+            let along = lane.locate(at.into()).0;
+            let far = at.distance(player);
+            let is_over = !lane.goes_on(along);
+            if is_over || far > LOST || car.driver.is_lost(far) && is_hidden(place.translation) {
                 (car.lane, car.driver, velocity.0) = (None, Driver::default(), Vec3::ZERO);
                 commands.entity(entity).insert((ColliderDisabled, Visibility::Hidden));
+            } else {
+                let Lanes { all, dice, .. } = &mut *lanes;
+                let rng = dice.of(seeds.with(Behaviour::Cars, cars_of_the_game.seed));
+                if let Some(next) = rule::turns(all, lane, along, rng) {
+                    car.lane = Some(next);
+                }
             }
         } else if !is_taken {
-            let Lanes { all, dice, .. } = &mut *lanes;
+            let Lanes { all, dice, looked, .. } = &mut *lanes;
             let rng = dice.of(seeds.with(Behaviour::Cars, cars_of_the_game.seed));
+            let is_seen = |&(lane, along): &(usize, f32)| {
+                let (x, z) = all[lane].at(along);
+                !is_hidden(Vec3::new(x, shape.0.height(x, z), z))
+            };
+            let found = if !fills && *looked >= LOOKS_FOR {
+                rule::appears_in_view(all, player.into(), &here, rng)
+            } else {
+                rule::appears(all, player.into(), &here, fills, rng)
+                    .filter(|place| fills || !is_seen(place))
+            };
+            *looked = if found.is_some() { 0 } else { looked.saturating_add(1) };
             // One at a time: the next one must see where this one is.
-            if let Some((lane, along)) = rule::appears(all, player.into(), &here, fills, rng) {
+            is_taken = true;
+            if let Some((lane, along)) = found {
                 let lane = all[lane].clone();
                 commands.entity(entity).queue(move |mut car: EntityWorldMut| {
                     put(&mut car, lane, along);
                 });
-                is_taken = true;
             }
         }
     }
@@ -279,7 +321,7 @@ fn drive(
         let half = car.half();
         let (along, _) = lane.locate(at.xz().into());
         let ahead = |it: f32| (it - along) * lane.towards - half.y;
-        let mut in_front = Vec::new();
+        let mut in_front: Vec<InFront> = bend(&lane, along).into_iter().collect();
 
         let (low, high, long) = FEELER;
         let feeler = Collider::cuboid(2.0 * (half.x + BESIDE), high, long);
@@ -309,7 +351,9 @@ fn drive(
             in_front.extend(people.filter_map(|(member, z)| {
                 let [length, _, width] = member.who.size();
                 let aside = (member.across - at.x).abs() - half.x - length / 2.0;
-                stops_for(member.who, ahead(z) - width / 2.0, aside)
+                // The main street lies along `z`.
+                let gap = (z - at.z) * way.z.signum() - half.y;
+                stops_for(member.who, gap - width / 2.0, aside)
             }));
         } else {
             for &(x, z) in &lanes.crossings {
