@@ -5,7 +5,7 @@ use std::f32::consts::FRAC_PI_2;
 
 use benskin_sim::{
     clutter::Clutter,
-    map::{BuildingKind, ObjectKind, VehicleKind},
+    map::{BuildingKind, Crop, ObjectKind, VehicleKind},
 };
 use bevy::prelude::*;
 
@@ -185,6 +185,7 @@ impl Look {
             .flat_map(|kind| (0..Self::editions(kind)).map(move |it| Self::Building(kind, it)));
         buildings
             .chain(ObjectKind::ALL.map(Self::Object))
+            .chain([Self::Object(ObjectKind::Crop(Crop::Tea))])
             .chain(Tree::ALL.map(Self::Tree))
             .chain(Clutter::ALL.map(Self::Beside))
             .chain(VehicleKind::ALL.map(Self::Vehicle))
@@ -257,11 +258,12 @@ impl Look {
     /// Whether it grows. From far, plants show one by one: they have too many triangles to be seen
     /// together with the houses behind the player.
     pub fn is_plant(self) -> bool {
-        use ObjectKind::{BananaPlant, Bush, Crop, LargeTree, Palm, SmallTree};
+        use ObjectKind::{BananaPlant, Bush, LargeTree, Palm, SmallTree};
         matches!(
             self,
             Self::Tree(_)
-                | Self::Object(LargeTree | SmallTree | Palm | BananaPlant | Bush | Crop(_))
+                | Self::Object(ObjectKind::Crop(_))
+                | Self::Object(LargeTree | SmallTree | Palm | BananaPlant | Bush)
                 | Self::Beside(Clutter::Bougainvillea)
         )
     }

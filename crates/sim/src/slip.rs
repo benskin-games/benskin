@@ -33,7 +33,7 @@ impl Soil {
             Self::RedClay => 0.42,
             Self::ValleyClay => 0.4,
             Self::CoastSand => 0.8,
-            Self::Volcanic => 0.65,
+            Self::Volcanic | Self::BlackEarth => 0.65,
             Self::PaleSand => 0.9,
             Self::CrackedClay => 0.45,
         }
