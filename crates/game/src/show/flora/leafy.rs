@@ -10,6 +10,7 @@ use bevy::{
 };
 
 use super::{
+    clear::ClearPlugin,
     portrait,
     room::{Shapes, Solid, measure},
     sheet::{self, Sheet},
@@ -35,7 +36,8 @@ pub(crate) struct Wind {
     /// country, as in [`Laid`](benskin_sim::country::Laid): how far it is turned, and where its zero is.
     #[uniform(100)]
     pub(crate) shade: Vec4,
-    /// 1 where bark has a relief, then nothing.
+    /// 1 where bark has a relief. Then how far the player is from a camera that follows them, or 0:
+    /// `clear.rs`.
     #[uniform(100)]
     pub(super) bark: Vec4,
     /// The middle of what the player bends, how far it reaches, and how far a plant is that still bends.
@@ -107,7 +109,7 @@ impl Plugin for FloraPlugin {
             app.init_resource::<Assets<Leafy>>().init_resource::<Assets<Portrait>>();
         }
         app.init_resource::<PlantPaint>()
-            .add_plugins(TouchPlugin)
+            .add_plugins((TouchPlugin, ClearPlugin))
             .init_resource::<Shapes>()
             .init_resource::<Solid>()
             .add_systems(PreUpdate, hang_pictures.run_if(|it: Res<Album>| !it.is_painted()))
