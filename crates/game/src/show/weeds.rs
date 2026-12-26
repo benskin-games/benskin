@@ -13,11 +13,13 @@ use benskin_sim::{
 use bevy::{camera::visibility::VisibilityRange, light::NotShadowCaster, prelude::*};
 
 use crate::{
-    flora::{FloraPlugin, Leafy, PlantPaint, Solid},
+    flora::{FloraPlugin, Leafy, Net, PlantPaint, Solid},
     ground::{self, Piece, Shape, Town},
     mirror::{Eye, not_mirrored},
     quality::QualityChoice,
-    travel::{MakesAhead, MapStage, OfAMap, OnEachMap, ThisMap},
+    travel::{
+        Journey, MakesAhead, MapStage, OfAMap, OnEachMap, Over, RidesOver, ThisMap, rides_over,
+    },
     view::SeenGround,
     work::Work,
 };
@@ -114,6 +116,7 @@ impl Plugin for WeedsPlugin {
         app.init_resource::<Squares>()
             .makes_ahead::<Verges>()
             .on_each_map(MapStage::After, || prepare)
+            .add_systems(RidesOver, keep)
             .add_systems(Update, (grow_and_go, show).chain().run_if(resource_exists::<Field>));
     }
 }
@@ -127,7 +130,7 @@ struct Field {
     material: Handle<Leafy>,
 }
 
-/// The squares around the camera, by their place on the map.
+/// The squares around the camera, by their place in the country.
 #[derive(Resource, Default)]
 struct Squares {
     level: Option<Level>,
@@ -155,18 +158,20 @@ struct Verges(Verge, Vec<Piece>);
 
 impl OfAMap for Verges {
     fn of(town: &Town, _: &Shape) -> Self {
-        Self(Verge::of(&town.0), pieces(&town.0))
+        Self(Verge::of(town.0.shown()), pieces(town.0.shown()))
     }
 }
 
 fn prepare(
     mut commands: Commands,
     map: ThisMap,
-    mut squares: ResMut<Squares>,
+    (mut squares, journey): (ResMut<Squares>, Option<Res<Journey>>),
     (solid, paint): (Res<Solid>, Res<PlantPaint>),
 ) {
-    // Those of the last map left with it.
-    squares.here.clear();
+    if !rides_over(journey) {
+        // Those of the last map left with it.
+        squares.here.clear();
+    }
     let Verges(verge, pieces) = map.part();
     commands.insert_resource(Field {
         verge,
@@ -176,6 +181,12 @@ fn prepare(
     });
 }
 
+/// The plants around a rider who comes over a gate stay: the same ones grow on both maps.
+fn keep(over: Res<Over>, squares: Res<Squares>) {
+    squares.here.values().for_each(|&it| over.keep(it));
+}
+
+/// The part of the country that a square covers.
 fn area_of(growth: Growth, (_, column, row): Square) -> Area {
     let (side, half) = (growth.square, growth.square / 2.0);
     Area::around((column as f32 * side, row as f32 * side), (half, half))
@@ -203,7 +214,8 @@ fn grow_and_go(
 ) {
     let level = choice.map_or(Level::Least, |choice| choice.level());
     let layers = layers(level);
-    let Vec3 { x, z, .. } = camera.translation;
+    let net = Net::over(town.0.region);
+    let (x, z) = net.out(camera.translation.xz()).into();
     let is_new_level = squares.level.replace(level) != Some(level);
     squares.here.retain(|&square, &mut entity| {
         let stays = !is_new_level && {
@@ -223,7 +235,9 @@ fn grow_and_go(
             if !is_near || squares.here.contains_key(&square) {
                 continue;
             }
-            if !town.0.ground.iter().any(|ground| ground.overlaps(&area)) {
+            let middle = Vec2::from(area.middle());
+            let area = net.part(&area);
+            if !town.0.shown().ground.iter().any(|ground| ground.overlaps(&area)) {
                 continue;
             }
             let (verge, solid) = (field.verge.within(&area), field.solid.within(&area));
@@ -231,20 +245,19 @@ fn grow_and_go(
             let pieces: Vec<Piece> = near.copied().collect();
             // A piece of the main street reaches far out of the square.
             let relief = shape.0.within(&area.grown(2.0 * STRIP));
-            let ground = town.0.ground.clone();
+            let ground = town.0.shown().ground.clone();
             let work = Work::start(move || {
                 let seen = SeenGround::within(&relief, &pieces, &area);
                 let mut plants = Plants::default();
-                plants.grow(&relief, &seen, (&verge, &solid), &ground, (square, area), growth);
+                plants.grow(&relief, &seen, (&verge, &solid), &ground, (net, square), growth);
                 plants.mesh()
             });
-            let (x, z) = area.middle();
             let entity = commands
                 .spawn((
                     Name::new("Weeds"),
                     Weeds,
                     Growing { mesh: Some(work), seen: growth.fades() },
-                    Transform::from_xyz(x, 0.0, z),
+                    net.place(middle),
                     Visibility::default(),
                 ))
                 .id();

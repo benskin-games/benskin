@@ -1,6 +1,7 @@
 // The rain that runs off a street. It gathers in a brown stream along each side of the road and runs
 // down the slope: into the next street, and in the end into a river. `wet.wesl` draws it as water.
 
+import benskin::show::country::in_the_country;
 import benskin::show::ground::{cover_map, cover_sampler, water};
 import benskin::show::street_water::noise;
 
@@ -51,10 +52,11 @@ fn runoff(place: vec2<f32>, normal: vec3<f32>, seconds: f32, far: f32) -> Stream
     if abs(away) > WANDERS + WIDE * 1.5 {
         return stream;
     }
-    let bend = (noise(place * 0.3 + 3.0).x - 0.5) * 2.0 * WANDERS;
-    let half = mix(THIN, WIDE, runs) * (0.3 + 1.4 * noise(place * 0.55 + 21.0).x);
+    let at = in_the_country(place);
+    let bend = (noise(at * 0.3 + 3.0).x - 0.5) * 2.0 * WANDERS;
+    let half = mix(THIN, WIDE, runs) * (0.3 + 1.4 * noise(at * 0.55 + 21.0).x);
     let blur = 0.05 + 0.004 * far;
-    let ragged = (noise(place * 1.9).x - 0.5) * 0.3 + (noise(place * 5.0).x - 0.5) * 0.14;
+    let ragged = (noise(at * 1.9).x - 0.5) * 0.3 + (noise(at * 5.0).x - 0.5) * 0.14;
     stream.covers = (1.0 - smoothstep(half - blur, half + blur, abs(away - bend) + ragged))
         * smoothstep(0.03, 0.15, runs) * (1.0 - smoothstep(0.6, 1.0, far / SEEN));
     if stream.covers <= 0.0 {

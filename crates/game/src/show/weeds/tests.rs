@@ -27,7 +27,14 @@ fn most(level: Level) -> usize {
         let area = area_of(growth, square);
         let (verge, solid) = (verge.within(&area), solid.within(&area));
         let mut plants = Plants::default();
-        plants.grow(&relief, &seen, (&verge, &solid), &map.ground, (square, area), growth);
+        plants.grow(
+            &relief,
+            &seen,
+            (&verge, &solid),
+            &map.ground,
+            (Net::over(map.region), square),
+            growth,
+        );
         plants.triangles.len()
     });
     let counts: BTreeMap<_, _> = squares.into_iter().zip(counts).collect();
