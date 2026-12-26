@@ -23,6 +23,7 @@ fn count(level: Level) -> (usize, f32, usize) {
             level,
             trees.iter().chain(casts).chain(bushes).map(|it| it.1),
         )),
+        net: Net::over(map.region),
     };
     let places = map
         .streets

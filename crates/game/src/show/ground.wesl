@@ -164,10 +164,10 @@ fn mended(place: vec2<f32>, often: f32) -> f32 {
     return select(-1.0, -max(away.x, away.y), own.x < often);
 }
 
-// The colour of the ground at `place`, and how many metres its grain stands up. `wet` is how wet the earth of a hole is, or -1 where a
+// The colour of the ground at `map_place`, which is `place` in the country, and how many metres its grain stands up. `wet` is how wet the earth of a hole is, or -1 where a
 // speed bump was painted. `worn` is how much cars wore a rut.
-fn ground(place: vec2<f32>, wet: f32, worn: f32) -> vec4<f32> {
-    let on_the_map = (place - water.cover_from + 0.5) / water.cover_size;
+fn ground(map_place: vec2<f32>, place: vec2<f32>, wet: f32, worn: f32) -> vec4<f32> {
+    let on_the_map = (map_place - water.cover_from + 0.5) / water.cover_size;
     let cover = textureSample(cover_map, cover_sampler, on_the_map, 0);
     let lane = textureSample(cover_map, cover_sampler, on_the_map, 1);
     let inside = cover.r * 4.0 - 2.0;

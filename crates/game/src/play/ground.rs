@@ -216,10 +216,10 @@ struct Floors(Vec<Stretch>, Result<Collider>);
 
 impl OfAMap for Floors {
     fn of(town: &Town, shape: &Shape) -> Self {
-        let (corners, triangles) = yards_grid(&shape.0, &town.0);
+        let (corners, triangles) = yards_grid(&shape.0, town.0.shown());
         let flags = TrimeshFlags::FIX_INTERNAL_EDGES;
         let yards = Collider::try_trimesh_with_config(corners, triangles, flags);
-        let mut stretches = stretches(&town.0);
+        let mut stretches = stretches(town.0.shown());
         // Where a rider comes in, the ground must be there in the same frame.
         for stretch in &mut stretches {
             let near = |gate: &Gate| {

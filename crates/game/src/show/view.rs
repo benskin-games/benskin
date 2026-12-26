@@ -130,7 +130,10 @@ impl Plugin for ViewPlugin {
             )
             .makes_ahead::<dressing::FarGrounds>()
             .makes_ahead::<ground_look::Covers>()
-            .on_each_map(MapStage::After, || (dress_the_map, ground_look::cover_the_ground))
+            .makes_ahead::<dressing::FirstGround>()
+            .on_each_map(MapStage::After, || {
+                (dress_the_map, dressing::bring_the_first_ground, ground_look::cover_the_ground)
+            })
             .add_systems(
                 Update,
                 (

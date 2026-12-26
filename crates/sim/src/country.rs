@@ -7,8 +7,10 @@
 use crate::region::Region;
 
 mod laid;
+mod seam;
 
 pub use laid::Laid;
+pub use seam::Seam;
 
 /// A mountain of its own.
 #[derive(Debug, Clone, Copy, PartialEq)]

@@ -84,6 +84,9 @@ impl Looks {
 #[derive(Component)]
 pub struct Scrap;
 
+/// So many animals get their look in one frame: a large town has hundreds, and nobody sees them yet.
+const AT_ONCE: usize = 12;
+
 /// Numbers that tell the animals apart. A large town has more animals than there are numbers.
 fn numbers() -> impl Iterator<Item = u8> {
     (0..=u8::MAX).cycle()
@@ -95,9 +98,12 @@ fn dress(
     mut crossers: ResMut<crossing_view::Looks>,
     mut meshes: ResMut<Assets<Mesh>>,
     mut materials: ResMut<Assets<StandardMaterial>>,
-    chasers: Query<(Entity, &Chaser), Added<Chaser>>,
+    chasers: Query<(Entity, &Chaser), Without<Going>>,
+    mut dressed: Local<usize>,
 ) {
-    for (number, (body, chaser)) in numbers().zip(&chasers) {
+    let new = numbers().skip(*dressed % 256).zip(chasers.iter().take(AT_ONCE));
+    for (number, (body, chaser)) in new {
+        *dressed += 1;
         let beast = chaser.beast();
         let ground = -beast.size()[1] / 2.0;
         let (shape, paint) = looks.plain(beast, &mut crossers, &mut meshes, &mut materials);
