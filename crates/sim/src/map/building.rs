@@ -68,7 +68,7 @@ pub enum BuildingKind {
     /// The home of a fisherman, of old cement walls with openwork blocks.
     BlockHouse,
     /// The bar on the beach.
-    BeachBar,
+    FishersBar,
     /// The shelter where the boats sell their fish.
     FishShelter,
     /// A small shed where fish is smoked over drums.
@@ -149,7 +149,7 @@ impl BuildingKind {
         Self::ChiefHall,
         Self::BoardHouse,
         Self::BlockHouse,
-        Self::BeachBar,
+        Self::FishersBar,
         Self::FishShelter,
         Self::Smokehouse,
         Self::Lighthouse,
@@ -208,7 +208,7 @@ impl BuildingKind {
             Self::ChiefHall => (13.0, 13.0, 15.0),
             Self::BoardHouse => (10.3, 6.6, 3.4),
             Self::BlockHouse => (8.1, 5.7, 3.2),
-            Self::BeachBar => (9.1, 6.4, 3.2),
+            Self::FishersBar => (9.1, 6.4, 3.2),
             Self::FishShelter => (9.3, 5.5, 3.2),
             Self::Smokehouse => (5.3, 3.6, 2.8),
             Self::Lighthouse => (3.9, 4.5, 15.0),

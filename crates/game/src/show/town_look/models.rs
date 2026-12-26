@@ -179,7 +179,7 @@ fn building(kind: BuildingKind, edition: u8) -> Vec<Part> {
         (
             BuildingKind::BoardHouse
             | BuildingKind::BlockHouse
-            | BuildingKind::BeachBar
+            | BuildingKind::FishersBar
             | BuildingKind::FishShelter
             | BuildingKind::Smokehouse
             | BuildingKind::Lighthouse,

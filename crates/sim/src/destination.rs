@@ -161,14 +161,17 @@ fn apart(street: &Street, one: (f32, f32), other: (f32, f32)) -> f32 {
 /// Whether someone can live, work or shop there.
 fn has_a_door(kind: BuildingKind) -> bool {
     use BuildingKind::{
-        CarvedPoles, Display, Floodlight, Goal, Goods, PoliceHut, StadiumStand, StadiumTerrace,
-        StadiumWall, Terrace, Unfinished, WaterTower,
+        CarvedPoles, Display, FishShelter, Floodlight, Goal, Goods, Lighthouse, PoliceHut,
+        Smokehouse, StadiumStand, StadiumTerrace, StadiumWall, Terrace, Unfinished, WaterTower,
     };
     let is_a_part = matches!(
         kind,
         StadiumStand | StadiumTerrace | StadiumWall | Floodlight | Goal | CarvedPoles
     );
-    !is_a_part && !matches!(kind, Goods | Terrace | Display | PoliceHut | Unfinished | WaterTower)
+    let of_the_fishers = matches!(kind, FishShelter | Smokehouse | Lighthouse);
+    !is_a_part
+        && !of_the_fishers
+        && !matches!(kind, Goods | Terrace | Display | PoliceHut | Unfinished | WaterTower)
 }
 
 /// The side of the road in front of a building.
@@ -207,6 +210,13 @@ mod tests {
             });
             assert!(on_a_road, "{x}, {z}");
         }
+    }
+
+    #[test]
+    fn nobody_rides_to_a_building_of_the_fishers_without_a_door() {
+        use BuildingKind::{FishShelter, FishersBar, Lighthouse, Smokehouse};
+        assert!(![FishShelter, Smokehouse, Lighthouse].into_iter().any(has_a_door));
+        assert!(has_a_door(FishersBar));
     }
 
     #[test]

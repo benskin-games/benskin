@@ -9,7 +9,7 @@ pub(super) fn of(kind: BuildingKind) -> Option<&'static Plan> {
     match kind {
         BuildingKind::BoardHouse => Some(&BOARD_HOUSE),
         BuildingKind::BlockHouse => Some(&BLOCK_HOUSE),
-        BuildingKind::BeachBar => Some(&BEACH_BAR),
+        BuildingKind::FishersBar => Some(&FISHERS_BAR),
         BuildingKind::FishShelter => Some(&FISH_SHELTER),
         BuildingKind::Smokehouse => Some(&SMOKEHOUSE),
         _ => None,
@@ -33,7 +33,7 @@ const BLOCK_HOUSE: Plan =
     Plan { blocks: &[[-3.6, 3.58, -2.22, 2.12, UP], [-4.05, -3.5, 2.05, 2.7, 0.95]], ..NONE };
 
 /// Its two rooms, the counter, the stools and a table.
-const BEACH_BAR: Plan = Plan {
+const FISHERS_BAR: Plan = Plan {
     blocks: &[
         [-4.11, 4.1, -2.65, 1.15, UP],
         [0.3, 4.0, 1.15, 1.55, 1.1],

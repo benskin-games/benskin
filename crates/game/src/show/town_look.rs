@@ -99,7 +99,7 @@ impl Look {
             // Through the curtain.
             (BuildingKind::BoardHouse, _) => &[(-2.7, 2.5)],
             (BuildingKind::BlockHouse, _) => &[(0.3, 2.5)],
-            (BuildingKind::BeachBar, _) => &[(-0.5, 3.2)],
+            (BuildingKind::FishersBar, _) => &[(-0.5, 3.2)],
             (BuildingKind::MinistryTower, _) => &[(0.0, 5.0)],
             // The first one has high stairs, and nobody climbs them.
             (BuildingKind::MinistrySlab, 1..) => &[(0.0, 7.8)],

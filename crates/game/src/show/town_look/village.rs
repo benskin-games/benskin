@@ -27,7 +27,7 @@ pub(super) fn models(look: Look) -> Option<[&'static str; 2]> {
         Look::Building(BuildingKind::BlockHouse, _) => {
             ["building-fisher-house-2", "building-fisher-house-2-simple"]
         }
-        Look::Building(BuildingKind::BeachBar, _) => {
+        Look::Building(BuildingKind::FishersBar, _) => {
             ["building-beach-bar", "building-beach-bar-simple"]
         }
         Look::Building(BuildingKind::FishShelter, _) => {
@@ -122,7 +122,7 @@ pub(super) fn frame(look: Look) -> Vec<(Vec3, Vec3, Option<Color>)> {
             part([-3.3, 2.35, -0.9], [3.3, 2.7, 0.7], SHEETS),
         ],
         // Its right half is open, up to the shelves.
-        Look::Building(BuildingKind::BeachBar, _) => vec![
+        Look::Building(BuildingKind::FishersBar, _) => vec![
             part([-3.8, 0.0, -2.35], [0.3, 2.15, 0.9], BLUE),
             part([0.3, 0.0, -2.35], [3.8, 2.15, -0.1], BLUE),
             part([-3.8, 2.15, -1.8], [3.8, 2.6, -0.1], SHEETS),

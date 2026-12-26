@@ -9,7 +9,7 @@ use crate::map::BuildingKind;
 pub(super) const STANDING: [Standing; 3] = {
     const TO_THE_ROAD: (f32, f32) = (-0.0484, -0.9988);
     [
-        Standing { kind: BuildingKind::BeachBar, at: (501.5, 680.9), towards: TO_THE_ROAD },
+        Standing { kind: BuildingKind::FishersBar, at: (501.5, 680.9), towards: TO_THE_ROAD },
         Standing { kind: BuildingKind::FishShelter, at: (526.6, 680.2), towards: TO_THE_ROAD },
         Standing { kind: BuildingKind::Smokehouse, at: (538.0, 678.1), towards: TO_THE_ROAD },
     ]
