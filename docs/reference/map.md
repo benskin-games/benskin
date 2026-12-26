@@ -360,6 +360,7 @@ The player never sees a car come or go. A car appears 155 metres from the bike a
 metres, but only behind a house or something else that hides it. In the open, it appears at 255
 metres and goes away at 265 metres. The picture shows no car beyond 250 metres. At the start of a
 game, and after a jump to another place, cars appear from 45 metres on. So the road is never empty.
+The picture shows nothing on its way between two such places: `show/view/leaps.rs` sees to it.
 
 Cars keep to the right and never overtake. A driver stops for anything solid in front of the car,
 and for people and animals on the road. A car of an avenue lets the main street go first. The rule is
