@@ -1,5 +1,11 @@
+use std::collections::VecDeque;
+
 use super::*;
-use crate::{checkpoint::OUT_OF_THE_WAY, map::STRIP, tariffs::Tariffs};
+use crate::{
+    checkpoint::OUT_OF_THE_WAY,
+    map::{Life, STRIP},
+    tariffs::Tariffs,
+};
 
 const SEED: u32 = 21;
 
@@ -118,4 +124,135 @@ fn the_way_around_takes_about_as_long_as_the_simulated_days_say() {
     let told = Tariffs::shipped().unwrap().time.detour as f32;
     println!("a way around takes {average} s more");
     assert!((average - told).abs() < 8.0, "{average} s on the map, {told} s in the tariffs");
+}
+
+/// Three long lanes, each of short parts that turn a little at each bend, and two streets that join
+/// them. The lane in the middle, number 0, goes on after both.
+fn bent() -> Map {
+    let bend = |at: i16, z: f32| (f32::from(at) * 20.0, z + 20.0 * (f32::from(at) * 0.3).sin());
+    let lane = |ends: Range<i16>, z| ends.map(|at| bend(at, z)).collect::<Vec<_>>();
+    let across = |at| [-200.0, 0.0, 200.0].map(|z| bend(at, z)).to_vec();
+    let lanes =
+        [lane(-12..33, 0.0), lane(0..21, -200.0), lane(0..21, 200.0), across(0), across(20)];
+    let parts = (0..).zip(lanes).flat_map(|(number, points)| {
+        let mut before = 0.0;
+        let parts = points.windows(2).map(|two| {
+            let part = Street::new(two[0], two[1], 0.8, Life::Homes).part_of(number, before);
+            before += part.length();
+            part
+        });
+        parts.collect::<Vec<_>>()
+    });
+    let empty = Map {
+        region: Region::FirstRoad,
+        places: Vec::new(),
+        shortcuts: Vec::new(),
+        ..Map::first(SEED)
+    };
+    Map { streets: parts.collect(), first_streets: 0, older_streets: 0, ..empty }
+}
+
+#[test]
+fn a_lane_of_many_bends_has_places_in_both_directions() {
+    let places = Places::of(&bent());
+    let on_it = || places.spots.iter().zip(&places.lines).filter(|it| it.1.lane == 0);
+    for sign in [-1.0, 1.0] {
+        let found = on_it().filter(|(spot, _)| spot.from.0 * sign > 0.0).count();
+        assert!(found >= 10, "{found} from {sign}");
+    }
+}
+
+#[test]
+fn the_colleague_stands_beside_the_same_lane_and_looks_along_it() {
+    let places = Places::of(&bent());
+    assert!(!places.spots.is_empty());
+    for (spot, line) in places.spots.iter().zip(&places.lines) {
+        let (at, from) = places.colleague(spot).unwrap();
+        let lane = &places.lanes[line.lane];
+        let beside = lane.parts().iter().filter(|part| {
+            let place = part.locate(at.0, at.1);
+            let follows = part.ahead().0 * from.0 + part.ahead().1 * from.1;
+            (place.across.abs() - COLLEAGUE_BESIDE).abs() < 0.01 && follows.abs() > 0.999
+        });
+        let away = beside.map(|part| part.before + part.locate(at.0, at.1).along - line.along);
+        assert!(away.map(f32::abs).any(|away| (away - WARNED).abs() < 0.01), "{spot:?}");
+    }
+}
+
+#[test]
+fn a_driver_meets_a_check_behind_a_bend() {
+    let places = Places::of(&bent());
+    let is_met = |spot: &Spot, line: &OnLane, away: f32, way: f32| {
+        let lane = &places.lanes[line.lane];
+        let towards = lane.towards(line.along, spot.from);
+        let (at, ahead) = lane.at(line.along + towards * away);
+        let way = (-ahead.0 * towards * way, -ahead.1 * towards * way);
+        places.ahead(at, way).contains(&spot)
+    };
+    for (spot, line) in places.spots.iter().zip(&places.lines).step_by(7) {
+        assert!(is_met(spot, line, APPEARS.0 + 1.0, 1.0), "{spot:?}");
+        assert!(!is_met(spot, line, APPEARS.0 + 1.0, -1.0), "{spot:?} behind the driver");
+        assert!(!is_met(spot, line, APPEARS.0 - 5.0, 1.0), "{spot:?} in sight");
+    }
+}
+
+/// For each stop, the one that follows on the fastest way to `goal`.
+fn ways_to(goal: usize, ways: &Ways) -> Vec<Option<usize>> {
+    let (mut seconds, mut follows) = (vec![f32::MAX; ways.next.len()], vec![None; ways.next.len()]);
+    seconds[goal] = 0.0;
+    let mut waiting = VecDeque::from([goal]);
+    while let Some(here) = waiting.pop_front() {
+        for &(there, leg) in &ways.next[here] {
+            if seconds[here] + leg < seconds[there] {
+                (seconds[there], follows[there]) = (seconds[here] + leg, Some(here));
+                waiting.push_back(there);
+            }
+        }
+    }
+    follows
+}
+
+/// How many checks a driver meets on 10 km who takes the fastest way from one place to the next.
+fn checks_met(region: Region) -> f32 {
+    let map = Map::of(region, SEED);
+    let (places, ways) = (Places::of(&map), Ways::of(&map));
+    let mut luck = fastrand::Rng::with_seed(7);
+    let (mut here, mut way_ridden, mut ridden, mut met) = (0, 0.0, 0.0, 0.0);
+    while way_ridden < 300_000.0 {
+        let follows = ways_to(luck.usize(..ways.stops.len()), &ways);
+        while let Some(there) = follows[here] {
+            let leg = Street::new(ways.stops[here], ways.stops[there], 1.0, Life::Homes);
+            for step in 1..=(leg.length() / 10.0) as u16 {
+                ridden += 10.0;
+                if ridden < places.apart {
+                    continue;
+                }
+                let at = leg.point(f32::from(step) * 10.0, 0.0);
+                if let Some(spot) = luck.choice(places.ahead(at, leg.ahead())) {
+                    ridden = 0.0;
+                    met += crate::checkpoint::chance_on(spot.road);
+                }
+            }
+            way_ridden += leg.length();
+            here = there;
+        }
+    }
+    met * 10_000.0 / way_ridden
+}
+
+/// A person chose this number: more bends and longer streets bring no more checks. The large town keeps
+/// the 9 that it had until its streets are drawn anew.
+#[test]
+fn a_driver_meets_about_six_checks_on_ten_kilometres_of_every_map() {
+    let met = Region::ALL.map(|region| (region, checks_met(region)));
+    println!("{met:?}");
+    for (region, checks) in met {
+        // Few officers walk into the forest.
+        if region == Region::ForestVillage {
+            assert!(checks < 6.0, "{checks}");
+            continue;
+        }
+        let wanted = if region == Region::LargeTown { 9.0 } else { 6.0 };
+        assert!((wanted - 1.0..=wanted + 1.0).contains(&checks), "{region:?}: {checks}");
+    }
 }

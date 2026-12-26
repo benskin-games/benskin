@@ -1,8 +1,11 @@
 //! How a fallen pole closes a street: its torn cables on sticks, with red rags on them that a rider
 //! sees from far, and its stump. The pole itself is one of the things of the town.
 
+mod button;
+
 use bevy::prelude::*;
 
+pub use self::button::PoleButtonPlugin;
 use crate::{
     crossing_view::{EARTH, Looks, RED},
     fallen_poles::{CABLE, Stump, TornCable},

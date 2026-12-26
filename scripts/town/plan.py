@@ -2,7 +2,11 @@
 
 import math, random, os, runpy
 
-C = runpy.run_path(os.path.join(os.path.dirname(os.path.abspath(__file__)), os.environ.get("TOWN", "large_town") + ".py"))
+# The town is the name of a file beside this one, never a path.
+TOWN = os.environ.get("TOWN", "large_town")
+if not TOWN.isidentifier():
+    raise SystemExit(f"TOWN needs the name of a town file, such as large_town, not {TOWN!r}")
+C = runpy.run_path(os.path.join(os.path.dirname(os.path.abspath(__file__)), TOWN + ".py"))
 
 
 def cat(p, n=14):
@@ -148,6 +152,12 @@ def field(p, wob):
             an = 2 * math.atan2(b[1] - a[1], b[0] - a[0])
             sx += w * math.cos(an)
             sy += w * math.sin(an)
+    if "SLOPE" in C:
+        # on a mountain, some streets stay level and the others climb
+        (mx, mz), w = C["SLOPE"]
+        an = 2 * (math.atan2(p[1] - mz, p[0] - mx) + math.pi / 2)
+        sx += w * math.cos(an)
+        sy += w * math.sin(an)
     an = math.atan2(sy, sx) / 2
     f = lambda x, z: math.sin(x / 71 + z / 53) + math.sin(x / 37 - z / 83 + 2) + math.sin(z / 41 + 1)
     return an + wob * 0.55 * f(*p)
@@ -260,6 +270,9 @@ KIND = dict(
     none=((8, 10), (7, 8), 70, (158, 126, 96)),
 )
 
+if "WALLS" in C:
+    KIND = {k: v[:3] + (C["WALLS"].get(k, C["WALLS"][""]),) for k, v in KIND.items()}
+
 
 def corners(c, h, w, d):
     u = (math.cos(h), math.sin(h))
@@ -331,4 +344,4 @@ if __name__ == "__main__":
         )
         for c, p, n in roads
     ]
-    open(os.environ.get("TOWN", "large_town") + ".json", "w").write(json.dumps(out))
+    open(TOWN + ".json", "w").write(json.dumps(out))

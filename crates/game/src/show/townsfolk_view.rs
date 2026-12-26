@@ -17,6 +17,7 @@ use crate::{
     quality::QualityChoice,
     sitting, startle,
     townsfolk::{Townsfolk, Townsperson},
+    tumble,
     walking::{DrawnNear, Going, Model, Shown, Variant, looking},
 };
 
@@ -63,6 +64,7 @@ impl Plugin for TownsfolkViewPlugin {
                 .chain()
                 .after(AnimationSystems)
                 .before(startle::react)
+                .before(tumble::bend)
                 .before(TransformSystems::Propagate),
         );
     }

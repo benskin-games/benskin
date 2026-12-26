@@ -28,6 +28,8 @@ People are out alone or in groups of two and three.
   that, and from about 12 m/s it [knocks them over](crashes.md#people-who-walk-through-the-town).
 - Guests of a bar jump up when a bike comes at them, or when someone breaks their table. Then they walk on.
   Nobody sits there again until the trader has put it back overnight.
+- A bike faster than about 12 m/s knocks a guest off the chair. The other guest gets up and waits, and then both walk
+  on.
 - They make room for a bike that hardly moves.
 - They hear noises as everyone does: see [Noises](noise.md).
 
