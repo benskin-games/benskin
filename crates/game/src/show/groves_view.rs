@@ -10,7 +10,7 @@ use benskin_sim::{quality::Level, relief::Relief};
 use bevy::{camera::visibility::VisibilityRange, light::NotShadowCaster, prelude::*};
 
 use crate::{
-    flora::{FloraPlugin, Leafy, Nursery, PlantPaint},
+    flora::{FloraPlugin, Nursery, PlantPaint},
     ground::{self, Piece, Shape, Town},
     mirror::{Eye, not_mirrored},
     play::groves::Groves,
@@ -24,7 +24,7 @@ mod grown;
 mod middle;
 mod reach;
 
-use grown::{Grown, Part, Soil};
+use grown::{Grown, Kind, Part, Soil};
 use reach::{Reach, reach};
 
 /// Draws the groves.
@@ -135,7 +135,7 @@ fn grow(
     if around.level != Some(level) {
         around.start_again(level);
     }
-    let Reach { rings, trees, bushes, .. } = reach(level);
+    let Reach { rings, trees, casts, bushes, .. } = reach(level);
     // The last ring finds the share for all of them.
     for (number, ring) in rings.iter().enumerate().rev() {
         let (share, shown) = (around.share, &mut around.rings[number]);
@@ -151,7 +151,7 @@ fn grow(
         let share = if is_last { around.next } else { share };
         (shown.middle, shown.share) = (Some(middle), share);
         let nursery = around.nursery.get_or_insert_with(|| {
-            Arc::new(Nursery::of(level, trees.iter().chain(bushes).map(|it| it.1)))
+            Arc::new(Nursery::of(level, trees.iter().chain(casts).chain(bushes).map(|it| it.1)))
         });
         let soil = Soil {
             groves: groves.get().clone(),
@@ -174,7 +174,7 @@ fn dithered() -> VisibilityRange {
 /// ring are there, they take the place of the ones before.
 fn show(
     mut commands: Commands,
-    paint: Res<PlantPaint>,
+    (paint, time): (Res<PlantPaint>, Res<Time>),
     mut meshes: ResMut<Assets<Mesh>>,
     mut around: ResMut<Around>,
 ) {
@@ -201,20 +201,25 @@ fn show(
                 continue;
             }
             has_time = false;
-            let left = shown.ready.len().saturating_sub(ring.cut.at_once());
+            let left = {
+                let sizes = shown.ready.iter().rev().map(|it| it.bytes);
+                shown.ready.len().saturating_sub(ring.cut.at_once(sizes, time.delta_secs()))
+            };
             for part in shown.ready.drain(left..) {
-                let material: MeshMaterial3d<Leafy> = MeshMaterial3d(paint.0.clone());
                 let mut trees = commands.spawn((
                     Name::new("Groves"),
                     Trees,
                     Mesh3d(meshes.add(part.mesh)),
-                    material,
                     Transform::from_xyz(middle.x, 0.0, middle.y),
                     Visibility::Hidden,
                     not_mirrored(),
                     dithered(),
                 ));
-                if !part.has_shadow {
+                match part.kind {
+                    Kind::Portraits => trees.insert(MeshMaterial3d(paint.portraits.clone())),
+                    _ => trees.insert(MeshMaterial3d(paint.leaves.clone())),
+                };
+                if part.kind != Kind::Casters {
                     trees.insert(NotShadowCaster);
                 }
                 shown.waiting.push(trees.id());

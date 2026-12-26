@@ -67,10 +67,10 @@ impl Look {
             // Without most of its leaves, a palm is a post.
             Self::Object(ObjectKind::Palm) => [480, 150],
             Self::Object(ObjectKind::BananaPlant) => [426, 126],
-            Self::Object(ObjectKind::LargeTree) => [333, 108],
-            Self::Object(ObjectKind::SmallTree) => [130, 72],
-            Self::Object(ObjectKind::Bush) => [100, 36],
-            Self::Object(ObjectKind::Crop(Crop::Tea | Crop::Coffee)) => [76, 28],
+            Self::Object(ObjectKind::LargeTree) => [400, 108],
+            Self::Object(ObjectKind::SmallTree) => [190, 72],
+            Self::Object(ObjectKind::Bush) => [170, 36],
+            Self::Object(ObjectKind::Crop(Crop::Tea | Crop::Coffee)) => [110, 28],
             // This look replaces the whole one on the light levels: see `reach`.
             Self::Building(BuildingKind::Villa, 2..) => [560, 30],
             // The leaves of its gate are small parts.
@@ -202,6 +202,19 @@ impl Look {
         }
         if self.is_spread_goods() {
             return goods_look::reach(level);
+        }
+        if crate::flora::has_portrait(self) {
+            // Then a picture of the same leaves takes over, for a few triangles. That of a very high tree
+            // is not as sharp.
+            let high = if matches!(self, Self::Tree(Tree::Kapok)) { 2.5 } else { 1.0 };
+            let (whole, middle) = match level {
+                Level::Least => (8.0, 18.0),
+                Level::Light => (10.0, 20.0),
+                Level::Medium => (12.0, 26.0),
+                Level::Strong => (30.0, 62.0),
+                Level::Full => (60.0, 160.0),
+            };
+            return Reach { whole: whole * high, middle: middle * high };
         }
         if let Self::Building(kind, _) = self
             && kind.is_of_a_quarry()

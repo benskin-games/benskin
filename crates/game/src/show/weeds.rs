@@ -172,7 +172,7 @@ fn prepare(
         verge,
         solid: solid.clone(),
         pieces,
-        material: paint.0.clone(),
+        material: paint.leaves.clone(),
     });
 }
 

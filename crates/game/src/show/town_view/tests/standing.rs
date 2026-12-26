@@ -6,6 +6,7 @@ use avian3d::{collision::collider::contact_query::intersection_test, prelude::Co
 use benskin_sim::{
     clutter,
     map::{BuildingKind, VehicleKind},
+    water::{Bridge, Waters},
 };
 
 use super::*;
@@ -65,6 +66,7 @@ fn feet(mesh: &Mesh) -> Vec<Vec3> {
 /// The ground that the player sees and that the bike rides on.
 pub(super) struct Seen {
     shape: Shape,
+    waters: Waters,
     pieces: Vec<Piece>,
     grids: BTreeMap<usize, Grid>,
 }
@@ -72,10 +74,15 @@ pub(super) struct Seen {
 impl Seen {
     pub(super) fn new() -> Self {
         let pieces = stretches(&street::map()).into_iter().flat_map(|it| it.pieces).collect();
-        Self { shape: Shape::default(), pieces, grids: BTreeMap::new() }
+        let waters = street::map().waters;
+        Self { shape: Shape::default(), waters, pieces, grids: BTreeMap::new() }
     }
 
     pub(super) fn height(&mut self, x: f32, z: f32) -> f32 {
+        // No piece of the ground lies there: the player sees the road of the bridge.
+        if self.waters.bridge_at(x, z).is_some() {
+            return Bridge::HEIGHT;
+        }
         // The yards between the streets have no bumps.
         let Some(at) = self.pieces.iter().position(|it| it.area().contains(x, z)) else {
             return self.shape.0.lifted(x, z);

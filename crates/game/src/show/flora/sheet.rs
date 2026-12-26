@@ -191,7 +191,7 @@ impl Canvas {
     }
 
     /// Half as large. Empty texels do not change the colour of their neighbours.
-    fn half(&self) -> Self {
+    pub(super) fn half(&self) -> Self {
         let (wide, high) = (self.wide / 2, self.high / 2);
         let texel = |at: usize| {
             let (x, y) = (at % wide * 2, at / wide * 2);
@@ -203,6 +203,32 @@ impl Canvas {
             [mix(0), mix(1), mix(2), four.iter().map(|it| it[3]).sum::<f32>() / 4.0]
         };
         Self { wide, high, texels: (0..wide * high).map(texel).collect() }
+    }
+
+    /// The same, but its empty texels have the usual colour of the others, for the edges between them.
+    pub(super) fn on_its_own_colour(mut self) -> Self {
+        let color = |it: &[f32; 4]| Vec3::new(it[0], it[1], it[2]);
+        let shown = || self.texels.iter().filter(|it| it[3] > 0.0);
+        let usual = shown().map(color).sum::<Vec3>() / shown().count().max(1) as f32;
+        for texel in self.texels.iter_mut().filter(|it| it[3] == 0.0) {
+            *texel = usual.extend(0.0).to_array();
+        }
+        self
+    }
+
+    /// Its texels as the chip takes them, then those of its smaller copies. Each shows as much of the
+    /// cell.
+    pub(super) fn with_smaller_copies(self, copies: u32) -> Vec<(usize, Vec<u8>)> {
+        let mut canvas = self;
+        let share = canvas.shown(1.0);
+        let copy = |copy| {
+            if copy > 0 {
+                canvas = canvas.half();
+            }
+            let times = if copy > 0 { canvas.keeps(share) } else { 1.0 };
+            (canvas.wide, bytes(&canvas, times))
+        };
+        (0..copies).map(copy).collect()
     }
 
     /// The share of the texels that show, when each is this many times as full.
@@ -228,39 +254,86 @@ impl Canvas {
     }
 }
 
+/// The painted picture, for the pictures of whole plants.
+pub(crate) struct Sheet {
+    side: usize,
+    /// The picture and its smaller copies.
+    copies: Vec<Vec<u8>>,
+}
+
+impl Sheet {
+    #[cfg(test)]
+    pub(super) fn painted(side: usize) -> Self {
+        Self::of(&picture(side))
+    }
+
+    pub(super) fn of(picture: &Image) -> Self {
+        let side = picture.width() as usize;
+        let mut rest = picture.data.as_deref().unwrap_or_default();
+        let sides = (0..picture.texture_descriptor.mip_level_count).map(|copy| side >> copy);
+        let copies = sides.map(|side| {
+            let (copy, after) = rest.split_at(side * side * 4);
+            rest = after;
+            copy.to_vec()
+        });
+        Self { side, copies: copies.collect() }
+    }
+
+    /// The copy in which a triangle between these places has about as many texels as it covers.
+    pub(super) fn copy_for(&self, places: [Vec2; 3], covers: f32) -> usize {
+        let area = (places[1] - places[0]).perp_dot(places[2] - places[0]).abs();
+        let texels = area * (self.side * self.side) as f32;
+        let copy = (texels / covers).max(1.0).log2() / 2.0;
+        (copy.round() as usize).min(self.copies.len() - 1)
+    }
+
+    /// The colour there, linear, and how full it is.
+    pub(super) fn texel(&self, copy: usize, place: Vec2) -> [f32; 4] {
+        let side = self.side >> copy;
+        let [across, down] = (place * side as f32).to_array().map(|it| (it as usize).min(side - 1));
+        let from = (down * side + across) * 4;
+        let [red, green, blue, full] = [0, 1, 2, 3].map(|part| self.copies[copy][from + part]);
+        let color = LinearRgba::from(Srgba::rgb_u8(red, green, blue));
+        [color.red, color.green, color.blue, f32::from(full) / 255.0]
+    }
+}
+
 /// Paints the picture, this many texels wide, with all its smaller copies.
 pub(crate) fn picture(side: usize) -> Image {
     let square = side / SQUARES as usize;
     let copies = (square / SMALLEST_SQUARE).ilog2() + 1;
     let cells = crate::work::on_all_cores(&Cell::ALL, |&cell| {
-        let mut canvas =
-            leaves::painted(cell, square).unwrap_or_else(|| bark::painted(cell, square));
-        let share = canvas.shown(1.0);
-        (0..copies)
-            .map(|copy| {
-                if copy > 0 {
-                    canvas = canvas.half();
-                }
-                let times = if copy > 0 { canvas.keeps(share) } else { 1.0 };
-                (canvas.wide, bytes(&canvas, times))
-            })
-            .collect::<Vec<_>>()
+        let canvas = leaves::painted(cell, square).unwrap_or_else(|| bark::painted(cell, square));
+        canvas.with_smaller_copies(copies)
     });
+    let placed = Cell::ALL.iter().zip(&cells).map(|(cell, copies)| {
+        let [left, top, ..] = cell.squares().map(|it| it as usize * square);
+        ((left, top), copies.as_slice())
+    });
+    image_of((side, side), copies, placed)
+}
+
+/// One image of this size out of several parts, each with its left upper corner, its width and its
+/// texels, and those of its smaller copies.
+pub(super) fn image_of<'a>(
+    (wide, high): (usize, usize),
+    copies: u32,
+    parts: impl Iterator<Item = ((usize, usize), &'a [(usize, Vec<u8>)])> + Clone,
+) -> Image {
     let mut data = Vec::new();
     for copy in 0..copies as usize {
-        let (side, square) = (side >> copy, square >> copy);
-        let mut whole = vec![0; side * side * 4];
-        for (cell, copies) in Cell::ALL.iter().zip(&cells) {
-            let [left, top, ..] = cell.squares().map(|it| it as usize * square);
-            let (wide, texels) = &copies[copy];
-            for (row, line) in texels.chunks_exact(wide * 4).enumerate() {
-                let from = ((top + row) * side + left) * 4;
+        let side = wide >> copy;
+        let mut whole = vec![0; side * (high >> copy) * 4];
+        for ((left, top), copies) in parts.clone() {
+            let (part, texels) = &copies[copy];
+            for (row, line) in texels.chunks_exact(part * 4).enumerate() {
+                let from = (((top >> copy) + row) * side + (left >> copy)) * 4;
                 whole[from..from + line.len()].copy_from_slice(line);
             }
         }
         data.extend(whole);
     }
-    let size = Extent3d { width: side as u32, height: side as u32, depth_or_array_layers: 1 };
+    let size = Extent3d { width: wide as u32, height: high as u32, depth_or_array_layers: 1 };
     let mut image = Image::new_uninit(
         size,
         TextureDimension::D2,
