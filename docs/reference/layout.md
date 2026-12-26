@@ -764,17 +764,18 @@ puts the plate over white, the worst street.
 ## The map
 
 The small map is a circle over the street. It turns with the driver and keeps him in its middle. A
-click, a touch or M opens it over the whole screen and stops the ride. There, north is at the top.
+click, a touch or M opens it over the whole screen and stops the ride. There, north is at the top, and the
+map goes on over [the whole country](#the-map-of-the-country).
 
 | What | When it shows |
 |---|---|
-| Houses, trees and the goods of the traders | Always |
+| Houses, trees and the goods of the traders | Always on the small map. On the large one, where the driver has been |
 | The main street and the road out, in yellow, and the heavy axis, in orange | From the first day |
 | Any other street, as a shortcut: white, or brown dashes for an earth road | Once the driver was on it, 15 m from every crossing |
 | A [shortcut through a yard](#shortcuts-through-yards), in brown dashes | Once the driver was in the middle of the yard |
 | The road that the driver already rode, in blue | From then on, in steps of 10 m |
 | A blue tick | At each shop, bar, bank, kiosk or repair shop where he stopped, and where a client got off. The nearest 48 |
-| Shops, bars and banks | Always, as many as have room. A larger map shows more |
+| Shops, bars and banks | As many as have room, where the driver has been. A larger map shows more |
 | The kiosk | Always |
 | The repair shop | Always. When it is far, its sign waits at the edge |
 | Where each client on the bike goes | While they sit there. When it is far, its sign waits at the edge |
@@ -793,7 +794,7 @@ On the large map:
 | A tap or a click | Pick a point. Within 30 m of a known road, the point is on the road. A tap on the flag takes it away |
 | One finger or the mouse, dragged | Move the map |
 | Two fingers, or the mouse wheel | Zoom |
-| The buttons +, – and the arrow | Zoom, and go back to the driver |
+| The buttons +, – and the arrow | Zoom, up to the whole country, and go back to the driver |
 | Arrows or WASD, + and – | Move the map, and zoom |
 | Space | Pick the point under the cross in the middle |
 | Gamepad left stick, triggers and South | Move the map, zoom, and pick the point under the cross |
@@ -805,6 +806,33 @@ touchscreen or for the hints of a gamepad, it is at the top left.
 
 The map is a drawing of the streets and the buildings in `crates/sim/src/map.rs`, in the manner of a
 printed street map. It uses no map data from the real world. `crates/game/src/show/mini_map/paper.rs` draws it at the start, at 2 pixels for each metre.
+
+### The map of the country
+
+All towns, villages and roads lie on one map, each where [the country](town-plan.md#where-a-map-lies-in-the-country)
+has it. It is dark at first, and the driver uncovers it:
+
+| What he does | What it uncovers |
+|---|---|
+| Rides along a road | 110 m on both sides, as far as the small map shows |
+| Brings a client or a house move to its place | 250 m around it |
+| Stops at a shop, a bar, a bank, the kiosk or the repair shop | 250 m around it |
+
+A quest can uncover a place in the same way: it calls `Known::visit`. The rule is in
+`crates/sim/src/known/seen.rs`. It reads the ridden roads and the visited places that the game already keeps, so
+a saved game from before has its map at once.
+
+The name of a town shows once the map is smaller than 0.45 pixels for each metre. Beside it stands the
+share of its streets that the driver saw. A question mark stands behind a gate that he saw but never took. It does not
+say what is there.
+
+The signs that he needs show in the dark too: where his clients go, his picked point and his bike. So do
+the rooms for the night, the kiosk and the repair shop. He picks a point only on the map where he is.
+
+Another thread draws the other maps when the large map opens, at half a pixel for each metre, one after the
+other: `crates/game/src/show/mini_map/country.rs`. `just demo map everything` shows them all.
+
+### What the map keeps to itself
 
 It never shows the police or the bandits: [strangers](#strangers) look like any client on it. A client who plans to flee has a place to go too, so the
 map gives nobody away.

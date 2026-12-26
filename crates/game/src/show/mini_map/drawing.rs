@@ -4,6 +4,7 @@ use bevy::{prelude::*, window::PrimaryWindow};
 
 use super::{
     Aim, Found, Says, StreetName,
+    country::{Country, OtherMap, north},
     large::Large,
     paper::{Look, Paper},
     signs::Sign,
@@ -90,8 +91,8 @@ impl View {
 
 type OnTheMap = (&'static mut UiTransform, &'static mut Visibility);
 
-/// The streets, and where the driver lives.
-type Known<'w> = (Res<'w, Town>, Option<Res<'w, KnownPlaces>>);
+/// The streets, where the driver lives, and what he saw.
+type Known<'w> = (Res<'w, Town>, Option<Res<'w, KnownPlaces>>, Option<Res<'w, Country>>);
 
 type OfNames = (Without<Sign>, Without<Aim>);
 
@@ -110,11 +111,16 @@ type Waits = (&'static Asks, &'static Transform);
 
 /// Moves the map under the driver, and the signs with it.
 pub(super) fn draw(
-    (page, (town, places), found, dashboard): (Res<Page>, Known, Res<Found>, Res<Dashboard>),
+    (page, (town, places, country), found, dashboard): (
+        Res<Page>,
+        Known,
+        Res<Found>,
+        Res<Dashboard>,
+    ),
     (large, window): (Res<Large>, Single<&Window, With<PrimaryWindow>>),
     (player, parked, clients, asking): (Player, Parked, Query<Rides>, Query<Waits>),
     (map, mut papers, mut shown): (
-        Single<&MaterialNode<Paper>>,
+        Single<&MaterialNode<Paper>, Without<OtherMap>>,
         ResMut<Assets<Paper>>,
         ResMut<Shown>,
     ),
@@ -140,8 +146,8 @@ pub(super) fn draw(
     let driver = player.place().translation.xz();
     let (view, icon) = if whole {
         let half = window.size() / 2.0;
-        let view =
-            View { at: large.at, ahead: Vec2::NEG_Y, scale: large.scale, half, round: false };
+        let ahead = north(town.0.region);
+        let view = View { at: large.at, ahead, scale: large.scale, half, round: false };
         (view, LARGE_ICON)
     } else {
         // A larger map shows the same places, larger.
@@ -159,13 +165,17 @@ pub(super) fn draw(
     }
 
     let seen = |yes| if yes { Visibility::Inherited } else { Visibility::Hidden };
+    // The large map says nothing about places that he never saw, but for those that he needs.
+    let saw = |at: Vec2| !whole || country.as_ref().is_none_or(|country| country.sees(at));
     let visited: Vec<Vec2> = found.0.visited().map(Vec2::from).collect();
     let rooms = places.as_ref().map(|places| places.0.rooms()).unwrap_or_default();
     let nearest = nearest(visited, view.at);
     for (sign, (mut place, mut visibility)) in &mut signs {
         let size = icon * sign.share();
         let at = match *sign {
-            Sign::Trade { at, free, .. } => (free * view.scale > size * APART).then_some(at),
+            Sign::Trade { at, free, .. } => {
+                (free * view.scale > size * APART && saw(at)).then_some(at)
+            }
             Sign::Visited(number) => nearest.get(number).copied(),
             Sign::Room(number) => rooms.get(number).map(|room| room.middle().into()),
             Sign::Counter => town.0.kiosk.map(Vec2::from),
