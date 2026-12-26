@@ -16,6 +16,7 @@ use bevy::prelude::*;
 use crate::{
     client::Client,
     climbing::Climbs,
+    deep_water::Sinks,
     footing::Footing,
     ground::Shape,
     ground::Town,
@@ -251,8 +252,8 @@ pub(crate) fn drive(
     (controls, feel, turbo, day): (Res<Controls>, Res<Feel>, Res<Turbo>, Res<Day>),
     mut reactions: ResMut<Reactions>,
     (time, shape): (Res<Time>, Res<Shape>),
-    // Nobody drives a bike that was just hit.
-    mut bikes: Query<Ridden, (WithPhysics, Without<Knocked>)>,
+    // Nobody drives a bike that was just hit, nor one that sinks.
+    mut bikes: Query<Ridden, (WithPhysics, Without<Knocked>, Without<Sinks>)>,
     puddles: Query<&CollidingEntities, With<Puddle>>,
     footing: Footing,
     (clients, climbers, movers): (Query<(), With<Client>>, Climbers, Query<&Moves>),

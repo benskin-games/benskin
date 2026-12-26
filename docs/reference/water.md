@@ -35,7 +35,7 @@ The shallower a river is, the wilder it is (`River::wild`). `water/stream.rs` sa
 
 Between these depths, both change evenly. In each river, the water beside a bank has a quarter of the
 full speed, and in a bend the outside is the fastest. Leaves, bubbles and streaks of mud float down.
-The shader has the same two speeds, in `FLOWS`. The current does not push the player yet.
+The shader has the same two speeds, in `FLOWS`. It carries away whoever falls into deep water (`Waters::current`).
 
 Behind each post of a bridge, the water swings from side to side and carries foam. Where the brook joins
 the large river, its clearer water flows beside the brown water for 55 m, with foam on the line between
@@ -89,7 +89,7 @@ bike. A narrow bridge of planks for a path of 1 m has its own models, `building-
 ## What water does to the player
 
 - **Water up to 0.6 m**, such as the brook, slows a fast bike down to about 4 metres per second. It splashes.
-- **Deeper water** takes the bike or the walker. After 1.6 seconds, the player is back on the last
+- **Deeper water** soaks everyone on it, and takes the bike or the walker down the river. After 2.4 seconds, the player is back on the last
   safe place, turned around. It costs nothing.
 
 `crates/game/src/play/deep_water.rs` does this.

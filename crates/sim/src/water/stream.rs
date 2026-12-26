@@ -69,6 +69,10 @@ impl River {
     /// Water this shallow rushes over its stones, and water this deep is calm, in metres.
     const RUSHES_AND_RESTS: (f32, f32) = (0.4, 3.0);
 
+    /// How fast the fastest water of a deep calm river is, and of a shallow wild one, in metres per
+    /// second. `FLOWS` in `open_water.wesl` is the same.
+    const PACES: (f32, f32) = (0.5, 2.1);
+
     /// How wild the water is: 1 for a shallow brook that rushes over its bed, 0 for a deep calm
     /// river.
     #[must_use]
@@ -79,6 +83,13 @@ impl River {
 }
 
 impl Reach<'_> {
+    /// How fast the fastest water of its river is on a dry day, in metres per second.
+    #[must_use]
+    pub fn pace(&self) -> f32 {
+        let (calm, wild) = River::PACES;
+        calm + (wild - calm) * self.river.wild()
+    }
+
     /// How wild its river is, as [`River::wild`] says.
     #[must_use]
     pub fn wild(&self) -> f32 {

@@ -28,6 +28,11 @@ impl RiverLevel<'_> {
         LEVEL + self.waters().map_or(0.0, |waters| waters.risen(at.x, at.y, self.flood()))
     }
 
+    /// Where a river carries what floats here, in metres per second.
+    pub(crate) fn current(&self, at: Vec2) -> Vec2 {
+        self.waters().map_or(Vec2::ZERO, |waters| waters.current(at.x, at.y, self.flood()).into())
+    }
+
     /// How deep the open water is: 0 on dry ground.
     pub(crate) fn depth(&self, at: Vec2) -> f32 {
         self.waters().map_or(0.0, |waters| waters.depth_in_flood(at.x, at.y, self.flood()))
