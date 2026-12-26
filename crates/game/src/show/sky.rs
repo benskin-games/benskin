@@ -43,6 +43,8 @@ const PALEST_SHADOWS: f32 = 0.02;
 /// Share of that distance that the most detailed step covers.
 const FIRST_CASCADE: f32 = 0.4;
 const SHADOW_MAP: usize = 1024;
+/// In how many steps of detail the shadows of a day without a strong sun lie. Each one draws the town again.
+const EVERYDAY_CASCADES: usize = 2;
 /// The sharpest shadows reach this far at most, in metres, however far the others do.
 const SHARPEST_SHADOWS: f32 = 24.0;
 
@@ -116,6 +118,7 @@ impl Plugin for SkyPlugin {
                 (
                     change_the_air,
                     light_the_street,
+                    reach_of_the_shadows,
                     (
                         haze,
                         dome::color,
@@ -200,11 +203,13 @@ pub(crate) fn light_the_street(
     sky_light.color = hour.glow.into();
     sky_light.brightness = hour.sky_brightness() * air.sky_light;
 
-    // Only a strong sun and the evening cast shadows, and only on a tier that can pay for a second
-    // drawing of the street.
+    // Only a strong sun and the evening cast sharp shadows, and only on a tier that can pay for a
+    // second drawing of the street. The highest one casts them whenever there is a shade at all.
     let tier = tier.map(|choice| choice.level().settings());
+    let every_day = tier.as_ref().is_some_and(|tier| tier.everyday_shadow_distance.is_some());
+    let usual = if every_day { air.shade(&hour) } else { 0.0 };
     let turn = sky_turn.map_or(Quat::IDENTITY, |it| it.turn());
-    let strength = air.shadow_strength(&hour);
+    let strength = air.shadow_strength(&hour).max(usual);
     let has_shadows = strength > PALEST_SHADOWS && tier.is_none_or(|tier| tier.shadows);
     for (mut light, mut place, mut visibility, is_scattered) in &mut suns {
         let hard = if has_shadows { strength } else { 1.0 };
@@ -217,6 +222,26 @@ pub(crate) fn light_the_street(
         visibility.set_if_neq(shown);
         if light.shadow_maps_enabled != shadows {
             light.shadow_maps_enabled = shadows;
+        }
+    }
+}
+
+/// A strong sun and the evening draw long shadows, which must reach far. On other days the soft shade of
+/// the sun map is enough far away, and a short reach draws the town fewer times.
+pub(crate) fn reach_of_the_shadows(
+    day: Res<Day>,
+    air: Res<Air>,
+    tier: Option<Res<QualityChoice>>,
+    mut suns: Query<&mut CascadeShadowConfig, Without<Scattered>>,
+) {
+    let Some(settings) = tier.map(|choice| choice.level().settings()) else { return };
+    let Some(everyday) = settings.everyday_shadow_distance else { return };
+    let is_hard = air.shadow_strength(&Daylight::at(day.hour())) > PALEST_SHADOWS;
+    let reach = f32::from(if is_hard { settings.shadow_distance } else { everyday });
+    for mut shadows in &mut suns {
+        if shadows.bounds.last().is_none_or(|last| (last - reach).abs() > 0.01) {
+            let steps = if is_hard { settings.cascades } else { EVERYDAY_CASCADES };
+            *shadows = near_shadows(steps, reach);
         }
     }
 }

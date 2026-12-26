@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { deflateSync } from "node:zlib";
-import { rounded } from "./pack-models.mjs";
+import { isForAPhone, rounded } from "./pack-models.mjs";
 
 const models = join(import.meta.dirname, "../crates/game/assets/models");
 const load = (name) => readFileSync(join(models, `${name}.glb`));
@@ -39,4 +39,12 @@ test("rounding twice changes nothing more", () => {
 test("no corner leaves the box that the file declares", () => {
   const { corners, min, max } = shape(rounded(load("prop-car")));
   assert.ok(corners.every((place, i) => place >= Math.fround(min[i % 3]) && place <= Math.fround(max[i % 3])));
+});
+
+test("a phone keeps the fine copies of vehicles and leaves out those of people", () => {
+  for (const name of ["driver", "passenger-market-trader", "street-porter", "uniform-honest"]) {
+    assert.ok(!isForAPhone(`models/${name}-fine.glb`), name);
+    assert.ok(isForAPhone(`models/${name}-light.glb`), name);
+  }
+  assert.ok(isForAPhone("models/prop-police-car-fine.glb") && isForAPhone("models/handcart-fine.glb"));
 });

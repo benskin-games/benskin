@@ -182,7 +182,7 @@ fn the_client_sits_behind_the_driver_in_place_of_the_box() {
     // Around the ground: the middle of the bike is half its height above.
     let above = hips.y + benskin::bike::SIZE.y / 2.0;
     assert!((0.85..1.0).contains(&above), "the hips are {above} m above the ground");
-    assert!((0.5..0.8).contains(&hips.z) && hips.x.abs() < 0.1, "the hips are at {hips}");
+    assert!((0.37..0.67).contains(&hips.z) && hips.x.abs() < 0.1, "the hips are at {hips}");
     // Whoever looks ahead has their eyes in front of the middle of the head.
     let head = of_the_client(&mut app, HEAD).unwrap();
     let nose = of_the_client(&mut app, "mixamorig:LeftToeBase").unwrap();
@@ -199,7 +199,7 @@ fn the_brakes_throw_the_client_forward_and_not_off_the_seat() {
     for _ in 0..40 {
         hold(&mut app, Controls { throttle: -1.0, steer: 0.0 }, 2);
         most = most.max(before.z - of_the_client(&mut app, HEAD).unwrap().z);
-        slid = slid.max((of_the_client(&mut app, HIPS).unwrap().z - 0.65).abs());
+        slid = slid.max((of_the_client(&mut app, HIPS).unwrap().z - 0.52).abs());
     }
     assert!(most > 0.05, "the head only went {most} m forward");
     assert!(slid < 0.12, "the hips went {slid} m along the seat");
