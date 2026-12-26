@@ -374,3 +374,16 @@ fn rain_is_darker_at_night_than_by_day() {
         |hour| StreetLight::of(&Daylight::at(hour), &Air::of(Weather::Rain)).level.luminance();
     assert!(level(NIGHT) < 0.5 * level(12.0));
 }
+
+#[test]
+fn a_light_rain_beats_the_water_less_and_hides_less_of_the_street() {
+    let mut app = street_in(Weather::Rain, 1.0);
+    let heavy = *app.world().resource::<Air>();
+    app.insert_resource(Day::under(Sky::always_raining(0.3)));
+    half_a_minute(&mut app);
+    let light = *app.world().resource::<Air>();
+    assert!((light.rain - 0.3).abs() < 0.02 && heavy.rain > 0.95, "{light:?}, {heavy:?}");
+    assert!(light.haze < heavy.haze && light.sunlight > heavy.sunlight, "{light:?}");
+    assert!((sheets(&app).1.rain - light.rain).abs() < 0.01);
+    assert_eq!(shown(&mut app), ["Rain"]);
+}

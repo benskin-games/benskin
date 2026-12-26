@@ -171,6 +171,7 @@ fn change_the_air(time: Res<Time>, day: Res<Day>, town: Option<Res<Town>>, mut a
     let clouds = Clouds::at(day.weather(), day.hour(), day.second() as f32);
     let fog = town.map_or(0.0, |town| fog::thickness(town.0.region, day.hour()));
     let target = Air::towards(day.weather(), day.coming())
+        .raining(day.rainfall())
         .under(clouds)
         .in_the_wind(day.wind())
         .in_the_fog(fog);
