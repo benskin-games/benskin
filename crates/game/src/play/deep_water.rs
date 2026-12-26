@@ -1,16 +1,16 @@
 //! What water does to the player: a brook slows a bike and a walker down, and in deep water both sink,
-//! then find themselves on the bank again. It costs nothing.
+//! then find themselves on the bank again. It costs nothing. After a torrential rain, a brook is deep too.
 
 use avian3d::prelude::*;
-use benskin_sim::water::{LEVEL, WADED, Waters};
+use benskin_sim::water::WADED;
 use bevy::prelude::*;
 
 use crate::{
     bike::{self, Bike},
     bike_motion::OnStand,
-    ground::Town,
     knock::Knocked,
     on_foot::{self, OnFoot},
+    river_level::RiverLevel,
     stir::Stirs,
     travel::{MapStage, OnEachMap},
 };
@@ -96,14 +96,11 @@ type Player = (Or<(With<Bike>, With<OnFoot>)>, Without<OnStand>);
 fn sink(
     mut commands: Commands,
     time: Res<Time>,
-    town: Res<Town>,
+    level: RiverLevel,
     mut players: Query<Wet, Player>,
     mut stirs: MessageWriter<Stirs>,
 ) {
-    let waters: &Waters = &town.0.waters;
-    if waters.is_empty() {
-        return;
-    }
+    let Some(waters) = level.waters() else { return };
     let seconds = time.delta_secs();
     for (player, mut place, mut velocity, walks, mut safe, sinks) in &mut players {
         let Vec3 { x, z, .. } = place.translation;
@@ -114,10 +111,10 @@ fn sink(
             }
             continue;
         }
-        let depth = waters.depth(x, z);
+        let depth = level.depth(place.translation.xz());
         let foot = place.translation.y - if walks { on_foot::HEIGHT } else { bike::SIZE.y } / 2.0;
         let is_deep = depth > WADED;
-        if depth > 0.0 && foot <= LEVEL - IN_IT.min(depth / 2.0) {
+        if depth > 0.0 && foot <= level.surface(place.translation.xz()) - IN_IT.min(depth / 2.0) {
             let slow = slowed(velocity.xz(), depth, seconds);
             (velocity.x, velocity.z) = (slow.x, slow.y);
             if is_deep {

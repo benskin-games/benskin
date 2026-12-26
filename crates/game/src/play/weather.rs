@@ -103,6 +103,12 @@ impl Day {
         self.sky.rainfall(self.second())
     }
 
+    /// How full the rivers are, from 0 for their usual level to 1 for a flood.
+    #[must_use]
+    pub fn flood(&self) -> f32 {
+        self.sky.flood(self.second())
+    }
+
     /// How strongly the wind blows, from 0 to 1.
     #[must_use]
     pub fn wind(&self) -> f32 {
