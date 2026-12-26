@@ -27,7 +27,7 @@ These issues change the table: bike theft
 Apple's list has no question on crime, bribery or theft. The questions of Google and Steam are visible
 only with an account. So the notes for the reviewer say it on every store:
 
-> Benskin is a comedy about moto-taxi drivers in Cameroon. It shows police bribery and theft. An officer may ask for a bribe, which the player can pay or avoid. A thief in uniform may take the player's cash. Clients may leave without paying. A bandit who poses as a client may take the cash, and the scene ends before any violence. The officers belong to no real unit. A crash throws riders off their bikes, and a fast bike can knock over a person or an animal in the street. The player can kick away an animal that attacks. All of them get up, without blood or wounds. AI tools made the images, 3D models and texts, and most of the code. No AI runs in the game. It needs no account and no connection.
+> Benskin is a comedy about moto-taxi drivers, inspired by Cameroon and set in invented towns. It shows police bribery and theft. An officer may ask for a bribe, which the player can pay or avoid. A thief in uniform may take the player's cash. Clients may leave without paying. A bandit who poses as a client may take the cash, and the scene ends before any violence. The officers belong to no real unit. A crash throws riders off their bikes, and a fast bike can knock over a person or an animal in the street. The player can kick away an animal that attacks. All of them get up, without blood or wounds. AI tools made the images, 3D models and texts, and most of the code. No AI runs in the game. It needs no account and no connection.
 
 ## Google Play
 
