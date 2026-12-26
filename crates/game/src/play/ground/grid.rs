@@ -25,7 +25,7 @@ const BESIDE: [f32; 4] = [8.0, 11.5, 19.0, STRIP];
 /// The same where another street leaves: closer to each other, because the bike rides there. They
 /// hold the usual ones, so that two pieces meet.
 pub const WITH_A_STREET: [f32; 12] =
-    [7.0, 8.0, 9.75, 11.5, 13.25, 15.0, 16.5, 19.0, 21.5, 24.0, 27.5, STRIP];
+    [7.0, 8.0, 9.75, 11.5, 13.25, 15.0, 17.0, 19.0, 21.5, 24.25, 27.0, STRIP];
 /// Cells on each side of a square of smooth ground on a hill.
 pub(crate) const YARD_CELLS: u16 = 2;
 /// Cells on each side of a piece of another street: 50 cm each.

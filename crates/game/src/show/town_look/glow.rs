@@ -1,4 +1,4 @@
-//! Where the bulbs and the fires of each thing in the town are.
+//! Where the light of each thing in the town is: its bulbs, its fires, and the cloth that glows.
 
 use benskin_sim::{clutter::Clutter, map::BuildingKind, market::Pitch};
 use bevy::prelude::*;
@@ -83,6 +83,8 @@ fn bulb_of(pitch: Pitch) -> &'static [Vec3] {
         Pitch::Fish => const { &[Vec3::new(-0.85, 1.7, 0.02)] },
         Pitch::Pots => const { &[Vec3::new(-0.15, 1.7, 0.1)] },
         Pitch::Food => const { &[Vec3::new(-0.25, 1.7, 0.1)] },
-        Pitch::Sacks | Pitch::Plantains | Pitch::Tomatoes => &[],
+        Pitch::Sacks | Pitch::Plantains | Pitch::Tomatoes | Pitch::Cane | Pitch::Harvest => &[],
+        // They have no parasol.
+        Pitch::Leaves | Pitch::Smoked | Pitch::Medicine | Pitch::Orchard => &[],
     }
 }

@@ -222,6 +222,20 @@ pub enum BuildingKind {
     CocoaDryer,
     /// The open shed where a plantation washes and packs its bananas.
     BananaShed,
+    /// The statue of the large town: a fisherman throws his net from his boat.
+    FisherStatue,
+    /// The statue of the mountain town: a man who laid the rails, with his hammer.
+    RailwayStatue,
+    /// The statue of the market town: a trader with a basin on her head.
+    TraderStatue,
+    /// A tree older than the road beside it, with a trunk as wide as a hut.
+    OldBaobab,
+    /// The highest tree of the forest: its roots stand like walls around its foot.
+    KapokTree,
+    /// A cocoa tree full of ripe pods.
+    CocoaTree,
+    /// A banana plant with its bunch.
+    BananaTree,
     /// A house of the forest: walls of earth on poles, under a roof of raffia.
     EarthHouse,
     /// The open hut where the men of a forest village sit: a roof of raffia over two benches and a fire.
@@ -234,7 +248,7 @@ pub const CHAIR: (f32, f32) = (0.68, 0.1);
 
 impl BuildingKind {
     /// Every kind.
-    pub const ALL: [Self; 107] = [
+    pub const ALL: [Self; 114] = [
         Self::House,
         Self::Villa,
         Self::Kitchen,
@@ -340,6 +354,13 @@ impl BuildingKind {
         Self::CattleRamp,
         Self::CocoaDryer,
         Self::BananaShed,
+        Self::FisherStatue,
+        Self::RailwayStatue,
+        Self::TraderStatue,
+        Self::OldBaobab,
+        Self::KapokTree,
+        Self::CocoaTree,
+        Self::BananaTree,
         Self::EarthHouse,
         Self::OpenHut,
     ];

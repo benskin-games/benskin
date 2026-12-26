@@ -22,13 +22,15 @@ pub(super) const GROUND: Area = Area { low: (-770.0, -1160.0), high: (1190.0, 80
 const TOLL: Point = (1185.0, -1010.0);
 
 /// The landmarks: each one shows from far away, so that a rider finds the way without the map.
-pub(super) const LANDMARKS: [Standing; 6] = [
+pub(super) const LANDMARKS: [Standing; 7] = [
     standing(BuildingKind::MarketHall, (51.4, 458.6), (0.9565, -0.2918)),
     standing(BuildingKind::StationGate, (2.8, -1033.0), (-0.9641, 0.2655)),
     standing(BuildingKind::WaterTower, (748.2, -483.2), (0.9860, 0.1667)),
     standing(BuildingKind::ChiefHall, (-637.4, 357.6), (-0.3862, -0.9224)),
     standing(BuildingKind::HillMast, (-283.0, -379.0), (0.3714, -0.9285)),
     standing(BuildingKind::MinistryTower, (441.5, -480.0), (-0.4814, 0.8765)),
+    // The statue on the way down to the fishermen.
+    standing(BuildingKind::FisherStatue, (439.3, 678.5), (0.0739, -0.9973)),
 ];
 
 /// The road works, the bus and the signs.

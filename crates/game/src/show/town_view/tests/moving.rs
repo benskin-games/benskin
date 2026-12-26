@@ -20,7 +20,7 @@ use crate::{
 
 /// Where the lowest point of a tyre may be, from the road that the player sees, in metres. The road is
 /// drawn with flat pieces, so a tyre is never exactly on it.
-const TYRE: Range<f32> = -0.08..0.08;
+const TYRE: Range<f32> = -0.09..0.09;
 /// Nearly every wheel is this close.
 const MOST_TYRES: Range<f32> = -0.03..0.03;
 /// Where a foot may be, from the floor that the player sees, in metres. It lifts before a step.

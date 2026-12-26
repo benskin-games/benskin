@@ -1,4 +1,4 @@
-//! Which model each thing beside a road is made of.
+//! The models of what stands in the streets.
 
 use benskin_sim::{map::ObjectKind, signs::Sign};
 use bevy::prelude::*;

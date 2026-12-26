@@ -1,22 +1,21 @@
 //! Which models each thing of the town is made of, and from how far each of its looks shows.
 //! `assets/models/SOURCES.txt` says where the models come from.
 
-use std::f32::consts::FRAC_PI_2;
-
 use benskin_sim::{
     clutter::Clutter,
     map::{BuildingKind, Crop, ObjectKind, VehicleKind},
+    market::Pitch,
 };
 use bevy::prelude::*;
 
-use crate::{lamps, ministry_look, parts, vehicle_look, village_look, wares};
+use crate::{goods_look, lamps, parts, wares};
 
 mod bridges;
-mod bulbs;
 mod clutter;
 mod dress;
 mod far_boxes;
 mod floor;
+mod glow;
 mod hill;
 mod hospital;
 mod light;
@@ -27,11 +26,12 @@ mod quarry;
 mod scrap;
 mod statues;
 mod trees;
+mod worn;
 
 pub use bridges::BridgeLook;
 pub(crate) use dress::dress_of;
-use far_boxes::{scrapyard, unfinished};
 pub use trees::Tree;
+pub(crate) use worn::Worn;
 
 /// Everything that may stand in the town. The number tells apart those of one kind.
 #[derive(Component, Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -213,6 +213,13 @@ impl Look {
                 | BuildingKind::CattleRamp
                 | BuildingKind::CocoaDryer
                 | BuildingKind::BananaShed
+                | BuildingKind::FisherStatue
+                | BuildingKind::RailwayStatue
+                | BuildingKind::TraderStatue
+                | BuildingKind::OldBaobab
+                | BuildingKind::KapokTree
+                | BuildingKind::CocoaTree
+                | BuildingKind::BananaTree
                 | BuildingKind::OpenHut,
                 _,
             ) => &[],
@@ -249,7 +256,7 @@ impl Look {
         buildings
             .chain(ObjectKind::ALL.map(Self::Object))
             .chain([Self::Object(ObjectKind::Crop(Crop::Tea))])
-            .chain(Tree::ALL.map(Self::Tree))
+            .chain(Tree::ALL.into_iter().chain([Tree::Kapok]).map(Self::Tree))
             .chain(Clutter::ALL.map(Self::Beside))
             .chain(VehicleKind::ALL.map(Self::Vehicle))
             .chain(wares::PARTS.map(Self::Ware))
@@ -334,63 +341,21 @@ impl Look {
     /// Whether its far look shows by itself, and not in the mesh of its part of the map. That mesh is
     /// always there, and a rider would see it in something open.
     pub(crate) fn stands_alone(self) -> bool {
-        self.is_plant() || scrap::models(self).is_some() || port::stands_alone(self)
+        self.is_plant()
+            || self.is_spread_goods()
+            || scrap::models(self).is_some()
+            || port::stands_alone(self)
     }
 
-    /// The files of its model when a texture gives its colours, as for a vehicle or a ministry: the whole one, and
-    /// a light copy that shows the same texture.
-    pub(crate) fn textured(self) -> Option<[&'static str; 2]> {
+    /// Whether it is made of goods that wear the picture of the market.
+    pub(crate) fn is_spread_goods(self) -> bool {
+        use Pitch::{Cane, Harvest, Leaves, Medicine, Orchard, Smoked};
         match self {
-            Self::Vehicle(kind) => Some(vehicle_look::models(kind)),
-            Self::Building(BuildingKind::Scrapyard, _) => {
-                Some(["building-scrapyard", "building-scrapyard-simple"])
+            Self::Beside(Clutter::Market(pitch)) => {
+                matches!(pitch, Leaves | Smoked | Medicine | Orchard | Cane | Harvest)
             }
-            Self::Building(kind, edition) => quarry::models(kind)
-                .or_else(|| hospital::models(kind))
-                .or_else(|| port::models(self))
-                .or_else(|| scrap::models(self))
-                .or_else(|| ministry_look::models(kind, edition))
-                .or_else(|| village_look::models(kind, edition)),
-            _ => None,
-        }
-    }
-
-    /// Where the files of `textured` stand, seen from the middle of its ground. The front of a vehicle is
-    /// at `-x` in its file, and that of anything else at `+z`.
-    pub(crate) fn turned(self) -> Transform {
-        match self {
-            Self::Vehicle(_) => Transform::from_rotation(Quat::from_rotation_y(FRAC_PI_2)),
-            Self::Building(kind, edition) => {
-                Transform::from_xyz(0.0, 0.0, ministry_look::ahead(kind, edition))
-            }
-            _ => Transform::IDENTITY,
-        }
-    }
-
-    /// The boxes that stand in for its largest parts from far: their middles, their sizes, and
-    /// their colours when they have not that of the model. A frame that a rider sees through needs
-    /// them, for its floors would float without posts. So does a vehicle, whose body is one part.
-    pub(crate) fn frame(self) -> Vec<(Vec3, Vec3, Option<Color>)> {
-        match self {
-            Self::Building(BuildingKind::Unfinished, 0) => unfinished(),
-            Self::Building(
-                kind @ (BuildingKind::RiderMonument | BuildingKind::DrumMonument),
-                _,
-            ) => statues::boxes(kind),
-            Self::Building(BuildingKind::Scrapyard, _) => scrapyard(),
-            Self::Building(BuildingKind::HillHouse, edition) => hill::house(edition),
-            Self::Building(BuildingKind::HillMast, _) => hill::mast(),
-            Self::Building(BuildingKind::HillShed, _) => hill::market_shed(),
-            Self::Vehicle(kind) => vehicle_look::frame(kind),
-            Self::Building(kind, _) if kind.is_of_a_quarry() => quarry::frame(kind),
-            Self::Building(kind, _) if hospital::models(kind).is_some() => hospital::frame(kind),
-            Self::Building(..) if scrap::models(self).is_some() => scrap::frame(self),
-            Self::Building(..) if port::models(self).is_some() => port::frame(self),
-            Self::Building(BuildingKind::EarthHouse | BuildingKind::OpenHut, _) => {
-                village_look::frame(self)
-            }
-            Self::Building(kind, edition) => ministry_look::frame(kind, edition),
-            _ => Vec::new(),
+            Self::Ware(part) => goods_look::of(part).is_some(),
+            _ => false,
         }
     }
 }

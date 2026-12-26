@@ -6,8 +6,8 @@ use benskin_sim::{
     quality::Level,
 };
 
-use super::{Look, Reach, hospital, port, quarry, scrap};
-use crate::{ministry_look, vehicle_look, village_look};
+use super::{Look, Reach, Tree, hospital, port, quarry, scrap};
+use crate::{goods_look, landmark_look, ministry_look, vehicle_look, village_look};
 
 impl Look {
     /// Whether anybody would miss it from far. The goods in front of a shop are too small, and the
@@ -54,10 +54,15 @@ impl Look {
             Self::Building(BuildingKind::Scrapyard, _) => [2_950, 132],
             Self::Building(kind, _) if hospital::models(kind).is_some() => hospital::MOST,
             Self::Building(kind, _) if kind.is_of_a_quarry() => quarry::most_from_afar(kind),
-            Self::Building(..) if self.textured().is_some() => ministry_look::MOST_FROM_AFAR,
+            Self::Building(kind, _) if landmark_look::models(kind).is_some() => {
+                landmark_look::MOST_FROM_AFAR
+            }
+            Self::Building(..) if self.is_textured() => ministry_look::MOST_FROM_AFAR,
+            Self::Tree(Tree::Kapok) => [1_400, 240],
             // No light level shows it.
             Self::Tree(_) => [900, 240],
             Self::Beside(Clutter::Bougainvillea) => [210, 48],
+            Self::Beside(_) if self.is_spread_goods() => goods_look::MOST_FROM_AFAR[1],
             Self::Beside(_) => [400, 16],
             // Without most of its leaves, a palm is a post.
             Self::Object(ObjectKind::Palm) => [480, 150],
@@ -133,6 +138,7 @@ impl Look {
             // Its rails tell it from the road.
             Self::Bridge(_) => [500, 60],
             // With fewer, a house loses its doors and its windows.
+            Self::Ware(_) if self.is_spread_goods() => goods_look::MOST_FROM_AFAR[0],
             _ => [220, 18],
         }
     }
@@ -149,6 +155,7 @@ impl Look {
             }
             // Without its goods, a street of traders looks deserted from here.
             Self::Beside(Clutter::Market(_)) => by_level([50.0, 60.0, 200.0, 200.0, 200.0]),
+            Self::Ware(_) if self.is_spread_goods() => by_level([30.0, 40.0, 60.0, 90.0, 120.0]),
             Self::Beside(_) => by_level([40.0, 50.0, 85.0, 130.0, 130.0]),
             Self::Lamp => by_level([110.0, 130.0, 200.0, 380.0, 380.0]),
             // From here, a bush is about 5 pixels high.
@@ -158,6 +165,8 @@ impl Look {
             }
             // Its goods have many triangles, and they are as small as a cone.
             Self::Building(BuildingKind::Display, _) => by_level([25.0, 35.0, 130.0, 250.0, 250.0]),
+            // The trunk under it shows as far as a building.
+            Self::Tree(Tree::Kapok) => None,
             _ if self.is_plant() => Some(250.0),
             // As far as the mesh of the town on a light level, and nearer than `town.rs` puts it there.
             _ if self.stands_alone() => by_level([220.0, 220.0, 380.0, 380.0, 380.0]),
@@ -187,6 +196,9 @@ impl Look {
             // much for a light level. Only somebody on foot comes this near.
             let (whole, middle) = if level == Level::Least { (3.0, 28.0) } else { (3.5, 30.0) };
             return Reach { whole, middle };
+        }
+        if self.is_spread_goods() {
+            return goods_look::reach(level);
         }
         if let Self::Building(kind, _) = self
             && kind.is_of_a_quarry()
@@ -221,7 +233,12 @@ impl Look {
         if matches!(self, Self::Building(BuildingKind::EarthHouse | BuildingKind::OpenHut, _)) {
             return village_look::reach(level);
         }
-        if matches!(self, Self::Building(..)) && self.textured().is_some() {
+        if let Self::Building(kind, _) = self
+            && landmark_look::models(kind).is_some()
+        {
+            return landmark_look::reach(level);
+        }
+        if matches!(self, Self::Building(..)) && self.is_textured() {
             return ministry_look::reach(level);
         }
         if matches!(self, Self::Building(BuildingKind::Villa, 2..)) {
@@ -282,6 +299,7 @@ impl Look {
             Self::Building(
                 BuildingKind::Unfinished
                     | BuildingKind::MarketShed
+                    | BuildingKind::StadiumGate
                     | BuildingKind::HillHouse
                     | BuildingKind::Stall
                     | BuildingKind::StationGate,
@@ -294,7 +312,7 @@ impl Look {
             // Two of them can face each other across a street, with 2,000 triangles each, and two
             // cars with 6,000 each can stand in front.
             (Level::Least, false) if is_open => Reach { whole: 12.0, middle: 65.0 },
-            (Level::Light, false) if is_open => Reach { whole: 13.0, middle: 65.0 },
+            (Level::Light, false) if is_open => Reach { whole: 12.0, middle: 65.0 },
             (Level::Least, false) if is_tall => Reach { whole: 15.0, middle: 65.0 },
             (Level::Light, false) if is_tall => Reach { whole: 16.0, middle: 65.0 },
             (Level::Least, true) => Reach { whole: 8.0, middle: 25.0 },

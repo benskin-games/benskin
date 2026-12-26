@@ -81,6 +81,17 @@ fn the_brook_meets_the_large_river_once() {
 }
 
 #[test]
+fn two_rivers_flow_into_the_sea() {
+    let waters = town().waters;
+    let mouths = waters.mouths();
+    assert_eq!(mouths.len(), 2, "{mouths:?}");
+    for Mouth { at: (x, z), half_width } in mouths {
+        assert!((0.0..15.0).contains(&waters.out_at_sea(x, z)), "{x}, {z}");
+        assert!(half_width > 0.5, "{half_width} m");
+    }
+}
+
+#[test]
 fn what_floats_does_not_jump_between_two_parts_of_a_river() {
     for river in town().waters.rivers {
         let points = river.points().to_vec();
