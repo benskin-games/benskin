@@ -18,6 +18,7 @@ use crate::{
         ahead::{Ahead, Reach, has_its_shape},
         dressing::Dressed,
         ground_mesh::shaped_mesh,
+        joined::{Distant, Outlines},
     },
 };
 
@@ -148,23 +149,46 @@ fn a_better_level_shows_ruts_and_holes_from_further_away() {
 /// The meshes with the shape take the place of the far look, and leave it to the pieces.
 #[test]
 fn the_roads_ahead_cover_the_ground_once() {
-    let (mut app, _) = street_on(Quality::High);
+    for tier in [Quality::Low, Quality::High] {
+        cover_the_ground_once(tier);
+    }
+}
+
+fn cover_the_ground_once(tier: Quality) {
+    let (mut app, _) = street_on(tier);
     let size = |areas: &[Area]| areas.iter().map(|it| it.size().0 * it.size().1).sum::<f32>();
     let map = &app.world().resource::<Town>().0;
     // The main street is also in the area of the centre, and `banks_view.rs` shows what the water cuts.
     let whole = size(&map.ground) - 60.0 * 400.0 - size(map.waters.squares());
+    let mut joined = 0;
     for (x, z) in [PLACES[0], PLACES[4], PLACES[16]] {
         go_to(&mut app, x, z);
         for _ in 0..200 {
             std::thread::sleep(Duration::from_millis(5));
             app.update();
         }
+        let start = Instant::now();
+        let world = app.world_mut();
+        let mut distant = world.query::<&Distant>();
+        // All tests share a few threads, so this mesh can take a while.
+        while distant.iter(app.world()).count() == 0 {
+            assert!(start.elapsed() < Duration::from_secs(60), "the far parts are never one mesh");
+            std::thread::sleep(Duration::from_millis(5));
+            app.update();
+        }
+        let world = app.world_mut();
+        joined += world.query::<&Outlines>().iter(world).count();
         let camera = camera_behind(x, z);
         let ground = drawn_ground(&mut app);
         let shown = ground.iter().filter(|look| is_shown(look, camera));
         let from_above =
             |it: &Triangle3d| it.area() * it.normal().map_or(0.0, |normal| normal.y.max(0.0));
         let area: f32 = shown.map(|(.., mesh)| mesh.iter().map(from_above).sum::<f32>()).sum();
-        assert!((area - whole).abs() < 30.0, "{area} of {whole} square metres at {x}, {z}");
+        assert!(
+            (area - whole).abs() < 30.0,
+            "{tier:?}: {area} of {whole} square metres at {x}, {z}"
+        );
     }
+    // On high, and beside the main street, every piece shows more than its far look.
+    assert_eq!(joined > 0, tier == Quality::Low, "the far pieces are one mesh");
 }

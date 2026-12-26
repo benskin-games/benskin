@@ -16,6 +16,7 @@ use crate::{
 mod bark;
 mod copse;
 mod crown;
+mod forest;
 mod garden;
 mod leafy;
 mod leaves;
@@ -24,13 +25,16 @@ mod plant;
 mod plots;
 mod room;
 mod sheet;
+mod span;
 mod trees;
 
 pub(crate) use copse::{Copse, Nursery, Seen};
+pub(crate) use forest::{Stand, Thicket};
 pub(crate) use leafy::{FloraPlugin, Leafy, PlantPaint};
 use plant::Plant;
 pub(crate) use room::{Shapes, Solid, as_it_grew};
 pub(crate) use sheet::Cell;
+pub(crate) use span::Span;
 
 /// How many leaves a plant has.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]

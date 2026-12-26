@@ -13,12 +13,14 @@ use crate::{
     soil::Soil,
 };
 
+mod drawn;
 mod outskirts;
 mod quarters;
 pub(crate) mod regions;
 mod waters;
 
 pub(crate) use quarters::{Field, Standing, power_lines};
+pub(crate) use regions::hamlets;
 pub(crate) use waters::{BEACH, waters};
 
 type Point = (f32, f32);

@@ -16,8 +16,8 @@ use crate::{
     bike::{self, Bike, Motorbike},
     client::Client,
     crossing::{self, RealBike, Scared},
+    floor::Floor,
     floored::{Floored, KnockedOver},
-    ground::Shape,
     town::Things,
 };
 
@@ -41,6 +41,9 @@ const AROUND: [f32; 7] = [0.0, 0.5, -0.5, 1.0, -1.0, 1.6, -1.6];
 pub struct Bystander {
     /// Whether a fast bike knocks them over. No child, and nobody with a baby.
     pub can_fall: bool,
+    /// Whether they get out of the way by themselves and turn their own model, as those do who walk
+    /// through the town. Then this only makes them fall and brings them back.
+    pub has_own_way: bool,
 }
 
 /// Someone who had to leave their place because of a bike.
@@ -107,6 +110,7 @@ fn meet(
             }
             // They keep to the way that they chose first.
             Meets::Jumps(_) if now.jumps.is_some() => {}
+            Meets::Jumps(_) if person.has_own_way && astray.is_none() => continue,
             Meets::Jumps(jump) => {
                 let can_go = |to: &Vec2| {
                     [0.25, 0.5, 0.75, 1.0].iter().all(|it| is_free(&things, at, at.lerp(*to, *it)))
@@ -123,13 +127,19 @@ fn meet(
     }
 }
 
-type Gone = (Entity, &'static mut Astray, &'static mut Transform, Option<&'static mut Floored>);
+type Gone = (
+    Entity,
+    &'static Bystander,
+    &'static mut Astray,
+    &'static mut Transform,
+    Option<&'static mut Floored>,
+);
 
 /// Those who left their place jump, slide, lie there and walk back. While a bike stands in their
 /// place, they wait beside it.
-fn go(
+pub(crate) fn go(
     mut commands: Commands,
-    (time, shape, things): (Res<Time>, Res<Shape>, Res<Things>),
+    (time, floor, things): (Res<Time>, Floor, Res<Things>),
     bikes: Query<&Transform, Bikes>,
     mut people: Query<Gone, OnFoot>,
 ) {
@@ -140,12 +150,15 @@ fn go(
     let bikes: Vec<Lot> = bikes.iter().map(ground_of).collect();
     let is_taken = |at: Vec2| bikes.iter().any(|lot| lot.contains(at.x, at.y));
     let blend = 1.0 - (-TURNS * seconds).exp();
-    for (body, mut astray, mut place, floored) in &mut people {
+    for (body, person, mut astray, mut place, floored) in &mut people {
         let at = place.translation.xz();
         let is_down = floored.is_some();
         let mut to = at;
         if let Some(mut floored) = floored {
-            to += floored.thrown.xz() * Lying::slides(floored.seconds) * seconds;
+            let slides = at + floored.thrown.xz() * Lying::slides(floored.seconds) * seconds;
+            if !goes_deeper(&things, at, slides) {
+                to = slides;
+            }
             floored.seconds += seconds;
             if floored.is_over() {
                 commands.entity(body).remove::<Floored>();
@@ -164,7 +177,11 @@ fn go(
             to = around(at, next.into(), |to| {
                 is_free(&things, at, to) && (is_taken(at) || !is_taken(to))
             });
-            let turned = if arrives { home.rotation } else { looks(to - at, place.rotation) };
+            let turned = if person.has_own_way || arrives {
+                home.rotation
+            } else {
+                looks(to - at, place.rotation)
+            };
             place.rotation = place.rotation.slerp(turned, blend);
             if arrives && place.rotation.angle_between(turned) < STANDS_AGAIN {
                 *place = home;
@@ -173,8 +190,8 @@ fn go(
             }
         }
         if to != at && is_free(&things, at, to) {
-            let up = place.translation.y - shape.0.height(at.x, at.y);
-            place.translation = Vec3::new(to.x, shape.0.height(to.x, to.y) + up, to.y);
+            let up = place.translation.y - floor.height(at.x, at.y);
+            place.translation = Vec3::new(to.x, floor.height(to.x, to.y) + up, to.y);
         }
     }
 }
@@ -200,4 +217,79 @@ fn around(at: Vec2, to: Vec2, is_free: impl Fn(Vec2) -> bool) -> Vec2 {
 fn is_free(things: &Things, from: Vec2, to: Vec2) -> bool {
     let holds = |lot: &Lot, at: Vec2| lot.grown(NEEDS).contains(at.x, at.y);
     things.solids_near(to, REACH).all(|lot| holds(&lot, from) || !holds(&lot, to))
+}
+
+/// Whether someone on a veranda or beside goods would go further into the wall or the goods.
+fn goes_deeper(things: &Things, from: Vec2, to: Vec2) -> bool {
+    things.solids_near(to, REACH).any(|lot| {
+        let middle = Vec2::from(lot.middle());
+        lot.contains(from.x, from.y) && middle.distance(to) < middle.distance(from)
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use std::time::Duration;
+
+    use benskin_sim::{
+        floors::{Floors, Slab},
+        map::{Building, BuildingKind},
+    };
+    use bevy::ecs::system::RunSystemOnce;
+
+    use super::*;
+    use crate::{floor::Raised, ground::Shape};
+
+    /// Someone falls on a veranda and slides for a second. Returns where they lie, and where someone
+    /// is who stands there.
+    fn slides(veranda: Slab, thrown: Vec3) -> (Vec3, Vec3) {
+        let shape = Shape::default();
+        let ground = shape.0.height(0.0, 0.0);
+        let house = Building {
+            kind: BuildingKind::House,
+            area: Lot::around((0.0, 0.0), (4.0, 4.0), (0.0, 1.0)),
+            height: 3.0,
+            towards: (1.0, 0.0),
+            variant: 0,
+        };
+        let mut floors = Floors::default();
+        floors.add(&house, ground, &[veranda]);
+        let mut world = World::new();
+        world.insert_resource(shape);
+        world.insert_resource(Raised(floors));
+        world.init_resource::<Things>();
+        world.init_resource::<Time>();
+        world.resource_mut::<Time>().advance_by(Duration::from_micros(15_625));
+        let floor = |world: &mut World, at: Vec2| {
+            world.run_system_once(move |floor: Floor| floor.body(at.into())).unwrap()
+        };
+        let place = floor(&mut world, Vec2::ZERO);
+        let lying = Lying::person(0.5);
+        let who = (
+            Bystander { can_fall: true, has_own_way: true },
+            Astray { home: place, jumps: None },
+            Floored { seconds: 0.0, thrown, lying },
+            place,
+        );
+        let who = world.spawn(who).id();
+        (0..64).for_each(|_| world.run_system_once(go).unwrap());
+        let lies = world.get::<Transform>(who).unwrap().translation;
+        (lies, floor(&mut world, lies.xz()).translation)
+    }
+
+    #[test]
+    fn whoever_falls_on_a_veranda_lies_on_it() {
+        let veranda = Slab { sides: (-6.0, 6.0), ends: (-6.0, 6.0), up: 0.4 };
+        let (lies, stands) = slides(veranda, Vec3::X * 4.0);
+        assert!(lies.x > 1.0, "they do not slide");
+        assert!((lies.y - stands.y).abs() < 1e-3, "{} and not {}", lies.y, stands.y);
+    }
+
+    #[test]
+    fn whoever_slides_off_a_veranda_lies_on_the_ground() {
+        let veranda = Slab { sides: (-6.0, 6.0), ends: (-6.0, 0.5), up: 0.4 };
+        let (lies, stands) = slides(veranda, Vec3::X * 4.0);
+        assert!(lies.x > 1.0, "they do not slide");
+        assert!((lies.y - stands.y).abs() < 1e-3, "{} and not {}", lies.y, stands.y);
+    }
 }
