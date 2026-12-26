@@ -50,7 +50,7 @@ pub(super) struct Distant(BTreeSet<Entity>);
 type Making = (BTreeSet<Entity>, Work<Option<Mesh>>);
 
 /// All of them have the same attributes, so merging them cannot fail.
-fn joined(meshes: impl Iterator<Item = Mesh>) -> Option<Mesh> {
+pub(super) fn joined(meshes: impl Iterator<Item = Mesh>) -> Option<Mesh> {
     meshes.reduce(|mut all, mesh| {
         let _ = all.merge(&mesh);
         all
