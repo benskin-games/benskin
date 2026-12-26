@@ -5,7 +5,7 @@
 
 use crate::{
     map::{Area, Behind, BumpKind, Hill, Map, STRIP, SpeedBump, Street, WORN, quality, smooth},
-    water::{Bridge, Waters},
+    water::{Quay, Waters},
 };
 
 mod cover;
@@ -18,6 +18,7 @@ mod road;
 mod sides;
 
 pub use cover::Cover;
+pub use hills::{Deck, FLAT};
 pub use hole::Hole;
 use nearby::Nearby;
 pub(crate) use patterns::noise;
@@ -65,6 +66,8 @@ const KEPT_BESIDE_A_ROAD: (f32, f32) = (5.0, 8.0);
 const WET_AROUND: f32 = 0.5;
 /// How far outside a part of the ground its slopes are looked for.
 const ASKED_AROUND: f32 = 3.0;
+/// The same for hills: a bridge asks at its ends, and the flat ground at its corners.
+const HILLS_AROUND: f32 = 40.0;
 
 /// What covers the ground.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -139,7 +142,10 @@ impl Relief {
             streets: self.streets.iter().filter(near).copied().collect(),
             has_streets: self.has_streets || !self.streets.is_empty(),
             waters: self.waters.within(&asked),
-            hills: self.hills.iter().filter(|hill| hill.touches(&asked)).copied().collect(),
+            hills: {
+                let around = asked.grown(HILLS_AROUND);
+                self.hills.iter().filter(|hill| hill.touches(&around)).copied().collect()
+            },
             nearby: None,
             behind: self.behind.within(&asked, Self::within),
             ..self.clone()
@@ -162,8 +168,12 @@ impl Relief {
     }
 
     fn own_height(&self, x: f32, z: f32) -> f32 {
-        if self.waters.is_built_over(x, z) {
-            return Bridge::HEIGHT;
+        if let Some(bridge) = self.waters.bridge_at(x, z) {
+            let (along, across) = bridge.locate(x, z);
+            return self.deck(bridge).height(along, across);
+        }
+        if self.waters.has_a_quay_at(x, z) {
+            return Quay::HEIGHT;
         }
         self.own_ground(x, z)
     }

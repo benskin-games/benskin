@@ -1,7 +1,13 @@
-//! The hills under the uneven ground.
+//! The hills under the uneven ground, and the rivers and bridges that go up and down with them.
 
 use super::{Nearby, Relief};
-use crate::map::{Area, Behind, Hill, Map};
+use crate::{
+    map::{Area, Behind, Hill, Map},
+    water::{Bridge, Cell, Waters},
+};
+
+/// The ground off the roads is flat over this many metres on a hill, along `x` and along `z`.
+pub const FLAT: f32 = 10.0;
 
 impl Relief {
     /// The same ground, with the one of each map behind the gates of `map`, out of what `of` finds.
@@ -33,6 +39,75 @@ impl Relief {
 
     fn own_lifted(&self, x: f32, z: f32) -> f32 {
         self.hills.iter().map(|hill| hill.lifts(x, z)).sum()
+    }
+
+    /// The same on the ground as it is built off the roads: flat triangles, [`FLAT`] metres wide. The
+    /// banks and the water lie on them, so that no gap opens to the ground beside.
+    #[must_use]
+    pub fn lifted_flat(&self, x: f32, z: f32) -> f32 {
+        if self.hills.is_empty() && self.behind.is_empty() {
+            return 0.0;
+        }
+        let (low_x, low_z) = ((x / FLAT).floor() * FLAT, (z / FLAT).floor() * FLAT);
+        let (right, down) = ((x - low_x) / FLAT, (z - low_z) / FLAT);
+        let at = |right: f32, down: f32| self.lifted(low_x + right * FLAT, low_z + down * FLAT);
+        let (beside, next) = (at(1.0, 0.0), at(0.0, 1.0));
+        let (corner, right, down) = if right + down <= 1.0 {
+            (at(0.0, 0.0), right, down)
+        } else {
+            // Seen from the other corner, the two sides change places.
+            let last = at(1.0, 1.0);
+            return last + (next - last) * (1.0 - right) + (beside - last) * (1.0 - down);
+        };
+        corner + (beside - corner) * right + (next - corner) * down
+    }
+
+    /// The ground of a square, cut along these waters. The heights do not count the hill:
+    /// [`Relief::lifted_flat`] comes on top, and each piece is flat with it too.
+    #[must_use]
+    pub fn cells(&self, waters: &Waters, square: &Area) -> Vec<Cell> {
+        if !self.is_hilly(square) {
+            return waters.cells(square);
+        }
+        let steps = |from: f32, to: f32| {
+            let count = ((to - from) / FLAT).round() as u16;
+            (0..count).map(move |step| from + f32::from(step) * FLAT)
+        };
+        let columns = || steps(square.low.0, square.high.0);
+        let corners = steps(square.low.1, square.high.1).flat_map(|z| columns().map(move |x| (x, z)));
+        let parts = corners.flat_map(|(x, z)| {
+            let (beside, next) = ((x + FLAT, z), (x, z + FLAT));
+            [vec![(x, z), next, beside], vec![beside, next, (x + FLAT, z + FLAT)]]
+        });
+        waters.cells_in(square, parts.collect())
+    }
+
+    /// How a bridge lies on the hill under it.
+    #[must_use]
+    pub fn deck(&self, bridge: &Bridge) -> Deck {
+        let level = Deck { middle: Bridge::HEIGHT, climbs: 0.0, leans: 0.0, drops: Bridge::HEIGHT };
+        let (long, wide) = (bridge.half_length, bridge.half_width + Bridge::RAIL);
+        let ground = |along: f32, across: f32| {
+            let (x, z) = bridge.point(along, across);
+            self.lifted_flat(x, z)
+        };
+        let sides = [(-long, -wide), (-long, wide), (long, -wide), (long, wide)];
+        let [one, two, three, four] = sides.map(|(along, across)| ground(along, across));
+        if [one, two, three, four].iter().all(|it| *it == 0.0) {
+            return level;
+        }
+        let deck = Deck {
+            middle: (one + two + three + four) / 4.0,
+            climbs: (three + four - one - two) / (4.0 * long),
+            leans: (two + four - one - three) / (4.0 * wide),
+            drops: 0.0,
+        };
+        // Both of its ends lie on the ground or over it, also where that is not flat.
+        let gaps = sides.map(|(along, across)| ground(along, across) - deck.height(along, across));
+        let most = gaps.into_iter().fold(0.0, f32::max);
+        let least = gaps.into_iter().fold(0.0, f32::min);
+        let middle = deck.middle + most + Bridge::HEIGHT;
+        Deck { middle, drops: most - least + Bridge::HEIGHT, ..deck }
     }
 
     /// The height of a bank or of a bed here: 0 where the ground has no water near it.
@@ -71,6 +146,27 @@ impl Relief {
     pub fn is_hilly(&self, area: &Area) -> bool {
         self.hills.iter().any(|hill| hill.touches(area))
             || self.behind.parts(area).any(|(_, it, area)| it.is_hilly(&area))
+    }
+}
+
+/// How a bridge lies: level, but on a hill, where it goes on with the slope.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Deck {
+    /// The height of its middle, in metres.
+    pub middle: f32,
+    /// How much it climbs along its street, for each metre.
+    pub climbs: f32,
+    /// How much it rises to the right, for each metre.
+    pub leans: f32,
+    /// How far the ground at its ends is under it, at most, in metres.
+    pub drops: f32,
+}
+
+impl Deck {
+    /// The height of its road this far along it from the middle, and this far on the right.
+    #[must_use]
+    pub fn height(&self, along: f32, across: f32) -> f32 {
+        self.middle + self.climbs * along + self.leans * across
     }
 }
 
