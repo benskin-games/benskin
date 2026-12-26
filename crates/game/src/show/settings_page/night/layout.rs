@@ -11,11 +11,13 @@ use crate::{
 };
 
 // Sizes are in logical pixels.
-const WIDTH: f32 = 560.0;
+const WIDTH: f32 = 620.0;
 const APART: f32 = 12.0;
 /// The height of the plate, also before its font is there.
 const HEIGHT: f32 = 180.0;
-const BUTTON: f32 = 165.0;
+/// At least. The buttons share the rest of the line, and four of them fit on the smallest phone.
+const BUTTON: f32 = 100.0;
+const BETWEEN: f32 = 8.0;
 
 /// The whole screen, so that the plate is in its middle.
 #[derive(Component)]
@@ -26,10 +28,12 @@ pub(super) fn build(mut commands: Commands, assets: Res<AssetServer>) {
         let file = if size > SMALL { TITLE_FONT } else { TEXT_FONT };
         let font =
             TextFont { font: assets.load(file).into(), font_size: FontSize::Px(size), ..default() };
-        (says, Text::default(), font, TextColor(color))
+        let is_button = matches!(says, Says::Back | Says::Repair | Says::Guard | Says::Sleep);
+        let side = if is_button { Justify::Center } else { Justify::Left };
+        (says, Text::default(), font, TextColor(color), TextLayout::justify(side))
     };
     let button = |ask| {
-        let node = Node { border: UiRect::all(px(1)), flex_shrink: 1.0, ..button_node(px(BUTTON)) };
+        let node = Node { border: UiRect::all(px(1)), flex_grow: 1.0, ..button_node(px(BUTTON)) };
         (Press::Night(ask), node, BorderColor::all(CREAM.with_alpha(0.4)))
     };
     let screen = Node {
@@ -53,7 +57,9 @@ pub(super) fn build(mut commands: Commands, assets: Res<AssetServer>) {
     };
     let row = Node {
         justify_content: JustifyContent::SpaceBetween,
-        column_gap: px(APART),
+        flex_wrap: FlexWrap::Wrap,
+        column_gap: px(BETWEEN),
+        row_gap: px(BETWEEN),
         margin: UiRect::top(auto()),
         ..default()
     };
@@ -71,8 +77,13 @@ pub(super) fn build(mut commands: Commands, assets: Res<AssetServer>) {
                 plate.spawn(words(Says::Title, TITLE, RIPE_PLANTAIN));
                 plate.spawn(words(Says::Risk, BODY, CREAM));
                 plate.spawn(words(Says::Advice, SMALL, CREAM));
+                plate.spawn(words(Says::Bill, SMALL, CREAM));
                 plate.spawn(row).with_children(|row| {
                     row.spawn((button(NightAsk::Back), children![words(Says::Back, SMALL, CREAM)]));
+                    row.spawn((
+                        button(NightAsk::Repair),
+                        children![words(Says::Repair, SMALL, CREAM)],
+                    ));
                     row.spawn((
                         button(NightAsk::Guard),
                         children![words(Says::Guard, SMALL, CREAM)],
@@ -88,20 +99,26 @@ pub(super) fn build(mut commands: Commands, assets: Res<AssetServer>) {
 }
 
 /// The words of the risk are yellow where many bikes disappear, because red on the plate is hard to
-/// read, and a guard whom nobody can pay is
-/// faint.
+/// read. What nobody can pay is faint.
 pub(super) fn color(tells: Res<Tells>, mut texts: Query<(&Says, &mut TextColor)>) {
     for (says, mut color) in &mut texts {
         let is_bad = match *tells {
             Tells::Evening(offer, _) => offer.risk == Risk::High,
-            Tells::Morning(_, robbed) => robbed,
+            Tells::Morning(_, night, _) => night.robbed,
             Tells::Nothing => false,
         };
-        let can_pay = !matches!(*tells, Tells::Evening(offer, _) if !offer.can_pay);
+        let (guard, repair) = match *tells {
+            Tells::Evening(offer, _) => {
+                (offer.can_pay, offer.repair.is_some_and(|repair| repair.can_pay))
+            }
+            _ => (true, true),
+        };
+        let faint = |can_pay| CREAM.with_alpha(if can_pay { 1.0 } else { 0.4 });
         let now = match says {
             Says::Risk if is_bad => RIPE_PLANTAIN,
             Says::Risk => CREAM,
-            Says::Guard => CREAM.with_alpha(if can_pay { 1.0 } else { 0.4 }),
+            Says::Guard => faint(guard),
+            Says::Repair => faint(repair),
             _ => continue,
         };
         color.set_if_neq(TextColor(now));

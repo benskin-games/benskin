@@ -1,25 +1,32 @@
 //! The hills under the uneven ground.
 
-use super::Relief;
+use super::{Nearby, Relief};
 use crate::map::{Area, Hill};
 
 impl Relief {
     /// The same ground on these hills.
     #[must_use]
     pub fn on_hills(self, hills: Vec<Hill>) -> Self {
-        Self { hills, ..self }
+        Self { hills, nearby: self.nearby.map(|_| Nearby::default()), ..self }
     }
 
     /// Only the hills of this ground: smooth, without any hole or bump.
     #[must_use]
     pub fn smooth(&self) -> Self {
-        Self::flat().on_hills(self.hills.clone())
+        let hills = Self::flat().on_hills(self.hills.clone());
+        Self { waters: self.waters.clone(), ..hills }
     }
 
     /// How far the hills lift the ground here, in metres. Everything uneven comes on top.
     #[must_use]
     pub fn lifted(&self, x: f32, z: f32) -> f32 {
         self.hills.iter().map(|hill| hill.lifts(x, z)).sum()
+    }
+
+    /// The height of a bank or of a bed here: 0 where the ground has no water near it.
+    #[must_use]
+    pub fn bed(&self, x: f32, z: f32) -> f32 {
+        self.waters.bed(x, z)
     }
 
     /// How steep the hills are here for whoever goes along the unit vector `towards`, as a share:
@@ -32,6 +39,15 @@ impl Relief {
         }
         let at = |far: f32| self.lifted(x + towards.0 * far, z + towards.1 * far);
         (at(REACH) - at(-REACH)) / (2.0 * REACH)
+    }
+
+    /// Angle at which something `length` long rests on the ground, in radians: positive when it
+    /// climbs. It is centred at `x`, `z` and points along the unit vector `towards`.
+    #[must_use]
+    pub fn climb(&self, x: f32, z: f32, towards: (f32, f32), length: f32) -> f32 {
+        let (ahead_x, ahead_z) = (towards.0 * length / 2.0, towards.1 * length / 2.0);
+        let rise = self.height(x + ahead_x, z + ahead_z) - self.height(x - ahead_x, z - ahead_z);
+        (rise / length).atan()
     }
 
     /// Whether a hill lifts any ground of `area`.

@@ -302,6 +302,23 @@ The bar on the button shows what is left. It is yellow when the turbo can start,
 yellow edge while it pushes. The turbo costs no money. A faster bike turns wider, brakes longer, hits
 harder and shakes the client more. Only the player has one, and the numbers are in `crates/sim/src/turbo.rs`.
 
+## Grass
+
+Grass holds a bike back, so the road is always the faster way. The bikes of other riders follow the same
+rule. The thicker the grass, the stronger it is.
+
+| What | On the road | In thick short grass | In the highest grass |
+|---|---|---|---|
+| Top speed | 50 km/h | 42 km/h | 25 km/h |
+| Top speed with the turbo | 68 km/h | 56 km/h | 34 km/h |
+| Sharpest turn | 100% | 90% | 70% |
+| Speed of the hands on the handlebar | 100% | 86% | 60% |
+
+A bike also gains speed more slowly in it, and rolls out sooner. No grass stops a bike: even a tired engine
+gets out of the highest one on the steepest hill. What grows between the trees of the forest counts too, but its
+paths are free. The numbers are in `crates/sim/src/grass.rs`, and they are
+choices for the game, not measurements.
+
 ## A slow driver
 
 A tired or a drunk driver answers late. The bike then does what the player asked a moment ago: the
@@ -452,6 +469,10 @@ sits on the bike and no chase goes on. The page says how likely a theft is befor
 
 A padlock divides the risk by four. There is one chance for the whole night. If the bike is gone in the
 morning, the owner lends an old one, as after [a theft by day](#a-parked-bike-can-be-stolen).
+
+A broken bike stays broken overnight. On this page, the driver can pay to repair it, with the cash first
+and then the phone. Nobody repairs on credit: the money pays as many parts as it can. In the morning, the
+page lists every cost of the night, their sum, and what the driver has or owes.
 
 The rule is in `crates/sim/src/night.rs`. `play/theft/night.rs` applies it, and
 `show/settings_page/night.rs` shows the page. The price of the guard is in `data/tariffs.toml`.

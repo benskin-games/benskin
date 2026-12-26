@@ -10,7 +10,11 @@ use benskin::{
     ground::Shape,
     street,
 };
-use benskin_sim::water::{Bridge, BridgeKind, LEVEL, Waters};
+use benskin_sim::{
+    grove::{Groves, Plant},
+    map::Area,
+    water::{Bridge, BridgeKind, LEVEL, Waters},
+};
 use bevy::{prelude::*, time::TimeUpdateStrategy};
 
 fn waters() -> Waters {
@@ -74,14 +78,19 @@ fn a_bike_rides_over_each_kind_of_bridge() {
 fn a_place_on(waters: &Waters, river: usize) -> (Vec2, Vec2) {
     let points = waters.rivers[river].points();
     let map = street::map();
+    // Trees stand on the banks too.
+    let groves = Groves::of(&map);
     let is_free = |at: Vec2, across: Vec2| {
-        (-12..=12i8).all(|step| {
-            let at = at + across * f32::from(step);
-            map.has_ground(at.x, at.y)
-                && map.buildings().iter().all(|it| it.area.distance(at.x, at.y) > 2.0)
-                && map.objects().iter().all(|it| at.distance(it.at.into()) > 2.0)
-                && map.vehicles().iter().all(|it| it.area.distance(at.x, at.y) > 2.0)
-        })
+        let trees = groves.trees(&Area::around(at.into(), (14.0, 14.0)));
+        let on_the_way = |tree: &Plant| (Vec2::from(tree.at) - at).perp_dot(across).abs() < 1.5;
+        !trees.iter().any(on_the_way)
+            && (-12..=12i8).all(|step| {
+                let at = at + across * f32::from(step);
+                map.has_ground(at.x, at.y)
+                    && map.buildings().iter().all(|it| it.area.distance(at.x, at.y) > 2.0)
+                    && map.objects().iter().all(|it| at.distance(it.at.into()) > 2.0)
+                    && map.vehicles().iter().all(|it| it.area.distance(at.x, at.y) > 2.0)
+            })
     };
     let mut places = points.windows(2).map(|ends| {
         let (from, to) = (Vec2::from(ends[0]), Vec2::from(ends[1]));

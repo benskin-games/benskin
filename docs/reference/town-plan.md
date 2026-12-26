@@ -144,7 +144,7 @@ because it is level again before the edge of the map.
 
 The real town lies on a high plateau of red earth, along a national road. Its market is one of the
 largest of the highlands, right beside that road. The map takes the spirit of the town and is no copy of
-it: every street is drawn by hand, 67 km in all. `scripts/town/mbouda.py` holds the plan, and
+it: every street is drawn by hand, 61 km in all. `scripts/town/mbouda.py` holds the plan, and
 [Draw a town](../how-to/draw-a-town.md) says how it becomes `data/towns/mbouda.toml`. These are the parts of
 the map:
 
