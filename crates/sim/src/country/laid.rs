@@ -70,8 +70,8 @@ impl Region {
             Self::MountainTown => ((3_608.98, -2_458.01), 1.1175),
             Self::SecondRoad => ((4_610.17, -1_800.01), 0.6211),
             Self::MarketTown => ((5_236.59, -269.67), -2.2354),
-            Self::ForestVillage => ((2_069.07, -43.54), 3.0969),
-            Self::SlopeTown => ((1_660.38, -2_004.79), 0.0055),
+            Self::ForestVillage => ((2_369.07, 216.46), 3.0969),
+            Self::SlopeTown => ((1_374.33, -2_831.74), -0.1744),
         };
         Laid { at, turn }
     }
@@ -85,14 +85,6 @@ mod tests {
     const SEED: u32 = 21;
     /// Two maps may share the ground this close to their gate, in metres: a road ends a little inside.
     const AT_THE_GATE: f32 = 150.0;
-    /// The maps that still lie on each other, until their roads change.
-    const KNOWN: [(Region, Region); 4] = [
-        (Region::LargeTown, Region::ForestVillage),
-        (Region::FirstRoad, Region::ForestVillage),
-        (Region::FirstRoad, Region::SlopeTown),
-        (Region::MountainTown, Region::SecondRoad),
-    ];
-
     fn away(one: Point, other: Point) -> f32 {
         (one.0 - other.0).hypot(one.1 - other.1)
     }
@@ -170,6 +162,6 @@ mod tests {
                 pairs.extend(shared.then_some((one.region, other.region)));
             }
         }
-        assert_eq!(pairs, KNOWN);
+        assert_eq!(pairs, []);
     }
 }

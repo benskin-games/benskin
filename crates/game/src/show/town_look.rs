@@ -12,6 +12,7 @@ use crate::{goods_look, lamps, parts, wares};
 
 mod bridges;
 mod campus;
+mod cattle;
 mod clutter;
 mod door;
 mod dress;
