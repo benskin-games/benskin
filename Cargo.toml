@@ -74,9 +74,13 @@ opt-level = 2
 # `just play`: slow to build once, smooth to play.
 [profile.play]
 inherits = "dev"
-opt-level = 1
+opt-level = 2
 
 [profile.play.package."*"]
+opt-level = 3
+
+# The line above means other people's crates only.
+[profile.play.package.benskin-sim]
 opt-level = 3
 
 [profile.release]
