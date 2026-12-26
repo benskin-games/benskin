@@ -149,16 +149,16 @@ fn make_plates(mut commands: Commands, assets: Res<AssetServer>) {
     }
 }
 
+/// The place of the speech bubble, and whether it shows.
+type Bubble<'w, 's> = Query<'w, 's, (&'static Node, &'static Visibility), With<Room>>;
+
 /// Only a thumb on a touchscreen slides, holds and pinches.
 fn show(
     (page, device, spoken): (Option<Res<Page>>, Res<Device>, Res<Spoken>),
     (dashboard, touches): (Res<Dashboard>, Res<Touches>),
     (learned, hint, halves): (Res<Learned>, Res<SwapHint>, Res<Halves>),
     (bike, walkers): Ride,
-    (window, bubble): (
-        Single<&Window, With<PrimaryWindow>>,
-        Query<(&Node, &Visibility), With<Room>>,
-    ),
+    (window, bubble): (Single<&Window, With<PrimaryWindow>>, Bubble),
     mut plates: Query<(&Lesson, &mut Node, &mut Visibility), Without<Room>>,
     mut texts: Query<(&Says, &mut Text)>,
 ) {
