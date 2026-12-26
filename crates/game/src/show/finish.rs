@@ -89,6 +89,16 @@ impl ModelDetail {
     }
 }
 
+/// Whether rust and dirt show on the town. It can change while the game runs, to measure what they cost.
+#[derive(Resource, Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Marks(pub bool);
+
+impl Default for Marks {
+    fn default() -> Self {
+        Self(std::env::var_os("BENSKIN_NO_MARKS").is_none())
+    }
+}
+
 /// The place of a corner on its surface, in metres.
 pub(crate) const PLACE: MeshVertexAttribute = Mesh::ATTRIBUTE_UV_0;
 
@@ -169,6 +179,7 @@ impl Plugin for FinishPlugin {
         app.init_resource::<TownPaint>()
             .init_resource::<Drawn>()
             .init_resource::<ModelDetail>()
+            .init_resource::<Marks>()
             .init_resource::<WallPhotos>()
             .on_each_map(MapStage::After, || splash_the_earth.run_if(resource_exists::<Town>))
             .add_systems(
@@ -247,7 +258,7 @@ fn add_triangles(
 /// Without the relief, the town shows plain colours. The same until the photos of the walls are there.
 fn show_the_detail(
     tier: Option<Res<QualityChoice>>,
-    asked: Res<ModelDetail>,
+    (asked, marks): (Res<ModelDetail>, Res<Marks>),
     paint: Res<TownPaint>,
     mut paints: ResMut<Assets<Finished>>,
 ) {
@@ -256,7 +267,11 @@ fn show_the_detail(
     let has_relief = asked.has_relief(level) && shown.photos.is_some();
     let detail = if has_relief { 1.0 } else { 0.0 };
     // The chip of a phone draws the rust and the dirt with fewer patterns.
-    let aged = if level.is_light() { 0.0 } else { 1.0 };
+    let aged = match (marks.0, level.is_light()) {
+        (false, _) => -1.0,
+        (true, true) => 0.0,
+        (true, false) => 1.0,
+    };
     if (shown.show.both.x, shown.show.shade.y) != (detail, aged)
         && let Some(mut paint) = paints.get_mut(&paint.0)
     {

@@ -340,11 +340,16 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     pbr_input.material.base_color = vec4(plain, 1.0);
     var it = Surface(plain, 0.0, vec2(0.0), pbr_input.material.perceptual_roughness);
     // Neighbours are not of the same age.
-    let age = age_at(in.world_position.xyz);
-    let luck = luck_at(in.world_position.xyz);
+    let has_marks = finish.shade.y >= 0.0;
+    var age = 0.0;
+    var luck = 0.5;
+    if has_marks {
+        age = age_at(in.world_position.xyz);
+        luck = luck_at(in.world_position.xyz);
+    }
     if kind == SHEET || kind == RIBBED_SHEET {
         it = sheet(place, plain, age, luck);
-    } else if kind == IRON {
+    } else if kind == IRON && has_marks {
         it = iron(place, plain, age, luck);
     } else if kind == WOOD || kind == BOARDS {
         it = wood(place, plain, age);

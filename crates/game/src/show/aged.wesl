@@ -33,8 +33,12 @@ fn luck_at(at: vec3<f32>) -> f32 {
 }
 
 // The colour, then how much rust covers it, from 0 to 1.
-// `detail` is 1 where the chip has time for the lines and the smallest flakes, or else 0.
+// `detail` is 1 where the chip has time for the lines and the smallest flakes, 0 where it has not, and
+// -1 where nothing of the marks shows.
 fn rusty(at: vec2<f32>, color: vec3<f32>, start: f32, grain: f32, pixel: f32, detail: f32) -> vec4<f32> {
+    if detail < 0.0 {
+        return vec4(color, 0.0);
+    }
     let wide = noise(at * vec2(1.1, 0.7) + 11.0);
     let middle = noise(at * vec2(5.0, 3.2) + 3.0);
     var fine = 0.5;
@@ -85,6 +89,9 @@ fn splash(place: vec2<f32>) -> f32 {
 // The dirt on a painted wall. `up` is the height above the ground, in metres, and `age` goes from 0
 // to 1. `grain` is how high the plaster stands, from 0 to 1: dirt stays in its hollows.
 fn dirty(at: vec2<f32>, up: f32, color: vec3<f32>, age: f32, grain: f32, pixel: f32, detail: f32) -> vec3<f32> {
+    if detail < 0.0 {
+        return color;
+    }
     let years = 0.55 + 0.45 * age;
     let cloud = noise(at * 0.9 + 31.0) * 0.6 + noise(at * 3.7 + 9.0) * 0.4;
     let wide_runs = runs_down(at, 0.42, 2.7, 0.45 + 0.4 * age, pixel);
@@ -106,6 +113,9 @@ fn dirty(at: vec2<f32>, up: f32, color: vec3<f32>, age: f32, grain: f32, pixel: 
 // Painted wood: the paint comes off along the grain. `share` is 0 for wood without paint. `grain` is how
 // light the photo is, and how high it stands.
 fn peeled(at: vec2<f32>, color: vec3<f32>, share: f32, grain: vec2<f32>, pixel: f32) -> vec3<f32> {
+    if share < 0.001 {
+        return color;
+    }
     // A dark brown is the wood itself, or tar.
     let is_paint = smoothstep(0.12, 0.25, max(color.r, max(color.g, color.b)));
     let off = noise(at * vec2(9.0, 1.6) + 17.0) * 0.6 + noise(at * vec2(31.0, 5.0)) * 0.4 + 0.2 * (grain.y - 0.5);
