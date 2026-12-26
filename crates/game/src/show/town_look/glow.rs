@@ -32,6 +32,10 @@ impl Look {
             (BuildingKind::Stall, _) => const { &[Vec3::new(0.3, 1.86, 0.78)] },
             // Under the roof over its tables.
             (BuildingKind::DockerBar, _) => const { &[Vec3::new(-0.45, 2.2, 0.75)] },
+            // On the beam at the front of its roof.
+            (BuildingKind::BeachTerrace, _) => {
+                const { &[Vec3::new(-1.5, 2.2, 0.3), Vec3::new(1.6, 2.2, 0.3)] }
+            }
             (BuildingKind::Kitchen, _) => const { &[Vec3::new(0.2, 1.9, 1.15)] },
             // On the pole of the parasol, but for the stand of cloth, which has its own.
             (BuildingKind::Goods, 0) => const { &[Vec3::new(-1.2, 1.7, 0.2)] },

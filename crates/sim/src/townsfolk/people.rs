@@ -6,6 +6,9 @@ use fastrand::Rng;
 const CHILDREN: (f32, f32) = (6.5, 19.0);
 /// The hours of the way to school and back.
 const SCHOOL: [(f32, f32); 3] = [(6.5, 8.0), (12.0, 13.5), (15.0, 17.5)];
+/// The share of the companies who are pupils while they are on their way: in front of a school, and
+/// anywhere else.
+const PUPILS: (f32, f32) = (0.85, 0.22);
 /// The share of the people who stay outside when it rains.
 const IN_THE_RAIN: f32 = 0.4;
 /// The share of the people of a day, at each of these hours. In between, it goes from one to the next.
@@ -91,6 +94,15 @@ impl Walker {
     }
 }
 
+fn is_in(hour: f32, (from, to): (f32, f32)) -> bool {
+    (from..to).contains(&hour)
+}
+
+/// Whether pupils are on their way to school or back.
+pub(super) fn is_school_way(hour: f32) -> bool {
+    SCHOOL.into_iter().any(|hours| is_in(hour, hours))
+}
+
 /// The share of the people of a street who are outside at this hour, from 0 to 1. `is_late` is for a
 /// street whose shops and bars stay open.
 #[must_use]
@@ -103,14 +115,15 @@ pub fn share_outside(hour: f32, rains: bool, is_late: bool) -> f32 {
     if rains { share * IN_THE_RAIN } else { share }
 }
 
-/// Who goes out together at this hour.
-pub(super) fn together(dice: &mut Rng, hour: f32) -> Vec<Walker> {
+/// Who goes out together at this hour, or meets in front of a school.
+pub(super) fn together(dice: &mut Rng, hour: f32, by_a_school: bool) -> Vec<Walker> {
     use Walker::{Child, Elder, Man, Mother, Pupil, Seller, Woman};
-    let is_in = |(from, to): (f32, f32)| (from..to).contains(&hour);
-    if SCHOOL.into_iter().any(is_in) && dice.f32() < 0.22 {
-        return vec![Pupil; dice.usize(1..=3)];
+    let (at_school, elsewhere) = PUPILS;
+    if is_school_way(hour) && dice.f32() < if by_a_school { at_school } else { elsewhere } {
+        let least = if by_a_school { 2 } else { 1 };
+        return vec![Pupil; dice.usize(least..=3)];
     }
-    let is_day = is_in(CHILDREN);
+    let is_day = is_in(hour, CHILDREN);
     let adult = |dice: &mut Rng| match dice.u8(0..10) {
         0..5 => Woman,
         5..9 => Man,

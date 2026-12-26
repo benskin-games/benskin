@@ -288,6 +288,7 @@ impl Groves {
             && self.planted.iter().all(|at| (at.0 - x).hypot(at.1 - z) > BESIDE_A_TRUNK)
             && self.waters.bed(x, z) > ROOTS
             && self.waters.out_at_sea(x, z) < -BEACH.0
+            && !self.waters.is_worked_on(x, z)
     }
 }
 

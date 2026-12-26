@@ -23,6 +23,7 @@ mod models;
 mod objects;
 mod port;
 mod quarry;
+mod quays;
 mod scrap;
 mod statues;
 mod trees;
@@ -30,6 +31,7 @@ mod worn;
 
 pub use bridges::BridgeLook;
 pub(crate) use dress::dress_of;
+pub use quays::QuayLook;
 pub use trees::Tree;
 pub(crate) use worn::Worn;
 
@@ -52,6 +54,8 @@ pub enum Look {
     Lamp,
     /// A bridge.
     Bridge(BridgeLook),
+    /// A part of a quay.
+    Quay(QuayLook),
     /// Where the driver deposits money.
     Kiosk,
     /// Where the driver repairs the bike.
@@ -206,6 +210,7 @@ impl Look {
                 | BuildingKind::Logs
                 | BuildingKind::PortGate
                 | BuildingKind::PortGoods
+                | BuildingKind::BeachTerrace
                 | BuildingKind::PortTruck
                 | BuildingKind::ContainerLifter
                 | BuildingKind::Forklift
@@ -266,6 +271,7 @@ impl Look {
             .chain(VehicleKind::ALL.map(Self::Vehicle))
             .chain(wares::PARTS.map(Self::Ware))
             .chain(BridgeLook::ALL.map(Self::Bridge))
+            .chain(QuayLook::ALL.map(Self::Quay))
             .chain([Self::Lamp, Self::Kiosk, Self::Workshop])
     }
 
@@ -292,6 +298,7 @@ impl Look {
             Self::Ware(part) => wares::size_of(part),
             Self::Lamp => lamps::POLE,
             Self::Bridge(bridge) => bridge.size(),
+            Self::Quay(part) => part.size(),
             Self::Kiosk => crate::purse::KIOSK_SIZE,
             Self::Workshop => parts::WORKSHOP_SIZE.zyx(),
         }
