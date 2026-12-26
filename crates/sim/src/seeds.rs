@@ -68,6 +68,8 @@ pub enum Behaviour {
     Town = 2612,
     /// Who minds the rain, and how much.
     MindsTheRain = 1512,
+    /// How many clients the rich quarters have on each day.
+    BusyQuarters = 2614,
 }
 
 impl Behaviour {
@@ -84,6 +86,7 @@ impl Behaviour {
             | Self::PlacesOfCrossings
             | Self::HomesOfBeasts
             | Self::Town
+            | Self::BusyQuarters
             | Self::Weather => true,
             Self::Strays
             | Self::Drinkers

@@ -856,6 +856,29 @@ A calm client adds a tip. The formula has no longest ride, so it also fits a rid
 The amounts are in `[income]` of `data/tariffs.toml`, the rule is in `crates/sim/src/fare.rs`, and the normal
 way in `crates/sim/src/destination/normal.rs`. `just ride` prints the price of rides of several lengths.
 
+### What rich quarters add
+
+Clients who wait in three quarters look at the bike and at the name of the driver. They add a share to the
+price, on top of the 20%:
+
+| Quarter | Adds at most | From | To |
+|---|---|---|---|
+| Around the ministries | 60% | 7:00 | 17:00 |
+| Villas | 40% | 6:00 | 21:00 |
+| Beside the banks of a heavy axis | 25% | 8:00 | 16:00 |
+
+| The player decides | The player does not decide |
+|---|---|
+| How clean the bike is. From 40% mud on, the bonus is gone | The hour |
+| How the last clients felt. Each ride counts for a fifth | How busy the quarter is on this day |
+| Where to look for clients | Who waits there |
+
+Nobody pays less than the usual price. The tag over the client shows the bonus, or what is missing: a clean bike or happy
+clients. The price follows until the client sits. A game keeps the name of the driver.
+
+The shares are in `[income.standards]` of `data/tariffs.toml`, the rule is in `crates/sim/src/standards.rs`, and
+`crates/game/src/play/good_name.rs` gives it the bike and the driver.
+
 ## The state of the bike
 
 A small drawing of the bike lies beside the small map while a part is broken. A whole bike shows nothing. It has no words.
