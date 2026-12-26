@@ -84,10 +84,16 @@ export function growth(samples) {
 /** Whether the game was followed for so long that its last minutes say if it leaks. */
 const isSure = (samples) => samples.at(-1).seconds - samples[0].seconds >= SURE;
 
+/** The last minutes of a long game. Nothing for a short one, or when `--every` leaves too few of them. */
+function lastOf(samples) {
+  const last = samples.filter(({ seconds }) => samples.at(-1).seconds - seconds <= LAST);
+  return isSure(samples) && last.length >= 3 ? last : undefined;
+}
+
 /** The growth in the last minutes of a long game, or in all of a short one. */
 export function lately(samples) {
-  const last = samples.filter(({ seconds }) => samples.at(-1).seconds - seconds <= LAST);
-  return isSure(samples) && last.length >= 3 ? slope(last) : growth(samples);
+  const last = lastOf(samples);
+  return last ? slope(last) : growth(samples);
 }
 
 /** How the memory changed after the first minute, in words. */
@@ -97,8 +103,9 @@ export function change(samples) {
   const later = samples.filter(({ seconds }) => seconds - samples[0].seconds >= LOADING).map(({ ram }) => ram);
   const between = `After the first minute, it was between ${mb(Math.min(...later))} and ${mb(Math.max(...later))}`;
   const rate = `${each < 0 ? "-" : "+"}${mb(Math.abs(each))} a minute`;
+  if (lastOf(samples)) return `${between}. In the last ${LAST / 60} minutes: ${rate}.`;
   return isSure(samples)
-    ? `${between}. In the last ${LAST / 60} minutes: ${rate}.`
+    ? `${between}, ${rate}.`
     : `${between}, ${rate}. New streets load as you ride, so only 10 minutes or more show a leak.`;
 }
 
