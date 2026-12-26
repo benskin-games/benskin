@@ -82,6 +82,8 @@ pub(super) async fn make(look: Look, raw: Raw) -> Made {
         let mut made = with_its_texture(raw.textured, far).await;
         if let Some(coarse) = coarse {
             made.meshes[2] = coarse;
+            // The pictures of its sides belong to the boxes, which would take its place.
+            made.facade = None;
         }
         return made;
     }
