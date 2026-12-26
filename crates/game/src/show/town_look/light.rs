@@ -275,14 +275,13 @@ impl Look {
         }
         let is_tall = matches!(self, Self::Building(BuildingKind::TwoStorey, _));
         // A roof on many posts has up to 3,000 triangles, and trucks stand beside the stalls and the
-        // market. The bars, the stones and the stairs of a house on the hill have as many. Rows of cars
-        // wait at the gate of the station.
+        // market. The bars, the stones and the stairs of a house on the hill have as many. Rows of
+        // cars wait at the gate of the station.
         let is_open = matches!(
             self,
             Self::Building(
                 BuildingKind::Unfinished
                     | BuildingKind::MarketShed
-                    | BuildingKind::StadiumGate
                     | BuildingKind::HillHouse
                     | BuildingKind::Stall
                     | BuildingKind::StationGate,

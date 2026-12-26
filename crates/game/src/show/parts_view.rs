@@ -74,7 +74,8 @@ pub struct PartsViewPlugin;
 
 impl Plugin for PartsViewPlugin {
     fn build(&self, app: &mut App) {
-        app.add_message::<Thrown>()
+        app.init_resource::<pieces::MostPieces>()
+            .add_message::<Thrown>()
             .add_systems(Startup, load_the_shapes)
             .add_systems(
                 Update,

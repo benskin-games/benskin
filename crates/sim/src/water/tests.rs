@@ -70,6 +70,17 @@ fn a_shallow_river_is_wild_and_a_deep_one_is_calm() {
 }
 
 #[test]
+fn the_brook_meets_the_large_river_once() {
+    let waters = town().waters;
+    let [meeting] = waters.meetings()[..] else { panic!("{:?}", waters.meetings()) };
+    let large = waters.rivers.iter().max_by(|one, other| one.depth.total_cmp(&other.depth));
+    let large = large.expect("a river");
+    assert!(large.course.distance(meeting.at.0, meeting.at.1) == 0.0, "{meeting:?}");
+    // The large river flows to the south, and the brook comes from the east.
+    assert!(!meeting.is_on_the_right && meeting.along > 300.0, "{meeting:?}");
+}
+
+#[test]
 fn what_floats_does_not_jump_between_two_parts_of_a_river() {
     for river in town().waters.rivers {
         let points = river.points().to_vec();

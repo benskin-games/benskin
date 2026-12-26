@@ -9,7 +9,7 @@ use benskin::{
     busy::Paid,
     bystanders::{Astray, Bystander},
     floored::Floored,
-    ground::Town,
+    ground::{Shape, Town},
     parts::{Damage, WORKSHOP},
     street_people::{StreetPeoplePlugin, Worker},
     view::ViewPlugin,
@@ -32,6 +32,8 @@ use bevy::{
 const LONGEST_LOAD: Duration = Duration::from_secs(60);
 /// The height of the middle of the bike above the ground, in metres.
 const HEIGHT: f32 = 0.55;
+/// Among the traders of the large market.
+const MARKET: Vec2 = Vec2::new(66.0, 448.0);
 
 /// The town at this hour, with the bike here, but no window and no graphics card.
 fn town(hour: f32, at: Vec2) -> App {
@@ -63,14 +65,9 @@ fn put_the_bike(app: &mut App, at: Vec2) {
     let world = app.world_mut();
     let mut bikes =
         world.query_filtered::<(Entity, &mut Transform, &mut LinearVelocity), With<Bike>>();
-    let mut moved = Vec::new();
-    for (bike, mut place, mut speed) in bikes.iter_mut(world) {
-        place.translation = Vec3::new(at.x, HEIGHT, at.y);
-        speed.0 = Vec3::ZERO;
-        moved.push(bike);
-    }
-    assert_eq!(moved.len(), 1, "the player has one bike");
-    world.entity_mut(moved[0]).remove::<TransformInterpolation>();
+    let (bike, mut place, mut speed) = bikes.single_mut(world).expect("the player has one bike");
+    (place.translation, speed.0) = (Vec3::new(at.x, HEIGHT, at.y), Vec3::ZERO);
+    world.entity_mut(bike).remove::<TransformInterpolation>();
 }
 
 fn wait(app: &mut App, seconds: f32) {
@@ -109,13 +106,7 @@ fn a_seller_stands_behind_the_goods_and_goes_when_the_player_is_far() {
     let (stall, street) = before(&app, BuildingKind::Goods, 7, 0, 6.0).expect("the town has it");
     put_the_bike(&mut app, street);
     wait(&mut app, 1.0);
-    let sellers = workers(&mut app);
-    let nearest = sellers
-        .iter()
-        .filter(|it| it.0 == Worker::StallOwner)
-        .map(|it| it.1.xz())
-        .min_by(|one, other| one.distance(stall).total_cmp(&other.distance(stall)))
-        .expect("a seller");
+    let nearest = seller_at(&mut app, stall).expect("a seller");
     assert!(nearest.distance(stall) < 2.5, "{nearest} is not at {stall}");
     assert!(nearest.distance(street) > stall.distance(street), "in front of the goods");
     put_the_bike(&mut app, stall + Vec2::splat(400.0));
@@ -125,7 +116,7 @@ fn a_seller_stands_behind_the_goods_and_goes_when_the_player_is_far() {
 
 #[test]
 fn a_market_is_full_of_people_and_nobody_stands_in_the_goods_or_in_someone_else() {
-    let mut app = town(11.0, Vec2::new(-60.0, 90.0));
+    let mut app = town(11.0, MARKET);
     let map = &app.world().resource::<Town>().0;
     let goods = clutter(map).into_iter().map(|it| it.area);
     let taken: Vec<_> = goods.chain(map.buildings().iter().map(|it| it.area)).collect();
@@ -154,7 +145,7 @@ fn a_market_is_full_of_people_and_nobody_stands_in_the_goods_or_in_someone_else(
     put_the_bike(&mut app, Vec2::new(0.0, -400.0));
     wait(&mut app, 1.0);
     assert_eq!(shoppers(&mut app), [], "they shop where nobody sells");
-    put_the_bike(&mut app, Vec2::new(-60.0, 90.0));
+    put_the_bike(&mut app, MARKET);
     wait(&mut app, 1.0);
     let people = shoppers(&mut app).len();
     assert!(people < 5, "{people} people shop at night");
@@ -176,6 +167,15 @@ fn ride_at(app: &mut App, who: Transform, speed: f32, each: &mut impl FnMut(&mut
     });
 }
 
+/// Lets the bike ride this way, in metres per second. The wheels only roll ahead.
+fn push(app: &mut App, way: Vec2) {
+    let world = app.world_mut();
+    let mut bikes = world.query_filtered::<(&mut Transform, &mut LinearVelocity), With<Bike>>();
+    let (mut place, mut velocity) = bikes.single_mut(world).unwrap();
+    velocity.0 = Vec3::new(way.x, 0.0, way.y);
+    place.look_to(velocity.0, Vec3::Y);
+}
+
 /// The same, but the bike goes back as soon as `ends` says so. Whether it did.
 fn ride_until(
     app: &mut App,
@@ -188,13 +188,7 @@ fn ride_until(
     let way = (at - start).normalize() * speed;
     put_the_bike(app, start);
     let has_ended = (0..(12.0 / speed * 64.0) as u32).any(|_| {
-        let world = app.world_mut();
-        let mut bikes = world.query_filtered::<(&mut Transform, &mut LinearVelocity), With<Bike>>();
-        for (mut place, mut velocity) in bikes.iter_mut(world) {
-            velocity.0 = Vec3::new(way.x, 0.0, way.y);
-            // The wheels only roll ahead.
-            place.look_to(velocity.0, Vec3::Y);
-        }
+        push(app, way);
         app.update();
         ends(app)
     });
@@ -204,7 +198,7 @@ fn ride_until(
 
 #[test]
 fn a_fast_bike_knocks_shoppers_over_and_they_go_back_to_the_goods() {
-    let mut app = town(11.0, Vec2::new(-60.0, 90.0));
+    let mut app = town(11.0, MARKET);
     let map = &app.world().resource::<Town>().0;
     let goods = clutter(map).into_iter().map(|it| it.area);
     let taken: Vec<_> = goods.chain(map.buildings().iter().map(|it| it.area)).collect();
@@ -238,7 +232,7 @@ fn a_fast_bike_knocks_shoppers_over_and_they_go_back_to_the_goods() {
 
 #[test]
 fn a_child_jumps_clear_of_a_fast_bike() {
-    let mut app = town(11.0, Vec2::new(-60.0, 90.0));
+    let mut app = town(11.0, MARKET);
     wait(&mut app, 1.0);
     let children = bystanders(&mut app, false);
     assert!(!children.is_empty(), "no child shops here");
@@ -264,7 +258,7 @@ fn a_child_jumps_clear_of_a_fast_bike() {
 
 #[test]
 fn nobody_goes_back_into_a_bike_that_stands_in_their_place() {
-    let mut app = town(11.0, Vec2::new(-60.0, 90.0));
+    let mut app = town(11.0, MARKET);
     wait(&mut app, 1.0);
     // A stall can stand in the way of the bike to some of them.
     let mut people = bystanders(&mut app, true).into_iter();
@@ -352,10 +346,7 @@ fn a_seller_throws_her_arms_up_when_the_player_hits_her_stall() {
     let mut highest = 0.0_f32;
     for frame in 0..320 {
         if frame < 50 {
-            let world = app.world_mut();
-            let mut bikes = world.query_filtered::<&mut LinearVelocity, With<Bike>>();
-            let ahead = (stall - street).normalize() * 7.0;
-            bikes.single_mut(world).unwrap().0 = Vec3::new(ahead.x, 0.0, ahead.y);
+            push(&mut app, (stall - street).normalize() * 7.0);
         }
         app.update();
         highest = highest.max(highest_hand(&mut app, stall));
@@ -363,16 +354,25 @@ fn a_seller_throws_her_arms_up_when_the_player_hits_her_stall() {
     assert!(highest > 1.2, "her hands only reach {highest} m");
 }
 
-/// How high the hands of the people at this stall are, in metres. 0 before their models are there.
+/// The seller nearest to this stall.
+fn seller_at(app: &mut App, stall: Vec2) -> Option<Vec2> {
+    let sellers = workers(app).into_iter().filter(|it| it.0 == Worker::StallOwner);
+    let places = sellers.map(|it| it.1.xz());
+    places.min_by(|one, other| one.distance(stall).total_cmp(&other.distance(stall)))
+}
+
+/// How high above the ground the hands of the seller at this stall are, in metres. 0 before their models are there.
 fn highest_hand(app: &mut App, stall: Vec2) -> f32 {
+    let Some(seller) = seller_at(app, stall) else { return 0.0 };
     let world = app.world_mut();
+    let ground = world.resource::<Shape>().0.height(stall.x, stall.y);
     let mut bones = world.query::<(&Name, &GlobalTransform)>();
     bones
         .iter(world)
         .filter(|(name, _)| name.ends_with("LeftHand") || name.ends_with("RightHand"))
         .map(|(_, place)| place.translation())
-        .filter(|hand| hand.xz().distance(stall) < 3.0 && hand.xz().distance(stall) > 0.5)
-        .map(|hand| hand.y)
+        .filter(|hand| hand.xz().distance(seller) < 0.9)
+        .map(|hand| hand.y - ground)
         .fold(0.0, f32::max)
 }
 

@@ -6,8 +6,8 @@ use benskin_sim::day::Sleeps;
 use benskin_sim::{
     colleagues::Opinion,
     day::{
-        DayReport, Driver, FallenPole, Habit, Manners, Parks, Rider, SecondClient, Shortcuts,
-        Trust, average_net, average_net_in, average_net_in_a_row, play, play_in_a_row,
+        DayReport, Driver, FallenPole, Habit, Manners, Moves, Parks, Rider, SecondClient,
+        Shortcuts, Trust, average_net, average_net_in, average_net_in_a_row, play, play_in_a_row,
     },
     shop::{Item, Kit},
     tariffs::Tariffs,
@@ -95,6 +95,11 @@ fn main() -> ExitCode {
     for second in [SecondClient::Never, SecondClient::Always, SecondClient::WhenItFits] {
         let name = format!("{second:?}");
         println!("{name:<18}{:>12}", average_net(Driver { second, ..bare }, &tariffs, days));
+    }
+    println!("\n{:<18}{:>12}", "Moving house", "Net (FCFA)");
+    for moves in [Moves::Never, Moves::RushesOn, Moves::TiesOften, Moves::LooksBack] {
+        let name = format!("{moves:?}");
+        println!("{name:<18}{:>12}", average_net(Driver { moves, ..bare }, &tariffs, days));
     }
     parked_bikes(&tariffs, days);
     nights(&tariffs, days);

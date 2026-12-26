@@ -36,6 +36,8 @@ const CROSSROADS: f32 = 14.0;
 const APART: f32 = 12.0;
 /// How many places a party tries in its part of the street, and then in the rest.
 const TRIES: u8 = 60;
+/// Nobody crosses closer than this to an end of the main street, in metres.
+const FROM_AN_END: f32 = 20.0;
 
 /// The jolt that a client feels when someone jumps away from their bike, in metres per second.
 #[must_use]
@@ -56,7 +58,7 @@ pub fn places(map: &Map, seed: u64, count: u8, half_length: f32, clear: f32) -> 
     let ends = [-1.0, 1.0].map(|side| {
         let main = map.streets.iter().filter(|street| street.main);
         let end = main.map(|it| (it.from.1 * side).max(it.to.1 * side)).fold(f32::MIN, f32::max);
-        if end > clear { end.min(half_length) } else { half_length }
+        if end > clear { (end - FROM_AN_END).min(half_length) } else { half_length }
     });
     let mut places: Vec<(Kind, f32)> = Vec::new();
     for number in 0..count {

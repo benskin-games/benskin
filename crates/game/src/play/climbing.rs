@@ -17,6 +17,7 @@ use crate::{
     client::{self, Client, Passenger},
     floor::Floor,
     knock::Knocked,
+    moving::Moves,
     on_foot::{self, OnFoot},
     riders::Waving,
     rides::{GoesTo, Patience, Travels},
@@ -89,12 +90,18 @@ fn seen_from(bike: &Transform, place: Vec3) -> (f32, f32) {
 #[derive(Component, Debug, Clone, Copy)]
 pub struct Leaves;
 
-/// The ride of this client is over. They stay on the seat until they are off.
+/// The ride of this client is over. They stay on the seat until they are off, but their things are
+/// on the ground first.
 pub(crate) fn end_the_ride(commands: &mut Commands, client: Entity) {
     commands
         .entity(client)
-        .remove::<(Client, Travels, Flees, GoesTo, Patience, OnBoard)>()
+        .remove::<(Client, Travels, Flees, GoesTo, Patience, OnBoard, Moves)>()
         .insert(Leaves);
+}
+
+/// Whether this one is still on the way to their seat, or off it.
+pub(crate) fn is_climbing(climbers: &Query<&Climbs>, seat: Entity) -> bool {
+    climbers.iter().any(|climbs| climbs.seat == seat)
 }
 
 /// Lets people get on and off.
@@ -141,7 +148,7 @@ type Climber = (
 );
 type TheBike = (Entity, &'static Transform, Has<OnStand>, Has<Knocked>);
 
-fn climb(
+pub(crate) fn climb(
     mut commands: Commands,
     time: Res<Time>,
     bike: Single<TheBike, With<Bike>>,
@@ -183,7 +190,7 @@ fn clear_the_seat(
     climbers: Query<&Climbs>,
 ) {
     for seat in &left {
-        if !climbers.iter().any(|climbs| climbs.seat == seat) {
+        if !is_climbing(&climbers, seat) {
             commands.entity(seat).try_despawn();
         }
     }

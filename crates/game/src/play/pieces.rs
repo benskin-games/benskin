@@ -14,7 +14,6 @@ use crate::{
     bike::Bike,
     ground::Shape,
     knock::Knocked,
-    quality::{self, QualityChoice},
     seeds::{Behaviour, Dice, Seeds},
 };
 
@@ -37,9 +36,16 @@ const RUBS: f32 = 0.6;
 /// A slower bounce ends, in metres per second.
 const RESTS: f32 = 0.5;
 
-/// So many fragments are there at once on the levels of the weakest devices. Each one is a mesh of its
-/// own, and a hard crash breaks many parts in one moment.
-const MOST_ON_LIGHT: usize = 4;
+/// So many fragments are there at once. Each one is a mesh of its own, and a hard crash breaks many
+/// parts in one moment, so weak devices show few.
+#[derive(Resource, Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct MostPieces(pub usize);
+
+impl Default for MostPieces {
+    fn default() -> Self {
+        Self(usize::MAX)
+    }
+}
 
 /// A part broke, and this flies off.
 #[derive(Message)]
@@ -170,14 +176,14 @@ pub(crate) fn spawn(
     mut meshes: ResMut<Assets<Mesh>>,
     (seeds, mut dice): (Res<Seeds>, Local<Dice>),
     bike: Single<(&Transform, &LinearVelocity, Option<&Knocked>), With<Bike>>,
-    (choice, there): (Option<Res<QualityChoice>>, Query<(), (With<Piece>, With<Mesh3d>)>),
+    most: Res<MostPieces>,
+    there: Query<(), (With<Piece>, With<Mesh3d>)>,
 ) {
     let (place, velocity, knocked) = *bike;
     // The bike has stopped, and what came off it goes on.
     let ridden = velocity.0 + knocked.map_or(Vec3::ZERO, |it| it.came * FLIES_ON);
     let dice = dice.of(seeds.of(Behaviour::Pieces));
-    let is_light = quality::now(choice).is_light();
-    let mut left = if is_light { MOST_ON_LIGHT } else { usize::MAX }.saturating_sub(there.count());
+    let mut left = most.0.saturating_sub(there.count());
     for Thrown { part, smashed, whole } in thrown.read() {
         let at = place.transform_point(origin(*part));
         let (count, flying) = fragments_of(*part);
