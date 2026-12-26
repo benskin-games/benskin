@@ -22,12 +22,12 @@ mod shapes;
 mod sheets;
 mod tilapia;
 
-/// He is this much larger than his shape, whose mouth is about 1.9 m above the water.
-const LARGE: f32 = 0.75;
+/// He is this much larger than his shape, whose mouth is about 1.3 m above the water.
+const LARGE: f32 = 0.9;
 /// In the hand of someone, he is only this large: a fish out of the water looks smaller. The hand holds
 /// him this far above his hips.
 const HELD: f32 = 0.36;
-const MIDDLE: f32 = 1.0;
+const MIDDLE: f32 = 0.45;
 /// How far he goes under, in metres, and how quickly he comes and goes, per second.
 const UNDER: f32 = 1.9;
 const COMES: f32 = 5.0;
