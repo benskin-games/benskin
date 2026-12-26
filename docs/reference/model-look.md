@@ -14,7 +14,7 @@ The [level](quality.md) decides which details show.
 | Soft light over round shapes, and sharp edges on boxes | Every level | All |
 | Shade in corners, under roofs and at the foot of walls | Every level. Finer from Medium up | Buildings, stalls, poles |
 | A dark patch on the ground under it | Every level | All that stand on the street |
-| Relief: rust on sheets, grain in wood, joints between bricks, blocks and tiles, stains and lost plaster on walls | Medium and up | Buildings, stalls, poles |
+| Relief: rust on sheets, grain in wood, joints between bricks, blocks and tiles, stains and lost plaster on walls | Light and up | Buildings, stalls, poles |
 | Glass that shows the sky or the street | Every level | Buildings |
 | Houses up close: see below | Medium and up | Buildings |
 | Rounder shapes: more triangles, on round parts only | Strong and up | All |
@@ -78,8 +78,8 @@ the surface. All photos are CC0, from ambientCG.
 | `wood` | Boards, doors, shutters and posts |
 | `metal` | Sheets, with their rust |
 
-The computer version loads 1,024 pixels for each side, phones and browsers 512. The light
-levels load none.
+The computer version loads 1,024 pixels for each side, phones and browsers 512. Only
+the lowest level loads none.
 
 ## What a model file needs
 

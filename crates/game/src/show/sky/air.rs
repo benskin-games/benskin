@@ -31,6 +31,10 @@ const OPEN_SKY: f32 = 0.35;
 /// How much of the sunlight a sky full of white clouds takes away.
 const BEHIND_WHITE_CLOUDS: f32 = 0.3;
 
+/// How much of the sunlight the shade takes away on a clear dry day, and at most.
+const CLEAR_SHADE: f32 = 0.88;
+const DARKEST_SHADE: f32 = 0.95;
+
 /// What the weather does to the light of the hour. It moves slowly from one weather to the next.
 #[derive(Resource, Debug, Clone, Copy, PartialEq)]
 pub(crate) struct Air {
@@ -159,6 +163,14 @@ impl Air {
         let hardest = self.shadows.max(light.evening) * light.sun_is_up * (1.0 - self.storm);
         // The air never quite reaches the next weather.
         (1.25 * hardest).min(1.0)
+    }
+
+    /// The share of the sunlight that the shade of a house or a tree takes away, from 0 to 1. White
+    /// clouds make it paler, and the dark ones leave none.
+    pub(crate) fn shade(&self, light: &Daylight) -> f32 {
+        let clouds = ((self.low_clouds - OPEN_SKY) / (1.0 - OPEN_SKY)).max(0.0);
+        let usual = CLEAR_SHADE * (1.0 - 0.25 * clouds) * light.sun_is_up * (1.0 - self.storm);
+        usual.max(self.shadow_strength(light) * DARKEST_SHADE)
     }
 
     pub(super) fn fog(&self, horizon: LinearRgba) -> DistanceFog {

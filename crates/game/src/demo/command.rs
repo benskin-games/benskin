@@ -4,7 +4,7 @@ use std::{path::PathBuf, str::FromStr};
 
 use benskin_sim::{
     parts::{Broken, Part},
-    quality::Quality,
+    quality::{Platform, Quality},
     region::Region,
     shop::{Item, Kit},
     weather::Weather,
@@ -33,6 +33,7 @@ Options, after the unit:
   --money 500          The cash of the driver, in FCFA
   --busy               Everybody of a normal game is in the street too
   --tier low           low, medium or high
+  --platform phone     Draw what this tier draws there: phone or computer
   --picture out.png    Take a picture after some seconds, then stop
   --after 6            How many seconds
   --branch name        Try another branch, or a pull request: --branch 304
@@ -60,6 +61,7 @@ pub(super) struct Options {
     money: Option<i64>,
     busy: bool,
     pub(super) tier: Option<Quality>,
+    pub(super) platform: Option<Platform>,
     pub(super) picture: Option<Picture>,
 }
 
@@ -129,6 +131,11 @@ impl Options {
                 "--tier" => {
                     let tier = Quality::from_name(value()?);
                     options.tier = Some(tier.ok_or("--tier needs low, medium or high")?);
+                }
+                "--platform" => {
+                    let platform = Platform::from_name(value()?);
+                    options.platform =
+                        Some(platform.ok_or("--platform needs phone, browser or computer")?);
                 }
                 "--picture" => picture = Some(PathBuf::from(value()?)),
                 "--after" => after = Some(number(option, value()?, 0.0, 600.0)?),
