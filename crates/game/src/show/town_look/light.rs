@@ -180,7 +180,11 @@ impl Look {
         match self.last_seen(level) {
             // No farther look takes over.
             Some(middle) if !self.stands_alone() => Reach { middle, ..reach },
-            Some(last) => Reach { middle: reach.middle.min(last * 0.8), ..reach },
+            // Each look needs its own room before the next one takes over.
+            Some(last) => {
+                let middle = reach.middle.min(last * 0.8);
+                Reach { whole: reach.whole.min(middle * 0.8), middle }
+            }
             None => reach,
         }
     }
