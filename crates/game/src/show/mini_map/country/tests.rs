@@ -83,3 +83,14 @@ fn the_large_map_reaches_as_far_as_the_maps_that_he_knows() {
     assert!(country.reach().is_some_and(|reach| reach.contains(beyond)));
     assert!(country.sees(Vec2::new(50.0, 0.0)) && !country.sees(Vec2::new(400.0, 0.0)));
 }
+
+#[test]
+fn the_river_keeps_its_place_on_the_screen_from_one_map_to_the_next() {
+    for region in Region::ALL {
+        let here = view(region, Vec2::new(-80.0, 300.0));
+        let at = (1_500.0, -700.0);
+        let on_this_map = here.place(region.laid().back(at).into());
+        let on_the_river = view_on(&here, region, None).place(at.into());
+        assert!(on_this_map.distance(on_the_river) < 0.1, "{region:?}");
+    }
+}
