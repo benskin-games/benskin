@@ -1,7 +1,9 @@
 use super::*;
 use crate::{checkpoint::Response, comfort::Mood};
 
+mod drinks;
 mod money;
+mod moving;
 mod others;
 mod poles;
 mod second;

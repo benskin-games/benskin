@@ -66,7 +66,8 @@ The maintainer set these limits on 2026-12-24. 1 MB is 1,000,000 bytes.
 
 The package of a phone holds copies of the models that pack smaller: `scripts/pack-models.mjs` rounds each
 corner by less than a tenth of a millimetre. It leaves out the files that a phone never opens, such as
-the photos of ground and walls in 1024 px.
+the photos of ground and walls in 1024 px. It also leaves out a whole model where a phone shows only its
+light copy.
 
 A phone may load more after the first download, but it asks the player before a big one. Mobile data
 is expensive.
@@ -95,12 +96,14 @@ These limits are for one file. The level decides [which copy shows](quality.md).
 | Model | Detailed file | Light copy |
 |---|---|---|
 | Person | 6,000 | 2,800 |
-| Large animal, from a goat to a zebu | 3,000 | 1,050 |
-| Small animal, such as a hen or a cat | 1,500 | 450 |
+| Large animal, from a goat to a zebu | 4,500 | 1,050 |
+| Cat | 2,100 | None: only the levels from Medium up show it |
+| Bird, such as a hen | 1,500 | 450 |
 | House or public building | 12,000 | 3,000 |
 | Vehicle or boat | 12,000 | 1,000 |
 | Stall, shop or craft goods | 6,000 | 1,500 |
-| Heap of goods or food | 4,500 | 1,200 |
+| Heap of goods | 4,500 | 1,200 |
+| Food at a stall, with its crate, basket or table | 8,500 | 1,350 |
 | Lamp, pole, sign, furniture or other small thing | 1,500 | 300 |
 
 A very large building is made of several parts. The player's bike keeps its 40,000, and the game

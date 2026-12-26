@@ -5,12 +5,15 @@
 //! complains during one visit to the shop, and does not stay for a second one. So does a ride that
 //! takes too long: see [`crate::hurry`]. An animal that bites makes them angry at once.
 
-use crate::tariffs::Income;
+use crate::fare::Fare;
 
 /// Sudden speed change in any direction that a client does not mind, in metres per second.
 const BEARABLE: f32 = 1.2;
 /// Jolting and waiting that an ordinary client accepts before getting off.
 const ORDINARY_PATIENCE: f32 = 10.0;
+/// Up to this length of the ride, the patience is for the whole ride, in metres. On a longer one, the
+/// client expects more bumps.
+const SHORT_RIDE: f32 = 160.0;
 /// Patience lost per second of waiting.
 const WAITING: f32 = 0.1;
 /// Patience lost per second of a chase after someone else, which this client never asked for.
@@ -39,10 +42,10 @@ pub enum Mood {
 impl Mood {
     /// What the client pays on arrival, in FCFA.
     #[must_use]
-    pub fn payment(self, income: &Income) -> i64 {
+    pub fn payment(self, fare: Fare) -> i64 {
         match self {
-            Self::Calm => income.fare + income.tip,
-            Self::Worried => income.fare,
+            Self::Calm => fare.price + fare.tip,
+            Self::Worried => fare.price,
             Self::WantsOff => 0,
         }
     }
@@ -54,6 +57,8 @@ pub struct Comfort {
     patience: f32,
     /// Jolting and waiting that the client has suffered so far.
     discomfort: f32,
+    /// How many short rides this one is as long as.
+    length: f32,
 }
 
 impl Default for Comfort {
@@ -66,7 +71,13 @@ impl Comfort {
     /// A client with a share of the ordinary patience: 0.5 for a groom holding a cake.
     #[must_use]
     pub fn with_patience(share: f32) -> Self {
-        Self { patience: ORDINARY_PATIENCE * share, discomfort: 0.0 }
+        Self { patience: ORDINARY_PATIENCE * share, discomfort: 0.0, length: 1.0 }
+    }
+
+    /// Tells the client how far they go, in metres. Each jolt counts less on a long ride, so the
+    /// same road and the same driver lose a client as rarely as on a short one.
+    pub fn goes(&mut self, metres: f32) {
+        self.length = (metres / SHORT_RIDE).max(1.0);
     }
 
     /// Gives the client another share of the ordinary patience, above 0. The share already used stays the
@@ -81,7 +92,7 @@ impl Comfort {
     /// per second.
     pub fn jolt(&mut self, speed_change: f32) {
         let excess = (speed_change.abs() - BEARABLE).max(0.0);
-        self.discomfort += excess * excess;
+        self.discomfort += excess * excess / self.length;
     }
 
     /// Keeps the client waiting on the bike.
@@ -128,7 +139,7 @@ mod tests {
     use super::*;
     use crate::tariffs::Tariffs;
 
-    const INCOME: Income = Income { fare: 300, tip: 100 };
+    const FARE: Fare = Fare { price: 300, tip: 100 };
 
     fn after_shop_visits(visits: u32) -> Mood {
         let visit = Tariffs::shipped().unwrap().time.shop_visit;
@@ -216,12 +227,12 @@ mod tests {
 
     #[test]
     fn a_client_who_gets_off_pays_nothing() {
-        assert_eq!(Mood::WantsOff.payment(&INCOME), 0);
+        assert_eq!(Mood::WantsOff.payment(FARE), 0);
     }
 
     #[test]
     fn a_worried_client_pays_without_a_tip() {
-        assert_eq!(Mood::Worried.payment(&INCOME), INCOME.fare);
+        assert_eq!(Mood::Worried.payment(FARE), FARE.price);
     }
 
     #[test]
@@ -232,6 +243,31 @@ mod tests {
     #[test]
     fn two_shop_visits_lose_the_client() {
         assert_eq!(after_shop_visits(2), Mood::WantsOff);
+    }
+
+    /// Rides over the same road, with a jolt every 40 metres.
+    fn after_a_ride_of(metres: u16, jolt: f32) -> Mood {
+        let mut client = Comfort::default();
+        client.goes(f32::from(metres));
+        (0..metres / 40).for_each(|_| client.jolt(jolt));
+        client.mood()
+    }
+
+    #[test]
+    fn the_same_road_feels_the_same_on_a_long_ride() {
+        for (jolt, mood) in [(1.8, Mood::Calm), (2.6, Mood::Worried), (3.2, Mood::WantsOff)] {
+            for metres in [160, 480, 1_600] {
+                assert_eq!(after_a_ride_of(metres, jolt), mood, "{jolt} m/s over {metres} m");
+            }
+        }
+    }
+
+    #[test]
+    fn a_crash_loses_even_a_client_who_goes_far() {
+        let mut client = Comfort::default();
+        client.goes(1_400.0);
+        client.jolt(12.0);
+        assert_eq!(client.mood(), Mood::WantsOff);
     }
 
     #[test]

@@ -65,7 +65,8 @@ never stands on a speed bump. The rules of the weather are the same on all level
 For the real mirror, the game draws the street a second time, from below. It does so while a puddle is
 close or the street is flooded. That picture has no ground, no grass and no shadows.
 It leaves out what looks small from the camera: a person beyond 20 metres, a house beyond 100. On
-Medium, it shows simple copies of the houses, and the light copies of people, animals and the handcart.
+Medium, it shows simple copies of the houses and the cars. People and animals wear the copies that they
+wear far away. The handcart and the bikes of other riders have light copies there.
 
 Smooth things, such as new paint, chrome and window glass, mirror what is around them in their own
 colour. Rough things, such as earth and cloth, mirror nothing. The roughness of the material decides.
@@ -109,7 +110,7 @@ beyond 40 metres. Nearer, light copies with about half the triangles show everyo
 the cart. The officers and the bandit are models from 50 metres, before they ask the player to stop.
 The other levels always draw the whole models.
 
-Sellers, grill cooks, night guards, a bike owner and the mechanic work beside the street. Each level
+Sellers, grill cooks, night guards, a bike owner, the mechanic and those who wash bikes work beside the street. Each level
 shows only the nearest of them:
 
 | Level | People at work at once | Up to |
@@ -135,20 +136,31 @@ The level says from how far each one shows:
 |---|---|---|---|---|
 | Least | up to 20 m | up to 65 m | up to 8 m | up to 25 m |
 | Light | up to 22 m | up to 65 m | up to 10 m | up to 35 m |
-| Medium | up to 42 m | up to 130 m | up to 30 m | up to 85 m |
+| Medium | up to 42 m | up to 130 m | up to 20 m | up to 85 m |
 | Strong | up to 140 m | up to 440 m | up to 80 m | up to 250 m |
 | Full | up to 280 m | up to 880 m | up to 160 m | up to 500 m |
 
 A house with two floors shows its whole model up to 15 m on Least and 16 m on Light. A shop or a bar
-does so up to 13 m and 14 m. An unfinished house, the open roof of a market and the gate of
-the station do so up to 12 m and 13 m. The main parts keep the doors and the windows.
+does so up to 13 m and 14 m. An unfinished house and a stall do so up to 12 m and 13 m.
+The open roof of a market and the gate of the station do the same. On Medium, a stall shows its whole model up to 20 m, and a pole
+up to 30 m. The main parts keep the doors and the windows.
 
-Crates and baskets of fruit have many triangles. Least and Light show a light copy as their whole
-model. The goods that hold them show the whole model up to 12 m on Medium, 20 m on Strong and 30 m
-on Full. The pitches of a market do so up to 9 m on Medium. Farther away, a plain body with a heap stands in for each crate and basket.
+Food at the stalls has many triangles. It wears a picture of real skins as long as the goods show their
+whole model:
+
+| Level | Whole food | Light copy of the food | A plain body with a heap |
+|---|---|---|---|
+| Least | Never | up to 4 m | farther |
+| Light | Never | up to 5 m | farther |
+| Medium | up to 5 m | up to 12 m | farther |
+| Strong | up to 20 m | up to 40 m | farther |
+| Full | up to 30 m | up to 60 m | farther |
+
+The pitches of a market stand side by side. There the whole food shows up to 4 m on Medium, 12 m on
+Strong and 20 m on Full. On Medium, its light copy shows up to 9 m.
 
 People, animals, the handcart, the police car and the bikes of other riders also have a light copy.
-Least and Light always show it. Medium shows it more than 20 m from the camera, Strong more than
+Least and Light always show it. Medium shows it more than 10 m from the camera, Strong more than
 40 m, and Full never does.
 
 Farther away still, people and animals keep only about half of the triangles of their light copy. The
@@ -190,6 +202,9 @@ The handcart has the same three files. Least and Light always show its light cop
 its fine model.
 The other riders sit on the light copy of the player's bike. On Full, the bike of a rider within 14 m
 is the whole one.
+
+On Least and Light, small things stop where nobody makes them out. A football goes at 40 m, a hen at 65 m
+and a speed bump at 120 m. Each kind of thing in a picture is a draw call: `crates/game/src/show/small.rs`.
 
 Up to Medium, the parts of the player's bike that share a material are drawn at once. Each part
 still moves, bends and breaks by itself: `crates/game/src/show/bike_joined.rs`. On Medium, the water shows the

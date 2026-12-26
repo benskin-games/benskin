@@ -3,7 +3,7 @@
 use std::collections::VecDeque;
 
 use avian3d::prelude::Collider;
-use benskin_sim::breakage::gives_way;
+use benskin_sim::{breakage::gives_way, map::BuildingKind};
 
 use super::*;
 use crate::town::solids;
@@ -132,7 +132,11 @@ fn nothing_stops_a_rider_where_the_player_sees_only_air() {
 #[test]
 fn nobody_rides_through_what_the_player_sees() {
     let mut wrong = Vec::new();
-    for (look, solid, seen) in houses() {
+    // The leaves of a tree brush a rider, as those of every other plant do.
+    let is_leafy = |look: Look| {
+        matches!(look, Look::Building(BuildingKind::CocoaTree | BuildingKind::BananaTree, _))
+    };
+    for (look, solid, seen) in houses().filter(|it| !is_leafy(it.0)) {
         let deepest = seen
             .into_iter()
             .filter(|it| IN_THE_WAY.contains(&height_in(look, *it)))

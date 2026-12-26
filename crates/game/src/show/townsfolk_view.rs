@@ -16,6 +16,7 @@ use crate::{
     pedestrians::Pedestrian,
     quality::QualityChoice,
     sitting, startle,
+    town_view::Alone,
     townsfolk::{Townsfolk, Townsperson},
     tumble,
     walking::{DrawnNear, Going, Model, Shown, Variant, looking},
@@ -37,6 +38,8 @@ const TALKS: (f32, f32) = (0.9, 0.1);
 /// Where the upper and the lower arm point, for someone who looks towards `z` and lifts the left one.
 const UPPER: Vec3 = Vec3::new(0.28, -0.9, 0.3);
 const LOWER: Vec3 = Vec3::new(-0.1, 0.35, 0.9);
+/// Where the lower arm points over a row of tea, which is as high as a hand.
+const PICKS: Vec3 = Vec3::new(-0.1, -0.2, 0.95);
 
 /// What people carry on their head.
 const LOADS: [&str; 4] =
@@ -94,8 +97,9 @@ fn limit(choice: Res<QualityChoice>, mut folk: ResMut<Townsfolk>) {
 /// same model take no more draw calls than one.
 fn cast(who: Walker) -> &'static [Model] {
     use Neighbour::{
-        Hairdresser, KabaWoman, Mason, MilkSeller, Notable, Nurse, Pastor, Pensioner, Porter,
-        PregnantWoman, RefuseCollector, Supporter, Teacher, Wholesaler,
+        CocoaFarmer, Docker, Fisherman, Fishmonger, Hairdresser, KabaWoman, Mason, MilkSeller,
+        Notable, Nurse, Pastor, Pensioner, Porter, PregnantWoman, QuarryWorker, RefuseCollector,
+        StudentWoman, Supporter, Tailor, TeaPicker, Teacher, Welder, Wholesaler,
     };
     match who {
         Walker::Woman => &[
@@ -105,6 +109,13 @@ fn cast(who: Walker) -> &'static [Model] {
             Model::Neighbour(MilkSeller),
             Model::Neighbour(Nurse),
             Model::Neighbour(PregnantWoman),
+            Model::Neighbour(StudentWoman),
+            Model::Neighbour(TeaPicker),
+            Model::Neighbour(Fishmonger),
+            // `Walker::can_fall` counts by six, so this list has twelve.
+            Model::Neighbour(KabaWoman),
+            Model::Neighbour(Hairdresser),
+            Model::Neighbour(Teacher),
         ],
         Walker::Man => &[
             Model::Neighbour(Mason),
@@ -113,6 +124,12 @@ fn cast(who: Walker) -> &'static [Model] {
             Model::Neighbour(Porter),
             Model::Neighbour(Pastor),
             Model::Neighbour(RefuseCollector),
+            Model::Neighbour(Tailor),
+            Model::Neighbour(Docker),
+            Model::Neighbour(Welder),
+            Model::Neighbour(Fisherman),
+            Model::Neighbour(QuarryWorker),
+            Model::Neighbour(CocoaFarmer),
         ],
         Walker::Elder => &[
             Model::Neighbour(Notable),
@@ -125,11 +142,13 @@ fn cast(who: Walker) -> &'static [Model] {
             Model::Pedestrian(Pedestrian::StreetSeller),
             Model::Neighbour(MilkSeller),
             Model::Neighbour(Porter),
+            Model::Neighbour(Fishmonger),
         ],
         Walker::Pupil => &[Model::Pedestrian(Pedestrian::Schoolboy)],
         Walker::Child => {
             &[Model::Pedestrian(Pedestrian::DressGirl), Model::Pedestrian(Pedestrian::PrimaryPupil)]
         }
+        Walker::Picker => &[Model::Neighbour(TeaPicker)],
     }
 }
 
@@ -151,18 +170,14 @@ fn model(level: Level, who: Walker, number: u8) -> Model {
 fn load(level: Level, who: Walker, model: Model, number: u8) -> Option<Load> {
     let Model::Neighbour(neighbour) = model else { return None };
     let has_one = neighbour.carries() && (who == Walker::Seller || number.is_multiple_of(3));
-    let light = match level {
-        Level::Least | Level::Light => return None,
-        Level::Medium => "-light",
-        Level::Strong | Level::Full => "",
-    };
-    let name = LOADS[usize::from(number / 3) % LOADS.len()];
-    has_one.then(|| Load(format!("models/{name}{light}.glb")))
+    let is_shown = !matches!(level, Level::Least | Level::Light);
+    let load = LOADS[usize::from(number / 3) % LOADS.len()];
+    (has_one && is_shown).then_some(Load(load))
 }
 
-/// The file of what someone carries on their head.
-#[derive(Component, Debug, Clone, PartialEq)]
-struct Load(String);
+/// The model of what someone carries on their head.
+#[derive(Component, Debug, Clone, Copy, PartialEq)]
+struct Load(&'static str);
 
 fn dress(
     mut commands: Commands,
@@ -209,7 +224,6 @@ fn look(
 /// Puts the load on the head of a model that just came. It goes away with the model.
 fn load_up(
     mut commands: Commands,
-    assets: Res<AssetServer>,
     shown: Query<(Entity, &Load), Added<Shown>>,
     children: Query<&Children>,
     names: Query<&Name>,
@@ -222,8 +236,8 @@ fn load_up(
             continue;
         };
         commands.entity(top).with_child((
-            Name::new(load.0.clone()),
-            WorldAssetRoot(assets.load(GltfAssetLabel::Scene(0).from_asset(load.0.clone()))),
+            Name::new(load.0),
+            Alone(load.0),
             Transform::from_xyz(0.0, -SINKS, 0.0),
         ));
     }
@@ -270,6 +284,8 @@ fn find_the_arms(
 /// Whether someone talks or shows what they want at this moment.
 fn talks(person: &Townsperson, seconds: f32) -> bool {
     let has_a_word = match person.does {
+        // Her hand goes from leaf to leaf.
+        Does::Stands(HauntKind::Field, _) => return true,
         Does::Stands(HauntKind::Counter, _) => true,
         Does::Stands(HauntKind::Roadside, _) | Does::Sits => person.has_company,
         _ => false,
@@ -300,7 +316,8 @@ fn talk(
             continue;
         }
         let beat = (seconds * BEATS + f32::from(person.number)).sin();
-        let lower = LOWER + Vec3::new(0.12 * beat, 0.3 * beat, 0.0);
+        let picks = matches!(person.does, Does::Stands(HauntKind::Field, _));
+        let lower = if picks { PICKS } else { LOWER } + Vec3::new(0.12 * beat, 0.3 * beat, 0.0);
         for (bone, way) in [(hand.upper, UPPER), (hand.lower, lower)] {
             let way = (way * Vec3::new(hand.side, 1.0, 1.0)).normalize();
             turn((model, bone), &parents, &mut places, |now| towards(now, way, hand.up));

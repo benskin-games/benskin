@@ -121,6 +121,39 @@ These streets have no place for a first check:
 Other riders only use the main street. A client can wait anywhere: while the player rides through the
 lanes, the next one waits beside a lane, 60 to 150 metres away.
 
+## How a town changes
+
+A town changes each night. `crates/sim/src/map/days.rs` has the rule. The seed of the game decides, so each
+game has a town of its own, and the same game finds it again. The player has no influence on it.
+
+Every lane gets a turn of 10 nights, and the lanes do not change in step:
+
+| Turn | Its road | The buildings beside it |
+|---|---|---|
+| It gets better | Workers come in one night. The quality goes up by 0.25 to 0.4 | 35% take a step up, 5% a step down |
+| It stays | It wears a little | 10% take a step up, 10% a step down |
+| It gets worse | The quality goes down by 0.025 to 0.045 each night | 5% take a step up, 35% a step down |
+
+A road that is better than it was drawn is more likely to get worse, and the other way round. So a town never
+becomes all mud or all asphalt. After 365 nights it stays as it is. Paths, paving stones, the ministries, the hamlet and the forest keep their
+roads.
+
+A building takes one step on one of these ladders:
+
+- **Homes:** planks, bricks of earth, plaster, a house with an unfinished upper floor, two floors.
+- **Trade:** a stand, a kitchen, a shop of planks or in a container, a shop with walls.
+
+A house with an unfinished floor first decays to a bare frame. Later somebody builds a house of planks there.
+
+Its front stays in line. A larger building may take the ground of a stand, a booth or a yard wall. It stays
+as it is when it has no room, or when a bike would get caught beside it.
+
+The town changes when the driver sleeps. Who rides through the whole night stays in the old town, and finds
+the new one after the next sleep or behind the next gate.
+
+The picture is dark while the new town takes the place of the old one. A bike that slept where a house grew
+stands on the nearest street in the morning. `crates/game/src/play/travel/nights.rs` does this.
+
 ## What the streets are made of
 
 `BuildingKind` and `ObjectKind`, in `crates/sim/src/map/`, list what may stand there. `size` gives
@@ -149,13 +182,13 @@ beside landmarks too. It leaves the shortcuts and the stadium free, and 2.5 m ar
 | Booths that sell phone credit | Between the houses and the shops of the main street, the axis and the streets of the traders |
 | Market stands | Beside the streets of the traders, not on the road |
 | Goods of traders | On the road of every street of traders, on both sides |
-| Pitches: vegetables, fruit, roots, fish, pots, food, sacks, plantains or tomatoes | On every street of traders, from the medium level up. They fill the road between those goods, and the ground where no house stands. After 13 metres at most, a way of 3 metres stays free. The rule is in `crates/sim/src/market.rs` |
+| Pitches: vegetables, fruit, roots, fish, pots, food, leaves, smoked fish, medicine, papayas, sacks, plantains, tomatoes, sugar cane or cocoa | On every street of traders, from the medium level up. One street sells nine of these kinds, because each kind in view costs a draw call. They fill the road between those goods, and the ground where no house stands. After 13 metres at most, a way of 3 metres stays free. The rule is in `crates/sim/src/market.rs` |
 | People who shop | In front of the goods and the pitches. Each has a part of the front to themselves. Fewer come after 19:30, and very few after 21:30. The rule is in `crates/sim/src/market_day.rs` |
 | Power poles | On the right side of each street but the heavy axis and the housing estate, about every 38 metres, at least 3 metres from the goods of a trader |
 | Broken lamps | Opposite some poles, where traders sell |
 | Taxis, cars, hatchbacks, station wagons, pickups, minibuses, tricycles, trucks, dump trucks, tankers | Beside the roads, never on them, and never within 14 metres of a crossing. Most stand on the heavy axis. None stands in the streets of the traders, where the goods leave no room |
 | Trees, palms, banana plants, bushes | Behind and between the houses, most of them on the quiet street. From the medium level up, twelve kinds stand among the plain ones: mango, almond, flamboyant, ashoka, papaya, eucalyptus, coconut, traveller's palm, bamboo, maize, raffia and cocoyam |
-| Clutter: sand, blocks, a mixer or a scaffold of a builder, furniture, gates, pots, a sewing machine, rubbish, a full container, broken machines, ashes, bins, flowers, thorn fences | Beside a wall of the building that it belongs to, from the medium level up. It keeps off every road, shortcut and police check, and leaves a passage free. The rule is in `crates/sim/src/clutter.rs` |
+| Clutter: sand, blocks, a mixer or a scaffold of a builder, furniture, gates, pots, a sewing machine, rubbish, a full container, broken machines, ashes, bins, flowers, thorn fences, the water of someone who [washes bikes](water.md#pay-for-a-wash) | Beside a wall of the building that it belongs to, from the medium level up; the water shows on every level. It keeps off every road, shortcut and police check, and leaves a passage free. The rule is in `crates/sim/src/clutter.rs` |
 | Rows of rooms to rent | Among the houses, most of them in the old quarter |
 | Scrapyards | On the quiet streets and beside the road out |
 | Houses on stilts | In the lowland |
@@ -291,6 +324,7 @@ makes both, and `crates/game/src/show/bumps_view.rs` draws them.
 
 A `Hill` in `Map::hills` is round, with a middle, a radius and a height. It lifts the streets with
 their bumps and holes, the land between them, and whoever stands or rides there.
+The one of the large town is 12 metres high, in `crates/sim/src/layout/quarters/hill.rs`.
 
 - It is steepest half way up: 1.5 times its height divided by its radius. No hill is steeper than
   `Hill::STEEPEST`, which is 12%.
@@ -300,6 +334,8 @@ their bumps and holes, the land between them, and whoever stands or rides there.
   of the ground: its bank is level.
 - A building on a hill stands as high as the ground at its front, so its door is free. A base of stones
   fills what is open under its lower side, and the hill covers the foot of its upper side.
+- Where the ground of the large town falls more than 10 cm under a house, only a `HillHouse` stands. Its
+  model has a base and stairs of its own, and stands by the first step of those.
 
 ## Grass
 

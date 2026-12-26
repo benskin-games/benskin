@@ -27,6 +27,7 @@ fn landmark(region: Region, place: PlaceKind) -> Option<Landmark> {
         PlaceKind::BusStation => (BuildingKind::StationGate, (-22.0, -11.5), (0.0, 1.0)),
         PlaceKind::HousingEstate => (BuildingKind::WaterTower, (16.0, 16.0), (0.0, -1.0)),
         PlaceKind::Lowland => (BuildingKind::ChiefHall, (20.0, -22.0), (-1.0, 0.0)),
+        PlaceKind::Hill => (BuildingKind::HillMast, (-15.0, 13.0), (0.371_390_7, -0.928_476_7)),
         PlaceKind::Ministries => (BuildingKind::MinistryTower, (19.0, 0.0), (-1.0, 0.0)),
         // A place without a landmark yet.
         _ => return None,
@@ -59,6 +60,21 @@ pub(super) fn raise_the_standing(region: Region, buildings: &mut Vec<Building>) 
             new.variant = u8::from(number % 3 == 1);
         }
     }
+}
+
+/// How far the open place before a church goes, in metres.
+const BEFORE_A_CHURCH: f32 = 16.0;
+
+/// The open places before the churches, where people meet. Nobody builds there.
+pub(super) fn forecourts(region: Region) -> impl Iterator<Item = Lot> {
+    let is_a_church =
+        |it: &Standing| matches!(it.kind, BuildingKind::Cathedral | BuildingKind::RoundChurch);
+    layout::standing(region).filter(is_a_church).map(|Standing { kind, at, towards }| {
+        let (width, depth, _) = kind.size();
+        let ahead = (depth + BEFORE_A_CHURCH) / 2.0;
+        let middle = (at.0 + towards.0 * ahead, at.1 + towards.1 * ahead);
+        Lot::around(middle, (width / 2.0, BEFORE_A_CHURCH / 2.0), (towards.1, -towards.0))
+    })
 }
 
 /// In the forest, the house nearest to the middle of each group is the open hut where the men sit.

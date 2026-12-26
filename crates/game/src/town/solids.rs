@@ -11,6 +11,7 @@ use super::{FOOT, arena};
 use crate::parts::{WORKSHOP_BEHIND, WORKSHOP_SIZE};
 
 mod plans;
+mod roots;
 
 /// A solid part, seen from the origin of its building.
 pub(crate) type Solid = (Vec3, Quat, Collider);
@@ -53,10 +54,22 @@ pub(crate) fn of(kind: BuildingKind, variant: u8, height: f32) -> Vec<Solid> {
         BuildingKind::CarvedPoles => [(5.0, 0.5), (4.6, 1.8), (2.4, height)]
             .map(|(far, top)| round(Vec2::ZERO, far, top))
             .to_vec(),
+        // The wave under the boat, and the foot of the statue at the market.
+        BuildingKind::FisherStatue => vec![round(Vec2::new(-0.6, 0.0), 1.7, height)],
+        BuildingKind::TraderStatue => vec![round(Vec2::ZERO, 1.07, height)],
+        BuildingKind::OldBaobab => roots::baobab(height),
+        BuildingKind::KapokTree => roots::kapok(height),
+        // Their leaves give way.
+        BuildingKind::CocoaTree => vec![round(Vec2::ZERO, 0.2, height)],
+        BuildingKind::BananaTree => vec![round(Vec2::new(-0.13, 0.0), 0.25, height)],
         BuildingKind::Scrapyard => {
             let mut parts = built(&plans::SCRAPYARD, height);
             parts.extend(plans::OLD_BIKES.map(|(from, to)| old_bike(from.into(), to.into())));
             parts
+        }
+        BuildingKind::RoundChurch => {
+            let floor = round_floor(Vec2::new(1.87, -0.85), 11.1, 23, 0.59);
+            built(&plans::ROUND_CHURCH, height).into_iter().chain(floor).collect()
         }
         BuildingKind::WaterTower => {
             const FLOOR: (Vec2, f32, f32) = (Vec2::new(-0.06, 0.0), 3.4, 0.35);

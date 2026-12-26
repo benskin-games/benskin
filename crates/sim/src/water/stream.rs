@@ -2,6 +2,9 @@
 
 use super::{Cell, River, Waters, course::Course};
 
+/// So many points before its end, a river is beside the one that it joins.
+const AN_ARM: usize = 2;
+
 /// The water at one place of a river.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Stream {
@@ -22,6 +25,26 @@ pub struct Stream {
 pub struct Reach<'a> {
     river: &'a River,
     at: usize,
+}
+
+/// Where a river ends in another one.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Meeting {
+    /// The place, on the middle of the larger river.
+    pub at: (f32, f32),
+    /// How far down the larger river it is, in metres.
+    pub along: f32,
+    /// Whether the smaller river comes from the right.
+    pub is_on_the_right: bool,
+}
+
+/// Where a river flows into the sea.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Mouth {
+    /// The place on the middle of the river where the sea starts.
+    pub at: (f32, f32),
+    /// Half the width of the river there.
+    pub half_width: f32,
 }
 
 impl Stream {
@@ -46,6 +69,10 @@ impl River {
     /// Water this shallow rushes over its stones, and water this deep is calm, in metres.
     const RUSHES_AND_RESTS: (f32, f32) = (0.4, 3.0);
 
+    /// How fast the fastest water of a deep calm river is, and of a shallow wild one, in metres per
+    /// second. `FLOWS` in `open_water.wesl` is the same.
+    const PACES: (f32, f32) = (0.5, 2.1);
+
     /// How wild the water is: 1 for a shallow brook that rushes over its bed, 0 for a deep calm
     /// river.
     #[must_use]
@@ -56,6 +83,13 @@ impl River {
 }
 
 impl Reach<'_> {
+    /// How fast the fastest water of its river is on a dry day, in metres per second.
+    #[must_use]
+    pub fn pace(&self) -> f32 {
+        let (calm, wild) = River::PACES;
+        calm + (wild - calm) * self.river.wild()
+    }
+
     /// How wild its river is, as [`River::wild`] says.
     #[must_use]
     pub fn wild(&self) -> f32 {
@@ -75,6 +109,35 @@ impl Reach<'_> {
 }
 
 impl Waters {
+    /// Every place where a river flows into the sea.
+    #[must_use]
+    pub fn mouths(&self) -> Vec<Mouth> {
+        let ends_in_the_sea = |river: &River| {
+            let is_out = |&(x, z): &(f32, f32)| self.out_at_sea(x, z) >= 0.0;
+            let at = river.points().iter().position(is_out)?;
+            let (left, right) = river.edges_of(at);
+            Some(Mouth { at: river.points()[at], half_width: f32::midpoint(left, right) })
+        };
+        self.rivers.iter().filter_map(ends_in_the_sea).collect()
+    }
+
+    /// Every place where a river ends in another one.
+    #[must_use]
+    pub fn meetings(&self) -> Vec<Meeting> {
+        let ends_in = |river: &River| {
+            let points = river.points();
+            let (&at, &before) = (points.last()?, points.iter().nth_back(AN_ARM)?);
+            let is_other =
+                |other: &&River| *other != river && other.course.distance(at.0, at.1) == 0.0;
+            let other = self.rivers.iter().find(is_other)?;
+            let reach = Reach { river: other, at: other.course.part_at(at.0, at.1)? };
+            let aside = reach.at(before.0, before.1).aside;
+            let along = reach.at(at.0, at.1).along;
+            Some(Meeting { at, along, is_on_the_right: aside > 0.0 })
+        };
+        self.rivers.iter().filter_map(ends_in).collect()
+    }
+
     /// The part of a river that the water of this piece belongs to. The sea is none.
     #[must_use]
     pub fn reach_of(&self, cell: &Cell) -> Option<Reach<'_>> {

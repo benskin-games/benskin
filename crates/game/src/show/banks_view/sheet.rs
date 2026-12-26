@@ -12,6 +12,8 @@ use bevy::{
     prelude::*,
 };
 
+use super::coast::{coast, is_coast};
+
 /// Earth is wet up to the second height, and soaked under the first one.
 const WET: (f32, f32) = (-0.62, -0.25);
 /// Wet sand gets less dark than wet earth: this share of it.
@@ -21,39 +23,33 @@ const REACH: f32 = 0.6;
 /// The water that lies on the level copy of the ground is this much higher, in metres.
 const LIES_ON_IT: f32 = 0.06;
 /// How far out from the beach the numbers for the shader go, in metres, on land and at sea.
-const OUT: (f32, f32) = (-60.0, 60.0);
+pub(super) const OUT: (f32, f32) = (-60.0, 60.0);
 /// Heights of the level copy of the beach, by how far out they are: the same as those of the rules,
 /// with fewer of them.
-const BEACH: [(f32, f32); 4] = [(-9.0, 0.0), (-2.5, -0.55), (0.0, LEVEL), (7.0, -1.3)];
+pub(super) const BEACH: [(f32, f32); 4] = [(-9.0, 0.0), (-2.5, -0.55), (0.0, LEVEL), (7.0, -1.3)];
 /// From far, one of so many points of a river is enough.
 const EVERY: usize = 2;
 /// The rivers are drawn this far beyond the edge of the ground, in squares.
 const UPSTREAM: u8 = 9;
-/// How far the coast goes on at both sides of the map, and in how many pieces.
-const COAST: (f32, u8) = (900.0, 30);
-/// How far the ground beside the beach reaches back there, in metres.
-const BACK: f32 = 70.0;
-/// How far out and how far to each side the sea goes, in metres.
-const SEA: (f32, f32) = (3_000.0, 2_600.0);
-
 /// Some flat pieces of ground or of water.
 #[derive(Default)]
 pub(super) struct Sheet {
-    corners: Vec<Vec3>,
+    pub(super) corners: Vec<Vec3>,
     normals: Vec<Vec3>,
-    /// On the ground, how wet and how worn it is. On water, how deep it is and how far out.
+    /// On the ground, how wet and how worn it is. On water, how deep it is and how far out: less
+    /// than 0 on a bank that only a flood covers.
     marks: Vec<Vec2>,
     /// Where the water flows, as fast as it does.
     flows: Vec<Vec2>,
     /// The place on its river: along it, aside in metres, aside as a share, and how wild the river
     /// is.
     places: Vec<Vec4>,
-    triangles: Vec<[u32; 3]>,
+    pub(super) triangles: Vec<[u32; 3]>,
 }
 
 impl Sheet {
     /// Adds a convex piece, counter-clockwise from above.
-    fn add(&mut self, corners: impl IntoIterator<Item = Corner>) {
+    pub(super) fn add(&mut self, corners: impl IntoIterator<Item = Corner>) {
         let first = self.corners.len() as u32;
         for corner in corners {
             self.corners.push(corner.at);
@@ -87,12 +83,12 @@ impl Sheet {
     }
 }
 
-struct Corner {
-    at: Vec3,
-    normal: Vec3,
-    marks: Vec2,
-    flow: Vec2,
-    place: Vec4,
+pub(super) struct Corner {
+    pub(super) at: Vec3,
+    pub(super) normal: Vec3,
+    pub(super) marks: Vec2,
+    pub(super) flow: Vec2,
+    pub(super) place: Vec4,
 }
 
 /// A corner of the ground.
@@ -102,7 +98,7 @@ fn earth(at: Vec3, normal: Vec3) -> Corner {
 }
 
 /// A corner of the beach.
-fn sand(at: Vec3, normal: Vec3) -> Corner {
+pub(super) fn sand(at: Vec3, normal: Vec3) -> Corner {
     let earth = earth(at, normal);
     Corner { marks: earth.marks * WET_SAND, ..earth }
 }
@@ -118,9 +114,9 @@ fn bank(waters: &Waters, at: Vec3) -> Corner {
 }
 
 /// A corner of the water over a bed at this height.
-fn water(waters: &Waters, river: Option<Reach>, at: Vec3, bed: f32) -> Corner {
+pub(super) fn water(waters: &Waters, river: Option<Reach>, at: Vec3, bed: f32) -> Corner {
     let out = waters.out_at_sea(at.x, at.z).clamp(OUT.0, OUT.1);
-    let marks = Vec2::new((LEVEL - bed).max(0.0), out);
+    let marks = Vec2::new(LEVEL - bed, out);
     let (flow, place) = river.map_or_else(default, |river| {
         let stream = river.at(at.x, at.z);
         let place = Vec4::new(stream.along, stream.aside, stream.share, river.wild());
@@ -161,7 +157,7 @@ fn cut(waters: &Waters, cells: impl Iterator<Item = Cell>, sheets: &mut (Sheet, 
         let corners = cell.corners.iter().map(|&corner| Vec3::from(corner));
         // The shader takes the water off the mud beside a bank, and there one sees the bed.
         sheets.0.add(corners.clone().map(|at| bank(waters, at)));
-        if cell.is_under_water() {
+        if waters.reaches(&cell) {
             let river = waters.reach_of(&cell);
             sheets.1.add(corners.map(|at| water(waters, river, at.with_y(LEVEL), at.y)));
         }
@@ -174,65 +170,6 @@ pub(super) fn near(waters: &Waters, squares: &[Area]) -> (Sheet, Sheet) {
     cut(waters, squares.iter().flat_map(|square| waters.cells(square)), &mut sheets);
     roads(waters, squares, &mut sheets.0);
     sheets
-}
-
-/// Whether the beach or the sea is in this square.
-fn is_coast(waters: &Waters, square: &Area) -> bool {
-    waters.out_at_sea(square.low.0, square.high.1) > BEACH[0].0
-        || waters.out_at_sea(square.high.0, square.high.1) > BEACH[0].0
-}
-
-/// Where the sea starts along `z`. The coast goes from the west to the east.
-fn shore_at(waters: &Waters, x: f32) -> f32 {
-    let shore = waters.shore();
-    let after = shore.partition_point(|point| point.0 < x).clamp(1, shore.len() - 1);
-    let (one, other) = (shore[after - 1], shore[after]);
-    let share = ((x - one.0) / (other.0 - one.0)).clamp(0.0, 1.0);
-    one.1 + (other.1 - one.1) * share
-}
-
-/// A stretch of the coast with few triangles.
-fn coast(waters: &Waters, area: &Area, sheets: &mut (Sheet, Sheet)) {
-    let sides = [area.low.0, area.high.0].map(|x| (x, shore_at(waters, x)));
-    let inside = |z: f32| z.clamp(area.low.1, area.high.1);
-    let first = (f32::MIN, 0.0);
-    let last = (f32::MAX, -4.0);
-    let rows: Vec<_> = [first].into_iter().chain(BEACH).chain([last]).collect();
-    let height = |away: f32| {
-        let next = rows.iter().position(|row| row.0 > away).unwrap_or(rows.len() - 1).max(1);
-        let ((one, low), (other, high)) = (rows[next - 1], rows[next]);
-        if one == f32::MIN {
-            return high.max(0.0);
-        }
-        low + (high - low) * ((away - one) / (other.min(16.0) - one)).clamp(0.0, 1.0)
-    };
-    for pair in rows.windows(2) {
-        let [(left, at_left), (right, at_right)] = sides;
-        let corners = [
-            (left, inside(at_left + pair[0].0)),
-            (left, inside(at_left + pair[1].0)),
-            (right, inside(at_right + pair[1].0)),
-            (right, inside(at_right + pair[0].0)),
-        ];
-        if corners[0].1 == corners[1].1 && corners[2].1 == corners[3].1 {
-            continue;
-        }
-        let place = |(x, z): (f32, f32)| {
-            let shore = if x == left { at_left } else { at_right };
-            Vec3::new(x, height(z - shore), z)
-        };
-        if pair[0].0 < 7.0 {
-            let slope = if pair[0].0 == f32::MIN { 0.0 } else { 0.1 };
-            let normal = Vec3::new(0.0, 1.0, slope).normalize();
-            sheets.0.add(corners.map(|it| sand(place(it), normal)));
-        }
-        if pair[0].0 >= 0.0 {
-            sheets.1.add(corners.map(|it| {
-                let at = place(it);
-                water(waters, None, at.with_y(LEVEL), at.y)
-            }));
-        }
-    }
 }
 
 /// Squares that lie side by side from the west to the east, joined into one. `squares` are in rows.
@@ -333,46 +270,4 @@ pub(super) fn upstream(map: &Map) -> Vec<(Vec<Area>, Area)> {
         Some((squares, area))
     };
     waters.rivers.iter().filter_map(around).collect()
-}
-
-/// The coast at both sides of the map and the sea to the horizon, and where the sea starts.
-pub(super) fn beyond_the_coast(map: &Map) -> Option<(Sheet, Sheet, f32)> {
-    let waters = &map.waters;
-    if waters.shore().len() < 2 {
-        return None;
-    }
-    let mut sheets = default();
-    let on_the_coast = waters.squares().iter().filter(|square| is_coast(waters, square));
-    let whole = on_the_coast.copied().reduce(Area::with)?;
-    let ends = whole.high.1;
-    let (long, count) = COAST;
-    let step = long / f32::from(count);
-    for piece in (0..count).map(f32::from) {
-        for from in [whole.low.0 - (piece + 1.0) * step, whole.high.0 + piece * step] {
-            let starts = shore_at(waters, from).min(shore_at(waters, from + step)) - BACK;
-            let area = Area { low: (from, starts), high: (from + step, ends) };
-            coast(waters, &area, &mut sheets);
-        }
-    }
-    let (far, wide) = SEA;
-    let columns = [-wide, -wide / 3.0, wide / 3.0, wide];
-    for (rows, columns) in [ends, ends + 200.0, ends + far]
-        .windows(2)
-        .flat_map(|rows| columns.windows(2).map(move |columns| (rows, columns)))
-    {
-        let corners = [
-            (columns[0], rows[0]),
-            (columns[0], rows[1]),
-            (columns[1], rows[1]),
-            (columns[1], rows[0]),
-        ];
-        sheets.1.add(corners.map(|(x, z)| Corner {
-            at: Vec3::new(x, LEVEL, z),
-            normal: Vec3::Y,
-            marks: Vec2::new(4.0, OUT.1),
-            flow: Vec2::ZERO,
-            place: Vec4::ZERO,
-        }));
-    }
-    Some((sheets.0, sheets.1, ends))
 }

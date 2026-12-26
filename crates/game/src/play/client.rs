@@ -14,6 +14,7 @@ use crate::{
     bike::{self, Bike},
     chase::Bitten,
     climbing::end_the_ride,
+    ground::Town,
     parts::Damage,
     rides::Travels,
     second_client::Seat,
@@ -159,11 +160,16 @@ pub(crate) fn seated(who: Passenger) -> impl Bundle {
 pub(crate) fn feel_the_road(
     bike: Single<(&LinearVelocity, Option<&Damage>), With<Bike>>,
     mut clients: Query<&mut Client>,
+    town: Option<Res<Town>>,
     mut last_velocity: Local<Vec3>,
     mut bumped: MessageWriter<Bumped>,
 ) {
     let (&LinearVelocity(velocity), damage) = *bike;
     let broken = damage.map(|damage| damage.0).unwrap_or_default();
+    // The next map turns the bike, and nobody feels that.
+    if town.is_some_and(|town| town.is_changed()) {
+        *last_velocity = velocity;
+    }
     let jolt = broken.felt(pair::felt(velocity.distance(*last_velocity), clients.iter().count()));
     *last_velocity = velocity;
     for mut client in &mut clients {
@@ -186,6 +192,7 @@ fn feel_the_bites(
 }
 
 /// Whoever falls with the bike keeps their body until [`way_home`](crate::way_home) lets them walk.
+/// Their things fall at once.
 pub(crate) fn get_off(
     mut commands: Commands,
     clients: Query<(Entity, &Client, Option<&Passenger>)>,

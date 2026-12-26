@@ -10,7 +10,7 @@ Nobody knows where the rivers start. All of them end in the sea, in the south.
 | River | Width | Depth | Its way |
 |---|---|---|---|
 | Large | 10 m | 3.2 m, too deep | Down the west of the town, about `x` = -530, then past the plantations |
-| Brook | 2 m | 0.35 m. One walks or rides through it | Between the hill and the old quarter. It joins the large river at -527, -205 |
+| Brook | 2 m | 0.35 m. One walks or rides through it, except after [a hard rain](#after-a-hard-rain) | Between the hill and the old quarter. It joins the large river at -527, -205 |
 | Narrow | 2 m | 2.2 m, too deep | Down the east of the town, past the stadium |
 
 No river is as wide everywhere, and none has an even edge. `crates/sim/src/water/wild.rs` makes each
@@ -35,12 +35,39 @@ The shallower a river is, the wilder it is (`River::wild`). `water/stream.rs` sa
 
 Between these depths, both change evenly. In each river, the water beside a bank has a quarter of the
 full speed, and in a bend the outside is the fastest. Leaves, bubbles and streaks of mud float down.
-The shader has the same two speeds, in `FLOWS`. The current does not push the player yet.
+The shader has the same two speeds, in `FLOWS`. It carries away whoever falls into deep water (`Waters::current`).
+
+Behind each post of a bridge, the water swings from side to side and carries foam. Where the brook joins
+the large river, its clearer water flows beside the brown water for 55 m, with foam on the line between
+them. `BridgeLook::posts` lists the posts of each model: a new model of a bridge needs its line there.
+
+## After a hard rain
+
+`Sky::flood` in `crates/sim/src/weather/flood.rs` says how full the rivers are, from 0 to 1:
+
+| Weather | What the rivers do |
+|---|---|
+| A torrential rain | They rise by up to 0.45 m within 90 seconds |
+| A lighter rain | They rise by 0.11 m at most |
+| No rain | They fall back within 270 seconds |
+
+In a flood, the water is browner and up to 80% faster. The brook is then too deep to ride through, for about
+two minutes after the rain: one hour of the game. The player takes a bridge, or waits. The sea does not
+rise. `play/river_level.rs` gives the level to the rest of the game: ask it, not `Waters::depth`, how deep
+the water is now. The simple copy of a river from far does not rise. The people of the street and the mud
+on the shoes do not look at the level yet.
+
+`just demo weather flood` starts in front of the brook right after such a rain.
+
+## The coast
 
 The coast goes along the whole south, about `z` = 700 to 750. Its beach is 9 metres wide, with pale
 sand like the one of Kribi. The sea is as deep as a person about 7 metres out.
 
-All water is level, 0.8 m under the ground. That keeps the shape of the ground simple, and a mirror
+The brown water of a river spreads in the green sea, further for a wide mouth. A line of foam shows where
+the two meet. `Waters::mouths` finds each mouth.
+
+Without rain, all water is level, 0.8 m under the ground. That keeps the shape of the ground simple, and a mirror
 for the water needs one height only.
 
 ## The bridges
@@ -61,8 +88,8 @@ bike. A narrow bridge of planks for a path of 1 m has its own models, `building-
 
 ## What water does to the player
 
-- **Water up to 0.6 m** slows a fast bike down to about 4 metres per second. It splashes.
-- **Deeper water** takes the bike or the walker. After 1.6 seconds, the player is back on the last
+- **Water up to 0.6 m**, such as the brook, slows a fast bike down to about 4 metres per second. It splashes.
+- **Deeper water** soaks everyone on it, and takes the bike or the walker down the river. After 2.4 seconds, the player is back on the last
   safe place, turned around. It costs nothing.
 
 `crates/game/src/play/deep_water.rs` does this.
@@ -75,21 +102,45 @@ bothers no client. Puddles dirty most, then soaked earth, and wet asphalt least.
 more. Feet that walk through water get dirty too.
 
 The mud has the colour of [the earth](soils.md) that lies there. It is dark while the street is wet,
-and gets as light as dust when it dries. It goes away in two ways, both free:
+and gets as light as dust when it dries. The savings keep the mud of the
+bike, and the shoes of the driver start with as much. It goes away in two ways:
 
-- a few metres through a brook or along the edge of the sea rinse it off;
-- the bike and all shoes are clean again in the morning.
+- a few metres through a brook or along the edge of the sea rinse it off for free;
+- someone beside the road washes it off for money.
+
+Nobody washes the bike overnight.
 
 A client keeps the mud on the shoes when they get off, and gets more of it on foot. The bikes and shoes of the other riders stay
 clean.
 
+### Pay for a wash
+
+A man with a drum of water, a bucket and a sponge stands beside the road, beside a shop, a bar or a house. Two
+of them are 300 m from each other or more, and each town has at least one. A drop of water shows them
+on the map.
+
+A driver with a dirty bike or dirty shoes stops within 9 m of the drum, on the bike at rest or on foot. A
+button shows the price. The key R does the same, but it mends a small part of the bike and puts up a
+fallen pole first. The man walks to the bike and washes it for 8 seconds. The bike, the shoes of
+the driver and those of the clients on the seat get clean little by little. The clients wait
+meanwhile. Who rides off keeps the rest of the mud, and gets no money back. Who leaves the game
+during a wash finds the bike clean at the next start.
+
+The price is `bike` under `[wash]` in `data/tariffs.toml`, and the time is `wash` under `[time]`. The simulated days
+have no wash, because mud changes no ride.
+
 | File | What it does |
 |---|---|
-| `crates/sim/src/dirt.rs` | The rule and its numbers, which are guesses |
+| `crates/sim/src/wash.rs` | Where they stand, and what they ask for |
+| `crates/game/src/play/washing.rs` | Who can pay, and how the mud goes |
+| `crates/game/src/show/street_people/washer.rs` | The man and his bucket |
+| `crates/game/src/show/wash_button.rs` | The button with the price, and the drop of water |
+| `crates/sim/src/dirt.rs` | The rule of the mud and its numbers, which are guesses |
 | `crates/game/src/play/soiled.rs` | Who gets dirty, and where |
 | `crates/game/src/show/mud_view.rs` and `muddy.wesl` | The look. It adds no draw call |
 
 `just demo bike muddy` shows a muddy bike, and `just demo weather rain --speed 40` how it gets muddy.
+`just demo bike washed` pays a man beside the road who washes it, and `just demo place washer` starts beside him.
 
 ## How it is drawn
 
@@ -97,8 +148,10 @@ clean.
 |---|---|
 | `play/ground/banks.rs` | What the bike touches: the banks, the beds, the roads and rails of bridges |
 | `show/banks_view.rs` | The banks and the water in parts of 120 m, with a simple copy from far. All copies that show are one mesh of ground and one of water |
+| `show/banks_view/coast.rs` | The beach from far, and the sea to the horizon |
 | `show/open_water.wesl` | The brown river that flows, the sea, its foam, the wet sand |
-| `show/town_look/bridges.rs` | Which model a bridge has |
+| `show/eddies.rs`, `show/eddies.wesl` | The water behind posts, below the mouth of the brook, and brown water in the sea |
+| `show/town_look/bridges.rs` | Which model a bridge has, and where its posts are |
 | `show/mini_map/waters.rs` | Water and beach on the small map |
 
 Banks and water have [their own limit](town-plan.md#limits) of triangles.

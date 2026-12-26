@@ -39,7 +39,12 @@ const STEP: f32 = 0.5;
 
 /// The files of what stands around a check.
 #[derive(Resource)]
-struct Files(HashMap<&'static str, Handle<Gltf>>);
+struct Files(HashMap<String, Handle<Gltf>>);
+
+/// The file of the light copy of a prop. The branch has none.
+fn light(name: &str) -> String {
+    format!("{name}-light")
+}
 
 /// This check has everything around its line.
 #[derive(Component)]
@@ -55,8 +60,10 @@ impl Plugin for ScenePlugin {
 }
 
 fn load(mut commands: Commands, assets: Res<AssetServer>) {
-    let file = |name| (name, assets.load(format!("models/{name}.glb")));
-    commands.insert_resource(Files(PROPS.into_iter().map(file).collect()));
+    let light = PROPS.into_iter().filter(|&name| name != BRANCH).map(light);
+    let names = PROPS.into_iter().map(String::from).chain(light);
+    let file = |name: String| (name.clone(), assets.load(format!("models/{name}.glb")));
+    commands.insert_resource(Files(names.map(file).collect()));
 }
 
 fn lay(
@@ -81,14 +88,16 @@ fn lay(
             "cannot load models/{name}.glb: a police check goes without it. Install the game again, or restore the file from git."
         );
     }
-    let props = files.0.iter().map(|(&name, file)| {
-        let mut whole = Soup::default();
-        for part in shapes.parts(file, |color| color) {
-            whole.join(part.soup);
-        }
-        let whole =
-            if name == BRANCH { whole.simpler(BRANCH_AT_MOST, Spare::Small) } else { whole };
-        (name, whole)
+    let props = PROPS.into_iter().filter_map(|name| {
+        let whole = files.0.get(name)?;
+        let Some(light) = files.0.get(&light(name)) else {
+            let mut branch = Soup::default();
+            for part in shapes.parts(whole, |color| color) {
+                branch.join(part.soup);
+            }
+            return Some((name, branch.simpler(BRANCH_AT_MOST, Spare::Small)));
+        };
+        Some((name, shapes.light_copy(light, whole)?))
     });
     let props = props.collect();
     for (entity, check, line) in &checks {

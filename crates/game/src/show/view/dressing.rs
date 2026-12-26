@@ -3,20 +3,23 @@
 use std::{collections::BTreeMap, sync::Arc};
 
 use benskin_sim::map::Area;
-use bevy::{light::NotShadowCaster, prelude::*};
+use bevy::{camera::visibility::VisibilityRange, light::NotShadowCaster, prelude::*};
 
 use super::{
     Earth,
     ahead::{Ahead, Detailed, Reach, has_its_shape},
-    ground_mesh::{far_mesh, level_mesh, piece_meshes, yards_mesh},
-    joined::{FarGround, Outline},
+    ground_mesh::{OUT_OF_SIGHT, far_mesh, hill_looks, level_mesh, off_the_hills, piece_meshes},
+    joined::{FarGround, Outline, joined},
 };
 use crate::{
-    ground::{Ground, Shape, Stretch, Town, Yards},
+    ground::{self, Ground, Shape, Stretch, Town, Yards},
     mirror::{Eye, not_mirrored},
     quality::QualityChoice,
     work::Work,
 };
+
+/// From here on, the ground of a hill shows with fewer triangles, in metres from its middle.
+pub(super) const HILL_NEAR: f32 = 250.0;
 
 /// The meshes of a piece that another thread makes.
 #[derive(Component)]
@@ -99,9 +102,34 @@ pub(super) fn dress_the_map(
         commands.entity(entity).insert(look);
     }
     for entity in &yards {
-        let look = Mesh3d(meshes.add(yards_mesh(&shape.0, &town.0)));
+        let yards = ground::yards(&town.0);
+        let level = level_mesh(&shape.0, &off_the_hills(&town.0, &yards));
+        let look = Mesh3d(meshes.add(level));
         commands.entity(entity).insert((
             look,
+            MeshMaterial3d(earth.0.clone()),
+            NotShadowCaster,
+            not_mirrored(),
+        ));
+        for hill in hill_looks(&shape.0, &town.0, &yards) {
+            show_on_a_hill(&mut commands.entity(entity), &mut meshes, &earth, hill);
+        }
+    }
+}
+
+/// Shows ground on a hill with its shape from near, and with fewer triangles from far.
+fn show_on_a_hill(
+    parent: &mut EntityCommands,
+    meshes: &mut Assets<Mesh>,
+    earth: &Earth,
+    ((x, z), [near, far]): ((f32, f32), [Mesh; 2]),
+) {
+    for (mesh, from, until) in [(near, 0.0, HILL_NEAR), (far, HILL_NEAR, OUT_OF_SIGHT)] {
+        parent.with_child((
+            Name::new("Ground on a hill"),
+            Transform::from_xyz(x, 0.0, z),
+            VisibilityRange::abrupt(from, until),
+            Mesh3d(meshes.add(mesh)),
             MeshMaterial3d(earth.0.clone()),
             NotShadowCaster,
             not_mirrored(),
@@ -129,7 +157,7 @@ const FAR_PART: f32 = 680.0;
 pub(super) fn join_the_far_look(
     mut commands: Commands,
     mut meshes: ResMut<Assets<Mesh>>,
-    (earth, shape): (Res<Earth>, Res<Shape>),
+    (earth, shape, town): (Res<Earth>, Res<Shape>, Res<Town>),
     stretches: Query<(Entity, &Stretch, &FarLook, Option<&Ahead>)>,
     dressed: Query<(), With<Dressed>>,
     ground: Query<(Entity, &FarGround)>,
@@ -154,28 +182,36 @@ pub(super) fn join_the_far_look(
         let mut level: Vec<_> =
             of(false).flat_map(|(_, it, ..)| it.pieces.iter().map(|piece| piece.middle)).collect();
         level.sort_by(|one, other| one.1.total_cmp(&other.1).then(one.0.total_cmp(&other.0)));
+        let hills = hill_looks(&shape.0, &town.0, &level);
+        let level = off_the_hills(&town.0, &level);
         let level = (!level.is_empty()).then(|| level_mesh(&shape.0, &level));
-        let joined = of(true).map(|(_, _, look, _)| look.hanging.clone()).chain(level).reduce(
-            |mut all, look| {
-                // All of them have the same attributes, so merging them cannot fail.
-                let _ = all.merge(&look);
-                all
-            },
-        );
+        let near = joined(of(true).map(|(_, _, look, _)| look.hanging.clone()).chain(level));
+        let from_far = hills
+            .iter()
+            .map(|((x, z), [_, far])| far.clone().translated_by(Vec3::new(*x, 0.0, *z)));
+        let distant = joined(near.clone().into_iter().chain(from_far));
         for (old, _) in ground.iter().filter(|(_, ground)| ground.part == part) {
             commands.entity(old).despawn();
         }
         let areas = far.iter().filter_map(|&(it, _)| Some(stretches.get(it).ok()?.1.area()));
-        if let Some((joined, area)) = joined.zip(areas.reduce(Area::with)) {
-            commands.spawn((
+        if let Some((mesh, area)) = distant.zip(areas.reduce(Area::with)) {
+            let mut look = commands.spawn((
                 Name::new("Far ground"),
-                FarGround { part, area, mesh: Arc::new(joined.clone()) },
+                FarGround { part, area, mesh: Arc::new(mesh) },
+                Transform::default(),
                 Visibility::default(),
-                Mesh3d(meshes.add(joined)),
-                MeshMaterial3d(earth.0.clone()),
-                NotShadowCaster,
-                not_mirrored(),
             ));
+            if let Some(near) = near {
+                look.insert((
+                    Mesh3d(meshes.add(near)),
+                    MeshMaterial3d(earth.0.clone()),
+                    NotShadowCaster,
+                    not_mirrored(),
+                ));
+            }
+            for hill in hills {
+                show_on_a_hill(&mut look, &mut meshes, &earth, hill);
+            }
         }
     }
     *before = now;

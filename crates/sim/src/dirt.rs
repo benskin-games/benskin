@@ -1,7 +1,8 @@
 //! Mud on the bike and on the shoes of those who ride through water. Free of any engine.
 //!
 //! It is only seen: it changes no price and no ride. It stays until clear water rinses it off, in a
-//! brook or at the edge of the sea, or until the night, when the driver washes the bike and the shoes.
+//! brook or at the edge of the sea, or until someone beside the road washes the bike: see
+//! [`wash`](crate::wash).
 
 use crate::{hazard::wetness_in_a_hole, relief::Surface, soil::Soil};
 
@@ -18,6 +19,8 @@ const SLOW: f32 = 0.25;
 const FULL_SPEED: f32 = 9.0;
 /// A foot that steps into the water gets this much more of it than a shoe on a bike.
 const ON_FOOT: f32 = 4.0;
+/// Less mud than this is not seen.
+const SEEN: f32 = 0.02;
 /// Share of the mud that each metre through a brook or the sea takes off.
 const RINSED: f32 = 0.35;
 
@@ -78,6 +81,28 @@ impl Dirt {
         dirt
     }
 
+    /// This much mud of each soil, in the order of [`Soil::ALL`]. Together they are 1 at most.
+    #[must_use]
+    pub fn mixed(earth: [f32; Soil::ALL.len()]) -> Self {
+        let earth = earth.map(|part| part.max(0.0));
+        let whole: f32 = earth.iter().sum();
+        let amount = whole.min(1.0);
+        let fits = amount / whole.max(f32::MIN_POSITIVE);
+        Self { amount, earth: earth.map(|part| part * fits) }
+    }
+
+    /// How much of the mud is of each soil, in the order of [`Soil::ALL`]. The sum is the amount.
+    #[must_use]
+    pub fn earth(&self) -> [f32; Soil::ALL.len()] {
+        self.earth
+    }
+
+    /// Whether anybody sees it.
+    #[must_use]
+    pub fn is_seen(&self) -> bool {
+        self.amount > SEEN
+    }
+
     /// How dirty it is, from 0 when clean to 1.
     #[must_use]
     pub fn amount(&self) -> f32 {
@@ -99,9 +124,14 @@ impl Dirt {
 
     /// Some `metres` through a brook or the sea take most of the mud off.
     pub fn rinse(&mut self, metres: f32) {
-        let left = (1.0 - RINSED).powf(metres.max(0.0));
-        self.amount *= left;
-        self.earth = self.earth.map(|part| part * left);
+        self.keep((1.0 - RINSED).powf(metres.max(0.0)));
+    }
+
+    /// Leaves only this share of the mud, from 0 to 1.
+    pub fn keep(&mut self, share: f32) {
+        let share = share.clamp(0.0, 1.0);
+        self.amount *= share;
+        self.earth = self.earth.map(|part| part * share);
     }
 
     /// Something that each soil has, mixed like the soils of the mud. Nothing without mud.
@@ -165,6 +195,16 @@ mod tests {
         assert!((dirt.mix().map(|it| it.1).sum::<f32>() - 1.0).abs() < 1e-5);
         dirt.rinse(8.0);
         assert!(dirt.amount() < 0.02, "{}", dirt.amount());
+    }
+
+    #[test]
+    fn mud_comes_back_from_its_soils() {
+        let mut dirt = Dirt::of(Soil::Laterite, 0.6);
+        dirt.add(0.5, |soil| f32::from(u8::from(soil == Soil::RedClay)));
+        let back = Dirt::mixed(dirt.earth());
+        assert!((back.amount() - dirt.amount()).abs() < 1e-5);
+        assert_eq!(Dirt::mixed([0.0; Soil::ALL.len()]), Dirt::default());
+        assert!((Dirt::mixed([1.0; Soil::ALL.len()]).amount() - 1.0).abs() < 1e-5);
     }
 
     #[test]

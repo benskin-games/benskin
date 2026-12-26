@@ -1,6 +1,6 @@
 //! Clients on their way, and those who jump off without paying.
 
-use crate::{comfort::Comfort, tariffs::Tariffs};
+use crate::{comfort::Comfort, fare::Fare, tariffs::Tariffs};
 
 const RUNAWAY_CHANCE: f32 = 0.10;
 
@@ -33,30 +33,34 @@ pub struct RunawayOutcome {
 /// What a client who was calm pays less, after the longest chase.
 fn lost_by_a_calm_client(tariffs: &Tariffs) -> i64 {
     let mut client = Comfort::default();
-    let before = client.mood().payment(&tariffs.income);
+    // Their price stays the same.
+    let fare = Fare { price: 0, tip: tariffs.income.tip };
+    let before = client.mood().payment(fare);
     client.chase(tariffs.time.chase as f32);
-    before - client.mood().payment(&tariffs.income)
+    before - client.mood().payment(fare)
 }
 
-/// Resolves a runaway client. `caught` only matters when chasing.
+/// Resolves a client who runs away with this price. `caught` only matters when chasing.
 #[must_use]
 pub fn resolve_runaway(
     response: RunawayResponse,
     caught: bool,
     other_client_on_board: bool,
+    price: i64,
     tariffs: &Tariffs,
 ) -> RunawayOutcome {
     match response {
         RunawayResponse::LetGo => RunawayOutcome { recovered: 0, tip_lost: 0, delay: 0 },
         RunawayResponse::Chase => RunawayOutcome {
-            recovered: if caught { tariffs.income.fare } else { 0 },
+            recovered: if caught { price } else { 0 },
             tip_lost: if other_client_on_board { lost_by_a_calm_client(tariffs) } else { 0 },
             delay: tariffs.time.chase,
         },
     }
 }
 
-/// How far a client goes, more or less, in metres.
+/// How far the player rides from one chance of a police check to the next, in metres. A short ride is
+/// about as long.
 pub const RIDE_LENGTH: f32 = 120.0;
 /// A client gets off a bike that is slower than this, in metres per second.
 pub const STOPPED: f32 = 1.0;
@@ -129,14 +133,14 @@ mod tests {
     #[test]
     fn chasing_annoys_the_other_client() {
         let tariffs = Tariffs::shipped().unwrap();
-        let outcome = resolve_runaway(RunawayResponse::Chase, true, true, &tariffs);
+        let outcome = resolve_runaway(RunawayResponse::Chase, true, true, 300, &tariffs);
         assert_eq!(outcome.tip_lost, tariffs.income.tip);
     }
 
     #[test]
     fn letting_go_loses_only_the_fare() {
         let tariffs = Tariffs::shipped().unwrap();
-        let outcome = resolve_runaway(RunawayResponse::LetGo, true, true, &tariffs);
+        let outcome = resolve_runaway(RunawayResponse::LetGo, true, true, 300, &tariffs);
         assert_eq!(outcome, RunawayOutcome { recovered: 0, tip_lost: 0, delay: 0 });
     }
 }

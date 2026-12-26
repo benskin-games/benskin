@@ -16,12 +16,30 @@ const NUMBERS = { VEC2: 2, VEC3: 3, VEC4: 4 };
 /** The smallest step that each kind of number keeps. Weights stay: their sum must be 1. */
 const STEPS = { POSITION: 2 ** -13, NORMAL: 2 ** -6, TEXCOORD_0: 2 ** -13 };
 
+/** The models of which a phone shows a light copy only: `on_a_phone` in `show/town_look.rs`, and `file_on` in
+ *  `show/walking/model.rs`. */
+const ONLY_LIGHT = [
+  "building-scrapyard", "building-statue-fisherman", "building-statue-market-mother", "building-statue-railway",
+  "building-statue-runner",
+  "prop-plant-banana", "prop-tea-basket", "prop-tree-cocoa", "prop-tree-kapok-foot", "prop-tree-old-baobab",
+  "prop-goods-cassava-sticks", "prop-goods-cocoa", "prop-goods-coffee", "prop-goods-crayfish",
+  "prop-goods-ginger", "prop-goods-herbs", "prop-goods-kola", "prop-goods-medicine", "prop-goods-ndole",
+  "prop-goods-okra", "prop-goods-palm-nuts", "prop-goods-papaya-soursop", "prop-goods-safou",
+  "prop-goods-smoked-fish", "prop-goods-smoked-meat", "prop-goods-sugar-cane", "passenger-cocoa-farmer",
+  "passenger-docker", "passenger-fisherman", "passenger-fishmonger", "passenger-hairdresser",
+  "passenger-kaba-woman", "passenger-mason", "passenger-milk-seller", "passenger-notable", "passenger-nurse",
+  "passenger-pastor", "passenger-pensioner", "passenger-pregnant-woman", "passenger-quarry-worker",
+  "passenger-student-woman", "passenger-supporter", "passenger-tailor", "passenger-tea-picker",
+  "passenger-teacher", "passenger-welder", "passenger-wholesaler", "street-porter", "street-refuse-collector",
+];
+
 /** The files that the game never opens on a phone, below the folder of the assets. */
 const NEVER_OPENED = [
   // `add-textures.mjs` brings the textures of a phone. Those of a computer may lie here.
   /^textures$/,
   // `side` in `show/photos.rs` gives a phone the photos of 512 px.
   /^(ground|walls)\/[^/]+-1024\.png$/,
+  new RegExp(`^models/(${ONLY_LIGHT.join("|")})\\.glb$`),
 ];
 
 /** Whether a phone needs this file or folder, given from the folder of the assets on. */

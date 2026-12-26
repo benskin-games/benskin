@@ -3,9 +3,11 @@
 use benskin_sim::map::BuildingKind;
 
 use self::homes::{FLATS, HOUSES, ROOMS, TWO_STOREYS, UNFINISHED, VILLAS};
+pub(super) use self::landmarks::ROUND_CHURCH;
 use super::{Block, Plan, UP};
 
 mod cattle;
+mod hill;
 mod homes;
 mod landmarks;
 mod ministries;
@@ -39,6 +41,7 @@ pub(super) fn of(kind: BuildingKind, variant: u8) -> Option<&'static Plan> {
         _ => landmarks::of(kind)
             .or_else(|| cattle::of(kind))
             .or_else(|| ministries::of(kind, variant))
+            .or_else(|| hill::of(kind, variant))
             .or_else(|| village::of(kind, variant)),
     }
 }

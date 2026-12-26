@@ -24,7 +24,7 @@ streets that are there now are the least that a quarter needs to join the town.
 
 | Quarter | File | Its ground | What makes it special |
 |---|---|---|---|
-| Hill | `hill.rs` | `x` -510 to -110, `z` -620 to -200 | Small houses close to each other, dark lanes, a small market |
+| Hill | `hill.rs` | `x` -510 to -110, `z` -620 to -200 | A hill 12 metres high, houses on bases of stones, dark lanes, a mast on the top, a small market |
 | University | `campus.rs` | `x` -510 to -190, `z` -960 to -680 | Lecture halls, lawns, students in a hurry |
 | Ministries | `ministries.rs` | `x` 90 to 550, `z` -620 to -200 | Large buildings, an avenue with a roundabout, guards |
 | Factories | `industry.rs` | `x` 190 to 610, `z` -980 to -680 | Warehouses, a brewery, trucks, the power station |
@@ -100,9 +100,9 @@ larger one. So each town is a map of its own. The road to the others leaves at t
 |---|---|---|---|
 | Large town | None: `layout.rs`, `outskirts.rs` and `quarters/` | This page | Up to 7 minutes from end to end |
 | First road | `first_road.rs` | Hills, coffee, villages beside the road, trucks | 4 km of bends |
-| Mountain town, Nkongsamba | `mountain_town.rs` | Cooler and greener, below a mountain, with a railway station | 1 km wide |
+| Mountain town, Nkongsamba | `mountain_town.rs` | Cooler and greener, below a mountain, with a railway station | 1.3 km wide, 1.8 km long |
 | Second road | `second_road.rs` | High grassland with hills and two villages, fog in the morning | 4 km of bends |
-| Market town, Mbouda | `market_town.rs` | A large weekly market, with cattle, below the Bamboutos | 1 km wide |
+| Market town, Mbouda | `market_town.rs` | A large market beside the national road, with cattle, below the Bamboutos | 1.8 km wide |
 | Forest village | `forest_village.rs` | [Groups of houses in the forest](forest-village.md), joined by paths of one metre | 1,940 m by 1,960 m, larger than the town |
 | Slope town, Buea | `slope_town.rs` | Black earth on the slope of the highest mountain, students, fog | 1.2 km wide, 1.5 km long. Its own road leaves the first road |
 
@@ -112,17 +112,24 @@ map edits its file.
 ### Nkongsamba
 
 The real town lies in a basin between volcanoes, on black earth. The railway from the coast ended
-there from 1911 to 1991. These parts of it are on the map:
+there from 1911 to 1991. Our streets have the shape of such a town, but no street is a copy:
+`scripts/town/nkongsamba.py` draws them, and [Draw a town](../how-to/draw-a-town.md) says how.
 
 | Part | Where | What is there |
 |---|---|---|
-| Crossroads of Lele | 0, 20 | The painted cone of Lele on its corner. The main street leads towards the mountain. The stand for the parades is at 62, 35 |
-| Central market | -80, 150 | The gate tower and the hall of 1969, on the street of the traders |
-| Station | `x` -490 to -190, `z` 0 to 480 | The station of 1911 at -300, 364, a store for coffee on each side, and two old wagons on the last rails |
-| Plateau of Poola | A hill of 12 m around -317, -206 | The town hall at -315, -208, houses of the old administration, gardens |
-| Mission | A hill of 9 m around 361, -302 | Gardens and quiet streets. The cathedral has no model yet: we found no photo of it |
-| Quarters with numbers | `x` 190 to 510, `z` 60 to 480 | Planned streets that nobody finished |
-| Low ground | `x` -190 to 190, `z` 300 to 480 | Crooked lanes on wet clay |
+| Crossroads of Lele | 0, 20 | The painted cone of Lele on its corner. The main street goes north from there, and the good road to the cathedral. The stand for the parades is at 49, 3 |
+| Central market | 62, 121 | The gate tower and the hall of 1969, on the street of the traders |
+| Station | -115, -63 | The station of 1911, a store for coffee on each side, and two old wagons behind it |
+| Statue of the railway worker | -162, -34 | Across the street from the station |
+| Town hall | -91, 78 | Beside the good road to the coast |
+| Plateau of Poola | A hill of 12 m around -215, -260 | Houses of the old administration, gardens |
+| Mission | A hill of 8 m around 208, -202 | The cathedral at 211, -195, with its bell tower, and quiet streets around it. It is our own design |
+| Quarters with numbers | `x` 190 to 570, `z` 60 to 400 | Lanes between two large roads, and a round church at 393, 97 |
+| Stores | `x` -500 to -190, `z` 100 to 480 | Stores and houses beside the national road |
+| Low ground | `x` -200 to 480, `z` 380 to 700 | Crooked lanes on wet clay |
+| Northern quarter | `x` -330 to 400, `z` -800 to -400 | Houses, and a football pitch with two goals around 165, -645 |
+
+The road from the coast comes in at -265, 960, and the one to the grassland leaves at -90, -790.
 
 `STANDING` in `mountain_town.rs` places these buildings. Photos of the real town inspired their models, but no
 place has to be a copy.
@@ -136,15 +143,39 @@ because it is level again before the edge of the map.
 | Part | Where | What is there |
 |---|---|---|
 | First village | -470, 770 | Traders on both sides of the road, on black earth |
+| Kapok tree | 15, 806 | Where the path to the forest village leaves the road |
 | First pass | 210, 740 | A hill of 9 m, with nobody on it |
 | Second village | 690, 560 | The largest one, where the road turns back |
 | Third village | -430, 30 | The last one before the mountains |
 | Second pass | 270, -340 | A hill of 9 m, and Nkongsamba behind it |
 
+### Mbouda
+
+The real town lies on a high plateau of red earth, along a national road. Its market is one of the
+largest of the highlands, right beside that road. The map takes the spirit of the town and is no copy of
+it: every street is drawn by hand, 61 km in all. `scripts/town/mbouda.py` holds the plan, and
+[Draw a town](../how-to/draw-a-town.md) says how it becomes `data/towns/mbouda.toml`. These are the parts of
+the map:
+
+| Part | Where | What is there |
+|---|---|---|
+| Main street | `x` = 0 | The national road, good asphalt, with the high houses of the centre |
+| Large market | `x` 63 to 213, `z` -10 to 150 | 40 roofs and 64 small stands on four lanes |
+| Cattle market | 640, 250 | A shed, pens, a ramp for the trucks and the statue of a zebu |
+| Bus station | -250, -287 | Where the roads to the other towns start |
+| Monument to the riders | 0, -150, in the roundabout | A rider climbs a road with the luggage piled high. The real town has another one |
+| Monument of the drums | 17, 163 | One giant drum and three small ones, on the corner of the market |
+| Statue of the trader | 281, 156 | A trader with a basin on her head, where the street behind the market comes to it |
+| Banana shed and cocoa dryers | 865, 335 | At the edge of the town, beside the road to the other towns |
+| Two rivers | West and south-east | Small streets end at them, and the large roads cross on bridges |
+
+The Bamboutos stand behind the town. `crates/sim/src/country.rs` places
+them.
+
 ### The road to Mbouda
 
 Eight hills, none steeper than 12%, and two villages, one in each large bend. The first village has a
-small market with cattle. Between the bends, an earth track goes straight over the back of a hill:
+small market with cattle. An old baobab stands in the second, at -443, 22. Between the bends, an earth track goes straight over the back of a hill:
 shorter, but slower for a careful rider.
 
 Fog lies on this road in the morning, and a little of it in Mbouda. It lifts from 7:30 to 9:30:
@@ -171,9 +202,10 @@ streets come from `scripts/town/buea.py`: see [Draw a town](../how-to/draw-a-tow
 | Students | `x` -250 to 170, `z` 400 to 620 | Bars, shops, rooms to rent |
 | Main street | `x` 0, `z` -220 to 140 | The only straight part of the long street |
 | Market | 103, 77 | Eight roofs along a lane |
+| Statue of the runner | 14, -212 | Where the main street ends and the climb to the old quarter begins. He climbs towards the mountain |
 | Gardens | `x` -410 to -10, `z` -460 to -160 | Villas along paved lanes, and the town hall at -255, -428 |
 | Old quarter | `z` -640 to -460 | Small houses close together, under the forest |
-| Tea | 560, -205 | Rows of tea below the last road on the mountain, with the view over the low land |
+| Tea | 560, -205 | Rows of tea and those who pick it, below the last road on the mountain, with the view over the low land |
 
 - `SLOPE` in `buea.py` turns the small streets: some stay level, and the others climb.
 - `Region::lies_on` in `country.rs` says how the country rises behind the town and falls in front of it.
@@ -191,7 +223,8 @@ the map.
 `crates/game/src/play/travel.rs` changes the map while the picture is dark. Everything with a
 `Transform` leaves with the old map, unless it has the component `Stays`. Then the systems that build a
 map run again. So add such a system with `on_each_map`, and never only to `Startup`. A gate does not
-take a player who has a client on the bike, runs after someone, or stands at a police check.
+take a player who runs after someone or stands at a police check. It takes a client only when they move
+to a town behind it, with the component `Beyond`: see [moving house](layout.md#moving-house-and-pigs-from-the-market).
 
 A saved game goes on in the town where the bike slept. The driver's room, where the bike is safe for
 free, is in the large town only.
