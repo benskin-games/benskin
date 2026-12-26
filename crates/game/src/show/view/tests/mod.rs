@@ -1,4 +1,8 @@
-use std::{collections::HashMap, f32::consts::PI, time::Duration};
+use std::{
+    collections::{HashMap, HashSet},
+    f32::consts::PI,
+    time::Duration,
+};
 
 use avian3d::prelude::Collider;
 use benskin_sim::{
@@ -174,8 +178,11 @@ enum Which {
 /// Every mesh that is not hidden, or only the ones of the ground.
 fn drawn(app: &mut App, which: Which) -> Vec<Drawn> {
     let world = app.world_mut();
+    let mut hidden = world.query::<(&Visibility, &Children)>();
+    let hidden = hidden.iter(world).filter(|(it, _)| **it == Visibility::Hidden);
+    let hidden: HashSet<Entity> = hidden.flat_map(|(_, its)| its.iter()).collect();
     let mut looks = world.query::<(
-        &GlobalTransform,
+        (Entity, &GlobalTransform),
         &Mesh3d,
         Option<&MeshMaterial3d<Wet>>,
         Option<&VisibilityRange>,
@@ -187,7 +194,9 @@ fn drawn(app: &mut App, which: Which) -> Vec<Drawn> {
     let earth = &world.resource::<Earth>().0;
     looks
         .iter(world)
-        .filter(|(.., visibility, _, _)| *visibility != Some(&Visibility::Hidden))
+        .filter(|((it, _), .., visibility, _, _)| {
+            *visibility != Some(&Visibility::Hidden) && !hidden.contains(it)
+        })
         // A hump of asphalt has the material of the ground, and stands on it.
         .filter(|(_, _, material, .., is_bump, is_beside_water)| {
             let is_ground = !is_bump && material.is_some_and(|it| it.0 == *earth);
@@ -197,7 +206,7 @@ fn drawn(app: &mut App, which: Which) -> Vec<Drawn> {
                 Which::Ground => is_ground && !is_beside_water,
             }
         })
-        .map(|(place, mesh, _, range, ..)| {
+        .map(|((_, place), mesh, _, range, ..)| {
             (place.translation(), range.cloned(), triangles(meshes.get(&mesh.0).unwrap()))
         })
         .collect()
