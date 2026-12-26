@@ -19,8 +19,8 @@ fn each_speaker_finds_their_own_jokes() {
 }
 
 #[test]
-fn a_hundred_and_twenty_six_lines_in_each_language() {
-    assert_eq!(lines().count(), 126);
+fn a_hundred_and_fifty_lines_in_each_language() {
+    assert_eq!(lines().count(), 150);
 }
 
 #[test]
@@ -35,7 +35,17 @@ fn each_stranger_speaks_at_each_moment_of_the_encounter() {
         Moment::InsultsRival,
         Moment::WarnsOfCheck,
     ];
-    let expected: [(Speaker, &[Moment]); 7] = [
+    let moves = [
+        Moment::MovesHouse,
+        Moment::LoadLeans,
+        Moment::LoadFalls,
+        Moment::LoadPickedUp,
+        Moment::BringsAnAnimal,
+        Moment::AnimalStruggles,
+        Moment::AnimalFalls,
+        Moment::AnimalPickedUp,
+    ];
+    let expected: [(Speaker, &[Moment]); 8] = [
         (Speaker::Officer(Officer::Honest), &check),
         (Speaker::Officer(Officer::Corrupt), &check),
         (Speaker::Officer(Officer::Impostor), &check),
@@ -49,6 +59,7 @@ fn each_stranger_speaks_at_each_moment_of_the_encounter() {
             Speaker::Owner,
             &[Moment::Trespasses, Moment::KnocksOver, Moment::LastWarning, Moment::WayClosed],
         ),
+        (Speaker::Mover, &moves),
     ];
     for (stranger, (who, moments)) in STRANGERS.iter().zip(expected) {
         assert_eq!(stranger.who, who);

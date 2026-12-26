@@ -11,9 +11,9 @@ use crate::{
     bargain::{Agreed, Bargain},
     bike::Bike,
     client::{self, Client, Passenger},
+    moving::{Brings, Moves},
     riders::Waving,
-    rides::{self, Places},
-    runaway,
+    rides, runaway,
     seeds::{Behaviour, Seeds, dice_at},
     strangers::OnBoard,
     weather::Day,
@@ -105,23 +105,29 @@ type WhoAsks = (
     &'static Transform,
     Has<Asks>,
     Option<&'static mut Agreed>,
+    Option<&'static Brings>,
 );
+
+type RidesAlone = Or<(With<OnBoard>, With<Moves>)>;
 
 /// While a seat is free, whoever waves shows where they want to go and what they pay. The price
 /// follows the day until they sit.
-/// A stranger rides alone, so none asks, and nobody asks beside one.
-fn ask(
+/// A stranger rides alone, so none asks, and nobody asks beside one. Someone who moves house rides
+/// alone too, and asks only an empty bike.
+pub(crate) fn ask(
     mut commands: Commands,
-    (places, bargain, day): (Res<Places>, Bargain, Res<Day>),
+    (bargain, day): (Bargain, Res<Day>),
     seeds: Res<Seeds>,
     bike: Single<&Transform, With<Bike>>,
-    (seated, strangers): (Query<(), With<Client>>, Query<(), With<OnBoard>>),
+    (seated, alone): (Query<(), With<Client>>, Query<(), RidesAlone>),
     mut waving: Query<WhoAsks, Without<Bike>>,
     mut asked: Local<u64>,
 ) {
-    let listens = has_a_free_seat(seated.iter().count()) && strangers.is_empty();
-    for (entity, waving, who, place, asks, agreed) in &mut waving {
-        let listens = listens && !who.is_stranger();
+    let clients = seated.iter().count();
+    let listens = has_a_free_seat(clients) && alone.is_empty();
+    for (entity, waving, who, place, asks, agreed, brings) in &mut waving {
+        let luggage = brings.and_then(Brings::luggage);
+        let listens = listens && !who.is_stranger() && (clients == 0 || luggage.is_none());
         let away = place.translation.distance(bike.translation);
         if asks && (!listens || !waving.waits() || away > GIVES_UP) {
             commands.entity(entity).remove::<(Asks, Agreed)>();
@@ -135,8 +141,8 @@ fn ask(
             let mut rng = dice_at(seeds.of(Behaviour::SecondClients), *asked);
             let (rolls, gives_in) = ([rng.f32(), rng.f32()], rng.f32());
             let from = place.translation.xz();
-            if let Some(to) = places.0.choose(from.into(), rolls).map(Vec2::from) {
-                let agreed = bargain.agree(*who, &[from, to], gives_in, &day);
+            let wish = bargain.wish(*who, luggage, from, (rolls, gives_in), &day);
+            if let Some((to, agreed)) = wish {
                 commands.entity(entity).insert((Asks(to), agreed));
             }
         }

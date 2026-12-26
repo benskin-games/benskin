@@ -6,6 +6,7 @@
 use benskin_sim::{
     destination::Way,
     fare::{Conditions, Fare},
+    moving::{self, Luggage},
 };
 use bevy::{ecs::system::SystemParam, prelude::*};
 
@@ -25,6 +26,8 @@ pub struct Agreed {
     fare: Fare,
     /// How well the client bargains: see [`Conditions::gives_in`].
     gives_in: f32,
+    /// What the things of the client add, in FCFA.
+    extra: i64,
     /// The normal way to the place that the client names now, as `x` and `z`.
     line: Vec<Vec2>,
 }
@@ -62,6 +65,25 @@ pub(crate) struct Bargain<'w> {
 }
 
 impl Bargain<'_> {
+    /// Where someone who waits at `from` goes, for two rolls between 0 and 1, and what they agree on.
+    /// Whoever moves house goes far, and pays for each thing.
+    pub(crate) fn wish(
+        &self,
+        who: Passenger,
+        luggage: Option<Luggage>,
+        from: Vec2,
+        (rolls, gives_in): ([f32; 2], f32),
+        day: &Day,
+    ) -> Option<(Vec2, Agreed)> {
+        let places = &self.places.0;
+        let home = luggage.and_then(|_| places.across_the_town(from.into(), rolls[1]));
+        let to = home.or_else(|| places.choose(from.into(), rolls))?.into();
+        let mut agreed = self.agree(who, &[from, to], gives_in, day);
+        agreed.extra = luggage.map_or(0, |it| moving::price(it, &self.prices.0.moving));
+        agreed.fare = self.again(&agreed, who, day);
+        Some((to, agreed))
+    }
+
     /// What this client agrees on for a ride through these places. They only name the second one.
     pub(crate) fn agree(
         &self,
@@ -82,7 +104,7 @@ impl Bargain<'_> {
             [from, to, ..] => self.line(*from, *to),
             _ => Vec::new(),
         };
-        Agreed { way, fare: self.fare(&way, who, gives_in, day), gives_in, line }
+        Agreed { way, fare: self.fare(&way, who, gives_in, day), gives_in, extra: 0, line }
     }
 
     /// Someone vague names the next place, `to`. The price has counted the way there from the start.
@@ -97,7 +119,9 @@ impl Bargain<'_> {
 
     /// The price of the same ride now, for a client who does not sit yet.
     pub(crate) fn again(&self, agreed: &Agreed, who: Passenger, day: &Day) -> Fare {
-        self.fare(&agreed.way, who, agreed.gives_in, day)
+        let mut fare = self.fare(&agreed.way, who, agreed.gives_in, day);
+        fare.price += agreed.extra;
+        fare
     }
 
     fn fare(&self, way: &Way, who: Passenger, gives_in: f32, day: &Day) -> Fare {

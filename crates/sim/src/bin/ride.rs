@@ -6,8 +6,8 @@ use benskin_sim::day::Sleeps;
 use benskin_sim::{
     colleagues::Opinion,
     day::{
-        DayReport, Driver, Habit, Manners, Parks, Rider, SecondClient, Shortcuts, Trust,
-        average_net, average_net_in, average_net_in_a_row, play, play_in_a_row,
+        DayReport, Driver, FallenPole, Habit, Manners, Moves, Parks, Rider, SecondClient,
+        Shortcuts, Trust, average_net, average_net_in, average_net_in_a_row, play, play_in_a_row,
     },
     destination::Way,
     fare::Conditions,
@@ -88,10 +88,22 @@ fn main() -> ExitCode {
         println!("{:<18}{net:>12}", format!("{shortcuts:?}"));
     }
 
+    println!("\n{:<18}{:>12}", "Fallen poles", "Net (FCFA)");
+    for pole in [FallenPole::GoesAround, FallenPole::Pays, FallenPole::PaysWhenItLasts] {
+        let reports = play_in_a_row(Driver { pole, ..keeps_a_bike }, &tariffs, 0, days);
+        let net = reports.iter().map(|day| day.net).sum::<i64>() / i64::from(days);
+        println!("{:<18}{net:>12}", format!("{pole:?}"));
+    }
+
     println!("\n{:<18}{:>12}", "Second client", "Net (FCFA)");
     for second in [SecondClient::Never, SecondClient::Always, SecondClient::WhenItFits] {
         let name = format!("{second:?}");
         println!("{name:<18}{:>12}", average_net(Driver { second, ..bare }, &tariffs, days));
+    }
+    println!("\n{:<18}{:>12}", "Moving house", "Net (FCFA)");
+    for moves in [Moves::Never, Moves::RushesOn, Moves::TiesOften, Moves::LooksBack] {
+        let name = format!("{moves:?}");
+        println!("{name:<18}{:>12}", average_net(Driver { moves, ..bare }, &tariffs, days));
     }
     parked_bikes(&tariffs, days);
     nights(&tariffs, days);

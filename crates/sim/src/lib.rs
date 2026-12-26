@@ -2,6 +2,8 @@
 
 pub mod night;
 
+pub mod grass;
+
 pub mod arena;
 pub mod bandit;
 pub mod breakage;
@@ -35,6 +37,7 @@ pub mod lying;
 pub mod map;
 pub mod market;
 pub mod market_day;
+pub mod moving;
 pub mod noise;
 pub mod on_foot;
 pub mod onlookers;
