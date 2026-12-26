@@ -19,6 +19,7 @@ use crate::{
     bike_motion::OnStand,
     client::{self, Client, Passenger, RideLost},
     climbing::end_the_ride,
+    drenched::MindsTheRain,
     ground::Town,
     police::Check,
     purse::Purse,
@@ -125,10 +126,16 @@ impl Plugin for StrangersPlugin {
 }
 
 type Ridden = (With<Bike>, Without<OnStand>);
-type WhoWaits = (Entity, &'static Waving, &'static Passenger, &'static Transform);
+type WhoWaits = (
+    Entity,
+    &'static Waving,
+    &'static Passenger,
+    &'static Transform,
+    Option<&'static MindsTheRain>,
+);
 
 /// A stranger who is close enough talks to a driver with a free seat.
-fn meet(
+pub(crate) fn meet(
     time: Res<Time>,
     (cast, seeds): (Res<Cast>, Res<Seeds>),
     bike: Option<Single<(&Transform, &LinearVelocity), Ridden>>,
@@ -141,8 +148,10 @@ fn meet(
         let (place, velocity) = *bike;
         waiting
             .iter()
-            .filter(|(_, waving, who, _)| waving.waits() && who.is_stranger())
-            .map(|(it, waving, _, at)| {
+            .filter(|(_, waving, who, ..)| waving.waits() && who.is_stranger())
+            // Whoever stays out of the rain has nothing to talk about.
+            .filter(|(.., minds)| !minds.is_some_and(MindsTheRain::refuses))
+            .map(|(it, waving, _, at, _)| {
                 (it, waving.number_of_turn(), at.translation.distance(place.translation))
             })
             .filter(|(.., away)| *away < HEARS)

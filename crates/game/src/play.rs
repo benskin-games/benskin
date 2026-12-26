@@ -15,6 +15,7 @@ pub mod climbing;
 pub mod crossing;
 pub mod daylight;
 pub mod deep_water;
+pub mod drenched;
 pub mod drunk;
 pub mod edge;
 pub mod fallen_poles;

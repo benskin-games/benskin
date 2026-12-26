@@ -15,12 +15,11 @@ use crate::{
     checkpoint::{self, Fault, Officer},
     colleagues::Respect,
     comfort::Comfort,
-    crash::{Crash, Obstacle},
+    drench::refuses,
     fallen_pole::Down,
     pair,
     parts::{Broken, Part},
     passenger::{self, RunawayResponse},
-    riding::TOP_SPEED,
     shop::{self, Item, Kit},
     shortcut::Temper,
     tariffs::Tariffs,
@@ -238,7 +237,7 @@ pub fn play_under(sky: &Sky, driver: impl Into<Driver>, tariffs: &Tariffs, seed:
         if elapsed + ride > works {
             break;
         }
-        if weather.refuses(sheltered, refusals.f32()) {
+        if refuses(weather, sky.rainfall(elapsed), sheltered, refusals.f32()) {
             elapsed += tariffs.time.refusal;
             continue;
         }
@@ -347,7 +346,7 @@ pub fn play_under(sky: &Sky, driver: impl Into<Driver>, tariffs: &Tariffs, seed:
         }
 
         if parts.f32() < drunk.crash_chance(CRASH_CHANCE * exposure * broken.holes_hit(is_dark)) {
-            let crash = crash(&mut parts, clients);
+            let crash = poles::crash(&mut parts, clients);
             broken = broken.and(crash.breaks(parts.f32(), std::array::from_fn(|_| parts.f32())));
             if poles::knocks_over(crash, &mut poles) {
                 closed = Some(Down::default());
@@ -387,13 +386,6 @@ pub fn play_under(sky: &Sky, driver: impl Into<Driver>, tariffs: &Tariffs, seed:
     let (respect, net) = (others.respect, wallet.total() - morning);
     let closed = closed.and_then(Down::sleep);
     DayReport { rides, net, kit, broken, wallet, respect, loan, stolen, owners, closed }
-}
-
-/// A crash with this many clients on board.
-fn crash(rng: &mut Rng, clients: usize) -> Crash {
-    let obstacle = Obstacle::ALL[rng.usize(..Obstacle::ALL.len())];
-    let closing = TOP_SPEED * (0.5 + 0.5 * rng.f32());
-    Crash { obstacle, closing, clients: clients as u8 }
 }
 
 #[cfg(test)]
