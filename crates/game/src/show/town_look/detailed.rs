@@ -5,7 +5,7 @@ use super::{Look, Part, Reach, Worn};
 use benskin_sim::quality::Level;
 
 /// Each plain model with a detailed one, that one, and its light copy, which wears the same picture.
-const DETAILED: [[&str; 3]; 12] = [
+const DETAILED: [[&str; 3]; 13] = [
     ["building-shop", "building-shop-fine", "building-shop-fine-light"],
     ["building-shop-planks", "building-shop-planks-fine", "building-shop-planks-fine-light"],
     [
@@ -18,6 +18,7 @@ const DETAILED: [[&str; 3]; 12] = [
     ["building-callbox", "building-callbox-fine", "building-callbox-fine-light"],
     ["building-veranda", "building-veranda-fine", "building-veranda-fine-light"],
     ["building-tin-house", "building-tin-house-fine", "building-tin-house-fine-light"],
+    ["building-two-storey", "building-two-storey-fine", "building-two-storey-fine-light"],
     ["building-plank-house", "building-plank-house-fine", "building-plank-house-fine-light"],
     ["building-plank-house-2", "building-plank-house-2-fine", "building-plank-house-2-fine-light"],
     [
