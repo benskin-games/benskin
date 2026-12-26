@@ -6,10 +6,13 @@ use std::f32::consts::FRAC_PI_8;
 use super::Point;
 use crate::map::{Area, BuildingKind, Crop, Object, ObjectKind};
 
+mod campus;
 mod fishers;
 mod hill;
 mod hospital;
+mod industry;
 mod ministries;
+mod mosque;
 mod moved;
 mod plantation;
 mod port;
@@ -68,10 +71,13 @@ impl Field {
 /// What stands at one spot in each quarter. A quarter adds its list here.
 pub(super) fn standing() -> impl Iterator<Item = Standing> {
     let lists = [
+        campus::STANDING.as_slice(),
         fishers::STANDING.as_slice(),
         hill::STANDING.as_slice(),
+        industry::STANDING.as_slice(),
         plantation::STANDING.as_slice(),
         ministries::STANDING.as_slice(),
+        mosque::STANDING.as_slice(),
     ];
     lists
         .into_iter()

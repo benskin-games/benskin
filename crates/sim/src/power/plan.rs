@@ -43,7 +43,7 @@ const LOW_FROM_GOODS: f32 = 9.0;
 /// metres beside it.
 const CLOSED_AND_FREE: [f32; 2] = [-1.5, HALF_WIDTH - 1.0];
 /// The kinds of streets where people pull a wire over the road. No car drives there.
-const PULL_THEIR_OWN: [Life; 7] = [
+const PULL_THEIR_OWN: [Life; 8] = [
     Life::OldHomes,
     Life::NewHomes,
     Life::Homes,
@@ -51,6 +51,7 @@ const PULL_THEIR_OWN: [Life; 7] = [
     Life::Fishers,
     Life::Trade,
     Life::Station,
+    Life::Crafts,
 ];
 
 /// What stands on the map, where a cable may touch it.
@@ -338,6 +339,16 @@ fn service(building: &Building) -> Option<End> {
         (BuildingKind::TallBuilding, _) => (6.0, 1.1),
         (BuildingKind::Kitchen, _) => (2.4, 0.2),
         (BuildingKind::Callbox, _) => (2.4, 0.7),
+        (BuildingKind::Warehouse, _) => (6.0, 2.4),
+        (BuildingKind::Depot, _) => (5.7, 1.1),
+        (BuildingKind::Factory, _) => (5.2, 1.3),
+        (BuildingKind::SoyaGrill, _) => (2.8, 0.1),
+        (BuildingKind::Butcher, _) => (3.0, 0.3),
+        (BuildingKind::Tailor, _) => (2.9, 0.1),
+        (BuildingKind::Embroiderer, _) => (2.6, 0.1),
+        (BuildingKind::LaneHouse, _) => (2.4, 0.8),
+        (BuildingKind::PassageHouse, _) => (2.7, 0.6),
+        (BuildingKind::BalconyHouse, _) => (5.3, 1.3),
         _ => return None,
     };
     let ((x, z), (ahead_x, ahead_z)) = (building.area.middle(), building.towards);

@@ -74,9 +74,9 @@ fn places() -> Vec<Place> {
         (Lowland, (-648.6, 345.5)),
         (Hill, (-268.0, -392.0)),
         (SmallMarket, (-270.0, -593.0)),
-        (University, (-418.7, -798.3)),
+        (University, (-390.0, -882.0)),
         (Ministries, (420.0, -470.0)),
-        (Factories, (392.0, -840.0)),
+        (Factories, (326.0, -815.0)),
         // In front of the gate of the stadium, and of the shed of the market beside it.
         (Stadium, (385.0, 400.0)),
         (SmallMarket, (385.0, 471.0)),

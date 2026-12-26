@@ -7,7 +7,7 @@ use crate::ground::stretches;
 fn plants_ask_for_the_height_that_the_camera_sees() {
     let (map, relief) = (street::map(), street::relief());
     let pieces: Vec<_> = stretches(&map).into_iter().flat_map(|it| it.pieces).collect();
-    for piece in pieces.iter().step_by(37) {
+    for piece in pieces.iter().step_by(5) {
         let area = piece.area();
         let seen = SeenGround::within(&relief, &pieces, &area);
         let mut asked = 0;

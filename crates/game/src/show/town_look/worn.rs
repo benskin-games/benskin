@@ -6,7 +6,7 @@ use benskin_sim::{clutter::Clutter, map::BuildingKind, quality::Platform};
 use bevy::prelude::*;
 
 use super::{Look, Part, hospital, port, quarry, scrap, village};
-use crate::{goods_look, landmark_look, ministry_look, vehicle_look, village_look};
+use crate::{goods_look, landmark_look, ministry_look, mosque_look, vehicle_look, village_look};
 
 /// A model that wears a texture, and where it stands in its look.
 pub(crate) struct Worn {
@@ -31,6 +31,7 @@ impl Look {
                 .or_else(|| ministry_look::models(kind, edition))
                 .or_else(|| village_look::models(kind, edition))
                 .or_else(|| landmark_look::models(kind))
+                .or_else(|| mosque_look::models(kind))
                 .or_else(|| village::models(self)),
             _ => village::models(self),
         };

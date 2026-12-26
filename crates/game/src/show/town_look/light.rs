@@ -7,7 +7,7 @@ use benskin_sim::{
 };
 
 use super::{Look, Reach, Tree, hospital, port, quarry, scrap, village};
-use crate::{goods_look, landmark_look, ministry_look, vehicle_look, village_look};
+use crate::{goods_look, landmark_look, ministry_look, mosque_look, vehicle_look, village_look};
 
 impl Look {
     /// Whether anybody would miss it from far. The goods in front of a shop are too small, and the
@@ -40,6 +40,11 @@ impl Look {
 
     /// The most triangles that it takes from some way off, and from far.
     pub(crate) fn most_from_afar(self) -> [usize; 2] {
+        if let Self::Building(kind, _) = self
+            && let Some(most) = mosque_look::most_from_afar(kind)
+        {
+            return most;
+        }
         if let Some(most) = scrap::most_from_afar(self) {
             return most;
         }
@@ -83,6 +88,14 @@ impl Look {
             Self::Building(BuildingKind::RiderMonument | BuildingKind::DrumMonument, _) => {
                 [400, 96]
             }
+            // With fewer, its ribs close to a block around the foot.
+            Self::Building(BuildingKind::MushroomRoofs, _) => [500, 60],
+            // The last number is that of their boxes: see `frame`. With fewer than the first, the
+            // faculty loses the sheets of its roof.
+            Self::Building(BuildingKind::Faculty, _) => [1500, 108],
+            Self::Building(BuildingKind::CampusGate, _) => [400, 84],
+            // Its rows of doors show from far.
+            Self::Building(BuildingKind::StudentRooms, _) => [400, 40],
             // Its posts and its rail tell it from a plain house.
             Self::Building(BuildingKind::Veranda, _) => [240, 30],
             Self::Building(BuildingKind::HillHouse, _) => [240, 36],
@@ -117,6 +130,12 @@ impl Look {
             // Its board, its open front and its roof tell a shop from a house.
             Self::Building(BuildingKind::Shop | BuildingKind::Bar, _) => [230, 18],
             Self::Building(BuildingKind::Callbox | BuildingKind::Stall, _) => [110, 16],
+            // Its two towers show from far away.
+            Self::Building(BuildingKind::PowerStation, _) => [500, 90],
+            // Without its posts and its wires, the yard is a plain slab.
+            Self::Building(BuildingKind::TransformerYard, _) => [420, 60],
+            Self::Building(BuildingKind::FuelTanks | BuildingKind::BottlingWorks, _) => [320, 60],
+            Self::Building(BuildingKind::Factory, _) => [260, 50],
             // Openwork, posts and rails are small parts, and they are what one knows each of them by.
             Self::Building(
                 BuildingKind::RailwayStation
@@ -234,6 +253,11 @@ impl Look {
             return village::reach(self, level);
         }
         if let Self::Building(kind, _) = self
+            && let Some(reach) = mosque_look::reach(kind, level)
+        {
+            return reach;
+        }
+        if let Self::Building(kind, _) = self
             && hospital::models(kind).is_some()
         {
             return hospital::reach(kind, level);
@@ -313,7 +337,8 @@ impl Look {
                     | BuildingKind::StadiumGate
                     | BuildingKind::HillHouse
                     | BuildingKind::Stall
-                    | BuildingKind::StationGate,
+                    | BuildingKind::StationGate
+                    | BuildingKind::FuelTanks,
                 _
             )
         );

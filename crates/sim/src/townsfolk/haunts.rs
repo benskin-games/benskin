@@ -114,7 +114,7 @@ impl Haunts {
 impl Haunt {
     fn new(kind: HauntKind, at: Place, towards: Place, life: Life) -> Self {
         let seed = mixed(u64::from(at.0.to_bits()) << 32 | u64::from(at.1.to_bits()));
-        let is_late = matches!(life, Life::Trade | Life::Axis | Life::Station);
+        let is_late = matches!(life, Life::Trade | Life::Crafts | Life::Axis | Life::Station);
         Self { kind, at, towards, crowd: crowd(life), is_late, turn: share_of(seed) }
     }
 
@@ -133,10 +133,11 @@ impl Haunt {
 fn crowd(life: Life) -> f32 {
     match life {
         Life::Trade | Life::Station => 1.0,
-        Life::Axis => 0.9,
-        Life::Avenue | Life::OldHomes | Life::Ministries | Life::Fishers => 0.7,
-        Life::Homes => 0.6,
-        Life::Lowland => 0.4,
+        Life::Axis | Life::Crafts => 0.9,
+        Life::Avenue | Life::OldHomes | Life::Ministries | Life::Fishers | Life::Students => 0.7,
+        Life::Homes | Life::Campus => 0.6,
+        // The gates are closed, and people come for the stalls beside them.
+        Life::Lowland | Life::Works => 0.4,
         Life::NewHomes | Life::Estate | Life::Hamlet | Life::Port => 0.35,
         Life::Quiet | Life::Quarry => 0.15,
         Life::OpenRoad => 0.04,
@@ -162,8 +163,8 @@ fn beside(street: &Street) -> impl Iterator<Item = Haunt> {
 
 /// The people at the stands and the goods of the markets are not from here.
 fn counter(building: &Building, streets: &[Street]) -> Option<Haunt> {
-    use BuildingKind::{Callbox, Kitchen, Shop};
-    if !matches!(building.kind, Shop | Kitchen | Callbox) {
+    use BuildingKind::{Butcher, Callbox, Kitchen, Shop, SoyaGrill};
+    if !matches!(building.kind, Shop | Kitchen | Callbox | SoyaGrill | Butcher) {
         return None;
     }
     let (at, (x, z)) = (building.area.middle(), building.towards);

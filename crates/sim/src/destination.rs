@@ -215,14 +215,17 @@ fn apart(street: &Street, one: (f32, f32), other: (f32, f32)) -> f32 {
 /// Whether someone can live, work or shop there.
 pub(crate) fn has_a_door(kind: BuildingKind) -> bool {
     use BuildingKind::{
-        BananaTree, CarvedPoles, CattlePen, CattleRamp, CocoaDryer, CocoaTree, ContainerLifter,
-        Containers, Display, EngineRow, FishShelter, FisherStatue, FlagMast, Floodlight, Forklift,
-        Goal, Goods, HillMast, KapokTree, Lighthouse, Logs, MechanicShed, OldBaobab, OpenContainer,
-        PanelRack, PartsShop, PoliceHut, PortGate, PortGoods, PortTruck, QuayCrane, RailwayStatue,
+        BananaTree, CampusGate, CarvedPoles, CattlePen, CattleRamp, CocoaDryer, CocoaTree,
+        ContainerLifter, Containers, Display, EngineRow, FishShelter, FisherStatue, FlagMast,
+        Floodlight, Forklift, FuelTanks, Goal, Goods, HillMast, KapokTree, Lighthouse, Logs,
+        MechanicShed, Mosque, MosqueWash, NoticeBoard, OldBaobab, OpenContainer, PanelRack,
+        PartsShop, PoliceHut, PortGate, PortGoods, PortTruck, QuayCrane, RailwayStatue,
         RunnerStatue, SchoolBell, ScrapFence, ScrapGate, ScrapHeap, Smokehouse, StadiumStand,
-        StadiumTerrace, StadiumWall, Stretcher, Terrace, TraderStatue, Unfinished, Walkway,
-        WaterTower, WreckCar, WreckHatchback, WreckMinibus, WreckStack, YardCrane, ZebuStatue,
+        StadiumTerrace, StadiumWall, Stretcher, Terrace, TraderStatue, TransformerYard, Unfinished,
+        Walkway, WaterTower, WreckCar, WreckHatchback, WreckMinibus, WreckStack, YardCrane,
+        ZebuStatue,
     };
+    // People get off at the gate of the mosque.
     let is_a_part = matches!(
         kind,
         StadiumStand
@@ -236,8 +239,13 @@ pub(crate) fn has_a_door(kind: BuildingKind) -> bool {
             | SchoolBell
             | Stretcher
             | HillMast
+            | CampusGate
+            | NoticeBoard
+            | Mosque
+            | MosqueWash
     );
     let of_the_fishers = matches!(kind, FishShelter | Smokehouse | Lighthouse);
+    let is_a_plant = matches!(kind, FuelTanks | TransformerYard);
     // No client walks through a fence to the shop behind it.
     let is_scrap = matches!(
         kind,
@@ -264,6 +272,7 @@ pub(crate) fn has_a_door(kind: BuildingKind) -> bool {
         && !is_a_statue
         && !is_a_tree
         && !of_the_fishers
+        && !is_a_plant
         && !is_a_load
         && !is_a_machine
         && !is_scrap

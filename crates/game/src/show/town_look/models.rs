@@ -2,10 +2,14 @@
 
 use std::f32::consts::{FRAC_PI_2, PI};
 
-use benskin_sim::map::{BuildingKind, CHAIR};
+use benskin_sim::map::BuildingKind;
 use bevy::prelude::*;
 
-use super::{Look, Part, clutter, objects::object};
+use super::{
+    Look, Part, campus, clutter,
+    objects::object,
+    tables::{on_a_table, tables},
+};
 use crate::{
     parts,
     view::{CHARCOAL, RIPE_PLANTAIN},
@@ -13,9 +17,6 @@ use crate::{
 
 /// Bare blocks, grey with dust.
 const CONCRETE: Color = Color::srgb_u8(0x8c, 0x86, 0x7a);
-/// How high the top of a plastic table is, in metres.
-const TABLE_TOP: f32 = 0.72;
-
 pub(super) fn model(name: &'static str) -> Part {
     Part::Model(name, Transform::IDENTITY)
 }
@@ -24,27 +25,6 @@ pub(super) fn model(name: &'static str) -> Part {
 pub(super) fn at(name: &'static str, x: f32, z: f32, turn: f32) -> Part {
     let place = Transform::from_xyz(x, 0.0, z).with_rotation(Quat::from_rotation_y(turn));
     Part::Model(name, place)
-}
-
-/// A table with a chair on two sides.
-fn table(x: f32, chair: &'static str) -> [Part; 3] {
-    let (right, back) = CHAIR;
-    [
-        at("prop-plastic-table", x, 0.0, 0.0),
-        at(chair, x - right, back, FRAC_PI_2),
-        at(chair, x + right, -back, -FRAC_PI_2),
-    ]
-}
-
-/// The tables of a bar, with these chairs.
-fn tables(look: u8, chairs: [&'static str; 2]) -> impl Iterator<Item = Part> {
-    let places = BuildingKind::Terrace.tables(look).iter();
-    places.zip(chairs).flat_map(|(x, chair)| table(*x, chair))
-}
-
-/// A model on the plastic table at `x`, `z`.
-pub(super) fn on_a_table(name: &'static str, x: f32, z: f32) -> Part {
-    Part::Model(name, Transform::from_xyz(x, TABLE_TOP, z))
 }
 
 /// A house behind two pieces of this wall, with a gate between them.
@@ -166,6 +146,13 @@ fn building(kind: BuildingKind, edition: u8) -> Vec<Part> {
         (BuildingKind::StationGate, _) => vec![model("building-station-gate")],
         (BuildingKind::WaterTower, _) => vec![model("building-water-tower")],
         (BuildingKind::ChiefHall, _) => vec![model("building-chief-hall")],
+        (BuildingKind::PowerStation, _) => vec![model("building-power-station")],
+        (BuildingKind::TransformerYard, _) => vec![model("building-transformer-yard")],
+        (BuildingKind::FuelTanks, _) => vec![model("building-fuel-tanks")],
+        (BuildingKind::Warehouse, _) => vec![model("building-warehouse")],
+        (BuildingKind::Depot, _) => vec![model("building-warehouse-2")],
+        (BuildingKind::BottlingWorks, _) => vec![model("building-bottling-works")],
+        (BuildingKind::Factory, _) => vec![model("building-factory")],
         (BuildingKind::HillHouse, 0) => on_blocks("building-hill-house", 0.32),
         (BuildingKind::HillHouse, 1) => on_blocks("building-hill-house-2", 0.0),
         (BuildingKind::HillHouse, _) => {
@@ -186,6 +173,16 @@ fn building(kind: BuildingKind, edition: u8) -> Vec<Part> {
             | BuildingKind::Lighthouse,
             _,
         ) => Vec::new(),
+        (
+            BuildingKind::Faculty
+            | BuildingKind::LectureHall
+            | BuildingKind::NoticeBoard
+            | BuildingKind::StudentRooms
+            | BuildingKind::CopyShop
+            | BuildingKind::MushroomRoofs
+            | BuildingKind::CampusGate,
+            _,
+        ) => campus::models(kind, edition),
         // `textured` names their models.
         (
             BuildingKind::MinistryTower
@@ -195,6 +192,17 @@ fn building(kind: BuildingKind, edition: u8) -> Vec<Part> {
             | BuildingKind::CarvedPoles
             | BuildingKind::EarthHouse
             | BuildingKind::OpenHut
+            | BuildingKind::Mosque
+            | BuildingKind::MosqueGate
+            | BuildingKind::MosqueWash
+            | BuildingKind::OldMosque
+            | BuildingKind::SoyaGrill
+            | BuildingKind::Butcher
+            | BuildingKind::Tailor
+            | BuildingKind::Embroiderer
+            | BuildingKind::LaneHouse
+            | BuildingKind::PassageHouse
+            | BuildingKind::BalconyHouse
             | BuildingKind::FisherStatue
             | BuildingKind::RailwayStatue
             | BuildingKind::TraderStatue

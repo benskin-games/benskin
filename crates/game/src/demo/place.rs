@@ -17,6 +17,10 @@ const BEFORE_A_BAR: (f32, f32) = (3.0, 4.0);
 /// How far from the middle of the road a rider keeps to the right, in metres.
 const KEEPS_RIGHT: f32 = 1.6;
 
+/// On the street whose view the large mosque closes, and in the lanes behind it.
+const MOSQUE: (f32, f32) = (815.0, 142.2);
+const TAILORS: (f32, f32) = (935.0, 213.9);
+
 pub(super) const UNITS: &[Unit] = &[
     unit("start", "Where a normal game starts", |_, _| {}),
     unit("kiosk", "The counter for mobile money", |_, scene| {
@@ -61,6 +65,12 @@ pub(super) const UNITS: &[Unit] = &[
     }),
     unit("lowland", "Houses on posts", |_, scene| {
         scene.start = named(scene.region, PlaceKind::Lowland);
+    }),
+    unit("mosque", "The large mosque, from the road to the port", |_, scene| {
+        scene.start = before(scene.region, |_| Some(MOSQUE));
+    }),
+    unit("tailors", "The lanes behind the mosque: tailors and grilled meat", |_, scene| {
+        scene.start = before(scene.region, |_| Some(TAILORS));
     }),
     unit("quarry", "The track between the rock and the machines", |_, scene| {
         scene.start = before(scene.region, |_| Some(PIT));
