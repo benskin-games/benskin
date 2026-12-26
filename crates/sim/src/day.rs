@@ -29,6 +29,7 @@ use crate::{
 };
 
 mod average;
+mod drinks;
 mod others;
 mod rider;
 mod second;
@@ -36,6 +37,7 @@ mod shortcuts;
 mod strangers;
 
 pub use average::{average_net, average_net_in, average_net_in_a_row, play_in_a_row};
+pub use drinks::Drinks;
 pub use others::Manners;
 use others::{Others, Search};
 pub use rider::Rider;
@@ -109,6 +111,8 @@ pub struct Driver {
     pub owners: [Temper; shortcuts::OWNERS],
     /// Whether they take a second client along.
     pub second: SecondClient,
+    /// How often they stop at a bar.
+    pub drinks: Drinks,
 }
 
 impl From<Rider> for Driver {
@@ -131,6 +135,7 @@ impl From<Rider> for Driver {
             shortcuts: Shortcuts::Never,
             owners: Default::default(),
             second: SecondClient::Never,
+            drinks: Drinks::Never,
         }
     }
 }
@@ -220,6 +225,7 @@ pub fn play_under(sky: &Sky, driver: impl Into<Driver>, tariffs: &Tariffs, seed:
     let mut waves = Rng::with_seed(seed ^ PAIR_SEED);
     let mut elapsed = 0;
     let mut rides = 0;
+    let mut bar = drinks::Bar::default();
 
     let works = tariffs.time.day - driver.sleeps.map_or(0, |sleeps| sleeps.way(tariffs));
     loop {
@@ -250,6 +256,7 @@ pub fn play_under(sky: &Sky, driver: impl Into<Driver>, tariffs: &Tariffs, seed:
         let is_dark = elapsed as f32 > NIGHTFALL * tariffs.time.day as f32;
         elapsed += ride + others.stop_for_one_in_trouble(&tariffs.time);
         rides += 1;
+        let drunk = bar.drunk_at(elapsed);
         wallet.pay(tariffs.costs.fuel_per_ride);
 
         let way = &driver.shortcuts;
@@ -264,7 +271,8 @@ pub fn play_under(sky: &Sky, driver: impl Into<Driver>, tariffs: &Tariffs, seed:
         let has_light = !driver.forgets_the_light && !broken.has(Part::Headlamp);
         let lacks_light = checkpoint::lacks_light(weather, has_light);
         let chance = broken.checkpoint_chance(checkpoint::chance_on(USUAL_ROAD), is_dark);
-        if rng.f32() < checkpoint::chance_for(chance, lacks_light) && !ridden.avoids_check {
+        let chance = drunk.check_chance(checkpoint::chance_for(chance, lacks_light));
+        if rng.f32() < chance && !ridden.avoids_check {
             // Without a warning, it is too late to turn off.
             let warned = others.help();
             if warned && rider.turns_off() {
@@ -275,8 +283,8 @@ pub fn play_under(sky: &Sky, driver: impl Into<Driver>, tariffs: &Tariffs, seed:
                 let officer = random_officer(&mut rng);
                 let response = rider.at_checkpoint(officer, warned && !turned_off, &mut rng);
                 let papers_valid = checkpoint::papers_are_valid(rng.f32());
-                let fault = Fault::found(papers_valid, clients, lacks_light);
-                let escaped = checkpoint::gets_away(rng.f32());
+                let fault = Fault::found(papers_valid, clients, lacks_light, drunk);
+                let escaped = checkpoint::gets_away(rng.f32(), drunk);
                 let tariffs = &tariffs.checkpoint;
                 let outcome = checkpoint::resolve(officer, response, fault, escaped, tariffs);
                 apply(outcome, &mut wallet, &mut elapsed);
@@ -322,7 +330,7 @@ pub fn play_under(sky: &Sky, driver: impl Into<Driver>, tariffs: &Tariffs, seed:
             }
         }
 
-        if parts.f32() < CRASH_CHANCE * broken.holes_hit(is_dark) {
+        if parts.f32() < drunk.crash_chance(CRASH_CHANCE * broken.holes_hit(is_dark)) {
             broken = broken.and(crash(&mut parts, clients));
         }
         if repairs_at_once && let Some(visit) = broken.repair(Pays::Both, &mut wallet, tariffs) {
@@ -330,6 +338,8 @@ pub fn play_under(sky: &Sky, driver: impl Into<Driver>, tariffs: &Tariffs, seed:
             let away = Away { seconds: visit.delay, is_dark };
             elapsed += parking.leave(away, &mut kit, &mut broken, &mut wallet, tariffs);
         }
+
+        elapsed += bar.visit(driver.drinks, rides, elapsed, &mut wallet, tariffs);
 
         if rides % RIDES_BETWEEN_DEPOSITS == 0
             && let Some(visit) = wallet.deposit(tariffs)

@@ -5,6 +5,7 @@
 
 use crate::{
     Outcome,
+    drink::Drunk,
     tariffs::{CheckpointTariffs, Durations},
     weather::Weather,
 };
@@ -70,6 +71,8 @@ pub fn chance_for(usual: f32, lacks_light: bool) -> f32 {
 /// What an honest officer finds wrong.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Fault {
+    /// The driver smells of alcohol.
+    Drunk,
     /// The papers are not valid.
     Papers,
     /// Two clients sit on the bike.
@@ -81,8 +84,15 @@ pub enum Fault {
 impl Fault {
     /// The worst fault, if there is any. The driver pays for that one only.
     #[must_use]
-    pub fn found(papers_valid: bool, clients: usize, lacks_light: bool) -> Option<Self> {
-        if !papers_valid {
+    pub fn found(
+        papers_valid: bool,
+        clients: usize,
+        lacks_light: bool,
+        drunk: Drunk,
+    ) -> Option<Self> {
+        if drunk.smells() {
+            Some(Self::Drunk)
+        } else if !papers_valid {
             Some(Self::Papers)
         } else if clients > 1 {
             Some(Self::Crowd)
@@ -92,10 +102,11 @@ impl Fault {
     }
 }
 
-/// Whether someone who flees a corrupt officer gets away, for a `roll` between 0 and 1.
+/// Whether someone who flees a corrupt officer gets away, for a `roll` between 0 and 1. A drunk
+/// driver gets away less often.
 #[must_use]
-pub fn gets_away(roll: f32) -> bool {
-    roll < ESCAPE_CHANCE
+pub fn gets_away(roll: f32, drunk: Drunk) -> bool {
+    roll < drunk.escape_chance(ESCAPE_CHANCE)
 }
 
 /// Whether a second officer waits on the way around a check, for a `roll` between 0 and 1.
@@ -176,7 +187,8 @@ impl Approach {
     }
 }
 
-/// Resolves a checkpoint. `fault` only matters when stopping for an honest officer.
+/// Resolves a checkpoint. For a corrupt officer, `fault` only matters when the driver is drunk: his
+/// silence then costs twice as much. An impostor only wants the cash.
 /// `escaped` only matters when fleeing a corrupt officer.
 #[must_use]
 pub fn resolve(
@@ -187,19 +199,24 @@ pub fn resolve(
     tariffs: &CheckpointTariffs,
 ) -> Outcome {
     let cost = |paid, delay| Outcome { paid, delay, ..Outcome::default() };
+    let is_drunk = fault == Some(Fault::Drunk);
+    let fine = if is_drunk { tariffs.drunk_fine } else { tariffs.fine };
+    let gombo = if is_drunk { tariffs.gombo * 2 } else { tariffs.gombo };
     match (officer, response) {
         (Officer::Honest, Response::Stop) => match fault {
             None => cost(0, 5),
             Some(Fault::Crowd) => cost(tariffs.crowd_fine, 20),
             Some(Fault::Light) => cost(tariffs.light_fine, 20),
-            Some(Fault::Papers) => cost(tariffs.fine, 20),
+            Some(Fault::Papers) => cost(fine, 20),
+            // He waits until he can stand straight.
+            Some(Fault::Drunk) => cost(fine, 90),
         },
-        (Officer::Honest, Response::Negotiate) => cost(tariffs.fine * 2, 30),
-        (Officer::Honest, Response::Flee) => cost(tariffs.fine * 3, 40),
-        (Officer::Corrupt, Response::Stop) => cost(tariffs.gombo, 150),
-        (Officer::Corrupt, Response::Negotiate) => cost(tariffs.gombo, 10),
+        (Officer::Honest, Response::Negotiate) => cost(fine * 2, 30),
+        (Officer::Honest, Response::Flee) => cost(fine * 3, 40),
+        (Officer::Corrupt, Response::Stop) => cost(gombo, 150),
+        (Officer::Corrupt, Response::Negotiate) => cost(gombo, 10),
         (Officer::Corrupt, Response::Flee) if escaped => Outcome::default(),
-        (Officer::Corrupt, Response::Flee) => cost(tariffs.gombo * 3, 40),
+        (Officer::Corrupt, Response::Flee) => cost(gombo * 3, 40),
         (Officer::Impostor, Response::Flee) => Outcome::default(),
         (Officer::Impostor, Response::Stop | Response::Negotiate) => {
             Outcome { delay: 15, robbed: true, ..Outcome::default() }
@@ -214,181 +231,4 @@ pub fn go_around(tariffs: &Durations) -> Outcome {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    const STEP: f32 = 1.0 / 64.0;
-
-    /// The answer of a driver who rides at 10 m/s from 100 m before the line, `aside` metres from
-    /// the middle, and stops at `stop` metres before it.
-    fn answer(aside: f32, stop: Option<f32>) -> Option<Response> {
-        let mut approach = Approach::default();
-        let mut before = 100.0;
-        (0..2_000).find_map(|_| {
-            let speed = if stop.is_some_and(|stop| before <= stop) { 0.0 } else { 10.0 };
-            before -= speed * STEP;
-            approach.ride(before, aside, speed, STEP)
-        })
-    }
-
-    #[test]
-    fn where_the_driver_stops_is_the_answer() {
-        assert_eq!(answer(0.0, Some(5.0)), Some(Response::Stop));
-        assert_eq!(answer(6.0, Some(5.0)), Some(Response::Negotiate));
-        assert_eq!(answer(0.0, None), Some(Response::Flee));
-    }
-
-    #[test]
-    fn a_stop_on_the_other_side_of_the_road_shows_the_papers() {
-        assert_eq!(answer(-6.0, Some(5.0)), Some(Response::Stop));
-    }
-
-    #[test]
-    fn a_stop_far_from_the_line_is_no_answer() {
-        assert_eq!(answer(0.0, Some(30.0)), None);
-    }
-
-    #[test]
-    fn a_short_stop_is_no_answer() {
-        let mut approach = Approach::default();
-        assert_eq!(approach.ride(5.0, 0.0, 0.0, ANSWER / 2.0), None);
-        assert_eq!(approach.ride(4.0, 0.0, 2.0, STEP), None);
-        assert_eq!(approach.ride(4.0, 0.0, 0.0, ANSWER / 2.0), None);
-    }
-
-    #[test]
-    fn a_driver_who_turned_off_early_meets_nobody() {
-        assert_eq!(answer(OUT_OF_THE_WAY + 1.0, None), None);
-        assert_eq!(answer(OUT_OF_THE_WAY + 1.0, Some(5.0)), None);
-    }
-
-    #[test]
-    fn a_driver_who_turns_off_too_late_flees() {
-        let mut approach = Approach::default();
-        assert_eq!(approach.ride(WATCHED - 1.0, 0.0, 10.0, STEP), None);
-        assert_eq!(approach.ride(-5.0, 25.0, 10.0, STEP), Some(Response::Flee));
-    }
-
-    #[test]
-    fn a_driver_who_turns_around_is_forgotten() {
-        let mut approach = Approach::default();
-        assert_eq!(approach.ride(30.0, 0.0, 10.0, STEP), None);
-        assert_eq!(approach.ride(FORGOTTEN + 1.0, 0.0, -10.0, STEP), None);
-        assert_eq!(approach, Approach::default());
-    }
-
-    /// At top speed there is time to see the clues, choose and brake.
-    #[test]
-    fn a_driver_has_three_seconds_between_the_watch_and_the_line() {
-        use crate::riding::{ACCELERATION, TOP_SPEED};
-        let to_brake = TOP_SPEED * TOP_SPEED / (2.0 * ACCELERATION);
-        assert!(WATCHED + PAST > 3.0 * TOP_SPEED && to_brake < WATCHED - REACH);
-    }
-
-    #[test]
-    fn a_good_road_has_many_more_checks_than_a_bad_one() {
-        assert!(chance_on(1.0) > 5.0 * chance_on(0.0) && chance_on(0.0) > 0.0);
-        assert_eq!(chance_on(0.5), USUAL_CHANCE);
-    }
-
-    #[test]
-    fn each_officer_can_stand_there() {
-        let picked = [0.0, 0.39, 0.4, 0.69, 0.7, 1.0].map(Officer::picked);
-        let [honest, corrupt, impostor] = [Officer::Honest, Officer::Corrupt, Officer::Impostor];
-        assert_eq!(picked, [honest, honest, corrupt, corrupt, impostor, impostor]);
-    }
-
-    #[test]
-    fn only_the_rain_asks_for_a_light() {
-        assert!(lacks_light(Weather::Rain, false) && !lacks_light(Weather::Rain, true));
-        for weather in [Weather::Dry, Weather::StrongSun] {
-            assert!(!lacks_light(weather, false), "{weather:?}");
-        }
-    }
-
-    #[test]
-    fn the_police_stop_a_driver_without_a_light_more_often() {
-        assert!(chance_for(0.2, true) > chance_for(0.2, false));
-        assert_eq!(chance_for(0.9, true), 1.0);
-    }
-
-    #[test]
-    fn an_honest_officer_fines_a_missing_light_less_than_bad_papers_and_never_both() {
-        let paid = |papers_valid, lacks_light| {
-            let fault = Fault::found(papers_valid, 1, lacks_light);
-            resolve(Officer::Honest, Response::Stop, fault, false, &TARIFFS).paid
-        };
-        assert_eq!((paid(true, false), paid(true, true)), (0, TARIFFS.light_fine));
-        assert_eq!((paid(false, false), paid(false, true)), (TARIFFS.fine, TARIFFS.fine));
-    }
-
-    #[test]
-    fn a_second_officer_waits_often_and_not_always() {
-        assert!(second_waits(0.0) && second_waits(0.5) && !second_waits(0.7));
-    }
-
-    #[test]
-    fn the_way_around_costs_time_and_no_money() {
-        let time = crate::tariffs::Tariffs::shipped().unwrap().time;
-        let around = go_around(&time);
-        assert!(around.delay > 0);
-        assert_eq!(around, Outcome { delay: around.delay, ..Outcome::default() });
-    }
-
-    const TARIFFS: CheckpointTariffs =
-        CheckpointTariffs { fine: 1_000, light_fine: 200, crowd_fine: 300, gombo: 400 };
-
-    #[test]
-    fn valid_papers_cost_nothing_with_an_honest_officer() {
-        let outcome = resolve(Officer::Honest, Response::Stop, None, false, &TARIFFS);
-        assert_eq!(outcome.paid, 0);
-    }
-
-    #[test]
-    fn bribing_an_honest_officer_doubles_the_fine() {
-        let outcome = resolve(Officer::Honest, Response::Negotiate, None, false, &TARIFFS);
-        assert_eq!(outcome.paid, 2_000);
-    }
-
-    #[test]
-    fn stopping_for_a_corrupt_officer_still_costs_the_bribe() {
-        let outcome = resolve(Officer::Corrupt, Response::Stop, None, false, &TARIFFS);
-        assert_eq!(outcome.paid, TARIFFS.gombo);
-    }
-
-    #[test]
-    fn stopping_for_a_corrupt_officer_waits_150_seconds() {
-        let outcome = resolve(Officer::Corrupt, Response::Stop, None, false, &TARIFFS);
-        assert_eq!(outcome.delay, 150);
-    }
-
-    #[test]
-    fn bargaining_with_a_corrupt_officer_costs_the_bribe() {
-        let outcome = resolve(Officer::Corrupt, Response::Negotiate, None, false, &TARIFFS);
-        assert_eq!(outcome.paid, TARIFFS.gombo);
-    }
-
-    #[test]
-    fn stopping_for_an_honest_officer_without_valid_papers_costs_the_fine() {
-        let outcome =
-            resolve(Officer::Honest, Response::Stop, Some(Fault::Papers), false, &TARIFFS);
-        assert_eq!(outcome.paid, TARIFFS.fine);
-    }
-
-    #[test]
-    fn fleeing_a_corrupt_officer_costs_three_bribes_when_caught() {
-        let outcome = resolve(Officer::Corrupt, Response::Flee, None, false, &TARIFFS);
-        assert_eq!(outcome.paid, TARIFFS.gombo * 3);
-    }
-
-    #[test]
-    fn stopping_for_an_impostor_empties_the_pocket() {
-        assert!(resolve(Officer::Impostor, Response::Stop, None, false, &TARIFFS).robbed);
-    }
-
-    #[test]
-    fn fleeing_an_impostor_costs_nothing() {
-        let outcome = resolve(Officer::Impostor, Response::Flee, None, false, &TARIFFS);
-        assert_eq!(outcome, Outcome::default());
-    }
-}
+mod tests;

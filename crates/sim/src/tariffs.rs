@@ -25,6 +25,9 @@ pub enum TariffError {
     /// A repair must cost something, or the driver would never see that it happened.
     #[error("each price in repairs must be greater than zero")]
     FreeRepair,
+    /// Alcohol always costs something: money, and more than the usual fine at a check.
+    #[error("each price in bar must be greater than zero, and drunk_fine greater than fine")]
+    FreeDrink,
     /// What a driver knocks over must be paid for.
     #[error("each price in yards must be greater than zero")]
     FreeBelonging,
@@ -50,6 +53,8 @@ pub struct Tariffs {
     pub theft: TheftTariffs,
     /// What a driver pays for the things that he knocks over in a yard.
     pub yards: YardTariffs,
+    /// Prices of a bar.
+    pub bar: BarTariffs,
     /// Durations in seconds.
     pub time: Durations,
 }
@@ -88,6 +93,8 @@ pub struct CheckpointTariffs {
     pub light_fine: i64,
     /// Fine for two clients on one bike.
     pub crowd_fine: i64,
+    /// Fine for riding after drinking alcohol.
+    pub drunk_fine: i64,
     /// Bribe after bargaining.
     pub gombo: i64,
 }
@@ -156,6 +163,18 @@ pub struct YardTariffs {
     pub bench: i64,
 }
 
+/// Prices of a bar.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct BarTariffs {
+    /// A large bottle of beer.
+    pub beer: i64,
+    /// A small glass of strong alcohol.
+    pub spirit: i64,
+    /// Ginger juice, without alcohol.
+    pub juice: i64,
+}
+
 /// Durations in seconds.
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -182,6 +201,8 @@ pub struct Durations {
     pub pay: u32,
     /// How long the driver mends one small part himself.
     pub mend: u32,
+    /// The time of the day that one glass at a bar takes.
+    pub glass: u32,
     /// The way around a police check, over a bad road.
     pub detour: u32,
     /// Looking for colleagues to park beside, and the walk from there.
@@ -239,6 +260,11 @@ impl Tariffs {
         if tariffs.yards.pot <= 0 || tariffs.yards.bench <= 0 {
             return Err(TariffError::FreeBelonging);
         }
+        let BarTariffs { beer, spirit, juice } = tariffs.bar;
+        let CheckpointTariffs { fine, drunk_fine, .. } = tariffs.checkpoint;
+        if [beer, spirit, juice].iter().any(|&price| price <= 0) || drunk_fine <= fine {
+            return Err(TariffError::FreeDrink);
+        }
         Ok(tariffs)
     }
 
@@ -293,6 +319,14 @@ mod tests {
     fn refuses_a_pot_that_costs_nothing() {
         let text = include_str!("../../../data/tariffs.toml").replace("pot = 150", "pot = 0");
         assert!(matches!(Tariffs::from_toml(&text), Err(TariffError::FreeBelonging)));
+    }
+
+    #[test]
+    fn refuses_alcohol_that_costs_nothing() {
+        for (price, free) in [("beer = 600", "beer = 0"), ("drunk_fine = 3000", "drunk_fine = 9")] {
+            let text = include_str!("../../../data/tariffs.toml").replace(price, free);
+            assert!(matches!(Tariffs::from_toml(&text), Err(TariffError::FreeDrink)), "{price}");
+        }
     }
 
     #[test]

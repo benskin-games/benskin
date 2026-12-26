@@ -2,6 +2,7 @@
 
 pub mod air_wave;
 pub(crate) mod banks_view;
+pub mod bar_view;
 pub(crate) mod beams;
 pub(crate) mod bike_in_water;
 pub mod bike_joined;
@@ -82,6 +83,7 @@ pub mod shake;
 pub(crate) mod shore;
 pub mod showers;
 pub mod sign;
+pub mod sitting;
 pub mod sky;
 pub(crate) mod smooth;
 pub(crate) mod soil_look;

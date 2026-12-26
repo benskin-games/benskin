@@ -34,6 +34,12 @@ impl Reactions {
         self.causes[cause as usize] = reaction;
     }
 
+    /// How much this cause alone slows him down now.
+    #[must_use]
+    pub fn of(&self, cause: Cause) -> Reaction {
+        self.causes[cause as usize]
+    }
+
     /// Some seconds pass for a driver who is this tired.
     pub(crate) fn pass_time(&mut self, fatigue: Fatigue, seconds: f32) {
         self.fatigue = fatigue;
