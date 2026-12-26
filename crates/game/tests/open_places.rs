@@ -172,6 +172,15 @@ fn a_bike_rides_into_the_places_that_look_open() {
             Vec2::new(0.0, -6.0),
             4.0,
         ),
+        // Between two posts, up to the basin.
+        (
+            BuildingKind::MosqueWash,
+            None,
+            Vec2::new(-1.35, 7.0),
+            Vec2::NEG_Y,
+            Vec2::new(-1.35, 1.9),
+            0.9,
+        ),
         (
             BuildingKind::PassageHouse,
             None,

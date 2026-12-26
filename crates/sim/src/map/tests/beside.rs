@@ -70,7 +70,9 @@ fn houses_fill_most_of_the_two_sides_of_a_lived_in_street() {
     for region in Region::ALL.into_iter().filter(|it| it.kind() == RegionKind::Town) {
         let map = Map::of(region, 21);
         let buildings = map.buildings();
-        for (life, least) in [(Life::Homes, 0.65), (Life::OldHomes, 0.65), (Life::Trade, 0.6)] {
+        for (life, least) in
+            [(Life::Homes, 0.65), (Life::OldHomes, 0.65), (Life::Trade, 0.6), (Life::Crafts, 0.65)]
+        {
             let (mut built, mut free) = (0, 0);
             for street in map.streets.iter().filter(|it| it.life == life) {
                 let near = |it: &&Building| it.area.overlaps(street.area(20.0));
@@ -111,9 +113,27 @@ fn no_way_between_two_houses_is_just_too_narrow_for_a_bike() {
     // The builder of a quarter chose the places of the others.
     let is_in_a_row = |it: &Building| {
         use BuildingKind::{
-            Bank, Bar, House, Kitchen, Rooms, Shop, TallBuilding, TwoStorey, Villa,
+            BalconyHouse, Bank, Bar, Butcher, Embroiderer, House, Kitchen, LaneHouse, PassageHouse,
+            Rooms, Shop, SoyaGrill, Tailor, TallBuilding, TwoStorey, Villa,
         };
-        let kinds = [Bank, Bar, House, Kitchen, Rooms, Shop, TallBuilding, TwoStorey, Villa];
+        let kinds = [
+            Bank,
+            Bar,
+            House,
+            Kitchen,
+            Rooms,
+            Shop,
+            TallBuilding,
+            TwoStorey,
+            Villa,
+            BalconyHouse,
+            Butcher,
+            Embroiderer,
+            LaneHouse,
+            PassageHouse,
+            SoyaGrill,
+            Tailor,
+        ];
         kinds.contains(&it.kind)
     };
     let houses: Vec<_> = buildings.into_iter().filter(is_in_a_row).collect();
@@ -308,6 +328,11 @@ fn traders_make_only_their_own_streets_narrow() {
     let goods: Vec<_> = map.buildings();
     let goods: Vec<_> = goods.iter().filter(|it| it.kind == BuildingKind::Goods).collect();
     assert!(goods.len() > 10, "{}", goods.len());
+    let reaches =
+        |street: &&Street| goods.iter().any(|it| street.area(HALF_WIDTH).overlaps(it.area));
+    let lanes: Vec<_> = map.streets.iter().filter(|it| it.life == Life::Crafts).collect();
+    let narrow = lanes.iter().copied().filter(reaches).count();
+    assert!(narrow > 0 && narrow < lanes.len(), "{narrow} of {} lanes of craftsmen", lanes.len());
     for street in &map.streets {
         let road = street.area(HALF_WIDTH);
         if street.life == Life::Trade && street.length() > 60.0 {
