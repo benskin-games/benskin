@@ -157,13 +157,17 @@ mod tests {
         {
             let (map, laid) = (Map::of(region, SEED), region.laid());
             let own = &map.waters.rivers[0];
+            let mut downstream = 0;
             for &(x, z) in own.points() {
                 if !map.has_ground(x, z) {
                     continue;
                 }
                 let at = laid.out((x, z));
-                let nearest = river.iter().map(|it| away(it.at, at)).fold(f32::MAX, f32::min);
-                assert!(nearest < 12.0, "{region:?}: {nearest} m from it at {at:?}");
+                let nearest = river.iter().map(|it| away(it.at, at)).enumerate();
+                let (place, near) = nearest.min_by(|one, other| one.1.total_cmp(&other.1)).unwrap();
+                assert!(near < 12.0, "{region:?}: {near} m from it at {at:?}");
+                assert!(place >= downstream, "{region:?}: it flows back at {at:?}");
+                downstream = place;
             }
         }
     }
