@@ -29,7 +29,7 @@ use crate::{
     town::{Beside, Built, Edition, Parked, Placed},
     town_detail::{Better, Grade, improve},
     town_look::Look,
-    travel::{MapStage, OnEachMap},
+    travel::{MakesAhead, MapStage, OnEachMap, rides_over},
 };
 
 mod alone;
@@ -64,7 +64,7 @@ pub(crate) use alone::Alone;
 use bridges::Wholes;
 pub use far::FarTown;
 use far::{FarTowns, far_range, region};
-pub(crate) use far_groups::FarShapes;
+pub(crate) use far_groups::{FarShapes, Together};
 pub use loading::Loading;
 use looks::Looks;
 pub(crate) use mipmaps::with_smaller_copies;
@@ -91,7 +91,8 @@ impl Plugin for TownViewPlugin {
             .init_resource::<Veil>()
             .init_resource::<pictures::Pictures>()
             .add_plugins((FinishPlugin, PatchPlugin))
-            .on_each_map(MapStage::Now, || (loading::list, veil::close))
+            .makes_ahead::<loading::Stands>()
+            .on_each_map(MapStage::Now, || (loading::list, veil::close.run_if(not(rides_over))))
             .add_systems(
                 Update,
                 (

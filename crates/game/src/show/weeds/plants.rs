@@ -13,9 +13,9 @@ use bevy::{
     prelude::*,
 };
 
-use super::{Growth, Kind, Square};
+use super::{Growth, Kind, Square, area_of};
 use crate::{
-    flora::{Cell, Solid},
+    flora::{Cell, Net, Solid},
     ground_look::{GRASS, surface_color},
     view::SeenGround,
 };
@@ -48,18 +48,20 @@ impl Plants {
         seen: &SeenGround,
         (verge, solid): (&Verge, &Solid),
         ground: &[Area],
-        ((layer, column, row), area): (Square, Area),
+        (net, (layer, column, row)): (Net, Square),
         growth: Growth,
     ) {
         let place = u64::from(column.cast_unsigned()) << 32 | u64::from(row.cast_unsigned());
         let seed = place ^ (layer as u64) << 24;
         let mut rng = fastrand::Rng::with_seed(seed);
+        let area = area_of(growth, (layer, column, row));
         let (middle_x, middle_z) = area.middle();
         let count = (growth.square / growth.apart) as u16;
         for place in 0..count * count {
             let mut along =
                 |step: u16, from: f32| from + (f32::from(step) + rng.f32()) * growth.apart;
-            let (x, z) = (along(place % count, area.low.0), along(place / count, area.low.1));
+            let at = Vec2::new(along(place % count, area.low.0), along(place / count, area.low.1));
+            let (x, z) = net.back(at).into();
             if !ground.iter().any(|it| it.contains(x, z)) {
                 continue;
             }
@@ -67,7 +69,7 @@ impl Plants {
                 continue;
             }
             let thick = verge.grass(x, z);
-            let foot = || Vec3::new(x - middle_x, seen.height(x, z), z - middle_z);
+            let foot = || Vec3::new(at.x - middle_x, seen.height(x, z), at.y - middle_z);
             if thick < GROWS_FROM {
                 if growth.kind == Kind::Rich
                     && rng.f32() * STONES < 1.0

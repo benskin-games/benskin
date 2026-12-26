@@ -74,7 +74,7 @@ impl Mud<'_, '_> {
         if wetness <= 0.0 && !in_a_puddle {
             return None;
         }
-        let soils = self.town.as_ref()?.0.soils();
+        let soils = self.town.as_ref()?.0.shown().soils();
         let surface = self.shape.as_ref()?.0.surface(at.x, at.y);
         let drinks = soils.drinks(at.x, at.y);
         Some((Ground { in_a_puddle, surface, wetness, drinks }, soils))

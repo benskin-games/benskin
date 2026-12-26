@@ -15,6 +15,8 @@ struct Look {
     air: vec4<f32>,
     // The colour of the air in front of a summit.
     high_air: vec4<f32>,
+    // The share of the pixels that show it, then 1 where it goes and the others show the next one.
+    shown: vec4<f32>,
 }
 
 @group(constants::MATERIAL_BIND_GROUP) @binding(0) var<uniform> look: Look;
@@ -65,6 +67,10 @@ fn waves(at: vec2<f32>, many: f32, pixel: f32) -> f32 {
 
 @fragment
 fn fragment(seen: Seen) -> @location(0) vec4<f32> {
+    let pixel_of = fract(52.9829189 * fract(dot(floor(seen.position.xy), vec2(0.06711056, 0.00583715))));
+    if mix(pixel_of, 1.0 - pixel_of, look.shown.y) >= look.shown.x {
+        discard;
+    }
     let high = seen.place.y;
     // A slope is taller than it is deep on the map, so its height moves the pattern too.
     let at = seen.place.xz + vec2(0.37, -0.29) * high * 0.1;

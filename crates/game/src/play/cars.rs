@@ -6,10 +6,9 @@
 use avian3d::prelude::*;
 use benskin_sim::{
     cars::{
-        self as rule, BESIDE, Crosses, DRIVES, Driver, InFront, LOST, Lane, SEES, bend, gives_way,
+        self as rule, BESIDE, Crosses, Driver, InFront, LOST, Lane, SEES, bend, gives_way,
         stops_for,
     },
-    crash::Obstacle,
     crossing as people,
     map::VehicleKind,
 };
@@ -24,12 +23,12 @@ use crate::{
     hazard::Goat,
     headlamp::HeadlampSwitch,
     noise::{Hears, careful_for},
-    parts::Obstructs,
     seeds::{Behaviour, Dice, Seeds},
     standing,
-    travel::{MapStage, OnEachMap},
+    travel::{MakesAhead, MapStage, OfAMap, OnEachMap, RidesOver},
 };
 
+mod come;
 mod hiding;
 
 use hiding::Hiding;
@@ -118,10 +117,12 @@ impl Plugin for CarsPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<Cars>()
             .init_resource::<Seeds>()
-            .on_each_map(MapStage::After, || spawn)
+            .makes_ahead::<Lanes>()
+            .on_each_map(MapStage::After, || come::spawn)
+            .add_systems(RidesOver, come::drive_on)
             .add_systems(
                 FixedUpdate,
-                (count_again.run_if(resource_changed::<Cars>), come_and_go, drive)
+                (come::count_again.run_if(resource_changed::<Cars>), come_and_go, drive)
                     .chain()
                     .after(crossing::cross)
                     .before(bike::drive),
@@ -130,7 +131,7 @@ impl Plugin for CarsPlugin {
 }
 
 /// Where cars may drive.
-#[derive(Resource)]
+#[derive(Resource, Default)]
 struct Lanes {
     all: Vec<Lane>,
     /// Where another road crosses the main street.
@@ -145,46 +146,13 @@ struct Lanes {
     looked: u8,
 }
 
-fn spawn(mut commands: Commands, cars: Res<Cars>, town: Res<Town>) {
-    commands.insert_resource(Lanes {
-        all: rule::lanes(&town.0),
-        crossings: town.0.crossings().into_iter().filter(|it| it.0 == 0.0).collect(),
-        dice: Dice::default(),
-        player: None,
-        fills: 0,
-        looked: 0,
-    });
-    bring(&mut commands, 0..cars.count);
-}
-
-/// The player chose another level: more cars come, or the last ones go.
-fn count_again(mut commands: Commands, cars: Res<Cars>, there: Query<Entity, With<Car>>) {
-    let known = there.iter().count();
-    if known < cars.count.into() {
-        bring(&mut commands, known as u8..cars.count);
-    }
-    for car in there.iter().skip(cars.count.into()) {
-        commands.entity(car).despawn();
-    }
-}
-
-fn bring(commands: &mut Commands, numbers: std::ops::Range<u8>) {
-    for number in numbers {
-        let kind = DRIVES[usize::from(number) % DRIVES.len()];
-        let (length, width, height) = kind.size();
-        // Its foot is above the road, or it would push the ground.
-        let solid = Collider::cuboid(width, height - 0.2, length);
-        let middle = Vec3::Y * (height + 0.2) / 2.0;
-        commands.spawn((
-            Name::new("Car"),
-            Car { kind, driver: Driver::default(), lane: None },
-            Obstructs(Obstacle::Vehicle),
-            Transform::default(),
-            Visibility::Hidden,
-            RigidBody::Kinematic,
-            ColliderDisabled,
-            Collider::compound(vec![(middle, Quat::IDENTITY, solid)]),
-        ));
+impl OfAMap for Lanes {
+    fn of(town: &Town, _: &Shape) -> Self {
+        Self {
+            all: rule::lanes(&town.0),
+            crossings: town.0.crossings().into_iter().filter(|it| it.0 == 0.0).collect(),
+            ..Self::default()
+        }
     }
 }
 
@@ -361,7 +329,7 @@ fn drive(
             }
         }
 
-        let quality = town.0.quality(at.x, at.z);
+        let quality = town.0.shown().quality(at.x, at.z);
         let speed = car.driver.drive(quality, ground.grip(at), in_front, seconds);
         let next = place_on(car.kind, &lane, along + lane.towards * speed * seconds, &shape, &town);
         // The physics moves it there, so that a bike feels it.

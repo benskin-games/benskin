@@ -7,12 +7,11 @@ use super::{
     built::all_things,
     loading::Loading,
     near::{AT_THE_START, FIRST_RIDE, HALF_A_REGION, Standing, standing_on},
-    veil::Veil,
 };
 use crate::{
     ground::{Shape, Town},
     travel::{first_place, land},
-    work::{self, Steps},
+    work::Work,
 };
 
 /// The models behind a gate load this far from it, in metres: 16 seconds on a full turbo.
@@ -34,15 +33,13 @@ impl Beyond {
     }
 }
 
-/// Looks behind all the gates of this map. A browser does it while the picture is still dark, for
-/// to make a large map takes longer than a frame.
-pub(super) fn look(town: &Town) -> Steps<Vec<Beyond>> {
+/// Looks behind all the gates of this map. To make a large map takes far longer than a frame.
+pub(super) fn look(town: &Town) -> Work<Vec<Beyond>> {
     let (from, gates) = (town.0.region, town.0.gates.clone());
-    Steps::start(async move {
+    Work::aside(move || {
         let mut all = Vec::with_capacity(gates.len());
         for gate in gates {
             let (map, relief) = land(gate.to);
-            work::pause().await;
             let shape = Shape(relief);
             let comes_in = first_place(&map, &shape, Some(from)).translation.xz();
             let mut standing = standing_on(&map, &all_things(&map, &shape));
@@ -50,18 +47,15 @@ pub(super) fn look(town: &Town) -> Steps<Vec<Beyond>> {
                 thing.at.distance(comes_in) <= AT_THE_START + HALF_A_REGION + FIRST_RIDE
             });
             all.push(Beyond { gate: gate.at.into(), comes_in, standing });
-            work::pause().await;
         }
         all
     })
 }
 
 /// Goes on with the look behind the gates.
-pub(super) fn know(mut loading: ResMut<Loading>, mut veil: ResMut<Veil>) {
-    let Some(looking) = &mut loading.looking else { return };
-    if let Some(beyond) = veil.go_on(looking) {
-        loading.looking = None;
-        loading.beyond = beyond;
+pub(super) fn know(mut loading: ResMut<Loading>) {
+    if let Some(looking) = loading.looking.take_if(|looking| looking.is_ready()) {
+        loading.beyond = looking.finish();
     }
 }
 
@@ -74,11 +68,10 @@ mod tests {
 
     #[test]
     fn what_shows_behind_a_gate_loads_before_the_player_is_there() {
-        bevy::tasks::AsyncComputeTaskPool::get_or_init(bevy::tasks::TaskPool::new);
         let (map, _) = land(Region::FirstRoad);
         let gate = *map.gate_to(Region::MountainTown).unwrap();
         let looking = look(&Town(map));
-        let beyond = bevy::tasks::block_on(looking.wait());
+        let beyond = looking.finish();
         assert!(beyond.iter().all(|it| !it.standing.is_empty()));
 
         let at = Vec2::from(gate.at);
