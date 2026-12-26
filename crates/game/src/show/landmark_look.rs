@@ -19,6 +19,7 @@ pub(crate) fn models(kind: BuildingKind) -> Option<[&'static str; 2]> {
         BuildingKind::TraderStatue => {
             ["building-statue-market-mother", "building-statue-market-mother-simple"]
         }
+        BuildingKind::RunnerStatue => ["building-statue-runner", "building-statue-runner-simple"],
         BuildingKind::OldBaobab => ["prop-tree-old-baobab", "prop-tree-old-baobab-simple"],
         BuildingKind::KapokTree => ["prop-tree-kapok-foot", "prop-tree-kapok-foot-simple"],
         BuildingKind::CocoaTree => ["prop-tree-cocoa", "prop-tree-cocoa-simple"],
@@ -72,6 +73,11 @@ pub(crate) fn frame(kind: BuildingKind) -> Vec<(Vec3, Vec3, Option<Color>)> {
             ([0.33, 2.08, -0.13], [0.28, 1.36, 0.26], BRONZE),
             ([0.42, 2.76, 0.01], [0.38, 1.43, 0.52], BRONZE),
             ([0.33, 4.75, -0.17], [0.62, 0.26, 0.3], BRONZE),
+        ],
+        BuildingKind::RunnerStatue => &[
+            ([0.2, 0.43, 0.0], [2.5, 0.76, 1.0], STONE),
+            ([-1.15, 1.1, 0.0], [0.86, 0.74, 0.6], STONE),
+            ([0.01, 3.83, -0.08], [0.26, 0.42, 0.24], BRONZE),
         ],
         BuildingKind::OldBaobab => {
             &[([0.4, 2.7, -0.1], [2.8, 5.3, 2.8], BARK), ([0.4, 6.4, -0.1], [1.9, 2.2, 1.9], BARK)]

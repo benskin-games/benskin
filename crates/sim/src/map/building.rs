@@ -131,6 +131,8 @@ pub enum BuildingKind {
     RailwayStatue,
     /// The statue of the market town: a trader with a basin on her head.
     TraderStatue,
+    /// The statue of the town on the slope: a runner climbs the mountain over black stones.
+    RunnerStatue,
     /// A tree older than the road beside it, with a trunk as wide as a hut.
     OldBaobab,
     /// The highest tree of the forest: its roots stand like walls around its foot.
@@ -151,7 +153,7 @@ pub const CHAIR: (f32, f32) = (0.68, 0.1);
 
 impl BuildingKind {
     /// Every kind.
-    pub const ALL: [Self; 67] = [
+    pub const ALL: [Self; 68] = [
         Self::House,
         Self::Villa,
         Self::Kitchen,
@@ -213,6 +215,7 @@ impl BuildingKind {
         Self::FisherStatue,
         Self::RailwayStatue,
         Self::TraderStatue,
+        Self::RunnerStatue,
         Self::OldBaobab,
         Self::KapokTree,
         Self::CocoaTree,
@@ -297,6 +300,7 @@ impl BuildingKind {
             Self::FisherStatue => (5.2, 3.9, 6.0),
             Self::RailwayStatue => (2.5, 2.2, 4.6),
             Self::TraderStatue => (2.6, 2.6, 5.2),
+            Self::RunnerStatue => (4.1, 1.4, 5.0),
             Self::OldBaobab => (13.2, 11.6, 12.7),
             Self::KapokTree => (9.9, 9.0, 9.0),
             Self::CocoaTree => (4.3, 1.2, 4.5),
