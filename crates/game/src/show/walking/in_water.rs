@@ -8,7 +8,7 @@ use bevy::{
     prelude::*,
 };
 
-use super::far::{Body, LightCopies};
+use super::far::{Body, Copies, Cut};
 use crate::{
     mirror::{Mirror, only_mirrored},
     mirror_copies::{Mirrored, WaterCopy},
@@ -31,7 +31,7 @@ pub(super) fn show(
     mut commands: Commands,
     mirror: Option<Res<Mirror>>,
     assets: (Res<AssetServer>, Res<Assets<Gltf>>, Res<Assets<GltfMesh>>),
-    (mut copies, mut shapes): (ResMut<LightCopies>, ResMut<Assets<Mesh>>),
+    (mut copies, mut shapes): (ResMut<Copies>, ResMut<Assets<Mesh>>),
     bodies: Query<Whole, Without<Mirrored>>,
 ) {
     if !mirror.is_some_and(|it| it.is_on && it.shows_copies) {
@@ -41,7 +41,9 @@ pub(super) fn show(
         if !is_seen.get() || !body.model.has_a_light_copy() {
             continue;
         }
-        let Some(light) = copies.mesh(body, (&assets.0, &assets.1, &assets.2)) else { continue };
+        let Some(light) = copies.mesh(body, Cut::Light, (&assets.0, &assets.1, &assets.2)) else {
+            continue;
+        };
         let welded = body.part.is_none().then(|| copies.weld(&light, &mut shapes)).flatten();
         let light = welded.unwrap_or(light);
         let mut copy = commands.spawn((

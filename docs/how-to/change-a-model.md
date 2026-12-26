@@ -8,7 +8,9 @@ repository and its tools, which include Blender.
 2. On its `main`, run `just meshes`.
 3. Copy the file from `models/clean/` to `crates/game/assets/models/`.
    When a `-light.glb` file is beside it, copy that one too: the lowest quality tier shows it.
-   A person or an animal also has a `-small.png` file: it is the texture that both show.
+   A person also has a `-fine.glb` file, which a strong computer shows from near. All three files must
+   come from the same run, because they share one skeleton.
+   A person or an animal also has a `-small.png` file: it is the texture that they all show.
 4. Write its line in `SOURCES.txt`, in the same folder: the file, the commit of `benskin-assets`,
    the licence and the SHA-256.
    The driver and the bench stream their texture, so both must name the same commit: copy both.
