@@ -1,9 +1,15 @@
-use benskin_sim::{cars::lanes, crossing::Kind, weather::Weather};
+use benskin_sim::{cars::lanes, crossing::Kind, drench::Drench, weather::Weather};
 use bevy::prelude::*;
 
-use super::{AfterTheScene, Stage, Unit, place::Start, ready::is_ready, street::crosses_at, unit};
+use super::{
+    AfterTheScene, Scene, Stage, Unit, clients, place::Start, ready::is_ready, street::crosses_at,
+    unit,
+};
 use crate::{
+    bike::Bike,
     cars::{Car, Cars, put},
+    client::{Client, Passenger},
+    drenched::{Drenched, MindsAsMuch},
     ground::Town,
     weather::{Day, Wetness},
 };
@@ -17,6 +23,20 @@ pub(super) const UNITS: &[Unit] = &[
     unit("dry", "A mild day", |_, scene| scene.weather = Some(Weather::Dry)),
     unit("sun", "A strong sun", |_, scene| scene.weather = Some(Weather::StrongSun)),
     unit("rain", "Rain on soaked ground", |_, scene| scene.weather = Some(Weather::Rain)),
+    unit("soaked", "The driver and the client are soaked to the skin", |app, scene| {
+        scene.weather = Some(Weather::Rain);
+        app.add_systems(Stage, soak.in_set(AfterTheScene));
+    }),
+    unit("refuses", "Someone waits, and refuses to ride without an umbrella", |app, scene| {
+        minds(app, scene, 0.1);
+    }),
+    unit(
+        "hesitates",
+        "Someone waits, and thinks before they ride without an umbrella",
+        |app, scene| {
+            minds(app, scene, 0.5);
+        },
+    ),
     unit("day", "The weather changes as in a normal game", |_, scene| scene.weather = None),
     unit("change", "The next weather is about to come", |app, scene| {
         scene.weather = None;
@@ -53,3 +73,18 @@ pub(super) const UNITS: &[Unit] = &[
         app.add_systems(Update, waits.run_if(not(is_ready)));
     }),
 ];
+
+/// Someone who minds the rain waits, and the seat is free. The lower the roll, the more they mind.
+fn minds(app: &mut App, scene: &mut Scene, roll: f32) {
+    scene.weather = Some(Weather::Rain);
+    scene.client = None;
+    app.insert_resource(MindsAsMuch(Some(roll)));
+    clients::waits(app, Passenger::Businesswoman);
+}
+
+fn soak(mut commands: Commands, people: Query<Entity, Or<(With<Bike>, With<Client>)>>) {
+    let soaked = Drench::default().after(Weather::Rain, 1.0, false, 60.0);
+    for person in &people {
+        commands.entity(person).insert(Drenched(soaked));
+    }
+}

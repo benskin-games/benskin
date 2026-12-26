@@ -1,0 +1,131 @@
+//! People who mind the rain, and who gets wet in it, without a window.
+
+use std::time::Duration;
+
+use avian3d::prelude::*;
+use benskin::{
+    SimulationPlugin,
+    bike::{Bike, Controls, Fitted},
+    client::Client,
+    drenched::{Drenched, MindsAsMuch, MindsTheRain},
+    ground::Shape,
+    riders::{RidersPlugin, Traffic, Waving},
+    weather::Day,
+};
+use benskin_sim::{
+    relief::Relief,
+    shop::{Item, Kit},
+    weather::{Sky, Weather},
+};
+use bevy::{prelude::*, time::TimeUpdateStrategy};
+
+const FRAME: Duration = Duration::from_millis(16);
+/// A little longer than someone needs to get on in dry weather, in frames.
+const LONG_STOP: u32 = 80;
+/// Someone who minds the rain as much as this refuses to ride in it.
+const REFUSES: f32 = 0.1;
+/// Someone who minds it as much as this thinks for one second and a half.
+const HESITATES: f32 = 0.5;
+
+/// The bike has an empty seat and stands beside the only person who waits.
+fn beside_someone(weather: Weather, minds: Option<f32>, has_umbrella: bool) -> App {
+    let mut app = App::new();
+    app.add_plugins((MinimalPlugins, TransformPlugin, SimulationPlugin, RidersPlugin))
+        .insert_resource(TimeUpdateStrategy::ManualDuration(FRAME))
+        .insert_resource(Shape(Relief::flat()))
+        .insert_resource(Day::under(Sky::always(weather)))
+        .insert_resource(MindsAsMuch(minds))
+        .insert_resource(Traffic { clients: 1, ..Traffic::EMPTY });
+    app.finish();
+    app.cleanup();
+    app.update();
+    let world = app.world_mut();
+    let clients: Vec<_> = world.query_filtered::<Entity, With<Client>>().iter(world).collect();
+    clients.into_iter().for_each(|client| _ = world.despawn(client));
+    let there = world.query_filtered::<&Transform, With<Waving>>().single(world).unwrap();
+    let there = there.translation;
+    let mut bikes = world.query_filtered::<(&mut Transform, &mut LinearVelocity), With<Bike>>();
+    let (mut place, mut velocity) = bikes.single_mut(world).unwrap();
+    place.translation = Vec3::new(there.x - 2.0, 0.55, there.z);
+    velocity.0 = Vec3::ZERO;
+    if has_umbrella {
+        fit_the_umbrella(&mut app);
+    }
+    app
+}
+
+fn fit_the_umbrella(app: &mut App) {
+    let world = app.world_mut();
+    let mut fitted = world.query_filtered::<&mut Fitted, With<Bike>>();
+    fitted.single_mut(world).unwrap().0 = Kit::default().with(Item::Umbrella);
+}
+
+fn stay(app: &mut App, frames: u32) {
+    app.insert_resource(Controls { throttle: 0.0, steer: 0.0 });
+    (0..frames).for_each(|_| app.update());
+}
+
+fn on_board(app: &mut App) -> usize {
+    let world = app.world_mut();
+    world.query::<&Client>().iter(world).count()
+}
+
+fn wet(app: &mut App) -> f32 {
+    let world = app.world_mut();
+    world.query_filtered::<&Drenched, With<Bike>>().single(world).unwrap().wet()
+}
+
+#[test]
+fn in_dry_weather_nobody_minds() {
+    let mut app = beside_someone(Weather::Dry, Some(REFUSES), false);
+    stay(&mut app, LONG_STOP);
+    assert_eq!(on_board(&mut app), 1);
+}
+
+#[test]
+fn whoever_refuses_stays_until_the_rain_is_over() {
+    let mut app = beside_someone(Weather::Rain, Some(REFUSES), false);
+    stay(&mut app, 8 * LONG_STOP);
+    assert_eq!(on_board(&mut app), 0);
+    let world = app.world_mut();
+    assert!(world.query::<&MindsTheRain>().single(world).is_ok_and(MindsTheRain::refuses));
+    app.insert_resource(Day::under(Sky::always(Weather::Dry)));
+    stay(&mut app, LONG_STOP);
+    assert_eq!(on_board(&mut app), 1);
+}
+
+#[test]
+fn an_umbrella_brings_them_on_at_once() {
+    let mut app = beside_someone(Weather::Rain, Some(REFUSES), true);
+    stay(&mut app, LONG_STOP);
+    assert_eq!(on_board(&mut app), 1);
+}
+
+#[test]
+fn whoever_hesitates_gets_on_after_a_while() {
+    let mut app = beside_someone(Weather::Rain, Some(HESITATES), false);
+    stay(&mut app, 50);
+    assert_eq!(on_board(&mut app), 0);
+    stay(&mut app, 2 * LONG_STOP);
+    assert_eq!(on_board(&mut app), 1);
+}
+
+#[test]
+fn the_same_game_has_the_same_answer_again() {
+    let answer = || {
+        let mut app = beside_someone(Weather::Rain, None, false);
+        stay(&mut app, 3);
+        let world = app.world_mut();
+        world.query::<&MindsTheRain>().single(world).unwrap().refuses()
+    };
+    assert_eq!(answer(), answer());
+}
+
+#[test]
+fn the_umbrella_keeps_the_driver_dry() {
+    for (has_umbrella, soaks) in [(false, true), (true, false)] {
+        let mut app = beside_someone(Weather::Rain, Some(REFUSES), has_umbrella);
+        stay(&mut app, 5 * LONG_STOP);
+        assert_eq!(wet(&mut app) > 0.2, soaks, "umbrella: {has_umbrella}");
+    }
+}
