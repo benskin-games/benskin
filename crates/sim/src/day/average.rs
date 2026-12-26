@@ -26,6 +26,7 @@ pub fn play_in_a_row(
             driver.loan = report.loan;
             driver.respect = report.respect;
             driver.owners = report.owners;
+            driver.closed = report.closed;
             report
         })
         .collect()

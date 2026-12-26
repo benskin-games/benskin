@@ -191,7 +191,8 @@ for i, (c, pts, name) in enumerate(R):
             return HILL.get((pts[0], pts[-1]), ("old-homes", 0))[0]
         if c == 0:
             return None
-        return BIGLIFE.get(k, "avenue" if c == 2 else "homes") if e < 1.05 else "open-road"
+        large = BIGLIFE.get(name, BIGLIFE.get(k, "avenue" if c == 2 else "homes"))
+        return large if e < P.C.get("OUTSIDE", 1.05) else "open-road"
 
     e, k = P.quarter(pts[len(pts) // 2])
     small = rnd.choice(LIFE[k])
@@ -201,6 +202,8 @@ for i, (c, pts, name) in enumerate(R):
     qual = QUALITY.get(name, qual)
     if name == "hill" and (pts[0], pts[-1]) in HILL:
         qual = HILL[pts[0], pts[-1]][1]
+    if tuple(round(v, 1) for v in p[0]) in P.C.get("QUIET", ()):
+        small = "quiet"
     if name[:1] == "!":
         small, qual = name[1:].split()
         qual = float(qual)
@@ -220,7 +223,7 @@ for i, (c, pts, name) in enumerate(R):
         if l is None:
             continue
         npieces += len(q) - 1
-        extra = ", main = true" if name in P.C.get("STRAIGHT", ()) else ""
+        extra = ", main = true" if name in P.C.get("MAIN", P.C.get("STRAIGHT", ())) else ""
         extra += ", paving = true" if (k in PAVED and c == 0) else ""
         nm = name if name not in ("", "x") else ""
         out.append(

@@ -11,10 +11,7 @@
 
 mod scene;
 
-use benskin_sim::{
-    checkpoint::{Officer, WARNED},
-    spots::{COLLEAGUE_BESIDE, SEEN_FROM},
-};
+use benskin_sim::{checkpoint::Officer, spots::SEEN_FROM};
 use bevy::prelude::*;
 
 use crate::{
@@ -69,11 +66,9 @@ fn greet(
     mut number: Local<u32>,
 ) {
     for (entity, check, line) in checks.iter().filter(|(_, check, _)| check.is_warned()) {
-        let x = -COLLEAGUE_BESIDE * check.side();
-        let ground = height(&shape, line, x, WARNED);
-        // They look at the player.
-        let place = Transform::from_xyz(x, ground + bike::SIZE.y / 2.0, WARNED)
-            .looking_to(Vec3::Z, Vec3::Y);
+        let mut place = *check.colleague();
+        let ground = height(&shape, line, place.translation.x, place.translation.z);
+        place.translation.y = ground + bike::SIZE.y / 2.0;
         let color = BIKE_COLORS[*number as usize % BIKE_COLORS.len()];
         let shapes = (
             StandIn,

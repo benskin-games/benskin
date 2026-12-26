@@ -6,6 +6,7 @@ use crate::{
         AROUND_A_STOP, Area, Building, BuildingKind, HALF_WIDTH, Lot, Map, Object, PASSAGE,
         StreetLamp, Vehicle, street::apart,
     },
+    region::Region,
     relief::Relief,
     warnings,
 };

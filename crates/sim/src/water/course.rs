@@ -27,6 +27,8 @@ pub(super) struct Course {
     pub(super) aways: Vec<Vec<f32>>,
     /// To the right of the line at each point, as long as makes the ground on both sides meet there.
     rights: Vec<Point>,
+    /// How far down the whole line each point is.
+    alongs: Vec<f32>,
     /// The largest of `aways`, because each question about the ground asks for it.
     reach: f32,
     /// The ground around every few straight parts, so that a question looks only at the near ones.
@@ -118,6 +120,21 @@ impl Course {
         (f64::from(x) + away * f64::from(right_x), f64::from(z) + away * f64::from(right_z))
     }
 
+    /// To the right of the line at a point.
+    pub(super) fn right(&self, at: usize) -> Point {
+        self.rights[at]
+    }
+
+    /// How far down the line a point is.
+    pub(super) fn along(&self, at: usize) -> f32 {
+        self.alongs[at]
+    }
+
+    /// The number of the nearest straight part.
+    pub(super) fn part_at(&self, x: f32, z: f32) -> Option<usize> {
+        self.nearest(x, z).map(|it| it.0)
+    }
+
     /// The same ground along the whole line: each height, and how far from the line it is.
     pub(super) fn even(points: Vec<Point>, across: &[(f32, f32)]) -> Self {
         let aways = vec![across.iter().map(|it| it.0).collect(); points.len()];
@@ -127,21 +144,27 @@ impl Course {
     /// A line with its own distances at each point.
     pub(super) fn new(points: Vec<Point>, heights: Vec<f32>, aways: Vec<Vec<f32>>) -> Self {
         let rights = rights(&points);
-        Self::with_rights(points, heights, aways, rights)
+        let steps = points.windows(2).map(|ends| length(ends[0], ends[1]));
+        let sums = steps.scan(0.0, |sum, step| {
+            *sum += step;
+            Some(*sum)
+        });
+        let alongs = [0.0].into_iter().chain(sums).collect();
+        Self::with_rights(points, heights, aways, (rights, alongs))
     }
 
     fn with_rights(
         points: Vec<Point>,
         heights: Vec<f32>,
         aways: Vec<Vec<f32>>,
-        rights: Vec<Point>,
+        (rights, alongs): (Vec<Point>, Vec<f32>),
     ) -> Self {
         let last = points.len().saturating_sub(1);
         let around = (0..last)
             .step_by(TOGETHER)
             .map(|first| around(&points[first..=(first + TOGETHER).min(last)]));
         let reach = widest(&aways);
-        Self { around: around.collect(), points, heights, aways, rights, reach }
+        Self { around: around.collect(), points, heights, aways, rights, alongs, reach }
     }
 
     /// Pulls both sides towards the line where they are further from it than `most` says, and by which
@@ -331,8 +354,8 @@ impl Course {
         }
         let part = |line: RangeInclusive<usize>| {
             let (points, aways) = (&self.points[line.clone()], &self.aways[line.clone()]);
-            let rights = self.rights[line].to_vec();
-            Self::with_rights(points.to_vec(), self.heights.clone(), aways.to_vec(), rights)
+            let more = (self.rights[line.clone()].to_vec(), self.alongs[line].to_vec());
+            Self::with_rights(points.to_vec(), self.heights.clone(), aways.to_vec(), more)
         };
         lines.into_iter().map(part).collect()
     }

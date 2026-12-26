@@ -33,10 +33,11 @@ pub(super) const OUT_OF_SIGHT: f32 = 2_000.0;
 pub(super) const NEAR_ROAD: f32 = 3.0;
 // Where the corners of the drawn ground are: distances from the middle of the street, in metres.
 const NEAR_SIDES: [f32; 9] = [NEAR_ROAD, 3.5, 4.0, 5.0, 6.0, 8.0, 11.5, 19.0, 30.0];
-/// The near sides, where another street leaves the main one.
-const NEAR_STREET: [f32; 18] = [
-    NEAR_ROAD, 3.5, 4.0, 5.0, 6.0, 7.0, 8.0, 9.75, 11.5, 13.25, 15.0, 16.5, 19.0, 21.5, 24.0,
-    25.75, 27.5, 30.0,
+/// The near sides, where another street leaves the main one. Sixteen cells, so that level ground there
+/// becomes blocks: see [`LEVEL_BLOCKS`].
+const NEAR_STREET: [f32; 17] = [
+    NEAR_ROAD, 3.5, 4.0, 5.0, 6.0, 7.0, 8.0, 9.75, 11.5, 13.25, 15.0, 16.5, 19.0, 21.5, 24.0, 27.5,
+    30.0,
 ];
 const MIDDLE_COLUMNS: [f32; 14] =
     [0.0, 0.5, 1.0, 1.5, 2.0, 2.5, 3.0, 4.0, 5.0, 6.0, 8.0, 11.5, 19.0, 30.0];
@@ -339,21 +340,25 @@ fn even_over(length: f32, cells: u16) -> Vec<f32> {
     (0..=cells).map(|cell| length * (f32::from(cell) / f32::from(cells) - 0.5)).collect()
 }
 
-/// The yards on level ground. Those on the hills come from [`hill_yards`].
-pub(super) fn yards_mesh(relief: &Relief, map: &Map) -> Mesh {
-    let mut yards = ground::yards(map);
-    yards.retain(|&middle| hill_under(middle, map).is_none());
-    level_mesh(relief, &yards)
+/// The squares on level ground, by their middle, row by row. Those on the hills come from
+/// [`hill_looks`].
+pub(super) fn off_the_hills(map: &Map, squares: &[(f32, f32)]) -> Vec<(f32, f32)> {
+    squares.iter().copied().filter(|&middle| hill_under(middle, map).is_none()).collect()
 }
 
-/// The yards on each hill, around its middle: with their shape, and as they look from far.
-pub(super) fn hill_yards(relief: &Relief, map: &Map) -> Vec<((f32, f32), [Mesh; 2])> {
-    let yards = ground::yards(map);
+/// These squares on each hill, around its middle: with their shape, and as they look from far. Yards
+/// and streets change at the same distance, so their corners always meet: else the sky shows between
+/// the two.
+pub(super) fn hill_looks(
+    relief: &Relief,
+    map: &Map,
+    squares: &[(f32, f32)],
+) -> Vec<((f32, f32), [Mesh; 2])> {
     let on = |(number, hill): (usize, &Hill)| {
-        let own = yards.iter().copied().filter(|&it| hill_under(it, map) == Some(number));
+        let own = squares.iter().copied().filter(|&it| hill_under(it, map) == Some(number));
         let own: Vec<_> = own.collect();
         let (x, z) = hill.middle;
-        let looks = [2, 1].map(|cells| {
+        let looks = [YARD_CELLS, 1].map(|cells| {
             let (corners, triangles) = ground::smooth_grid(relief, &own, cells);
             level(relief, corners, triangles).translated_by(-Vec3::new(x, 0.0, z))
         });
@@ -369,9 +374,7 @@ fn hill_under(middle: (f32, f32), map: &Map) -> Option<usize> {
     map.hills.iter().position(|hill| hill.touches(&square))
 }
 
-/// Pieces of streets without a hanging edge and without their bumps, by their middle, row by row.
-/// On a hill, their corners are where the yards beside them have theirs: else the sky shows between
-/// the two.
+/// Pieces of streets, or yards, without a hanging edge and without bumps, by their middle, row by row.
 pub(super) fn level_mesh(relief: &Relief, squares: &[(f32, f32)]) -> Mesh {
     let (corners, triangles) = ground::smooth_grid(relief, squares, YARD_CELLS);
     level(relief, corners, triangles)

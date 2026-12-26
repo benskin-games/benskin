@@ -1,3 +1,5 @@
+use std::collections::VecDeque;
+
 use super::*;
 use crate::{
     checkpoint::OUT_OF_THE_WAY,
@@ -157,7 +159,12 @@ fn bent() -> Map {
         });
         parts.collect::<Vec<_>>()
     });
-    let empty = Map { places: Vec::new(), shortcuts: Vec::new(), ..Map::first(SEED) };
+    let empty = Map {
+        region: Region::FirstRoad,
+        places: Vec::new(),
+        shortcuts: Vec::new(),
+        ..Map::first(SEED)
+    };
     Map { streets: parts.collect(), ..empty }
 }
 
@@ -202,5 +209,64 @@ fn a_driver_meets_a_check_behind_a_bend() {
         assert!(is_met(spot, line, APPEARS.0 + 1.0, 1.0), "{spot:?}");
         assert!(!is_met(spot, line, APPEARS.0 + 1.0, -1.0), "{spot:?} behind the driver");
         assert!(!is_met(spot, line, APPEARS.0 - 5.0, 1.0), "{spot:?} in sight");
+    }
+}
+
+/// For each stop, the one that follows on the fastest way to `goal`.
+fn ways_to(goal: usize, ways: &Ways) -> Vec<Option<usize>> {
+    let (mut seconds, mut follows) = (vec![f32::MAX; ways.next.len()], vec![None; ways.next.len()]);
+    seconds[goal] = 0.0;
+    let mut waiting = VecDeque::from([goal]);
+    while let Some(here) = waiting.pop_front() {
+        for &(there, leg) in &ways.next[here] {
+            if seconds[here] + leg < seconds[there] {
+                (seconds[there], follows[there]) = (seconds[here] + leg, Some(here));
+                waiting.push_back(there);
+            }
+        }
+    }
+    follows
+}
+
+/// How many checks a driver meets on 10 km who takes the fastest way from one place to the next.
+fn checks_met(region: Region) -> f32 {
+    let map = Map::of(region, SEED);
+    let (places, ways) = (Places::of(&map), Ways::of(&map));
+    let mut luck = fastrand::Rng::with_seed(7);
+    let (mut here, mut way_ridden, mut ridden, mut met) = (0, 0.0, 0.0, 0.0);
+    while way_ridden < 300_000.0 {
+        let follows = ways_to(luck.usize(..ways.stops.len()), &ways);
+        while let Some(there) = follows[here] {
+            let leg = Street::new(ways.stops[here], ways.stops[there], 1.0, Life::Homes);
+            for step in 1..=(leg.length() / 10.0) as u16 {
+                ridden += 10.0;
+                if ridden < places.apart {
+                    continue;
+                }
+                let at = leg.point(f32::from(step) * 10.0, 0.0);
+                if let Some(spot) = luck.choice(places.ahead(at, leg.ahead())) {
+                    ridden = 0.0;
+                    met += crate::checkpoint::chance_on(spot.road);
+                }
+            }
+            way_ridden += leg.length();
+            here = there;
+        }
+    }
+    met * 10_000.0 / way_ridden
+}
+
+/// A person chose this number: more bends and longer streets bring no more checks.
+#[test]
+fn a_driver_meets_about_six_checks_on_ten_kilometres_of_every_map() {
+    let met = Region::ALL.map(|region| (region, checks_met(region)));
+    println!("{met:?}");
+    for (region, checks) in met {
+        // Few officers walk into the forest.
+        if region == Region::ForestVillage {
+            assert!(checks < 6.0, "{checks}");
+            continue;
+        }
+        assert!((5.0..=7.0).contains(&checks), "{region:?}: {checks}");
     }
 }

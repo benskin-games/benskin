@@ -34,8 +34,11 @@ impl Field {
         let steps = |from: f32, to: f32| 0..=((to - from) / self.apart) as u16;
         steps(low.0, high.0).flat_map(move |column| {
             steps(low.1, high.1).map(move |row| {
-                // Nobody plants with a ruler.
-                let aside = |by: u16| f32::from((column * by + row * 5) % 7) * 0.15 - 0.45;
+                // Nobody plants with a ruler, but the rows of tea are cut as one hedge.
+                let aside = |by: u16| match self.plant {
+                    Crop::Tea => 0.0,
+                    _ => f32::from((column * by + row * 5) % 7) * 0.15 - 0.45,
+                };
                 let at = (
                     low.0 + self.apart * f32::from(column) + aside(3),
                     low.1 + self.apart * f32::from(row) + aside(4),

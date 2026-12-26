@@ -90,6 +90,13 @@ On a ride over a road of quality 1, the chance of a check is 35%. It is 5% on a 
 The colleague who warns the driver stands 90 m before the line. The driver has three seconds or more
 between the warning and the last crossing.
 
+A check can stand behind a bend. The road is open to the eye between the colleague and the place where
+the driver first has to see them.
+
+On 10 km of rides from one place to the next, a driver meets about 6 checks. A person chose that number.
+`Places::apart` holds
+how far a driver rides on each map before the next check can appear, and a test counts them.
+
 Six times out of ten, a second officer waits on the way around, on the fastest way between the two
 crossings. No colleague warns about them. They leave once the driver has answered the first check.
 Beside an open road there is no second officer.
@@ -272,8 +279,8 @@ makes both, and `crates/game/src/show/bumps_view.rs` draws them.
 ## Hills
 
 A `Hill` in `Map::hills` is round, with a middle, a radius and a height. It lifts the streets with
-their bumps and holes, the land between them, and whoever stands or rides there. The quarter on the hill has the
-only one so far, 12 metres high, in `crates/sim/src/layout/quarters/hill.rs`.
+their bumps and holes, the land between them, and whoever stands or rides there.
+The one of the large town is 12 metres high, in `crates/sim/src/layout/quarters/hill.rs`.
 
 - It is steepest half way up: 1.5 times its height divided by its radius. No hill is steeper than
   `Hill::STEEPEST`, which is 12%.
@@ -281,9 +288,10 @@ only one so far, 12 metres high, in `crates/sim/src/layout/quarters/hill.rs`.
   engine still starts there. The bumps of a road do not count as a hill.
 - A hill that reaches any water would leave a step there. In the large town, so would a hill at the edge
   of the ground: its bank is level.
-- A building stands on the lowest corner of its lot, so the hill covers the foot of its upper side.
-  Where the ground falls more than 10 cm under a house, only a `HillHouse` stands there. Its base of
-  stones keeps its floor above the ground. The ground covers at most 30 cm of its front.
+- A building on a hill stands as high as the ground at its front, so its door is free. A base of stones
+  fills what is open under its lower side, and the hill covers the foot of its upper side.
+- Where the ground of the large town falls more than 10 cm under a house, only a `HillHouse` stands. Its
+  model has a base and stairs of its own, and stands by the first step of those.
 
 ## Grass
 

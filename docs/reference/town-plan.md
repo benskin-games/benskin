@@ -95,6 +95,7 @@ larger one. So each town is a map of its own. The road to the others leaves at t
 | Second road | `second_road.rs` | High grassland with hills and two villages, fog in the morning | 4 km of bends |
 | Market town, Mbouda | `market_town.rs` | A large weekly market, with cattle, below the Bamboutos | 1 km wide |
 | Forest village | `forest_village.rs` | [Groups of houses in the forest](forest-village.md), joined by paths of one metre | 1,940 m by 1,960 m, larger than the town |
+| Slope town, Buea | `slope_town.rs` | Black earth on the slope of the highest mountain, students, fog | 1.2 km wide, 1.5 km long. Its own road leaves the first road |
 
 The two roads and the two towns are there with the least that a rider needs to go through them. Only the builder of a
 map edits its file.
@@ -146,6 +147,28 @@ A rider reaches the ground of a map, up to a bank of grass around it. Beyond it,
 grassland go on with the hills of the map: `crates/game/src/show/beyond.rs` draws them for every map
 but the large town. So a hill may cross the edge of the ground. The bank follows the hills and goes
 round the corners of the ground in a bend: `crates/game/src/play/edge/line.rs`.
+
+### Buea
+
+The player reads the name Black Ground. The town lies on one slope, 80 m from its lowest house to its highest.
+`SLOPE` in `slope_town.rs` is a hill far larger than the map, and the town stands on its lower half. The
+streets come from `scripts/town/buea.py`: see [Draw a town](../how-to/draw-a-town.md).
+
+| Part | Where | What is there |
+|---|---|---|
+| Entrance | 170, 780 | The road from the first road, between bananas |
+| Bus station | 85, 625 | Buses and those who feed them |
+| Stadium | 186, 520 | Its gate, on the long street. The ground is nearly level there |
+| Students | `x` -250 to 170, `z` 400 to 620 | Bars, shops, rooms to rent |
+| Main street | `x` 0, `z` -220 to 140 | The only straight part of the long street |
+| Market | 103, 77 | Eight roofs along a lane |
+| Gardens | `x` -410 to -10, `z` -460 to -160 | Villas along paved lanes, and the town hall at -255, -428 |
+| Old quarter | `z` -640 to -460 | Small houses close together, under the forest |
+| Tea | 560, -205 | Rows of tea below the last road on the mountain, with the view over the low land |
+
+- `SLOPE` in `buea.py` turns the small streets: some stay level, and the others climb.
+- `Region::lies_on` in `country.rs` says how the country rises behind the town and falls in front of it.
+- Every building on a hill stands on a base of lava stones, on each map: `foundations.rs` draws it.
 
 ### How two maps join
 

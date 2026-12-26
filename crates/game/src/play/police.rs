@@ -8,7 +8,6 @@ use benskin_sim::{
     Outcome,
     checkpoint::{self, Approach, Fault, Officer, Response},
     parts::{Broken, Part},
-    passenger::RIDE_LENGTH,
     spots::{Places, Spot},
 };
 use bevy::prelude::*;
@@ -178,7 +177,7 @@ fn lacks_light(day: &Day, switch: HeadlampSwitch, broken: Broken) -> bool {
     checkpoint::lacks_light(day.weather(), switch.0 && !broken.has(Part::Headlamp))
 }
 
-/// Each time the player has ridden as far as a ride, there may be a new check on the street ahead:
+/// Each time the player has ridden far enough, there may be a new check on the street ahead:
 /// often on a good road, and rarely on a bad one. Its place always changes, so nobody learns it by
 /// heart. A second officer may wait for those who turn off.
 fn set_up(
@@ -192,7 +191,7 @@ fn set_up(
 ) {
     let (place, velocity, damage, switch) = *bike;
     *ridden += velocity.length() * time.delta_secs();
-    if *ridden < RIDE_LENGTH || !checks.is_empty() {
+    if *ridden < spots.0.apart || !checks.is_empty() {
         return;
     }
     let (at, way) = (place.translation.xz(), bike::heading(place).xz());
@@ -296,6 +295,7 @@ mod tests {
 
     use benskin_sim::{
         parts::{Broken, Part},
+        passenger::RIDE_LENGTH,
         relief::Relief,
         weather::{Sky, Weather},
     };
