@@ -119,8 +119,15 @@ impl Frames {
     }
 }
 
-/// Paints the album with the leaves and the bark of this sheet.
-pub(super) fn album(sheet: &Sheet) -> Image {
+/// How often the album is halved, so that no side has more than this many texels.
+fn halvings(most: usize) -> u32 {
+    (0..COPIES - 1).find(|times| ALBUM.max(FRAMES.high) >> times <= most).unwrap_or(COPIES - 1)
+}
+
+/// Paints the album with the leaves and the bark of this sheet. No side has more than `most` texels:
+/// a chip that holds less starts with one of the smaller copies.
+pub(super) fn album(sheet: &Sheet, most: usize) -> Image {
+    let skipped = halvings(most);
     let frames: Vec<(Look, Frame)> =
         FRAMES.all.iter().map(|(look, frame)| (*look, *frame)).collect();
     let pictures = work::on_all_cores(&frames, |&(look, frame)| {
@@ -132,10 +139,11 @@ pub(super) fn album(sheet: &Sheet) -> Image {
     let placed = pictures.iter().flat_map(|(frame, views)| {
         views.iter().enumerate().map(|(view, copies)| {
             let left = (frame.corner.x + frame.size.x * view as u32) as usize;
-            ((left, frame.corner.y as usize), copies.as_slice())
+            let corner = (left >> skipped, frame.corner.y as usize >> skipped);
+            (corner, &copies[skipped as usize..])
         })
     });
-    image_of((ALBUM, FRAMES.high), COPIES, placed)
+    image_of((ALBUM >> skipped, FRAMES.high >> skipped), COPIES - skipped, placed)
 }
 
 /// What lies to the right of someone who looks at this side of a plant.
@@ -219,6 +227,29 @@ mod tests {
             for (other, two) in &frames[number + 1..] {
                 assert!(area(one).intersect(area(two)).is_empty(), "{look:?} and {other:?}");
             }
+        }
+    }
+
+    #[test]
+    fn the_album_fits_an_older_phone_and_keeps_its_size_on_a_strong_chip() {
+        assert!(FRAMES.high >> halvings(2_048) <= 2_048);
+        assert_eq!(halvings(16_384), 0);
+    }
+
+    #[test]
+    fn a_smaller_album_has_the_same_plants_at_the_same_places() {
+        let small = album(&Sheet::painted(128), 1_024);
+        let (wide, high) = (small.width() as usize, small.height() as usize);
+        assert!(wide.max(high) <= 1_024, "{wide} x {high}");
+        let texels = small.data.unwrap_or_default();
+        for (look, frame) in album_of_plants() {
+            let [left, top, low, across] = frame.place();
+            let part = |share: f32, of: usize| (share * of as f32) as usize;
+            let is_full = (part(top, high)..part(low, high)).any(|y| {
+                (part(left, wide)..part(left + across, wide))
+                    .any(|x| texels[(y * wide + x) * 4 + 3] > 127)
+            });
+            assert!(is_full, "{look:?}");
         }
     }
 
