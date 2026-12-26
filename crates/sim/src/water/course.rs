@@ -187,11 +187,12 @@ impl Course {
     /// part is.
     fn nearest(&self, x: f32, z: f32) -> Option<(usize, f32, f32)> {
         let last = self.points.len().checked_sub(2)?;
-        let away: Vec<f32> = self.around.iter().map(|area| area.distance(x, z)).collect();
-        let closest = (0..away.len()).min_by(|one, other| away[*one].total_cmp(&away[*other]))?;
+        // Many ask for the ground in each step, so this keeps no list.
+        let aways = || self.around.iter().map(|area| area.distance(x, z)).enumerate();
+        let (closest, _) = aways().min_by(|one, other| one.1.total_cmp(&other.1))?;
         let mut best = self.nearest_of(closest, x, z)?;
-        for (some, away) in away.iter().enumerate() {
-            if some != closest && *away <= best.2 {
+        for (some, away) in aways() {
+            if some != closest && away <= best.2 {
                 let next = self.nearest_of(some, x, z)?;
                 // Of two that are as near, the first one counts.
                 if (next.2, next.0) < (best.2, best.0) {

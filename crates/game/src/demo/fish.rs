@@ -20,8 +20,8 @@ use crate::{
 
 /// How far down the river from the bike he comes up, and how far from the middle of the water, as a
 /// share of the way to the bank.
-const DOWN: f32 = 2.5;
-const OFF_THE_BANK: f32 = 0.5;
+const DOWN: f32 = 1.5;
+const OFF_THE_BANK: f32 = 0.0;
 /// How far the bike stands from the one who fishes there, in metres.
 const BESIDE: f32 = 4.5;
 /// How far the end of the map is at least, in metres.
