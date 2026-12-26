@@ -5,12 +5,13 @@ use std::time::Duration;
 use avian3d::prelude::*;
 use benskin::{
     SimulationPlugin,
+    bargain::Agreed,
     bike::{Bike, Controls},
     bike_motion::BikeMotionPlugin,
     client::Client,
     ground::Shape,
     rides::Travels,
-    runaway::{ChaseOver, Flees, Prices, Runner},
+    runaway::{ChaseOver, Flees, Runner},
     runaway_view::RunawayViewPlugin,
     way_home::WalksHome,
 };
@@ -89,13 +90,20 @@ fn warned() -> Option<App> {
 
 /// Stops until the client who showed the clue has jumped off.
 fn fled() -> Option<App> {
+    fled_with_the_price().map(|(app, _)| app)
+}
+
+/// The same, with what the client agreed to pay.
+fn fled_with_the_price() -> Option<(App, i64)> {
     let mut app = warned()?;
+    let world = app.world_mut();
+    let price = world.query::<&Agreed>().single(world).ok()?.fare().price;
     hold(&mut app, GENTLE, 180);
     for _ in 0..300 {
         let stopped = bike(&mut app)?.1 < 0.1;
         hold(&mut app, if stopped { STAY } else { BRAKE }, 1);
         if count::<Runner>(&mut app) == 1 {
-            return Some(app);
+            return Some((app, price));
         }
     }
     None
@@ -163,10 +171,10 @@ fn the_player_sees_the_client_lean_out_as_long_as_the_clue_lasts() {
 
 #[test]
 fn a_player_who_slows_down_near_the_runner_gets_the_fare_back() {
-    let mut app = fled().unwrap();
+    let (mut app, price) = fled_with_the_price().unwrap();
     let over = chase(&mut app, 7.0).unwrap();
-    let fare = app.world().resource::<Prices>().0.income.fare;
-    assert_eq!((over.end, over.outcome.recovered), (End::Caught, fare));
+    assert!(price > 0);
+    assert_eq!((over.end, over.outcome.recovered), (End::Caught, price));
 }
 
 #[test]

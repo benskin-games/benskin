@@ -5,7 +5,8 @@ use fastrand::Rng;
 use super::CLUE_READING_CHANCE;
 use crate::{
     comfort::Mood,
-    destination::ACROSS_THE_TOWN,
+    destination::{ACROSS_THE_TOWN, Way},
+    fare::Fare,
     hurry::careful_ride,
     moving::{Luggage, Piece, Ropes, Struggle, fuel, paid, price},
     riding::TOP_SPEED,
@@ -14,6 +15,12 @@ use crate::{
 
 /// Keeps the people who move house apart from the other luck of a day.
 const MOVING_SEED: u64 = 0x3B0F_11E5_5EED_0225;
+
+/// Who moves house on this day, and how their ride goes.
+pub(super) fn dice(seed: u64) -> Rng {
+    Rng::with_seed(seed ^ MOVING_SEED)
+}
+
 /// How often such a client waits beside a market.
 const AT_THE_MARKET: f32 = 0.3;
 /// The road shakes the load once in this many metres, and at most this hard, in metres per second.
@@ -47,21 +54,30 @@ pub(super) struct Moved {
     pub(super) seconds: u32,
 }
 
-/// Who moves house on this day, and how their ride goes.
-pub(super) fn dice(seed: u64) -> Rng {
-    Rng::with_seed(seed ^ MOVING_SEED)
-}
-
 impl Moves {
     /// The next client, when they move house and this driver takes them.
-    pub(super) fn next(self, rng: &mut Rng, tariffs: &Tariffs) -> Option<Moved> {
+    /// `pays` tells what they pay for a way.
+    pub(super) fn next(
+        self,
+        rng: &mut Rng,
+        tariffs: &Tariffs,
+        pays: impl Fn(Way) -> Fare,
+    ) -> Option<Moved> {
         let luggage = Luggage::of(rng.f32(), rng.f32() < AT_THE_MARKET)?;
         let (shortest, longest) = ACROSS_THE_TOWN;
         let metres = shortest + (longest - shortest) * rng.f32();
-        (self != Self::Never).then(|| self.ride(luggage, metres, rng, tariffs))
+        let mut fare = pays(Way::usual_metres(metres));
+        fare.price += price(luggage, &tariffs.moving);
+        (self != Self::Never).then(|| self.ride(luggage, (metres, fare), rng, tariffs))
     }
 
-    fn ride(self, luggage: Luggage, metres: f32, rng: &mut Rng, tariffs: &Tariffs) -> Moved {
+    fn ride(
+        self,
+        luggage: Luggage,
+        (metres, fare): (f32, Fare),
+        rng: &mut Rng,
+        tariffs: &Tariffs,
+    ) -> Moved {
         let time = &tariffs.time;
         let mut seconds = careful_ride(metres) as u32 + time.load;
         let (mut on_the_rack, mut missing) = (luggage.pieces().to_vec(), Vec::new());
@@ -95,14 +111,13 @@ impl Moves {
                 seconds += time.tie;
             }
         }
-        let earned = received(luggage, metres, &missing, tariffs) - fuel(metres, &tariffs.costs);
+        let earned = received(fare, &missing, tariffs) - fuel(metres, &tariffs.costs);
         Moved { earned, seconds }
     }
 }
 
 /// A careful ride leaves them calm, so they tip. A thing that is lost only costs its own share, as in
 /// the game.
-fn received(luggage: Luggage, metres: f32, missing: &[Piece], tariffs: &Tariffs) -> i64 {
-    let agreed = price(luggage, metres, &tariffs.income, &tariffs.moving);
-    paid(Mood::Calm.payment(&agreed), missing, &tariffs.moving)
+fn received(fare: Fare, missing: &[Piece], tariffs: &Tariffs) -> i64 {
+    paid(Mood::Calm.payment(fare), missing, &tariffs.moving)
 }
