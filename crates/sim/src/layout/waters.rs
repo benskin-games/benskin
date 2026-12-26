@@ -1,5 +1,5 @@
-//! The three rivers of the large town and its coast. Nobody knows where the rivers start: they come
-//! from beyond the map, and all of them end in the sea. Each one has few points, so that every bend is
+//! The three rivers of the large town and its coast. They come from beyond the map, and all of them end
+//! in the sea. The large one is the great river of [the country](crate::country::great_river). Each one has few points, so that every bend is
 //! as wide as those of a real river.
 
 use super::Point;
@@ -8,9 +8,13 @@ use crate::{
     water::{Quay, River, Waters},
 };
 
-/// The large river, from the north to the sea in the east of the town: too deep for anyone.
-const LARGE: [Point; 15] = [
-    (560.0, -1420.0),
+/// The large river, from the first road to the sea in the east of the town: too deep for anyone.
+const LARGE: [Point; 19] = [
+    (1290.0, -960.0),
+    (1240.0, -1090.0),
+    (1170.0, -1240.0),
+    (1020.0, -1335.0),
+    (850.0, -1330.0),
     (690.0, -1200.0),
     (676.0, -1000.0),
     (650.0, -830.0),
@@ -26,9 +30,9 @@ const LARGE: [Point; 15] = [
     (752.0, 630.0),
     (770.0, 790.0),
 ];
-/// The brook that comes from the hills in the east and joins it. One can walk through it.
+/// The brook that leaves it in the east, takes a shorter way and joins it again. One can walk through it.
 const BROOK: [Point; 12] = [
-    (1520.0, -900.0),
+    (1419.0, -893.0),
     (1360.0, -850.0),
     (1230.0, -790.0),
     (1110.0, -700.0),
@@ -94,11 +98,16 @@ pub(crate) const BEACH: Area = Area { low: (-770.0, 675.0), high: (1190.0, 800.0
 /// The quay of the port. Its back lies where the beach starts.
 const QUAYS: [Quay; 1] = [Quay { area: Area { low: (906.0, 722.0), high: (1006.0, 749.4) } }];
 
+/// The brook. The map of the first road shows where it starts.
+pub(super) fn brook() -> River {
+    River::with_mouth(&BROOK, (1.0, 0.35, 3.7), (2.0, 60.0))
+}
+
 /// The rivers, the sea, the quay, and a bridge for each of these streets that crosses a river.
 pub(crate) fn waters(streets: &[Street]) -> Waters {
     let rivers = vec![
         River::with_mouth(&LARGE, (5.0, 3.2, 3.2), (23.0, 330.0)),
-        River::with_mouth(&BROOK, (1.0, 0.35, 3.7), (2.0, 60.0)),
+        brook(),
         River::with_mouth(&NARROW, (1.0, 2.2, 1.6), (7.0, 170.0)),
     ];
     Waters::new(rivers, &SHORE).with_bridges(streets, &[]).with_quays(&QUAYS)

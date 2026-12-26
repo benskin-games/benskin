@@ -155,3 +155,23 @@ fn a_collider_around_the_look_point_keeps_a_valid_camera() {
     let towards = (target - seen.translation).normalize();
     assert!(seen.forward().dot(towards) > 0.95, "camera looks {:?}", seen.forward());
 }
+
+#[test]
+fn a_post_beside_the_camera_never_covers_the_picture() {
+    let mut app = new_app();
+    frames(&mut app, 60);
+    let (place, _) = bike(&mut app);
+    let seen = camera(&mut app).translation;
+    // Nothing stands between the bike and the camera: the post is just beside their line.
+    let post = Vec3::new(seen.x + 0.4, 3.0, seen.z);
+    app.world_mut().spawn((
+        RigidBody::Static,
+        Collider::cuboid(0.4, 6.0, 0.4),
+        Transform::from_translation(post),
+    ));
+    frames(&mut app, 30);
+    let seen = camera(&mut app).translation;
+    assert!(seen.z < post.z - 0.3, "the camera at {seen} is beside the post at {post}");
+    let away = seen.distance(place.translation + LOOK_TARGET);
+    assert!(away > 5.0, "the camera came as close as {away:.2} m");
+}

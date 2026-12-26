@@ -19,7 +19,7 @@ pub struct Reach {
 
 /// Where it bends, from its spring to its mouth, and about half its width there. Streams on the way make it
 /// wider, and it fills one lake.
-const GREAT_RIVER: [((f32, f32), f32); 63] = [
+const GREAT_RIVER: [((f32, f32), f32); 62] = [
     // It rises in the hills in the north-east.
     ((5_620.0, -1_480.0), 1.2),
     // Along the northern edge of Grand Tchop.
@@ -73,10 +73,9 @@ const GREAT_RIVER: [((f32, f32), f32); 63] = [
     ((1_240.0, -1_090.0), 5.0),
     ((1_170.0, -1_240.0), 5.0),
     ((1_020.0, -1_335.0), 5.0),
-    ((850.0, -1_345.0), 5.0),
+    ((850.0, -1_330.0), 5.0),
     // From the north through Big Wata.
-    ((720.0, -1_270.0), 5.0),
-    ((676.0, -1_110.0), 5.0),
+    ((690.0, -1_200.0), 5.0),
     ((676.0, -1_000.0), 5.0),
     ((650.0, -830.0), 5.0),
     ((572.0, -670.0), 5.0),
@@ -153,38 +152,47 @@ mod tests {
     #[test]
     fn the_rivers_of_the_maps_are_parts_of_it() {
         let river = great_river();
-        for region in [Region::MarketTown, Region::ForestVillage, Region::LargeTown] {
+        for region in
+            [Region::MarketTown, Region::ForestVillage, Region::FirstRoad, Region::LargeTown]
+        {
             let (map, laid) = (Map::of(region, SEED), region.laid());
             let own = &map.waters.rivers[0];
+            let mut downstream = 0;
             for &(x, z) in own.points() {
                 if !map.has_ground(x, z) {
                     continue;
                 }
                 let at = laid.out((x, z));
-                let nearest = river.iter().map(|it| away(it.at, at)).fold(f32::MAX, f32::min);
-                assert!(nearest < 12.0, "{region:?}: {nearest} m from it at {at:?}");
+                let nearest = river.iter().map(|it| away(it.at, at)).enumerate();
+                let (place, near) = nearest.min_by(|one, other| one.1.total_cmp(&other.1)).unwrap();
+                assert!(near < 12.0, "{region:?}: {near} m from it at {at:?}");
+                assert!(place >= downstream, "{region:?}: it flows back at {at:?}");
+                downstream = place;
             }
         }
     }
 
     #[test]
-    fn the_lake_fills_open_land_between_the_maps() {
-        // The edge of a river is up to this much further from its middle in places.
+    fn the_lake_lies_on_the_map_of_the_first_road_with_its_banks() {
+        // The edge of a river is up to this much further from its middle in places, and then the bank.
         const WILD: f32 = 1.36;
+        const BANK: f32 = 5.0;
         let river = great_river();
-        let lake: Vec<_> = river.windows(2).filter(|it| is_at_the_lake(&it[0])).collect();
-        let wide = lake.iter().filter(|it| it[0].half_width > 30.0);
-        let long: f32 = wide.map(|it| away(it[0].at, it[1].at)).sum();
+        let is_wide = |ends: &&[Reach]| is_at_the_lake(&ends[0]) && ends[0].half_width > 30.0;
+        let lake: Vec<_> = river.windows(2).filter(is_wide).collect();
+        let long: f32 = lake.iter().map(|it| away(it[0].at, it[1].at)).sum();
         assert!((350.0..550.0).contains(&long), "{long} m long");
         let maps = Region::ALL.map(|it| Map::of(it, SEED));
         for ends in lake {
             let (from, to) = (ends[0].at, ends[1].at);
-            let share = ends[0].half_width * WILD / away(from, to);
-            for side in [-share, share] {
-                let (x, z) = (from.0 - (to.1 - from.1) * side, from.1 + (to.0 - from.0) * side);
+            let share = (ends[0].half_width * WILD + BANK) / away(from, to);
+            for side in [-share, 0.0, share] {
+                let place = (from.0 - (to.1 - from.1) * side, from.1 + (to.0 - from.0) * side);
                 for map in &maps {
-                    let (on_x, on_z) = map.region.laid().back((x, z));
-                    assert!(!map.has_ground(on_x, on_z), "{:?} at {x} {z}", map.region);
+                    let (x, z) = map.region.laid().back(place);
+                    let is_here = map.region == Region::FirstRoad;
+                    assert_eq!(map.has_ground(x, z), is_here, "{:?} at {place:?}", map.region);
+                    assert!(!is_here || (map.waters.depth(x, z) > 2.0) == (side == 0.0));
                 }
             }
         }
