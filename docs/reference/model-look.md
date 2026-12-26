@@ -136,8 +136,8 @@ it, so all plants around the camera are a few large meshes. While the camera mov
 makes the next ones (`groves_view/grown.rs`). `flora/copse.rs` copies the same plants into them. A
 plant far away is its portrait. The portraits have meshes of their own, because they have another material.
 
-On Least and Light, the plants are one mesh. A mesh outside the picture costs nothing. So
-Medium cuts the plants into nine squares around the camera, and Strong and Full cut them into slices
+A mesh outside the picture costs nothing. So Least, Light and Medium cut the plants into nine squares
+around the camera, and Strong and Full cut them into slices
 (`groves_view/cut.rs`). The table counts all nine squares, but only half of the slices.
 
 The slices also lie in rings: two on Strong, three on Full. What is far away changes slowly, so the
