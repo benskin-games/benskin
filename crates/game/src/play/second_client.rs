@@ -9,6 +9,7 @@ use bevy::prelude::*;
 use crate::{
     bike::Bike,
     client::{self, Client, Passenger},
+    drenched::MindsTheRain,
     moving::{Brings, Moves},
     riders::Waving,
     rides::{self, Places},
@@ -103,6 +104,7 @@ type WhoAsks = (
     &'static Transform,
     Option<&'static Asks>,
     Option<&'static Brings>,
+    Option<&'static MindsTheRain>,
 );
 
 type RidesAlone = Or<(With<OnBoard>, With<Moves>)>;
@@ -119,8 +121,10 @@ pub(crate) fn ask(
 ) {
     let clients = seated.iter().count();
     let listens = clients > 0 && has_a_free_seat(clients) && alone.is_empty();
-    for (entity, waving, who, place, asks, brings) in &waving {
-        let listens = listens && !who.is_stranger() && !brings.is_some_and(Brings::something);
+    for (entity, waving, who, place, asks, brings, minds) in &waving {
+        let stays =
+            minds.is_some_and(MindsTheRain::refuses) || brings.is_some_and(Brings::something);
+        let listens = listens && !who.is_stranger() && !stays;
         let away = place.translation.distance(bike.translation);
         if asks.is_some() && (!listens || !waving.waits() || away > GIVES_UP) {
             commands.entity(entity).remove::<Asks>();

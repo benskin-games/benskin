@@ -14,6 +14,7 @@ use crate::{
     bike_motion::OnStand,
     client::{self, Client, Passenger},
     climbing::{Climbs, end_the_ride},
+    drenched::MindsTheRain,
     ground::Town,
     knock::Knocked,
     moving::{Brings, Moves},
@@ -33,7 +34,7 @@ use crate::{
 /// A client gets on from this far, in metres.
 pub(crate) const NEXT_TO: f32 = 4.0;
 /// A bike slower than this has stopped, in metres per second.
-const STOPPED: f32 = 0.5;
+pub(crate) const STOPPED: f32 = 0.5;
 
 /// Every place where a client can go.
 #[derive(Resource)]
@@ -188,6 +189,7 @@ type WhoWaves = (
     &'static Transform,
     Option<&'static Asks>,
     Option<&'static Brings>,
+    Option<&'static MindsTheRain>,
 );
 
 type Ridden = (With<Bike>, Without<OnStand>, Without<Knocked>);
@@ -195,7 +197,8 @@ type RidesAlone = Or<(With<OnBoard>, With<Moves>)>;
 
 /// Someone who waves gets on when the bike stops next to them, and a second client once it has
 /// stood there for a moment. A stranger talks first, and rides alone. So does someone who moves
-/// house. Nobody gets on during a chase, or without the driver.
+/// house. In the rain, some think about it or refuse. Nobody gets on during a chase, or without the
+/// driver.
 pub(crate) fn get_on(
     (mut commands, mut taken): (Commands, MessageWriter<Taken>),
     (time, places, prices, meeting): (Res<Time>, Res<Places>, Res<Prices>, Res<Meeting>),
@@ -214,11 +217,12 @@ pub(crate) fn get_on(
         return;
     }
     let near = |client: &Transform| client.translation.distance(place.translation) < NEXT_TO;
-    let next = waving.iter_mut().find(|(waits, waving, who, client, .., brings)| {
+    let next = waving.iter_mut().find(|(waits, waving, who, client, _, brings, minds)| {
         let fits = on_board == 0 || !brings.is_some_and(Brings::something);
-        waving.waits() && near(client) && fits && meeting.lets_on(*waits, **who)
+        let lets_on = meeting.lets_on(*waits, **who) && minds.is_none_or(MindsTheRain::lets_on);
+        waving.waits() && near(client) && fits && lets_on
     });
-    let Some((waits, mut waving, &who, waited, asks, brings)) = next else { return };
+    let Some((waits, mut waving, &who, waited, asks, brings, _)) = next else { return };
     if on_board > 0 {
         *stood = before + time.delta_secs();
         if *stood < pair::STANDS {

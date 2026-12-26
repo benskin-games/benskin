@@ -31,9 +31,11 @@ pub mod yards;
 pub(crate) use play::floor;
 
 pub use play::climbing;
+pub use play::drenched;
 pub use play::games;
 pub use play::seeds;
 pub use play::soiled;
+pub use show::{duck, lens_drops, rain_sign, wet_clothes};
 
 // The modules that moved keep their names here.
 pub use play::bystanders;
@@ -126,7 +128,7 @@ impl Plugin for SimulationPlugin {
             (street::StreetPlugin, power::PowerPlugin),
             town::TownPlugin,
             way_home::WayHomePlugin,
-            (weather::WeatherPlugin, travel::TravelPlugin),
+            (weather::WeatherPlugin, drenched::DrenchedPlugin, travel::TravelPlugin),
         ))
         .add_plugins((
             on_foot::OnFootPlugin,
@@ -196,6 +198,9 @@ pub fn add_game_plugins(app: &mut App, store: impl ports::TextStore) {
             strays::StraysPlugin,
             (onlookers::OnlookersPlugin, onlookers_view::OnlookersViewPlugin),
             (townsfolk::TownsfolkPlugin, townsfolk_view::TownsfolkViewPlugin),
+            // Without an umbrella, the rain is felt.
+            (duck::DuckPlugin, wet_clothes::WetClothesPlugin),
+            (lens_drops::LensDropsPlugin, rain_sign::RainSignPlugin),
         ),
         quality::QualityPlugin::new(store),
     ));
