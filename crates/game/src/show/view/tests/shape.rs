@@ -108,14 +108,14 @@ fn most_around(which: Which) -> (usize, Vec3) {
 
 #[test]
 fn the_ground_takes_a_quarter_of_the_triangle_budget() {
-    const LIMIT: usize = 23_000;
+    const LIMIT: usize = 22_000;
     let (most, camera) = most_around(Which::Ground);
     assert!((1..=LIMIT).contains(&most), "{most} triangles at {camera}");
 }
 
 #[test]
 fn rivers_and_sea_stay_inside_their_triangle_budget() {
-    const LIMIT: usize = 10_200;
+    const LIMIT: usize = 10_000;
     let (most, camera) = most_around(Which::BanksAndWater);
     assert!((1..=LIMIT).contains(&most), "{most} triangles at {camera}");
 }
