@@ -1,6 +1,6 @@
 """Draws a town as a picture: TOWN=large_town python3 show.py"""
 
-import math, glob, random, os
+import math, glob, random
 from PIL import Image, ImageDraw, ImageFont
 import plan as P
 
@@ -179,4 +179,4 @@ def new():
 
 
 if __name__ == "__main__":
-    new().save(os.environ.get("TOWN", "large_town") + ".png")
+    new().save(P.TOWN + ".png")

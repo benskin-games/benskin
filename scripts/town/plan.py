@@ -2,7 +2,11 @@
 
 import math, random, os, runpy
 
-C = runpy.run_path(os.path.join(os.path.dirname(os.path.abspath(__file__)), os.environ.get("TOWN", "large_town") + ".py"))
+# The town is the name of a file beside this one, never a path.
+TOWN = os.environ.get("TOWN", "large_town")
+if not TOWN.isidentifier():
+    raise SystemExit(f"TOWN needs the name of a town file, such as large_town, not {TOWN!r}")
+C = runpy.run_path(os.path.join(os.path.dirname(os.path.abspath(__file__)), TOWN + ".py"))
 
 
 def cat(p, n=14):
@@ -340,4 +344,4 @@ if __name__ == "__main__":
         )
         for c, p, n in roads
     ]
-    open(os.environ.get("TOWN", "large_town") + ".json", "w").write(json.dumps(out))
+    open(TOWN + ".json", "w").write(json.dumps(out))
