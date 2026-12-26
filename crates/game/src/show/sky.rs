@@ -113,6 +113,7 @@ impl Plugin for SkyPlugin {
                 (
                     change_the_air,
                     light_the_street,
+                    reach_of_the_shadows,
                     (
                         haze,
                         dome::color,
@@ -199,7 +200,7 @@ pub(crate) fn light_the_street(
     // Only a strong sun and the evening cast sharp shadows, and only on a tier that can pay for a
     // second drawing of the street. The highest one casts them whenever there is a shade at all.
     let tier = tier.map(|choice| choice.level().settings());
-    let every_day = tier.as_ref().is_some_and(|tier| tier.sharp_every_day);
+    let every_day = tier.as_ref().is_some_and(|tier| tier.everyday_shadow_distance.is_some());
     let usual = if every_day { air.shade(&hour) } else { 0.0 };
     let strength = air.shadow_strength(&hour).max(usual);
     let has_shadows = strength > PALEST_SHADOWS && tier.is_none_or(|tier| tier.shadows);
@@ -214,6 +215,25 @@ pub(crate) fn light_the_street(
         visibility.set_if_neq(shown);
         if light.shadow_maps_enabled != shadows {
             light.shadow_maps_enabled = shadows;
+        }
+    }
+}
+
+/// A strong sun and the evening draw long shadows, which must reach far. On other days the soft shade of
+/// the sun map is enough far away, and a short reach draws the town fewer times.
+pub(crate) fn reach_of_the_shadows(
+    day: Res<Day>,
+    air: Res<Air>,
+    tier: Option<Res<QualityChoice>>,
+    mut suns: Query<&mut CascadeShadowConfig, Without<Scattered>>,
+) {
+    let Some(settings) = tier.map(|choice| choice.level().settings()) else { return };
+    let Some(everyday) = settings.everyday_shadow_distance else { return };
+    let is_hard = air.shadow_strength(&Daylight::at(day.hour())) > PALEST_SHADOWS;
+    let reach = f32::from(if is_hard { settings.shadow_distance } else { everyday });
+    for mut shadows in &mut suns {
+        if shadows.bounds.last().is_none_or(|last| (last - reach).abs() > 0.01) {
+            *shadows = near_shadows(settings.cascades, reach);
         }
     }
 }

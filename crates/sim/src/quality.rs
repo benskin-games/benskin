@@ -97,8 +97,9 @@ pub struct RenderSettings {
     pub puffs: u16,
     /// In how many steps the light goes through the clouds. More steps give them more volume.
     pub cloud_steps: u8,
-    /// Whether the sun casts sharp shadows on every dry day, and not only when it is strong.
-    pub sharp_every_day: bool,
+    /// How far sharp shadows reach on a dry day without a strong sun, in metres. Without a number,
+    /// only a strong sun and the evening cast them.
+    pub everyday_shadow_distance: Option<u16>,
     /// Whether the folds of the picture get a soft shade, which only a graphics card can pay for.
     pub folds: bool,
 }
@@ -196,7 +197,7 @@ impl Level {
                 puffs: 80,
                 cloud_steps: 4,
                 folds: false,
-                sharp_every_day: false,
+                everyday_shadow_distance: None,
             },
             Self::Light => RenderSettings {
                 street_lamps: 2,
@@ -219,7 +220,7 @@ impl Level {
                 puffs: 250,
                 cloud_steps: 8,
                 folds: false,
-                sharp_every_day: false,
+                everyday_shadow_distance: None,
             },
             Self::Strong => RenderSettings {
                 msaa_samples: 4,
@@ -234,11 +235,11 @@ impl Level {
                 puffs: 400,
                 cloud_steps: 14,
                 folds: false,
-                sharp_every_day: false,
+                everyday_shadow_distance: None,
             },
             Self::Full => RenderSettings {
                 msaa_samples: 8,
-                shadow_distance: 50,
+                shadow_distance: 150,
                 street_lamps: 10,
                 bulbs: 16,
                 beams: 8,
@@ -246,7 +247,7 @@ impl Level {
                 puffs: 600,
                 cloud_steps: 24,
                 folds: true,
-                sharp_every_day: true,
+                everyday_shadow_distance: Some(60),
                 ..Self::Strong.settings()
             },
         }
