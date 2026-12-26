@@ -26,7 +26,7 @@ A number plate says `BO 4827-K`: the region, four digits and a letter.
 | Haut-Froid | HF | Vieux Kwat |
 | Plateau-Marché | PM | Grand Tchop |
 | Terre-Noire | TN | Black Ground |
-| Grand-Feuillage | GF | The village in the forest |
+| Grand-Feuillage | GF | Fond Brousse, a village |
 | Long-Soleil | LS | None yet |
 
 The national football team is Les Zébus Têtus.
@@ -40,7 +40,8 @@ The national football team is Les Zébus Têtus.
 | Big Wata | `large-town` | Big water: three rivers and the sea | Douala and Yaoundé |
 | Vieux Kwat | `mountain-town` | The old quarter, at the end of a dead railway | Nkongsamba |
 | Grand Tchop | `market-town` | The big meal: the largest market | Mbouda |
-| Black Ground | None yet | Black earth, below the volcano | Buea |
+| Black Ground | `slope-town` | Black earth, below the volcano | Buea |
+| Fond Brousse | `forest-village` | Deep in the bush, where the path ends | A village of the forest |
 
 We say `kwat`, not `kwata`: `kwatta` is also a strong home-made spirit.
 

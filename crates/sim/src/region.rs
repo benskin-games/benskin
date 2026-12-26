@@ -63,8 +63,8 @@ impl Region {
         Self::ALL.into_iter().find(|it| it.key() == key)
     }
 
-    /// The name of the town, the same in every language. A road has none, and nobody
-    /// has named the village yet. No name is the one of a real place: see `docs/reference/names.md`.
+    /// The name of the town or village, the same in every language. A road has none.
+    /// No name is the one of a real place: see `docs/reference/names.md`.
     #[must_use]
     pub fn name(self) -> Option<&'static str> {
         match self {
@@ -72,7 +72,8 @@ impl Region {
             Self::MountainTown => Some("Vieux Kwat"),
             Self::MarketTown => Some("Grand Tchop"),
             Self::SlopeTown => Some("Black Ground"),
-            Self::FirstRoad | Self::SecondRoad | Self::ForestVillage => None,
+            Self::ForestVillage => Some("Fond Brousse"),
+            Self::FirstRoad | Self::SecondRoad => None,
         }
     }
 
