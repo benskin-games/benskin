@@ -18,7 +18,7 @@ const POLE_TRIES: [f32; 5] = [0.0, 5.0, -5.0, 10.0, -10.0];
 /// that slips behind the goods must be able to come out again.
 pub(crate) const BEHIND_GOODS: f32 = 3.0;
 /// The same as [`GOODS`] beside a main street. People wait and police stop riders nearer to its road.
-const GOODS_BESIDE_THE_MAIN_STREET: f32 = 9.4;
+const GOODS_BESIDE_THE_MAIN_STREET: f32 = 9.1;
 
 /// From the middle of a street to the middle of the goods that traders lay out beside it, in metres.
 pub(crate) fn goods_beside(street: &Street) -> f32 {

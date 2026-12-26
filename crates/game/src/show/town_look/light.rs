@@ -212,7 +212,7 @@ impl Look {
             // `whole_food`.
             return match level {
                 Level::Least => Reach { whole: 4.0, middle: 25.0 },
-                Level::Light => Reach { whole: 5.0, middle: 35.0 },
+                Level::Light => Reach { whole: 5.0, middle: 32.0 },
                 Level::Medium if matches!(self, Self::Beside(_)) => {
                     Reach { whole: 9.0, middle: 110.0 }
                 }
