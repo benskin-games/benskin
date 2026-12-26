@@ -4,8 +4,14 @@ use serde::Deserialize;
 
 use crate::parts::Part;
 
+mod bar;
+mod damage;
+mod income;
 mod moving;
 
+pub use bar::BarTariffs;
+pub use damage::{PoleTariffs, YardTariffs};
+pub use income::{Income, Variation};
 pub use moving::MovingTariffs;
 
 /// Why a tariff file was refused.
@@ -17,6 +23,12 @@ pub enum TariffError {
     /// A ride must take time, or a day would never end.
     #[error("time.ride must be greater than zero")]
     ZeroRide,
+    /// A longer or riskier way never costs less, and a price needs a coin.
+    #[error("no price in income may be negative, and its coin must be greater than zero")]
+    WrongFare,
+    /// The moment never makes a ride free.
+    #[error("income.variation.most must be at least 0 and less than 1")]
+    WrongVariation,
     /// Rain shortens a ride, but the ride must still take time.
     #[error("time.saved_by_rain must be less than time.ride")]
     NoRideInTheRain,
@@ -29,6 +41,9 @@ pub enum TariffError {
     /// A repair must cost something, or the driver would never see that it happened.
     #[error("each price in repairs must be greater than zero")]
     FreeRepair,
+    /// Alcohol always costs something: money, and more than the usual fine at a check.
+    #[error("each price in bar must be greater than zero, and drunk_fine greater than fine")]
+    FreeDrink,
     /// What a driver knocks over must be paid for.
     #[error("each price in yards must be greater than zero")]
     FreeBelonging,
@@ -63,22 +78,14 @@ pub struct Tariffs {
     pub theft: TheftTariffs,
     /// What a driver pays for the things that he knocks over in a yard.
     pub yards: YardTariffs,
+    /// Prices of a bar.
+    pub bar: BarTariffs,
     /// Money around someone who moves house.
     pub moving: MovingTariffs,
     /// What a driver pays for a pole that he knocked over.
     pub poles: PoleTariffs,
     /// Durations in seconds.
     pub time: Durations,
-}
-
-/// Money a passenger brings.
-#[derive(Debug, Clone, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct Income {
-    /// Price of a ride.
-    pub fare: i64,
-    /// Extra for a smooth, quick ride.
-    pub tip: i64,
 }
 
 /// Running costs.
@@ -105,6 +112,8 @@ pub struct CheckpointTariffs {
     pub light_fine: i64,
     /// Fine for two clients on one bike.
     pub crowd_fine: i64,
+    /// Fine for riding after drinking alcohol.
+    pub drunk_fine: i64,
     /// Bribe after bargaining.
     pub gombo: i64,
 }
@@ -161,31 +170,13 @@ pub struct TheftTariffs {
     pub buy_back: i64,
 }
 
-/// What a driver pays for the things that he knocks over in a yard.
-#[derive(Debug, Clone, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct YardTariffs {
-    /// A pot, with what was in it.
-    pub pot: i64,
-    /// A wooden bench.
-    pub bench: i64,
-}
-
-/// What a driver pays for a pole that he knocked over.
-#[derive(Debug, Clone, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct PoleTariffs {
-    /// The crew of the power company puts it up at once.
-    pub repair: i64,
-}
-
 /// Durations in seconds.
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Durations {
     /// Length of a working day.
     pub day: u32,
-    /// Length of an ordinary ride.
+    /// To find the next client and let them on and off. The way comes on top.
     pub ride: u32,
     /// How much sooner the next client comes in the rain.
     pub saved_by_rain: u32,
@@ -211,6 +202,8 @@ pub struct Durations {
     pub pay: u32,
     /// How long the driver mends one small part himself.
     pub mend: u32,
+    /// The time of the day that one glass at a bar takes.
+    pub glass: u32,
     /// The way around a police check, over a bad road.
     pub detour: u32,
     /// Looking for colleagues to park beside, and the walk from there.
@@ -258,6 +251,16 @@ impl Tariffs {
         if tariffs.time.saved_by_rain >= tariffs.time.ride {
             return Err(TariffError::NoRideInTheRain);
         }
+        let Income {
+            start, per_km, accidents_per_km, thieves_per_km, per_check, coin, tip, ..
+        } = tariffs.income;
+        let amounts = [start, per_km, accidents_per_km, thieves_per_km, per_check, tip];
+        if coin <= 0 || amounts.iter().any(|amount| amount.is_negative()) {
+            return Err(TariffError::WrongFare);
+        }
+        if !(0.0..1.0).contains(&tariffs.income.variation.most) {
+            return Err(TariffError::WrongVariation);
+        }
         let ShopTariffs { umbrella, padlock, finish } = tariffs.shop;
         if [umbrella, padlock, finish].iter().any(|price| price.is_negative()) {
             return Err(TariffError::NegativePrice);
@@ -271,6 +274,9 @@ impl Tariffs {
         }
         if tariffs.yards.pot <= 0 || tariffs.yards.bench <= 0 {
             return Err(TariffError::FreeBelonging);
+        }
+        if !tariffs.bar.is_valid(&tariffs.checkpoint) {
+            return Err(TariffError::FreeDrink);
         }
         if !tariffs.moving.is_valid() {
             return Err(TariffError::FreeMove);
@@ -305,15 +311,29 @@ mod tests {
 
     #[test]
     fn refuses_a_ride_that_takes_no_time() {
-        let text = include_str!("../../../data/tariffs.toml").replace("ride = 80", "ride = 0");
+        let text = include_str!("../../../data/tariffs.toml").replace("\nride = 60", "\nride = 0");
         assert!(matches!(Tariffs::from_toml(&text), Err(TariffError::ZeroRide)));
     }
 
     #[test]
     fn refuses_rain_that_saves_the_whole_ride() {
         let text = include_str!("../../../data/tariffs.toml")
-            .replace("saved_by_rain = 10", "saved_by_rain = 80");
+            .replace("saved_by_rain = 10", "saved_by_rain = 60");
         assert!(matches!(Tariffs::from_toml(&text), Err(TariffError::NoRideInTheRain)));
+    }
+
+    #[test]
+    fn refuses_a_fare_that_falls_with_the_length_or_has_no_coin() {
+        for (price, wrong) in [("per_km = ", "per_km = -"), ("coin = 25", "coin = 0")] {
+            let text = include_str!("../../../data/tariffs.toml").replace(price, wrong);
+            assert!(matches!(Tariffs::from_toml(&text), Err(TariffError::WrongFare)), "{wrong}");
+        }
+    }
+
+    #[test]
+    fn refuses_a_moment_that_makes_a_ride_free() {
+        let text = include_str!("../../../data/tariffs.toml").replace("most = 0.2", "most = 1.0");
+        assert!(matches!(Tariffs::from_toml(&text), Err(TariffError::WrongVariation)));
     }
 
     #[test]

@@ -5,7 +5,6 @@
 
 use avian3d::prelude::LinearVelocity;
 use benskin_sim::{
-    Outcome,
     checkpoint::{self, Approach, Fault, Officer, Response},
     parts::{Broken, Part},
     spots::{Places, Spot},
@@ -15,6 +14,7 @@ use bevy::prelude::*;
 use crate::{
     bike::{self, Bike},
     client::Client,
+    drunk::HowDrunk,
     ground::{Shape, Town},
     headlamp::{self, HeadlampSwitch},
     parts::{self, Damage},
@@ -27,10 +27,12 @@ use crate::{
 };
 
 mod car;
+mod checked;
 mod colleague;
 
 pub(crate) use car::PLACE as CAR;
 pub use car::ServiceCar;
+pub use checked::Checked;
 
 /// Where the officer stands, from the middle of the road, in metres.
 pub const BESIDE: f32 = 6.5;
@@ -131,19 +133,6 @@ impl Check {
     }
 }
 
-/// The player answered a check.
-#[derive(Message, Debug, Clone, Copy, PartialEq, Eq)]
-pub struct Checked {
-    /// Who it was.
-    pub officer: Officer,
-    /// What the player did.
-    pub response: Response,
-    /// Whether the officers saw them ride in the rain without a light.
-    pub lacks_light: bool,
-    /// What it cost.
-    pub outcome: Outcome,
-}
-
 /// Decides where checks are, and who does them.
 #[derive(Resource, Default)]
 struct Luck(Dice);
@@ -162,6 +151,7 @@ impl Plugin for PolicePlugin {
             .init_resource::<Spots>()
             .add_observer(car::park)
             .init_resource::<Respected>()
+            .init_resource::<HowDrunk>()
             .add_message::<Checked>()
             .on_each_map(MapStage::Now, || find_the_spots)
             .add_systems(FixedUpdate, (set_up, answer, pack_up).chain().after(parts::take_hits));
@@ -233,7 +223,7 @@ fn check_at(places: &Places, spot: &Spot, check: Check, shape: &Shape) -> impl B
 
 fn answer(
     time: Res<Time>,
-    (prices, seeds): (Res<Prices>, Res<Seeds>),
+    (prices, seeds, drunk): (Res<Prices>, Res<Seeds>, Res<HowDrunk>),
     bike: Single<(&Transform, &LinearVelocity, &Damage, &HeadlampSwitch), With<Bike>>,
     mut checks: Query<(&mut Check, &Transform)>,
     mut clients: Query<&mut Client>,
@@ -260,14 +250,15 @@ fn answer(
         let officer = check.officer;
         let papers_valid = checkpoint::papers_are_valid(luck.f32());
         let lacks_light = check.lacks_light;
-        let fault = Fault::found(papers_valid, clients.iter().count(), lacks_light);
-        let escaped = checkpoint::gets_away(luck.f32());
+        let fault = Fault::found(papers_valid, clients.iter().count(), lacks_light, drunk.0);
+        let escaped = checkpoint::gets_away(luck.f32(), drunk.0);
         let tariffs = &prices.0.checkpoint;
         let outcome = checkpoint::resolve(officer, response, fault, escaped, tariffs);
         purse.update(|wallet| wallet.settle(outcome));
         clients.iter_mut().for_each(|mut client| client.comfort_mut().wait(outcome.delay));
         day.lose(outcome.delay);
-        checked.write(Checked { officer, response, lacks_light, outcome });
+        let smells = drunk.0.smells();
+        checked.write(Checked { officer, response, lacks_light, smells, outcome });
         info!("a check by an officer ({officer:?}): {response:?}, {outcome:?}");
     }
 }

@@ -209,7 +209,7 @@ fn a_town_has_clients_work_for_a_driver_and_a_market() {
         assert!(map.kiosk.is_some() && map.workshop.is_some(), "{region:?}");
         assert!(map.markets().count() > 0, "{region:?}");
         let places = Destinations::of(&map);
-        assert!(places.choose((0.0, 0.0), 0.5).is_some(), "{region:?}");
+        assert!(places.choose((0.0, 0.0), [0.5, 0.5]).is_some(), "{region:?}");
         assert_ne!(WaitingPlaces::of(&map), WaitingPlaces::of(&Map { streets: Vec::new(), ..map }));
     }
 }
