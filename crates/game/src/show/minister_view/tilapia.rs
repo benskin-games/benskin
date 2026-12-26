@@ -1,4 +1,4 @@
-//! The minister: a tilapia that stands on its tail, in a suit that is too small. He is built along his
+//! The minister: a tilapia that stands in the water up to its suit, which is too small. He is built along his
 //! own axes and then leans forward.
 
 use std::f32::consts::{PI, TAU};
@@ -44,8 +44,8 @@ const LOOSE: f32 = 0.035;
 /// How far his mouth points up, in radians, and how far he turns away: one sees that he is a fish.
 const LEANS: f32 = 0.91;
 const TURNS: f32 = 0.66;
-/// His tail is this far under his middle, so that he stands on the water at 0.
-const STANDS: f32 = 1.1;
+/// His middle is this far above the water at 0. His tail stays under it.
+const STANDS: f32 = 0.55;
 
 /// A place on his skin or this far outside it. The angle is 0 at the belly and grows to his left side.
 fn on(along: f32, angle: f32, off: f32) -> Vec3 {
@@ -297,11 +297,13 @@ mod tests {
     use super::*;
 
     #[test]
-    fn he_stands_on_his_tail_and_costs_less_than_a_person() {
+    fn his_tail_stays_in_the_water_and_he_costs_less_than_a_person() {
         let body = body();
         let bounds = body.get_aabb().unwrap();
-        assert!((-0.5..0.0).contains(&bounds.min().y), "{bounds:?}");
-        assert!((1.6..2.3).contains(&bounds.max().y), "{bounds:?}");
+        assert!((1.1..1.6).contains(&bounds.max().y), "{bounds:?}");
+        // Where the fin of his tail starts, and where the suit ends.
+        let height = |along: f32| (stands() * Vec3::new(along, 0.0, 0.0)).y;
+        assert!(height(-0.95) < -0.15 && height(HEM) > 0.1);
         let triangles = |mesh: &Mesh| mesh.indices().map_or(0, |it| it.len()) / 3;
         let count = triangles(&body) + triangles(&mouth());
         assert!(count < 6_000, "{count}");
@@ -310,7 +312,7 @@ mod tests {
     #[test]
     fn his_mouth_is_ahead_of_him_and_high() {
         let place = mouth_place();
-        assert!(place.translation.y > 1.5 && place.translation.z < -0.3, "{place:?}");
+        assert!(place.translation.y > 1.0 && place.translation.z < -0.3, "{place:?}");
         // It opens forwards and up.
         let way = place.rotation * Vec3::X;
         assert!(way.y > 0.5 && way.z < -0.2, "{way}");
