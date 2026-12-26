@@ -1,7 +1,7 @@
 //! What is special about the water near the camera: it turns behind the posts of the nearest bridge and
 //! where a brook joins a larger river, and a river stays brown far out in the sea. `eddies.wesl` draws it, so it costs no draw call.
 
-use benskin_sim::water::{Bridge, Meeting, Mouth, RISES, Waters};
+use benskin_sim::water::{Bridge, FASTER, Meeting, Mouth, RISES, Waters};
 use bevy::{prelude::*, render::render_resource::ShaderType};
 
 use crate::{
@@ -40,8 +40,6 @@ pub(crate) struct Eddies {
     mouths: [Vec4; MOUTHS],
 }
 
-/// In a flood, the water is this much faster, as a share of its usual speed.
-const FASTER: f32 = 0.8;
 /// A smaller change of the level is not seen, and costs an upload.
 const SMALLEST_RISE: f32 = 0.002;
 
