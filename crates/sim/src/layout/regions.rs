@@ -92,6 +92,11 @@ pub(super) fn standing(region: Region) -> &'static [Standing] {
     }
 }
 
+/// The middle of each group of houses that stands alone in the forest.
+pub(crate) fn hamlets(region: Region) -> &'static [Point] {
+    if region == Region::ForestVillage { &forest_village::HAMLETS } else { &[] }
+}
+
 /// The fields that the file of this map has.
 pub(super) fn fields(region: Region) -> &'static [Field] {
     match region {

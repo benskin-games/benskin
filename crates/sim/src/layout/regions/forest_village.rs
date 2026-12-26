@@ -16,7 +16,7 @@ use crate::{
 /// The whole forest.
 const FOREST: Area = Area { low: (-970.0, -980.0), high: (970.0, 980.0) };
 /// The yard in the middle of each group of houses.
-const HAMLETS: [Point; 20] = [
+pub(super) const HAMLETS: [Point; 20] = [
     (-620.0, -800.0),
     (-170.0, -840.0),
     (330.0, -790.0),

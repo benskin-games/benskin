@@ -74,3 +74,15 @@ fn people_live_in_every_group() {
         assert!((6..30).contains(&count), "{count} houses at {at:?}");
     }
 }
+
+#[test]
+fn every_group_has_one_open_hut_among_houses_of_earth() {
+    use crate::map::BuildingKind::{EarthHouse, OpenHut};
+    let buildings = village().buildings();
+    assert!(buildings.iter().all(|it| matches!(it.kind, EarthHouse | OpenHut)));
+    for at in HAMLETS {
+        let huts = buildings.iter().filter(|it| it.kind == OpenHut);
+        let near = huts.filter(|it| it.area.distance(at.0, at.1) < YARD / 2.0).count();
+        assert_eq!(near, 1, "at {at:?}");
+    }
+}

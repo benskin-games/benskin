@@ -97,6 +97,7 @@ pub mod turbo_button;
 pub(crate) mod ui;
 pub(crate) mod vehicle_look;
 pub mod view;
+pub(crate) mod village_look;
 pub mod walking;
 pub(crate) mod wall_photos;
 pub(crate) mod water;

@@ -27,12 +27,22 @@ in place of two ruts, and never any asphalt. Its two kinds of `Life` are new:
 
 | Life | What stands there |
 |---|---|
-| `Hamlet` | Houses and kitchens of one family, with banana plants and palms, around a swept yard |
+| `Hamlet` | Houses of earth of one family, with banana plants and palms, around a swept yard |
 | `Forest` | No house. Trees and bushes stand close to the path |
 
 A bridge comes by itself where a path crosses a river, and it is only 1.6 metres wide between its
 rails. A path goes straight on for 19 metres on both sides of a river, so nobody turns on the
 planks.
+
+## The houses
+
+| Building | What it is | Where it stands |
+|---|---|---|
+| `EarthHouse` | A house of earth on poles, under a roof of raffia. The second look has a veranda | Along each path of a group |
+| `OpenHut` | A roof of raffia over two benches and a fire. A bike gets in under its two gables | One in each group: it takes the place of the house nearest to the middle |
+
+No house has electric light, and there is no shop. `show/village_look.rs` names the models and says from
+how far they show. `town/solids/plans/village.rs` says which parts are solid.
 
 ## The forest
 

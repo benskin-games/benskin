@@ -94,9 +94,9 @@ impl Life {
 
     pub(super) fn build(self, rng: &mut Rng) -> BuildingKind {
         use BuildingKind::{
-            Bank, Bar, Callbox, GlassOffice, House, Kitchen, MinistryOffice, MinistrySlab, Rooms,
-            Scrapyard, Shop, Stall, StiltHouse, TallBuilding, TradingHouse, TwoStorey, Unfinished,
-            Villa,
+            Bank, Bar, Callbox, EarthHouse, GlassOffice, House, Kitchen, MinistryOffice,
+            MinistrySlab, Rooms, Scrapyard, Shop, Stall, StiltHouse, TallBuilding, TradingHouse,
+            TwoStorey, Unfinished, Villa,
         };
         // Out of 20 lots, how many have each kind.
         let shares: &[(BuildingKind, u8)] = match self {
@@ -172,7 +172,7 @@ impl Life {
                 &[(StiltHouse, 11), (House, 4), (Kitchen, 2), (Shop, 1), (Bar, 1), (Rooms, 1)]
             }
             // No shop: people grow and hunt what they eat, and sell it at the market of a town.
-            Self::Hamlet | Self::Forest => &[(House, 16), (Kitchen, 4)],
+            Self::Hamlet | Self::Forest => &[(EarthHouse, 20)],
             Self::Quiet | Self::OpenRoad => &[
                 (House, 10),
                 (Kitchen, 3),

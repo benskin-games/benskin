@@ -156,6 +156,7 @@ Some kinds have several looks on the same ground. The `variant` of the building 
 | `TwoStorey` | House of two floors, or one of two wooden houses with a balcony |
 | `Rooms` | Two rows of rooms |
 | `StiltHouse` | Two wooden houses on stilts |
+| `EarthHouse` | Two houses of earth under a roof of raffia, in the [forest village](forest-village.md#the-houses) |
 | `TradingHouse` | Two old trading houses |
 | `Unfinished` | Empty frame, or one of two unfinished houses where people live on the ground floor |
 
