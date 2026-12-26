@@ -9,7 +9,7 @@ struct Look {
     // The light of the sun or the moon, and the way to it.
     sun: vec4<f32>,
     to_the_sun: vec4<f32>,
-    // The light of the sky.
+    // The light of the sky, then 1 when the town lies on a slope, high above the low land.
     sky: vec4<f32>,
     // The colour of the air above the ground, then how far one sees through it, in kilometres.
     air: vec4<f32>,
@@ -78,7 +78,12 @@ fn fragment(seen: Seen) -> @location(0) vec4<f32> {
     let wooded = smoothstep(0.36, 0.6, wide * 0.5 + patches * 0.4 + steep * 0.35 + high * 0.012);
     let grass = mix(vec3(0.135, 0.175, 0.04), vec3(0.2, 0.19, 0.07), waves(at, 11.0, pixel));
     let forest = mix(vec3(0.016, 0.045, 0.014), vec3(0.05, 0.1, 0.027), crowns);
-    let ground = mix(grass * (0.75 + 0.5 * crowns), forest, wooded);
+    let green = mix(grass * (0.75 + 0.5 * crowns), forest, wooded);
+    // No tree grows high on the highest mountain: dry grass, then black lava and cinders.
+    let bare = smoothstep(13.0, 18.0, high + 5.0 * (wide - 0.5) + 3.0 * (patches - 0.5));
+    let lava = smoothstep(0.42, 0.62, wide * 0.4 + patches * 0.35 + high * 0.012 - 0.1);
+    let dry = mix(vec3(0.17, 0.15, 0.07), vec3(0.045, 0.04, 0.038), lava);
+    let ground = mix(green, dry * (0.8 + 0.4 * crowns), bare);
 
     // The crowns lean this way and that, so the light on a forest is never even.
     let normal = normalize(seen.normal + vec3(crowns - 0.5, 0.0, patches - 0.5) * vec3(0.7, 0.0, 0.45));
@@ -87,6 +92,10 @@ fn fragment(seen: Seen) -> @location(0) vec4<f32> {
 
     // Air lies in front of it, and more of it over the valleys.
     let through = exp(-seen.place.w / look.air.a * (0.75 + 0.6 * exp(-max(high, 0.0) * 0.45)));
+    // From a slope one looks down on the low land. The haze around the player has hidden the land in front
+    // of it, so it comes out of that same haze little by little, and no edge shows.
+    let near = (1.0 - smoothstep(0.6, 6.0, seen.place.w)) * (1.0 - smoothstep(0.5, 2.0, high));
+    let shows = through * (1.0 - near * look.sky.a);
     let air = mix(look.air.rgb, look.high_air.rgb, smoothstep(0.0, 6.0, high));
-    return vec4(mix(air, lit, through), 1.0);
+    return vec4(mix(air, lit, shows), 1.0);
 }

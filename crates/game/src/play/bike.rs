@@ -1,10 +1,11 @@
-//! Arcade handling: on dry ground the bike goes where it points. On wet ground it also slides.
+//! Arcade handling: on dry ground the bike goes where it points. On wet ground it also slides, and in
+//! grass it is slow.
 
 use avian3d::prelude::*;
 use benskin_sim::{
     contact::Wobble,
     crash::Obstacle,
-    pair,
+    moving, pair,
     riding::{Handling, RUBS},
     shop::Kit,
     slip,
@@ -14,15 +15,19 @@ use bevy::prelude::*;
 
 use crate::{
     client::Client,
+    climbing::Climbs,
+    deep_water::Sinks,
     footing::Footing,
     ground::Shape,
     ground::Town,
     hazard::Puddle,
     headlamp::HeadlampSwitch,
     knock::Knocked,
+    moving::Moves,
     parts::{Damage, Obstructs},
     power::PLAYER_LAYER,
     reaction::{self, Reactions},
+    soiled::Soiled,
     theft::Lent,
     travel,
     travel::Stays,
@@ -47,6 +52,10 @@ const FELL_THROUGH: f32 = 0.6;
 /// Size of the grey-box bike, in metres.
 pub const SIZE: Vec3 = Vec3::new(0.6, 1.0, 1.9);
 
+/// Height and length of what touches another bike in a load wider than the bike, in metres. It is
+/// low on purpose: a bike only touches another one at the height of its own collider.
+const LOAD: Vec3 = Vec3::new(0.0, 0.3, 0.5);
+
 /// Any moto-taxi on the street.
 #[derive(Component, Default)]
 #[require(Wobbling, Driven, HeldStill, Obstructs(Obstacle::Bike))]
@@ -54,7 +63,7 @@ pub struct Motorbike;
 
 /// The player's bike.
 #[derive(Component)]
-#[require(Motorbike, Damage, Fitted, Lent, Hands, HeadlampSwitch, Stays)]
+#[require(Motorbike, Damage, Fitted, Lent, Soiled, Hands, HeadlampSwitch, Stays)]
 pub struct Bike;
 
 /// What the player fitted to the bike.
@@ -133,6 +142,16 @@ pub(crate) fn collider() -> Collider {
     let radius = SIZE.x / 2.0;
     let front = Vec3::new(0.0, radius - SIZE.y / 2.0, radius - SIZE.z / 2.0);
     Collider::capsule_endpoints(radius, front, front.with_z(-front.z))
+}
+
+/// The same with a load of this width, this far behind the middle of the bike, in metres.
+pub(crate) fn collider_with_a_load(width: f32, behind: f32) -> Collider {
+    if width <= SIZE.x {
+        return collider();
+    }
+    let load = Collider::cuboid(width, LOAD.y, LOAD.z);
+    let bike = (Vec3::ZERO, Quat::IDENTITY, collider());
+    Collider::compound(vec![bike, (Vec3::Z * behind, Quat::IDENTITY, load)])
 }
 
 /// Where a bike stands at `x`, `z` on the ground, pointing towards -z.
@@ -228,15 +247,17 @@ fn climb_back(
     }
 }
 
+type Climbers<'w, 's> = Query<'w, 's, (), With<Climbs>>;
+
 pub(crate) fn drive(
     (controls, feel, turbo, day): (Res<Controls>, Res<Feel>, Res<Turbo>, Res<Day>),
     mut reactions: ResMut<Reactions>,
     (time, shape): (Res<Time>, Res<Shape>),
-    // Nobody drives a bike that was just hit.
-    mut bikes: Query<Ridden, (WithPhysics, Without<Knocked>)>,
+    // Nobody drives a bike that was just hit, nor one that sinks.
+    mut bikes: Query<Ridden, (WithPhysics, Without<Knocked>, Without<Sinks>)>,
     puddles: Query<&CollidingEntities, With<Puddle>>,
     footing: Footing,
-    clients: Query<(), With<Client>>,
+    (clients, climbers, movers): (Query<(), With<Client>>, Climbers, Query<&Moves>),
 ) {
     let load = pair::braking(clients.iter().count());
     let seconds = time.delta_secs();
@@ -276,11 +297,18 @@ pub(crate) fn drive(
                 .with_braking(load * broken.braking())
                 .with_hands(hands_of_the_driver)
                 .with_pickup(broken.pickup()),
+        };
+        let ride = match movers.iter().next().filter(|_| asked.is_none()) {
+            Some(moves) => moving::loaded(ride, moves.on_the_rack()),
+            None => ride,
         }
-        .uphill(shape.0.steep(x, z, (forward.x, forward.z)))
+        .through_grass(ground.grass(transform.translation))
+        .uphill(shape.0.steep_with_banks(x, z, (forward.x, forward.z)))
         .on_ground(grip);
         let speed = match asked {
             Some(asked) => ride.speed_towards(current, asked.speed, asked.brakes, seconds),
+            // It waits for whoever gets on or off.
+            None if !climbers.is_empty() => ride.speed_towards(current, 0.0, true, seconds),
             None if controls.throttle < 0.0 => {
                 still.brake(ride, current, controls.throttle, seconds)
             }
@@ -303,7 +331,8 @@ pub(crate) fn drive(
         let sideways = slip::sideways(velocity.dot(right), grip, in_a_puddle, seconds);
         velocity.0 = forward * speed + right * sideways;
         velocity.y = fall;
-        let turn = steer + wobbling.0.turn() + broken.pull(speed);
+        let animal: f32 = movers.iter().filter(|_| asked.is_none()).map(Moves::pull).sum();
+        let turn = steer + wobbling.0.turn() + broken.pull(speed) + animal;
         spin.0 = Vec3::Y * ride.turn_rate(speed, turn);
         wobbling.0 = wobbling.0.later(seconds);
         driven.0 = velocity.0;

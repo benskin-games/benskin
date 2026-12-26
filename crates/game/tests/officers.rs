@@ -9,10 +9,14 @@ use benskin::{
     ground::Shape,
     police::{Check, PolicePlugin},
     police_view::PoliceViewPlugin,
+    rider_models::RiderModelsPlugin,
     view::ViewPlugin,
     walking::{Model, Shown, StandIn, WalkingPlugin},
 };
-use benskin_sim::checkpoint::Officer;
+use benskin_sim::{
+    checkpoint::Officer,
+    spots::{LENGTH, ROOM},
+};
 use bevy::{
     log::LogPlugin,
     prelude::*,
@@ -45,6 +49,7 @@ fn game(officers: &[Officer]) -> App {
         ViewPlugin,
         PolicePlugin,
         PoliceViewPlugin,
+        RiderModelsPlugin,
         WalkingPlugin,
     ))
     .insert_resource(TimeUpdateStrategy::ManualDuration(Duration::from_micros(15_625)));
@@ -98,13 +103,19 @@ fn wait_at(app: &mut App, z: f32, frames: u32) {
     }
 }
 
-/// How high the highest hand of anyone is, above the head of the same person.
+/// How high the highest hand of the officer is, above their head. A colleague on a bike is there too.
 fn hand_above_head(app: &mut App) -> f32 {
     let world = app.world_mut();
-    let mut bones = world.query::<(&Name, &GlobalTransform)>();
+    let mut bones = world.query::<(Entity, &Name, &GlobalTransform)>();
+    let mut models = world.query::<&Model>();
+    let mut parents = world.query::<&ChildOf>();
+    let (models, parents) = (models.query(world), parents.query(world));
     let highest = |part: &str| {
-        let bones = bones.iter(world).filter(|(name, _)| name.ends_with(part));
-        bones.map(|(_, place)| place.translation().y).fold(f32::MIN, f32::max)
+        let bones = bones.iter(world).filter(|(bone, name, _)| {
+            let mut above = parents.iter_ancestors(*bone);
+            name.ends_with(part) && above.any(|it| matches!(models.get(it), Ok(Model::Officer(_))))
+        });
+        bones.map(|(.., place)| place.translation().y).fold(f32::MIN, f32::max)
     };
     let [left, right, head] =
         ["mixamorig:LeftHand", "mixamorig:RightHand", "mixamorig:Head"].map(highest);
@@ -161,4 +172,75 @@ fn the_same_kind_of_officer_wears_the_uniform_of_any_force() {
         .filter_map(|part| paints.get(world, part).ok().map(|paint| paint.0.id()))
         .collect();
     assert_eq!(coats.len(), 4);
+}
+
+/// The mesh of what lies and stands around the line of the only check.
+fn scene(app: &mut App) -> Mesh {
+    let world = app.world_mut();
+    let mut checks = world.query_filtered::<&Mesh3d, With<Check>>();
+    let mesh = checks.single(world).map(|it| it.0.clone());
+    let meshes = world.resource::<Assets<Mesh>>();
+    mesh.ok().and_then(|it| meshes.get(&it)).cloned().unwrap_or_else(|| Cuboid::default().into())
+}
+
+/// Beside a small street, the houses start where this room ends. The budget is 90,000 triangles for the
+/// whole street.
+#[test]
+fn what_is_around_a_check_fits_in_its_room_and_tells_who_it_is() {
+    let counts = [Officer::Honest, Officer::Corrupt, Officer::Impostor].map(|who| {
+        let mesh = scene(&mut game(&[who]));
+        let places = mesh.attribute(Mesh::ATTRIBUTE_POSITION).unwrap().as_float3().unwrap();
+        for [x, _, z] in places {
+            let fits = *x <= ROOM && (-LENGTH.1..=LENGTH.0).contains(z);
+            assert!(fits, "{who:?} at {x}, {z}");
+        }
+        mesh.triangles().unwrap().count()
+    });
+    assert!(counts.iter().all(|count| (50..1_000).contains(count)), "{counts:?}");
+    assert!(counts[0] != counts[1] && counts[1] != counts[2] && counts[0] != counts[2]);
+}
+
+/// The names of whatever hangs on the check, with how many bikes and riders are below each.
+fn below(app: &mut App, name: &str) -> (usize, usize) {
+    let world = app.world_mut();
+    let mut names = world.query::<(Entity, &Name)>();
+    let found: Vec<_> =
+        names.iter(world).filter(|it| it.1.as_str() == name).map(|it| it.0).collect();
+    let mut all = world.query::<(Entity, Option<&Model>, Has<Mesh3d>, Has<StandIn>)>();
+    let mut parents = world.query::<&ChildOf>();
+    let mut counts = (0, 0);
+    for (entity, model, is_seen, stands_in) in all.iter(world) {
+        if parents.query(world).iter_ancestors(entity).any(|it| found.contains(&it)) {
+            counts.0 += usize::from(matches!(model, Some(Model::Rider(_))));
+            counts.1 += usize::from(is_seen && !stands_in);
+        }
+    }
+    counts
+}
+
+#[test]
+fn a_colleague_on_a_real_bike_warns_the_player() {
+    let mut app = game(&[Officer::Honest]);
+    let (riders, meshes) = below(&mut app, "Colleague");
+    assert_eq!(riders, 1);
+    // The rider, the bike, its wheels and the lamp.
+    assert!(meshes >= 5, "{meshes} meshes");
+    let world = app.world_mut();
+    let mut shapes = world.query_filtered::<(&ChildOf, &Visibility), With<StandIn>>();
+    let mut names = world.query::<&Name>();
+    let names = names.query(world);
+    let mut mine = shapes
+        .iter(world)
+        .filter(|(body, _)| names.get(body.parent()).is_ok_and(|it| it.as_str() == "Colleague"));
+    assert!(mine.next().is_some_and(|(_, look)| *look == Visibility::Hidden));
+}
+
+#[test]
+fn only_a_thief_in_uniform_has_a_bike_ready() {
+    for (who, has_one) in
+        [(Officer::Honest, false), (Officer::Corrupt, false), (Officer::Impostor, true)]
+    {
+        let (_, meshes) = below(&mut game(&[who]), "Getaway bike");
+        assert_eq!(meshes > 0, has_one, "{who:?}");
+    }
 }

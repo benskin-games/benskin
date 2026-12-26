@@ -8,10 +8,16 @@ use crate::map::{Area, Lot, Street};
 mod bridge;
 mod cells;
 mod course;
+mod flood;
+mod stream;
+mod strips;
+mod wild;
 
 pub use bridge::{Bridge, BridgeKind};
 pub use cells::Cell;
 use course::{Course, Point};
+pub use flood::{FASTER, RISES};
+pub use stream::{Meeting, Mouth, Reach, Stream};
 
 /// The height of every river and of the sea. The ground beside them is at 0.
 pub const LEVEL: f32 = -0.8;
@@ -22,21 +28,25 @@ const FOOT_OF_THE_BANK: (f32, f32) = (0.4, -0.3);
 /// The bed is level up to this share of half the width of a deep river, and of one that a bike can
 /// ride through: it must climb out again.
 const LEVEL_BED: (f32, f32) = (0.45, 0.1);
+/// Beside its banks, a deep river is only this deep, in metres: mud that one sees through the water.
+const SHELF: f32 = 0.22;
 /// Heights of the beach and of the ground under the sea, by how far out they are from the line where
 /// the water starts.
 const BEACH: [(f32, f32); 5] =
     [(-9.0, 0.0), (-2.5, -0.55), (0.0, LEVEL), (7.0, -1.3), (16.0, -4.0)];
+/// Up to so many metres from a bridge a river is narrow, and from so many as wide as elsewhere.
+const NARROW: (f32, f32) = (16.0, 34.0);
 /// How far in front of a building or a tree the bank starts.
 const KEEPS_AWAY: f32 = 1.5;
 
 /// One river, from where it enters the map to its mouth.
 #[derive(Debug, Clone, PartialEq)]
 pub struct River {
-    /// Half the width of its water.
+    /// About half the width of its water. No river is as wide everywhere.
     pub half_width: f32,
     /// How deep the water is in the middle.
     pub depth: f32,
-    /// How wide the bank is on each side.
+    /// About how wide the bank is on each side.
     pub bank: f32,
     course: Course,
 }
@@ -45,18 +55,56 @@ impl River {
     /// A river that bends gently near each of these points. The first and the last one are its ends.
     #[must_use]
     pub fn through(points: &[Point], half_width: f32, depth: f32, bank: f32) -> Self {
-        let bed = LEVEL - depth;
+        Self::with_mouth(points, (half_width, depth, bank), (half_width, 1.0))
+    }
+
+    /// The same with this half width, depth and bank, and a mouth: at its end, half of it is as wide
+    /// as the first number of `mouth`. It starts to widen so many metres before, as the second says.
+    #[must_use]
+    pub fn with_mouth(
+        points: &[Point],
+        (half_width, depth, bank): (f32, f32, f32),
+        mouth: (f32, f32),
+    ) -> Self {
+        let line = course::with_more_points(&course::bent(points));
         let (foot, foot_height) = FOOT_OF_THE_BANK;
-        let level_bed = if depth <= WADED { LEVEL_BED.1 } else { LEVEL_BED.0 };
-        let side = [
-            (level_bed * half_width, bed),
-            (half_width, LEVEL),
-            (half_width + foot * bank, foot_height),
-            (half_width + bank, 0.0),
-        ];
-        let other = side.iter().rev().map(|&(away, height)| (-away, height));
-        let across = other.chain(side).collect();
-        Self { half_width, depth, bank, course: Course::new(course::bent(points), across) }
+        let is_shallow = depth <= WADED;
+        let level_bed = if is_shallow { LEVEL_BED.1 } else { LEVEL_BED.0 };
+        let mut side = vec![LEVEL - depth, LEVEL, foot_height, 0.0];
+        if !is_shallow {
+            side.insert(1, LEVEL - SHELF);
+        }
+        let heights = side.iter().rev().chain(&side).copied().collect();
+        let wide = wild::widths(&line, half_width, mouth);
+        let aways = line.iter().zip(wide).map(|(&at, half_width)| {
+            let [left, right] = [0, 1].map(|side| {
+                let edge = wild::Edge::at(side, at, (half_width, bank), is_shallow);
+                let mut away = vec![
+                    level_bed * edge.water,
+                    edge.water,
+                    edge.water + foot * edge.bank,
+                    edge.water + edge.bank,
+                ];
+                if !is_shallow {
+                    away.insert(1, edge.water - edge.shelf);
+                }
+                away
+            });
+            left.into_iter().rev().map(|away| -away).chain(right).collect()
+        });
+        let aways = aways.collect();
+        Self { half_width, depth, bank, course: Course::new(line, heights, aways) }
+    }
+
+    /// Makes the river no wider than about its half width and its bank near these places, for people
+    /// build a bridge where a river is narrow.
+    fn narrow_at(&mut self, places: &[Point]) {
+        let most = self.half_width + self.bank * wild::least_bank(self.is_shallow());
+        self.course.narrow(|at| {
+            let near = places.iter().map(|it| course::length(*it, at)).fold(f32::MAX, f32::min);
+            let (all, none) = NARROW;
+            (most, 1.0 - crate::map::smooth(all, none, near))
+        });
     }
 
     /// The middle of the river, as short straight parts.
@@ -65,10 +113,37 @@ impl River {
         &self.course.points
     }
 
-    /// From its middle to the level ground beside it.
+    /// From its middle to the level ground beside it, where this is widest.
     #[must_use]
     pub fn reach(&self) -> f32 {
-        self.half_width + self.bank
+        self.course.reach()
+    }
+
+    /// The same near a place.
+    fn reach_near(&self, at: Point, metres: f32) -> f32 {
+        let is_near = |point: &&(usize, &Point)| course::length(*point.1, at) < metres;
+        let near = self.course.points.iter().enumerate();
+        let aways = near.filter(|it| is_near(&it)).flat_map(|(at, _)| &self.course.aways[at]);
+        aways.map(|it| it.abs()).fold(0.0, f32::max)
+    }
+
+    /// How far its water reaches on the left and on the right of each of its points.
+    #[must_use]
+    pub fn edges(&self) -> Vec<(f32, f32)> {
+        (0..self.course.points.len()).map(|at| self.edges_of(at)).collect()
+    }
+
+    fn edges_of(&self, at: usize) -> (f32, f32) {
+        let middle = self.course.heights.len() / 2;
+        let edge = if self.is_shallow() { 1 } else { 2 };
+        let away = &self.course.aways[at];
+        (-away[middle - 1 - edge], away[middle + edge])
+    }
+
+    /// The same between a point and the next one, at this share of the way.
+    fn edges_at(&self, at: usize, share: f32) -> (f32, f32) {
+        let (one, next) = (self.edges_of(at), self.edges_of(at + 1));
+        (one.0 + (next.0 - one.0) * share, one.1 + (next.1 - one.1) * share)
     }
 
     /// Whether someone can walk and ride through it.
@@ -96,14 +171,19 @@ impl Waters {
     /// has the sea on the right: from the lowest `x` to the highest, it lies towards the highest `z`.
     #[must_use]
     pub fn new(rivers: Vec<River>, shore: &[Point]) -> Self {
-        let sea = (shore.len() > 1).then(|| Course::new(course::bent(shore), BEACH.to_vec()));
+        let sea = (shore.len() > 1).then(|| Course::even(course::bent(shore), &BEACH));
         Self { rivers, sea, ..Self::default() }
     }
 
     /// The same waters with a bridge wherever one of these streets crosses a river, and with the
     /// squares of the ground that the water cuts. `paved` lists places whose bridge has paving stones,
     /// whatever its street is made of.
-    pub(crate) fn with_bridges(self, streets: &[Street], paved: &[Point]) -> Self {
+    pub(crate) fn with_bridges(mut self, streets: &[Street], paved: &[Point]) -> Self {
+        for river in &mut self.rivers {
+            let crossed = streets.iter().filter_map(|it| Some(bridge::crossing(river, it)?.0));
+            let crossed: Vec<Point> = crossed.collect();
+            river.narrow_at(&crossed);
+        }
         let bridges = self
             .rivers
             .iter()
@@ -184,7 +264,13 @@ impl Waters {
     /// Whether a bank, a bed or a beach is within this many metres of a place.
     #[must_use]
     pub fn is_near(&self, x: f32, z: f32, metres: f32) -> bool {
-        self.courses().any(|course| course.distance(x, z) < metres)
+        self.courses().any(|course| course.is_near(x, z, metres))
+    }
+
+    /// The same, without the sea.
+    #[must_use]
+    pub fn is_beside_a_river(&self, x: f32, z: f32, metres: f32) -> bool {
+        self.rivers.iter().any(|river| river.course.distance(x, z) < metres)
     }
 
     /// Whether this lot stays on level ground, off every bank, beach and bridge.

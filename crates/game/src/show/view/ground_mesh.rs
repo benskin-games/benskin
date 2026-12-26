@@ -1,6 +1,9 @@
 //! The meshes of the ground, with less detail further away.
 
-use benskin_sim::{map::Area, relief::Relief};
+use benskin_sim::{
+    map::{Area, Hill, Map},
+    relief::Relief,
+};
 use bevy::{
     asset::RenderAssetUsages,
     mesh::{Indices, PrimitiveTopology},
@@ -9,12 +12,11 @@ use bevy::{
 
 use super::{ahead::Detailed, seen_ground::Seen};
 use crate::{
-    ground::{self, Grid, Piece, Road, Stretch},
+    ground::{self, Grid, PIECE_LENGTH, Piece, Road, Stretch, YARD_CELLS},
     ground_look,
 };
 
-/// The light sees each slope of the ground this many times steeper than it is. The real slopes are
-/// too gentle to show a hole.
+/// The light sees each slope this many times steeper: the real ones are too gentle to show a hole.
 const SHOWN_SLOPE: f32 = 8.0;
 /// No slope looks steeper than this. A slope that turns away from the sun would look black.
 pub(super) const STEEPEST_SHOWN: f32 = 0.45;
@@ -30,13 +32,17 @@ pub(super) const OUT_OF_SIGHT: f32 = 2_000.0;
 pub(super) const NEAR_ROAD: f32 = 3.0;
 // Where the corners of the drawn ground are: distances from the middle of the street, in metres.
 const NEAR_SIDES: [f32; 9] = [NEAR_ROAD, 3.5, 4.0, 5.0, 6.0, 8.0, 11.5, 19.0, 30.0];
-/// The near sides, where another street leaves the main one.
-const NEAR_STREET: [f32; 13] =
-    [NEAR_ROAD, 3.5, 4.0, 5.0, 6.0, 7.0, 8.0, 10.0, 11.5, 15.0, 19.0, 24.0, 30.0];
+/// The near sides where another street leaves the main one: 16 cells, for [`LEVEL_BLOCKS`].
+const NEAR_STREET: [f32; 17] = [
+    NEAR_ROAD, 3.5, 4.0, 5.0, 6.0, 7.0, 8.0, 9.75, 11.5, 13.25, 15.0, 17.0, 19.0, 21.5, 24.25,
+    27.0, 30.0,
+];
 const MIDDLE_COLUMNS: [f32; 14] =
     [0.0, 0.5, 1.0, 1.5, 2.0, 2.5, 3.0, 4.0, 5.0, 6.0, 8.0, 11.5, 19.0, 30.0];
-const MIDDLE_STREET: [f32; 16] =
-    [0.0, 0.5, 1.0, 1.5, 2.0, 2.5, 3.0, 4.0, 5.0, 6.0, 8.0, 11.5, 15.0, 19.0, 24.0, 30.0];
+const MIDDLE_STREET: [f32; 19] = [
+    0.0, 0.5, 1.0, 1.5, 2.0, 2.5, 3.0, 4.0, 5.0, 6.0, 8.0, 11.5, 13.25, 15.0, 16.5, 19.0, 21.5,
+    24.0, 30.0,
+];
 // The same across the other streets.
 const NEAR_OTHER: [f32; 15] =
     [0.0, 0.5, 1.0, 1.5, 2.0, 2.5, 3.0, 3.5, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0];
@@ -53,13 +59,11 @@ const FAR_ROWS: u16 = 2;
 /// Cells on each side of a block that needs only two triangles where the ground is level. The last
 /// one is a cell.
 const LEVEL_BLOCKS: [u32; 3] = [4, 2, 1];
-/// No block of a hill is longer than this, in metres: it would cut through the ground.
-const HILL_BLOCK: f32 = 4.0;
-/// Length of a cell of another street on a hill, seen from far, in metres.
-const HILL_STEP: f32 = 10.0;
+/// The same on a hill, beside the main street.
+const HILL_STEP: f32 = 20.0;
 /// Length of a cell of a stretch seen from far, in metres.
 const FAR_STEP: f32 = 34.0;
-// How far around a corner the light looks for the slope there: half a cell, in metres.
+// How far around a corner the light looks for the slope there: half a cell.
 pub(super) const NEAR_REACH: f32 = 0.125;
 const MIDDLE_REACH: f32 = 0.33;
 const FAR_REACH: f32 = 2.5;
@@ -135,17 +139,7 @@ fn without_smooth_cells(
     }
     let smooth: Vec<bool> =
         corners.iter().map(|at| at.y == relief.lifted(middle.0 + at.x, middle.1 + at.z)).collect();
-    let half = ground::PIECE_LENGTH / 2.0;
-    let is_hilly = relief.is_hilly(&Area::around(middle, (half.max(corners[0].x.abs()), half)));
-    let is_small = |first: u32, side: u32| {
-        let last = corners[(first + side * columns + side) as usize];
-        let size = last - corners[first as usize];
-        size.x.max(size.z) <= HILL_BLOCK
-    };
     let is_smooth = |first: u32, side: u32| {
-        if is_hilly && !is_small(first, side) {
-            return false;
-        }
         let mut rows = (0..=side).map(|row| (first + row * columns) as usize);
         rows.all(|at| smooth[at..=at + side as usize].iter().all(|smooth| *smooth))
     };
@@ -344,22 +338,60 @@ fn even_over(length: f32, cells: u16) -> Vec<f32> {
     (0..=cells).map(|cell| length * (f32::from(cell) / f32::from(cells) - 0.5)).collect()
 }
 
-/// Pieces of streets without a hanging edge and without their bumps, by their middle, row by row.
-/// Nobody sees them from near, so a hill has few triangles there.
-pub(super) fn level_mesh(relief: &Relief, squares: &[(f32, f32)]) -> Mesh {
-    smooth_mesh(relief, squares, 1)
+/// The squares on level ground, by their middle, row by row. Those on the hills come from
+/// [`hill_looks`].
+pub(super) fn off_the_hills(map: &Map, squares: &[(f32, f32)]) -> Vec<(f32, f32)> {
+    squares.iter().copied().filter(|&middle| hill_under(middle, map).is_none()).collect()
 }
 
-/// These squares without any bump, with this many cells on each side of a square on a hill.
-pub(super) fn smooth_mesh(relief: &Relief, squares: &[(f32, f32)], cells: u16) -> Mesh {
-    let (corners, triangles) = ground::smooth_grid(relief, squares, cells);
+/// These squares on each hill, around its middle: with their shape, and as they look from far. Yards
+/// and streets change at the same distance, so their corners always meet: else the sky shows between
+/// the two.
+pub(super) fn hill_looks(
+    relief: &Relief,
+    map: &Map,
+    squares: &[(f32, f32)],
+) -> Vec<((f32, f32), [Mesh; 2])> {
+    let on = |(number, hill): (usize, &Hill)| {
+        let own = squares.iter().copied().filter(|&it| hill_under(it, map) == Some(number));
+        let own: Vec<_> = own.collect();
+        let (x, z) = hill.middle;
+        let looks = [YARD_CELLS, 1].map(|cells| {
+            let (corners, triangles) = ground::smooth_grid(relief, &own, cells);
+            level(relief, corners, triangles).translated_by(-Vec3::new(x, 0.0, z))
+        });
+        (!own.is_empty()).then_some((hill.middle, looks))
+    };
+    map.hills.iter().enumerate().filter_map(on).collect()
+}
+
+/// The number of the first hill that lifts this square of the ground.
+fn hill_under(middle: (f32, f32), map: &Map) -> Option<usize> {
+    let half = PIECE_LENGTH / 2.0;
+    let square = Area::around(middle, (half, half));
+    map.hills.iter().position(|hill| hill.touches(&square))
+}
+
+/// Pieces of streets, or yards, without a hanging edge and without bumps, by their middle, row by row.
+pub(super) fn level_mesh(relief: &Relief, squares: &[(f32, f32)]) -> Mesh {
+    let (corners, triangles) = ground::smooth_grid(relief, squares, YARD_CELLS);
     level(relief, corners, triangles)
 }
 
 pub(super) fn level(relief: &Relief, corners: Vec<Vec3>, triangles: Vec<[u32; 3]>) -> Mesh {
-    let marks: Vec<_> = corners.iter().map(|at| ground_look::marks(relief, at.x, at.z)).collect();
+    let marks = corners.iter().map(|at| ground_look::marks(relief, at.x, at.z)).collect();
     let up = |at: &Vec3| (Vec3::Y + hill_slope(relief, at.x, at.z)).normalize();
-    let normals: Vec<_> = corners.iter().map(up).collect();
+    let normals = corners.iter().map(up).collect();
+    earth_mesh(corners, normals, marks, triangles)
+}
+
+/// A mesh for the material of the ground: which way each corner looks, and its marks.
+pub(crate) fn earth_mesh(
+    corners: Vec<Vec3>,
+    normals: Vec<Vec3>,
+    marks: Vec<[f32; 2]>,
+    triangles: Vec<[u32; 3]>,
+) -> Mesh {
     Mesh::new(PrimitiveTopology::TriangleList, RenderAssetUsages::RENDER_WORLD)
         .with_inserted_attribute(Mesh::ATTRIBUTE_NORMAL, normals)
         .with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, corners)

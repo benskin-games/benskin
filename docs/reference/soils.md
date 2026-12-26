@@ -9,7 +9,8 @@ mud and the dust behind the wheels take their colours from it.
 | `RedClay` | Deep red, smooth, few stones, fine cracks | Red and slippery | [Under the laterite](https://comptes-rendus.academie-sciences.fr/geoscience/item/10.1016/j.crte.2004.03.019.pdf), where someone cut into a hill. Also the [plateau](https://core.ac.uk/download/39890329.pdf) around Mbouda |
 | `ValleyClay` | Grey-brown, cracked, with rusty spots | Dark grey | [Valley bottoms](https://comptes-rendus.academie-sciences.fr/geoscience/item/10.1016/j.crte.2004.03.019.pdf) between the hills |
 | `CoastSand` | Yellow-brown sand with a little clay | Brown | [Douala](https://core.ac.uk/download/39891034.pdf) |
-| `Volcanic` | Dark brown, crumbly, with blocks of lava | Nearly black | [Nkongsamba](https://core.ac.uk/download/39891034.pdf), and the young slopes of [Buea](https://edepot.wur.nl/184434) |
+| `Volcanic` | Dark brown, crumbly, with blocks of lava | Nearly black | [Nkongsamba](https://core.ac.uk/download/39891034.pdf), and older lava around Buea |
+| `BlackEarth` | Black and fine, full of small cinders | Black | The young slopes of [Buea](https://edepot.wur.nl/184434). A player who knows the town asked for black |
 | `PaleSand` | Pale brown, loose and soft | Brown | Sandy ground of [Maroua](https://core.ac.uk/download/39886511.pdf) |
 | `CrackedClay` | Grey, in slabs with wide cracks | Dark grey | Clay plains around [Maroua](https://core.ac.uk/download/39886511.pdf) |
 
@@ -21,11 +22,14 @@ them with photos yet.
 `Soil::drinks` is the share of the rain that goes into the ground. The rest stands on it or runs
 off. Wheels pack the earth, so water always stands in their tracks first.
 
+In a heavy rain, brown water also runs down both sides of every road. `runoff.wesl` draws it. It is
+only a look: no rule reads it.
+
 | `Soil` | Drinks | What the player sees | Source |
 |---|---|---|---|
 | `PaleSand` | 95% | Dark and dull. Water only in the wheel tracks. The first to be dry again | A guess: [sand drinks fastest](https://www.fao.org/3/S8684E/s8684e0a.htm) |
 | `CoastSand` | 85% | The same | A guess, less than pure sand |
-| `Volcanic` | 80% | Nearly black and dull. The stones stick out | A guess: it is [light and crumbly](https://orbi.uliege.be/bitstream/2268/335327/1/Ndzana%20et%20al%202025%20Geoderma%20Regional.pdf) |
+| `Volcanic`, `BlackEarth` | 80% | Nearly black and dull. The stones stick out | A guess: it is [light and crumbly](https://orbi.uliege.be/bitstream/2268/335327/1/Ndzana%20et%20al%202025%20Geoderma%20Regional.pdf) |
 | `Laterite` | 52% | Red water in the tracks and hollows, with gravel sticking out | [Measured](https://afes.fr/wp-content/uploads/2023/04/EGS_2_2_MAHOP.pdf) on gravelly red earth near Maroua |
 | `CrackedClay` | 36% | The first rain runs into the cracks. Then they close and wide puddles stand | [Measured](https://afes.fr/wp-content/uploads/2023/04/EGS_2_2_MAHOP.pdf) on worn clay near Maroua |
 | `RedClay` | 30% | A slick red skin and wide puddles | A guess: [clay drinks slowest](https://www.fao.org/3/S8684E/s8684e0a.htm) |
@@ -48,7 +52,7 @@ more gets slippery later in a shower, and is dry sooner after it.
 | `PaleSand` | 90%: wet sand packs | 7 m |
 | `CoastSand` | 80% | 8 m |
 | Asphalt | 70% | 9 m |
-| `Volcanic` | 65% | 10 m |
+| `Volcanic`, `BlackEarth` | 65% | 10 m |
 | Paving stones | 60% | 11 m |
 | `Laterite` | 52%: the gravel still bites | 12 m |
 | `CrackedClay` | 45% | 14 m |
@@ -85,7 +89,7 @@ One map has four kinds at most. Outside the zones, the ground of the nearest zon
 | Douala | `CoastSand` |
 | Nkongsamba | `Volcanic`, and `RedClay` on the old lava |
 | Mbouda | `RedClay` |
-| Buea | `Volcanic` on the young slopes, `RedClay` on the old ones |
+| Buea | `BlackEarth` |
 | Maroua | `PaleSand` near the rivers, `CrackedClay` on the plains |
 
 The town of the game uses the grounds of Yaoundé.

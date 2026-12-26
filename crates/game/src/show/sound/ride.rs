@@ -51,6 +51,8 @@ const CALLS_FROM: f32 = 16.0;
 const BARKS_EVERY: (f32, f32) = (18.0, 50.0);
 /// From this hour, the dogs answer each other.
 const DOGS_WAKE: f32 = 18.5;
+/// And until 6:00, on a clock that goes on after midnight.
+const DOGS_SLEEP: f32 = 30.0;
 /// A dog growls at a driver who stays this long in the dark, in seconds.
 const TOO_LONG: f32 = 6.0;
 /// A bike slower than this has stopped, in metres per second.
@@ -301,7 +303,7 @@ fn dogs(
     (mut next, mut still): (Local<f32>, Local<f32>),
     (mut heard, mut noises): (MessageWriter<Heard>, MessageWriter<Noise>),
 ) {
-    if day.hour() < DOGS_WAKE {
+    if !(DOGS_WAKE..DOGS_SLEEP).contains(&day.hour()) {
         *next = BARKS_EVERY.0;
         return;
     }

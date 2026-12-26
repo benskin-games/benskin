@@ -10,3 +10,6 @@ skills-lock.json
 /android/local.properties
 /crates/game/assets/fonts/
 /crates/game/assets/textures/
+/scripts/town/__pycache__/
+/scripts/town/*.png
+/scripts/town/*.json

@@ -50,14 +50,23 @@ fn start_before(app: &mut App, middle: Vec3, front: Vec3, before: f32, speed: f3
     app.insert_resource(Controls { throttle: speed / 14.0, steer: 0.0 });
 }
 
-/// The middle of the first building of this kind on the map, and where its front looks.
+/// The middle of the first building of this kind on the map with no vehicle parked between it and
+/// the bike, and where its front looks.
 fn first(kind: BuildingKind) -> (Vec3, Vec3) {
-    let buildings = street::map().buildings();
-    let found = buildings.iter().find(|it| it.kind == kind).map(|it| {
+    let map = street::map();
+    let (buildings, vehicles) = (map.buildings(), map.vehicles());
+    let mut found = buildings.iter().filter(|it| it.kind == kind).map(|it| {
         let (x, z) = it.area.middle();
         (Vec3::new(x, 0.0, z), Vec3::new(it.towards.0, 0.0, it.towards.1))
     });
-    found.unwrap_or_default()
+    let is_free = |&(middle, front): &(Vec3, Vec3)| {
+        let is_on_the_way = |way: f32| {
+            let at = middle + front * way;
+            vehicles.iter().any(|it| it.area.grown(1.0).contains(at.x, at.z))
+        };
+        !(0..=8_u8).any(|step| is_on_the_way(f32::from(step)))
+    };
+    found.find(is_free).unwrap_or_default()
 }
 
 /// Rides at `speed` from the road straight at the front of the first building of this kind.

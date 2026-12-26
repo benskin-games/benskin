@@ -3,7 +3,7 @@
 
 use std::any::TypeId;
 
-use benskin_sim::water::{LEVEL, Waters};
+use benskin_sim::water::LEVEL;
 use bevy::{
     camera::{
         RenderTarget,
@@ -20,9 +20,10 @@ use crate::{
     bike_joined::Joined,
     bike_mirrors::{self, LooksBack},
     bounce::{LooksAround, is_the_player},
-    ground::{Shape, Town},
+    ground::Shape,
     hazard::Puddle,
     mirror_copies::{self, Mirrored, WaterCopy},
+    river_level::RiverLevel,
     stir::FLOODED_FROM,
     town_view::FarTown,
     travel::Stays,
@@ -200,14 +201,17 @@ fn level_ahead<'a>(
 /// How far ahead of the camera to look for a river or the sea, in metres.
 const RIVER_AHEAD: [f32; 4] = [4.0, 9.0, 15.0, 22.0];
 
+/// The mirror follows a river that rises in steps of so many metres.
+const RISES_BY: f32 = 0.02;
+
 /// The height of the rivers and of the sea, when the camera looks at one that is near.
-fn river_ahead(camera: &Transform, waters: Option<&Waters>) -> Option<f32> {
+fn river_ahead(camera: &Transform, rivers: &RiverLevel) -> Option<f32> {
     let (from, ahead) = (camera.translation.xz(), camera.forward().xz().normalize_or_zero());
-    let is_water = |metres: f32| {
-        let at = from + ahead * metres;
-        waters.is_some_and(|waters| waters.depth(at.x, at.y) > 0.0)
-    };
-    (camera.translation.y > LEVEL && RIVER_AHEAD.into_iter().any(is_water)).then_some(LEVEL)
+    let mut places = RIVER_AHEAD.into_iter().map(|metres| from + ahead * metres);
+    let level = rivers.surface(places.find(|&at| rivers.depth(at) > 0.0)?);
+    // It rises in small steps, because each new height costs an upload.
+    let level = LEVEL + ((level - LEVEL) / RISES_BY).round() * RISES_BY;
+    (camera.translation.y > level).then_some(level)
 }
 
 /// The height of the street ahead of the camera while water stands in its ruts. It changes in small
@@ -234,14 +238,14 @@ fn mirrored(
     (place, PerspectiveProjection { near_clip_plane, ..projection.clone() })
 }
 
-/// How wet the ground is, its shape and the map. A test may have none of them.
-type Ground<'w> = (Option<Res<'w, Wetness>>, Option<Res<'w, Shape>>, Option<Res<'w, Town>>);
+/// How wet the ground is, its shape and the rivers. A test may have none of them.
+type Ground<'w> = (Option<Res<'w, Wetness>>, Option<Res<'w, Shape>>, RiverLevel<'w>);
 
 type PuddleOnly = (With<Puddle>, Without<UnderWater>);
 
 fn look_up(
     mut mirror: ResMut<Mirror>,
-    (wetness, shape, town): Ground,
+    (wetness, shape, rivers): Ground,
     eye: Query<(&Transform, &Projection), Eye>,
     puddles: Query<(&Transform, &Visibility), PuddleOnly>,
     behind: Query<&Camera, (With<LooksBack>, Without<UnderWater>)>,
@@ -255,7 +259,7 @@ fn look_up(
     let seen = match eye.single() {
         Ok((eye, Projection::Perspective(lens))) if draws => {
             let street = || flooded(eye, wetness.as_deref(), shape.as_deref());
-            let river = || river_ahead(eye, town.as_ref().map(|town| &town.0.waters));
+            let river = || river_ahead(eye, &rivers);
             level_ahead(eye, water)
                 .or_else(river)
                 .or_else(street)
@@ -289,7 +293,7 @@ type Kinds = (Has<WaterCopy>, Has<FarTown>);
 fn save_triangles(
     mut small: Query<(&GlobalTransform, &mut VisibleEntities, WhichOne), Small>,
     things: Query<(&GlobalTransform, &Aabb, Option<&Mirrored>, Kinds)>,
-    joined: Query<(), With<Joined>>,
+    joined: Query<Option<&Mirrored>, With<Joined>>,
     mirror: Res<Mirror>,
 ) {
     for (camera, mut seen, (looks_around, looks_back)) in &mut small {
@@ -302,8 +306,8 @@ fn save_triangles(
         };
         seen.get_mut(TypeId::of::<Mesh3d>()).retain(|thing| {
             // The bike of the player has no known size while its parts are drawn together.
-            if is_inside && joined.contains(*thing) {
-                return false;
+            if let Ok(mirrored) = joined.get(*thing) {
+                return !is_inside && !(mirror.shows_copies && mirrored.is_some());
             }
             // What else has no known size, such as the glow of the lamps, stays.
             things.get(*thing).map_or(true, |(place, bounds, mirrored, (is_copy, is_far))| {

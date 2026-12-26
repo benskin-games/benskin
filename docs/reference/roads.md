@@ -23,7 +23,7 @@ stones do.
 
 ## Pave a street
 
-In `crates/sim/src/layout.rs` or `layout/outskirts.rs`, put the lane in `paved(...)`. The stones lie
+In a drawn town, name the quarter in `PAVED`. In another map, put the lane in `paved(...)`. The stones lie
 along `x` and `z`, so this looks right on straight streets of a grid.
 
 ## The photos
@@ -53,3 +53,7 @@ Until the photos are there, the ground shows its plain colours.
 The bike rides on pieces of ground that exist only near it. Farther away, `view/ahead.rs` shows each road with
 the same ruts and holes, in one mesh for each part of it. [The level](quality.md) says how far. Beyond that, one flat
 mesh shows the whole town. A test rides with the turbo and checks that no road comes near without its ruts and holes.
+
+The graphics chip draws each mesh by itself, so ground that is some way off shares meshes. All pieces
+that show their flat look only are one mesh, and so are all parts of the map more than 300 m away. Both
+have the same corners as the ground whose place they take, so the player sees no change.

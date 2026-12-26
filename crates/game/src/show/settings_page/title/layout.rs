@@ -81,7 +81,9 @@ pub(super) fn build(mut commands: Commands, assets: Res<AssetServer>) {
             Name::new("Choice of a game"),
             screen,
             BackgroundColor(CHARCOAL),
-            GlobalZIndex(1),
+            // Over the dark sheet that hides the town while it loads, and under the settings.
+            GlobalZIndex(3),
+            ZIndex(-1),
         ))
         .with_children(|screen| {
             screen.spawn((row(), children![words(Says::Title, TITLE, RIPE_PLANTAIN)]));

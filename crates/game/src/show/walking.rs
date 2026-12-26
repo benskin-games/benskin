@@ -22,25 +22,29 @@ use crate::{
     mirror::Eye,
     onlookers,
     pedestrians::hand_over,
-    quality::QualityChoice,
-    runaway, way_home,
+    quality::{self, QualityChoice},
+    runaway, townsfolk, way_home,
 };
 
+mod clips;
 mod coats;
 mod far;
 mod files;
+mod in_water;
 mod model;
 mod stepping;
+mod weld;
 
+pub(crate) use clips::{
+    ANGER, CARRIED, CATCH_BREATH, DRINK, KNEEL, MEND, PAY, RIDE, SIT, SIT_ORDER, STEER, STOP_ORDER,
+    WAIT, WALLOW,
+};
 use coats::wear_coats;
 pub(crate) use far::is_far;
 use far::{Body, LightCopies, thin_out_the_far};
 pub(crate) use files::Models;
 pub use model::Model;
-pub(crate) use model::{
-    ANGER, CARRIED, CATCH_BREATH, DRINK, KNEEL, MEND, Movement, PAY, RIDE, SIT, SIT_ORDER, STEER,
-    STOP_ORDER, WAIT, WALLOW, ZEBU,
-};
+pub(crate) use model::{Movement, ZEBU};
 pub use stepping::Going;
 pub(crate) use stepping::{Rolls, looking};
 use stepping::{face_ahead, roll, step, turn_wheels};
@@ -121,7 +125,8 @@ impl Plugin for WalkingPlugin {
                     .after(stay_on_the_ground)
                     .after(runaway::run)
                     .after(way_home::go_home)
-                    .after(onlookers::watch),
+                    .after(onlookers::watch)
+                    .after(townsfolk::live),
             )
             .add_systems(
                 Update,
@@ -133,6 +138,8 @@ impl Plugin for WalkingPlugin {
                     choose_the_look,
                     thin_out_the_far,
                     wear_coats,
+                    in_water::show,
+                    in_water::keep_the_coat,
                     hand_over,
                     face_ahead,
                     step,
@@ -148,16 +155,18 @@ impl Plugin for WalkingPlugin {
 fn load(
     assets: Res<AssetServer>,
     tier: Option<Res<QualityChoice>>,
-    mut models: ResMut<Models>,
+    (mut models, mut copies): (ResMut<Models>, ResMut<LightCopies>),
     new: Query<&Model, Added<Model>>,
 ) {
-    let level = tier.map(|tier| tier.level());
+    let level = tier.as_ref().map(|tier| tier.level());
+    let shown = quality::now(tier);
     let models = &mut *models;
     let mut wanted =
         std::mem::take(models.wanted.get_mut().unwrap_or_else(PoisonError::into_inner));
     wanted.extend(&new);
     for model in wanted {
         models.files.entry(model).or_insert_with(|| assets.load(model.file_on(level)));
+        copies.expect(model, shown, &assets);
     }
 }
 

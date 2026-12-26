@@ -4,18 +4,24 @@
 use std::f32::consts::TAU;
 
 use avian3d::prelude::TransformInterpolation;
+use benskin_sim::quality::Level;
 use bevy::prelude::*;
 
 use crate::{
-    cars::Car,
+    cars::{self, Car, Cars},
     glow::{Glow, Surface},
+    ground::{Shape, Town},
     headlamp::HeadlampSwitch,
     lamps::{CAR_BEAM, FRONT_GLOW, TAIL_BEAM, TAIL_GLOW, VehicleLamp, facing_back},
+    quality::QualityChoice,
     show::beams::Throws,
+    standing,
 };
 
 /// How far the lamps show, in metres.
 pub(crate) const LAMPS_SHOW: f32 = 200.0;
+/// How far a wheel follows a hole or a bump up and down, in metres. Farther, it would leave its car.
+const SPRING: f32 = 0.12;
 /// How wide their glow is, beside the one of a bike. These lamps are lower, and the road cuts a wide
 /// glow in a hard line.
 const GLOW: f32 = 0.6;
@@ -25,7 +31,13 @@ pub(crate) const REAR: Color = Color::srgb_u8(0xd8, 0x1c, 0x12);
 
 /// A wheel that turns. It hangs from the car.
 #[derive(Component)]
+#[require(Axle)]
 pub(crate) struct Wheel;
+
+/// How high the axle of a wheel is while its car stands on level ground, in metres. The first step sets
+/// it.
+#[derive(Component, Default)]
+struct Axle(Option<f32>);
 
 /// The outer face of the glass of each lamp, on the left and on the right. The model says where.
 #[derive(Component, Debug, Clone, Copy)]
@@ -43,9 +55,34 @@ pub struct CarsViewPlugin;
 
 impl Plugin for CarsViewPlugin {
     fn build(&self, app: &mut App) {
-        app.add_systems(Update, (give_lamps, light_the_lamps, roll).chain());
+        app.add_systems(
+            Update,
+            (
+                limit.run_if(resource_exists_and_changed::<QualityChoice>),
+                (give_lamps, light_the_lamps, roll).chain(),
+            ),
+        );
         // The rule moves them 64 times a second. This shows them moving smoothly on a fast screen.
         app.register_required_components::<Car, TransformInterpolation>();
+    }
+}
+
+/// How many cars drive on this level.
+fn most(level: Level) -> u8 {
+    match level {
+        Level::Least => 3,
+        Level::Light => 4,
+        Level::Medium => 8,
+        Level::Strong => 12,
+        Level::Full => 16,
+    }
+}
+
+fn limit(choice: Res<QualityChoice>, cars: Option<ResMut<Cars>>) {
+    // A street without cars stays empty.
+    if let Some(mut cars) = cars.filter(|cars| cars.count > 0) {
+        let count = most(choice.level());
+        cars.set_if_neq(Cars { count, ..*cars });
     }
 }
 
@@ -88,14 +125,26 @@ fn light_the_lamps(
     }
 }
 
+/// How far a wheel is above its place on level ground, in metres.
+pub(crate) fn sprung(car: &Transform, axle: Vec3, road: impl Fn((f32, f32)) -> f32) -> f32 {
+    standing::above_a_wheel(car, axle, road).clamp(-SPRING, SPRING)
+}
+
+/// Turns each wheel and keeps it on the road, whatever the car above it does.
 fn roll(
-    time: Res<Time>,
-    cars: Query<&Car>,
-    mut wheels: Query<(&ChildOf, &mut Transform), With<Wheel>>,
+    (time, shape, town): (Res<Time>, Res<Shape>, Res<Town>),
+    cars: Query<(&Car, &Transform), Without<Wheel>>,
+    mut wheels: Query<(&ChildOf, &mut Transform, &mut Axle), With<Wheel>>,
 ) {
-    for (car, mut wheel) in &mut wheels {
-        let Ok(car) = cars.get(car.parent()) else { continue };
-        let radius = wheel.translation.y.max(0.1);
+    for (car, mut wheel, mut axle) in &mut wheels {
+        let Ok((car, place)) = cars.get(car.parent()) else { continue };
+        let radius = axle.0.get_or_insert(wheel.translation.y).max(0.1);
+        if car.is_here() {
+            wheel.translation.y = radius
+                + sprung(place, wheel.translation.with_y(radius), |at| {
+                    cars::road(&shape, &town, at)
+                });
+        }
         let step = Quat::from_rotation_x((car.speed() * time.delta_secs() / radius) % TAU);
         wheel.rotation = (step * wheel.rotation).normalize();
     }

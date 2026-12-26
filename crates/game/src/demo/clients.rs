@@ -1,10 +1,15 @@
-use benskin_sim::bandit::{Clues, Stranger};
+use benskin_sim::{
+    bandit::{Clues, Stranger},
+    moving::Luggage,
+};
 use bevy::prelude::*;
 
-use super::{AfterTheScene, Scene, Stage, Unit, unit};
+use super::{AfterTheScene, Scene, Stage, Unit, ready::is_ready, unit};
 use crate::{
+    bike::Bike,
     client::{self, Client, Passenger},
     ground::Shape,
+    moving::Everyone,
     riders::{Traffic, Waving},
     rides::{GoesTo, Travels},
     runaway::Flees,
@@ -13,6 +18,8 @@ use crate::{
 
 /// Where someone waits beside the main street, as `x` and `z`, in metres.
 const WAITS: (f32, f32) = (4.6, -20.0);
+/// How long the client still sits there, in seconds.
+const LOOKS_AROUND: f32 = 2.0;
 /// Where a client who flees says they go. They get nervous 45 m before it.
 const PRETENDS: Vec2 = Vec2::new(0.0, -100.0);
 
@@ -30,6 +37,14 @@ pub(super) const UNITS: &[Unit] = &[
         waits(app, Passenger::MarketTrader);
     }),
     unit("two", "A second client waits", |app, _| waits(app, Passenger::MarketTrader)),
+    unit("moves", "Someone moves house, with a whole room", |app, scene| {
+        brings(app, scene, Luggage::Household);
+    }),
+    unit("pig", "Someone brings a live pig home", |app, scene| brings(app, scene, Luggage::Pig)),
+    unit("gets-off", "The client is there, pays and gets off", |app, scene| {
+        sits(scene, Passenger::Businesswoman);
+        app.add_systems(FixedUpdate, arrive.run_if(is_ready));
+    }),
     unit("flees", "The client jumps off without paying", |app, _| {
         app.add_systems(Stage, plan_to_flee.in_set(AfterTheScene));
     }),
@@ -47,7 +62,7 @@ fn sits(scene: &mut Scene, who: Passenger) {
     scene.client = Some(who);
 }
 
-fn waits(app: &mut App, passenger: Passenger) {
+pub(super) fn waits(app: &mut App, passenger: Passenger) {
     let stand =
         move |shape: Res<Shape>,
               mut waiting: Query<(&mut Transform, &mut Passenger), With<Waving>>| {
@@ -61,6 +76,12 @@ fn waits(app: &mut App, passenger: Passenger) {
         .add_systems(Stage, stand.in_set(AfterTheScene));
 }
 
+fn brings(app: &mut App, scene: &mut Scene, luggage: Luggage) {
+    scene.client = None;
+    waits(app, Passenger::LateStudent);
+    app.insert_resource(Everyone(Some(luggage)));
+}
+
 fn stranger(app: &mut App, who: Passenger, is_bandit: bool) {
     let clues = Clues { vague: is_bandit, never_bargains: is_bandit, followed: is_bandit };
     app.insert_resource(Cast(Some(Stranger { is_bandit, clues })));
@@ -70,5 +91,18 @@ fn stranger(app: &mut App, who: Passenger, is_bandit: bool) {
 fn plan_to_flee(mut commands: Commands, clients: Query<Entity, With<Client>>) {
     for client in &clients {
         commands.entity(client).remove::<Travels>().insert((Flees::default(), GoesTo(PRETENDS)));
+    }
+}
+
+/// The place of the client is where the bike stands.
+fn arrive(
+    time: Res<Time>,
+    mut since: Local<f32>,
+    bike: Single<&Transform, With<Bike>>,
+    mut clients: Query<&mut GoesTo, With<Client>>,
+) {
+    *since += time.delta_secs();
+    if *since > LOOKS_AROUND {
+        clients.iter_mut().for_each(|mut to| to.0 = bike.translation.xz());
     }
 }

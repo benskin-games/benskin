@@ -21,6 +21,7 @@ use crate::{
     ports::TextStore,
 };
 
+mod bar;
 mod bike;
 mod clients;
 mod command;
@@ -67,10 +68,12 @@ const MODULES: &[Module] = &[
         what: "Animals who attack, flee or make friends",
         units: street::ANIMALS,
     },
+    Module { name: "bar", what: "The driver visits a bar", units: bar::UNITS },
     Module { name: "bike", what: "Broken parts and things on the bike", units: bike::UNITS },
     Module { name: "client", what: "Who rides or waits", units: clients::UNITS },
     Module { name: "crash", what: "The bike rides into something by itself", units: crash::UNITS },
     Module { name: "crossing", what: "Who crosses the street", units: street::CROSSINGS },
+    Module { name: "people", what: "Those who live in the town", units: street::PEOPLE },
     Module { name: "place", what: "Where the ride starts", units: place::UNITS },
     Module { name: "police", what: "A check, 60 m ahead", units: police::UNITS },
     Module { name: "theft", what: "The bike is parked, and a thief comes", units: theft::UNITS },
