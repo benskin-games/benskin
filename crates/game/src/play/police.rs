@@ -28,6 +28,7 @@ use crate::{
 };
 
 mod car;
+mod colleague;
 
 pub(crate) use car::PLACE as CAR;
 pub use car::ServiceCar;
@@ -49,10 +50,9 @@ pub struct Check {
     officer: Officer,
     /// Side of the road where the officer stands: -1 or 1, along its own `x`.
     side: f32,
-    /// Whether they wait on the way around another check.
     is_second: bool,
-    /// Whether a colleague warns the player.
     warned: bool,
+    colleague: Transform,
     /// Whether the player had no light in the rain when the officers first saw them.
     lacks_light: bool,
     approach: Approach,
@@ -70,6 +70,7 @@ impl Check {
             side,
             is_second: false,
             warned: true,
+            colleague: colleague::beside(side),
             lacks_light: false,
             approach,
             answer: None,
@@ -92,6 +93,12 @@ impl Check {
     #[must_use]
     pub fn is_warned(&self) -> bool {
         self.warned
+    }
+
+    /// Where the colleague who warns stands and looks, in the frame of the check, on level ground.
+    #[must_use]
+    pub fn colleague(&self) -> &Transform {
+        &self.colleague
     }
 
     /// Whether they wait on the way around another check, where no colleague warns the player.
@@ -189,8 +196,7 @@ fn set_up(
         return;
     }
     let (at, way) = (place.translation.xz(), bike::heading(place).xz());
-    let is_ahead = |spot: &&Spot| spot.is_ahead_of(at.into(), way.into());
-    let ahead: Vec<_> = spots.0.spots.iter().filter(is_ahead).collect();
+    let ahead = spots.0.ahead(at.into(), way.into());
     // Where no check can stand, the next street decides.
     let luck = luck.0.of(seeds.of(Behaviour::Police));
     let Some(spot) = luck.choice(ahead) else { return };
@@ -201,7 +207,7 @@ fn set_up(
         return;
     }
     let check = Check::new(Officer::picked(luck.f32()), spot.side).warned(respected.helps(&seeds));
-    commands.spawn(check_at(spot, check, &shape));
+    commands.spawn(check_at(&spots.0, spot, check, &shape));
     if !checkpoint::second_waits(luck.f32()) {
         return;
     }
@@ -210,17 +216,18 @@ fn set_up(
     let hidden: Vec<_> = spots.0.around(spot).iter().filter(is_hidden).collect();
     if let Some(second) = luck.choice(hidden) {
         let check = Check::new(Officer::picked(luck.f32()), second.side).on_the_way_around();
-        commands.spawn(check_at(second, check, &shape));
+        commands.spawn(check_at(&spots.0, second, check, &shape));
     }
 }
 
-fn check_at(spot: &Spot, check: Check, shape: &Shape) -> impl Bundle + use<> {
+fn check_at(places: &Places, spot: &Spot, check: Check, shape: &Shape) -> impl Bundle + use<> {
     let ((x, z), (right, back)) = (spot.at, spot.from);
+    let line = Transform::from_xyz(x, shape.0.height(x, z), z)
+        .with_rotation(Quat::from_rotation_y(right.atan2(back)));
     (
         Name::new("Police check"),
-        check,
-        Transform::from_xyz(x, shape.0.height(x, z), z)
-            .with_rotation(Quat::from_rotation_y(right.atan2(back))),
+        Check { colleague: colleague::of(places, spot, &line), ..check },
+        line,
         Visibility::default(),
     )
 }

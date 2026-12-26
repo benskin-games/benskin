@@ -9,11 +9,9 @@
 //! Long before that, a colleague beside the road flashes their headlamp at the player. Nobody warns
 //! about a second officer on the way around, and nobody warns a player whom the riders call a rival.
 
-use std::f32::consts::PI;
-
 use benskin_sim::{
-    checkpoint::{Officer, PULLED_OVER, WARNED},
-    spots::{COLLEAGUE_BESIDE, SEEN_FROM},
+    checkpoint::{Officer, PULLED_OVER},
+    spots::SEEN_FROM,
 };
 use bevy::prelude::*;
 
@@ -62,15 +60,14 @@ fn dress(
         let paint = MeshMaterial3d(materials.add(Color::WHITE));
         let glow = materials.add(StandardMaterial { base_color: LIGHT, unlit: true, ..default() });
         let mesh = scene(check.officer(), check.side(), ground);
-        let x = -COLLEAGUE_BESIDE * check.side();
-        let place = Vec3::new(x, ground(x, WARNED) + bike::SIZE.y / 2.0, WARNED);
-        // They look at the player.
-        let facing = Quat::from_rotation_y(PI);
+        let mut colleague = *check.colleague();
+        let Vec3 { x, z, .. } = colleague.translation;
+        colleague.translation.y = ground(x, z) + bike::SIZE.y / 2.0;
         let colleague = (
             Name::new("Colleague"),
             Mesh3d(meshes.add(bike_mesh_in(GREEN))),
             paint.clone(),
-            Transform::from_translation(place).with_rotation(facing),
+            colleague,
         );
         let lamp = (
             Flash,
@@ -92,14 +89,14 @@ fn dress(
 fn flash(
     time: Res<Time>,
     bike: Single<&Transform, With<Bike>>,
-    checks: Query<(&Check, &Transform), Without<Flash>>,
+    checks: Query<&Check>,
     parents: Query<&ChildOf>,
     mut lamps: Query<(Entity, &GlobalTransform, &mut Visibility), With<Flash>>,
 ) {
     for (lamp, place, mut visibility) in &mut lamps {
         let check = parents.iter_ancestors(lamp).find_map(|parent| checks.get(parent).ok());
-        let Some((check, line)) = check else { continue };
-        let ahead = (bike.translation - place.translation()).dot(line.rotation * Vec3::Z);
+        let Some(check) = check else { continue };
+        let ahead = (bike.translation - place.translation()).dot(*place.forward());
         let warns = check.answer().is_none() && (0.0..SEEN_FROM).contains(&ahead);
         let on = warns && (time.elapsed_secs_wrapped() * FLASHES).fract() < 0.5;
         visibility.set_if_neq(if on { Visibility::Inherited } else { Visibility::Hidden });
