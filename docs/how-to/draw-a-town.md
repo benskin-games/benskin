@@ -32,7 +32,8 @@ The large town is the example: `scripts/town/large_town.py`.
 1. Say in your file who lives where: `LIFE` for the small streets of each quarter and `BIGLIFE` for its large
    roads. The names are those of `Life` in the game, such as `old-homes`. `PAVED` and `QUALITY` are for paving
    stones and for the state of a road.
-2. Write what only your town needs, such as a roundabout, in the function `edit`. Leave it out if there is
+2. Write what only your town needs, such as a roundabout, in the function `edit`. That of the large town
+   also cuts the small streets out of `AREAS`, the rectangles of its large buildings. Leave it out if there is
    nothing.
 3. Write the file of the streets and look for faults:
 
@@ -41,8 +42,11 @@ The large town is the example: `scripts/town/large_town.py`.
    python3 check.py ../../data/towns/mbouda.toml
    ```
 
+   `POWER` in your file lists the places that the large power lines join. The first one starts at the power
+   station.
+
    `components` must be one number: every street hangs together. `unjoined crossings` must be 0.
-4. Read it in the Rust file of your map with `drawn::lanes(include_str!(…))`. That file keeps the places,
+4. Read it in the Rust file of your map with `drawn::town(include_str!(…))`: it has the `lanes` and the `power`. That file keeps the places,
    the zones, the gates and the hills.
 
 ## The file of the streets
