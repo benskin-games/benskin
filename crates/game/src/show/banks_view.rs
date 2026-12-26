@@ -87,15 +87,11 @@ impl Plugin for BanksViewPlugin {
             (
                 follow_the_level.run_if(resource_exists_and_changed::<QualityChoice>),
                 join_what_is_far,
-                (hide_the_sea, hide_what_is_upstream),
+                hide_the_sea,
             ),
         );
     }
 }
-
-/// The rivers just beyond the map, and the ground that they are in.
-#[derive(Component)]
-struct Upstream(Area);
 
 /// The squares of the water in each part of the map with sides of this length, and the middle of that
 /// part.
@@ -150,16 +146,18 @@ fn dress(
         let near = waters.within(&around(middle, PART + 40.0));
         let (ground, water) = sheet::near(&near, &squares);
         show(ground, water, middle, Some(Part { is_far: false }));
-        let (ground, water) = sheet::far(&near, &squares);
+        let (ground, water) = sheet::far(waters, &near, &squares);
         show(ground, water, middle, Some(Part { is_far: true }));
     }
-    let rivers = sheet::upstream(&town.0)
-        .map(|(ground, water, area)| (show(ground, water, Vec2::ZERO, None), area));
+    for (squares, area) in sheet::upstream(&town.0) {
+        let middle = area.middle().into();
+        let (ground, water) = sheet::near(waters, &squares);
+        show(ground, water, middle, Some(Part { is_far: false }));
+        let (ground, water) = sheet::far(waters, waters, &squares);
+        show(ground, water, middle, Some(Part { is_far: true }));
+    }
     let sea = sheet::beyond_the_coast(&town.0)
         .map(|(ground, water, starts)| (show(ground, water, Vec2::ZERO, None), starts));
-    if let Some((rivers, area)) = rivers {
-        commands.entity(rivers).insert(Upstream(area));
-    }
     if let Some((sea, starts)) = sea {
         commands.entity(sea).insert(OpenSea(starts));
     }
@@ -234,20 +232,6 @@ fn hide_the_sea(eye: Query<&Transform, Eye>, mut sea: Query<(&OpenSea, &mut Visi
     let Ok(eye) = eye.single() else { return };
     for (sea, mut shown) in &mut sea {
         let is_near = sea.0 - eye.translation.z < SEA_SEEN;
-        shown.set_if_neq(if is_near { Visibility::Inherited } else { Visibility::Hidden });
-    }
-}
-
-/// The rivers beyond the map show no further than the ones on it.
-fn hide_what_is_upstream(
-    choice: Option<Res<QualityChoice>>,
-    eye: Query<&Transform, Eye>,
-    mut rivers: Query<(&Upstream, &mut Visibility)>,
-) {
-    let Ok(eye) = eye.single() else { return };
-    let (_, last) = Part::ends(quality::now(choice));
-    for (rivers, mut shown) in &mut rivers {
-        let is_near = rivers.0.distance(eye.translation.x, eye.translation.z) < last;
         shown.set_if_neq(if is_near { Visibility::Inherited } else { Visibility::Hidden });
     }
 }

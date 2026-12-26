@@ -21,8 +21,9 @@ pub(super) fn draw<const N: usize>(
 ) {
     let waters = &map.waters;
     for river in &waters.rivers {
-        let half = river.half_width.max(THINNEST);
-        for ends in river.points().windows(2) {
+        let edges = river.edges();
+        for (ends, wide) in river.points().windows(2).zip(edges.windows(2)) {
+            let half = ((wide[0].0 + wide[0].1 + wide[1].0 + wide[1].1) / 4.0).max(THINNEST);
             let ((x, z), (to_x, to_z)) = (ends[0], ends[1]);
             let long = (to_x - x).hypot(to_z - z).max(f32::MIN_POSITIVE);
             let ahead = ((to_x - x) / long, (to_z - z) / long);
