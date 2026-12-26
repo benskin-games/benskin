@@ -26,6 +26,17 @@ The shader lays mud on the shallow part, up to 0.24 m high, so the water ends in
 Grass, bushes and trees grow on the banks, almost down to the water.
 A river that opens before the sea is a `River::with_mouth`.
 
+The shallower a river is, the wilder it is (`River::wild`). `water/stream.rs` says how the water moves:
+
+| Depth | Fastest water | How it looks |
+|---|---|---|
+| 0.4 m or less | 2.1 m per second | Humps over the stones, threads of white water |
+| 3 m or more | 0.5 m per second | Smooth, with some bubbles |
+
+Between these depths, both change evenly. In each river, the water beside a bank has a quarter of the
+full speed, and in a bend the outside is the fastest. Leaves, bubbles and streaks of mud float down.
+The shader has the same two speeds, in `FLOWS`. The current does not push the player yet.
+
 The coast goes along the whole south, about `z` = 700 to 750. Its beach is 9 metres wide, with pale
 sand like the one of Kribi. The sea is as deep as a person about 7 metres out.
 
