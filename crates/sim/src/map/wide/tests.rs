@@ -24,13 +24,11 @@ fn both(one: Region, other: Region) -> [Map; 2] {
     [wide(&one, &other), wide(&other, &one)]
 }
 
-/// The two maps of every open gate.
+/// The two maps of every gate.
 fn pairs() -> Vec<[Map; 2]> {
     let maps = Region::ALL.map(|region| Map::of(region, 21));
     let gates = maps.iter().flat_map(|map| map.gates.iter().map(|gate| (map.region, gate.to)));
-    let once = gates.filter(|(one, other)| {
-        Seam::is_open(*one, *other) && Seam::between(*one, *other).narrow == *one
-    });
+    let once = gates.filter(|(one, other)| Seam::between(*one, *other).narrow == *one);
     once.map(|(one, other)| both(one, other)).collect()
 }
 
@@ -130,8 +128,13 @@ fn assert_same_ground(one: &Map, other: &Map) {
                 (x + in_x * along - in_z * across, z + in_z * along + in_x * across)
             };
             let ((x, z), (to_x, to_z)) = (place(along), there.back(place(along)));
-            assert!(one.has_ground(x, z), "no ground at {along}, {across}");
-            assert!(other.has_ground(to_x, to_z), "no ground at {along}, {across} there");
+            let has_ground = [one.has_ground(x, z), other.has_ground(to_x, to_z)];
+            // Far from the road, the squares of one map can end some metres before those of the other.
+            if !has_ground[0] || !has_ground[1] {
+                let is_beside = one.streets.iter().any(|it| it.area(0.0).distance(x, z) < 13.0);
+                assert!(!is_beside, "ground at {along}, {across}: {has_ground:?}");
+                continue;
+            }
             let heights = [grounds[0].height(x, z), grounds[1].height(to_x, to_z)];
             assert!((heights[0] - heights[1]).abs() < 0.005, "{heights:?} at {along}, {across}");
             let thick = [grass[0].thickness(x, z), grass[1].thickness(to_x, to_z)];

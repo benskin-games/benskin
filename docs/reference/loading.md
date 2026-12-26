@@ -12,8 +12,8 @@ The code is in `crates/game/src/show/town_view`.
 | Before the player sees the map | Everything that shows within 700 m comes, and so do the plants. The picture is dark and the ride waits, for a minute at most |
 | During the ride | A model comes 150 m before anybody can see it. The nearest comes first, and six load at a time |
 | Later | A model goes when the last thing that shows it is 100 m farther than that |
-| Behind an [open gate](town-plan.md#open-gates) | What the new map does not have goes. The picture stays as it is |
-| Behind any other gate | What the new map does not have goes. The picture stays dark until the first models are there |
+| Behind [a gate](town-plan.md#open-gates) | What the new map does not have goes. The picture stays as it is |
+| Behind a gate, when the next map was not ready | What the new map does not have goes. The picture stays dark until the first models are there |
 
 The [level](quality.md) says how far houses show: 220 m on Least and Light, 700 m on Medium, and the whole map
 from Strong up. So on Strong and Full, the rest of the map also comes during the ride.
@@ -72,7 +72,7 @@ the animals, comes a little later and a few at a time.
 
 The models that show first on the next map load while the player is less than 300 m from the gate.
 
-Behind an [open gate](town-plan.md#open-gates), the picture never goes dark. The ground and the far houses
+The picture never goes dark at [a gate](town-plan.md#open-gates) when the next map is ready. The ground and the far houses
 of the last map stay until the next map has made its own, which takes 60 frames or more. The code is in
 `crates/game/src/show/lingers.rs`.
 
