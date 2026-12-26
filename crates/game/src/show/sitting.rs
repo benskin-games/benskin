@@ -7,6 +7,7 @@ use bevy::prelude::*;
 use crate::{
     bones::{towards, turn},
     client,
+    floored::Floored,
     townsfolk::Townsperson,
     walking::Shown,
 };
@@ -71,22 +72,23 @@ pub(crate) fn find_the_legs(
     }
 }
 
-/// Runs after the clips have moved the bones.
+/// Runs after the clips have moved the bones, and before a fall moves them.
 pub(crate) fn sit(
     time: Res<Time>,
-    people: Query<&Townsperson>,
+    people: Query<(&Townsperson, Has<Floored>)>,
     mut sitting: Query<(Entity, &ChildOf, &InheritedVisibility, &mut Sits)>,
     parents: Query<&ChildOf>,
     mut places: Query<&mut Transform>,
 ) {
     let share = 1.0 - (-BENDS * time.delta_secs()).exp();
     for (model, body, visible, mut sits) in &mut sitting {
-        let Ok(person) = people.get(body.parent()) else { continue };
+        let Ok((person, is_down)) = people.get(body.parent()) else { continue };
         let wanted = if person.does == Does::Sits { 1.0 } else { 0.0 };
         if wanted == 0.0 && sits.down == 0.0 {
             continue;
         }
-        sits.down += (wanted - sits.down) * share;
+        // Whoever falls off the chair has no pose any more, only the fall.
+        sits.down = if is_down { 0.0 } else { sits.down + (wanted - sits.down) * share };
         if wanted == 0.0 && sits.down < 0.01 {
             sits.down = 0.0;
         }
