@@ -130,6 +130,22 @@ const SHORES: [Area; 4] = [
     Area { low: (-890.0, 840.0), high: (-690.0, 960.0) },
 ];
 
+/// The paths along the water, in the open: from the way to the forest along the north shore of the lake to the
+/// first village, then to the end of the lake and down the river to the road. The forest hides the water from
+/// the road.
+const ALONG_THE_WATER: [&[Point]; 2] = [
+    &[
+        PATH[1],
+        (-70.0, 893.0),
+        (-150.0, 862.0),
+        (-240.0, 848.0),
+        (-310.0, 862.0),
+        (-370.0, 905.0),
+        (-440.0, 875.0),
+    ],
+    &[(-440.0, 875.0), (-510.0, 918.0), (-600.0, 950.0), (-680.0, 900.0), (-760.0, 810.0)],
+];
+
 /// The part of the great river that this map knows. It ends a little behind the borders to the large town
 /// and to the village in the forest, where the river is theirs.
 const WATER: Area = Area { low: (-1_045.0, 400.0), high: (200.0, 1_160.0) };
@@ -190,9 +206,12 @@ pub(super) fn plan() -> Plan {
     let mut lanes = vec![road, lane(&TO_THE_SLOPE, QUALITY, Life::OpenRoad)];
     let own = VILLAGES.iter().flat_map(|village| village.lanes);
     lanes.extend(own.map(|points| lane(points, 0.15, Life::OldHomes)));
-    let parts =
-        PATH.windows(2).map(|ends| Street::new(ends[0], ends[1], 0.35, Life::Forest).path());
-    lanes.push(parts.collect());
+    let path = |points: &[Point]| {
+        let parts = points.windows(2);
+        parts.map(|ends| Street::new(ends[0], ends[1], 0.35, Life::Forest).path()).collect()
+    };
+    lanes.push(path(&PATH));
+    lanes.extend(ALONG_THE_WATER.map(path));
 
     let wide: Vec<Area> =
         VILLAGES.iter().map(|it| it.area).chain(PASSES).chain([FORK]).chain(SHORES).collect();
