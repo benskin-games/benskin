@@ -17,7 +17,7 @@ use crate::{
     client::{self, Client, Passenger},
     floor::Floor,
     knock::Knocked,
-    moving::Moves,
+    moving::{Beyond, Moves},
     on_foot::{self, OnFoot},
     riders::Waving,
     rides::{GoesTo, Patience, Travels},
@@ -95,7 +95,7 @@ pub struct Leaves;
 pub(crate) fn end_the_ride(commands: &mut Commands, client: Entity) {
     commands
         .entity(client)
-        .remove::<(Client, Travels, Flees, GoesTo, Patience, OnBoard, Moves)>()
+        .remove::<(Client, Travels, Flees, GoesTo, Patience, OnBoard, Moves, Beyond)>()
         .insert(Leaves);
 }
 

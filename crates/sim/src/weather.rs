@@ -22,6 +22,8 @@ const SUN_AT_THE_START: f32 = 0.4;
 const SUN_AFTER_RAIN: f32 = 0.75;
 /// Share of the day after which no sun is strong: 18:15, on a day from 7:00 to 22:00.
 const SUNSET: f32 = 0.75;
+/// The night after a day, as a share of that day: from 22:00 to 7:00, after a day from 7:00 to 22:00.
+const NIGHT: (u32, u32) = (3, 5);
 /// How often a rain is torrential. Every other one is light or steady.
 const TORRENTIAL: f32 = 0.5;
 /// How hard each kind falls, as a share of the heaviest rain.
@@ -40,6 +42,12 @@ const SOAKS_IN: f32 = 40.0;
 const DRIES_IN: f32 = 120.0;
 /// Seconds that dry a soaked street in strong sun.
 const DRIES_IN_THE_SUN: f32 = 60.0;
+
+/// How long a day of this length lasts with the night after it, in seconds.
+#[must_use]
+pub fn with_the_night(day: u32) -> u32 {
+    day.saturating_add((u64::from(day) * u64::from(NIGHT.0) / u64::from(NIGHT.1)) as u32)
+}
 
 /// The weather over a ride.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -150,7 +158,7 @@ fn draw_rainfall(dice: &mut Rng) -> f32 {
 }
 
 impl Sky {
-    /// The sky of a day from a seed. The same seed always gives the same sky.
+    /// The sky of a day from a seed, and of the night after it. The same seed always gives the same sky.
     #[must_use]
     pub fn of_day(seed: u64, day: u32) -> Self {
         let mut rng = Rng::with_seed(seed);
@@ -158,6 +166,7 @@ impl Sky {
         let mut spells = Vec::new();
         let mut start = 0;
         let mut previous = None;
+        let morning = with_the_night(day);
         loop {
             let weather = draw_weather(&mut rng, previous, start as f32 / day.max(1) as f32);
             if previous != Some(weather) {
@@ -166,13 +175,13 @@ impl Sky {
                 spells.push(Spell { start, weather, rainfall });
             }
             previous = Some(weather);
-            if start >= day {
+            if start >= morning {
                 break;
             }
             let (shortest, longest) =
                 if weather == Weather::Rain { RAIN_SPELL } else { OPEN_SPELL };
             let next = start.saturating_add(rng.u32(shortest..=longest));
-            if next >= day {
+            if next >= morning {
                 break;
             }
             start = next;
@@ -202,7 +211,7 @@ impl Sky {
         sky
     }
 
-    /// How long the day lasts, in seconds. A sky that never changes belongs to no day.
+    /// How long the day lasts without its night, in seconds. A sky that never changes belongs to no day.
     #[must_use]
     pub fn length(&self) -> Option<u32> {
         self.length

@@ -12,7 +12,7 @@ use benskin_sim::{
 
 use super::{MODULES, Module, Scene, Unit, place};
 use crate::{
-    daylight::{MORNING, NIGHT},
+    daylight::by_the_clock,
     savings::{item_name, part_name},
 };
 
@@ -22,7 +22,7 @@ use picture::Picture;
 
 const OPTIONS: &str = "\
 Options, after the unit:
-  --hour 20.5          The hour, from 7 to 22
+  --hour 20.5          The hour, from 0 to 24
   --weather rain       dry, sun or rain. It stays
   --map mountain-town  Another map than the large town
   --at market          Start at a unit of `place`, or at 0,160,0,20: x and z, then where to look
@@ -111,7 +111,9 @@ impl Options {
             }
             let mut value = || words.next().ok_or_else(|| format!("{option} needs a value"));
             match option.as_str() {
-                "--hour" => options.hour = Some(number(option, value()?, MORNING, NIGHT)?),
+                "--hour" => {
+                    options.hour = by_the_clock(number(option, value()?, 0.0, 24.0)?);
+                }
                 "--weather" => options.weather = Some(weather(value()?)?),
                 "--map" => options.map = Some(map(value()?)?),
                 "--at" => options.at = Some(place_name(value()?)?),
