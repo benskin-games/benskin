@@ -195,7 +195,7 @@ impl Look {
             let (whole, middle) = if level == Level::Least { (3.0, 28.0) } else { (3.5, 30.0) };
             return Reach { whole, middle };
         }
-        if matches!(self, Self::Detailed(..)) {
+        if matches!(self, Self::Detailed(..) | Self::OffATerrace(_)) {
             return super::detailed::REACH;
         }
         if self.is_spread_goods() {
