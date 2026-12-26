@@ -76,7 +76,10 @@ impl Plugin for OpenWaterPlugin {
     fn build(&self, app: &mut App) {
         // A test has nothing to draw with.
         if app.world().contains_resource::<AssetServer>() {
-            load_shader_library!(app, "eddies.wesl");
+            // The test of the settings page loads assets, but it has no shaders.
+            if app.world().contains_resource::<Assets<Shader>>() {
+                load_shader_library!(app, "eddies.wesl");
+            }
             embedded_asset!(app, "open_water.wesl");
             app.add_plugins(MaterialPlugin::<OpenWater>::default());
         } else {
