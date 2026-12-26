@@ -14,6 +14,7 @@ use crate::{
     busy::Paid,
     client::Client,
     fallen_poles::{FallenPoles, Hands},
+    games::OpenGame,
     knock,
     purse::Purse,
     runaway::Prices,
@@ -47,6 +48,11 @@ pub(crate) struct Job {
 pub struct Washing(pub(crate) Option<Job>);
 
 impl Washing {
+    /// Whether a wash is paid and not over yet.
+    pub(crate) fn is_on(&self) -> bool {
+        self.0.is_some()
+    }
+
     /// Whether water runs over the bike now.
     pub(crate) fn runs(&self) -> bool {
         self.0.is_some_and(|job| job.comes <= 0.0)
@@ -60,9 +66,15 @@ impl Plugin for WashingPlugin {
     fn build(&self, app: &mut App) {
         app.add_message::<Wash>()
             .init_resource::<Washing>()
+            .add_systems(OpenGame, stop)
             // One press pays once: the crew of a pole takes its money after this.
             .add_systems(FixedUpdate, (pay, wash).chain().before(knock::hit));
     }
+}
+
+/// The game that opens has no part in a wash of the one before.
+fn stop(mut washing: ResMut<Washing>) {
+    washing.0 = None;
 }
 
 type OfTheClients<'w, 's, T> = Query<'w, 's, T, (With<Client>, Without<Bike>)>;

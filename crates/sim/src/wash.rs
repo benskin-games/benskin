@@ -98,7 +98,11 @@ mod tests {
                 clutter(&map).into_iter().filter(|it| it.kind == Clutter::Wash).collect();
             println!("{region:?}: {} of them", washes.len());
             assert!(!washes.is_empty(), "nobody in {region:?}");
-            for wash in &washes {
+            for (number, wash) in washes.iter().enumerate() {
+                for other in &washes[number + 1..] {
+                    let (x, z) = other.area.middle();
+                    assert!(wash.area.distance(x, z) >= APART, "{region:?}");
+                }
                 let (x, z) = wash.area.middle();
                 let near = map.streets.iter().any(|street| {
                     let (at_x, at_z) = street.nearest(x, z);

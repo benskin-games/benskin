@@ -4,7 +4,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-use benskin_sim::{map::Map, region::Region as Place, relief::Relief};
+use benskin_sim::{clutter::clutter, map::Map, region::Region as Place, relief::Relief};
 use bevy::{
     log::LogPlugin,
     render::{RenderPlugin, settings::WgpuSettings},
@@ -21,6 +21,7 @@ use crate::{
     ground::{Shape, Town},
     soup::Soup,
     street,
+    town::is_scenery,
 };
 
 mod ahead;
@@ -187,8 +188,12 @@ fn fits_the_lowest_tier(map: &Map, far: &[(Region, Mesh)]) {
         let paint = coats::coat_of(it.kind, it.variant).map(std::ptr::from_ref);
         (Vec2::from(it.area.middle()), Look::Vehicle(it.kind), paint)
     });
+    // Of what people keep beside their house, only the water of a washer shows here.
+    let water = clutter(map).into_iter().filter(|it| !is_scenery(it.kind));
+    let water = water.map(|it| (Vec2::from(it.area.middle()), Look::Beside(it.kind)));
     let town: Vec<_> = buildings
         .chain(objects)
+        .chain(water)
         .chain(lamps)
         .map(|(at, look)| (at, look, None))
         .chain(vehicles)

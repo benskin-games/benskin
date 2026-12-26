@@ -34,6 +34,7 @@ use crate::{
         night::{Place, Slept},
     },
     travel::{self, GoThere},
+    washing::Washing,
     weather::{self, Day, DaysBefore, FirstHour},
 };
 
@@ -311,7 +312,7 @@ fn save(
     (purse, days, day, town): (Res<Purse>, Res<DaysBefore>, Res<Day>, Res<Town>),
     bike: Single<(&Fitted, &Damage, &Lent, &Soiled), With<Bike>>,
     stolen: Query<&StolenBike>,
-    slept: Option<Res<Slept>>,
+    (slept, washing): (Option<Res<Slept>>, Res<Washing>),
     store: Res<Store>,
     mut known: ResMut<Savings>,
 ) {
@@ -323,7 +324,8 @@ fn save(
         wallet: purse.wallet(),
         kit: fitted.0,
         broken: damage.0,
-        mud: Mud::of(&soiled.0),
+        // The wash is paid: who leaves the game before its end finds the bike clean.
+        mud: if washing.is_on() { Mud::default() } else { Mud::of(&soiled.0) },
         loan: lent.0,
         days: days.0,
         second: day.second(),

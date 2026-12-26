@@ -5,13 +5,18 @@ use std::time::Duration;
 use avian3d::prelude::*;
 use benskin::{
     SimulationPlugin,
+    adapters::MemoryStore,
     bike::Bike,
     client::Client,
+    games::OpenGame,
     ground::Town,
     on_foot::{ChangeSeat, OnFoot},
     parts::Damage,
+    ports::TextStore,
     purse::Purse,
+    quality::QualityChoice,
     runaway::Prices,
+    savings::SavingsPlugin,
     soiled::{DriverShoes, Soiled},
     washing::Wash,
     weather::DaysBefore,
@@ -20,6 +25,7 @@ use benskin_sim::{
     clutter::{Clutter, clutter},
     dirt::Dirt,
     parts::{Broken, Part},
+    quality::{Platform, Quality},
     soil::Soil,
     wallet::Wallet,
 };
@@ -30,7 +36,7 @@ const STEPS: u32 = 64;
 /// How high the middle of the bike is above the ground, in metres.
 const HEIGHT: f32 = 0.55;
 
-fn simulation() -> App {
+fn simulation(more: impl FnOnce(&mut App)) -> App {
     let mut app = App::new();
     app.add_plugins((
         MinimalPlugins,
@@ -40,6 +46,7 @@ fn simulation() -> App {
         SimulationPlugin,
     ))
     .insert_resource(TimeUpdateStrategy::ManualDuration(Duration::from_secs_f64(1.0 / 64.0)));
+    more(&mut app);
     app.finish();
     app.cleanup();
     app.update();
@@ -48,7 +55,12 @@ fn simulation() -> App {
 
 /// A muddy bike at rest, this far from the road side of the first washer, and this much cash.
 fn beside_a_washer(away: f32, cash: i64) -> App {
-    let mut app = simulation();
+    beside_a_washer_with(away, cash, |_| ())
+}
+
+/// The same in a game with something more in it.
+fn beside_a_washer_with(away: f32, cash: i64, more: impl FnOnce(&mut App)) -> App {
+    let mut app = simulation(more);
     let map = &app.world().resource::<Town>().0;
     let wash = clutter(map).into_iter().find(|it| it.kind == Clutter::Wash);
     let place = wash.map(|it| Vec2::from(it.area.middle()) + Vec2::from(it.towards) * away);
@@ -173,4 +185,46 @@ fn a_new_morning_washes_nothing() {
     wait(&mut app, 1);
     let after = mud(&mut app);
     assert!(after[0] > 0.7 && after[1] > 0.7, "{after:?}");
+}
+
+#[test]
+fn someone_washes_on_every_level_of_a_phone() {
+    for tier in Quality::ALL {
+        let choice = QualityChoice { tier, platform: Platform::Phone };
+        let mut app = beside_a_washer_with(5.0, 1_000, |app| {
+            app.insert_resource(choice);
+        });
+        ask(&mut app);
+        assert_eq!(cash(&app), 1_000 - price(&app), "{tier:?}");
+    }
+}
+
+#[test]
+fn who_leaves_the_game_during_a_wash_finds_a_clean_bike() {
+    let store = MemoryStore::default();
+    let kept = store.clone();
+    let mut app = beside_a_washer_with(5.0, 1_000, |app| {
+        app.add_plugins(SavingsPlugin::new(kept));
+    });
+    let is_muddy = || store.load().is_some_and(|text| text.contains("mud "));
+    assert!(is_muddy());
+    ask(&mut app);
+    assert_eq!(cash(&app), 1_000 - price(&app));
+    assert!(!is_muddy());
+    // Who rides off keeps the mud, and the savings know it.
+    let world = app.world_mut();
+    let place = world.query_filtered::<&Transform, With<Bike>>().single(world).unwrap().translation;
+    put(&mut app, place.xz() + Vec2::splat(1.0));
+    wait(&mut app, 1);
+    assert!(is_muddy());
+}
+
+#[test]
+fn a_wash_ends_with_its_game() {
+    let mut app = beside_a_washer(5.0, 1_000);
+    ask(&mut app);
+    app.world_mut().run_schedule(OpenGame);
+    dirty(&mut app);
+    wait(&mut app, 15);
+    assert!(mud(&mut app)[0] > 0.7);
 }

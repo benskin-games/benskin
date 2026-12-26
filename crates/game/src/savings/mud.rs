@@ -11,8 +11,17 @@ pub(super) struct Mud([u8; Soil::ALL.len()]);
 const STEPS: f32 = 10.0;
 
 impl Mud {
+    /// The steps of all soils together are the whole amount, rounded once. So many thin layers never
+    /// grow: the soils with the most mud left over get the steps that are missing.
     pub(super) fn of(dirt: &Dirt) -> Self {
-        Self(dirt.earth().map(|share| (share * STEPS).round() as u8))
+        let exact = dirt.earth().map(|share| share * STEPS);
+        let mut steps = exact.map(|it| it as u8);
+        let whole = (dirt.amount() * STEPS).round() as u8;
+        let missing = whole.saturating_sub(steps.iter().sum());
+        let mut soils: [usize; Soil::ALL.len()] = std::array::from_fn(|soil| soil);
+        soils.sort_by(|&one, &other| exact[other].fract().total_cmp(&exact[one].fract()));
+        soils.into_iter().take(missing.into()).for_each(|soil| steps[soil] += 1);
+        Self(steps)
     }
 
     pub(super) fn dirt(self) -> Dirt {
@@ -38,6 +47,17 @@ impl Mud {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn thin_layers_of_many_soils_never_grow() {
+        for share in [0.01, 0.04, 0.05, 0.06, 0.12] {
+            let dirt = Dirt::mixed([share; Soil::ALL.len()]);
+            let first = Mud::of(&dirt);
+            assert!((first.dirt().amount() - dirt.amount()).abs() < 0.051, "{share}");
+            // Another start changes nothing any more.
+            assert_eq!(Mud::of(&first.dirt()), first, "{share}");
+        }
+    }
 
     #[test]
     fn the_mud_comes_back_and_a_damaged_line_is_clean() {

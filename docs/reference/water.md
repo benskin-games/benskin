@@ -100,7 +100,8 @@ A driver with a dirty bike or dirty shoes stops within 9 m of the drum, on the b
 button shows the price. The key R does the same, but it mends a small part of the bike and puts up a
 fallen pole first. The man walks to the bike and washes it for 8 seconds. The bike, the shoes of
 the driver and those of the clients on the seat get clean little by little. The clients wait
-meanwhile. Who rides off keeps the rest of the mud, and gets no money back.
+meanwhile. Who rides off keeps the rest of the mud, and gets no money back. Who leaves the game
+during a wash finds the bike clean at the next start.
 
 The price is `bike` under `[wash]` in `data/tariffs.toml`, and the time is `wash` under `[time]`. The simulated days
 have no wash, because mud changes no ride.
