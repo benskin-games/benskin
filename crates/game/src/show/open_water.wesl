@@ -8,7 +8,7 @@ import bevy_pbr::render::{
     pbr_functions::{apply_pbr_lighting, main_pass_post_lighting_processing},
 };
 import benskin::show::street_water::{
-    glitter, mirror_fits, mirror_place, mirrors, noise, overcast, ring, sky_in, stirred, street_in, waves_reach,
+    beaten, blurred, glitter, mirror_fits, mirror_place, mirrors, noise, overcast, sky_in, stirred, street_in, waves_reach,
 };
 
 struct Surface {
@@ -128,12 +128,15 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     }
     let near = 1.0 - smoothstep(0.3, 1.0, far / DETAIL_SEEN);
     var tip = vec2(0.0);
+    var white = 0.0;
     if near > 0.0 {
         let flow = in.uv_b * FLOWS + vec2(0.0, -0.5) * salt;
         tip = carried(place, flow, seconds) * mix(0.07, 0.085, salt) * (1.0 + 0.7 * surface.wind) * near;
         if surface.rain > 0.0 {
-            var rings = ring(place, seconds) + ring(place.yx + 17.3, seconds * 1.13).yx;
-            tip += rings * 0.38 * surface.rain * (1.0 - smoothstep(0.1, 0.35, far / DETAIL_SEEN));
+            let seen = surface.rain * (1.0 - smoothstep(0.15, 0.45, far / DETAIL_SEEN));
+            let beats = beaten(place, seconds, seen, surface.fine);
+            tip += beats.xy;
+            white = beats.z;
         }
     }
     var foam = 0.0;
@@ -149,6 +152,7 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     // What moves in the water leaves foam for a moment.
     foam = max(foam, smoothstep(0.55, 0.95, noise(place * 11.0 + pushed.xy * 4.0).x * 0.7 + 0.5 * pushed.z)
         * pushed.z * 0.6);
+    foam = max(foam, 0.6 * white);
     pbr_input.N = normalize(vec3(-tip.x, 1.0, -tip.y));
 
     // The way of the light through the water.
@@ -181,6 +185,7 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     } else {
         above *= overcast(ray, far);
     }
+    above = blurred(above, surface.rain, far);
     // The sea lies wide open: its light changes less from one wave to the next.
     let shine = above * mix(TINT, vec3(1.0), salt) * mix(glitter(eye, pbr_input.N, ray), 1.0, 0.45 * salt);
     // One sees the bed through what is left.

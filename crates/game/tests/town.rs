@@ -140,7 +140,8 @@ fn only_what_is_around_the_driver_exists_and_nothing_is_left_behind() {
     let mut app = new_app();
     let mut stay = |x: f32, z: f32| {
         put(&mut app, x, z, 0.0);
-        for _ in 0..100 {
+        // Eight things appear in each step, and some 1,500 stand around the middle of the town.
+        for _ in 0..500 {
             app.update();
         }
         (streamed(&mut app), app.world().entities().count_spawned())

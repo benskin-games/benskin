@@ -43,6 +43,7 @@ pub mod runaway;
 pub mod second_client;
 pub mod seeds;
 pub mod soak;
+pub mod soiled;
 pub mod speech;
 pub(crate) mod standing;
 pub mod stir;

@@ -97,6 +97,12 @@ impl Day {
         self.sky.coming(self.second())
     }
 
+    /// How hard it rains, from 0 when it does not to 1 for a torrential rain.
+    #[must_use]
+    pub fn rainfall(&self) -> f32 {
+        self.sky.rainfall(self.second())
+    }
+
     /// How strongly the wind blows, from 0 to 1.
     #[must_use]
     pub fn wind(&self) -> f32 {
