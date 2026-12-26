@@ -20,6 +20,8 @@ const MOST_BENT: f32 = 0.16;
 /// Nor further than this share of the width of the triangle. The long and narrow edge of a wall
 /// turns towards the corner at each end, and would swell like a barrel between them.
 const MOST_OF_THE_WIDTH: f32 = 0.4;
+/// Someone with this many triangles is round already: the fine copy of a person.
+const ROUND_ALREADY: usize = 20_000;
 
 /// The new corners of one triangle: on its first side, from its first corner to its second one, and
 /// so on. A side that is straight has none.
@@ -87,7 +89,8 @@ pub(crate) fn pieces(new: &NewCorners) -> Vec<[usize; 3]> {
     }
 }
 
-/// More triangles for the round parts of a mesh from a file, with its bones and its texture.
+/// More triangles for the round parts of a mesh from a file, with its bones and its texture. Nothing
+/// for a fine copy with bones, because many people near the camera would cost too much.
 pub(crate) fn rounder(mesh: &Mesh) -> Option<Mesh> {
     let corners = mesh.attribute(Mesh::ATTRIBUTE_POSITION)?.as_float3()?;
     let normals = mesh.attribute(Mesh::ATTRIBUTE_NORMAL)?.as_float3()?;
@@ -95,6 +98,9 @@ pub(crate) fn rounder(mesh: &Mesh) -> Option<Mesh> {
         Some(order) => order.iter().collect(),
         None => (0..corners.len()).collect(),
     };
+    if order.len() / 3 >= ROUND_ALREADY && mesh.contains_attribute(Mesh::ATTRIBUTE_JOINT_INDEX) {
+        return None;
+    }
     let (triangles, _) = order.as_chunks::<3>();
     let of = |all: &[[f32; 3]]| -> Vec<[Vec3; 3]> {
         triangles.iter().map(|it| it.map(|at| Vec3::from(all[at]))).collect()
@@ -232,6 +238,24 @@ mod tests {
     #[test]
     fn a_box_gets_no_more_triangles() {
         assert!(rounder(&Mesh::from(Cuboid::new(1.0, 2.0, 3.0))).is_none());
+    }
+
+    #[test]
+    fn a_fine_person_gets_no_more_triangles() {
+        let with_bones = |cuts: u32| {
+            let ball = Sphere::new(1.0).mesh().ico(cuts).unwrap();
+            let corners = ball.count_vertices();
+            ball.with_inserted_attribute(
+                Mesh::ATTRIBUTE_JOINT_INDEX,
+                VertexAttributeValues::Uint16x4(vec![[0; 4]; corners]),
+            )
+            .with_inserted_attribute(
+                Mesh::ATTRIBUTE_JOINT_WEIGHT,
+                vec![[1.0, 0.0, 0.0, 0.0]; corners],
+            )
+        };
+        assert!(rounder(&with_bones(4)).is_some());
+        assert!(rounder(&with_bones(40)).is_none());
     }
 
     #[test]

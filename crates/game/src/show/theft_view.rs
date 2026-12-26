@@ -29,7 +29,7 @@ const COLLEAGUES_NEAR: f32 = 12.0;
 /// A stand shows from this near, in metres. The lowest tier has few triangles left.
 const STAND_NEAR: (f32, f32) = (25.0, 90.0);
 /// The driver sits this far in front of a passenger, in metres.
-const IN_FRONT: f32 = 0.35;
+const IN_FRONT: f32 = 0.22;
 /// The colours that dull the paint of the old bike, and of the bike of a colleague.
 const RUSTY: Color = Color::srgb(0.62, 0.5, 0.45);
 const COLLEAGUES: Color = Color::srgb(0.45, 0.75, 1.0);
