@@ -46,8 +46,9 @@ pub(super) struct Ring {
 }
 
 impl Ring {
-    const SMALL: &[Self] =
-        &[Self { steps: (0.0, f32::MAX), lead: Lead::SHORT, casters: 0, cut: Cut::Squares(8.0) }];
+    /// One mesh: another one costs a phone more than the plants behind the camera do.
+    const WHOLE: &[Self] =
+        &[Self { steps: (0.0, f32::MAX), lead: Lead::SHORT, casters: 0, cut: Cut::Slices(1) }];
     const MEDIUM: &[Self] =
         &[Self { steps: (0.0, f32::MAX), lead: Lead::SHORT, casters: 1, cut: Cut::Squares(12.0) }];
 
@@ -74,7 +75,7 @@ pub(super) fn reach(level: Level) -> Reach {
             bushes: &[(12.0, FAR), (40.0, AFAR)],
             grass: &[(9.0, (2, 3)), (18.0, (2, 1)), (45.0, (4, 1))],
             shadows: 0.0,
-            rings: Ring::SMALL,
+            rings: Ring::WHOLE,
             most: 15_500,
         },
         Level::Light => Reach {
@@ -82,7 +83,7 @@ pub(super) fn reach(level: Level) -> Reach {
             bushes: &[(14.0, FAR), (45.0, AFAR)],
             grass: &[(10.0, (2, 3)), (20.0, (2, 1)), (55.0, (4, 1))],
             shadows: 0.0,
-            rings: Ring::SMALL,
+            rings: Ring::WHOLE,
             most: 20_000,
         },
         Level::Medium => Reach {
