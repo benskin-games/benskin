@@ -76,3 +76,18 @@ fn a_tree_on_a_hill_keeps_out_of_a_wall_as_on_level_ground() {
         assert_eq!(place, as_it_grew(look, foot + Vec3::Y * 9.0, &solid, &mut shapes));
     }
 }
+
+/// Two flat pictures that cross are a cross from above, with bare ground around it.
+#[test]
+fn a_tuft_opens_to_all_sides() {
+    for (seed, pictures) in (0..40).flat_map(|seed| [3, 5, 6].map(|it| (seed, it))) {
+        let mut copse = Copse::default();
+        copse.grass((Vec3::ZERO, 1.0), (1.0, pictures), Span::new(0.0, 9.0), seed);
+        let corners = copse.corners();
+        for side in 0..8u8 {
+            let way = Vec2::from_angle(f32::from(side) * std::f32::consts::TAU / 8.0);
+            let reach = corners.iter().map(|it| it.xz().dot(way)).fold(0.0, f32::max);
+            assert!(reach > 0.15, "{pictures} pictures, seed {seed}: {reach} m to side {side}");
+        }
+    }
+}

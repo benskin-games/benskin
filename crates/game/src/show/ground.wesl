@@ -289,7 +289,7 @@ fn ground(place: vec2<f32>, wet: f32, worn: f32) -> vec4<f32> {
     let green = smoothstep(0.44, 0.58, tufts) * step(0.01, grass);
     let blade = photo(TURF, TURF_WIDE, place, step_right, step_down);
     let blades = (0.3 + 1.25 * blade.y) * blade.x * (0.8 + 0.4 * wide.r);
-    let dry = smoothstep(0.35, 0.7, broad.r * 0.6 + wide.r * 0.4) * 0.6 * (1.0 - tended);
+    let dry = smoothstep(0.35, 0.7, broad.r * 0.6 + wide.r * 0.4) * 0.35 * (1.0 - tended);
     let leaves = mix(water.grass.rgb, water.dust.rgb * vec3(0.85, 0.95, 0.6), dry) * blades * shade;
     color = mix(color, leaves, green * 0.88);
     height *= 1.0 - green;
