@@ -62,23 +62,28 @@ impl Default for RidePlugin {
 
 impl Plugin for RidePlugin {
     fn build(&self, app: &mut App) {
-        let mut rider = if self.in_the_market {
-            app.add_systems(PostStartup, go_to_the_market.before(ground::load_around_the_bike));
-            let town = app.world().get_resource::<Town>();
-            let first = || Map::first(street::SEED);
+        let town = app.world().get_resource::<Town>();
+        let first = || Map::first(street::SEED);
+        let market = self.in_the_market.then(|| {
             Rider::in_the_market(self.seed, &town.map_or_else(first, |Town(map)| map.clone()))
-        } else {
-            Rider::new(self.seed)
-        };
+        });
+        let market = market.flatten();
+        let in_the_market = market.is_some();
+        if in_the_market {
+            app.add_systems(PostStartup, go_to_the_market.before(ground::load_around_the_bike));
+        } else if self.in_the_market {
+            warn!("this map has no large market: the ride is on its main street");
+        }
+        let mut rider = market.unwrap_or_else(|| Rider::new(self.seed));
         // In another town, the main street may be shorter.
-        if let Some(Town(map)) = app.world().get_resource().filter(|_| !self.in_the_market) {
+        if let Some(Town(map)) = app.world().get_resource().filter(|_| !in_the_market) {
             let main = map.streets.iter().filter(|it| it.main);
             let end = main.map(|it| it.from.1.min(it.to.1)).fold(0.0, f32::min);
             rider.ends.0 = rider.ends.0.max(end + BEFORE_THE_END);
         }
         app.insert_resource(rider)
             .insert_resource(Scene {
-                name: if self.in_the_market { "market" } else { "street" }.into(),
+                name: if in_the_market { "market" } else { "street" }.into(),
                 notes: vec![
                     "no chase: the bike never stops, so no client flees, and the rider is alone"
                         .into(),
@@ -115,20 +120,19 @@ impl Rider {
     }
 
     /// On the lane of the large market, wherever the map puts it.
-    fn in_the_market(seed: u64, map: &Map) -> Self {
+    fn in_the_market(seed: u64, map: &Map) -> Option<Self> {
         let market = map.places.iter().find(|it| it.kind == PlaceKind::Market);
-        let at = market.expect("the map has a large market").at;
+        let at = market?.at;
         // The lane with the best road, where the goods stand.
         let here = map.streets.iter().filter(|it| it.passes(at));
-        let best = here.max_by(|one, other| one.quality.total_cmp(&other.quality));
-        let best = best.expect("the large market is on a street");
+        let best = here.max_by(|one, other| one.quality.total_cmp(&other.quality))?;
         let middle = best.before + best.locate(at.0, at.1).along;
         let mut lane: Vec<_> =
             map.streets.iter().filter(|it| it.lane == best.lane).cloned().collect();
         lane.sort_by(|one, other| one.before.total_cmp(&other.before));
         let long = lane.last().map_or(0.0, |it| it.before + it.length());
         let ends = ((middle - AROUND_THE_MARKET).max(0.0), (middle + AROUND_THE_MARKET).min(long));
-        Self::on(lane, seed, ends.1, ends, SWAY_IN_THE_MARKET)
+        Some(Self::on(lane, seed, ends.1, ends, SWAY_IN_THE_MARKET))
     }
 
     fn on(lane: Vec<Street>, seed: u64, start: f32, ends: (f32, f32), sway: f32) -> Self {
