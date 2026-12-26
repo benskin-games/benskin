@@ -4,7 +4,7 @@ use std::f32::consts::SQRT_2;
 
 use fastrand::Rng;
 
-use super::Kind;
+use super::{Kind, market};
 use crate::{
     chase::{
         Place,
@@ -38,9 +38,21 @@ const PLACES: usize = 4;
 pub struct Home {
     /// Which animal.
     pub kind: Kind,
-    /// Its places: two at least. Nothing stands on the straight way from one to any other, and no
-    /// road is there.
+    /// Its places. Nothing stands on the straight way from one to any other, and no road is there.
+    /// An animal with only one place is tied there.
     pub places: Vec<Place>,
+    /// Where it looks at first, when that matters.
+    pub towards: Option<Place>,
+    /// How high its floor is above the ground.
+    pub floor: f32,
+}
+
+impl Home {
+    /// A home on the ground.
+    #[must_use]
+    pub fn new(kind: Kind, places: Vec<Place>) -> Self {
+        Self { kind, places, towards: None, floor: 0.0 }
+    }
 }
 
 /// Where the animals of a map live, away from these `others`. The same seed always gives the same
@@ -53,7 +65,7 @@ pub fn homes(map: &Map, seed: u64, others: impl IntoIterator<Item = Area>) -> Ve
     let (verge, buildings) = (Verge::of(map), map.buildings());
     let mut rng = Rng::with_seed(seed);
     let mut homes = Vec::new();
-    for kind in Kind::ALL {
+    for kind in Kind::FREE {
         let mut middles: Vec<Place> = Vec::new();
         for near in wanted(kind, map, &buildings, &verge, &mut rng) {
             let is_alone = middles.iter().all(|&other| distance(other, near) > kind.spacing());
@@ -78,6 +90,7 @@ pub fn homes(map: &Map, seed: u64, others: impl IntoIterator<Item = Area>) -> Ve
             }
         }
     }
+    homes.extend(market::homes(&buildings));
     homes
 }
 
@@ -103,6 +116,8 @@ fn wanted(
         Kind::Egret => in_the_grass(&[Life::Homes, Life::NewHomes, Life::Quiet]),
         Kind::Donkey => in_the_grass(&[Life::Quiet, Life::OldHomes]),
         Kind::Camel => in_the_grass(&[Life::OpenRoad]),
+        // `market` places them.
+        Kind::Zebu | Kind::Goat => Vec::new(),
     }
 }
 
@@ -173,7 +188,7 @@ impl<'a> Ground<'a> {
                 break;
             }
         }
-        (places.len() > 1).then_some(Home { kind: self.kind, places })
+        (places.len() > 1).then_some(Home::new(self.kind, places))
     }
 
     /// Whether an animal can go straight from one place to another.
