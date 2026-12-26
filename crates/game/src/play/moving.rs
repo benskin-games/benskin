@@ -7,6 +7,7 @@
 use avian3d::prelude::LinearVelocity;
 use benskin_sim::{
     comfort::Mood,
+    fare::Fare,
     moving::{self, Luggage, Piece, Ropes, Struggle},
     tariffs::Tariffs,
 };
@@ -62,8 +63,7 @@ impl Brings {
 /// A client on the bike with their things on the rack.
 #[derive(Component, Debug)]
 pub struct Moves {
-    luggage: Luggage,
-    /// The length of the ride, in metres.
+    /// The length of the normal way, in metres.
     metres: f32,
     /// From the bottom to the top.
     on_the_rack: Vec<Piece>,
@@ -76,7 +76,6 @@ pub struct Moves {
 impl Moves {
     pub(crate) fn new(luggage: Luggage, metres: f32) -> Self {
         Self {
-            luggage,
             metres,
             on_the_rack: luggage.pieces().to_vec(),
             missing: Vec::new(),
@@ -119,9 +118,8 @@ impl Moves {
     }
 
     /// What the client pays at the end, and what the fuel costs, in FCFA.
-    pub(crate) fn payment(&self, mood: Mood, tariffs: &Tariffs) -> (i64, i64) {
-        let agreed = moving::price(self.luggage, self.metres, &tariffs.income, &tariffs.moving);
-        let paid = moving::paid(mood.payment(&agreed), &self.missing, &tariffs.moving);
+    pub(crate) fn payment(&self, mood: Mood, agreed: Fare, tariffs: &Tariffs) -> (i64, i64) {
+        let paid = moving::paid(mood.payment(agreed), &self.missing, &tariffs.moving);
         (paid, moving::fuel(self.metres, &tariffs.costs))
     }
 
