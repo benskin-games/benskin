@@ -4,6 +4,10 @@ use serde::Deserialize;
 
 use crate::parts::Part;
 
+mod moving;
+
+pub use moving::MovingTariffs;
+
 /// Why a tariff file was refused.
 #[derive(Debug, thiserror::Error)]
 pub enum TariffError {
@@ -28,6 +32,9 @@ pub enum TariffError {
     /// What a driver knocks over must be paid for.
     #[error("each price in yards must be greater than zero")]
     FreeBelonging,
+    /// Nobody moves things for free, and a lost one always costs something.
+    #[error("each price in moving must be greater than zero")]
+    FreeMove,
     /// Nobody puts up a pole for nothing.
     #[error("the price in poles must be greater than zero")]
     FreePole,
@@ -56,6 +63,8 @@ pub struct Tariffs {
     pub theft: TheftTariffs,
     /// What a driver pays for the things that he knocks over in a yard.
     pub yards: YardTariffs,
+    /// Money around someone who moves house.
+    pub moving: MovingTariffs,
     /// What a driver pays for a pole that he knocked over.
     pub poles: PoleTariffs,
     /// Durations in seconds.
@@ -182,6 +191,12 @@ pub struct Durations {
     pub saved_by_rain: u32,
     /// Lost each time a client refuses the bike.
     pub refusal: u32,
+    /// The driver ties the things of someone who moves on the rack.
+    pub load: u32,
+    /// He stops on the way to tie loose ropes again.
+    pub tie: u32,
+    /// He goes back for a thing that fell.
+    pub fetch: u32,
     /// How long the client on board waits while a second one gets on.
     pub board: u32,
     /// One purchase at the counter.
@@ -257,6 +272,9 @@ impl Tariffs {
         if tariffs.yards.pot <= 0 || tariffs.yards.bench <= 0 {
             return Err(TariffError::FreeBelonging);
         }
+        if !tariffs.moving.is_valid() {
+            return Err(TariffError::FreeMove);
+        }
         if tariffs.poles.repair <= 0 {
             return Err(TariffError::FreePole);
         }
@@ -317,6 +335,12 @@ mod tests {
     fn refuses_a_pot_that_costs_nothing() {
         let text = include_str!("../../../data/tariffs.toml").replace("pot = 150", "pot = 0");
         assert!(matches!(Tariffs::from_toml(&text), Err(TariffError::FreeBelonging)));
+    }
+
+    #[test]
+    fn refuses_a_move_that_costs_nothing() {
+        let text = include_str!("../../../data/tariffs.toml").replace("\npiece = ", "\npiece = -");
+        assert!(matches!(Tariffs::from_toml(&text), Err(TariffError::FreeMove)));
     }
 
     #[test]

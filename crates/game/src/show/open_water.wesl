@@ -11,6 +11,8 @@ import benskin::show::street_water::{
     beaten, blurred, glitter, hash, mirror_fits, mirror_place, mirrors, noise, overcast, sky_in, stirred, street_in, waves_reach,
 };
 
+import benskin::show::eddies::{Eddies, behind_posts, joins};
+
 struct Surface {
     // How hard it rains, from 0 to 1.
     rain: f32,
@@ -35,6 +37,8 @@ struct Surface {
 // The waves around the player: how the water tips, and what something stirred up.
 @group(constants::MATERIAL_BIND_GROUP) @binding(103) var waves_picture: texture_2d<f32>;
 @group(constants::MATERIAL_BIND_GROUP) @binding(104) var waves_sampler: sampler;
+
+@group(constants::MATERIAL_BIND_GROUP) @binding(105) var<uniform> eddies: Eddies;
 
 // Beyond this distance, a small wave is thinner than a pixel, in metres.
 const DETAIL_SEEN: f32 = 60.0;
@@ -68,6 +72,9 @@ const LEAF_EVERY: f32 = 2.6;
 const LEAVES_SEEN: f32 = 26.0;
 const LEAF_GREEN: vec3<f32> = vec3<f32>(0.09, 0.14, 0.03);
 const LEAF_DRY: vec3<f32> = vec3<f32>(0.3, 0.17, 0.05);
+// The water of a brook carries less mud than the large river that it joins: its colour against the
+// one of the river.
+const BROOK: vec3<f32> = vec3<f32>(0.72, 0.95, 1.15);
 const FOAM_ON_RAPIDS: vec3<f32> = vec3<f32>(0.76, 0.71, 0.61);
 const FOAM_ON_MUD: vec3<f32> = vec3<f32>(0.62, 0.52, 0.38);
 const FOAM: vec3<f32> = vec3<f32>(0.8, 0.82, 0.8);
@@ -138,7 +145,9 @@ fn carries(place: vec4<f32>, tip: vec2<f32>, seconds: f32) -> vec2<f32> {
     let one = hash(fract(floor(square) / 256.0) * 256.0);
     let from_it = length(fract(square) - 0.3 - 0.4 * one.yz);
     let bubble = (1.0 - smoothstep(0.22, 0.34, from_it)) * step(one.x, thick * 1.1);
-    let foam = mix(max(bubble * 0.8, thick * 0.3), thick * 0.4, smoothstep(0.25, 0.8, fwidth(square.y) + fwidth(square.x) * 0.3));
+    // The film between them has holes, or it would look like paint on a road.
+    let film = thick * smoothstep(0.3, 0.7, noise(way * vec2(1.1, 5.0) + 13.0).x);
+    let foam = mix(max(bubble * 0.8, film * 0.3), film * 0.4, smoothstep(0.25, 0.8, fwidth(square.y) + fwidth(square.x) * 0.3));
     return vec2(foam, mud);
 }
 
@@ -220,6 +229,8 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     var tip = vec2(0.0);
     var white = 0.0;
     var rapid = 0.0;
+    var turned = 0.0;
+    let pace = mix(FLOWS.x, FLOWS.y, in.color.w);
     let wild = in.color.w;
     if near > 0.0 {
         let flow = in.uv_b * mix(FLOWS.x, FLOWS.y, wild) + vec2(0.0, -0.5) * salt;
@@ -232,6 +243,11 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
             let ahead = normalize(in.uv_b + vec2(1e-5, 0.0));
             tip += (ahead * rushes.x + vec2(-ahead.y, ahead.x) * rushes.y) * near;
             rapid = rushes.z;
+        }
+        if eddies.bridge.w > 0.0 && salt < 1.0 {
+            let turns = behind_posts(eddies, place, normalize(in.uv_b + vec2(1e-5, 0.0)), pace, wild, seconds);
+            tip += turns.xy * near;
+            turned = turns.z * near;
         }
         if surface.rain > 0.0 {
             let seen = surface.rain * (1.0 - smoothstep(0.15, 0.45, far / DETAIL_SEEN));
@@ -264,9 +280,12 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     let streaks = carried_here.y;
     let river = mix(RIVER_SHALLOW, RIVER_DEEP, smoothstep(0.1, 1.6, depth + (streaks - 0.5) * 1.6))
         * (0.62 + 0.24 * drift + 0.5 * streaks) * clamp(1.0 + 4.0 * dot(tip, in.uv_b), 0.5, 1.6);
+    let joined = joins(eddies, place, in.color, pace, seconds);
+    let two_rivers = mix(river, river * BROOK, joined.x);
+    turned = max(turned, joined.y * near);
     let sea = mix(SEA_SHALLOW, SEA_DEEP, smoothstep(0.3, 3.2, depth + (drift - 0.5) * 0.8));
     // The brown water of a river goes on into the sea.
-    let own = mix(river, sea, smoothstep(0.3, 0.75, salt + (drift - 0.5) * 0.4));
+    let own = mix(two_rivers, sea, smoothstep(0.3, 0.75, salt + (drift - 0.5) * 0.4));
     let thick = 1.0 - exp(-way * mix(MURKY, 1.1, salt));
     var colour = mix(own, FOAM, foam);
     let floats = carried_here.x * (1.0 - 0.8 * wild) * (1.0 - salt) * smoothstep(0.02, 0.2, depth) * (1.0 - smoothstep(40.0, 130.0, far));
@@ -275,6 +294,9 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     let rushes = rapid * smoothstep(0.02, 0.12, depth);
     colour = mix(colour, FOAM_ON_RAPIDS, rushes * 0.85);
     foam = max(foam, rushes * 0.8);
+    let turns = turned * (1.0 - salt) * smoothstep(0.02, 0.2, depth);
+    colour = mix(colour, FOAM_ON_MUD, turns * 0.8);
+    foam = max(foam, turns * 0.7);
     if surface.fine > 0.5 && far < LEAVES_SEEN && salt < 0.5 {
         let leaf = leaves(in.color, seconds);
         let shown = leaf.x * smoothstep(0.03, 0.08, depth) * (1.0 - smoothstep(0.6, 1.0, far / LEAVES_SEEN));

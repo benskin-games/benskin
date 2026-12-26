@@ -16,6 +16,7 @@ use bevy::{
 use crate::{
     bike::{self, Bike},
     hazard::GOAT_SIZE,
+    moving::Pile,
     shade::Tree,
     walking::Model,
     wet::embedded,
@@ -35,6 +36,8 @@ const OUT: f32 = 1.2;
 const CELLS: f32 = 11.0;
 /// Weaker than this, nobody sees it.
 const FAINT: f32 = 0.03;
+/// Half the size of the patch under someone's things, in metres.
+const UNDER_A_PILE: Vec2 = Vec2::new(0.5, 0.42);
 /// The patch of what moves shows up to this far, in metres.
 const MOVING_SHOWS: f32 = 70.0;
 /// The rings of a round patch, as shares of its radius, and how dark each one is.
@@ -211,7 +214,7 @@ fn half_size(model: Model) -> Option<Vec2> {
 
 /// What has its patch, or needs none.
 #[derive(Component)]
-struct HasPatch;
+pub(crate) struct HasPatch;
 
 /// Drawn, and new. The bike of another rider can wait some frames before it is drawn, and a patch
 /// under something that is not drawn would never show.
@@ -222,6 +225,7 @@ fn lay_them(
     patches: Res<Patches>,
     models: Query<(Entity, &Model), IsNew>,
     bikes: Query<Entity, (With<Bike>, IsNew)>,
+    piles: Query<(Entity, &Pile), IsNew>,
 ) {
     let round = |half: Vec2| {
         let place = raised().with_scale(Vec3::new(half.x, 1.0, half.y));
@@ -242,6 +246,11 @@ fn lay_them(
         let along_x = matches!(model, Model::Handcart);
         let half = half_size(model).map(|half| if along_x { half.yx() } else { half });
         lay(entity, half.map(round));
+    }
+    for (entity, pile) in &piles {
+        // An animal has its own.
+        let is_alive = pile.0.iter().any(|piece| piece.is_alive());
+        lay(entity, (!is_alive).then(|| round(UNDER_A_PILE)));
     }
     for bike in &bikes {
         let (name, patch, mut place) = round(Vec2::new(0.55, bike::SIZE.z * 0.62));

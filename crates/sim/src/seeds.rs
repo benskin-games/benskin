@@ -46,6 +46,8 @@ pub enum Behaviour {
     Crossings = 119,
     /// Where a second client wants to go.
     SecondClients = 198,
+    /// Who brings luggage or a pig along.
+    Luggage = 225,
     /// Where the cars drive.
     Cars = 237,
     /// Who shops at which stall of a market.
@@ -98,6 +100,7 @@ impl Behaviour {
             | Self::Clients
             | Self::Crossings
             | Self::SecondClients
+            | Self::Luggage
             | Self::Cars
             | Self::Townsfolk
             | Self::Shoppers
