@@ -328,6 +328,39 @@ Each cause sets its own `Reaction` in the resource `Reactions`, and the bike dri
 together. The delays add up to half a second at most. Nothing makes a driver faster than a rested and
 sober one. The rule is in `crates/sim/src/reaction.rs`, and `play/reaction.rs` applies it.
 
+## Bars
+
+The driver goes into a bar on foot. A button with a glass shows in front of it, and the key that gets him
+off the bike opens the door too. He walks up the step and over the veranda while the camera watches, and
+the next picture is the room. Any press goes on to the end of the walk.
+
+At the counter there are three drinks: a large beer, a strong alcohol and a ginger juice. Their names are
+invented. A glass sways in his hand, and the player lifts it when it is in front of the mouth. Too early or
+too late, and he spills it, and has paid all the same. The more he has drunk, the more it sways.
+
+Alcohol gives nothing back. This is all it does:
+
+- [The bike answers late](#a-slow-driver).
+- The police stop him more often, smell it and fine him, and he gets away from them less often.
+- The picture sways. After a fine, a line on the screen says that the police smelt the alcohol.
+- The landlady serves no alcohol to a man who is too drunk.
+
+It goes away with time, and with a night of sleep. The juice costs money and time, and changes nothing else.
+Everyone in a bar is an adult.
+
+The street goes on while he is inside: the day passes, a client waits, and a thief may come for the bike.
+
+| What | Where |
+|---|---|
+| What a drink costs and does | `crates/sim/src/drink.rs`, with the prices in `data/tariffs.toml` |
+| The visit | `play/bar.rs`, as the component `AtTheBar` on the driver on foot |
+| How drunk he is | `play/drunk.rs`, as the resource `HowDrunk`, which the savings keep |
+| The room, the people and the camera | `show/bar_view.rs` and its folder |
+| The drinks, the glass and the words | `show/settings_page/bar.rs` and its folder |
+
+The room is on a layer of its own, at the place of the bar. The camera shows either the room or the street.
+Try it with `just demo bar`.
+
 ## The foot on the ground
 
 | Who | When the bike stands still |

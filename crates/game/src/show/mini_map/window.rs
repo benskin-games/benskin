@@ -337,6 +337,7 @@ pub(super) fn fit(
                 && (previews || !page.is_open())
                 && !page.asks_first()
                 && !page.shows_counter()
+                && !page.shows_bar()
                 && !page.takes_pictures()),
     ));
     let map = if large { Rect::from_corners(Vec2::ZERO, screen) } else { small };

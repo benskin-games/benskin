@@ -85,7 +85,7 @@ impl Album {
 }
 
 /// Square photos of `side` texels, each followed by all its smaller copies.
-fn with_smaller_copies(photos: &[u8], side: usize) -> Vec<u8> {
+pub(crate) fn with_smaller_copies(photos: &[u8], side: usize) -> Vec<u8> {
     let mut all = Vec::with_capacity(photos.len() * 3 / 2);
     for photo in photos.chunks_exact(side * side * TEXEL) {
         let (mut last, mut side) = (photo.to_vec(), side);

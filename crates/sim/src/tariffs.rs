@@ -4,13 +4,17 @@ use serde::Deserialize;
 
 use crate::parts::Part;
 
+mod bar;
+mod damage;
 mod income;
 mod moving;
-mod roadside;
+mod wash;
 
+pub use bar::BarTariffs;
+pub use damage::{PoleTariffs, YardTariffs};
 pub use income::{Income, Variation};
 pub use moving::MovingTariffs;
-pub use roadside::{PoleTariffs, WashTariffs, YardTariffs};
+pub use wash::WashTariffs;
 
 /// Why a tariff file was refused.
 #[derive(Debug, thiserror::Error)]
@@ -39,6 +43,9 @@ pub enum TariffError {
     /// A repair must cost something, or the driver would never see that it happened.
     #[error("each price in repairs must be greater than zero")]
     FreeRepair,
+    /// Alcohol always costs something: money, and more than the usual fine at a check.
+    #[error("each price in bar must be greater than zero, and drunk_fine greater than fine")]
+    FreeDrink,
     /// What a driver knocks over must be paid for.
     #[error("each price in yards must be greater than zero")]
     FreeBelonging,
@@ -76,6 +83,8 @@ pub struct Tariffs {
     pub theft: TheftTariffs,
     /// What a driver pays for the things that he knocks over in a yard.
     pub yards: YardTariffs,
+    /// Prices of a bar.
+    pub bar: BarTariffs,
     /// Money around someone who moves house.
     pub moving: MovingTariffs,
     /// What a driver pays for a pole that he knocked over.
@@ -110,6 +119,8 @@ pub struct CheckpointTariffs {
     pub light_fine: i64,
     /// Fine for two clients on one bike.
     pub crowd_fine: i64,
+    /// Fine for riding after drinking alcohol.
+    pub drunk_fine: i64,
     /// Bribe after bargaining.
     pub gombo: i64,
 }
@@ -198,6 +209,8 @@ pub struct Durations {
     pub pay: u32,
     /// How long the driver mends one small part himself.
     pub mend: u32,
+    /// The time of the day that one glass at a bar takes.
+    pub glass: u32,
     /// The way around a police check, over a bad road.
     pub detour: u32,
     /// Looking for colleagues to park beside, and the walk from there.
@@ -270,6 +283,9 @@ impl Tariffs {
         }
         if tariffs.yards.pot <= 0 || tariffs.yards.bench <= 0 {
             return Err(TariffError::FreeBelonging);
+        }
+        if !tariffs.bar.is_valid(&tariffs.checkpoint) {
+            return Err(TariffError::FreeDrink);
         }
         if !tariffs.moving.is_valid() {
             return Err(TariffError::FreeMove);

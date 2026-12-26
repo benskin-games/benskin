@@ -6,6 +6,7 @@ use super::apply;
 use crate::{
     crash::{Crash, Obstacle},
     fallen_pole::{Answer, Down, NIGHTS, breaks, resolve},
+    riding::TOP_SPEED,
     shock::Shock,
     tariffs::Tariffs,
     wallet::{Pays, Wallet},
@@ -65,4 +66,11 @@ pub(super) fn knocks_over(crash: Crash, rng: &mut Rng) -> bool {
     let Crash { obstacle, closing, clients } = crash;
     let weight = Shock { obstacle, closing, clients }.bike();
     obstacle == Obstacle::Wall && rng.f32() < IS_A_POLE && breaks(weight, closing)
+}
+
+/// A crash with this many clients on board.
+pub(super) fn crash(rng: &mut Rng, clients: usize) -> Crash {
+    let obstacle = Obstacle::ALL[rng.usize(..Obstacle::ALL.len())];
+    let closing = TOP_SPEED * (0.5 + 0.5 * rng.f32());
+    Crash { obstacle, closing, clients: clients as u8 }
 }

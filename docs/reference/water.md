@@ -44,6 +44,9 @@ them. `BridgeLook::posts` lists the posts of each model: a new model of a bridge
 The coast goes along the whole south, about `z` = 700 to 750. Its beach is 9 metres wide, with pale
 sand like the one of Kribi. The sea is as deep as a person about 7 metres out.
 
+The brown water of a river spreads in the green sea, further for a wide mouth. A line of foam shows where
+the two meet. `Waters::mouths` finds each mouth.
+
 All water is level, 0.8 m under the ground. That keeps the shape of the ground simple, and a mirror
 for the water needs one height only.
 
@@ -125,8 +128,9 @@ have no wash, because mud changes no ride.
 |---|---|
 | `play/ground/banks.rs` | What the bike touches: the banks, the beds, the roads and rails of bridges |
 | `show/banks_view.rs` | The banks and the water in parts of 120 m, with a simple copy from far. All copies that show are one mesh of ground and one of water |
+| `show/banks_view/coast.rs` | The beach from far, and the sea to the horizon |
 | `show/open_water.wesl` | The brown river that flows, the sea, its foam, the wet sand |
-| `show/eddies.rs`, `show/eddies.wesl` | The water behind posts, and below the mouth of the brook |
+| `show/eddies.rs`, `show/eddies.wesl` | The water behind posts, below the mouth of the brook, and brown water in the sea |
 | `show/town_look/bridges.rs` | Which model a bridge has, and where its posts are |
 | `show/mini_map/waters.rs` | Water and beach on the small map |
 

@@ -3,8 +3,8 @@
 use fastrand::Rng;
 
 use super::{
-    CLUE_READING_CHANCE, CLUE_READING_CHANCE_IN_A_HURRY, Driver, FallenPole, Moves, SecondClient,
-    Shortcuts, Trust,
+    CLUE_READING_CHANCE, CLUE_READING_CHANCE_IN_A_HURRY, Drinks, Driver, FallenPole, Moves,
+    SecondClient, Shortcuts, Trust,
 };
 use crate::checkpoint::{Officer, Response};
 
@@ -77,6 +77,7 @@ impl From<Rider> for Driver {
             shortcuts: Shortcuts::Never,
             owners: Default::default(),
             second: SecondClient::Never,
+            drinks: Drinks::Never,
             moves: Moves::Never,
             pole: FallenPole::GoesAround,
             closed: None,

@@ -4,10 +4,12 @@
 //! The hour is there so that a new start does not skip the evening and the fee of the owner.
 
 mod mud;
+mod place;
 
 use std::sync::Arc;
 
 use benskin_sim::{
+    drink::Drunk,
     parts::{Broken, Part},
     region::Region,
     shop::{Item, Kit},
@@ -16,10 +18,11 @@ use benskin_sim::{
 };
 use bevy::prelude::*;
 
-use self::mud::Mud;
+use self::{mud::Mud, place::place};
 use crate::{
     bike::{self, Bike, Fitted},
     client::{self, Client},
+    drunk::HowDrunk,
     games::OpenGame,
     ground::{Shape, Town},
     parts::Damage,
@@ -40,8 +43,6 @@ use crate::{
 
 /// No honest player owns or owes more, in FCFA. A damaged text cannot give more either.
 const MOST_MONEY: i64 = 1_000_000_000;
-/// No place is farther from the middle of the map, in centimetres.
-const FARTHEST: u32 = 1_000_000;
 
 /// What the store holds.
 #[derive(Resource, Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -61,6 +62,8 @@ pub(crate) struct Savings {
     region: Region,
     /// Where the bike slept the last time.
     slept: Option<Place>,
+    /// How drunk the driver is, in hundredths of a beer.
+    drunk: u32,
 }
 
 pub(crate) fn item_name(item: Item) -> &'static str {
@@ -115,6 +118,9 @@ impl Savings {
             }
             text.push('\n');
         }
+        if self.drunk > 0 {
+            text += &format!("drunk {}\n", self.drunk);
+        }
         text
     }
 
@@ -136,6 +142,7 @@ impl Savings {
                 "has" => saved.kit = item(value).map_or(saved.kit, |item| saved.kit.with(item)),
                 "mud" => saved.mud = Mud::from_text(value),
                 "slept" => saved.slept = place(value),
+                "drunk" => saved.drunk = value.parse().unwrap_or_default(),
                 "lent" => is_old = value == "bike",
                 "waits" => waits = item(value).map_or(waits, |item| waits.with(item)),
                 "broken" => {
@@ -171,20 +178,11 @@ impl Savings {
         self.broken.parts().count()
     }
 
-    /// The same without the hour, which changes all the time.
+    /// The same without what changes all the time. Of the alcohol it keeps steps of a quarter of a beer:
+    /// no sip is lost, and the game does not save at each moment while he gets sober.
     fn without_the_hour(self) -> Self {
-        Self { second: 0, ..self }
+        Self { second: 0, drunk: self.drunk.div_ceil(25), ..self }
     }
-}
-
-/// A place on the ground, or nothing for one that no map has. Without a map it is in the large town.
-fn place(text: &str) -> Option<Place> {
-    let mut words = text.split(' ');
-    let mut number = || words.next()?.parse::<i32>().ok();
-    let (x, z, turn) = (number()?, number()?, number()?);
-    let region = words.next().map_or(Some(Region::default()), Region::from_key)?;
-    let is_near = |centimetres: i32| centimetres.unsigned_abs() < FARTHEST;
-    (is_near(x) && is_near(z)).then_some(Place { x, z, turn: turn % 360, region })
 }
 
 #[derive(Resource)]
@@ -209,6 +207,7 @@ impl Plugin for SavingsPlugin {
             travel::start_on(app, saved.goes_on_in());
         }
         app.insert_resource(saved)
+            .init_resource::<HowDrunk>()
             .insert_resource(Purse::with(saved.wallet))
             .insert_resource(DaysBefore(saved.days))
             .init_resource::<DriverShoes>()
@@ -258,7 +257,7 @@ fn bring_back(
     saved: Res<Savings>,
     (prices, seeds): (Res<Prices>, Res<Seeds>),
     asked_hour: Option<Res<FirstHour>>,
-    mut day: ResMut<Day>,
+    (mut day, mut drunk): (ResMut<Day>, ResMut<HowDrunk>),
     bike: Single<(&mut Fitted, &mut Damage, &mut Lent, &mut Soiled), With<Bike>>,
     mut shoes: ResMut<DriverShoes>,
 ) {
@@ -268,6 +267,7 @@ fn bring_back(
     lent.0 = saved.loan;
     soiled.0 = saved.mud.dirt();
     shoes.0 = soiled.0;
+    drunk.0 = Drunk::after(saved.drunk as f32 / 100.0);
     if asked_hour.is_none() {
         *day = weather::morning_after(saved.days, &seeds, &prices.0);
         day.lose(saved.second.min(prices.0.time.day));
@@ -306,10 +306,13 @@ fn is_first_ride(slept: Option<Res<Slept>>, clients: Query<(), With<Client>>) ->
     slept.is_none_or(|slept| slept.0.is_none()) && clients.is_empty()
 }
 
+type Known<'w> =
+    (Res<'w, Purse>, Res<'w, DaysBefore>, Res<'w, Day>, Res<'w, Town>, Res<'w, HowDrunk>);
+
 /// During a chase the player rides the bike of a colleague. The game saves nothing until it is clear
 /// which bike the player has.
 fn save(
-    (purse, days, day, town): (Res<Purse>, Res<DaysBefore>, Res<Day>, Res<Town>),
+    (purse, days, day, town, drunk): Known,
     bike: Single<(&Fitted, &Damage, &Lent, &Soiled), With<Bike>>,
     stolen: Query<&StolenBike>,
     (slept, washing): (Option<Res<Slept>>, Res<Washing>),
@@ -331,6 +334,7 @@ fn save(
         second: day.second(),
         region: town.0.region,
         slept: slept.and_then(|slept| slept.0),
+        drunk: (drunk.0.beers() * 100.0) as u32,
     };
     if now.without_the_hour() == known.without_the_hour() {
         return;
@@ -357,6 +361,7 @@ mod tests {
             second: 940,
             region: Region::MarketTown,
             slept: Some(Place { x: -1_250, z: 30, turn: 91, region: Region::MountainTown }),
+            drunk: 250,
         };
         assert_eq!(Savings::from_text(&saved.to_text()), saved);
         let full = Savings {
