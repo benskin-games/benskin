@@ -135,6 +135,7 @@ struct Comes(Option<(Entity, Lane, f32)>);
 fn come(mut commands: Commands, mut comes: ResMut<Comes>, all: Query<Entity, With<Car>>) {
     if let Some((car, lane, along)) = comes.0.take() {
         for other in all.iter().filter(|other| *other != car) {
+            let lane = lane.clone();
             commands.entity(other).queue(move |mut car: EntityWorldMut| put(&mut car, lane, 2e3));
         }
         commands.entity(car).queue(move |mut car: EntityWorldMut| put(&mut car, lane, along));
