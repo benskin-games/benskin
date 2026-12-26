@@ -9,6 +9,7 @@ mod bridge;
 mod cells;
 mod course;
 mod flood;
+mod murmur;
 mod stream;
 mod strips;
 mod wild;
@@ -17,6 +18,7 @@ pub use bridge::{Bridge, BridgeKind};
 pub use cells::Cell;
 use course::{Course, Point};
 pub use flood::{FASTER, RISES};
+pub use murmur::Murmur;
 pub use stream::{Meeting, Mouth, Reach, Stream};
 
 /// The height of every river and of the sea. The ground beside them is at 0.

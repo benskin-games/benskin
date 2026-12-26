@@ -22,17 +22,20 @@ pub enum Worker {
     Mechanic,
     /// He washes bikes beside the road.
     Washer,
+    /// He waits for work at the port, in the shirt of the dockers' team.
+    Docker,
 }
 
 impl Worker {
     /// Everyone.
-    pub const ALL: [Self; 6] = [
+    pub const ALL: [Self; 7] = [
         Self::StallOwner,
         Self::GrillCook,
         Self::NightGuard,
         Self::BikeOwner,
         Self::Mechanic,
         Self::Washer,
+        Self::Docker,
     ];
 
     /// The name of their model.
@@ -44,6 +47,8 @@ impl Worker {
             Self::BikeOwner => "bike-owner",
             // The same man in other clothes.
             Self::Mechanic | Self::Washer => "mechanic",
+            // Off duty, one of them rides a bike.
+            Self::Docker => "rider-football",
         }
     }
 
@@ -61,8 +66,8 @@ impl Worker {
             Self::NightGuard => {
                 &["models/night-guard-navy-small.png", "models/night-guard-olive-small.png"]
             }
-            // The player must know them again.
-            Self::BikeOwner | Self::Mechanic => &[],
+            // The player must know them again, and the dockers all play in one team.
+            Self::BikeOwner | Self::Mechanic | Self::Docker => &[],
             Self::Washer => &["models/mechanic-green-small.png"],
         }
     }
@@ -71,7 +76,9 @@ impl Worker {
     pub(super) fn is_at_work(self, hour: f32) -> bool {
         match self {
             Self::GrillCook | Self::NightGuard => hour >= EVENING,
-            Self::StallOwner | Self::BikeOwner | Self::Mechanic | Self::Washer => true,
+            Self::StallOwner | Self::BikeOwner | Self::Mechanic | Self::Washer | Self::Docker => {
+                true
+            }
         }
     }
 
@@ -79,7 +86,7 @@ impl Worker {
     pub(super) fn color(self) -> Color {
         match self {
             Self::StallOwner => RIPE_PLANTAIN,
-            Self::GrillCook => BIKE_RED,
+            Self::GrillCook | Self::Docker => BIKE_RED,
             Self::NightGuard | Self::Mechanic | Self::Washer => UNIFORM,
             Self::BikeOwner => CREAM,
         }

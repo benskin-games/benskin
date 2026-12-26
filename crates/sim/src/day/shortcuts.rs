@@ -10,6 +10,8 @@ use crate::{
     wallet::Wallet,
 };
 
+/// Keeps the yards of strangers apart from the other luck of a day.
+pub(super) const YARDS_SEED: u64 = 0x5AFE_C0DE_4A2D_0199;
 /// How many shortcuts a town has: one of each kind.
 pub const OWNERS: usize = 3;
 /// Chance that a shortcut lies on the way of a ride.

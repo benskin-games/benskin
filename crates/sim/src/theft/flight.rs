@@ -163,7 +163,16 @@ fn ride_on(
 ) -> f32 {
     let Some(&at) = corners.last().filter(|_| metres > 0.0) else { return 0.0 };
     let (length_now, mut best, mut missing) = (corners.len(), Vec::new(), metres);
-    for next in map.next_stops(at) {
+    // He tries the straightest way first: a sharp bend would bring him back to the driver.
+    let before = length_now.checked_sub(2).map_or(at, |it| corners[it]);
+    let ahead = unit(minus(at, before));
+    let straight = |stop: &(f32, f32)| {
+        let there = unit(minus(*stop, at));
+        ahead.0 * there.0 + ahead.1 * there.1
+    };
+    let mut crossings: Vec<_> = map.next_stops(at).into_iter().collect();
+    crossings.sort_by(|one, other| straight(other).total_cmp(&straight(one)));
+    for next in crossings {
         if corners.contains(&next) || behind == Some(next) {
             continue;
         }

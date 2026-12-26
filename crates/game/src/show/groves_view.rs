@@ -47,7 +47,7 @@ struct Field(Arc<Vec<Piece>>, Arc<Relief>);
 
 /// The plants around the camera.
 #[derive(Resource, Default)]
-pub(crate) struct Around {
+pub struct Around {
     /// The level they grew for.
     level: Option<Level>,
     nursery: Option<Arc<Nursery>>,
@@ -85,7 +85,8 @@ impl Shown {
 
 impl Around {
     /// Whether the first plants of this map show.
-    pub(crate) fn is_there(&self) -> bool {
+    #[must_use]
+    pub fn is_there(&self) -> bool {
         !self.rings.is_empty() && self.rings.iter().all(|it| it.shown.is_some())
     }
 

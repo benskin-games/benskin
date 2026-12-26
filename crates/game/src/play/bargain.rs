@@ -7,11 +7,13 @@ use benskin_sim::{
     destination::Way,
     fare::{Conditions, Fare},
     moving::{self, LEAVES_TOWN, Luggage},
+    standards::{Bonus, Quarter},
 };
 use bevy::{ecs::system::SystemParam, prelude::*};
 
 use crate::{
     client::{Client, Passenger},
+    good_name::Looks,
     ground::Town,
     headlamp,
     moving::Beyond,
@@ -26,6 +28,10 @@ use crate::{
 pub struct Agreed {
     way: Way,
     fare: Fare,
+    /// Where the client waits, when people there look for a clean bike.
+    quarter: Option<Quarter>,
+    /// What they add for it. The fare holds it already.
+    bonus: Bonus,
     /// How well the client bargains: see [`Conditions::gives_in`].
     gives_in: f32,
     /// What the things of the client add, in FCFA.
@@ -50,9 +56,15 @@ impl Agreed {
         self.fare
     }
 
-    /// Changes the price, before the client sits.
-    pub(crate) fn costs(&mut self, fare: Fare) {
-        self.fare = fare;
+    /// What the client adds for a clean bike and a good driver.
+    #[must_use]
+    pub fn bonus(&self) -> Bonus {
+        self.bonus
+    }
+
+    /// Changes the price and the bonus in it, before the client sits.
+    pub(crate) fn costs(&mut self, (fare, bonus): (Fare, Bonus)) {
+        (self.fare, self.bonus) = (fare, bonus);
     }
 
     /// Shows another way on the map, for the same price: the one on the next map.
@@ -75,13 +87,14 @@ impl Agreed {
 
 /// Everything that the price depends on, but the day.
 #[derive(SystemParam)]
-pub(crate) struct Bargain<'w> {
+pub(crate) struct Bargain<'w, 's> {
     town: Res<'w, Town>,
     places: Res<'w, Places>,
     prices: Res<'w, Prices>,
+    looks: Looks<'w, 's>,
 }
 
-impl Bargain<'_> {
+impl Bargain<'_, '_> {
     /// What someone who waits at `from` wants, for two rolls between 0 and 1 and how well they
     /// bargain. Whoever moves house goes far.
     pub(crate) fn wish(
@@ -106,7 +119,7 @@ impl Bargain<'_> {
             agreed.way = agreed.way.to_the_next_town();
         }
         agreed.extra = luggage.map_or(0, |it| moving::price(it, &self.prices.0.moving));
-        agreed.fare = self.again(&agreed, who, day);
+        (agreed.fare, agreed.bonus) = self.again(&agreed, who, day);
         Some(Wish { to, agreed, beyond: beyond.map(Beyond) })
     }
 
@@ -130,7 +143,10 @@ impl Bargain<'_> {
             [from, to, ..] => self.line(*from, *to),
             _ => Vec::new(),
         };
-        Agreed { way, fare: self.fare(&way, who, gives_in, day), gives_in, extra: 0, line }
+        let quarter = through.first().and_then(|at| Quarter::at(&self.town.0, (*at).into()));
+        let mut agreed = Agreed { way, quarter, gives_in, line, ..Agreed::default() };
+        (agreed.fare, agreed.bonus) = self.again(&agreed, who, day);
+        agreed
     }
 
     /// Someone vague names the next place, `to`. The price has counted the way there from the start.
@@ -144,10 +160,12 @@ impl Bargain<'_> {
     }
 
     /// The price of the same ride now, for a client who does not sit yet.
-    pub(crate) fn again(&self, agreed: &Agreed, who: Passenger, day: &Day) -> Fare {
-        let mut fare = self.fare(&agreed.way, who, agreed.gives_in, day);
+    pub(crate) fn again(&self, agreed: &Agreed, who: Passenger, day: &Day) -> (Fare, Bonus) {
+        let income = &self.prices.0.income;
+        let bonus = self.looks.bonus(agreed.quarter, day.hour(), income);
+        let mut fare = bonus.on(self.fare(&agreed.way, who, agreed.gives_in, day), income);
         fare.price += agreed.extra;
-        fare
+        (fare, bonus)
     }
 
     fn fare(&self, way: &Way, who: Passenger, gives_in: f32, day: &Day) -> Fare {

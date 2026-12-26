@@ -44,7 +44,7 @@ const FAR_IN_THE_HAZE: f32 = 700.0;
 /// Such a part comes little by little, from this share of that distance on.
 const FAR_FADES: f32 = 0.75;
 /// Side of a part of the map whose far looks are one mesh, in metres.
-const REGION: f32 = 130.0;
+pub(super) const REGION: f32 = 130.0;
 /// Other looks of the same part may come within this time, in seconds. Then it is joined only once.
 const MORE_MAY_COME: f32 = 2.0;
 /// So many parts are joined at the same time, while the picture is dark and after that.
@@ -125,7 +125,7 @@ impl FarTowns {
     pub(super) fn list(&mut self, things: Vec<BuiltThing>) {
         let mut parts: BTreeMap<Region, Vec<BuiltThing>> = BTreeMap::new();
         for thing in things {
-            if thing.look.shows_from_afar() && !thing.look.is_plant() {
+            if thing.look.shows_from_afar() && !thing.look.stands_alone() {
                 parts.entry(thing.region).or_default().push(thing);
             }
         }

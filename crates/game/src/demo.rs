@@ -26,6 +26,7 @@ mod bike;
 mod clients;
 mod command;
 mod crash;
+mod map;
 mod place;
 mod police;
 mod ready;
@@ -73,6 +74,7 @@ const MODULES: &[Module] = &[
     Module { name: "client", what: "Who rides or waits", units: clients::UNITS },
     Module { name: "crash", what: "The bike rides into something by itself", units: crash::UNITS },
     Module { name: "crossing", what: "Who crosses the street", units: street::CROSSINGS },
+    Module { name: "map", what: "The large map of the country", units: map::UNITS },
     Module { name: "people", what: "Those who live in the town", units: street::PEOPLE },
     Module { name: "place", what: "Where the ride starts", units: place::UNITS },
     Module { name: "police", what: "A check, 60 m ahead", units: police::UNITS },
@@ -99,6 +101,9 @@ pub fn main() -> AppExit {
         Ok(Command::Show { name, unit, options }) => {
             let store = |name: &str| copy_of(name, options.tier.map(|tier| tier.name()));
             let mut app = app::build(store);
+            if let Some(platform) = options.platform {
+                app.world_mut().resource_mut::<crate::quality::QualityChoice>().platform = platform;
+            }
             stage(&mut app, unit, options.map, |scene| options.change(scene));
             app.add_systems(
                 Startup,
