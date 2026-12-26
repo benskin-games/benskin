@@ -44,6 +44,9 @@ impl Dam {
         block(12.0, 16.5, 4.2, 1.2),
         block(16.5, 22.0, 5.8, 1.2),
     ];
+    /// How far the cleared ground goes sideways, and up and down the river, in metres.
+    const CLEARED: (f32, f32) = (-26.0, 34.0);
+    const CLEARED_HALF: f32 = 14.0;
     /// Where it stands on the first road: at the western end of the lake.
     const ON_THE_FIRST_ROAD: Self = Self { at: (-612.0, 979.0), ahead: (-0.839, -0.544) };
 
@@ -63,11 +66,22 @@ impl Dam {
     /// The ground under one of its blocks.
     #[must_use]
     pub fn lot(&self, block: &Block) -> Lot {
-        let ((from, to), (x, z)) = (block.across, self.ahead);
+        self.across(block.across, block.half)
+    }
+
+    /// The ground that the workers cleared, up to the path: nothing high grows there yet.
+    #[must_use]
+    pub fn site(&self) -> Lot {
+        let (from, to) = Self::CLEARED;
+        self.across((from, to), Self::CLEARED_HALF)
+    }
+
+    fn across(&self, (from, to): (f32, f32), half: f32) -> Lot {
+        let (x, z) = self.ahead;
         let right = (-z, x);
         let aside = f32::midpoint(from, to);
         let middle = (self.at.0 + right.0 * aside, self.at.1 + right.1 * aside);
-        Lot::around(middle, ((to - from) / 2.0, block.half), right)
+        Lot::around(middle, ((to - from) / 2.0, half), right)
     }
 }
 

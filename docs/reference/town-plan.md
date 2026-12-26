@@ -139,6 +139,7 @@ because it is level again before the edge of the map.
 | First village | -470, 770 | Traders on both sides of the road, on black earth |
 | Kapok tree | 15, 806 | Where the path to the forest village leaves the road |
 | Lake | -241, 960 | About 500 m long. A path along its north shore joins the way to the forest and the first village |
+| Dam | -612, 979 | Concrete that a minister of Ashia opened before anyone built it, at the end of the lake: `dam.rs` and `show/dam_view.rs`. Try `just demo place dam` |
 | Bridge | -815, 810 | The road goes over the great river. A path beside the river leads from there to the lake |
 | First pass | 210, 740 | A hill of 9 m, with nobody on it |
 | Second village | 690, 560 | The largest one, where the road turns back |

@@ -137,7 +137,6 @@ impl Groves {
         let things = things.into_iter().map(|it| square(it.at, it.kind.room()));
         let pylons = network.high.pylons.iter().map(Pylon::area);
         let solid = houses.iter().copied().chain(pylons).chain(vehicles).chain(kept).chain(lamps);
-        let dam = Dam::of(map).into_iter().flat_map(|dam| Dam::BLOCKS.map(|it| dam.lot(&it)));
         let markets = map.markets().map(|it| (it.at, AROUND_A_MARKET));
         let station = map.places.iter().filter(|it| it.kind == PlaceKind::BusStation);
         let counters = map.counters().map(|at| (at, AROUND_A_COUNTER));
@@ -152,7 +151,7 @@ impl Groves {
             ground: if has_groves { map.ground.clone() } else { Vec::new() },
             border: map.outline().into_iter().map(|(from, to)| line(from, to)).collect(),
             streets: map.streets.clone(),
-            solid: solid.chain(things).chain(dam).collect(),
+            solid: solid.chain(things).collect(),
             cables: cables.chain(down).collect(),
             houses,
             planted: planted.into_iter().map(|it| it.at).collect(),
@@ -161,6 +160,7 @@ impl Groves {
                 .chain(ways.map(|it| it.grown(BESIDE_A_WAY)))
                 .chain(doors)
                 .chain(stadium)
+                .chain(Dam::of(map).map(|it| it.site()))
                 .chain(arena::pitches(&buildings))
                 .collect(),
             waters: map.waters.clone(),
