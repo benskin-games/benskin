@@ -8,7 +8,7 @@ import bevy_pbr::render::{
     pbr_functions::{apply_pbr_lighting, main_pass_post_lighting_processing},
 };
 import benskin::show::street_water::{
-    beaten, blurred, glitter, mirror_fits, mirror_place, mirrors, noise, overcast, sky_in, stirred, street_in, waves_reach,
+    beaten, blurred, glitter, hash, mirror_fits, mirror_place, mirrors, noise, overcast, sky_in, stirred, street_in, waves_reach,
 };
 
 struct Surface {
@@ -38,10 +38,12 @@ struct Surface {
 
 // Beyond this distance, a small wave is thinner than a pixel, in metres.
 const DETAIL_SEEN: f32 = 60.0;
-// How fast a river flows, in metres per second.
-const FLOWS: f32 = 0.7;
-// The small waves of a river move this long with it, then start again where they were, in seconds.
-const CARRIED: f32 = 5.0;
+// How fast the fastest water flows, in metres per second: in a deep calm river, and in a shallow wild
+// one.
+const FLOWS: vec2<f32> = vec2<f32>(0.5, 2.1);
+// The small waves of a river move this long with it, then start again where they were, in seconds: the
+// same two rivers.
+const CARRIED: vec2<f32> = vec2<f32>(4.0, 1.4);
 // The light that comes back from the water: from shallow and from deep water. Leaves and earth
 // colour the rivers of the forest brown.
 const RIVER_SHALLOW: vec3<f32> = vec3<f32>(0.27, 0.145, 0.05);
@@ -57,6 +59,17 @@ const SEA_DEEP: vec3<f32> = vec3<f32>(0.03, 0.075, 0.085);
 const MURKY: f32 = 7.0;
 // The brown water also tints the sky in it.
 const TINT: vec3<f32> = vec3<f32>(0.78, 0.62, 0.42);
+// A bubble of foam has a square this wide, in metres.
+const BUBBLE: f32 = 0.055;
+// A lane of leaves is this wide, and one leaf or none has this much of it, in metres.
+const LANE: f32 = 0.7;
+const LEAF_EVERY: f32 = 2.6;
+// Leaves are seen up to here, in metres.
+const LEAVES_SEEN: f32 = 26.0;
+const LEAF_GREEN: vec3<f32> = vec3<f32>(0.09, 0.14, 0.03);
+const LEAF_DRY: vec3<f32> = vec3<f32>(0.3, 0.17, 0.05);
+const FOAM_ON_RAPIDS: vec3<f32> = vec3<f32>(0.76, 0.71, 0.61);
+const FOAM_ON_MUD: vec3<f32> = vec3<f32>(0.62, 0.52, 0.38);
 const FOAM: vec3<f32> = vec3<f32>(0.8, 0.82, 0.8);
 // From one breaking wave to the next, in metres, and how many come in each second.
 const BREAKERS: f32 = 7.5;
@@ -72,12 +85,84 @@ fn small_waves(at: vec2<f32>) -> vec2<f32> {
 }
 
 // The same, carried by a river. Two copies take turns, so that nobody sees one jump back.
-fn carried(at: vec2<f32>, flow: vec2<f32>, seconds: f32) -> vec2<f32> {
-    let turn = fract(seconds / CARRIED);
+fn carried(at: vec2<f32>, flow: vec2<f32>, wild: f32, seconds: f32) -> vec2<f32> {
+    let lasts = mix(CARRIED.x, CARRIED.y, wild);
+    // Not all of the water starts again at the same time, or it would seem to breathe.
+    let turn = fract(seconds / lasts + noise(at * 0.13).x * 2.0);
     let other = fract(turn + 0.5);
-    let one = small_waves(at - flow * turn * CARRIED);
-    let two = small_waves(at + 23.7 - flow * other * CARRIED);
+    let one = small_waves(at - flow * turn * lasts);
+    let two = small_waves(at + 23.7 - flow * other * lasts);
     return mix(one, two, abs(1.0 - 2.0 * turn));
+}
+
+// How far down the river the water of this place was when the clock started.
+fn drifted(place: vec4<f32>, seconds: f32) -> f32 {
+    return place.x - 0.8 * mix(FLOWS.x, FLOWS.y, place.w) * seconds;
+}
+
+// Where a shallow river rushes over the stones of its bed. The humps of the water stay over their
+// stones, and white water runs down from them. How the water tips along the river and aside, then how
+// white it is.
+fn rapids(place: vec4<f32>, seconds: f32) -> vec3<f32> {
+    let sways = 0.16 * noise(place.xy * 0.9 + vec2(-seconds * 1.7, seconds * 0.4)).x;
+    let hump = noise(place.xy * vec2(1.0, 1.7) + sways + 40.0);
+    let small = noise(place.xy * vec2(2.7, 4.1) + vec2(-seconds * 0.8, sways * 3.0) + 11.0);
+    // Between two rapids, a stretch is calmer.
+    let stretch = mix(0.25, 1.0, smoothstep(0.32, 0.55, noise(place.xy * vec2(0.12, 0.3) + 70.0).x));
+    // White water has long threads that wind, with holes where one sees the brown water.
+    let runs = vec2(drifted(place, seconds), place.y + sways);
+    let winds = runs.y + 0.5 * noise(runs * vec2(1.1, 2.5) + 3.0).x;
+    let thread = 1.0 - abs(noise(vec2(runs.x * 0.8, winds * 5.0)).x * 2.0 - 1.0);
+    let fine = 1.0 - abs(noise(vec2(runs.x * 2.3, winds * 11.0) + 5.0).x * 2.0 - 1.0);
+    let holes = smoothstep(0.22, 0.6, noise(runs * vec2(13.0, 19.0) + 19.0).x);
+    let falls = smoothstep(0.5, 0.85, hump.x);
+    let lowest = 0.86 - 0.18 * falls;
+    let white = smoothstep(lowest, lowest + 0.18, thread * 0.55 + fine * 0.45) * holes * (0.3 + 0.7 * falls) * stretch;
+    return vec3((hump.yz * 0.16 + small.yz * 0.1) * stretch, white) * place.w;
+}
+
+// Foam and mud on a river. `place` is how far along the river it is, and how far aside. Each lane of
+// water carries its own, so nothing is ever pulled apart. The first number is the foam, the second
+// one is how light the water is.
+fn carries(place: vec4<f32>, tip: vec2<f32>, seconds: f32) -> vec2<f32> {
+    let way = vec2(drifted(place, seconds), place.y) + tip * 0.4;
+    let mud = noise(way * vec2(0.07, 0.5)).x * 0.6 + noise(way * vec2(0.23, 1.7) + 9.0).x * 0.4;
+    // Foam gathers in thin lines where fast water passes slow water. It is made of bubbles.
+    let edge = smoothstep(0.25, 0.55, abs(place.z)) * (1.0 - smoothstep(0.8, 1.0, abs(place.z)));
+    let bends = place.y + (noise(way * vec2(0.09, 0.3) + 31.0).x - 0.5) * 1.6;
+    let line = 1.0 - smoothstep(0.0, 0.16, abs(noise(vec2(way.x * 0.05, bends * 0.9)).x - 0.5));
+    let patches = smoothstep(0.45, 0.7, noise(way * vec2(0.17, 0.4) + 5.0).x);
+    let thick = clamp(line * patches * (0.15 + 0.85 * edge), 0.0, 1.0);
+    // Each small square has one bubble or none. From far, one sees only how many there are.
+    let square = way / BUBBLE;
+    let one = hash(fract(floor(square) / 256.0) * 256.0);
+    let from_it = length(fract(square) - 0.3 - 0.4 * one.yz);
+    let bubble = (1.0 - smoothstep(0.22, 0.34, from_it)) * step(one.x, thick * 1.1);
+    let foam = mix(max(bubble * 0.8, thick * 0.3), thick * 0.4, smoothstep(0.25, 0.8, fwidth(square.y) + fwidth(square.x) * 0.3));
+    return vec2(foam, mud);
+}
+
+// Leaves that float down a river: their share of the pixel, and which colour they have.
+fn leaves(place: vec4<f32>, seconds: f32) -> vec2<f32> {
+    let lane = floor(place.y / LANE);
+    let own = hash(vec2(lane, 3.7));
+    // The whole lane goes at one speed.
+    let steady = mix(FLOWS.x, FLOWS.y, place.w) * (0.55 + 0.35 * own.x);
+    let way = (place.x - steady * seconds) / LEAF_EVERY + own.y * 40.0;
+    let one = hash(vec2(floor(way), lane));
+    if one.x > 0.4 || abs(place.z) > 0.92 {
+        return vec2(0.0);
+    }
+    let from_it = vec2(
+        (fract(way) - 0.2 - 0.6 * one.y) * LEAF_EVERY,
+        (fract(place.y / LANE) - 0.3 - 0.4 * one.z) * LANE,
+    );
+    let turn = one.y * 40.0 + seconds * (one.z - 0.5) * 0.5;
+    let ahead = vec2(cos(turn), sin(turn));
+    let lies = vec2(dot(from_it, ahead), dot(from_it, vec2(-ahead.y, ahead.x)));
+    let size = 0.05 + 0.07 * one.z;
+    let round = length(lies * vec2(1.0, 2.3)) / size;
+    return vec2(1.0 - smoothstep(0.8, 1.0, round), one.y);
 }
 
 // The long waves of the sea. They come from far out, along z, and get steeper near the beach.
@@ -134,9 +219,20 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     let near = 1.0 - smoothstep(0.3, 1.0, far / DETAIL_SEEN);
     var tip = vec2(0.0);
     var white = 0.0;
+    var rapid = 0.0;
+    let wild = in.color.w;
     if near > 0.0 {
-        let flow = in.uv_b * FLOWS + vec2(0.0, -0.5) * salt;
-        tip = carried(place, flow, seconds) * mix(0.07, 0.085, salt) * (1.0 + 0.7 * surface.wind) * near;
+        let flow = in.uv_b * mix(FLOWS.x, FLOWS.y, wild) + vec2(0.0, -0.5) * salt;
+        // Water boils up from the bed in smooth patches. Between them, fast water is rough.
+        let smooth_here = noise(vec2(drifted(in.color, seconds), in.color.y) * vec2(0.22, 0.45) + 17.0).x;
+        let rough = mix(0.03, mix(0.07, 0.17, wild), smoothstep(0.35, 0.65, smooth_here) * length(in.uv_b));
+        tip = carried(place, flow, wild, seconds) * mix(rough, 0.085, salt) * (1.0 + 0.7 * surface.wind) * near;
+        if wild > 0.05 && salt < 1.0 {
+            let rushes = rapids(in.color, seconds) * (1.0 - salt);
+            let ahead = normalize(in.uv_b + vec2(1e-5, 0.0));
+            tip += (ahead * rushes.x + vec2(-ahead.y, ahead.x) * rushes.y) * near;
+            rapid = rushes.z;
+        }
         if surface.rain > 0.0 {
             let seen = surface.rain * (1.0 - smoothstep(0.15, 0.45, far / DETAIL_SEEN));
             let beats = beaten(place, seconds, seen, surface.fine);
@@ -164,16 +260,28 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     let way = depth / max(eye.y, 0.3);
     let drift = noise(place * vec2(0.35, 0.22) + tip * 2.0 - in.uv_b * 0.2 * seconds).x;
     // Clouds of mud draw long streaks along the river.
-    let side = vec2(-in.uv_b.y, in.uv_b.x);
-    let on_it = vec2(dot(place, in.uv_b) - FLOWS * seconds, dot(place, side));
-    let streaks = noise(on_it * vec2(0.05, 0.42) + tip).x * 0.6 + noise(on_it * vec2(0.16, 1.5)).x * 0.4;
+    let carried_here = carries(in.color, tip, seconds);
+    let streaks = carried_here.y;
     let river = mix(RIVER_SHALLOW, RIVER_DEEP, smoothstep(0.1, 1.6, depth + (streaks - 0.5) * 1.6))
-        * (0.72 + 0.3 * drift + 0.26 * streaks);
+        * (0.62 + 0.24 * drift + 0.5 * streaks) * clamp(1.0 + 4.0 * dot(tip, in.uv_b), 0.5, 1.6);
     let sea = mix(SEA_SHALLOW, SEA_DEEP, smoothstep(0.3, 3.2, depth + (drift - 0.5) * 0.8));
     // The brown water of a river goes on into the sea.
     let own = mix(river, sea, smoothstep(0.3, 0.75, salt + (drift - 0.5) * 0.4));
     let thick = 1.0 - exp(-way * mix(MURKY, 1.1, salt));
-    pbr_input.material.base_color = vec4(mix(own, FOAM, foam), 1.0);
+    var colour = mix(own, FOAM, foam);
+    let floats = carried_here.x * (1.0 - 0.8 * wild) * (1.0 - salt) * smoothstep(0.02, 0.2, depth) * (1.0 - smoothstep(40.0, 130.0, far));
+    colour = mix(colour, FOAM_ON_MUD, floats * 0.7);
+    foam = max(foam, floats * 0.6);
+    let rushes = rapid * smoothstep(0.02, 0.12, depth);
+    colour = mix(colour, FOAM_ON_RAPIDS, rushes * 0.85);
+    foam = max(foam, rushes * 0.8);
+    if surface.fine > 0.5 && far < LEAVES_SEEN && salt < 0.5 {
+        let leaf = leaves(in.color, seconds);
+        let shown = leaf.x * smoothstep(0.03, 0.08, depth) * (1.0 - smoothstep(0.6, 1.0, far / LEAVES_SEEN));
+        colour = mix(colour, mix(LEAF_GREEN, LEAF_DRY, smoothstep(0.35, 0.5, leaf.y * 2.5)), shown);
+        foam = max(foam, shown);
+    }
+    pbr_input.material.base_color = vec4(colour, 1.0);
     pbr_input.material.perceptual_roughness = mix(pbr_input.material.perceptual_roughness, 0.9, foam);
     // Mud in the water makes it dull, so a river shows its own colour more than the sky.
     pbr_input.material.reflectance *= mix(0.45, 1.0, salt);

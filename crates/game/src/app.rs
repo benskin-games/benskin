@@ -136,6 +136,7 @@ pub(crate) fn build<Store: TextStore>(store: impl Fn(&str) -> Store) -> App {
     // Not through `store`: the command looks in the folder of this device, also beside a demo.
     #[cfg(not(target_arch = "wasm32"))]
     app.add_plugins(crate::memory_parts::MemoryPartsPlugin::new(platform_store));
+    crate::play::one_thread::run_frames_on_one_thread_on_phones(&mut app);
     app
 }
 

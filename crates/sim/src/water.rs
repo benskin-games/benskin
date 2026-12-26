@@ -8,12 +8,14 @@ use crate::map::{Area, Lot, Street};
 mod bridge;
 mod cells;
 mod course;
+mod stream;
 mod strips;
 mod wild;
 
 pub use bridge::{Bridge, BridgeKind};
 pub use cells::Cell;
 use course::{Course, Point};
+pub use stream::{Reach, Stream};
 
 /// The height of every river and of the sea. The ground beside them is at 0.
 pub const LEVEL: f32 = -0.8;
@@ -126,10 +128,20 @@ impl River {
     /// How far its water reaches on the left and on the right of each of its points.
     #[must_use]
     pub fn edges(&self) -> Vec<(f32, f32)> {
+        (0..self.course.points.len()).map(|at| self.edges_of(at)).collect()
+    }
+
+    fn edges_of(&self, at: usize) -> (f32, f32) {
         let middle = self.course.heights.len() / 2;
         let edge = if self.is_shallow() { 1 } else { 2 };
-        let sides = |away: &Vec<f32>| (-away[middle - 1 - edge], away[middle + edge]);
-        self.course.aways.iter().map(sides).collect()
+        let away = &self.course.aways[at];
+        (-away[middle - 1 - edge], away[middle + edge])
+    }
+
+    /// The same between a point and the next one, at this share of the way.
+    fn edges_at(&self, at: usize, share: f32) -> (f32, f32) {
+        let (one, next) = (self.edges_of(at), self.edges_of(at + 1));
+        (one.0 + (next.0 - one.0) * share, one.1 + (next.1 - one.1) * share)
     }
 
     /// Whether someone can walk and ride through it.

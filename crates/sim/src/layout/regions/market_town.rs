@@ -3,7 +3,7 @@
 
 use super::{Area, Field, Gate, Plan, Region, Standing, Zone, ground_beside, lane};
 use crate::{
-    map::{Layout, Life, Place, PlaceKind, Street},
+    map::{BuildingKind, Crop, Layout, Life, Place, PlaceKind, Street},
     soil::Soil,
 };
 
@@ -11,10 +11,31 @@ use crate::{
 const AREA: Area = Area { low: (-310.0, -300.0), high: (310.0, 300.0) };
 
 /// What people built at a spot of its own.
-pub(super) const STANDING: [Standing; 0] = [];
+pub(super) const STANDING: [Standing; 8] = {
+    use BuildingKind::{
+        BananaShed, CattlePen, CattleRamp, CattleShed, CocoaDryer, DrumMonument, RiderMonument,
+        ZebuStatue,
+    };
+    const NORTH: (f32, f32) = (0.0, -1.0);
+    const SOUTH: (f32, f32) = (0.0, 1.0);
+    [
+        Standing { kind: RiderMonument, at: (-300.0, -4.0), towards: SOUTH },
+        Standing { kind: DrumMonument, at: (100.0, -4.0), towards: SOUTH },
+        Standing { kind: ZebuStatue, at: (60.0, 224.0), towards: NORTH },
+        Standing { kind: CattleShed, at: (80.0, 224.0), towards: NORTH },
+        Standing { kind: CattlePen, at: (100.0, 224.0), towards: NORTH },
+        Standing { kind: CattleRamp, at: (120.0, 224.0), towards: NORTH },
+        Standing { kind: CocoaDryer, at: (-60.0, 224.0), towards: NORTH },
+        Standing { kind: BananaShed, at: (-100.0, 224.0), towards: NORTH },
+    ]
+};
 
 /// Plants in rows.
-pub(super) const FIELDS: [Field; 0] = [];
+pub(super) const FIELDS: [Field; 1] = [Field {
+    plant: Crop::Cocoa,
+    area: Area { low: (-150.0, 240.0), high: (-60.0, 290.0) },
+    apart: 7.0,
+}];
 
 pub(super) fn plan() -> Plan {
     let main = Street::new((0.0, 280.0), (0.0, -280.0), 0.4, Life::Homes).main();
@@ -40,5 +61,6 @@ pub(super) fn plan() -> Plan {
         kiosk: Some((16.0, 60.0)),
         workshop: Some((-16.0, -60.0)),
         hills: Vec::new(),
+        rivers: Vec::new(),
     }
 }

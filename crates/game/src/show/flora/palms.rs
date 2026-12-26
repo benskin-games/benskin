@@ -197,10 +197,26 @@ pub(super) fn raffia(plant: &mut Plant, detail: Detail, rng: &mut Rng) {
 
 /// Banana plants of different ages.
 pub(super) fn banana(plant: &mut Plant, detail: Detail, rng: &mut Rng) {
+    bananas_at(Vec3::ZERO, plant, detail, rng);
+}
+
+/// Four times the same, around the middle. From some way off, only the first keeps its leaves.
+pub(super) fn bananas(plant: &mut Plant, detail: Detail, rng: &mut Rng) {
+    bananas_at(Vec3::new(-2.1, 0.0, -1.9), plant, detail, rng);
+    let others = match detail {
+        Detail::Best | Detail::Good => detail,
+        Detail::Some | Detail::Far => Detail::Far,
+    };
+    for foot in [Vec3::new(2.0, 0.0, -2.2), Vec3::new(-1.9, 0.0, 2.1), Vec3::new(2.2, 0.0, 1.9)] {
+        bananas_at(foot, plant, others, rng);
+    }
+}
+
+fn bananas_at(middle: Vec3, plant: &mut Plant, detail: Detail, rng: &mut Rng) {
     let stems = [(-0.35, 0.1, 1.6, 1.0), (0.5, -0.3, 1.15, 0.8), (0.2, 0.55, 0.7, 0.62)];
     let count = if detail == Detail::Far { 2 } else { 3 };
     for &(x, z, high, size) in &stems[..count] {
-        let foot = Vec3::new(x, 0.0, z);
+        let foot = middle + Vec3::new(x, 0.0, z);
         let path = [
             (foot - Vec3::Y * 0.1, 0.14 * size),
             (foot + Vec3::Y * high * 0.5, 0.11 * size),

@@ -2,7 +2,7 @@
 
 use benskin_sim::{
     clutter::Clutter,
-    map::{BuildingKind, ObjectKind},
+    map::{BuildingKind, Crop, ObjectKind, VehicleKind},
     market::Pitch,
     quality::Level,
 };
@@ -56,12 +56,16 @@ impl Look {
             Self::Object(ObjectKind::LargeTree) => [333, 108],
             Self::Object(ObjectKind::SmallTree) => [130, 72],
             Self::Object(ObjectKind::Bush) => [100, 36],
+            Self::Object(ObjectKind::Crop(Crop::Tea)) => [76, 28],
             // This look replaces the whole one on the light levels: see `reach`.
             Self::Building(BuildingKind::Villa, 2..) => [560, 30],
             // The leaves of its gate are small parts.
             Self::Building(BuildingKind::Villa, _) => [240, 30],
             // Its column and its steps are many small parts.
             Self::Building(BuildingKind::Monument, _) => [240, 60],
+            Self::Building(BuildingKind::RiderMonument | BuildingKind::DrumMonument, _) => {
+                [400, 96]
+            }
             // Its posts and its rail tell it from a plain house.
             Self::Building(BuildingKind::Veranda, _) => [240, 30],
             // Many pieces stand side by side, and each one is a plain slab.
@@ -125,6 +129,10 @@ impl Look {
         use ObjectKind::{Branch, Bush, CookingPot, PowerPole, TrafficCone};
         let by_level = |far: [f32; 5]| Some(far[level as usize]);
         match self {
+            // A field has hundreds of them.
+            Self::Object(ObjectKind::Crop(Crop::Tea)) => {
+                by_level([70.0, 90.0, 250.0, 250.0, 250.0])
+            }
             // Without its goods, a street of traders looks deserted from here.
             Self::Beside(Clutter::Market(_)) => by_level([50.0, 60.0, 200.0, 200.0, 200.0]),
             Self::Beside(_) => by_level([40.0, 50.0, 85.0, 130.0, 130.0]),
@@ -156,6 +164,14 @@ impl Look {
     }
 
     fn reach_from_afar(self, level: Level) -> Reach {
+        use VehicleKind::{Bus, DumpTruck, Tanker, Truck};
+
+        if matches!(self, Self::Vehicle(Truck | DumpTruck | Tanker | Bus)) && level.is_light() {
+            // Its plain model has up to 9,000 triangles. Beside a market or a row of shops, that is too
+            // much for a light level. Only somebody on foot comes this near.
+            let (whole, middle) = if level == Level::Least { (3.0, 28.0) } else { (3.5, 30.0) };
+            return Reach { whole, middle };
+        }
         let is_yard = matches!(self, Self::Building(BuildingKind::Scrapyard, _));
         if is_yard || matches!(self, Self::Vehicle(_)) {
             return match level {
