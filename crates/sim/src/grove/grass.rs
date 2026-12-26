@@ -52,6 +52,9 @@ impl Groves {
             let edge = if street.life.is_tended() { LAWN } else { GRASS_BESIDE_A_STREET };
             high = high.min(beside(edge, place.across.abs().max(place.beyond)));
         }
+        if high == 0.0 {
+            return 0.0;
+        }
         for (lots, edge) in
             [(&self.solid, GRASS_BESIDE_A_WALL), (&self.free, GRASS_BESIDE_FREE_GROUND)]
         {

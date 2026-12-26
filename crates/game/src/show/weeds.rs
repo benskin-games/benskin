@@ -36,8 +36,11 @@ const FADES: f32 = 0.75;
 /// The grass of the shader: wild grass in the lower part, and a lawn above it. Short grass covers the
 /// ground under the high grass of the groves too, and thins out with it.
 pub(crate) fn planted((verge, groves): (&Verge, &Groves), x: f32, z: f32) -> f32 {
-    let wild = verge.grass(x, z).max(groves.high_grass(x, z));
-    (wild * WILD).max(verge.tended(x, z))
+    let tended = verge.tended(x, z);
+    let wild = verge.grass(x, z);
+    // The question about the high grass is slow.
+    let wild = if tended < WILD && wild < 1.0 { wild.max(groves.high_grass(x, z)) } else { wild };
+    (wild * WILD).max(tended)
 }
 
 /// How many plants a level can pay for.
