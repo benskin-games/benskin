@@ -7,6 +7,7 @@ use bevy::prelude::*;
 use super::Moves;
 use crate::{
     bike::{self, Bike},
+    climbing::{Climbs, is_climbing},
     ground::{Shape, Town},
 };
 
@@ -47,8 +48,41 @@ pub struct Fallen {
 #[derive(Component)]
 pub(super) struct AtHome;
 
+/// Things that stay on the ground until the client with this seat sits: nobody gets a leg over a bike
+/// with a high load behind the seat.
+#[derive(Component)]
+pub(super) struct TiedLast(Entity);
+
+/// Whoever walks to the bike leaves their things where they are.
+pub(super) fn leave_beside(
+    comes: On<Add<Climbs>>,
+    mut commands: Commands,
+    walkers: Query<(&Climbs, &Transform, &Children)>,
+    piles: Query<&Transform, With<Pile>>,
+) {
+    let Ok((climbs, walker, children)) = walkers.get(comes.entity) else { return };
+    for pile in children.iter() {
+        let Ok(&place) = piles.get(pile) else { continue };
+        let there = (*walker * place, TiedLast(climbs.seat));
+        commands.entity(pile).remove::<ChildOf>().insert(there);
+    }
+}
+
+/// The client sits, so their things are on the rack now.
+pub(super) fn tie_on(
+    mut commands: Commands,
+    piles: Query<(Entity, &TiedLast)>,
+    climbers: Query<&Climbs>,
+) {
+    for (pile, &TiedLast(seat)) in &piles {
+        if !is_climbing(&climbers, seat) {
+            commands.entity(pile).despawn();
+        }
+    }
+}
+
 /// This thing, on its way from the rack to the road.
-pub(super) fn falling(
+pub(crate) fn falling(
     piece: Piece,
     of: Entity,
     from: &Transform,

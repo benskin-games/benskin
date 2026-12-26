@@ -16,6 +16,7 @@ use bevy::prelude::*;
 use crate::{
     bike::{self, Bike},
     client::{self, Client, Passenger},
+    climbing,
     ground::{Shape, Town},
     riders::Waving,
     rides,
@@ -29,6 +30,8 @@ use crate::{
 mod load;
 mod trip;
 
+#[cfg(test)]
+pub(crate) use load::falling;
 pub use load::{Fallen, Pile};
 pub use trip::Beyond;
 
@@ -174,6 +177,7 @@ impl Plugin for MovingPlugin {
             .init_resource::<Seeds>()
             .add_message::<Happened>()
             .on_each_map(MapStage::After, || trip::ride_on)
+            .add_observer(load::leave_beside)
             .add_observer(load::set_down)
             .add_systems(
                 FixedUpdate,
@@ -185,6 +189,7 @@ impl Plugin for MovingPlugin {
                         .before(client::get_off),
                     (load::tumble, load::forget).chain().after(look_after),
                     load::widen.after(rides::get_on),
+                    load::tie_on.after(climbing::climb),
                 ),
             );
     }

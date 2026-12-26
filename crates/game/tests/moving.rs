@@ -77,6 +77,25 @@ fn leave_the_first_client(app: &mut App) {
     world.despawn(client);
 }
 
+#[test]
+fn the_things_stay_on_the_ground_until_the_client_sits() {
+    let mut app = new_app(Luggage::Household);
+    leave_the_first_client(&mut app);
+    let there = next_to_the_one_who_waves(&mut app);
+    put_the_bike(&mut app, there, 0.0);
+    let pile = place_of_the_pile(&mut app);
+    hold(&mut app, STAY, 20);
+    assert_eq!(count::<Moves>(&mut app), 1);
+    assert!(place_of_the_pile(&mut app).distance(pile) < 0.01, "nobody carries them along");
+    hold(&mut app, STAY, 600);
+    assert_eq!(count::<Pile>(&mut app), 0, "they are on the rack");
+}
+
+fn place_of_the_pile(app: &mut App) -> Vec3 {
+    let world = app.world_mut();
+    only(world.query_filtered::<&GlobalTransform, With<Pile>>().single(world)).translation()
+}
+
 /// The bike in the middle of the street, with someone and all their things.
 fn moving_house(luggage: Luggage) -> App {
     let mut app = new_app(luggage);

@@ -232,3 +232,30 @@ fn someone_who_moves_to_the_next_town_rides_along_to_their_new_home() {
     let away = goes_to(&app).distance(gate(&app, Region::FirstRoad));
     assert!((60.0..800.0).contains(&away), "the new home is {away} m from the gate");
 }
+
+#[test]
+fn what_fell_from_the_rack_before_a_gate_is_lost() {
+    use benskin_sim::moving::{Luggage, Piece};
+
+    use crate::moving::{Fallen as Lost, Moves, falling};
+
+    let mut app = game();
+    let mut bikes = app.world_mut().query_filtered::<(Entity, &Transform), With<Bike>>();
+    let (bike, &place) = bikes.single(app.world()).unwrap();
+    let client = app
+        .world_mut()
+        .spawn((
+            (Client::default(), Transform::default(), ChildOf(bike)),
+            (Beyond(Region::MountainTown), Moves::new(Luggage::Suitcases, 5_000.0)),
+        ))
+        .id();
+    let thing = falling(Piece::Bag, client, &place, Vec3::ZERO, app.world().resource::<Shape>());
+    app.world_mut().spawn(thing);
+    app.update();
+    let mut lost = app.world_mut().query::<&Lost>();
+    assert_eq!(lost.iter(app.world()).count(), 1);
+
+    ride_through_the_gate(&mut app, Region::FirstRoad);
+    assert!(app.world().get::<Moves>(client).is_some(), "the client rides along");
+    assert_eq!(lost.iter(app.world()).count(), 0, "it stays in the old town");
+}
