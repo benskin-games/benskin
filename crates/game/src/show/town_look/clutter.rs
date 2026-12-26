@@ -62,6 +62,13 @@ pub(super) fn parts(kind: Clutter) -> Vec<Part> {
             at("prop-plant-thorn-fence", 0.0, -1.22, FRAC_PI_2),
             at("prop-plant-thorn-fence", 0.0, 1.22, -FRAC_PI_2),
         ],
+        // Nothing stands before them: the one who washes does.
+        Clutter::Wash => vec![
+            at("prop-drum", -0.5, -0.7, 0.0),
+            at("prop-craft-basins", 0.35, -0.6, 0.0),
+            at("prop-jerrycan", 0.7, 0.05, 0.4),
+            at("prop-jerrycan", -0.72, 0.0, -0.3),
+        ],
         Clutter::Market(pitch) => pitch_of(pitch),
     }
 }

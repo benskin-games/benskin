@@ -94,6 +94,10 @@ lost_animal = 2500
 # The crew of the power company puts a fallen pole up at once.
 repair = 700
 
+[wash]
+# Someone beside the road washes the bike, and the shoes of everyone on it.
+bike = 200
+
 [time]
 # Seconds.
 day = 1800
@@ -153,3 +157,5 @@ turn_back = 15
 raise_pole = 12
 # The way around a street that a fallen pole closes.
 around_pole = 30
+# Someone beside the road washes the bike.
+wash = 8
