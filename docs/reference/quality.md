@@ -24,6 +24,18 @@ A browser on a computer counts as a browser. The code asks for the level, never 
 Some graphics chips do not offer 2 samples: Medium then turns
 anti-aliasing off. Where a chip does not offer 8, Full takes 4.
 
+## The pixels of a phone
+
+A phone has more pixels than its graphics chip can paint sixty times a second. So the street of a phone is
+a smaller picture, which the game stretches over the screen: `show/smaller_picture.rs`. Signs, text and buttons
+keep all pixels of the screen. A computer always paints every pixel.
+
+| Tier of a phone | The short side of the picture |
+|---|---|
+| `low` | 720 pixels at most |
+| `medium` | 900 pixels at most |
+| `high` | All of them |
+
 ## The shade of the sun
 
 By day, everything that people built and every tree casts a shade on every level, also on Light. No

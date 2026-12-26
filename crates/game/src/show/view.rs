@@ -24,7 +24,10 @@ use crate::{
     riders::TaxiLook,
     runaway::Runner,
     settings_page::{self, PageInput},
-    show::{hard_edges::HardEdgesPlugin, plain_film::PlainFilmPlugin},
+    show::{
+        hard_edges::HardEdgesPlugin, plain_film::PlainFilmPlugin,
+        smaller_picture::SmallerPicturePlugin,
+    },
     sky::SkyPlugin,
     small::SmallPlugin,
     textures::TextureTier,
@@ -118,7 +121,13 @@ impl Plugin for ViewPlugin {
             .init_resource::<Bindings>()
             .init_resource::<Captured>()
             .init_resource::<WasUsed>()
-            .add_plugins((SkyPlugin, GroundPhotosPlugin, HardEdgesPlugin, PlainFilmPlugin))
+            .add_plugins((
+                SkyPlugin,
+                GroundPhotosPlugin,
+                HardEdgesPlugin,
+                PlainFilmPlugin,
+                SmallerPicturePlugin,
+            ))
             .init_resource::<jolt::Jolt>()
             .add_systems(Startup, spawn_camera)
             .add_systems(
