@@ -70,9 +70,11 @@ fn wildness(life: Life) -> f32 {
     match life {
         // Gardeners cut whatever grows by itself on a lawn.
         Life::Ministries => 0.1,
-        Life::Trade | Life::Station | Life::Quarry | Life::Port => 0.3,
-        Life::Axis | Life::Avenue | Life::NewHomes => 0.4,
-        Life::Estate | Life::OldHomes => 0.45,
+        Life::Trade | Life::Station | Life::Quarry | Life::Port | Life::Fishers => 0.3,
+        Life::Axis | Life::Avenue | Life::NewHomes | Life::Works => 0.4,
+        // Someone cuts the lawns from time to time.
+        Life::Campus => 0.35,
+        Life::Estate | Life::OldHomes | Life::Students | Life::Crafts => 0.45,
         Life::Homes | Life::Hamlet => 0.55,
         Life::Quiet => 0.8,
         Life::Lowland | Life::OpenRoad => 0.9,
