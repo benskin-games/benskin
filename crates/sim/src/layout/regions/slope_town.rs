@@ -67,11 +67,11 @@ const fn at_the_market(along: f32, side: f32) -> Point {
 }
 
 /// The roofs of the market on both sides of its lane, the town hall above the gardens, and the runner
-/// beside the upper main street. He climbs like it.
+/// where the main street ends. He climbs like the road.
 pub(super) const STANDING: [Standing; 10] = {
     use BuildingKind::{MarketShed, RunnerStatue, TownHall};
     let mut all = [Standing { kind: TownHall, at: (-255.0, -428.0), towards: (1.0, 0.0) }; 10];
-    all[9] = Standing { kind: RunnerStatue, at: (14.0, -174.0), towards: (-1.0, 0.0) };
+    all[9] = Standing { kind: RunnerStatue, at: (14.0, -212.0), towards: (-1.0, 0.0) };
     let mut number = 0;
     while number < 8 {
         let side = if number % 2 == 0 { 1.0 } else { -1.0 };
