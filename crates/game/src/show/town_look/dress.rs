@@ -49,6 +49,26 @@ pub(crate) fn dress_of(model: &str) -> Option<Dress> {
     })
 }
 
+/// Whether the model of this name is of painted iron.
+pub(crate) fn is_of_iron(model: &str) -> bool {
+    const IRON: [&str; 11] = [
+        "building-callbox",
+        "building-hill-mast",
+        "prop-craft-gate",
+        "prop-drum",
+        "prop-floodlight",
+        "prop-goal",
+        "prop-grill",
+        "prop-rubbish-container",
+        "prop-rubbish-fridge",
+        "prop-site-mixer",
+        "prop-site-scaffold",
+    ];
+    let model =
+        ["-light", "-simple"].iter().find_map(|end| model.strip_suffix(end)).unwrap_or(model);
+    IRON.contains(&model)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

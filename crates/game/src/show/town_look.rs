@@ -29,7 +29,7 @@ mod trees;
 mod worn;
 
 pub use bridges::BridgeLook;
-pub(crate) use dress::dress_of;
+pub(crate) use dress::{dress_of, is_of_iron};
 pub use trees::Tree;
 pub(crate) use worn::Worn;
 

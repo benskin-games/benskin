@@ -9,7 +9,7 @@ use bevy::{
     prelude::*,
 };
 
-use crate::finish::PLACE;
+use crate::finish::{PLACE, Stuff};
 
 mod part;
 
@@ -114,6 +114,27 @@ impl Soup {
             along: place.rotation * it.along,
             ..*it
         }));
+    }
+
+    /// The same for a whole model that stands at `place`: rust and dirt stay where its own mesh has them.
+    pub(crate) fn stand(&mut self, model: &Self, place: Transform) {
+        let old = self.len();
+        self.add(model, place);
+        for triangle in &mut self.0[old..] {
+            triangle.origin = place.translation;
+        }
+    }
+
+    /// The same shape in iron, but for its glass and what is as dark as a tyre.
+    pub(crate) fn of_iron(&self) -> Self {
+        const DARK: f32 = 0.02;
+        let is_iron = |it: &Triangle| it.color[..3].iter().any(|share| *share > DARK);
+        let triangles = self.0.iter().map(|it| {
+            let stuff =
+                if is_iron(it) && !stuff::is_glass(it.color) { Stuff::Iron } else { it.stuff };
+            Triangle { stuff, ..*it }
+        });
+        Self(triangles.collect())
     }
 
     /// The colour of its first part.
@@ -260,7 +281,8 @@ impl Soup {
             for (((corner, normal), light), face) in
                 triangle.corners.iter().zip(&triangle.normals).zip(triangle.light).zip(face)
             {
-                let place = Vec2::new(corner.dot(across), corner.dot(triangle.along)).to_array();
+                let inside = corner - triangle.origin;
+                let place = Vec2::new(inside.dot(across), inside.dot(triangle.along)).to_array();
                 let shade = 1.0 - DARKEST * (1.0 - light);
                 let [red, green, blue, _] = triangle.color.map(|it| it * shade);
                 let color = [red, green, blue, f32::from(triangle.stuff as u8)];

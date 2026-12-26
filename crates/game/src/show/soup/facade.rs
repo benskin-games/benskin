@@ -71,6 +71,8 @@ struct Textured<'a> {
     places: &'a [[f32; 2]],
     order: Vec<usize>,
     picture: &'a Image,
+    /// What each corner makes of the picture. Empty when it leaves it alone.
+    tints: &'a [[f32; 4]],
 }
 
 impl Shown for Textured<'_> {
@@ -85,7 +87,12 @@ impl Shown for Textured<'_> {
     fn color(&self, triangle: usize, shares: Vec3) -> Vec4 {
         let [a, b, c] = [0, 1, 2].map(|it| Vec2::from(self.places[self.order[3 * triangle + it]]));
         let place = a * shares.x + b * shares.y + c * shares.z;
-        Vec4::from(texel(self.picture, place.rem_euclid(Vec2::ONE))).with_w(0.0)
+        let tint = |corner: usize| {
+            let tint = self.tints.get(self.order[3 * triangle + corner]);
+            tint.map_or(Vec4::ONE, |it| Vec4::from(*it))
+        };
+        let tint = tint(0) * shares.x + tint(1) * shares.y + tint(2) * shares.z;
+        (tint * Vec4::from(texel(self.picture, place.rem_euclid(Vec2::ONE)))).with_w(0.0)
     }
 }
 
@@ -185,8 +192,12 @@ pub(crate) async fn textured_sides(model: &Mesh, picture: &Image) -> Option<Side
     else {
         return None;
     };
+    let tints: &[[f32; 4]] = match model.attribute(Mesh::ATTRIBUTE_COLOR) {
+        Some(VertexAttributeValues::Float32x4(tints)) => tints,
+        _ => &[],
+    };
     let order = model.indices()?.iter().collect();
-    sides_of(&Textured { corners, places, order, picture }).await
+    sides_of(&Textured { corners, places, order, picture, tints }).await
 }
 
 impl Soup {

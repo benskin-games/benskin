@@ -9,6 +9,7 @@ use super::{
     built::boxed,
     coarse,
     copies::{Copy, has_more, soup_of, stand_ins_of},
+    dusty::dusty,
     facades::Facade,
     files::{Raw, RawTextured},
     food,
@@ -79,14 +80,14 @@ pub(super) async fn make(look: Look, raw: Raw) -> Made {
     let mut far = boxed(&look.frame(), whole.color());
     if look.is_spread_goods() {
         let coarse = raw.textured.as_ref().map(|it| coarse::coarser(&it.light, most_far));
-        let mut made = with_its_texture(raw.textured, far).await;
+        let mut made = with_its_texture(look, raw.textured, far).await;
         if let Some(coarse) = coarse {
             made.meshes[2] = coarse;
         }
         return made;
     }
     if look.is_textured() {
-        return with_its_texture(raw.textured, far.simpler_inside(most_far, FAR)).await;
+        return with_its_texture(look, raw.textured, far.simpler_inside(most_far, FAR)).await;
     }
     // A bridge hangs over the water, and its patch would lie on its road.
     let patch = if matches!(look, Look::Bridge(_)) { None } else { patch::patch_under(&tree) };
@@ -161,7 +162,7 @@ async fn cloth_of(look: Look, models: &HashMap<&'static str, Soup>) -> Option<[M
 }
 
 /// The meshes of a look with a texture. What shows from far stands in for all of them when its files are missing.
-async fn with_its_texture(raw: Option<RawTextured>, far: Soup) -> Made {
+async fn with_its_texture(look: Look, raw: Option<RawTextured>, far: Soup) -> Made {
     let boxes = far.mesh();
     let mut made = Made {
         meshes: [boxes.clone(), boxes.clone(), boxes],
@@ -177,6 +178,10 @@ async fn with_its_texture(raw: Option<RawTextured>, far: Soup) -> Made {
     };
     let Some(RawTextured { whole, light, paint, picture, rolling }) = raw else { return made };
     work::pause().await;
+    let is_a_vehicle = matches!(look, Look::Vehicle(_));
+    let worn = |mesh: Mesh| if is_a_vehicle { dusty(mesh) } else { mesh };
+    let (whole, light) = (worn(whole), worn(light));
+    let rolling = rolling.map(|it| Rolling { frame: worn(it.frame), ..it });
     if let Some(picture) = picture {
         made.facade = Facade::of_textured(&whole, &picture).await;
     }

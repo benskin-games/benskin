@@ -14,7 +14,7 @@ use bevy::{
         mesh::allocator::MeshAllocatorSettings,
         render_resource::{AsBindGroup, ShaderType},
     },
-    shader::ShaderRef,
+    shader::{ShaderRef, load_shader_library},
 };
 
 use crate::{
@@ -62,6 +62,8 @@ pub(crate) enum Stuff {
     Glass = 11,
     /// The galvanised steel of a pole.
     Steel = 12,
+    /// Painted iron, such as a gate, a drum or the bars of a window.
+    Iron = 13,
 }
 
 /// What the player chose of the detail of the models. The level of the picture decides what is `None`.
@@ -115,7 +117,8 @@ pub(crate) struct Finish {
 pub(crate) struct Show {
     /// How much of the detail shows, from 0 to 1, then the dust on the walls, linear.
     both: Vec4,
-    /// The share of the sunlight that the shade takes away, from 0 to 1, then nothing.
+    /// The share of the sunlight that the shade takes away, from 0 to 1, then whether the rust and the
+    /// dirt have all their detail, then nothing.
     pub(crate) shade: Vec4,
 }
 
@@ -152,6 +155,7 @@ impl Plugin for FinishPlugin {
     fn build(&self, app: &mut App) {
         // A test has nothing to draw with.
         if app.world().contains_resource::<AssetServer>() {
+            load_shader_library!(app, "aged.wesl");
             embedded_asset!(app, "finish.wesl");
             app.add_plugins(MaterialPlugin::<Finished>::default());
         } else {
@@ -248,12 +252,16 @@ fn show_the_detail(
     mut paints: ResMut<Assets<Finished>>,
 ) {
     let Some(shown) = paints.get(&paint.0).map(|it| &it.extension) else { return };
-    let has_relief = asked.has_relief(quality::now(tier)) && shown.photos.is_some();
+    let level = quality::now(tier);
+    let has_relief = asked.has_relief(level) && shown.photos.is_some();
     let detail = if has_relief { 1.0 } else { 0.0 };
-    if shown.show.both.x != detail
+    // The chip of a phone draws the rust and the dirt with fewer patterns.
+    let aged = if level.is_light() { 0.0 } else { 1.0 };
+    if (shown.show.both.x, shown.show.shade.y) != (detail, aged)
         && let Some(mut paint) = paints.get_mut(&paint.0)
     {
         paint.extension.show.both.x = detail;
+        paint.extension.show.shade.y = aged;
     }
 }
 

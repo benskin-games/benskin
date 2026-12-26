@@ -64,6 +64,26 @@ level gets the number of sides that it has room for.
 The glass is a mesh of its own, so that it can shine. Its middle is `GLASS` in `lamp_post.rs`, and
 `lamps.rs` starts the light there.
 
+## Rust and dirt
+
+The game draws the marks of the years with numbers, in `aged.wesl`. No model and no picture holds them.
+They show where the relief shows. The levels for phones leave out the finest lines.
+
+| On | What shows |
+|---|---|
+| Metal sheets | Rust in patches, more at the nails and where two sheets meet, and thin lines below it. Each sheet has its own age |
+| Painted iron | Rust that lifts the paint, most of it near the ground |
+| Painted walls | Lines where rain ran down, a dark wet foot, earth that the rain threw up, marks of hands |
+| Painted wood | Places where the paint came off along the grain |
+| Vehicles | Dust of the roads, all of it low on the body |
+
+Neighbours differ, because a slow pattern over the whole town says how old each house is. The simple
+copy of a house has its marks at the same places as the full one, so nothing moves when the player
+comes closer. For that, `Soup::stand` remembers where each house has its origin.
+
+`is_of_iron` in `town_look/dress.rs` names the models of painted iron. A vehicle carries its dust in the
+colours of its corners: see `town_view/dusty.rs`.
+
 ## Photos of real walls
 
 The colours are those of the model. The photo gives the grain: the light, the height and the lean of

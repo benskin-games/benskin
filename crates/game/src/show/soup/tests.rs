@@ -112,3 +112,33 @@ fn cloth_shines_most_right_above_its_bulb() {
     assert!(nearest[1] > 3.0 * farthest[1], "{nearest:?} and {farthest:?}");
     assert!(nearest[1] > nearest[0], "it keeps its colour");
 }
+
+#[test]
+fn a_house_has_its_rust_at_the_same_places_from_near_and_far() {
+    let house = wall_with_a_roof_of_sheets();
+    let turned = Transform::from_xyz(130.0, 7.0, -65.0).with_rotation(Quat::from_rotation_y(0.7));
+    let mut far = Soup::default();
+    far.stand(&house, turned);
+    let places = |soup: &Soup| match soup.mesh().attribute(PLACE) {
+        Some(VertexAttributeValues::Float32x2(places)) => {
+            places.iter().map(|&it| Vec2::from(it)).collect::<Vec<_>>()
+        }
+        _ => Vec::new(),
+    };
+    let (near, far) = (places(&house), places(&far));
+    assert!(!near.is_empty() && near.len() == far.len());
+    for (one, other) in near.iter().zip(&far) {
+        assert!(one.distance(*other) < 0.001, "{one} and {other}");
+    }
+}
+
+#[test]
+fn a_drum_of_iron_keeps_its_glass_and_its_tyres() {
+    let of = |color: [u8; 3]| {
+        let color = Color::srgb_u8(color[0], color[1], color[2]).to_linear().to_f32_array();
+        Soup::boxed(Vec3::ZERO, Vec3::ONE, color).of_iron().0[0].stuff
+    };
+    assert_eq!(of([0x2f, 0x63, 0xa6]), Stuff::Iron);
+    assert_eq!(of([0x74, 0x93, 0xa5]), Stuff::Plain);
+    assert_eq!(of([0x18, 0x18, 0x18]), Stuff::Plain);
+}
