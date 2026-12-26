@@ -142,6 +142,9 @@ impl Post {
             (BuildingKind::Goods, 5) => Some(Self::new(Worker::GrillCook, -2.2, -0.85)),
             (BuildingKind::Goods, 6) => Some(Self::new(Worker::StallOwner, 0.4, -0.8)),
             (BuildingKind::Terrace, 1) => Some(Self::new(Worker::GrillCook, -2.2, -0.6)),
+            // Behind the hearth, and behind the counter.
+            (BuildingKind::SoyaGrill, _) => Some(Self::new(Worker::GrillCook, -1.2, 0.3)),
+            (BuildingKind::Butcher, _) => Some(Self::new(Worker::StallOwner, -0.6, -0.1)),
             // In front of the wall, between the gate and the booth.
             (BuildingKind::Villa, 3) => Some(Self::new(Worker::NightGuard, 1.95, 6.55)),
             // In front of the railings, beside the gate.

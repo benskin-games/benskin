@@ -61,8 +61,15 @@ impl Places {
         };
         Self {
             stands: stands(map),
-            open_by_day: open(&[BuildingKind::Shop, BuildingKind::Callbox, BuildingKind::Stall]),
-            open_at_night: open(&[BuildingKind::Bar]),
+            open_by_day: open(&[
+                BuildingKind::Shop,
+                BuildingKind::Callbox,
+                BuildingKind::Stall,
+                BuildingKind::Tailor,
+                BuildingKind::Embroiderer,
+                BuildingKind::Butcher,
+            ]),
+            open_at_night: open(&[BuildingKind::Bar, BuildingKind::SoyaGrill]),
             always_open: map.counters().map(|it| Area::around(it, (0.0, 0.0)).into()).collect(),
             // The driver has one room, and the other towns are far from it.
             home: home(&buildings).filter(|_| map.region == Region::LargeTown),

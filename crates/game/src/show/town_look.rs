@@ -9,7 +9,7 @@ use benskin_sim::{
 };
 use bevy::prelude::*;
 
-use crate::{lamps, ministry_look, parts, vehicle_look, wares};
+use crate::{lamps, ministry_look, mosque_look, parts, vehicle_look, wares};
 
 mod bridges;
 mod clutter;
@@ -108,6 +108,10 @@ impl Look {
             (BuildingKind::TownHall, _) => &[(0.0, 4.2)],
             // The middle one of its three ways in.
             (BuildingKind::CoveredMarket, _) => &[(-1.72, 3.2)],
+            // Behind the curtain of the door.
+            (BuildingKind::LaneHouse, _) => &[(0.45, 2.5)],
+            (BuildingKind::PassageHouse, _) => &[(3.15, 2.5)],
+            (BuildingKind::BalconyHouse, _) => &[(1.0, 3.0)],
             (
                 BuildingKind::Shop
                 | BuildingKind::Callbox
@@ -140,7 +144,15 @@ impl Look {
                 | BuildingKind::StadiumWall
                 | BuildingKind::Floodlight
                 | BuildingKind::Goal
-                | BuildingKind::MarketShed,
+                | BuildingKind::MarketShed
+                | BuildingKind::Mosque
+                | BuildingKind::MosqueGate
+                | BuildingKind::MosqueWash
+                | BuildingKind::OldMosque
+                | BuildingKind::SoyaGrill
+                | BuildingKind::Butcher
+                | BuildingKind::Tailor
+                | BuildingKind::Embroiderer,
                 _,
             ) => &[],
         }
@@ -262,7 +274,9 @@ impl Look {
             Self::Building(BuildingKind::Scrapyard, _) => {
                 Some(["building-scrapyard", "building-scrapyard-simple"])
             }
-            Self::Building(kind, edition) => ministry_look::models(kind, edition),
+            Self::Building(kind, edition) => {
+                ministry_look::models(kind, edition).or_else(|| mosque_look::models(kind))
+            }
             _ => None,
         }
     }
@@ -289,6 +303,9 @@ impl Look {
             }
             Self::Building(BuildingKind::Scrapyard, _) => models::scrapyard(),
             Self::Vehicle(kind) => vehicle_look::frame(kind),
+            Self::Building(kind, _) if mosque_look::models(kind).is_some() => {
+                mosque_look::frame(kind)
+            }
             Self::Building(kind, edition) => ministry_look::frame(kind, edition),
             _ => Vec::new(),
         }

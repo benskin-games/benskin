@@ -9,7 +9,7 @@ use benskin_sim::{
 use bevy::prelude::*;
 
 use super::{Look, Part, Reach};
-use crate::{ministry_look, vehicle_look};
+use crate::{ministry_look, mosque_look, vehicle_look};
 
 impl Look {
     /// Whether anybody would miss it from far. The goods in front of a shop are too small, and the
@@ -37,6 +37,11 @@ impl Look {
 
     /// The most triangles that it takes from some way off, and from far.
     pub(crate) fn most_from_afar(self) -> [usize; 2] {
+        if let Self::Building(kind, _) = self
+            && let Some(most) = mosque_look::most_from_afar(kind)
+        {
+            return most;
+        }
         match self {
             // Its light copy is a file. From far, its fence, its hut, its gate and its sign are boxes.
             Self::Building(BuildingKind::Scrapyard, _) => [2_950, 132],
@@ -165,6 +170,11 @@ impl Look {
                 Level::Full => Reach { whole: 120.0, middle: 500.0 },
             };
         }
+        if let Self::Building(kind, _) = self
+            && let Some(reach) = mosque_look::reach(kind, level)
+        {
+            return reach;
+        }
         if matches!(self, Self::Building(..)) && self.textured().is_some() {
             return ministry_look::reach(level);
         }
@@ -271,6 +281,14 @@ impl Look {
             (BuildingKind::Stall, 0) => const { &[Vec3::new(0.3, 1.86, 0.8)] },
             (BuildingKind::Stall, _) => const { &[Vec3::new(0.3, 1.86, 0.78)] },
             (BuildingKind::Kitchen, _) => const { &[Vec3::new(0.2, 1.9, 1.15)] },
+            (BuildingKind::SoyaGrill, _) => {
+                const { &[Vec3::new(-1.9, 2.0, 1.2), Vec3::new(0.9, 2.0, 1.1)] }
+            }
+            (BuildingKind::Butcher, _) => const { &[Vec3::new(-0.9, 2.15, 0.5)] },
+            (BuildingKind::Tailor, _) => {
+                const { &[Vec3::new(-0.6, 2.1, 0.6), Vec3::new(1.4, 2.1, 0.6)] }
+            }
+            (BuildingKind::Embroiderer, _) => const { &[Vec3::new(-0.2, 1.95, 0.6)] },
             // On the pole of the parasol, but for the stand of cloth, which has its own.
             (BuildingKind::Goods, 0) => const { &[Vec3::new(-1.2, 1.7, 0.2)] },
             (BuildingKind::Goods, 1) => const { &[Vec3::new(-1.0, 1.86, 0.78)] },
@@ -297,6 +315,9 @@ impl Look {
             };
             Some(place * (Vec3::Y * height))
         };
+        if matches!(self, Self::Building(BuildingKind::SoyaGrill, _)) {
+            return mosque_look::COALS.to_vec();
+        }
         self.parts().into_iter().filter_map(flame).collect()
     }
 

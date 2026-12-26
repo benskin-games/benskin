@@ -134,6 +134,17 @@ A house with two floors shows its whole model up to 15 m on Least and 16 m on Li
 does so up to 13 m and 14 m. An unfinished house and the open roof of a market do so up to 12 m and
 13 m. The main parts keep the doors and the windows.
 
+The buildings of the quarter of the mosque have a picture of their own, and a light copy that shows the
+same picture. The small ones have 900 triangles in that copy, and the large ones 3,000:
+
+| Level | Whole small building | Its light copy | Whole mosque or gate | Its light copy |
+|---|---|---|---|---|
+| Least | never | up to 28 m | never | up to 80 m |
+| Light | never | up to 32 m | never | up to 95 m |
+| Medium | up to 22 m | up to 110 m | up to 45 m | up to 220 m |
+| Strong | up to 50 m | up to 250 m | up to 90 m | up to 440 m |
+| Full | up to 90 m | up to 500 m | up to 160 m | up to 880 m |
+
 Crates and baskets of fruit have many triangles. Least and Light show a light copy as their whole
 model. The goods that hold them show the whole model up to 12 m on Medium, 20 m on Strong and 30 m
 on Full. The pitches of a market do so up to 9 m on Medium. Farther away, a plain body with a heap stands in for each crate and basket.

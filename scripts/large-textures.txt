@@ -17,6 +17,17 @@ building-ministry-office.glb         bd6359477ff56a8d344b66485dc17d3d0dcec890  d
 building-ministry-slab-2.glb         bd6359477ff56a8d344b66485dc17d3d0dcec890  8ebd9aef8a0f5b41bec0021b465019621b19d5fef5ddf50eb7ecfb0b0d6dd7fd
 building-ministry-slab.glb           bd6359477ff56a8d344b66485dc17d3d0dcec890  526535036e6f0cc18a36de7e6159835f2c63c092706b2353315afc1d635b46d4
 building-ministry-tower.glb          bd6359477ff56a8d344b66485dc17d3d0dcec890  df5b48c1d12bb680cd3a31eaca1da5f3f4eab5fed1bd2ae80ea682db8eca7cf4
+building-butcher.glb                 985e3ee563f7428d0fff6c2a3f4ef4451273fbcd  2ef6a50e28a1db032b4b38802b332fd0195ebebf9ba7bc86a2be0405bc8fdcc5
+building-embroiderer.glb             985e3ee563f7428d0fff6c2a3f4ef4451273fbcd  670c83b74d11734b650a35339d74b18c711e0facd71665d4a4f339efe8e0e1fa
+building-lane-house.glb              985e3ee563f7428d0fff6c2a3f4ef4451273fbcd  1479d23b48c9c9d1619e4b9c09ad4f26fce7843a9fbdd53f24ea8145ddfdd8e4
+building-lane-house-2.glb            985e3ee563f7428d0fff6c2a3f4ef4451273fbcd  6b7c5587024ed1a4bf61458dc2670d03a025dfd51d6bf52fce19704502a033b8
+building-lane-house-3.glb            985e3ee563f7428d0fff6c2a3f4ef4451273fbcd  a6c436c076c8acf384127ed9e327161773c212dfadf1a12b8b973765b676623c
+building-mosque.glb                  985e3ee563f7428d0fff6c2a3f4ef4451273fbcd  dd15fea519d72de32d703e86d1e9aadcbb068e2ecb4fe9e01e044aca694ba435
+building-mosque-gate.glb             985e3ee563f7428d0fff6c2a3f4ef4451273fbcd  19c045b426d313162ccf50130886cd438b6e06e509c5f02593838a4fa8e7c629
+building-mosque-old.glb              985e3ee563f7428d0fff6c2a3f4ef4451273fbcd  145c2472506b6aa88ba63c44705638cf470d53444f1c59328a23095e23b29083
+building-mosque-wash.glb             985e3ee563f7428d0fff6c2a3f4ef4451273fbcd  7a84c0e8b4ab19c6c0eafbbe2dc8fe80751c5b4712a47809180673117a2d337a
+building-soya-grill.glb              985e3ee563f7428d0fff6c2a3f4ef4451273fbcd  245e1599d76cae4ce71a4490c85dfb4af2c0cf933621ed62249aa7be77ffef9d
+building-tailor.glb                  985e3ee563f7428d0fff6c2a3f4ef4451273fbcd  871a01c162dabb1b9543241ddb34e13e6fdaef739bdd491d9072d06ac011e99a
 crossing-camel.glb                   e957f2dbb88519d7814d8129c716b0f2c15affdd  eafdb66cc944770609a22c3380a2265da364e3215fc87167fcf5715a9175ce63
 crossing-cat.glb                     e957f2dbb88519d7814d8129c716b0f2c15affdd  fc4356cd7db7654f358817fbec5108117be7f3e1ff70d92f596b6ce7a37f5d19
 crossing-dog.glb                     708869fca67cb155f2282942711b34cd3b45965f  4bdee7108bd1ddb21f3f4494c3e9f38fb83ee36a7432a9ad72a1156bb1cca4cf

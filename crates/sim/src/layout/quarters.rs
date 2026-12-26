@@ -5,6 +5,7 @@ use super::Point;
 use crate::map::{Area, BuildingKind, Object, ObjectKind};
 
 mod ministries;
+mod mosque;
 mod plantation;
 
 /// Something that a quarter or another map puts at one spot, wherever its streets are.
@@ -45,7 +46,7 @@ impl Field {
 
 /// What stands at one spot in each quarter. A quarter adds its list here.
 pub(super) fn standing() -> impl Iterator<Item = Standing> {
-    [plantation::STANDING.as_slice(), ministries::STANDING.as_slice()]
+    [plantation::STANDING.as_slice(), ministries::STANDING.as_slice(), mosque::STANDING.as_slice()]
         .into_iter()
         .flatten()
         .copied()

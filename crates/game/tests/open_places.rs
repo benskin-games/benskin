@@ -163,6 +163,23 @@ fn a_bike_rides_into_the_places_that_look_open() {
         (BuildingKind::Unfinished, Some((0, 3)), Vec2::new(0.0, 7.5), Vec2::NEG_Y, Vec2::ZERO, 2.5),
         (BuildingKind::MarketHall, None, hall + 18.0 * arch, -arch, hall + 12.6 * arch, 0.7),
         (BuildingKind::WaterTower, None, 7.0 * leg, -leg, 1.5 * leg, 1.0),
+        // Through the gate, and out on the other side of the passage.
+        (
+            BuildingKind::MosqueGate,
+            None,
+            Vec2::new(0.0, 8.0),
+            Vec2::NEG_Y,
+            Vec2::new(0.0, -6.0),
+            4.0,
+        ),
+        (
+            BuildingKind::PassageHouse,
+            None,
+            Vec2::new(0.95, 7.0),
+            Vec2::NEG_Y,
+            Vec2::new(0.95, -6.0),
+            4.0,
+        ),
     ];
     for (kind, look, from, ahead, to, near) in places {
         let ends: Vec<Vec2> = street
