@@ -10,7 +10,7 @@ use benskin_sim::{
 use bevy::prelude::*;
 
 use crate::{
-    bargain::{self, Agreed, Bargain},
+    bargain::{self, Agreed, Bargain, Wish},
     bike::{self, Bike},
     bike_motion::OnStand,
     client::{self, Client, Passenger},
@@ -18,7 +18,7 @@ use crate::{
     drenched::MindsTheRain,
     ground::Town,
     knock::Knocked,
-    moving::{Brings, Moves},
+    moving::{Beyond, Brings, Moves},
     purse::Purse,
     riders::Waving,
     rivals::Taken,
@@ -166,7 +166,7 @@ pub(crate) fn arrive(
     mut commands: Commands,
     prices: Res<Prices>,
     bike: Single<(&Transform, &LinearVelocity), With<Bike>>,
-    mut clients: Query<WhoTravels>,
+    mut clients: Query<WhoTravels, Without<Beyond>>,
     mut purse: ResMut<Purse>,
     mut got_off: MessageWriter<GotOff>,
 ) {
@@ -196,7 +196,7 @@ type WhoWaves = (
     &'static mut Waving,
     &'static Passenger,
     &'static Transform,
-    Option<(&'static Asks, &'static Agreed)>,
+    Option<(&'static Asks, &'static Agreed, Option<&'static Beyond>)>,
     Option<&'static Brings>,
     Option<&'static MindsTheRain>,
 );
@@ -255,12 +255,19 @@ pub(crate) fn get_on(
     let (rolls, gives_in) = ([rng.f32(), rng.f32()], rng.f32());
     let luggage = brings.and_then(Brings::luggage);
     // Whoever named a price keeps it.
-    let wish = asks.map(|(asks, agreed)| (asks.0, agreed.clone()));
+    let wish = asks.map(|(asks, agreed, beyond)| Wish {
+        to: asks.0,
+        agreed: agreed.clone(),
+        beyond: beyond.copied(),
+    });
     let wish = wish.or_else(|| bargain.wish(who, luggage, from.into(), (rolls, gives_in), &day));
     let mut moves = None;
-    if let Some((to, agreed)) = wish {
+    if let Some(Wish { to, agreed, beyond }) = wish {
         let metres = agreed.metres();
         client.insert((GoesTo(to), Patience::running(who, metres), agreed));
+        if let Some(beyond) = beyond {
+            client.insert(beyond);
+        }
         moves = luggage.map(|luggage| Moves::new(luggage, metres));
     }
     if let Some(moves) = moves {
@@ -299,6 +306,7 @@ mod tests {
         app.add_plugins(MinimalPlugins)
             .insert_resource(TimeUpdateStrategy::ManualDuration(STEP))
             .insert_resource(Places(Destinations::of(&Map::first(1))))
+            .insert_resource(Town(Map::first(1)))
             .insert_resource(Prices(Tariffs::shipped().unwrap()))
             .insert_resource(Day::under(Sky::always(Weather::Dry)))
             .add_systems(PostStartup, send_the_first_client)

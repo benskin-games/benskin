@@ -6,13 +6,15 @@
 use benskin_sim::{
     destination::Way,
     fare::{Conditions, Fare},
-    moving::{self, Luggage},
+    moving::{self, LEAVES_TOWN, Luggage},
 };
 use bevy::{ecs::system::SystemParam, prelude::*};
 
 use crate::{
     client::{Client, Passenger},
+    ground::Town,
     headlamp,
+    moving::Beyond,
     rides::Places,
     runaway::Prices,
     weather::Day,
@@ -20,7 +22,7 @@ use crate::{
 
 /// The normal way of a client, and what they pay for it. Someone who plans to flee and a bandit
 /// have one too, so it gives nobody away.
-#[derive(Component, Debug, Clone, PartialEq)]
+#[derive(Component, Debug, Clone, Default, PartialEq)]
 pub struct Agreed {
     way: Way,
     fare: Fare,
@@ -30,6 +32,15 @@ pub struct Agreed {
     extra: i64,
     /// The normal way to the place that the client names now, as `x` and `z`.
     line: Vec<Vec2>,
+}
+
+/// What someone wants who waits.
+pub(crate) struct Wish {
+    /// Where they go, or the gate of the town.
+    pub(crate) to: Vec2,
+    pub(crate) agreed: Agreed,
+    /// The town where they really go.
+    pub(crate) beyond: Option<Beyond>,
 }
 
 impl Agreed {
@@ -42,6 +53,11 @@ impl Agreed {
     /// Changes the price, before the client sits.
     pub(crate) fn costs(&mut self, fare: Fare) {
         self.fare = fare;
+    }
+
+    /// Shows another way on the map, for the same price: the one on the next map.
+    pub(crate) fn shows(&mut self, line: Vec<Vec2>) {
+        self.line = line;
     }
 
     /// The length of the normal way, in metres.
@@ -60,13 +76,14 @@ impl Agreed {
 /// Everything that the price depends on, but the day.
 #[derive(SystemParam)]
 pub(crate) struct Bargain<'w> {
+    town: Res<'w, Town>,
     places: Res<'w, Places>,
     prices: Res<'w, Prices>,
 }
 
 impl Bargain<'_> {
-    /// Where someone who waits at `from` goes, for two rolls between 0 and 1, and what they agree on.
-    /// Whoever moves house goes far, and pays for each thing.
+    /// What someone who waits at `from` wants, for two rolls between 0 and 1 and how well they
+    /// bargain. Whoever moves house goes far.
     pub(crate) fn wish(
         &self,
         who: Passenger,
@@ -74,14 +91,23 @@ impl Bargain<'_> {
         from: Vec2,
         (rolls, gives_in): ([f32; 2], f32),
         day: &Day,
-    ) -> Option<(Vec2, Agreed)> {
+    ) -> Option<Wish> {
         let places = &self.places.0;
-        let home = luggage.and_then(|_| places.across_the_town(from.into(), rolls[1]));
-        let to = home.or_else(|| places.choose(from.into(), rolls))?.into();
+        let [long, place] = rolls;
+        let town = &self.town.0;
+        let leaves = luggage.is_some_and(|it| it != Luggage::Pig) && long < LEAVES_TOWN;
+        let beyond = town.next_town(place).filter(|_| leaves);
+        let gate = beyond.and_then(|next| town.way_out(next));
+        let home = luggage.filter(|_| gate.is_none());
+        let home = home.and_then(|_| places.across_the_town(from.into(), place));
+        let to: Vec2 = gate.or(home).or_else(|| places.choose(from.into(), rolls))?.into();
         let mut agreed = self.agree(who, &[from, to], gives_in, day);
+        if beyond.is_some() {
+            agreed.way = agreed.way.to_the_next_town();
+        }
         agreed.extra = luggage.map_or(0, |it| moving::price(it, &self.prices.0.moving));
         agreed.fare = self.again(&agreed, who, day);
-        Some((to, agreed))
+        Some(Wish { to, agreed, beyond: beyond.map(Beyond) })
     }
 
     /// What this client agrees on for a ride through these places. They only name the second one.

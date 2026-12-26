@@ -11,7 +11,7 @@ use std::{
 use crate::map::{BuildingKind, HALF_WIDTH, Map, Street};
 
 mod far;
-pub(crate) use far::ACROSS_THE_TOWN;
+pub(crate) use far::{ACROSS_THE_TOWN, TO_THE_NEXT_TOWN};
 mod normal;
 mod strangers;
 

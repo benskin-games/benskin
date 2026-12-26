@@ -7,7 +7,7 @@
 use std::ops::Range;
 
 use avian3d::prelude::LinearVelocity;
-use benskin_sim::{relief::Surface, water::LEVEL};
+use benskin_sim::relief::Surface;
 use bevy::prelude::*;
 
 use crate::{
@@ -102,7 +102,8 @@ fn blow(
     puffs.step(seconds);
     let soils = town.0.soils();
     // Drops hit the water of a river, not its bed.
-    let on_the_ground = |at: Vec2| Vec3::new(at.x, shape.0.height(at.x, at.y).max(LEVEL), at.y);
+    let on_the_ground =
+        |at: Vec2| Vec3::new(at.x, shape.0.height(at.x, at.y).max(waters.open_level(at)), at.y);
 
     let hits = SPLASHES * f32::from(puffs.most) * air.rain();
     for _ in 0..puffs.splashes.take(hits, seconds) {

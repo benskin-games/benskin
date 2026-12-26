@@ -4,20 +4,24 @@
 //! The hour is there so that a new start does not skip the evening and the fee of the owner.
 
 mod mud;
+mod names;
 mod place;
 
 use std::sync::Arc;
 
 use benskin_sim::{
     drink::Drunk,
+    fatigue::Fatigue,
     parts::{Broken, Part},
     region::Region,
     shop::{Item, Kit},
     theft::loan::Loan,
     wallet::Wallet,
+    weather::with_the_night,
 };
 use bevy::prelude::*;
 
+pub(crate) use self::names::{item_name, part_name};
 use self::{mud::Mud, place::place};
 use crate::{
     bike::{self, Bike, Fitted},
@@ -36,6 +40,7 @@ use crate::{
         Lent, StolenBike,
         night::{Place, Slept},
     },
+    tired::WokeUp,
     travel::{self, GoThere},
     washing::Washing,
     weather::{self, Day, DaysBefore, FirstHour},
@@ -58,35 +63,14 @@ pub(crate) struct Savings {
     days: u32,
     /// How long this day has lasted, in seconds.
     second: u32,
+    /// How tired the driver was this morning.
+    tired: Fatigue,
     /// The map where the player is.
     region: Region,
     /// Where the bike slept the last time.
     slept: Option<Place>,
     /// How drunk the driver is, in hundredths of a beer.
     drunk: u32,
-}
-
-pub(crate) fn item_name(item: Item) -> &'static str {
-    match item {
-        Item::Umbrella => "umbrella",
-        Item::Padlock => "padlock",
-        Item::Finish => "finish",
-    }
-}
-
-pub(crate) fn part_name(part: Part) -> &'static str {
-    match part {
-        Part::Headlamp => "headlamp",
-        Part::Wheel => "wheel",
-        Part::Mudguard => "mudguard",
-        Part::Seat => "seat",
-        Part::Mirror => "mirror",
-        Part::Engine => "engine",
-        Part::Chain => "chain",
-        Part::Brakes => "brakes",
-        Part::Shocks => "shocks",
-        Part::TailLamp => "tail_lamp",
-    }
 }
 
 impl Savings {
@@ -110,6 +94,9 @@ impl Savings {
             for item in Item::ALL.into_iter().filter(|&item| waits.has(item)) {
                 text += &format!("waits {}\n", item_name(item));
             }
+        }
+        if self.tired > Fatigue::default() {
+            text += &format!("tired {}\n", self.tired.minutes());
         }
         if let Some(Place { x, z, turn, region }) = self.slept {
             text += &format!("slept {x} {z} {turn}");
@@ -141,6 +128,7 @@ impl Savings {
                 "map" => saved.region = Region::from_key(value).unwrap_or_default(),
                 "has" => saved.kit = item(value).map_or(saved.kit, |item| saved.kit.with(item)),
                 "mud" => saved.mud = Mud::from_text(value),
+                "tired" => saved.tired = Fatigue::of_minutes(value.parse().unwrap_or_default()),
                 "slept" => saved.slept = place(value),
                 "drunk" => saved.drunk = value.parse().unwrap_or_default(),
                 "lent" => is_old = value == "bike",
@@ -211,6 +199,7 @@ impl Plugin for SavingsPlugin {
             .insert_resource(Purse::with(saved.wallet))
             .insert_resource(DaysBefore(saved.days))
             .init_resource::<DriverShoes>()
+            .insert_resource(WokeUp(saved.tired))
             .insert_resource(Store(Arc::clone(&self.store)))
             // The day and the bike are there by then.
             .add_systems(PostStartup, (bring_back, wake_up.after(rides::send_the_first_client)))
@@ -235,12 +224,13 @@ fn read_again(
     store: Res<Store>,
     mut saved: ResMut<Savings>,
     mut purse: ResMut<Purse>,
-    mut days: ResMut<DaysBefore>,
+    (mut days, mut woke_up): (ResMut<DaysBefore>, ResMut<WokeUp>),
 ) {
     let text = store.0.load().unwrap_or_default();
     *saved = Savings::from_text(&text);
     *purse = Purse::with(saved.wallet);
     days.0 = saved.days;
+    woke_up.0 = saved.tired;
     if text.trim().is_empty()
         && let Err(error) = store.0.save(&saved.to_text())
     {
@@ -270,7 +260,7 @@ fn bring_back(
     drunk.0 = Drunk::after(saved.drunk as f32 / 100.0);
     if asked_hour.is_none() {
         *day = weather::morning_after(saved.days, &seeds, &prices.0);
-        day.lose(saved.second.min(prices.0.time.day));
+        day.lose(saved.second.min(with_the_night(prices.0.time.day)));
     }
 }
 
@@ -306,13 +296,13 @@ fn is_first_ride(slept: Option<Res<Slept>>, clients: Query<(), With<Client>>) ->
     slept.is_none_or(|slept| slept.0.is_none()) && clients.is_empty()
 }
 
-type Known<'w> =
-    (Res<'w, Purse>, Res<'w, DaysBefore>, Res<'w, Day>, Res<'w, Town>, Res<'w, HowDrunk>);
+type When<'w> = (Res<'w, Purse>, Res<'w, DaysBefore>, Res<'w, Day>);
+type Who<'w> = (Res<'w, Town>, Res<'w, HowDrunk>, Res<'w, WokeUp>);
 
 /// During a chase the player rides the bike of a colleague. The game saves nothing until it is clear
 /// which bike the player has.
 fn save(
-    (purse, days, day, town, drunk): Known,
+    ((purse, days, day), (town, drunk, woke_up)): (When, Who),
     bike: Single<(&Fitted, &Damage, &Lent, &Soiled), With<Bike>>,
     stolen: Query<&StolenBike>,
     (slept, washing): (Option<Res<Slept>>, Res<Washing>),
@@ -332,6 +322,7 @@ fn save(
         loan: lent.0,
         days: days.0,
         second: day.second(),
+        tired: woke_up.0,
         region: town.0.region,
         slept: slept.and_then(|slept| slept.0),
         drunk: (drunk.0.beers() * 100.0) as u32,
@@ -359,6 +350,7 @@ mod tests {
             loan: Loan::None,
             days: 12,
             second: 940,
+            tired: Fatigue::of_minutes(870),
             region: Region::MarketTown,
             slept: Some(Place { x: -1_250, z: 30, turn: 91, region: Region::MountainTown }),
             drunk: 250,

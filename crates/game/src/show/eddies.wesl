@@ -10,6 +10,9 @@ struct Eddies {
     meeting: vec4<f32>,
     // Each post, and half its width.
     posts: array<vec4<f32>, 16>,
+    // How high the rivers have risen, in metres, how many seconds of flow the flood has added, how much
+    // faster than usual they are now, and how full they are, from 0 to 1.
+    flood: vec4<f32>,
     // Where a river flows into the sea, and half its width there: 0 for none.
     mouths: array<vec4<f32>, 2>,
 };

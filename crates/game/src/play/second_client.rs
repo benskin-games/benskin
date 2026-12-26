@@ -8,11 +8,11 @@ use benskin_sim::pair::has_a_free_seat;
 use bevy::prelude::*;
 
 use crate::{
-    bargain::{Agreed, Bargain},
+    bargain::{Agreed, Bargain, Wish},
     bike::Bike,
     client::{self, Client, Passenger},
     drenched::MindsTheRain,
-    moving::{Brings, Moves},
+    moving::{Beyond, Brings, Moves},
     riders::Waving,
     rides, runaway,
     seeds::{Behaviour, Seeds, dice_at},
@@ -133,7 +133,7 @@ pub(crate) fn ask(
         let listens = listens && !refuses && (clients == 0 || luggage.is_none());
         let away = place.translation.distance(bike.translation);
         if asks && (!listens || !waving.waits() || away > GIVES_UP) {
-            commands.entity(entity).remove::<(Asks, Agreed)>();
+            commands.entity(entity).remove::<(Asks, Agreed, Beyond)>();
         } else if let Some(mut agreed) = agreed {
             let fare = bargain.again(&agreed, *who, &day);
             if agreed.fare() != fare {
@@ -145,8 +145,12 @@ pub(crate) fn ask(
             let (rolls, gives_in) = ([rng.f32(), rng.f32()], rng.f32());
             let from = place.translation.xz();
             let wish = bargain.wish(*who, luggage, from, (rolls, gives_in), &day);
-            if let Some((to, agreed)) = wish {
-                commands.entity(entity).insert((Asks(to), agreed));
+            if let Some(Wish { to, agreed, beyond }) = wish {
+                let mut person = commands.entity(entity);
+                person.insert((Asks(to), agreed));
+                if let Some(beyond) = beyond {
+                    person.insert(beyond);
+                }
             }
         }
     }
