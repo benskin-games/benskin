@@ -118,9 +118,10 @@ fn fastest((x, z): (f32, f32), asked: Option<Asked>) -> f32 {
 fn every_bike_is_much_slower_in_high_grass_than_on_the_road() {
     let meadow = meadow().expect("40 metres of high grass without a tree");
     let other = Asked { speed: TOP_SPEED, brakes: false, steer: 0.0 };
-    for asked in [None, Some(other)] {
+    // The bike of another rider pulls harder, so it is a little faster where the grass is thinner.
+    for (asked, most) in [(None, 0.6), (Some(other), 0.7)] {
         let (road, grass) = (fastest((1.0, 0.0), asked), fastest(meadow, asked));
         println!("{road} m/s on the road, {grass} m/s in the grass, for {asked:?}");
-        assert!(grass > 5.0 && grass < 0.75 * road, "{grass} m/s, {road} m/s on the road");
+        assert!(grass > 5.0 && grass < most * road, "{grass} m/s, {road} m/s on the road");
     }
 }
