@@ -223,3 +223,22 @@ fn what_stands_in_the_mountain_town_leaves_its_counters_free() {
     // Every landmark of a place is a line in `map/landmark.rs`.
     assert!(!map.places.iter().any(|Place { kind, .. }| *kind == PlaceKind::Toll));
 }
+
+#[test]
+fn cars_stay_on_the_roads_of_every_map() {
+    for region in Region::ALL {
+        let map = Map::of(region, SEED);
+        for lane in crate::cars::lanes(&map) {
+            for along in
+                (-2_000..2_000_i16).step_by(5).map(f32::from).filter(|it| lane.goes_on(*it))
+            {
+                let (x, z) = lane.at(along);
+                let is_on = |street: &Street| {
+                    let place = street.locate(x, z);
+                    place.across.abs() < street.half_width && place.beyond == 0.0
+                };
+                assert!(map.streets.iter().any(is_on), "{region:?}: {x}, {z}");
+            }
+        }
+    }
+}
