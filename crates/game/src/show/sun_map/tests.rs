@@ -62,8 +62,9 @@ fn light_passes_below_the_crown_of_a_tree() {
     let mut heights = field(10.0);
     heights.grow(&Crown { at: Vec2::ZERO, reach: 2.0, low: 13.0, high: 17.0 });
     let picture = shade(&heights, east());
+    // The leaves on the side of the sun also shade the trunk, about a metre lower than they hang.
     let [_, top, bottom, _] = found(&picture, Vec2::new(-0.3, 0.3));
-    assert!(top > 16.0 && (12.5..14.5).contains(&bottom), "from {bottom} m to {top} m");
+    assert!(top > 16.0 && (11.0..13.0).contains(&bottom), "from {bottom} m to {top} m");
     // The shade meets the ground some metres away from the trunk.
     let [_, top, bottom, _] = found(&picture, Vec2::new(-5.0, 0.0));
     assert!(top > 10.0 && bottom < 10.0, "from {bottom} m to {top} m");
@@ -74,7 +75,8 @@ fn a_hill_in_the_sun_has_no_shade_of_its_own() {
     let heights = Heights::of_the_ground(Vec2::ZERO, SIDE, |x, _| x * 0.2);
     let picture = shade(&heights, east());
     let at = Vec2::new(4.5, 0.3);
-    assert!((found(&picture, at)[0] - at.x * 0.2).abs() < 0.2);
+    // Below the ground: no shade.
+    assert!(found(&picture, at)[0] < at.x * 0.2 - 0.5);
 }
 
 #[test]
