@@ -33,6 +33,7 @@ pub(crate) use play::floor;
 pub use play::climbing;
 pub use play::games;
 pub use play::seeds;
+pub use play::soiled;
 
 // The modules that moved keep their names here.
 pub use play::bystanders;
@@ -78,6 +79,7 @@ pub use show::turbo_button;
 
 pub use play::townsfolk;
 pub(crate) use show::bones;
+pub use show::mud_view;
 pub use show::{neighbours, townsfolk_view};
 
 /// What gives the world its solid things at the start, in this order. The physics adds up its forces
@@ -131,6 +133,7 @@ impl Plugin for SimulationPlugin {
             turbo::TurboPlugin,
             play::groves::GrovesPlugin,
             (kick::KickPlugin, climbing::ClimbingPlugin),
+            soiled::SoiledPlugin,
         ));
         play::one_thread::run_fixed_step_on_one_thread(app);
     }
@@ -142,7 +145,7 @@ pub fn add_game_plugins(app: &mut App, store: impl ports::TextStore) {
         SimulationPlugin,
         view::ViewPlugin,
         (bike_view::BikeViewPlugin, kit_view::KitViewPlugin, bike_mirrors::BikeMirrorsPlugin),
-        (bike_motion::BikeMotionPlugin, bike_joined::BikeJoinedPlugin),
+        (bike_motion::BikeMotionPlugin, bike_joined::BikeJoinedPlugin, mud_view::MudViewPlugin),
         (breakage::BreakageViewPlugin, wares::WaresViewPlugin),
         props::PropsViewPlugin,
         hud::HudPlugin,
