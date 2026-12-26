@@ -19,6 +19,9 @@ impl Lead {
     pub(super) const MIDDLE: Self = Self { margin: 9.0, grows: 0.35 };
     /// Many plants.
     pub(super) const LONG: Self = Self { margin: 12.0, grows: 0.5 };
+    /// Plants that are further away, which take longer to grow and to hand over.
+    pub(super) const WIDE: Self = Self { margin: 18.0, grows: 0.6 };
+    pub(super) const WIDEST: Self = Self { margin: 36.0, grows: 0.75 };
 
     /// The next plants start when the camera would get this far from the middle.
     pub(super) fn starts(self) -> f32 {
@@ -31,15 +34,21 @@ const STANDS: f32 = 1.0;
 /// The middle lies this much of the margin further ahead than the camera is when they are there.
 const AHEAD: f32 = 0.6;
 
-/// The middle of the next plants, if they must start to grow now.
-pub(super) fn next(lead: Lead, camera: Vec2, velocity: Vec2, now: Option<Vec2>) -> Option<Vec2> {
+/// The middle of the next plants, if they must start to grow now. `now` is the middle of the last
+/// ones, and whether they are wrong wherever the camera is.
+pub(super) fn next(
+    lead: Lead,
+    camera: Vec2,
+    velocity: Vec2,
+    (now, is_wrong): (Option<Vec2>, bool),
+) -> Option<Vec2> {
     let Some(now) = now else { return Some(camera) };
     // A camera that jumps has no way.
     if camera.distance(now) > 2.0 * lead.margin {
         return Some(camera);
     }
     let then = camera + velocity * lead.grows;
-    if then.distance(now) < lead.starts() {
+    if !is_wrong && then.distance(now) < lead.starts() {
         return None;
     }
     let is_moving = velocity.length() > STANDS;
@@ -66,7 +75,9 @@ mod tests {
                 if is_grown && camera.distance(middle) < camera.distance(shown) {
                     (shown, coming) = (middle, None);
                 }
-            } else if let Some(middle) = next(lead, camera, (camera - before) / STEP, Some(shown)) {
+            } else if let Some(middle) =
+                next(lead, camera, (camera - before) / STEP, (Some(shown), false))
+            {
                 coming = Some((middle, time));
             }
             most = most.max(camera.distance(shown));
@@ -76,7 +87,7 @@ mod tests {
 
     #[test]
     fn a_rider_never_leaves_the_plants_behind() {
-        for lead in [Lead::SHORT, Lead::MIDDLE, Lead::LONG] {
+        for lead in [Lead::SHORT, Lead::MIDDLE, Lead::LONG, Lead::WIDE, Lead::WIDEST] {
             for speed in [2.0, 14.0, TOP_SPEED] {
                 let straight = furthest(lead, |time| Vec2::X * speed * time);
                 let radius = 25.0;
