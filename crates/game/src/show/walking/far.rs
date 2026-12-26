@@ -66,7 +66,7 @@ pub(super) struct LightCopies {
 
 impl LightCopies {
     /// The mesh of the light copy, once it is loaded. The first ask starts to load it.
-    fn mesh(
+    pub(super) fn mesh(
         &mut self,
         &Body { model, ref part, .. }: &Body,
         (assets, files, shapes): (&AssetServer, &Assets<Gltf>, &Assets<GltfMesh>),

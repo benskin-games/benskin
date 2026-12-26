@@ -15,7 +15,7 @@ use crate::{
     neighbours::Neighbour,
     pedestrians::Pedestrian,
     quality::QualityChoice,
-    startle,
+    sitting, startle,
     town_view::Alone,
     townsfolk::{Townsfolk, Townsperson},
     walking::{DrawnNear, Going, Model, Shown, Variant, looking},
@@ -55,11 +55,16 @@ impl Plugin for TownsfolkViewPlugin {
                 look,
                 load_up,
                 find_the_arms,
+                sitting::find_the_legs,
             ),
         )
         .add_systems(
             PostUpdate,
-            talk.after(AnimationSystems).before(startle::react).before(TransformSystems::Propagate),
+            (sitting::sit, talk)
+                .chain()
+                .after(AnimationSystems)
+                .before(startle::react)
+                .before(TransformSystems::Propagate),
         );
     }
 }
@@ -169,7 +174,9 @@ fn dress(
         commands.entity(body).insert((Going::default(), DrawnNear(f32::MAX))).with_children(
             |body| {
                 let mut shown = body.spawn((model, Variant { number, ..default() }, feet));
-                if let Some(load) = load(level, who, model, number) {
+                // Nobody sits down with a basket on their head.
+                let load = load(level, who, model, number).filter(|_| person.does != Does::Sits);
+                if let Some(load) = load {
                     shown.insert(load);
                 }
             },
@@ -258,7 +265,7 @@ fn find_the_arms(
 fn talks(person: &Townsperson, seconds: f32) -> bool {
     let has_a_word = match person.does {
         Does::Stands(HauntKind::Counter, _) => true,
-        Does::Stands(HauntKind::Roadside, _) => person.has_company,
+        Does::Stands(HauntKind::Roadside, _) | Does::Sits => person.has_company,
         _ => false,
     };
     has_a_word && (seconds * TALKS.0 + f32::from(person.number)).sin() > TALKS.1
