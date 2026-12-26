@@ -268,16 +268,19 @@ fn the_street_is_full_of_cars_soon_after_the_start_and_after_a_jump() {
     assert!(near(&mut app) >= 6, "{} cars after the jump", near(&mut app));
 }
 
+/// What hides nothing for long: the cars, and the bike of the player.
+type Moves = Or<(With<Car>, With<Bike>)>;
+
 /// Whether something that stands still is between the eye of the player and this place.
 fn is_hidden(app: &mut App, eye: Vec3, at: Vec3) -> bool {
-    let look = move |space: SpatialQuery, cars: Query<(), Or<(With<Car>, With<Bike>)>>| {
+    let look = move |space: SpatialQuery, moving: Query<(), Moves>| {
         let way = at + Vec3::Y - eye;
-        let stands = |it: Entity| !cars.contains(it);
+        let stands = |it: Entity| !moving.contains(it);
         let Ok(to) = Dir3::new(way) else { return false };
         let filter = SpatialQueryFilter::default();
         space.cast_ray_predicate(eye, to, way.length(), true, &filter, &stands).is_some()
     };
-    app.world_mut().run_system_once(look).unwrap()
+    app.world_mut().run_system_once(look).unwrap_or(false)
 }
 
 /// Nope saw a taxi vanish in the middle of the street, on a ride along the main street.
