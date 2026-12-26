@@ -49,6 +49,7 @@ pub(crate) use play::{footing, standing, work};
 pub(crate) use show::bike_in_water;
 pub use show::floored_view;
 pub use show::kick_view;
+pub use show::sitting;
 pub use show::{
     air_wave, bike_joined, bike_view, bumps_view, cables, camera, cars_view, chase_view, coats,
     counter_page, crossing_view, cut, dashboard, driver_view, finish, first_start, foot_down,
@@ -60,7 +61,7 @@ pub use show::{
     view, walking, watering_view, weeds, yards_view,
 };
 pub(crate) use show::{
-    banks_view, bounce, dome, flora, glow, ground_look, ground_photos, horizon, mirror,
+    banks_view, bounce, dome, figure, flora, glow, ground_look, ground_photos, horizon, mirror,
     mirror_copies, open_water, patch, photos, round, shade, shore, smooth, soil_look, soup, tumble,
     ui, vehicle_look, wall_photos, water, waves, wet,
 };
