@@ -130,6 +130,7 @@ fn apart(region: Region) -> f32 {
         Region::MountainTown => 330.0,
         Region::SecondRoad => 480.0,
         Region::MarketTown => 120.0,
+        Region::SlopeTown => 50.0,
     }
 }
 
