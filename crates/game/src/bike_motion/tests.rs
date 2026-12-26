@@ -12,6 +12,7 @@ const FAST: Ride = Ride {
     handling: OTHERS,
     throttle: 1.0,
     on_stand: false,
+    climbed: false,
     hit: Hit { struck: 0.0, crush: 0.0, lies: 0.0 },
 };
 

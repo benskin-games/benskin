@@ -10,6 +10,7 @@ use benskin::{
     ground::Shape,
     headlamp::HeadlampSwitch,
     parts::Damage,
+    play::groves::Trunks,
     police::{BESIDE, Check, Checked, PolicePlugin},
     purse::Purse,
     runaway::Prices,
@@ -228,13 +229,14 @@ fn a_second_officer_leaves_once_the_player_has_answered_the_first() {
     assert_eq!(checks(&mut app), 1);
 }
 
-/// The nearest way behind the houses, on either side, that is free up to the line and past it.
+/// The nearest way behind the houses or along the next lane, on either side, that is free up to the
+/// line and past it.
 fn way_beside_the_street() -> Option<f32> {
     let map = street::map();
     let mut solid: Vec<_> = map.buildings().into_iter().map(|it| it.area).collect();
     solid.extend(map.vehicles().into_iter().map(|it| it.area));
     solid.extend(map.objects().iter().filter_map(Object::solid));
-    let ways = (40..200u8).map(|step| f32::from(step) / 2.0).flat_map(|x| [x, -x]);
+    let ways = (40..400u16).map(|step| f32::from(step) / 2.0).flat_map(|x| [x, -x]);
     let is_free = |x: &f32| {
         let way = Area { low: (x - 1.0, LINE - 20.0), high: (x + 1.0, 5.0) };
         solid.iter().all(|it| !it.overlaps(way))
@@ -245,6 +247,12 @@ fn way_beside_the_street() -> Option<f32> {
 #[test]
 fn a_driver_who_turned_off_early_meets_nobody() {
     let mut app = new_app(Some(Officer::Honest), Tariffs::shipped().unwrap());
+    // Trees stand behind the houses, and this driver does not steer around them.
+    app.add_systems(FixedUpdate, |mut commands: Commands, trunks: Query<Entity, With<Trunks>>| {
+        trunks.iter().for_each(|it| {
+            commands.entity(it).insert(ColliderDisabled);
+        });
+    });
     assert_eq!(meet(&mut app, way_beside_the_street().unwrap(), false), None);
     assert_eq!(cash(&app), CASH);
 }

@@ -89,7 +89,7 @@ fn crowd(life: Life) -> f32 {
     match life {
         Life::Trade | Life::Station => 1.0,
         Life::Axis => 0.9,
-        Life::Avenue | Life::OldHomes => 0.7,
+        Life::Avenue | Life::OldHomes | Life::Ministries => 0.7,
         Life::Homes => 0.6,
         Life::Lowland => 0.4,
         Life::NewHomes | Life::Estate => 0.35,

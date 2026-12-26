@@ -14,6 +14,7 @@ use crate::{
 };
 
 mod bark;
+mod copse;
 mod crown;
 mod garden;
 mod leafy;
@@ -23,12 +24,15 @@ mod plant;
 mod plots;
 mod room;
 mod sheet;
+mod span;
 mod trees;
 
+pub(crate) use copse::{Copse, Nursery, Seen};
 pub(crate) use leafy::{FloraPlugin, Leafy, PlantPaint};
 use plant::Plant;
 pub(crate) use room::{Shapes, Solid, as_it_grew};
 pub(crate) use sheet::Cell;
+pub(crate) use span::Span;
 
 /// How many leaves a plant has.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -85,8 +89,8 @@ pub(crate) fn mesh(look: Look, detail: Detail) -> Mesh {
 }
 
 /// The dark patch that this plant leaves on the ground.
-pub(crate) fn patch(look: Look) -> Option<Mesh> {
-    patch::patch_under(&Shade::new(grown(look, Detail::Some)?.faces()))
+pub(crate) async fn patch(look: Look) -> Option<Mesh> {
+    patch::patch_under(&Shade::grow(grown(look, Detail::Some)?.faces()).await)
 }
 
 #[cfg(test)]

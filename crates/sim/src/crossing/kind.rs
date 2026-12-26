@@ -153,6 +153,27 @@ impl Who {
         matches!(self, Self::Adult | Self::Herder | Self::LeadingPupil | Self::Pupil | Self::Child)
     }
 
+    /// How many looks there are. Someone with this `number` has the look `number % looks`.
+    #[must_use]
+    pub fn looks(self) -> u8 {
+        match self {
+            Self::Adult | Self::Zebu | Self::Child => 3,
+            Self::Pupil => 2,
+            _ => 1,
+        }
+    }
+
+    /// Whether the one with this number has a baby on her back.
+    #[must_use]
+    pub fn has_a_baby(self, number: u8) -> bool {
+        self == Self::Adult && number.is_multiple_of(self.looks())
+    }
+
+    /// Whether a fast bike may knock them over. No child, and nobody with one.
+    pub(super) fn may_fall(self) -> bool {
+        matches!(self, Self::Adult | Self::Herder | Self::Hen)
+    }
+
     /// How close to the end of a vehicle, along the road, it is still in their way. Negative when
     /// it has to stand in front of them.
     pub(crate) fn stands_off(self) -> f32 {

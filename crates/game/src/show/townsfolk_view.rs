@@ -67,7 +67,7 @@ fn crowd(level: Level) -> (usize, f32) {
     match level {
         Level::Least => (5, 40.0),
         Level::Light => (7, 45.0),
-        Level::Medium => (24, 65.0),
+        Level::Medium => (20, 65.0),
         Level::Strong => (70, 90.0),
         Level::Full => (120, 110.0),
     }

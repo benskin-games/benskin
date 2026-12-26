@@ -1,6 +1,9 @@
-//! Fewer triangles for people and animals who are far away. On the Medium and Strong levels, whoever is far wears
-//! the mesh of their light copy. Both files have the same skeleton and the same texture, so nothing
-//! else changes, and nobody misses a step.
+//! Fewer triangles for what moves far away. On the Medium and Strong levels, whoever is far wears the
+//! mesh of their light copy. Both files have the same skeleton and the same texture, so nothing else
+//! changes, and nobody misses a step. The handcart and the police car have no skeleton: each of
+//! their parts wears the part of the same name.
+//!
+//! Whoever is farther still wears a welded copy of the light one: see `weld.rs`.
 
 use benskin_sim::quality::Level;
 use bevy::{
@@ -9,7 +12,7 @@ use bevy::{
     prelude::*,
 };
 
-use super::Model;
+use super::{Model, weld::welded};
 use crate::{
     mirror::Eye,
     quality::{self, QualityChoice},
@@ -33,10 +36,23 @@ pub(crate) fn is_far(level: Level, was_far: bool, distance: f32) -> bool {
     distance > if was_far { far - COMES_BACK } else { far }
 }
 
-/// A body with a skeleton, and its mesh with all its triangles.
+/// Whether someone at this distance wears the welded copy. On the highest level, nobody does.
+fn is_welded(level: Level, was_welded: bool, distance: f32) -> bool {
+    let far = match level {
+        Level::Least | Level::Light => 14.0,
+        Level::Medium => 22.0,
+        Level::Strong => 70.0,
+        Level::Full => return false,
+    };
+    distance > if was_welded { far - COMES_BACK } else { far }
+}
+
+/// A body with a skeleton or a part of a vehicle, and its mesh with all its triangles.
 #[derive(Component)]
 pub(super) struct Body {
     pub(super) model: Model,
+    /// The name of its mesh in both files, for a model with several.
+    pub(super) part: Option<String>,
     pub(super) whole: Handle<Mesh>,
 }
 
@@ -44,43 +60,66 @@ pub(super) struct Body {
 #[derive(Resource, Default)]
 pub(super) struct LightCopies {
     files: HashMap<Model, Handle<Gltf>>,
-    meshes: HashMap<Model, Handle<Mesh>>,
+    /// The welded copy of each light copy. `None` when it cannot be made.
+    welded: HashMap<AssetId<Mesh>, Option<Handle<Mesh>>>,
 }
 
 impl LightCopies {
     /// The mesh of the light copy, once it is loaded. The first ask starts to load it.
     fn mesh(
         &mut self,
-        model: Model,
+        &Body { model, ref part, .. }: &Body,
         (assets, files, shapes): (&AssetServer, &Assets<Gltf>, &Assets<GltfMesh>),
     ) -> Option<Handle<Mesh>> {
-        if let Some(mesh) = self.meshes.get(&model) {
-            return Some(mesh.clone());
-        }
         let load = || assets.load(model.file_on(Some(Level::Light)));
         let file = files.get(self.files.entry(model).or_insert_with(load))?;
-        let mesh = shapes.get(file.meshes.first()?)?.primitives.first()?.mesh.clone();
-        self.meshes.insert(model, mesh.clone());
-        Some(mesh)
+        let shape = match part {
+            Some(part) => file.named_meshes.get(part.as_str())?,
+            None => file.meshes.first()?,
+        };
+        Some(shapes.get(shape)?.primitives.first()?.mesh.clone())
+    }
+
+    /// The welded copy of this light copy. The first ask makes it.
+    fn weld(&mut self, light: &Handle<Mesh>, shapes: &mut Assets<Mesh>) -> Option<Handle<Mesh>> {
+        if let Some(known) = self.welded.get(&light.id()) {
+            return known.clone();
+        }
+        let copy = welded(shapes.get(light)?).map(|it| shapes.add(it));
+        self.welded.insert(light.id(), copy.clone());
+        copy
     }
 }
 
 pub(super) fn thin_out_the_far(
     tier: Option<Res<QualityChoice>>,
     assets: (Res<AssetServer>, Res<Assets<Gltf>>, Res<Assets<GltfMesh>>),
-    mut copies: ResMut<LightCopies>,
+    (mut copies, mut shapes): (ResMut<LightCopies>, ResMut<Assets<Mesh>>),
     eye: Single<&GlobalTransform, Eye>,
     mut bodies: Query<(&Body, &GlobalTransform, &InheritedVisibility, &mut Mesh3d)>,
 ) {
     let level = quality::now(tier);
     for (body, place, is_seen, mut mesh) in &mut bodies {
-        let was_far = mesh.0 != body.whole;
         let distance = eye.translation().distance(place.translation());
-        let light = (is_seen.get() && body.model.has_a_light_copy())
-            .then(|| is_far(level, was_far, distance))
-            .filter(|&is_far| is_far)
-            .and_then(|_| copies.mesh(body.model, (&assets.0, &assets.1, &assets.2)));
-        let next = light.as_ref().unwrap_or(&body.whole);
+        let next = if is_seen.get() && body.model.has_a_light_copy() {
+            let light = if level.is_light() {
+                Some(body.whole.clone())
+            } else if is_far(level, mesh.0 != body.whole, distance) {
+                copies.mesh(body, (&assets.0, &assets.1, &assets.2))
+            } else {
+                None
+            };
+            light.map(|light| {
+                let was_welded = mesh.0 != light && mesh.0 != body.whole;
+                let welded = (body.part.is_none() && is_welded(level, was_welded, distance))
+                    .then(|| copies.weld(&light, &mut shapes))
+                    .flatten();
+                welded.unwrap_or(light)
+            })
+        } else {
+            None
+        };
+        let next = next.as_ref().unwrap_or(&body.whole);
         if mesh.0 != *next {
             mesh.0 = next.clone();
         }
@@ -96,6 +135,16 @@ mod tests {
         let far = |level| is_far(level, false, 50.0);
         assert_eq!(Level::ALL.map(far), [false, false, true, true, false]);
         assert!(!is_far(Level::Medium, false, 10.0) && !is_far(Level::Strong, false, 30.0));
+    }
+
+    #[test]
+    fn whoever_is_welded_wears_a_light_copy_first() {
+        for level in Level::ALL {
+            for distance in (0..200_u8).map(f32::from).filter(|&it| is_welded(level, false, it)) {
+                assert!(level.is_light() || is_far(level, false, distance), "{level:?}");
+            }
+        }
+        assert!(!is_welded(Level::Full, true, 500.0));
     }
 
     #[test]

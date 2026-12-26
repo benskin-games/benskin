@@ -11,6 +11,7 @@ use crate::{
     bones,
     noise::Hears,
     riders::OtherRider,
+    tumble::Tumble,
     walking::{Model, Shown},
 };
 
@@ -144,9 +145,14 @@ pub(crate) fn react(
     mut models: Query<(Entity, &ChildOf, &GlobalTransform, &InheritedVisibility, &mut Startled)>,
     parents: Query<&ChildOf>,
     mut places: Query<&mut Transform>,
+    falling: Query<(), With<Tumble>>,
 ) {
     let near = |rate: f32| 1.0 - (-rate * time.delta_secs()).exp();
     for (model, body, place, visible, mut startled) in &mut models {
+        // Nobody who falls or lies on the ground flinches.
+        if falling.contains(model) {
+            continue;
+        }
         let Ok((hears, rider)) = bodies.get(body.parent()) else { continue };
         // A rider who shows where they go looks there.
         let is_busy = rider.is_some_and(|rider| rider.signals().head.is_some());

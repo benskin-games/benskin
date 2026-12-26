@@ -25,6 +25,9 @@ const WALL_BEHIND: f32 = 0.6;
 /// face, in metres.
 const PIECES_APART: f32 = 0.06;
 
+/// So many kinds of small buildings fill one street.
+const KINDS: usize = 3;
+
 /// Something that fills a part of the free ground.
 #[derive(Debug, Clone, Copy, PartialEq)]
 enum Filling {
@@ -45,11 +48,17 @@ impl Map {
             let ground = street.area(0.0).grown(NEAR_A_STREET);
             let near = buildings.iter().chain(&fillings).filter(|it| it.area.overlaps(ground));
             let mut near: Vec<_> = near.copied().collect();
+            // One street has a few kinds of them: each further kind in a view is another draw call.
+            let mut kinds = street.life.fillers().to_vec();
+            rng.shuffle(&mut kinds);
+            kinds.truncate(KINDS);
+            // The same booth stands along one street, and another one along the next.
+            let variant = Rng::with_seed(own ^ 0xb007).u8(..);
             let known = near.len();
             let map = self.around(street);
             for side in [-1.0, 1.0] {
                 for (from, to) in map.gaps(street, side, &near) {
-                    map.fill(street, side, (from, to), &mut rng, &mut near);
+                    map.fill(street, side, (from, to), (&kinds, variant), &mut rng, &mut near);
                 }
             }
             fillings.extend(near.drain(known..));
@@ -106,6 +115,7 @@ impl Map {
         street: &Street,
         side: f32,
         (from, to): (f32, f32),
+        (kinds, variant): (&[BuildingKind], u8),
         rng: &mut Rng,
         buildings: &mut Vec<Building>,
     ) {
@@ -116,9 +126,11 @@ impl Map {
             let is_filled = rng.f32() < life.fills();
             let (long, beside) = (between(WALL, rng.f32()), between(AGAINST, rng.f32()));
             let way = between(WAY, rng.f32());
-            let mut kinds = life.fillers().to_vec();
+            let mut kinds = kinds.to_vec();
             rng.shuffle(&mut kinds);
-            let (variant, has_yard) = (rng.u8(..), rng.f32() < WALLS);
+            // Without this roll, everything on the streets of today would move.
+            rng.u8(..);
+            let has_yard = rng.f32() < WALLS;
             if !is_filled {
                 done += way;
                 continue;
@@ -171,6 +183,8 @@ impl Map {
                         && it.area.overlaps(against)
                         && !it.area.overlaps(close))
             })
+            // This takes long, so it comes last.
+            && self.waters.leaves(area)
     }
 }
 

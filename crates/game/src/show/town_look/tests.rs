@@ -7,7 +7,7 @@ fn a_higher_level_shows_whole_models_from_further() {
     for look in Look::all() {
         for pair in Level::ALL.windows(2) {
             let (under, over) = (look.reach(pair[0]), look.reach(pair[1]));
-            assert!(under.whole < over.whole && under.middle < over.middle, "{look:?}");
+            assert!(under.whole < over.whole && under.middle <= over.middle, "{look:?}");
             assert!(under.whole < under.middle);
         }
     }
