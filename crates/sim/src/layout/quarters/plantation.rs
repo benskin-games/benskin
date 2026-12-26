@@ -2,7 +2,7 @@
 
 use super::{Area, Field, Quarter, Standing, Zone, lane};
 use crate::{
-    map::{BuildingKind, Layout, Life, ObjectKind, Place, PlaceKind},
+    map::{BuildingKind, Crop, Layout, Life, Place, PlaceKind},
     soil::Soil,
 };
 
@@ -15,9 +15,9 @@ pub(super) const STANDING: [Standing; 1] =
 
 /// The bananas behind that house.
 pub(super) const FIELDS: [Field; 1] = [Field {
-    plant: ObjectKind::BananaPlant,
+    plant: Crop::Banana,
     area: Area { low: (-242.0, 272.0), high: (-222.0, 290.0) },
-    apart: 5.0,
+    apart: 9.0,
 }];
 
 pub(super) fn quarter() -> Quarter {

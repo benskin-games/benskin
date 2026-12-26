@@ -6,7 +6,7 @@
 use fastrand::Rng;
 
 use super::{Point, lane, winding};
-use crate::map::{Area, BuildingKind, Object, ObjectKind, Place, Street, Zone};
+use crate::map::{Area, BuildingKind, Crop, Object, ObjectKind, Place, Street, Zone};
 
 mod campus;
 mod fishers;
@@ -53,7 +53,7 @@ pub(crate) struct Standing {
 
 /// Rows of one plant.
 pub(crate) struct Field {
-    pub(super) plant: ObjectKind,
+    pub(super) plant: Crop,
     pub(super) area: Area,
     /// From one plant to the next, in metres.
     pub(super) apart: f32,
@@ -71,7 +71,7 @@ impl Field {
                     low.0 + self.apart * f32::from(column) + aside(3),
                     low.1 + self.apart * f32::from(row) + aside(4),
                 );
-                Object { kind: self.plant, at, towards: (0.0, 1.0) }
+                Object { kind: ObjectKind::Crop(self.plant), at, towards: (0.0, 1.0) }
             })
         })
     }

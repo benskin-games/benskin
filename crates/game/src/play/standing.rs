@@ -79,13 +79,17 @@ pub(crate) fn service_car(line: &Transform, at: (f32, f32), shape: &Shape) -> Tr
 pub(crate) fn low(area: &Lot, towards: (f32, f32), shape: &Shape) -> Transform {
     let middle = Vec2::from(area.middle());
     let turn = facing(towards).inverse();
-    // Its corners, and the middles of its sides.
+    // Its corners, and three places on each side.
     let corners = area.corners().map(|corner| {
         let from_the_middle = Vec2::from(corner) - middle;
         (turn * Vec3::new(from_the_middle.x, 0.0, from_the_middle.y)).xz()
     });
-    let sides = [0, 1, 2, 3].map(|at| corners[at].midpoint(corners[(at + 1) % 4]));
-    let feet: Vec<Vec2> = corners.into_iter().chain(sides).collect();
+    let feet: Vec<Vec2> = [0, 1, 2, 3]
+        .into_iter()
+        .flat_map(|at| {
+            [0.0, 0.25, 0.5, 0.75].map(|share| corners[at].lerp(corners[(at + 1) % 4], share))
+        })
+        .collect();
     leaning(area.middle(), towards, &feet, |at| shape.0.height(at.0, at.1))
 }
 
@@ -146,7 +150,11 @@ fn leaning(
     }
     let slope = rises / squares.max(Vec2::splat(f32::EPSILON));
     let up = Vec3::new(-slope.x, 1.0, -slope.y).normalize();
-    Transform::from_xyz(at.0, mean - slope.dot(middle), at.1)
+    // No foot hangs further over the ground than another one goes into it.
+    let off = feet.iter().zip(&heights).map(|(foot, its)| its - mean - slope.dot(*foot - middle));
+    let (low, high) =
+        off.fold((f32::MAX, f32::MIN), |(low, high), off| (low.min(off), high.max(off)));
+    Transform::from_xyz(at.0, mean + low.midpoint(high) - slope.dot(middle), at.1)
         .with_rotation(turn * Quat::from_rotation_arc(Vec3::Y, up))
 }
 

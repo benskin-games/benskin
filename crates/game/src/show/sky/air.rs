@@ -22,6 +22,10 @@ const UNDER_THE_CLOUDS: f32 = 0.6;
 /// dust in the air scatter its light.
 const PALE_HORIZON: f32 = 0.62;
 
+/// The haze of the thickest fog of the morning. Like the heaviest rain, it never hides the road that a
+/// rider needs to see.
+const THICKEST_FOG: f32 = 0.009;
+
 /// Below this share of low clouds, the sun shines as in a clear sky.
 const OPEN_SKY: f32 = 0.35;
 /// How much of the sunlight a sky full of white clouds takes away.
@@ -38,6 +42,8 @@ pub(crate) struct Air {
     pub(super) shadows: f32,
     /// Share of the view that a haze takes away. It grows with the square of the distance.
     pub(super) haze: f32,
+    /// How thick the fog of the morning is, from 0 for none to 1. The haze holds it too.
+    pub(crate) fog: f32,
     /// Share of the sky that low, round clouds cover.
     pub(crate) low_clouds: f32,
     /// Share of the sky that high, thin clouds cover.
@@ -59,6 +65,7 @@ impl Air {
             sky_light: 1.0,
             shadows: 0.0,
             haze: 0.0022,
+            fog: 0.0,
             low_clouds: 0.3,
             high_clouds: 0.5,
             storm: 0.0,
@@ -100,6 +107,7 @@ impl Air {
                 sky_light: 1.6,
                 shadows: 0.0,
                 haze: 0.009,
+                fog: 0.0,
                 low_clouds: 1.0,
                 high_clouds: 1.0,
                 storm: 1.0,
@@ -177,6 +185,12 @@ impl Air {
         Self { low_clouds: clouds.low, high_clouds: clouds.high, ..self }
     }
 
+    /// The same air in a fog this thick, from 0 to 1. A rain that hides more stays as it is.
+    pub(super) fn in_the_fog(self, thickness: f32) -> Self {
+        let haze = self.haze + (THICKEST_FOG - self.haze).max(0.0) * thickness;
+        Self { haze, fog: thickness, ..self }
+    }
+
     /// The same air with this wind.
     pub(super) fn in_the_wind(self, wind: f32) -> Self {
         Self { wind, ..self }
@@ -199,6 +213,7 @@ impl Air {
             sky_light: mix(self.sky_light, other.sky_light),
             shadows: mix(self.shadows, other.shadows),
             haze: mix(self.haze, other.haze),
+            fog: mix(self.fog, other.fog),
             low_clouds: mix(self.low_clouds, other.low_clouds),
             high_clouds: mix(self.high_clouds, other.high_clouds),
             storm: mix(self.storm, other.storm),

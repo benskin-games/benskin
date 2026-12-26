@@ -6,7 +6,7 @@ use crate::{
     map::{Area, Hill, Life, Lot, Map, Place, SpeedBump, Street, Zone},
     region::{Gate, Region, RegionKind},
     shortcut,
-    water::Waters,
+    water::{River, Waters},
 };
 
 mod first_road;
@@ -32,6 +32,8 @@ struct Plan {
     /// Where they repair the bike: 16 m west of such a street.
     workshop: Option<Point>,
     hills: Vec<Hill>,
+    /// Its rivers. Roads that cross them get a bridge. No hill reaches one.
+    rivers: Vec<River>,
 }
 
 /// The map of this region, or `None` for the large town, which [`Map::first`] lays.
@@ -43,10 +45,12 @@ pub(crate) fn map(region: Region, seed: u32) -> Option<Map> {
         Region::SecondRoad => second_road::plan(),
         Region::MarketTown => market_town::plan(),
     };
-    let ground = plan.zones.iter().map(|zone| zone.area).chain(plan.open).collect();
+    let ground: Vec<Area> = plan.zones.iter().map(|zone| zone.area).chain(plan.open).collect();
     let mut streets = super::numbered(plan.lanes);
     // Everyone who asks for the quality of a road expects the main ones first.
     streets.sort_by_key(|street| !street.main);
+    let waters = Waters::new(plan.rivers, &[]).with_bridges(&streets, &[]);
+    let waters = waters.on(ground.iter().flat_map(Area::squares));
     let mut map = Map {
         region,
         seed,
@@ -59,7 +63,7 @@ pub(crate) fn map(region: Region, seed: u32) -> Option<Map> {
         lit: plan.lit,
         bumps: plan.bumps,
         shortcuts: Vec::new(),
-        waters: Waters::default(),
+        waters,
         gates: plan.gates,
         kiosk: plan.kiosk,
         workshop: plan.workshop,
@@ -140,31 +144,6 @@ fn ground_beside(lanes: &[Vec<Street>], reach: f32, taken: &[Area]) -> Vec<Area>
         }
     }
     areas
-}
-
-/// A road between two towns: a gate at each end of these points.
-fn road_plan(points: &[Point], quality: f32, zone: Zone, ends: (Region, Region)) -> Plan {
-    let road = lane(points, quality, Life::OpenRoad);
-    let gates = match points {
-        [first, second, .., before, last] => {
-            vec![Gate::new(*first, *second, ends.0), Gate::new(*last, *before, ends.1)]
-        }
-        _ => Vec::new(),
-    };
-    let lanes = vec![road];
-    let open = ground_beside(&lanes, BESIDE_A_ROAD, &[zone.area]);
-    Plan {
-        zones: vec![zone],
-        open,
-        places: Vec::new(),
-        lanes,
-        lit: Vec::new(),
-        bumps: Vec::new(),
-        gates,
-        kiosk: None,
-        workshop: None,
-        hills: Vec::new(),
-    }
 }
 
 /// How far the ground goes on both sides of a road between two towns, in metres.
