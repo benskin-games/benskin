@@ -1,4 +1,9 @@
-use benskin_sim::{cars::lanes, crossing::Kind, drench::Drench, weather::Weather};
+use benskin_sim::{
+    cars::lanes,
+    crossing::Kind,
+    drench::Drench,
+    weather::{Sky, Weather},
+};
 use bevy::prelude::*;
 
 use super::{
@@ -22,7 +27,16 @@ const BEFORE_THE_RAIN: f32 = 9.21;
 pub(super) const UNITS: &[Unit] = &[
     unit("dry", "A mild day", |_, scene| scene.weather = Some(Weather::Dry)),
     unit("sun", "A strong sun", |_, scene| scene.weather = Some(Weather::StrongSun)),
-    unit("rain", "Rain on soaked ground", |_, scene| scene.weather = Some(Weather::Rain)),
+    unit("rain", "A torrential rain on soaked ground", |_, scene| {
+        scene.weather = Some(Weather::Rain)
+    }),
+    unit("light-rain", "A rain that is not torrential", |app, scene| {
+        scene.weather = Some(Weather::Rain);
+        let less = |mut day: ResMut<Day>, scene: Res<Scene>| {
+            *day = Day::under(Sky::always_raining(0.35)).at_hour(scene.hour);
+        };
+        app.add_systems(Stage, less.in_set(AfterTheScene));
+    }),
     unit("soaked", "The driver and the client are soaked to the skin", |app, scene| {
         scene.weather = Some(Weather::Rain);
         app.add_systems(Stage, soak.in_set(AfterTheScene));

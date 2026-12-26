@@ -28,8 +28,6 @@ use crate::{
 
 /// Someone shows that they mind the rain once the bike is this near, in metres.
 const TELLS_FROM: f32 = 30.0;
-/// How much rain falls, as a share of the heaviest: every rain is a heavy one.
-const HEAVY: f32 = 1.0;
 
 /// How wet someone is. On the bike of the player, it is the driver.
 #[derive(Component, Debug, Clone, Copy, Default, PartialEq, Deref)]
@@ -116,7 +114,7 @@ pub(crate) fn think(
         }
         let seed = seeds.of(Behaviour::MindsTheRain);
         let roll = all.0.unwrap_or_else(|| dice_at(seed, waving.number_of_turn()).f32());
-        let answer = answer(weather, HEAVY, sheltered, roll);
+        let answer = answer(weather, day.rainfall(), sheltered, roll);
         commands.entity(who).insert(MindsTheRain { answer, stood: 0.0 });
     }
 }
@@ -160,7 +158,7 @@ fn wet(
     for (mut drenched, is_the_driver, walks_home, _, sinks, rides) in &mut people {
         let sheltered = shelters && !is_the_driver && !walks_home;
         let before = if is_morning { Drench::default() } else { drenched.0 };
-        let mut next = before.after(weather, HEAVY, sheltered, time.delta_secs());
+        let mut next = before.after(weather, day.rainfall(), sheltered, time.delta_secs());
         if sinks || (rides && bike_sinks) {
             next = next.plunged();
         }

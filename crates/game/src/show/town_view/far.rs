@@ -12,11 +12,15 @@ use benskin_sim::{
     map::{Map, STRIP},
     quality::Level,
 };
-use bevy::{camera::visibility::VisibilityRange, light::NotShadowCaster, prelude::*};
+use bevy::{
+    asset::RenderAssetUsages, camera::visibility::VisibilityRange, light::NotShadowCaster,
+    prelude::*,
+};
 
 use super::{
     Looks, OUT_OF_SIGHT,
     built::{BuiltThing, boxed},
+    far_groups::Whole,
     loading::Loading,
     making::{FAR, PLAIN},
     near::AHEAD,
@@ -217,7 +221,7 @@ pub(super) fn join(
         let shown = commands.spawn((
             Name::new("Far town"),
             far_range(&town, level),
-            town,
+            (town, Whole(Arc::new(mesh.clone())), Visibility::default()),
             Transform::from_translation(middle_of(region)),
             Mesh3d(meshes.add(mesh)),
             MeshMaterial3d(paint.0.clone()),
@@ -270,7 +274,10 @@ async fn joined(things: Arc<Vec<BuiltThing>>, known: HashMap<Look, Arc<Soup>>) -
         all.add(far, place);
     }
     work::pause().await;
-    all.mesh()
+    let mut mesh = all.mesh();
+    // It loses the triangles of what breaks, so it stays in RAM too: see `gone`.
+    mesh.asset_usage = RenderAssetUsages::default();
+    mesh
 }
 
 /// What stands in for something whose files are not there yet: its frame, or a plain house with a roof.

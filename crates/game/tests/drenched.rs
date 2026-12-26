@@ -28,13 +28,17 @@ const REFUSES: f32 = 0.1;
 /// Someone who minds it as much as this thinks for one second and a half.
 const HESITATES: f32 = 0.5;
 
-/// The bike has an empty seat and stands beside the only person who waits.
 fn beside_someone(weather: Weather, minds: Option<f32>, has_umbrella: bool) -> Option<App> {
+    under(Sky::always(weather), minds, has_umbrella)
+}
+
+/// The bike has an empty seat and stands beside the only person who waits.
+fn under(sky: Sky, minds: Option<f32>, has_umbrella: bool) -> Option<App> {
     let mut app = App::new();
     app.add_plugins((MinimalPlugins, TransformPlugin, SimulationPlugin, RidersPlugin))
         .insert_resource(TimeUpdateStrategy::ManualDuration(FRAME))
         .insert_resource(Shape(Relief::flat()))
-        .insert_resource(Day::under(Sky::always(weather)))
+        .insert_resource(Day::under(sky))
         .insert_resource(MindsAsMuch(minds))
         .insert_resource(Traffic { clients: 1, ..Traffic::EMPTY });
     app.finish();
@@ -145,4 +149,18 @@ fn a_fall_into_deep_water_soaks_the_driver_at_once() {
     });
     stay(&mut app, 3);
     assert!(wet(&mut app).unwrap() > 0.99);
+}
+
+#[test]
+fn a_light_rain_wets_the_driver_less_and_keeps_fewer_people_away() {
+    // Someone who refuses a torrential rain, but not by much.
+    let minds = Some(0.3);
+    let mut heavy = beside_someone(Weather::Rain, minds, false).unwrap();
+    let mut light = under(Sky::always_raining(0.35), minds, false).unwrap();
+    let [heavy, light] = [&mut heavy, &mut light].map(|app| {
+        stay(app, 3 * LONG_STOP);
+        (wet(app).unwrap(), on_board(app))
+    });
+    assert!(0.0 < light.0 && light.0 < heavy.0, "{light:?} and {heavy:?}");
+    assert_eq!((light.1, heavy.1), (1, 0));
 }
