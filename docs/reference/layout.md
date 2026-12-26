@@ -2,7 +2,7 @@
 
 | Path | Holds | Depends on |
 |---|---|---|
-| `crates/sim` | Rules of encounters, [the maps](town-plan.md#other-towns) and the gates between them, the map with its streets, buildings and [kinds of earth](soils.md), the shape of the ground, how a bike rides, other moto-taxis and what their riders think of the driver, how fast the driver walks and runs, cars on the main roads, a touch between two bikes, what weight does in a [crash](crashes.md), what a hit does to a bench, people and animals who cross, animals at the puddles, potholes, puddles, goats, weather, client comfort, money, clients who flee, thieves who steal a parked bike, purchases, simulated days, the lines of the passengers, officers, bandits, runaway clients and other riders | No engine |
+| `crates/sim` | Rules of encounters, [the maps](town-plan.md#other-towns) and the gates between them, the map with its streets, buildings and [kinds of earth](soils.md), the shape of the ground, the [forest](forest-village.md#the-forest), how a bike rides, other moto-taxis and what their riders think of the driver, how fast the driver walks and runs, cars on the main roads, a touch between two bikes, what weight does in a [crash](crashes.md), what a hit does to a bench, people and animals who cross, animals at the puddles, potholes, puddles, goats, weather, client comfort, money, clients who flee, thieves who steal a parked bike, purchases, simulated days, the lines of the passengers, officers, bandits, runaway clients and other riders | No engine |
 | `crates/game` | App, bike, clients who get on, pay or flee, the purse and the kiosk, broken parts, thieves who steal a parked bike and the chase after them, the counter of the repair shop, what the game keeps between two starts, police checks, other moto-taxis, cars that drive, people who work beside the street, people and animals who cross, models of animals, passengers and pedestrians that walk, wait, wave, ride and run, with the things they hold, models of the houses, stalls and trees, uneven ground, the asphalt, earth, cracks and paint that it shows, tufts of grass and stones beside the roads, the ground and the town around the bike, speed bumps of asphalt and of rubber, street with potholes, puddles and goats, the bank at the edge of the ground, wooden bench that breaks, stalls, tables and goods that fly apart, street lamps, power poles and pylons with their cables and the low wires that stop a bike, switch of the headlamp, bulbs of shops and stalls, the glow around them, model of the bike and how it moves, model of the driver on it, the driver who gets off and walks, or whom a crash throws off, light of each hour, light that the ground sends back, sky with a pale horizon, rain, splashes, spray and dust, the water that shines on a wet street and on puddles, cameras, picture mode, input, settings and their page, marks and hints for the thumbs, signs above the clients, texture limits of each tier, frame log, the count of [what takes the memory](../how-to/track-memory.md) | Bevy, Avian, `crates/sim`, `crates/streaming` |
 | `crates/game/assets` | The clean models with the other coats of the zebu, and `SOURCES.txt`: where each one comes from. `just` adds [the font](#the-settings-page) | `benskin-assets` |
 | `crates/streaming` | [Texture streaming](texture-streaming.md), and what is near the viewer. Knows nothing about Benskin | Bevy |
@@ -313,7 +313,8 @@ rule. The thicker the grass, the stronger it is.
 | Speed of the hands on the handlebar | 100% | 86% | 60% |
 
 A bike also gains speed more slowly in it, and rolls out sooner. No grass stops a bike: even a tired engine
-gets out of the highest one on the steepest hill. The numbers are in `crates/sim/src/grass.rs`, and they are
+gets out of the highest one on the steepest hill. What grows between the trees of the forest counts too, but its
+paths are free. The numbers are in `crates/sim/src/grass.rs`, and they are
 choices for the game, not measurements.
 
 ## A slow driver
@@ -339,17 +340,20 @@ only a look: the ride does not change.
 
 | Who | How |
 |---|---|
-| The driver | Holds the handlebar and lifts one leg over the seat. With a client behind him, the leg goes over in front |
-| A client | Walks to the bike, holds the shoulder of the driver and lifts one leg over the seat |
+| The driver | Holds the handlebar, bends forward and brings one leg over the seat. With a client behind him, the leg goes over in front |
+| A client | Walks to the bike, steps on the footrest, holds the shoulder of the driver and rises. Then the other leg goes over the seat, with a bent knee |
 | The market trader and the businesswoman | Turn around and sit down sideways, always on the left. From the other side, they walk around the back |
 
-To get off, they do the same backwards. It takes the driver 1.1 seconds, and a client 1 to 1.6 seconds, by their
+To get off, they do the same backwards. It takes the driver 1.3 seconds, and a client 1.3 to 2.2 seconds, by their
 hurry. A client who waits a few metres away first has to walk. The bike stands still meanwhile, and the client blames nobody
 for that time. Someone who jumps off a moving bike, or is thrown off, does none of this.
 
 The times are in `crates/sim/src/climb.rs`. No clip shows the movement.
 `show/climbing_view/` bends the bones between the pose on foot and the one on the seat. A new person needs no
 new clip.
+The leg that goes over is given by the angles of its hip and its knee, in `moves.rs`. A test fails when a
+hip or a knee goes further than in a healthy adult.
+
 To see it: `just demo bike gets-off`, `just demo client waits` and `just demo client gets-off`.
 
 ## The headlamp

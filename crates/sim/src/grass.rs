@@ -5,6 +5,7 @@
 use std::sync::Arc;
 
 use crate::{
+    forest::Forest,
     grove::Groves,
     map::{Area, Map},
     riding::Handling,
@@ -22,18 +23,20 @@ const HANDS: f32 = 0.6;
 /// How much faster a bike loses speed in it without the throttle, in metres per second squared.
 const HOLDS_BACK: f32 = 5.0;
 
-/// All the grass of a map: the short one, and the high one between the groves.
+/// All the grass of a map: the short one, the high one between the groves, and what grows between the
+/// trees of a forest.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Grass {
     groves: Arc<Groves>,
     verge: Verge,
+    forest: Option<Forest>,
 }
 
 impl Grass {
     /// The grass of this map.
     #[must_use]
     pub fn of(map: &Map) -> Self {
-        Self { groves: Arc::new(Groves::of(map)), verge: Verge::of(map) }
+        Self { groves: Arc::new(Groves::of(map)), verge: Verge::of(map), forest: Forest::of(map) }
     }
 
     /// The groves that the high grass belongs to.
@@ -45,13 +48,18 @@ impl Grass {
     /// The same grass inside `area`, faster to ask: it forgets what is too far to matter there.
     #[must_use]
     pub fn within(&self, area: &Area) -> Self {
-        Self { groves: Arc::new(self.groves.within(area)), verge: self.verge.within(area) }
+        Self {
+            groves: Arc::new(self.groves.within(area)),
+            verge: self.verge.within(area),
+            forest: self.forest.as_ref().map(|it| it.within(area)),
+        }
     }
 
     /// How thick the grass is here, from 0 to 1.
     #[must_use]
     pub fn thickness(&self, x: f32, z: f32) -> f32 {
-        self.groves.high_grass(x, z).max(SHORT * self.verge.grass(x, z))
+        let forest = self.forest.as_ref().map_or(0.0, |it| it.undergrowth(x, z));
+        self.groves.high_grass(x, z).max(SHORT * self.verge.grass(x, z)).max(forest)
     }
 }
 
@@ -74,7 +82,8 @@ impl Handling {
 mod tests {
     use super::*;
     use crate::{
-        map::{HALF_WIDTH, Hill},
+        map::{HALF_WIDTH, Hill, Life},
+        region::Region,
         riding::{self, RUBS},
         slip::DRY,
     };
@@ -103,6 +112,23 @@ mod tests {
             }
         }
         assert!(highest > 0.9, "{highest}");
+    }
+
+    #[test]
+    fn a_path_in_the_forest_is_free_and_the_ground_beside_it_is_not() {
+        let map = Map::of(Region::ForestVillage, 21);
+        let grass = Grass::of(&map);
+        let mut thickest: f32 = 0.0;
+        for street in map.streets.iter().filter(|it| it.life == Life::Forest) {
+            for step in 0..(street.length() / 4.0) as u16 {
+                let along = f32::from(step) * 4.0;
+                let (x, z) = street.point(along, 0.0);
+                assert_eq!(grass.thickness(x, z), 0.0, "at {x}, {z}");
+                let (x, z) = street.point(along, 2.5);
+                thickest = thickest.max(grass.thickness(x, z));
+            }
+        }
+        assert!(thickest > 0.9, "{thickest}");
     }
 
     #[test]

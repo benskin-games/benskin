@@ -155,7 +155,53 @@ fn feel_the_grass(mut groves: ResMut<Groves>, player: Player, mut nearby: ResMut
         (x - middle_x).hypot(z - middle_z) < FELT_AGAIN_AFTER
     };
     if !nearby.0.as_ref().is_some_and(is_near) {
-        let area = Area::around((x, z), (FELT, FELT));
+        // So that a bike in front of the player still feels it just before the next grass.
+        let half = FELT + FELT_AGAIN_AFTER;
+        let area = Area::around((x, z), (half, half));
         nearby.0 = Some((area, groves.grass().within(&area)));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use bevy::time::TimeUpdateStrategy;
+
+    use super::*;
+    use crate::{SimulationPlugin, bike::Bike};
+
+    #[test]
+    fn a_bike_far_ahead_of_the_player_feels_the_grass_until_the_next_one_comes() {
+        let mut app = App::new();
+        app.add_plugins((MinimalPlugins, TransformPlugin, SimulationPlugin)).insert_resource(
+            TimeUpdateStrategy::ManualDuration(std::time::Duration::from_micros(15_625)),
+        );
+        app.finish();
+        app.cleanup();
+        app.update();
+        let grass = Grass::of(&app.world().resource::<Town>().0);
+        let put = |app: &mut App, z: f32| {
+            let world = app.world_mut();
+            let mut bikes = world.query_filtered::<&mut Transform, With<Bike>>();
+            bikes.iter_mut(world).for_each(|mut bike| bike.translation.z = z);
+            app.update();
+            app.update();
+        };
+        let start = -100.0;
+        put(&mut app, start);
+        let world = app.world_mut();
+        let mut bikes = world.query_filtered::<&Transform, With<Bike>>();
+        let x = bikes.iter(world).next().map_or(0.0, |bike| bike.translation.x);
+        // Just too little for the next grass.
+        let player = start - FELT_AGAIN_AFTER + 1.0;
+        put(&mut app, player);
+        let nearby = app.world().resource::<GrassNearby>();
+        let mut thickest: f32 = 0.0;
+        for step in 0..=120u8 {
+            let (x, z) = (x + f32::from(step) - FELT, player - FELT + 1.0);
+            let thickness = nearby.thickness(Vec3::new(x, 0.0, z));
+            assert_eq!(thickness, grass.thickness(x, z), "at {x}, {z}");
+            thickest = thickest.max(thickness);
+        }
+        assert!(thickest > 0.5, "no high grass to feel: {thickest}");
     }
 }

@@ -2,9 +2,12 @@
 
 use std::time::Duration;
 
+use avian3d::prelude::{LinearVelocity, TransformInterpolation};
 use benskin::{
     SimulationPlugin,
     bike::Bike,
+    bystanders::{Astray, Bystander},
+    floored::Floored,
     ground::Town,
     noise::NoisePlugin,
     townsfolk::{Together, Townsfolk, TownsfolkPlugin, Townsperson},
@@ -116,4 +119,77 @@ fn people_stay_on_their_map() {
     let world = app.world_mut();
     let all: Vec<_> = world.query::<&Together>().iter(world).flat_map(|it| it.bodies()).collect();
     assert!(all.iter().all(|body| after.iter().any(|it| it.0 == **body)));
+}
+
+/// The bike comes at this person from 8 m away and rides on. Returns whether they fell.
+/// `None` when one of them is not there.
+fn ride_at(app: &mut App, who: Entity, speed: f32) -> Option<bool> {
+    let at = app.world().get::<Transform>(who)?.translation;
+    let world = app.world_mut();
+    let mut bikes = world.query_filtered::<Entity, With<Bike>>();
+    let bike = bikes.single(world).ok()?;
+    world.entity_mut(bike).remove::<TransformInterpolation>();
+    let height = world.get::<Transform>(bike)?.translation.y;
+    let mut falls = false;
+    for step in 0..(10.0 / speed * 64.0) as u32 {
+        let world = app.world_mut();
+        let mut place = world.get_mut::<Transform>(bike)?;
+        if step == 0 {
+            *place = Transform::from_xyz(at.x, height, at.z + 8.0);
+        }
+        place.look_to(Vec3::NEG_Z, Vec3::Y);
+        world.get_mut::<LinearVelocity>(bike)?.0 = Vec3::NEG_Z * speed;
+        app.update();
+        falls |= app.world().get::<Floored>(who).is_some();
+    }
+    app.world_mut().get_mut::<LinearVelocity>(bike)?.0 = Vec3::ZERO;
+    Some(falls)
+}
+
+/// Those who stand near the player and whom a bike can knock over, or not.
+fn standing(app: &mut App, can_fall: bool) -> Vec<Entity> {
+    let world = app.world_mut();
+    let mut people = world.query::<(Entity, &Townsperson, &Bystander)>();
+    let people = people.iter(world).filter(|it| it.2.can_fall == can_fall);
+    people.filter(|it| matches!(it.1.does, Does::Stands(..))).map(|it| it.0).collect()
+}
+
+#[test]
+fn a_fast_bike_knocks_people_over_and_they_go_back_to_the_others() {
+    let mut fell = 0;
+    for number in 0..4 {
+        let mut app = town(FOLK);
+        let Some(who) = standing(&mut app, true).get(number).copied() else { break };
+        let home = app.world().get::<Transform>(who).unwrap().translation;
+        if !ride_at(&mut app, who, 14.0).unwrap() {
+            continue;
+        }
+        fell += 1;
+        run(&mut app, 4 * 64);
+        assert!(app.world().get::<Floored>(who).is_some(), "nobody gets up at once");
+        let lies = app.world().get::<Transform>(who).unwrap().translation;
+        assert!(lies.distance(home) > 1.0, "the bike does not throw them");
+        for _ in 0..(20 * 64) {
+            app.update();
+            if app.world().get::<Astray>(who).is_none() {
+                break;
+            }
+        }
+        let back = app.world().get::<Transform>(who).unwrap().translation;
+        assert!(app.world().get::<Astray>(who).is_none(), "they stay at {back}");
+        assert!(back.distance(home) < 0.6, "they are {} m from their place", back.distance(home));
+    }
+    assert!(fell >= 2, "only {fell} fell");
+}
+
+#[test]
+fn a_child_of_the_town_never_falls() {
+    let mut tried = 0;
+    for seed in 5..9 {
+        let mut app = town(Townsfolk { seed, ..FOLK });
+        let Some(who) = standing(&mut app, false).first().copied() else { continue };
+        tried += 1;
+        assert!(!ride_at(&mut app, who, 14.0).unwrap(), "a child falls");
+    }
+    assert!(tried > 1, "no child is out");
 }
