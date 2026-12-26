@@ -4,7 +4,7 @@ use super::{Area, BuildingKind, Lot, Map, Street};
 
 /// Where the ground under a house falls more than this, in metres, it needs a base of stones. The
 /// door of any other house would be under the ground.
-const MOST_FALL: f32 = 0.1;
+pub(super) const MOST_FALL: f32 = 0.1;
 
 /// A round hill. It is steepest half way up, and level at its top and at its foot.
 #[derive(Debug, Clone, Copy, PartialEq)]
