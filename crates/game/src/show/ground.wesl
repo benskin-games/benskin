@@ -2,51 +2,9 @@
 // stones, cracks, stains and old paint. Photos of real ground give its grain. `wet.wesl` lights it and
 // puts the water on it.
 
-import benskin::show::beams::Beams;
-
-// Each colour has a share of something else as its last number.
-struct Soil {
-    // Loose and dry, then how many pebbles.
-    loose: vec4<f32>,
-    // Packed and dry, then how many stones as large as a fist.
-    firm: vec4<f32>,
-    // Soaked, then how much it cracks when dry.
-    mud: vec4<f32>,
-    // Its stones, then how soft it is.
-    stone: vec4<f32>,
-    // The share of the rain that it drinks.
-    rain: vec4<f32>,
-};
-
-struct Water {
-    // How wet the ground is, from 0 to 1.
-    film: f32,
-    // How hard it rains, from 0 to 1.
-    rain: f32,
-    // How strong the wind is, from 0 to 1, then the share of the sunlight that the shade takes away.
-    wind: f32,
-    shade: f32,
-    dust: vec4<f32>,
-    asphalt: vec4<f32>,
-    // The grey of concrete, then 1 once the photos of the ground are there.
-    paving: vec4<f32>,
-    paint: vec4<f32>,
-    sand: vec4<f32>,
-    grass: vec4<f32>,
-    // The kinds of earth of the map: `soil_look.rs`.
-    soils: array<Soil, 4>,
-    // The place of the first texel of the cover, and its number of texels.
-    cover_from: vec2<f32>,
-    cover_size: vec2<f32>,
-    // Width of the square where the water moves, in metres: 0 without one.
-    span: f32,
-    // 1 when the picture of the mirror is there, else 0, and the height of the water it is for.
-    mirrors: f32,
-    level: f32,
-    unused_too: f32,
-    // The lamps that light the road or show on it.
-    beams: Beams,
-};
+import benskin::show::ground_parts::{Water, edge_of, line, mended, turn, turn_back};
+import benskin::show::ground_stones::{Stones, stones_at};
+import bevy_pbr::render::mesh_view_bindings::lights;
 
 @group(constants::MATERIAL_BIND_GROUP) @binding(100) var<uniform> water: Water;
 // What covers each metre of the map. `ground_look.rs` makes it. The second layer holds the place
@@ -74,9 +32,7 @@ struct Water {
 const FINE: f32 = 2.3;
 const WIDE: f32 = 9.7;
 const BROAD: f32 = 41.0;
-// Paint: half the width of a line, and how far the lines beside the road are from its middle, in
-// metres.
-const LINE: f32 = 0.07;
+// How far the lines beside the road are from its middle, in metres.
 const SIDE_LINE: f32 = 4.05;
 // The lanes say where the middle is up to this distance from it: the same as in `ground_look.rs`.
 const BESIDE_THE_MIDDLE: f32 = 2.0;
@@ -107,26 +63,23 @@ const PAVING_WIDE: f32 = 1.35;
 const TURF_WIDE: f32 = 1.5;
 // Paving stones start above this in the alpha of the cover: the same as in `ground_look.rs`.
 const PAVED_FROM: f32 = 0.75;
+// How dark the shade between grains is, in how many steps a ray looks for it, and how deep it lies
+// in earth, asphalt and paving stones, in metres.
+const GRAIN_SHADE: f32 = 0.6;
+const GRAIN_STEPS: i32 = 4;
+// Where a pixel is wider than this, in metres, nobody sees the shade of a grain.
+const GRAIN_SHOWS: f32 = 0.014;
+// So far inside the asphalt, in metres, nothing of the earth below shows.
+const BURIED: f32 = 1.55;
+const DEEP: vec3<f32> = vec3<f32>(0.05, 0.018, 0.025);
+// How much of the large stains stays on the finest ground: its grain shows instead.
+const STAINS_LEFT: f32 = 0.45;
+const MOSS: vec3<f32> = vec3<f32>(0.05, 0.085, 0.018);
 // Width of the row of concrete along paving stones and good asphalt, in metres.
 const KERB: f32 = 0.24;
 // Which way the grain leans along x and z, and how rough it is. `ground` sets both.
 var<private> leans: vec2<f32>;
 var<private> rough: f32;
-
-// From `place` to the turned one, which hides where a picture repeats, and back.
-fn turn(place: vec2<f32>) -> vec2<f32> {
-    return vec2(place.x * 0.8 - place.y * 0.6, place.x * 0.6 + place.y * 0.8);
-}
-
-fn turn_back(turned: vec2<f32>) -> vec2<f32> {
-    return vec2(turned.x * 0.8 + turned.y * 0.6, turned.y * 0.8 - turned.x * 0.6);
-}
-
-// How much of a pixel a line covers, when its middle is `away` metres from here.
-fn line(away: f32, pixel: f32) -> f32 {
-    let half = max(LINE, pixel * 0.5);
-    return (1.0 - smoothstep(half - pixel * 0.5, half + pixel * 0.5, abs(away))) * LINE / half;
-}
 
 // One photo of the ground at `place`: its light, around 1, its height from 0 to 1, and its lean.
 // The steps of `place` from pixel to pixel come from outside, so a branch may ask.
@@ -138,34 +91,28 @@ fn photo(layer: i32, wide: f32, place: vec2<f32>, right: vec2<f32>, down: vec2<f
     return vec4(texel.r * texel.r * 4.0, texel.g, (texel.ba - 0.5) * 2.0);
 }
 
-// `smoothstep`, but never sharper than one pixel. A stone with a sharper edge is there in one frame and
-// gone in the next one while the camera moves, and the whole ground flickers.
-fn edge_of(low: f32, high: f32, value: f32) -> f32 {
-    let middle = (low + high) / 2.0;
-    let half = max((high - low) / 2.0, 0.75 * fwidth(value));
-    return smoothstep(middle - half, middle + half, value);
+// How much light the grains of a photo leave to those behind them, seen from the sun. `deep` is how
+// many metres lie between the lowest and the highest grain.
+fn between_grains(layer: i32, wide: f32, place: vec2<f32>, deep: f32, right: vec2<f32>, down: vec2<f32>) -> f32 {
+    let to_sun = lights.directional_lights[0].direction_to_light;
+    let pixel = max(length(right), length(down));
+    if water.rich < 0.5 || water.paving.a < 0.5 || to_sun.y < 0.05 || pixel > GRAIN_SHOWS {
+        return 1.0;
+    }
+    let dark = GRAIN_SHADE * (1.0 - smoothstep(0.5 * GRAIN_SHOWS, GRAIN_SHOWS, pixel));
+    let way = to_sun.xz / max(to_sun.y, 0.3) * deep;
+    let here = photo(layer, wide, place, right, down).y;
+    var over = 0.0;
+    for (var step = 1; step <= GRAIN_STEPS; step++) {
+        let up = f32(step) / f32(GRAIN_STEPS);
+        over = max(over, photo(layer, wide, place + way * up, right, down).y - here - up);
+    }
+    return 1.0 - dark * smoothstep(0.0, 0.22, over);
 }
 
-// Three numbers from 0 to 1 for a square of the ground.
-fn dice(square: vec2<f32>) -> vec3<f32> {
-    var it = fract(vec3(square.xyx) * vec3(0.1031, 0.1030, 0.0973));
-    it += dot(it, it.yxz + 33.33);
-    return fract((it.xxy + it.yzz) * it.zyx);
-}
-
-// How far inside a patch of new tar a place is, in metres. Workers cut a square around a hole and
-// fill it. `often` is the share of the squares of the map that have one.
-fn mended(place: vec2<f32>, often: f32) -> f32 {
-    let square = floor(place / 6.0);
-    let own = dice(square);
-    let half = 0.5 + 1.1 * own.yz;
-    let middle = 1.8 + 2.4 * own.zx;
-    let away = abs(place - square * 6.0 - middle) - half;
-    return select(-1.0, -max(away.x, away.y), own.x < often);
-}
-
-// The colour of the ground at `map_place`, which is `place` in the country, and how many metres its grain stands up. `wet` is how wet the earth of a hole is, or -1 where a
-// speed bump was painted. `worn` is how much cars wore a rut.
+// The colour of the ground at `map_place`, which is `place` in the country, and how many metres its grain
+// stands up. `wet` is how wet the earth of a hole is, or -1 where a speed bump was painted. `worn` is how
+// much cars wore a rut.
 fn ground(map_place: vec2<f32>, place: vec2<f32>, wet: f32, worn: f32) -> vec4<f32> {
     let on_the_map = (map_place - water.cover_from + 0.5) / water.cover_size;
     let cover = textureSample(cover_map, cover_sampler, on_the_map, 0);
@@ -219,11 +166,12 @@ fn ground(map_place: vec2<f32>, place: vec2<f32>, wet: f32, worn: f32) -> vec4<f
         + water.soils[1].rain.x * share.g + water.soils[2].rain.x * share.b
         + water.soils[3].rain.x * share.a);
     let dusty_here = (cover.g - 0.5) * 0.9 + (wide.r - 0.5) * 0.7 + (broad.r - 0.5) * 0.8;
-    let powder = smoothstep(-0.75, 0.75, dusty_here + packed * 0.35);
+    let stains = mix(1.0, STAINS_LEFT, water.rich);
+    let powder = smoothstep(-0.75, 0.75, (dusty_here + packed * 0.35) * stains);
     var color = mix(firm.rgb, loose.rgb, powder);
     // Lumps: large ones in clay, and only grains in sand.
     let lumps = (fine.r - 0.5) * mix(0.55, 0.12, soft) * (1.0 - 0.6 * packed);
-    color *= 1.0 + (wide.r - 0.5) * 0.3 + lumps + (fine.a - 0.5) * mix(0.08, 0.26, soft);
+    color *= 1.0 + (wide.r - 0.5) * 0.3 * stains + lumps + (fine.a - 0.5) * mix(0.08, 0.26, soft);
     // Its grit, twice: once turned and larger, so that nobody sees where the photo repeats.
     let grit = photo(EARTH, EARTH_WIDE, place, step_right, step_down);
     let coarse = photo(EARTH, EARTH_WIDE * 2.7, turned, turn(step_right), turn(step_down));
@@ -232,6 +180,13 @@ fn ground(map_place: vec2<f32>, place: vec2<f32>, wet: f32, worn: f32) -> vec4<f
     // Light does not reach between the grains.
     color *= mix(1.0, 0.7 + 0.8 * grit.y, 0.7 * gritty);
     leans = grit.zw * gritty * 1.1;
+    if water.rich > 0.5 && inside < BURIED {
+        // Once more and smaller, for the ground beside the wheels.
+        let close = photo(EARTH, EARTH_WIDE * 0.37, turned, turn(step_right), turn(step_down));
+        color *= mix(1.0, close.x, 0.55 * gritty);
+        leans += (turn_back(close.zw) * 0.6 + grit.zw * 0.3) * gritty;
+        color *= mix(1.0, between_grains(EARTH, EARTH_WIDE, place, DEEP.x, step_right, step_down), gritty);
+    }
     var height = lumps * 0.03 + (wide.r - 0.5) * 0.05 * soft;
 
     // Tyres of motorbikes press thin lines into it, which wander along the road.
@@ -257,7 +212,22 @@ fn ground(map_place: vec2<f32>, place: vec2<f32>, wet: f32, worn: f32) -> vec4<f
     let pebbles = round * max(loose.a * (0.1 + 0.9 * gather), 0.8 * crumbs);
     let rocks = edge_of(0.1, 0.16, wide.g) * firm.a * (1.0 - packed) * step(0.45, broad.r + firm.a * 0.2);
     let shown = max(pebbles, rocks);
-    color = mix(color, stone.rgb * (0.65 + 0.7 * fine.r + 0.3 * (fine.a - 0.5)), shown * 0.8);
+    color = mix(color, stone.rgb * (0.65 + 0.7 * fine.r + 0.3 * (fine.a - 0.5)), shown * mix(0.8, 0.35, water.rich));
+    var moss = 0.0;
+    var lawn = 0.0;
+    var lying = Stones(stone.rgb, 0.0, vec2(0.0), 1.0);
+    if water.rich > 0.5 && inside < BURIED {
+        // Moss covers what nobody rides on, first where water stays: on clay, not on sand.
+        let quiet = (1.0 - packed) * smoothstep(3.6, 5.4, across + (wide.r - 0.5) * 2.0);
+        moss = smoothstep(0.5, 0.6, (1.0 - broad.r) * 0.6 + (1.0 - wide.r) * 0.25 + fine.r * 0.15) * (1.0 - soft) * quiet;
+        lawn = smoothstep(0.53, 0.62, broad.r * 0.6 + wide.r * 0.25 + grit.y * 0.15) * (1.0 - 0.8 * soft) * quiet;
+        color = mix(color, MOSS * (0.5 + grit.y) * (0.8 + 0.5 * fine.a), moss * 0.8);
+        let many = (0.06 + 0.7 * loose.a * (0.15 + 0.85 * gather) + 0.6 * crumbs) * (1.0 - 0.75 * packed);
+        lying = stones_at(place, many, stone.rgb, max(length(step_right), length(step_down)));
+        color = mix(color * lying.light, lying.color * (0.8 + 0.4 * grit.y), lying.covers);
+        color = mix(color, MOSS * (0.6 + 0.8 * fine.r), lying.covers * moss * smoothstep(0.4, 0.6, fine.r));
+        leans = mix(leans, lying.leans, lying.covers);
+    }
     height += pebbles * fine.g * 0.02 * apart + rocks * sqrt(wide.g) * 0.05;
 
     // Clay splits when it dries: into slabs, and each slab into smaller ones. The first rain runs
@@ -288,13 +258,14 @@ fn ground(map_place: vec2<f32>, place: vec2<f32>, wet: f32, worn: f32) -> vec4<f
     // Grass: thick in the middle of a patch, and single tufts at its border. The sun dries some.
     let tufts = grass + (wide.r - 0.5) * 0.9 + (fine.r - 0.5) * 0.3 + (grit.y - 0.4) * 0.35;
     let green = smoothstep(0.44, 0.58, tufts) * step(0.01, grass);
+    let short = max(green, lawn * smoothstep(0.25, 0.5, grit.y + 0.3 * lawn));
     let blade = photo(TURF, TURF_WIDE, place, step_right, step_down);
     let blades = (0.3 + 1.25 * blade.y) * blade.x * (0.8 + 0.4 * wide.r);
     let dry = smoothstep(0.35, 0.7, broad.r * 0.6 + wide.r * 0.4) * 0.35 * (1.0 - tended);
     let leaves = mix(water.grass.rgb, water.dust.rgb * vec3(0.85, 0.95, 0.6), dry) * blades * shade;
-    color = mix(color, leaves, green * 0.88);
+    color = mix(color, leaves, short * 0.88);
     height *= 1.0 - green;
-    leans = mix(leans, blade.zw, green);
+    leans = mix(leans, blade.zw, short);
     drinks = mix(drinks, GRASS_DRINKS, green);
     sticks *= 1.0 - green;
 
@@ -316,7 +287,8 @@ fn ground(map_place: vec2<f32>, place: vec2<f32>, wet: f32, worn: f32) -> vec4<f
         if stones < 1.0 {
             let grains = photo(TAR, TAR_WIDE, place, step_right, step_down);
             tar = water.asphalt.rgb * grains.x;
-            tar *= 1.0 + (wide.r - 0.5) * 0.35 + (broad.r - 0.5) * 0.5;
+            tar *= 1.0 + ((wide.r - 0.5) * 0.35 + (broad.r - 0.5) * 0.5) * stains;
+            tar *= between_grains(TAR, TAR_WIDE, place, DEEP.y, step_right, step_down);
             // The sun bleaches old asphalt. Wheels polish it, and oil drips between them.
             tar *= mix(1.45, 1.2, kept) + wheels * 0.55;
             rough = 0.88 - 0.16 * smoothstep(0.0, 0.3, wheels) * kept;
@@ -358,6 +330,7 @@ fn ground(map_place: vec2<f32>, place: vec2<f32>, wet: f32, worn: f32) -> vec4<f
             let joint = smoothstep(0.42, 0.16, block.y);
             var stone_color = water.paving.rgb * block.x * (0.82 + 0.3 * wide.r + 0.3 * (broad.r - 0.5));
             stone_color *= 1.0 + 0.3 * wheels;
+            stone_color *= between_grains(PAVING, PAVING_WIDE, place, DEEP.z, step_right, step_down);
             let film = smoothstep(0.35, 0.8, broad.r * 0.6 + wide.r * 0.45) * 0.35;
             stone_color = mix(stone_color, around * block.x, film);
             // Moss grows in the joints where nobody rides.

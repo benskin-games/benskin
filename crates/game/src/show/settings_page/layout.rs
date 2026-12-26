@@ -2,7 +2,7 @@
 
 use bevy::{prelude::*, window::PrimaryWindow};
 
-use super::{Page, Press, SIDE, TEXT_FONT, THUMB, TITLE_FONT, Tab, rows::Row};
+use super::{Corner, Page, Press, SIDE, TEXT_FONT, THUMB, TITLE_FONT, Tab, rows::Row};
 use crate::{
     fullscreen::Fullscreen,
     hud::{Learned, thumbs_need_the_corners},
@@ -75,8 +75,9 @@ pub(super) fn build_page(mut commands: Commands, assets: Res<AssetServer>) {
     };
 
     // Three lines, for a menu: the ride does not pause.
+    let lines = Node { flex_direction: FlexDirection::Column, row_gap: px(4), ..default() };
     let bar = || {
-        let node = Node { width: px(20), height: px(3), ..default() };
+        let node = Node { width: px(18), height: px(2.5), ..default() };
         (node, BackgroundColor(CREAM))
     };
     commands.spawn((
@@ -84,18 +85,8 @@ pub(super) fn build_page(mut commands: Commands, assets: Res<AssetServer>) {
         Press::Open,
         OVER_THE_MAP,
         Name::new("Settings button"),
-        Node {
-            position_type: PositionType::Absolute,
-            top: px(SIDE),
-            width: px(THUMB),
-            height: px(THUMB),
-            flex_direction: FlexDirection::Column,
-            row_gap: px(5),
-            border_radius: BorderRadius::all(px(8)),
-            ..centered.clone()
-        },
-        BackgroundColor(CHARCOAL.with_alpha(0.7)),
-        children![bar(), bar(), bar()],
+        Corner::Settings.button(),
+        children![(lines, children![bar(), bar(), bar()])],
     ));
 
     // A line lies under the part that shows.
@@ -223,7 +214,7 @@ pub(super) fn fits_every_row(height: f32) -> bool {
     height >= HEADER + 2.0 * PADDING + LOWEST_ROW * MOST_ROWS
 }
 
-type OnlyLines = (Without<Panel>, Without<Opener>);
+type OnlyLines = Without<Panel>;
 
 /// Fits the page and the button to the screen: a rail, or the whole of it.
 pub(super) fn fit(
@@ -232,7 +223,6 @@ pub(super) fn fit(
     fullscreen: Option<Res<Fullscreen>>,
     hands: (Option<Res<Device>>, Option<Res<Learned>>),
     mut panel: Single<&mut Node, With<Panel>>,
-    mut opener: Single<&mut Node, (With<Opener>, Without<Panel>)>,
     mut lines: Query<(&Line, &mut Node), OnlyLines>,
 ) {
     if !window.is_changed() && !page.is_changed() {
@@ -263,5 +253,4 @@ pub(super) fn fit(
         UiRect { left: px(left), right: px(right), top: px(PADDING), bottom: px(PADDING) };
     // The rows of a screen that is higher than they need stay together, in its middle.
     panel.justify_content = if whole { JustifyContent::Center } else { JustifyContent::Start };
-    opener.right = px(side(window.width()));
 }
