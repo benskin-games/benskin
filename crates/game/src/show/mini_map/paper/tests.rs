@@ -3,7 +3,7 @@
 use super::*;
 
 /// On the quiet street, an earth road far from its crossings.
-const QUIET: (f32, f32) = (-124.0, 4.0);
+const QUIET: (f32, f32) = (-38.0, 112.4);
 
 /// The largest drawing, and the colour and the road at a place.
 fn pixel(map: &Map, image: &Image, (x, z): (f32, f32)) -> (Paint, bool) {
@@ -19,8 +19,8 @@ fn pixel(map: &Map, image: &Image, (x, z): (f32, f32)) -> (Paint, bool) {
 fn the_main_roads_are_there_and_a_shortcut_comes_once_it_is_found() {
     let (map, mut known) = (Map::first(1), Known::default());
     let first = draw(&map, &known);
-    assert_eq!(pixel(&map, &first, (0.0, 30.0)), (MAIN, true));
-    assert_eq!(pixel(&map, &first, (60.0, -150.0)), (AXIS, true));
+    assert_eq!(pixel(&map, &first, (0.0, 30.0)), (AXIS, true));
+    assert_eq!(pixel(&map, &first, (0.0, -300.0)), (MAIN, true));
     let on_shortcut = |image: &Image| {
         (0_u8..12).any(|step| pixel(&map, image, (QUIET.0, QUIET.1 + f32::from(step))).1)
     };

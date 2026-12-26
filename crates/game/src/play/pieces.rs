@@ -36,6 +36,17 @@ const RUBS: f32 = 0.6;
 /// A slower bounce ends, in metres per second.
 const RESTS: f32 = 0.5;
 
+/// So many fragments are there at once. Each one is a mesh of its own, and a hard crash breaks many
+/// parts in one moment, so weak devices show few.
+#[derive(Resource, Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct MostPieces(pub usize);
+
+impl Default for MostPieces {
+    fn default() -> Self {
+        Self(usize::MAX)
+    }
+}
+
 /// A part broke, and this flies off.
 #[derive(Message)]
 pub(crate) struct Thrown {
@@ -165,20 +176,27 @@ pub(crate) fn spawn(
     mut meshes: ResMut<Assets<Mesh>>,
     (seeds, mut dice): (Res<Seeds>, Local<Dice>),
     bike: Single<(&Transform, &LinearVelocity, Option<&Knocked>), With<Bike>>,
+    most: Res<MostPieces>,
+    there: Query<(), (With<Piece>, With<Mesh3d>)>,
 ) {
     let (place, velocity, knocked) = *bike;
     // The bike has stopped, and what came off it goes on.
     let ridden = velocity.0 + knocked.map_or(Vec3::ZERO, |it| it.came * FLIES_ON);
     let dice = dice.of(seeds.of(Behaviour::Pieces));
+    let mut left = most.0.saturating_sub(there.count());
     for Thrown { part, smashed, whole } in thrown.read() {
         let at = place.transform_point(origin(*part));
         let (count, flying) = fragments_of(*part);
         let fragments = smashed.iter().flat_map(|lost| {
             let mesh = meshes.get(&lost.mesh.0);
             let fragments = mesh.map(|mesh| shatter(mesh, count, dice)).unwrap_or_default();
-            fragments.into_iter().take(flying).map(|fragment| (fragment, lost.paint.clone()))
+            fragments
+                .into_iter()
+                .take(flying.min(left))
+                .map(|fragment| (fragment, lost.paint.clone()))
         });
         for (fragment, paint) in fragments.collect::<Vec<_>>() {
+            left -= 1;
             let mut side = || dice.f32() * 2.0 - 1.0;
             let push = SCATTER * Vec3::new(side(), 0.75 + 0.25 * side(), side());
             let turn = Quat::from_euler(EulerRot::XYZ, 3.0 * side(), 3.0 * side(), 0.0);

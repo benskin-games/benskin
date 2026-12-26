@@ -154,9 +154,10 @@ pub(crate) fn spawn(
     shape: Res<Shape>,
 ) {
     let Crossings { seed, parties } = *crossings;
-    // They cross the main street, as far from both of its ends.
-    let Some((far, near)) = town.0.main_street() else { return };
-    let half = street::HALF_LENGTH.min(near).min(-far) - END;
+    if town.0.main_street().is_none() {
+        return;
+    }
+    let half = street::HALF_LENGTH - END;
     let homes = seeds.with(Behaviour::PlacesOfCrossings, seed);
     let seed = seeds.with(Behaviour::Crossings, seed);
     let places = rule::places(&town.0, homes, parties, half, CLEAR);

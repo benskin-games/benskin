@@ -6,28 +6,28 @@ seed always gives the same map. `x` goes to the right and `z` goes back. The bik
 
 ## The quarters
 
-The town is one map without any loading screen. Each quarter has its own kind of streets, as in a
-real town. The first three lie side by side, and `crates/sim/src/layout.rs` draws them. The four
-others stand around them, and `crates/sim/src/layout/outskirts.rs` draws those. Seven newer ones fill the
-land between, each in its own file: see [the town plan](town-plan.md). Other maps lie behind the toll, one of
-them [a village in the forest](forest-village.md).
+The town is one map without any loading screen. Every street of the large town is drawn: see
+[how to draw a town](../how-to/draw-a-town.md). `data/towns/large-town.toml` holds the streets, and
+`crates/sim/src/layout/large_town.rs` holds the places, the ground and the speed bumps. The large roads
+bend and follow the rivers. Small crooked streets grew between them, and the quarters touch each other.
+Other maps lie behind the toll, one of them [a village in the forest](forest-village.md).
 
-| Quarter | Where | Its [ground](soils.md) | Its streets |
+| Quarter | Around | Its [ground](soils.md) | Its streets |
 |---|---|---|---|
-| Old quarter | `x` from -510 to -190, `z` from -200 to 200 | Grey valley clay | Winding. The seed bends the lanes, takes some away and leaves dead ends |
-| Centre | `x` from -190 to 190, `z` from -200 to 200 | Gravelly red laterite | Mixed. Large streets are straight, and crooked lanes lie between them |
-| New quarter | `x` from 190 to 510, `z` from -200 to 200 | Red clay, freshly cut | A grid. Straight streets, well laid out and still of earth |
-| Market | `x` from -190 to 190, `z` from 300 to 620 | Gravelly red laterite | Mixed. Traders north and west of the hall, houses behind |
-| Bus station | `x` from -190 to 190, `z` from -1160 to -860 | Gravelly red laterite | Mixed. Broken asphalt, with many minibuses and taxis |
-| Housing estate | `x` from 550 to 970, `z` from -680 to -340 | Red clay, freshly cut | A grid of [paving stones](roads.md) with lamps, between villas |
-| Lowland | `x` from -770 to -450, `z` from 300 to 700 | Grey valley clay | Winding. Houses on stilts |
+| Centre | 0, 0 | Gravelly red laterite | One straight worn main street, with lanes on both sides |
+| Old quarter | -330, -20 | Grey valley clay | Bare earth between houses that stand close together |
+| New quarter | 380, 0 | Red clay, freshly cut | New houses, most of them on earth |
+| Market | 60, 430 | Gravelly red laterite | Traders on both sides of a good avenue, houses behind |
+| Bus station | -7, -1030 | Gravelly red laterite | Many minibuses and taxis |
+| Housing estate | 760, -470 | Red clay, freshly cut | [Paving stones](roads.md) with lamps, between villas |
+| Lowland | -640, 350 | Grey valley clay | Houses on stilts |
 
-The heavy axis goes on through the new quarter.
+[The town plan](town-plan.md) lists the other quarters.
 
 ## Around the town
 
-Roads through open land join the outer quarters in a ring, so each of them has two ways or more to
-leave it. In the east the ring is good asphalt. In the west it is a track of earth through the bush.
+Two avenues cross the town from west to east, and others leave the centre like the arms of a star. Each
+quarter has two ways or more to leave it.
 
 | Quarter | Its landmark |
 |---|---|
@@ -39,26 +39,20 @@ leave it. In the east the ring is good asphalt. In the west it is a track of ear
 | Ministries | The tower beside the roundabout, 58 m high |
 | Stadium | The four masts, 22 m high, and the yellow roof of the stand |
 
-`Map::first_streets` counts the streets of the first three quarters. Their houses are placed first,
-as if the rest did not exist. So a new street outside never moves a house that players know. It only
-removes the ones in its way.
+Each street has random numbers of its own. So a new street changes only houses near it: less than 3 % of the
+town, and none farther than 400 m. They compete for the ground, so one house that moves can push the next one.
 
-Three rivers and the sea bound the town in the west, the east and the south: see
+Three rivers cross the town and end in the sea in the south: see
 [rivers, the sea and bridges](water.md).
 
 ## The centre
 
 | Street | Quality | What stands there |
 |---|---|---|
-| Main street, `x` = 0 | 0.4 | Houses, with a shop or a bar here and there |
-| Heavy axis, `z` = -150 | 0.95 | Tall buildings, glass offices, banks and old trading houses next to small shops |
-| Market street, `z` = 90 | 0.05 | Shops, bars and market stands side by side. The goods of the traders make the road narrow |
-| Quiet lane, about `x` = -120 | 0.3 | Almost nobody. It bends three times |
-| Street of houses, `x` = 120 | 0.85 | Houses, close to each other. [Paving stones](roads.md) |
-| Lane, from `z` = -30 | 0.1 | Houses |
-| Traders' lane, from `z` = -70 | 0.25 | Shops, bars and goods |
-| Road out, `z` from -320 to -620 | 0.95 | Open land, and the hut of the police |
-| End of the road, `z` from -620 to -860 | 0.1 | Open land, up to the bus station |
+| Main street, `x` = 0, `z` from -330 to 230 | 0.4 | Houses, with a shop or a bar here and there |
+| Avenues to the east and the west | 0.85 to 0.95 | Tall buildings, glass offices, banks and old trading houses next to small shops |
+| North road, from `z` = -330 to the bus station | 0.85 to 0.95 | Houses, and the hut of the police |
+| Small streets | 0.05 to 0.35 | Houses, shops, bars and goods |
 
 The kiosk stands beside the crossroads, across from a monument that shows from far away: the
 landmark of the centre. The workshop stands beside the main street at `z` = -240. Both
@@ -66,8 +60,7 @@ are off the road. A client who runs away stays in the street where they jumped o
 
 ## The ministries
 
-The avenue is the best road of the quarter. It ends in a ring road around the carved poles, at 400,
--470. The large buildings stand along both:
+The avenue leads to a roundabout around the carved poles, at 400, -470. The large buildings stand along both:
 
 | Building | Kind | What a bike can do there |
 |---|---|---|
@@ -78,7 +71,7 @@ The avenue is the best road of the quarter. It ends in a ring road around the ca
 
 The town keeps the quarter clean. Its streets have the life `Life::Ministries`: a mown lawn and a row
 of palms on both sides, a swept road, and no rubbish. A ministry that stands alone in another street
-is as dirty as that street. One stands at 139, -560.
+is as dirty as that street.
 
 `crates/game/src/town/solids.rs` says which parts of each are solid. `show/ministry_look.rs` names
 the models and says from how far each one shows.
@@ -90,8 +83,8 @@ way: it needs one of these two things.
 
 | Way around | Rule |
 |---|---|
-| Another street | The last crossing is 50 to 138 m before the line, and another way leads past the check. That way takes a careful driver at least 20 seconds longer |
-| Open land | Beside the road out, the officers look 20 m to each side, and the ground reaches 30 m |
+| Another street | The last crossing is 50 to 138 m before the line, and another way leads past the check. That way takes a careful driver 20 to 80 seconds longer |
+| Open land | Beside an open road, the officers look 20 m to each side, and the ground reaches 30 m |
 
 On a ride over a road of quality 1, the chance of a check is 35%. It is 5% on a road of quality 0.
 The colleague who warns the driver stands 90 m before the line. The driver has three seconds or more
@@ -101,22 +94,18 @@ A check can stand behind a bend. The road is open to the eye between the colleag
 the driver first has to see them.
 
 On 10 km of rides from one place to the next, a driver meets about 6 checks. A person chose that number.
-The large town keeps its 9 until its streets are drawn anew: there, a check only stands on a straight road. `Places::apart` holds
+`Places::apart` holds
 how far a driver rides on each map before the next check can appear, and a test counts them.
 
 Six times out of ten, a second officer waits on the way around, on the fastest way between the two
 crossings. No colleague warns about them. They leave once the driver has answered the first check.
-Beside the road out there is no second officer.
+Beside an open road there is no second officer.
 
 In the rain, a driver whose headlamp is off or broken meets 20% more checks, and an honest officer
 fines them. The officers judge the light once, 40 m before the line.
 
-These streets have no place for a first check:
-
-- The market street, the lane, the traders' lane and the quiet lane. They are too short, or the goods
-  take the room.
-- The old quarter, because its lanes bend too often. The driver would see the officers too late.
-- Most of the new quarter, because its blocks are short. Everyone would ride around the check.
+Most small streets have no place for a first check. Their blocks are too short, or the goods of the traders
+take the room.
 
 Other riders only use the main street. A client can wait anywhere: while the player rides through the
 lanes, the next one waits beside a lane, 60 to 150 metres away.
@@ -184,21 +173,21 @@ beside landmarks too. It leaves the shortcuts and the stadium free, and 2.5 m ar
 | Goods of traders | On the road of every street of traders, on both sides |
 | Pitches: vegetables, fruit, roots, fish, pots, food, leaves, smoked fish, medicine, papayas, sacks, plantains, tomatoes, sugar cane or cocoa | On every street of traders, from the medium level up. One street sells nine of these kinds, because each kind in view costs a draw call. They fill the road between those goods, and the ground where no house stands. After 13 metres at most, a way of 3 metres stays free. The rule is in `crates/sim/src/market.rs` |
 | People who shop | In front of the goods and the pitches. Each has a part of the front to themselves. Fewer come after 19:30, and very few after 21:30. The rule is in `crates/sim/src/market_day.rs` |
-| Power poles | On the right side of each street but the heavy axis and the housing estate, about every 38 metres, at least 3 metres from the goods of a trader |
+| Power poles | On the right side of each street but the avenues and the housing estate, about every 38 metres, at least 3 metres from the goods of a trader |
 | Broken lamps | Opposite some poles, where traders sell |
-| Taxis, cars, hatchbacks, station wagons, pickups, minibuses, tricycles, trucks, dump trucks, tankers | Beside the roads, never on them, and never within 14 metres of a crossing. Most stand on the heavy axis. None stands in the streets of the traders, where the goods leave no room |
+| Taxis, cars, hatchbacks, station wagons, pickups, minibuses, tricycles, trucks, dump trucks, tankers | Beside the roads, never on them, and never within 14 metres of a crossing. Most stand on the avenues. None stands in the streets of the traders, where the goods leave no room |
 | Trees, palms, banana plants, bushes | Behind and between the houses, most of them on the quiet street. From the medium level up, twelve kinds stand among the plain ones: mango, almond, flamboyant, ashoka, papaya, eucalyptus, coconut, traveller's palm, bamboo, maize, raffia and cocoyam |
 | Clutter: sand, blocks, a mixer or a scaffold of a builder, furniture, gates, pots, a sewing machine, rubbish, a full container, broken machines, ashes, bins, flowers, thorn fences, the water of someone who [washes bikes](water.md#pay-for-a-wash) | Beside a wall of the building that it belongs to, from the medium level up; the water shows on every level. It keeps off every road, shortcut and police check, and leaves a passage free. The rule is in `crates/sim/src/clutter.rs` |
 | Rows of rooms to rent | Among the houses, most of them in the old quarter |
-| Scrapyards | On the quiet streets and beside the road out |
+| Scrapyards | On the quiet streets and beside the open roads |
 | Houses on stilts | In the lowland |
 | Washing on a line, pots on a fire | Beside one house in three, and in front of one kitchen in two |
 | Painted signs | Beside the front of what they speak of: the rows of rooms to rent, the scrapyards, one kitchen in two, and one unfinished house in two. An arrow shows where each street of the traders begins. None takes the ground of a police check |
-| Stones that count the way | Beside the road out, every 60 metres |
-| Large signs | Beside the road out, where each part of it begins |
-| A large bus with a broken engine | Beside the road out, 75 metres from its start. A branch lies 13 metres behind it, to warn the other drivers |
-| Road works | Beside the heavy axis, near its end in the new quarter: two parts of a concrete wall between two barriers of planks, with two cones, two oil drums and a sign before them. All but the wall and the sign fly off when a bike hits them |
-| Warning sign | Where the good road out ends |
+| Stones that count the way | Beside the open roads, every 60 metres |
+| Large signs | Beside the open roads, where each part of it begins |
+| A large bus with a broken engine | Beside the north road, near the bus station. A branch lies 13 metres behind it, to warn the other drivers |
+| Road works | Beside the avenue to the east: two parts of a concrete wall between two barriers of planks, with two cones, two oil drums and a sign before them. All but the wall and the sign fly off when a bike hits them |
+| Warning sign | On the avenue to the ministries, before its worst part |
 
 `crates/game/src/show/town_look/` says which models each of them is made of, and where its light bulbs
 hang.
@@ -239,7 +228,7 @@ A low wire closes the side of the road across from its pole. The way beside the 
 where cars drive, near a crossing, or beside the goods of a trader.
 
 No cable touches another house, a tree, a lamp or a parked vehicle. Large buildings of glass, the
-heavy axis and the housing estate have their cables under the ground.
+avenues and the housing estate have their cables under the ground.
 
 A `Cable` keeps its length when an end moves. `hang` gives its points for any two ends, so the cable of a
 pole that fell comes down too.
@@ -278,17 +267,17 @@ narrowest: a passage with a bench. The others are yards, with a pot on its fire,
 
 ## Cars that drive
 
-Taxis, minibuses, cars, a pickup and a truck drive slowly on the main roads: the main street, the road out and the
-heavy axis. The [quality level](quality.md) sets how many. They appear 155 metres from the bike and go away at 180 metres. At the
-start of a game, and after a jump to another place, they appear from 45 metres on. So the road is
-never empty. They keep to the
+Taxis, minibuses, cars, a pickup and a truck drive slowly on the main roads: the main street and the
+avenues. The [quality level](quality.md) sets how many. They appear 155 metres from the bike and go
+away at 180 metres. At the start of a game, and after a jump to another place, they appear from 45
+metres on. So the road is never empty. They keep to the
 right and never overtake. A driver stops for anything solid in front of the car, and for people and
-animals on the road. A car of the heavy axis lets the main street go first. The rule is in
+animals on the road. A car of an avenue lets the main street go first. The rule is in
 `crates/sim/src/cars.rs`.
 
 ## The stadium
 
-The stadium stands east of the road at `x` = 400, between the gate at `z` = 374 and the track behind
+The stadium stands east of the road at `x` = 385, between the gate at `z` = 374 and the track behind
 the terraces. `crates/sim/src/arena.rs` places its parts.
 
 | Way, from the gate to the lane in the east | State |
@@ -313,8 +302,8 @@ changes over 40 metres.
 
 | Kind | Height | Length along the road | Where |
 |---|---|---|---|
-| Built, in asphalt, with worn white teeth | 10 cm | 2 m | Main street at `z` = -60 and -130, and the two ends of the good road out |
-| Laid, blocks of black and yellow rubber with bolts and reflectors | 5 cm | 60 cm | Heavy axis before each crossing, and the street of houses |
+| Built, in asphalt, with worn white teeth | 10 cm | 2 m | Main street at `z` = -34 and -105 |
+| Laid, blocks of black and yellow rubber with bolts and reflectors | 5 cm | 60 cm | The avenue to the east, and the north road before and after the police |
 
 The ground around a bump is level, and a built one has asphalt around it. A bike feels a slope of
 90 cm on the rubber, because its tyres and springs round a short block off. `crates/game/src/play/bumps.rs`
@@ -329,7 +318,8 @@ The one of the large town is 12 metres high, in `crates/sim/src/layout/quarters/
 - It is steepest half way up: 1.5 times its height divided by its radius. No hill is steeper than
   `Hill::STEEPEST`, which is 12%.
 - Uphill, a bike pulls harder in a lower gear, and wins back 60% of what the slope takes. So a tired
-  engine still starts there. The bumps of a road do not count as a hill.
+  engine still starts there. The bank of a brook counts as a slope, so high grass
+  on it stops nobody. The bumps of a road do not count as a hill.
 - A hill that reaches any water would leave a step there. In the large town, so would a hill at the edge
   of the ground: its bank is level.
 - A building on a hill stands as high as the ground at its front, so its door is free. A base of stones
@@ -341,7 +331,7 @@ The one of the large town is 12 metres high, in `crates/sim/src/layout/quarters/
 
 `crates/sim/src/verge.rs` says how thick the grass is at each place. No grass grows on a road, under a
 building, or where people sweep the ground around their walls. The rest depends on who comes by:
-little beside shops, more beside houses, most on the quiet street and on the road out.
+little beside shops, more beside houses, most on the quiet street and on the open roads.
 
 The ground shows it as green patches, up to the horizon. It does the same under the high grass of the
 groves. `crates/game/src/show/weeds.rs` grows tufts on
@@ -381,7 +371,7 @@ player. A bush, a banana plant and grass stop nobody.
 
 ## Street lamps
 
-Lamps stand every 45 metres along the main street and the heavy axis, and on two corners of the lit
+Lamps stand every 45 metres along the main street and the avenues, and on two corners of the lit
 crossroads. No lamp stands near another crossing. The other streets have none, so they are dark
 at night.
 
