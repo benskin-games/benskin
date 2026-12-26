@@ -67,7 +67,8 @@ never stands on a speed bump. The rules of the weather are the same on all level
 For the real mirror, the game draws the street a second time, from below. It does so while a puddle is
 close or the street is flooded. That picture has no ground, no grass and no shadows.
 It leaves out what looks small from the camera: a person beyond 20 metres, a house beyond 100. On
-Medium, it shows simple copies of the houses, and the light copies of people, animals and the handcart.
+Medium, it shows simple copies of the houses, and the light copies of people, animals,
+the handcart and the bikes of other riders.
 
 Smooth things, such as new paint, chrome and window glass, mirror what is around them in their own
 colour. Rough things, such as earth and cloth, mirror nothing. The roughness of the material decides.

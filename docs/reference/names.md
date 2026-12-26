@@ -12,6 +12,25 @@ names some real places leaves others out, so it names none.
 - This holds for texts, lines, maps, signs and the writing on models. Code, keys and pages about sources
   may name the real place that gave an idea.
 
+## The country
+
+The country is Ashia, in full "République d'Ashia", and its people are the Ashiens. *Ashia* is the Pidgin word
+for someone who has a hard time: courage. Its flag is "Le Virage": a cream road between the night and the red
+earth, with the wheel of a bike as a sun.
+
+A number plate says `BO 4827-K`: the region, four digits and a letter.
+
+| Region | Code | Its town |
+|---|---|---|
+| Bord-de-l'Eau | BO | Big Wata |
+| Haut-Froid | HF | Vieux Kwat |
+| Plateau-Marché | PM | Grand Tchop |
+| Terre-Noire | TN | Black Ground |
+| Grand-Feuillage | GF | The village in the forest |
+| Long-Soleil | LS | None yet |
+
+The national football team is Les Zébus Têtus.
+
 ## Towns
 
 `Region::name` holds them. The keys in saved games stay as they are.
