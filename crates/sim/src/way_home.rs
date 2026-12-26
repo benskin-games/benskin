@@ -3,10 +3,12 @@
 //! They go around houses, poles and goods, and cross the road only when they must. Places are in
 //! metres, as `(x, z)` on the ground.
 
+mod past;
 mod squares;
 mod strolls;
 mod visits;
 
+pub use past::takes;
 use squares::Squares;
 pub use strolls::{End, Stroll};
 
@@ -108,13 +110,20 @@ impl Ways {
     /// without a door.
     #[must_use]
     pub fn home(&self, from: &[Place], near: Place) -> Option<Walk> {
+        self.home_past(from, near, &[])
+    }
+
+    /// The same way, around vehicles that stand somewhere now.
+    #[must_use]
+    pub fn home_past(&self, from: &[Place], near: Place, vehicles: &[Lot]) -> Option<Walk> {
         let away = |door: &&Door| length(minus(door.step, near));
         let door = self.doors.iter().min_by(|one, other| away(one).total_cmp(&away(other)))?;
         let around = from.iter().fold(Area { low: door.step, high: door.step }, |area, at| Area {
             low: (area.low.0.min(at.0), area.low.1.min(at.1)),
             high: (area.high.0.max(at.0), area.high.1.max(at.1)),
         });
-        let mut legs = Squares::of(self, &around.grown(DETOUR)).way(from, door.step)?;
+        let mut legs =
+            Squares::of(self, &around.grown(DETOUR)).past(vehicles).way(from, door.step)?;
         legs.extend(&door.inside);
         legs.reverse();
         let place = legs.pop()?;

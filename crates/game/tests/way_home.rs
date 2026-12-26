@@ -6,6 +6,7 @@ use avian3d::prelude::*;
 use benskin::{
     SimulationPlugin,
     bike::{Bike, Controls},
+    cars::{Car, Cars, CarsPlugin, put},
     client::{Client, Passenger},
     ground::{Shape, Town},
     purse::Purse,
@@ -13,7 +14,7 @@ use benskin::{
     stir::Wades,
     way_home::WalksHome,
 };
-use benskin_sim::relief::Relief;
+use benskin_sim::{cars::lanes, relief::Relief};
 use bevy::{prelude::*, time::TimeUpdateStrategy};
 
 const FRAME: Duration = Duration::from_millis(16);
@@ -139,4 +140,46 @@ fn stays(looks_at_them: bool) -> Option<bool> {
 #[test]
 fn someone_far_away_is_only_gone_when_nobody_looks() {
     assert_eq!((stays(true), stays(false)), (Some(true), Some(false)));
+}
+
+/// Nope saw a client get off and walk through the bonnet and the seats of a taxi.
+#[test]
+fn a_client_walks_around_a_car_that_waits_beside_the_bike() {
+    let mut app = App::new();
+    app.add_plugins((MinimalPlugins, TransformPlugin, SimulationPlugin, CarsPlugin))
+        .insert_resource(TimeUpdateStrategy::ManualDuration(FRAME))
+        .insert_resource(Shape(Relief::flat()))
+        .insert_resource(Cars { count: 1, ..default() })
+        .insert_resource(Controls { throttle: 0.0, steer: 0.0 });
+    app.finish();
+    app.cleanup();
+    app.update();
+    let world = app.world_mut();
+    let to = world.query::<&GoesTo>().single(world).unwrap().0;
+    // The bike stands across the lane, right in front of a car.
+    let lane = lanes(&world.resource::<Town>().0).into_iter().find(|it| it.towards == 1.0).unwrap();
+    let along = lane.locate(to.into()).0;
+    let (x, z) = lane.at(along);
+    put_the_bike(&mut app, x, z);
+    let world = app.world_mut();
+    let car = world.query_filtered::<Entity, With<Car>>().single(world).unwrap();
+    put(&mut world.entity_mut(car), lane, along - 6.0);
+    let mut steps = 0;
+    for _ in 0..4_000 {
+        app.update();
+        let Some((_, at)) = walker(&mut app) else {
+            if steps > 0 {
+                break;
+            }
+            continue;
+        };
+        steps += 1;
+        let world = app.world();
+        let (place, it) = (world.get::<Transform>(car).unwrap(), world.get::<Car>(car).unwrap());
+        let (length, width, _) = it.kind().size();
+        let beside = place.rotation.inverse() * (at - place.translation);
+        let is_in = beside.x.abs() < width / 2.0 && beside.z.abs() < length / 2.0;
+        assert!(!is_in, "{at} is in the car at {}", place.translation);
+    }
+    assert!(steps > 100, "the client walked for {steps} steps only");
 }

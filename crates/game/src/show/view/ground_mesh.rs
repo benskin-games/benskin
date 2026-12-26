@@ -1,9 +1,6 @@
 //! The meshes of the ground, with less detail further away.
 
-use benskin_sim::{
-    map::{Area, Hill, Map},
-    relief::Relief,
-};
+use benskin_sim::relief::Relief;
 use bevy::{
     asset::RenderAssetUsages,
     mesh::{Indices, PrimitiveTopology},
@@ -12,7 +9,7 @@ use bevy::{
 
 use super::{ahead::Detailed, seen_ground::Seen};
 use crate::{
-    ground::{self, Grid, PIECE_LENGTH, Piece, Road, Stretch, YARD_CELLS},
+    ground::{self, Grid, Piece, Road, Stretch},
     ground_look,
 };
 
@@ -176,7 +173,7 @@ pub(super) fn shown_normal(relief: &Relief, x: f32, z: f32, reach: f32) -> Vec3 
 }
 
 /// How the hills fall here towards `+x` and `+z` for each metre, along the ground.
-fn hill_slope(relief: &Relief, x: f32, z: f32) -> Vec3 {
+pub(super) fn hill_slope(relief: &Relief, x: f32, z: f32) -> Vec3 {
     let falls = |towards| -relief.steep(x, z, towards);
     Vec3::new(falls((1.0, 0.0)), 0.0, falls((0.0, 1.0)))
 }
@@ -336,53 +333,6 @@ pub(super) fn far_mesh(relief: &Relief, stretch: &Stretch) -> Mesh {
 /// The borders of this many cells of the same length, around their middle.
 fn even_over(length: f32, cells: u16) -> Vec<f32> {
     (0..=cells).map(|cell| length * (f32::from(cell) / f32::from(cells) - 0.5)).collect()
-}
-
-/// The squares on level ground, by their middle, row by row. Those on the hills come from
-/// [`hill_looks`].
-pub(super) fn off_the_hills(map: &Map, squares: &[(f32, f32)]) -> Vec<(f32, f32)> {
-    squares.iter().copied().filter(|&middle| hill_under(middle, map).is_none()).collect()
-}
-
-/// These squares on each hill, around its middle: with their shape, and as they look from far. Yards
-/// and streets change at the same distance, so their corners always meet: else the sky shows between
-/// the two.
-pub(super) fn hill_looks(
-    relief: &Relief,
-    map: &Map,
-    squares: &[(f32, f32)],
-) -> Vec<((f32, f32), [Mesh; 2])> {
-    let on = |(number, hill): (usize, &Hill)| {
-        let own = squares.iter().copied().filter(|&it| hill_under(it, map) == Some(number));
-        let own: Vec<_> = own.collect();
-        let (x, z) = hill.middle;
-        let looks = [YARD_CELLS, 1].map(|cells| {
-            let (corners, triangles) = ground::smooth_grid(relief, &own, cells);
-            level(relief, corners, triangles).translated_by(-Vec3::new(x, 0.0, z))
-        });
-        (!own.is_empty()).then_some((hill.middle, looks))
-    };
-    map.hills.iter().enumerate().filter_map(on).collect()
-}
-
-/// The number of the first hill that lifts this square of the ground.
-fn hill_under(middle: (f32, f32), map: &Map) -> Option<usize> {
-    let half = PIECE_LENGTH / 2.0;
-    let square = Area::around(middle, (half, half));
-    map.hills.iter().position(|hill| hill.touches(&square))
-}
-
-/// Pieces of streets, or yards, without a hanging edge and without bumps, by their middle, row by row.
-pub(super) fn level_mesh(relief: &Relief, squares: &[(f32, f32)]) -> Mesh {
-    let (corners, triangles) = ground::smooth_grid(relief, squares, YARD_CELLS);
-    level(relief, corners, triangles)
-}
-
-pub(super) fn level(relief: &Relief, corners: Vec<Vec3>, triangles: Vec<[u32; 3]>) -> Mesh {
-    let marks = corners.iter().map(|at| ground_look::marks(relief, at.x, at.z)).collect();
-    let up = |at: &Vec3| (Vec3::Y + hill_slope(relief, at.x, at.z)).normalize();
-    let normals = corners.iter().map(up).collect();
-    earth_mesh(corners, normals, marks, triangles)
 }
 
 /// A mesh for the material of the ground: which way each corner looks, and its marks.
