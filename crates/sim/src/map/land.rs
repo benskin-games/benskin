@@ -90,7 +90,11 @@ impl Land {
     #[must_use]
     pub fn touches(&self, area: &Area) -> bool {
         let (x, z) = area.middle();
-        super::Lot::from(*area).corners().into_iter().chain([(x, z)]).any(|(x, z)| self.lifts(x, z) != 0.0)
+        super::Lot::from(*area)
+            .corners()
+            .into_iter()
+            .chain([(x, z)])
+            .any(|(x, z)| self.lifts(x, z) != 0.0)
     }
 }
 

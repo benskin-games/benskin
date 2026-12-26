@@ -4,7 +4,9 @@
 //! as a sine, so the same seed gives the same street everywhere. Lengths are in metres.
 
 use crate::{
-    map::{Area, Behind, BumpKind, Hill, Land, Map, STRIP, SpeedBump, Street, WORN, quality, smooth},
+    map::{
+        Area, Behind, BumpKind, Hill, Land, Map, STRIP, SpeedBump, Street, WORN, quality, smooth,
+    },
     water::{Quay, Waters},
 };
 

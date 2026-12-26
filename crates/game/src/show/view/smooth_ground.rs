@@ -41,9 +41,7 @@ pub(super) fn hill_looks(
     let on = |(slope, own): (Slope, Vec<(f32, f32)>)| {
         let (x, z) = match slope {
             Slope::Hill(number) => map.hills[number].middle,
-            Slope::Land(row, column) => {
-                ((column as f32 + 0.5) * PART, (row as f32 + 0.5) * PART)
-            }
+            Slope::Land(row, column) => ((column as f32 + 0.5) * PART, (row as f32 + 0.5) * PART),
         };
         let looks = [YARD_CELLS, 1].map(|cells| {
             let (corners, triangles) = ground::smooth_grid(relief, &own, cells);

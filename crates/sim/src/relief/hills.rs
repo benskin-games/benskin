@@ -75,7 +75,8 @@ impl Relief {
             (0..count).map(move |step| from + f32::from(step) * FLAT)
         };
         let columns = || steps(square.low.0, square.high.0);
-        let corners = steps(square.low.1, square.high.1).flat_map(|z| columns().map(move |x| (x, z)));
+        let corners =
+            steps(square.low.1, square.high.1).flat_map(|z| columns().map(move |x| (x, z)));
         let parts = corners.flat_map(|(x, z)| {
             let (beside, next) = ((x + FLAT, z), (x, z + FLAT));
             [vec![(x, z), next, beside], vec![beside, next, (x + FLAT, z + FLAT)]]

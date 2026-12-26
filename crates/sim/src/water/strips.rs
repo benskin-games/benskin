@@ -31,9 +31,7 @@ fn climbs(line: Line, beside: (f64, f64), low: f64, high: f64) -> Line {
 
 /// The flat ground through three places, each with its height.
 fn flat([one, two, three]: [((f64, f64), f64); 3]) -> Line {
-    let from = |((x, z), height): ((f64, f64), f64)| {
-        (x - one.0.0, z - one.0.1, height - one.1)
-    };
+    let from = |((x, z), height): ((f64, f64), f64)| (x - one.0.0, z - one.0.1, height - one.1);
     let ((x, z, high), (other_x, other_z, other)) = (from(two), from(three));
     let size = x * other_z - z * other_x;
     let (a, b) = ((high * other_z - other * z) / size, (other * x - high * other_x) / size);

@@ -69,7 +69,8 @@ fn meet_without_a_step(relief: &Relief, most: f32) {
     let (mut corners, mut triangles) = yards_grid(relief, &map);
     // Beside the water, the neighbour is a bank.
     let waters = &map.waters;
-    let cells: Vec<_> = waters.squares().iter().flat_map(|square| relief.cells(waters, square)).collect();
+    let cells: Vec<_> =
+        waters.squares().iter().flat_map(|square| relief.cells(waters, square)).collect();
     let (more, banks) = banks::triangles(relief, cells.iter());
     let first = corners.len() as u32;
     corners.extend(more);

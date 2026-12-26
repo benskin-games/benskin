@@ -135,7 +135,11 @@ mod tests {
                 let high = |map: &Map, at: Point| map.region.zero() + map.lifts(at.0, at.1);
                 let (here, there) = (high(map, gate.at), high(there, back.at));
                 let name = map.region;
-                assert!((here - there).abs() < 0.02, "{name:?} at {here}, {:?} at {there}", gate.to);
+                assert!(
+                    (here - there).abs() < 0.02,
+                    "{name:?} at {here}, {:?} at {there}",
+                    gate.to
+                );
             }
         }
     }
