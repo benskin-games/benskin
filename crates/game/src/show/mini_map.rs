@@ -40,6 +40,7 @@ pub(crate) use window::{corner, fitting};
 mod large;
 
 mod paper;
+mod river;
 
 mod signs;
 #[cfg(feature = "demo")]
@@ -172,7 +173,9 @@ impl Plugin for MiniMapPlugin {
                 Update,
                 (
                     (learn, country::open, large::steer, draw_again, (fit, draw)).chain(),
-                    (country::draw_next, country::build, country::place).chain().after(draw),
+                    (country::draw_next, river::follow, country::build, country::place)
+                        .chain()
+                        .after(draw),
                     (usual::draw_line, usual::draw_prices).after(draw),
                     save,
                     write,

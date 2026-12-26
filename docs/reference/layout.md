@@ -822,6 +822,11 @@ A quest can uncover a place in the same way: it calls `Known::visit`. The rule i
 `crates/sim/src/known/seen.rs`. It reads the ridden roads and the visited places that the game already keeps, so
 a saved game from before has its map at once.
 
+The great river goes on where the driver never was, so that it shows the way to the next town. The map draws
+it for 250 m from a place where he saw it. When he saw it on both sides of a part of up to 2,600 m, the map draws the
+whole part. Only its banks show there. The rule is in `crates/sim/src/known/river.rs`, and
+`crates/game/src/show/mini_map/river.rs` draws it.
+
 The name of a town shows once the map is smaller than 0.45 pixels for each metre. Beside it stands the
 share of its streets that the driver saw. A question mark stands behind a gate that he saw but never took. It does not
 say what is there.
