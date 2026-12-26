@@ -1,6 +1,6 @@
 # The former minister in the river
 
-A catfish in a suit swims in the deep rivers. He was a minister once. He makes great speeches, and whoever
+A tilapia in a suit swims in the deep rivers. He was a minister once. He makes great speeches, and whoever
 listens to the end loses money. The rules are in `crates/sim/src/riverside.rs`, and his shares of the cash
 in `data/tariffs.toml`. The joke is about what crooks do: no line and no look points to a real person,
 party or country.

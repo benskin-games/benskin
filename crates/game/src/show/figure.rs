@@ -45,7 +45,7 @@ pub(crate) fn body(rings: &[(f32, f32, f32, f32)], sides: u8, color: Color) -> S
 }
 
 /// The same limb on the left and on the right.
-pub(crate) fn both(path: [(Vec3, f32); 3], sides: u8, color: Color) -> Soup {
+fn both(path: [(Vec3, f32); 3], sides: u8, color: Color) -> Soup {
     let mut limbs = limb(path, -1.0, sides, color);
     limbs.join(limb(path, 1.0, sides, color));
     limbs

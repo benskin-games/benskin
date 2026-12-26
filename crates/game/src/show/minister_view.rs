@@ -1,4 +1,4 @@
-//! The former minister of the rivers, a catfish in a suit, and the people who fish on the banks.
+//! The former minister of the rivers, a tilapia in a suit, and the people who fish on the banks.
 
 use std::{f32::consts::TAU, time::Duration};
 
@@ -19,22 +19,26 @@ use crate::{
 use benskin_sim::noise::Hearer;
 
 mod shapes;
+mod sheets;
+mod tilapia;
 
-/// He is this much larger than his shape, whose head is 0.7 m above the water.
-const LARGE: f32 = 1.5;
+/// He is this much larger than his shape, whose mouth is about 1.9 m above the water.
+const LARGE: f32 = 0.75;
 /// In the hand of someone, he is only this large: a fish out of the water looks smaller. The hand holds
 /// him this far above his hips.
-const HELD: f32 = 0.62;
-const MIDDLE: f32 = 0.3;
+const HELD: f32 = 0.36;
+const MIDDLE: f32 = 1.0;
 /// How far he goes under, in metres, and how quickly he comes and goes, per second.
-const UNDER: f32 = 1.4;
+const UNDER: f32 = 1.9;
 const COMES: f32 = 5.0;
 /// How far he rocks up and down, in metres, and to each side, in radians, and how often in a second.
 const BOBS: f32 = 0.035;
 const ROCKS: f32 = 0.05;
 const ROCKS_AT: f32 = 0.45;
-/// How wide he opens his mouth while he speaks, in radians, and how often in a second.
-const OPENS: f32 = 0.42;
+/// How much larger his mouth gets while he speaks: to the sides, up and down, and forwards. How often in
+/// a second.
+const OPENS: Vec3 = Vec3::new(0.35, 0.40, 0.95);
+const CLOSED: Vec3 = Vec3::new(1.0, 0.85, 0.50);
 const SPEAKS_AT: f32 = 3.4;
 /// Someone who holds him feels him struggle: how far, in radians, and how often in a second.
 const STRUGGLES: f32 = 0.35;
@@ -59,15 +63,15 @@ impl Plugin for MinisterViewPlugin {
 #[derive(Resource)]
 struct Shapes {
     body: Handle<Mesh>,
-    jaw: Handle<Mesh>,
+    mouth: Handle<Mesh>,
     rod: Handle<Mesh>,
     plain: Handle<Mesh>,
 }
 
 fn prepare(mut commands: Commands, mut meshes: ResMut<Assets<Mesh>>) {
     commands.insert_resource(Shapes {
-        body: meshes.add(shapes::body()),
-        jaw: meshes.add(shapes::jaw()),
+        body: meshes.add(tilapia::body()),
+        mouth: meshes.add(tilapia::mouth()),
         rod: meshes.add(shapes::rod()),
         plain: meshes.add(shapes::plain_angler()),
     });
@@ -77,9 +81,9 @@ fn prepare(mut commands: Commands, mut meshes: ResMut<Assets<Mesh>>) {
 #[derive(Component, Default)]
 struct Body(f32);
 
-/// His lower jaw.
+/// His thick lips.
 #[derive(Component)]
-struct Jaw;
+struct Mouth;
 
 fn dress(
     mut commands: Commands,
@@ -94,10 +98,10 @@ fn dress(
             MeshMaterial3d(paint.0.clone()),
             under,
             children![(
-                Jaw,
-                Mesh3d(shapes.jaw.clone()),
+                Mouth,
+                Mesh3d(shapes.mouth.clone()),
                 MeshMaterial3d(paint.0.clone()),
-                Transform::from_translation(shapes::HINGE),
+                tilapia::mouth_place(),
             )],
         ));
     }
@@ -133,17 +137,17 @@ fn speak(
     time: Res<Time>,
     speech: Option<Res<Speech>>,
     bodies: Query<&ChildOf, With<Body>>,
-    mut jaws: Query<(&ChildOf, &mut Transform), With<Jaw>>,
+    mut mouths: Query<(&ChildOf, &mut Transform), With<Mouth>>,
 ) {
     let voice = speech.as_ref().and_then(|speech| speech.now()).map(|said| said.voice);
-    for (body, mut place) in &mut jaws {
+    for (body, mut place) in &mut mouths {
         let Ok(minister) = bodies.get(body.parent()) else { continue };
         let speaks = voice == Some(Voice::Person(minister.parent()));
         // Two waves together look less like a machine.
         let turns = time.elapsed_secs() * SPEAKS_AT * TAU;
         let open = 0.5 + 0.3 * turns.sin() + 0.2 * (turns * 0.43).sin();
-        let open = if speaks { OPENS * open } else { 0.04 };
-        place.rotation = Quat::from_rotation_x(-open);
+        let open = if speaks { open } else { 0.4 };
+        place.scale = CLOSED + OPENS * open;
     }
 }
 

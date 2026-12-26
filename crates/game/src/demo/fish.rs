@@ -1,5 +1,6 @@
 use benskin_sim::{
-    map::Map,
+    grove::Groves,
+    map::{Area, Map},
     region::Region,
     riverside::{Bond, End, FOLLOWS, anglers::anglers},
     story::Moment,
@@ -23,6 +24,8 @@ const DOWN: f32 = 2.5;
 const OFF_THE_BANK: f32 = 0.5;
 /// How far the bike stands from the one who fishes there, in metres.
 const BESIDE: f32 = 4.5;
+/// How far the end of the map is at least, in metres.
+const FROM_THE_EDGE: f32 = 150.0;
 
 pub(super) const UNITS: &[Unit] = &[
     unit("calls", "He calls, and robs whoever listens to him", |app, scene| {
@@ -56,11 +59,15 @@ fn robbed() -> Bond {
 /// at them.
 fn on_a_bank(region: Region, looks_at_them: bool) -> Start {
     let map = Map::of(region, street::SEED);
-    let objects = map.objects();
+    let (objects, groves) = (map.objects(), Groves::of(&map));
     let room = |start: &Start| {
         // The bike, the camera behind it, and what both look at.
         let places = [-6.0, -3.0, 0.0, 3.0].map(|ahead| start.at + start.towards * ahead);
-        let away = objects.iter().map(|it| Vec2::from(it.at));
+        let (low, high) = (start.at - Vec2::splat(12.0), start.at + Vec2::splat(12.0));
+        let near = Area { low: low.into(), high: high.into() };
+        let plants = groves.trees(&near).into_iter().chain(groves.low_plants(&near));
+        let plants = plants.map(|it| Vec2::from(it.at)).collect::<Vec<_>>();
+        let away = objects.iter().map(|it| Vec2::from(it.at)).chain(plants);
         away.flat_map(|it| places.map(|place| place.distance(it))).fold(f32::MAX, f32::min)
     };
     let starts = anglers(&map).into_iter().flat_map(|it| {
@@ -71,7 +78,15 @@ fn on_a_bank(region: Region, looks_at_them: bool) -> Start {
             Start { at: from, towards: towards.normalize_or(Vec2::NEG_Y) }
         })
     });
-    starts.max_by(|one, other| room(one).total_cmp(&room(other))).unwrap_or_default()
+    // Not where one sees the end of the map.
+    let is_inside = |start: &Start| {
+        [Vec2::X, Vec2::NEG_X, Vec2::Y, Vec2::NEG_Y].into_iter().all(|way| {
+            let far = start.at + way * FROM_THE_EDGE;
+            map.has_ground(far.x, far.y)
+        })
+    };
+    let inside = starts.filter(is_inside);
+    inside.max_by(|one, other| room(one).total_cmp(&room(other))).unwrap_or_default()
 }
 
 /// The bike stands on the bank, and he comes up in front of it.
