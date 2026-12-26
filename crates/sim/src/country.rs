@@ -54,8 +54,8 @@ impl Region {
             Self::SecondRoad => Some((5.5, -1.5)),
             Self::MarketTown => Some((58.0, -40.0)),
             Self::SlopeTown => Some((-60.0, 30.0)),
-            // Low land near the coast.
-            Self::LargeTown => None,
+            // Low land near the coast, and high trees.
+            Self::LargeTown | Self::ForestVillage => None,
         }
     }
 

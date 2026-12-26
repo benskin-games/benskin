@@ -10,7 +10,8 @@ use bevy::{
     render::render_resource::TextureFormat,
 };
 
-use crate::work::Work;
+use super::veil::Veil;
+use crate::work::{Steps, pause};
 
 /// Bytes of one texel.
 const TEXEL: usize = 4;
@@ -22,7 +23,7 @@ const FROM_THE_SIDE: u16 = 8;
 #[derive(Resource, Default)]
 pub(super) struct Shrinking {
     waiting: Vec<(Handle<Image>, Handle<Image>)>,
-    working: Vec<(Handle<Image>, Work<Image>)>,
+    working: Vec<(Handle<Image>, Steps<Image>)>,
 }
 
 impl Shrinking {
@@ -54,7 +55,7 @@ pub(super) fn shrink(mut shrinking: ResMut<Shrinking>, mut images: ResMut<Assets
         // The material keeps the loaded picture until its copies are ready.
         let image = if loaded == shown { Some(image.clone()) } else { images.remove(loaded) };
         if let Some(image) = image {
-            working.push((shown.clone(), Work::start(move || with_smaller_copies(image))));
+            working.push((shown.clone(), Steps::start(with_smaller_copies(image))));
         }
         false
     });
@@ -65,13 +66,13 @@ pub(super) fn show(
     mut shrinking: ResMut<Shrinking>,
     mut images: ResMut<Assets<Image>>,
     mut materials: ResMut<Assets<StandardMaterial>>,
+    mut veil: ResMut<Veil>,
 ) {
-    // One in a step: in a browser, this makes the copies.
-    let Some(ready) = shrinking.working.iter().position(|(_, work)| work.is_ready()) else {
-        return;
-    };
-    let (shown, work) = shrinking.working.swap_remove(ready);
-    if images.insert(shown.id(), work.finish()).is_err() {
+    // One at a time: in a browser, this makes the copies.
+    let Some((_, steps)) = shrinking.bypass_change_detection().working.first_mut() else { return };
+    let Some(image) = veil.go_on(steps) else { return };
+    let (shown, _) = shrinking.working.remove(0);
+    if images.insert(shown.id(), image).is_err() {
         return;
     }
     // A material keeps the picture that it had until somebody writes to it.
@@ -89,7 +90,7 @@ pub(super) fn show(
 
 /// The same picture followed by all its smaller copies. One that has them, or whose sides are not the
 /// same power of two, stays as it is.
-pub(crate) fn with_smaller_copies(mut image: Image) -> Image {
+pub(crate) async fn with_smaller_copies(mut image: Image) -> Image {
     let side = image.width();
     let is_square = side == image.height() && side.is_power_of_two();
     let is_plain = image.texture_descriptor.format == TextureFormat::Rgba8UnormSrgb
@@ -102,7 +103,7 @@ pub(crate) fn with_smaller_copies(mut image: Image) -> Image {
     let Some(mut all) = image.data.take() else { return image };
     let (mut from, mut across) = (0, side as usize);
     while across > 1 {
-        let smaller = half(&all[from..], across);
+        let smaller = half(&all[from..], across).await;
         from = all.len();
         all.extend(smaller);
         across /= 2;
@@ -129,9 +130,10 @@ static LIGHT: LazyLock<[f32; 256]> =
     LazyLock::new(|| std::array::from_fn(|it| Srgba::gamma_function(it as f32 / 255.0)));
 
 /// A picture at half its size: each texel has the mean light of four.
-fn half(picture: &[u8], side: usize) -> Vec<u8> {
+async fn half(picture: &[u8], side: usize) -> Vec<u8> {
     let mut small = Vec::with_capacity(picture.len() / 4);
     for rows in picture.chunks_exact(2 * side * TEXEL) {
+        pause().await;
         let (one, other) = rows.split_at(side * TEXEL);
         for (one, other) in one.chunks_exact(2 * TEXEL).zip(other.chunks_exact(2 * TEXEL)) {
             let four = |at: usize| {
@@ -152,6 +154,7 @@ mod tests {
     use bevy::render::render_resource::{Extent3d, TextureDimension};
 
     use super::*;
+    use crate::work::now;
 
     fn picture(side: u32, texel: impl Fn(u32) -> [u8; TEXEL]) -> Image {
         let size = Extent3d { width: side, height: side, depth_or_array_layers: 1 };
@@ -162,7 +165,7 @@ mod tests {
 
     #[test]
     fn a_picture_gets_every_smaller_copy() {
-        let small = with_smaller_copies(picture(8, |_| [200, 90, 10, 255]));
+        let small = now(with_smaller_copies(picture(8, |_| [200, 90, 10, 255])));
         assert_eq!(small.texture_descriptor.mip_level_count, 4);
         let data = small.data.unwrap();
         assert_eq!(data.len(), (64 + 16 + 4 + 1) * TEXEL);
@@ -171,14 +174,14 @@ mod tests {
 
     #[test]
     fn a_smaller_copy_has_the_mean_light() {
-        let checks = half(&[[0, 0, 0, 255], [255; 4], [255; 4], [0, 0, 0, 255]].concat(), 2);
+        let checks = now(half(&[[0, 0, 0, 255], [255; 4], [255; 4], [0, 0, 0, 255]].concat(), 2));
         // Half the light is much more than half the number.
         assert_eq!(checks, [188, 188, 188, 255]);
     }
 
     #[test]
     fn a_picture_of_another_shape_stays_as_it_is() {
-        let odd = with_smaller_copies(picture(6, |_| [9; 4]));
+        let odd = now(with_smaller_copies(picture(6, |_| [9; 4])));
         assert_eq!(odd.texture_descriptor.mip_level_count, 1);
         assert_eq!(odd.data.unwrap().len(), 36 * TEXEL);
     }

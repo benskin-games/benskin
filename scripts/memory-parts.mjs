@@ -6,11 +6,13 @@ import { join } from "node:path";
 
 const MB = 1_000_000;
 
-/** Each part that `partsOf` gives, with its name for people. "Other" is what the game cannot count. */
+/** Each part that `partsOf` gives, with its name for people. "Other" is what nobody can count. */
 const NAMES = {
   ramTextures: "textures",
   ramModels: "models",
   ramSounds: "sounds",
+  ramFiles: "program and libraries",
+  ramShared: "shared with the graphics driver",
   ramOther: "other",
   graphicsTextures: "textures",
   graphicsModels: "models",
@@ -50,11 +52,14 @@ export function asker(folder, now = Date.now) {
   };
 }
 
-/** The MB of each part, of a game that takes `ram` MB. A part that nobody can count is missing. */
-export function partsOf(bytes, ram) {
+/** The MB of each part, of a game that takes `ram` MB. `files` and `shared` are in bytes, from the system. A
+ * part that nobody can count is missing. */
+export function partsOf(bytes, ram, { files, shared } = {}) {
   const mb = (name) => (bytes[name] ?? 0) / MB;
   const parts = { ramTextures: mb("ram-textures"), ramModels: mb("ram-models"), ramSounds: mb("ram-sounds") };
-  parts.ramOther = Math.max(0, ram - parts.ramTextures - parts.ramModels - parts.ramSounds);
+  if (files !== undefined) parts.ramFiles = files / MB;
+  if (shared !== undefined) parts.ramShared = shared / MB;
+  parts.ramOther = Math.max(0, Object.values(parts).reduce((left, part) => left - part, ram));
   if (bytes["graphics-textures"] === undefined) return parts;
   Object.assign(parts, { graphicsTextures: mb("graphics-textures"), graphicsModels: mb("graphics-models") });
   if (bytes["graphics-used"] === undefined) return parts;

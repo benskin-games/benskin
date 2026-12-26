@@ -20,6 +20,7 @@ use crate::{
     standing,
     town_view::with_smaller_copies,
     travel::{MapStage, OnEachMap},
+    work::now,
 };
 
 /// How far a base goes into the ground, in metres: the ground that the player sees is not smooth.
@@ -224,7 +225,7 @@ fn stones() -> Image {
         address_mode_v: ImageAddressMode::Repeat,
         ..ImageSamplerDescriptor::linear()
     });
-    with_smaller_copies(picture)
+    now(with_smaller_copies(picture))
 }
 
 #[cfg(test)]

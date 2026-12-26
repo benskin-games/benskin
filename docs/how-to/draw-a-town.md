@@ -34,6 +34,7 @@ The large town is the example: `scripts/town/large_town.py`. For a town on a mou
    roads. The names are those of `Life` in the game, such as `old-homes`. `PAVED` and `QUALITY` are for paving
    stones and for the state of a road. A name in `BIGLIFE` can also be that of one large road. `MAIN` names the
    main street, if `STRAIGHT` has other roads too.
+   `QUIET` names short lanes by their first corner: nobody has room for a row of houses there.
 2. Write what only your town needs, such as a roundabout, in the function `edit`. Leave it out if there is
    nothing.
 3. Write the file of the streets and look for faults:

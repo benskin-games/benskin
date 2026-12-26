@@ -129,7 +129,9 @@ fn ask(
                 ..default()
             },
             BackgroundColor(CHARCOAL),
-            GlobalZIndex(1),
+            // Over the dark sheet that hides the town while it loads, and under the settings.
+            GlobalZIndex(3),
+            ZIndex(-1),
         ))
         .id();
     let row = |commands: &mut Commands, node: Node| {

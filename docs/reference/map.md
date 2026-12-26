@@ -9,7 +9,8 @@ seed always gives the same map. `x` goes to the right and `z` goes back. The bik
 The town is one map without any loading screen. Each quarter has its own kind of streets, as in a
 real town. The first three lie side by side, and `crates/sim/src/layout.rs` draws them. The four
 others stand around them, and `crates/sim/src/layout/outskirts.rs` draws those. Seven newer ones fill the
-land between, each in its own file: see [the town plan](town-plan.md).
+land between, each in its own file: see [the town plan](town-plan.md). Other maps lie behind the toll, one of
+them [a village in the forest](forest-village.md).
 
 | Quarter | Where | Its [ground](soils.md) | Its streets |
 |---|---|---|---|
@@ -37,7 +38,6 @@ leave it. In the east the ring is good asphalt. In the west it is a track of ear
 | Lowland | The hall of the chief, where the track from the north arrives |
 | Ministries | The tower beside the roundabout, 58 m high |
 | Stadium | The four masts, 22 m high, and the yellow roof of the stand |
-| Plantations | The statue of a zebu, at the cattle market |
 
 `Map::first_streets` counts the streets of the first three quarters. Their houses are placed first,
 as if the rest did not exist. So a new street outside never moves a house that players know. It only
@@ -63,15 +63,6 @@ Three rivers and the sea bound the town in the west, the east and the south: see
 The kiosk stands beside the crossroads, across from a monument that shows from far away: the
 landmark of the centre. The workshop stands beside the main street at `z` = -240. Both
 are off the road. A client who runs away stays in the street where they jumped off.
-
-## The plantations
-
-| Street | Quality | What stands there |
-|---|---|---|
-| Old lane, straight through | 0.1 | The cattle market, dryers for cocoa, bananas |
-| Good road of earth, around the fields | 0.5 | The shed where trucks load bananas |
-| Link in the west, `z` = 330 | 0.3 | Pens and the ramp for cattle |
-| Track, about `x` = -250 | 0.05 | Bananas on one side, cocoa on the other |
 
 ## The ministries
 
@@ -126,8 +117,24 @@ lanes, the next one waits beside a lane, 60 to 150 metres away.
 ## What the streets are made of
 
 `BuildingKind` and `ObjectKind`, in `crates/sim/src/map/`, list what may stand there. `size` gives
-the ground of each building: that of its model. A lot is as wide as its building, so small shops
-stand close and a villa takes more room. Every building looks at its street.
+the ground of each building: that of its model. A lot is as wide as its building. Every building looks
+at its street.
+
+Houses fill about three quarters of the two sides of a street where people live or trade. `Life`, in
+`crates/sim/src/map/life.rs`, has the numbers of each kind of street:
+
+| Number | What it decides |
+|---|---|
+| `density` | How many of the lots have a building. Quiet lanes and open roads stay almost empty |
+| `closeness` | How many houses stand against the next one, 30 to 60 cm apart |
+| `gap` | The way beside all others: 2.5 m or more, so a bike gets through |
+| `smaller` | What people build where a large house has no room |
+| `fills` | How often something fills the ground that is left: a stand, a booth, a small shop or a yard wall. One street has at most three kinds of small ones. 0 keeps a place open, such as a lawn |
+| `fillers` | Which small buildings do so. Walls need no line here |
+
+No way between two houses of a row is 0.7 to 2.5 m wide, because a bike would get caught there. The rows
+are in `crates/sim/src/map/row.rs`. `filling.rs` beside it fills the gaps on every map, at corners and
+beside landmarks too. It leaves the shortcuts and the stadium free, and 2.5 m around whatever a quarter put at one spot.
 
 | Thing | Where |
 |---|---|
@@ -165,6 +172,7 @@ Some kinds have several looks on the same ground. The `variant` of the building 
 | `TwoStorey` | House of two floors, or one of two wooden houses with a balcony |
 | `Rooms` | Two rows of rooms |
 | `StiltHouse` | Two wooden houses on stilts |
+| `EarthHouse` | Two houses of earth under a roof of raffia, in the [forest village](forest-village.md#the-houses) |
 | `TradingHouse` | Two old trading houses |
 | `Unfinished` | Empty frame, or one of two unfinished houses where people live on the ground floor |
 
@@ -203,8 +211,8 @@ road to the other towns, passes the factories, follows the boulevard and leaves 
 
 Each pylon looks for the nearest free place by itself, 135 m from the last one at most. It keeps off
 roads, houses, trees, shortcuts and parked vehicles. The lowest wire hangs over every roof and tree. A
-test checks this, so a tall new building under the line makes it fail. `crates/game/src/show/pylons.rs`
-draws them.
+test checks this, so a tall new building under the line makes it fail. On a hill the pylons and their wires
+stand higher. `crates/game/src/show/pylons.rs` draws them.
 
 ## Shortcuts
 
@@ -285,7 +293,8 @@ their bumps and holes, the land between them, and whoever stands or rides there.
 building, or where people sweep the ground around their walls. The rest depends on who comes by:
 little beside shops, more beside houses, most on the quiet street and on the road out.
 
-The ground shows it as green patches, up to the horizon. `crates/game/src/show/weeds.rs` grows tufts on
+The ground shows it as green patches, up to the horizon. It does the same under the high grass of the
+groves. `crates/game/src/show/weeds.rs` grows tufts on
 them and small stones beside the roads, around the camera only. [Quality](quality.md) says how far.
 
 ## Groves

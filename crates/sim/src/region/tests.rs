@@ -1,7 +1,7 @@
 use super::*;
 use crate::{
     destination::Destinations,
-    map::{BuildingKind, Hill, Place, PlaceKind, Street},
+    map::{Hill, Place, PlaceKind, Street},
     spots::careful_speed,
     waiting::WaitingPlaces,
 };
@@ -23,6 +23,13 @@ fn every_key_leads_back_to_its_map() {
         assert_eq!(Region::from_key(region.key()), Some(region));
     }
     assert_eq!(Region::from_key("the moon"), None);
+}
+
+#[test]
+fn every_town_has_a_name_and_no_road_has_one() {
+    for region in Region::ALL {
+        assert_eq!(region.name().is_some(), region.kind() == RegionKind::Town, "{region:?}");
+    }
 }
 
 #[test]
@@ -152,19 +159,6 @@ fn no_two_hills_overlap_or_the_road_would_be_steeper_than_each_of_them_says() {
             assert!(map.hills[..at].iter().all(apart), "{region:?}: {hill:?}");
         }
     }
-}
-
-#[test]
-fn the_market_of_mbouda_is_the_largest_of_all_and_sells_cattle_too() {
-    let sheds =
-        |map: &Map| map.buildings().iter().filter(|it| it.kind == BuildingKind::MarketShed).count();
-    let mbouda = Map::of(Region::MarketTown, SEED);
-    assert!(sheds(&mbouda) >= 30, "{}", sheds(&mbouda));
-    for region in Region::ALL.into_iter().filter(|it| *it != Region::MarketTown) {
-        assert!(sheds(&Map::of(region, SEED)) < sheds(&mbouda) / 2, "{region:?}");
-    }
-    let kinds: Vec<_> = mbouda.markets().map(|place| place.kind).collect();
-    assert_eq!(kinds, [PlaceKind::Market, PlaceKind::CattleMarket]);
 }
 
 #[test]

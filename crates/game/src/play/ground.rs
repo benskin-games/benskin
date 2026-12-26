@@ -150,12 +150,7 @@ enum State {
 impl Stretch {
     fn new(pieces: Vec<Piece>) -> Self {
         let areas = pieces.iter().map(Piece::area);
-        let area = areas
-            .reduce(|one, other| Area {
-                low: (one.low.0.min(other.low.0), one.low.1.min(other.low.1)),
-                high: (one.high.0.max(other.high.0), one.high.1.max(other.high.1)),
-            })
-            .unwrap_or(Area::around((0.0, 0.0), (0.0, 0.0)));
+        let area = areas.reduce(Area::with).unwrap_or(Area::around((0.0, 0.0), (0.0, 0.0)));
         Self { pieces, area, state: State::Away }
     }
 

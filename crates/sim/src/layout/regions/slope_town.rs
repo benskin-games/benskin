@@ -127,6 +127,7 @@ pub(super) fn plan() -> Plan {
         kiosk: Some((16.0, 5.0)),
         workshop: Some((-16.0, -118.0)),
         hills: vec![SLOPE],
+        rivers: Vec::new(),
     }
 }
 

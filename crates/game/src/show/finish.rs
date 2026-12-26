@@ -171,10 +171,7 @@ impl Plugin for FinishPlugin {
                     wall_photos::show.run_if(
                         resource_exists::<AssetServer>.and_then(resource_exists::<Assets<Image>>),
                     ),
-                    show_the_detail.run_if(
-                        resource_exists_and_changed::<QualityChoice>
-                            .or_else(resource_changed::<ModelDetail>),
-                    ),
+                    show_the_detail.after(wall_photos::show),
                 ),
             );
     }
@@ -238,16 +235,20 @@ fn add_triangles(
     }
 }
 
-/// Without the relief, the town shows plain colours.
+/// Without the relief, the town shows plain colours. The same until the photos of the walls are there.
 fn show_the_detail(
     tier: Option<Res<QualityChoice>>,
     asked: Res<ModelDetail>,
     paint: Res<TownPaint>,
     mut paints: ResMut<Assets<Finished>>,
 ) {
-    if let Some(mut paint) = paints.get_mut(&paint.0) {
-        let has_relief = asked.has_relief(quality::now(tier));
-        paint.extension.show.both.x = if has_relief { 1.0 } else { 0.0 };
+    let Some(shown) = paints.get(&paint.0).map(|it| &it.extension) else { return };
+    let has_relief = asked.has_relief(quality::now(tier)) && shown.photos.is_some();
+    let detail = if has_relief { 1.0 } else { 0.0 };
+    if shown.show.both.x != detail
+        && let Some(mut paint) = paints.get_mut(&paint.0)
+    {
+        paint.extension.show.both.x = detail;
     }
 }
 

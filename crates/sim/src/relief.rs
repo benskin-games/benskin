@@ -20,9 +20,9 @@ pub use hole::Hole;
 pub(crate) use patterns::noise;
 use patterns::{
     ASPHALT_EDGE, ASPHALT_HALF_WIDTH, RUT_DEPTH, asphalt, asphalt_side, by_quality, dust, mix,
-    patch, ruts,
+    patch,
 };
-use road::paving;
+use road::{Road, paving};
 
 /// Distance between two swells of the ground.
 const SWELL_LENGTH: f32 = 11.0;
@@ -248,7 +248,11 @@ impl Relief {
         let roads: Vec<_> = self.roads(x, z).collect();
         for road in &roads {
             let patch = (patch(seed, road.across, road.along) - from) * EDGE_FROM_NOISE;
-            let patch = if road.paving { EDGE_SEEN } else { patch };
+            let patch = match road {
+                Road { paving: true, .. } => EDGE_SEEN,
+                Road { is_path: true, .. } => -EDGE_SEEN,
+                _ => patch,
+            };
             asphalt = asphalt.max(patch.min(road.inside()));
             // Beside another road, the middle of this one goes away little by little.
             let across = road.across.abs() + (1.0 - road.share) * far;
@@ -262,11 +266,15 @@ impl Relief {
             let ahead = f32::midpoint(whole, none) - along;
             asphalt = asphalt.max(ahead.min(ASPHALT_HALF_WIDTH - 0.5 - across));
         }
-        // A bridge has the same road from one rail to the other.
+        // A bridge has the same road from one rail to the other. Under planks there is no tar.
         let bridge = self.waters.bridge_at(x, z).map(|bridge| bridge.kind);
         let (beside, away) = KEPT_BESIDE_A_ROAD;
         Cover {
-            asphalt: if bridge.is_some() { EDGE_SEEN } else { asphalt.min(EDGE_SEEN) },
+            asphalt: match bridge {
+                Some(BridgeKind::Wood) => -EDGE_SEEN,
+                Some(_) => EDGE_SEEN,
+                None => asphalt.min(EDGE_SEEN),
+            },
             dust: dust(seed, x, z),
             across: nearest,
             side,
@@ -294,7 +302,7 @@ impl Relief {
     #[must_use]
     pub fn worn(&self, x: f32, z: f32) -> f32 {
         let Some(seed) = self.seed else { return 0.0 };
-        self.on_the_roads(x, z, |road| ruts(seed, road.across, road.along)) / RUT_DEPTH
+        self.on_the_roads(x, z, |road| road.worn(seed)) / RUT_DEPTH
     }
 
     /// Angle at which something `length` long rests on the ground, in radians: positive when it
@@ -348,13 +356,16 @@ impl Relief {
     /// Depth of the two ruts that cars left, side by side.
     fn ruts(&self, seed: u32, quality: f32, x: f32, z: f32) -> f32 {
         let depth = by_quality(RUTS, quality);
-        depth * self.on_the_roads(x, z, |road| ruts(seed, road.across, road.along))
+        depth * self.on_the_roads(x, z, |road| road.worn(seed))
     }
 
     /// How much of the asphalt remains: 0 for none, 1 for its full height.
     fn asphalt(&self, seed: u32, quality: f32, x: f32, z: f32) -> f32 {
         let from = by_quality(ASPHALT, quality);
         let road = self.on_the_roads(x, z, |road| {
+            if road.is_path {
+                return 0.0;
+            }
             asphalt(seed, if road.paving { ASPHALT[2] } else { from }, road.across, road.along)
         });
         self.built_bumps(x, z).fold(road, |most, (across, along)| {

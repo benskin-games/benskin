@@ -11,6 +11,12 @@ use crate::ground::Shape;
 /// A building lower than this leans with the ground, in metres: it is a table, or goods.
 const LEANS_BELOW: f32 = 2.0;
 
+/// The part of a tyre that can touch the road, from the point under its axle: how far aside, and how
+/// far ahead, in metres.
+const TREAD: ([f32; 2], [f32; 5]) = ([-0.08, 0.08], [-0.2, -0.1, 0.0, 0.1, 0.2]);
+/// How high the axles of a car are, in metres. The wheels of a truck are larger, and touch less.
+const AXLE: f32 = 0.33;
+
 /// A hill that falls more than this under a building, in metres, needs a base of stones there.
 const MOST_FALL: f32 = 0.1;
 /// How deep the ground may cover the higher end of the front of such a building, in metres. A door in the
@@ -66,14 +72,45 @@ pub(crate) fn vehicle(it: &Vehicle, shape: &Shape) -> Transform {
     on_its_tyres(it.kind, it.area.middle(), it.towards, |at| shape.0.height(at.0, at.1))
 }
 
-/// Where a vehicle stands, with all its tyres on the ground of this height.
+/// Where a vehicle stands: on its tyres, as level as the ground of this height lets it, and with none
+/// of them in the ground.
 pub(crate) fn on_its_tyres(
     kind: VehicleKind,
     at: (f32, f32),
     towards: (f32, f32),
     height: impl Fn((f32, f32)) -> f32,
 ) -> Transform {
-    leaning(at, towards, &kind.tyres().map(Vec2::from), height)
+    let tyres = kind.tyres().map(Vec2::from);
+    let place = leaning(at, towards, &tyres, &height);
+    let sinks = tyres.map(|it| above_a_wheel(&place, it.extend(AXLE).xzy(), &height));
+    let lift = sinks.into_iter().fold(0.0, f32::max);
+    place.with_translation(place.translation + Vec3::Y * lift)
+}
+
+/// How far a wheel must move up to stand on the ground of this height, in metres. Its axle is at `axle`,
+/// seen from the vehicle, and as high as the wheel is large. Below 0, the wheel hangs in the air.
+pub(crate) fn above_a_wheel(
+    vehicle: &Transform,
+    axle: Vec3,
+    height: impl Fn((f32, f32)) -> f32,
+) -> f32 {
+    let (across, along) = TREAD;
+    let tread = across.into_iter().flat_map(|aside| along.map(|ahead| (aside, ahead)));
+    let sinks = tread.map(|(aside, ahead)| {
+        let up = axle.y - (axle.y * axle.y - ahead * ahead).max(0.0).sqrt();
+        let touches = vehicle.transform_point(axle.with_y(up) + Vec3::new(aside, 0.0, ahead));
+        height(touches.xz().into()) - touches.y
+    });
+    sinks.fold(f32::MIN, f32::max)
+}
+
+/// Where the car of a police check stands, seen from the line of the check. It is `at` from there.
+pub(crate) fn service_car(line: &Transform, at: (f32, f32), shape: &Shape) -> Transform {
+    let there = line.transform_point(Vec3::new(at.0, 0.0, at.1)).xz();
+    let ahead = (line.rotation * Vec3::Z).xz();
+    let height = |at: (f32, f32)| shape.0.height(at.0, at.1);
+    let place = on_its_tyres(VehicleKind::Car, there.into(), ahead.into(), height);
+    Transform::from_matrix(Mat4::from(line.compute_affine().inverse() * place.compute_affine()))
 }
 
 /// Where something wide and low stands. The first side of its ground lies across its front.
@@ -150,6 +187,11 @@ fn leaning(
         rises += away * (its_height - mean);
     }
     let slope = rises / squares.max(Vec2::splat(f32::EPSILON));
+    // Over a rut or the edge of a hole, it stands as far above the ground on one side as in it on
+    // the other.
+    let above = feet.iter().zip(&heights).map(|(foot, it)| it - mean - slope.dot(*foot - middle));
+    let (low, high) = above.fold((0.0_f32, 0.0_f32), |(low, high), it| (low.min(it), high.max(it)));
+    let mean = mean + low.midpoint(high);
     let up = Vec3::new(-slope.x, 1.0, -slope.y).normalize();
     // No foot hangs further over the ground than another one goes into it.
     let off = feet.iter().zip(&heights).map(|(foot, its)| its - mean - slope.dot(*foot - middle));

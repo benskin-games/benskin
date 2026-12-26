@@ -14,7 +14,7 @@ pub fn thickness(region: Region, hour: f32) -> f32 {
         Region::MarketTown => 0.35,
         // It rolls down from the mountain.
         Region::SlopeTown => 0.7,
-        Region::LargeTown | Region::FirstRoad | Region::MountainTown => 0.0,
+        _ => 0.0,
     };
     at_dawn * (1.0 - smooth(LIFTS.0, LIFTS.1, hour))
 }

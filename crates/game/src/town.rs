@@ -31,17 +31,17 @@ pub(crate) mod solids;
 
 /// How far from the bike something exists, in metres. A house is then 7 pixels high on a phone.
 const HERE: Band = Band { enter: 400.0, leave: 440.0 };
-/// How far holes exist, in metres. The water of a puddle comes with it: the best level shows the dip under it
-/// from 200 metres.
+/// How far holes exist, with the water of a puddle: the best level shows the dip under it from 200 metres.
 const HOLES_HERE: Band = Band { enter: 220.0, leave: 250.0 };
-/// How far trees, poles and goods exist: they are smaller than a house.
-const SMALL_HERE: Band = Band { enter: 220.0, leave: 250.0 };
+/// How far trees, poles and goods exist: they are smaller than a house. Like all below, that is farther
+/// than anybody sees them (`Look::last_seen`), or they would appear in front of the player.
+const SMALL_HERE: Band = Band { enter: 260.0, leave: 290.0 };
 /// How far what people keep beside their houses exists.
-const KEPT_HERE: Band = Band { enter: 90.0, leave: 100.0 };
+const KEPT_HERE: Band = Band { enter: 140.0, leave: 155.0 };
 /// How deep the solid part of a building goes into the ground, which goes up and down by less than
 /// that.
 const FOOT: f32 = 0.5;
-/// The most things that appear in one step, so that no frame is late.
+/// The most things that appear in one step, the nearest first, so that no frame is late.
 const AT_ONCE: usize = 8;
 
 /// A building. Its origin is on the ground in its middle, and its front looks towards `+z`.
@@ -199,8 +199,8 @@ fn appear(
     let player = player.place().translation.xz();
     let is_light = quality::now(choice).is_light();
     let started = std::mem::replace(&mut things.started, true);
-    let mut left = if started { AT_ONCE } else { usize::MAX };
-    for (at, thing, entity) in &mut things.all {
+    let mut missing = Vec::new();
+    for (number, (at, thing, entity)) in things.all.iter_mut().enumerate() {
         let near = thing.band().is_near(entity.is_some(), at.distance(player))
             && !(is_light && matches!(thing, Thing::Kept(_)));
         match *entity {
@@ -208,12 +208,17 @@ fn appear(
                 commands.entity(old).despawn();
                 *entity = None;
             }
-            None if near && left > 0 => {
-                left -= 1;
-                *entity = Some(spawn(&mut commands, *at, thing, (&shape, &town), wetness.0));
-            }
+            None if near => missing.push((at.distance_squared(player), number)),
             _ => {}
         }
+    }
+    if started && missing.len() > AT_ONCE {
+        missing.select_nth_unstable_by(AT_ONCE, |one, other| one.0.total_cmp(&other.0));
+        missing.truncate(AT_ONCE);
+    }
+    for (_, number) in missing {
+        let (at, thing, entity) = &mut things.all[number];
+        *entity = Some(spawn(&mut commands, *at, thing, (&shape, &town), wetness.0));
     }
 }
 

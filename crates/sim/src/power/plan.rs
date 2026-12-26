@@ -2,9 +2,12 @@
 //! map, so a new street brings its own poles and cables.
 
 use super::{Cable, CableKind, End, IN_THE_WAY, Network, POINTS, Pole, apart, hang, length};
-use crate::map::{
-    Building, BuildingKind, HALF_WIDTH, Life, Lot, Map, Object, ObjectKind, POLE_ASIDE, Street,
-    StreetLamp, Vehicle,
+use crate::{
+    clutter::{Clutter, clutter},
+    map::{
+        Building, BuildingKind, HALF_WIDTH, Life, Lot, Map, Object, ObjectKind, POLE_ASIDE, Street,
+        StreetLamp, Vehicle,
+    },
 };
 
 type Point = (f32, f32);
@@ -50,13 +53,20 @@ pub(super) struct Around<'a> {
     lamps: Vec<StreetLamp>,
     pub(super) objects: Vec<Object>,
     pub(super) vehicles: Vec<Vehicle>,
+    /// The ground that the traders take, with their goods or a whole stand.
+    goods: Vec<Lot>,
 }
 
 impl<'a> Around<'a> {
     pub(super) fn new(map: &'a Map) -> Self {
+        let buildings = map.buildings();
+        let goods = buildings.iter().filter(|it| it.kind == BuildingKind::Goods);
+        let pitches = clutter(map).into_iter().filter(|it| matches!(it.kind, Clutter::Market(_)));
+        let goods = goods.map(|it| it.area).chain(pitches.map(|it| it.area)).collect();
         Self {
             map,
-            buildings: map.buildings(),
+            buildings,
+            goods,
             lamps: map.lamps(),
             objects: map.objects(),
             vehicles: map.vehicles(),
@@ -219,10 +229,8 @@ impl<'a> Around<'a> {
                 let points = hang(ends[0], ends[1], length);
                 let is_clear =
                     closes_one_side(street, &points) && self.is_clear(&points, Some(building));
-                let no_goods = self.buildings.iter().all(|it| {
-                    it.kind != BuildingKind::Goods
-                        || it.area.distance(middle.0, middle.1) >= LOW_FROM_GOODS
-                });
+                let no_goods =
+                    (self.goods.iter()).all(|it| it.distance(middle.0, middle.1) >= LOW_FROM_GOODS);
                 let kind = CableKind::Low;
                 let low = Cable { kind, from, height: LOW_UP, to: end, length };
                 (is_clear && no_goods).then_some(low)
