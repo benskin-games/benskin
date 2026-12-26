@@ -55,8 +55,8 @@ building-council-hall-light.glb     bd6359477ff56a8d344b66485dc17d3d0dcec890  CC
 building-council-hall.glb           bd6359477ff56a8d344b66485dc17d3d0dcec890  CC-BY-4.0  43f83a9be714972255263018001bacae92dc8431f0fa0188d2e1c41a469591be
 building-covered-market-light.glb   2212aeaaec7e52c6b4ef030c992bcf942ef64fd5  CC-BY-4.0  a779573f8b0091d273bb37517ffa56846395d68eacd45aa782bf6e188ba962d1
 building-covered-market.glb         2212aeaaec7e52c6b4ef030c992bcf942ef64fd5  CC-BY-4.0  d86c6ec8b2d23f72ebd1e5a266d56d8f9b72d6d455ef4b83f2642abe163f3f09
-building-customs-house-simple.glb   5004ceffc131afdcf68baeff36658017a2ee47b3  CC-BY-4.0  a6409d1e39c46f00254293504d4811033e40d5ce90a7e0a546ad43efb38382fc
-building-customs-house.glb        5004ceffc131afdcf68baeff36658017a2ee47b3  CC-BY-4.0  24cf6c56f24777a9139a3fc63a6cfeb179e03c962997bbfdfcfbcd9154e88967
+building-customs-house-simple.glb   5ab86729fcad2f9ef0227fd2052c97fd17d40f49  CC-BY-4.0  4f98d3d2b7d475d021f3f744c3b5e0d44d3834df8ea726b04b6ab47d76a7da7d
+building-customs-house.glb        5ab86729fcad2f9ef0227fd2052c97fd17d40f49  CC-BY-4.0  25ddd159f8d83b0e0c4f94676aa72835104c2102d5e9008641a500eee8392d37
 building-docker-bar-simple.glb    5004ceffc131afdcf68baeff36658017a2ee47b3  CC-BY-4.0  d81edf0128bc93ec26abf4ed3a59973bab6ab149d1a8fc0b3c9b71da5da070b9
 building-docker-bar.glb           5004ceffc131afdcf68baeff36658017a2ee47b3  CC-BY-4.0  f10b94f8b7da33626e3a1a69aa745101c05949a8d7b0caf4156510f24de05987
 building-earth-brick-house-2.glb    e91d5320deab5dc0e6f78f62cd21daf1ae88488b  CC-BY-4.0  13d4d2e20657e3e778ac0a6da11c9dbcc2eb565105281bb14329442fd8396d7b
@@ -371,8 +371,8 @@ prop-dump-truck-sand-small.png      98d4073024e9aedff8e33b7525b10a3a8d61214b  CC
 prop-dump-truck.glb                 8ab1239f24702be9b88f399994e0dce4a5e640f9  CC-BY-4.0  eb2db776e00a52911f2e56149ecbaecd8e77eaaf2873cdcd1f9f26a7ee1bc769
 prop-engine-row-simple.glb          29d86b90a71d8e64a5ff997009026da440717e2a  CC-BY-4.0  2e3bef74abdae1de6c4f4f0e58098b73bd3d281491483b05f2b4dd7a86e14a43
 prop-engine-row.glb                 29d86b90a71d8e64a5ff997009026da440717e2a  CC-BY-4.0  bba67bb7dc9dc8d0d0ab4dacdecf18776509a36d9481333246b36723d89f7465
-prop-flag-mast-simple.glb         d7e1ef01144adf17c3431e279fbbd4da99d1a7b5  CC-BY-4.0  d37f044ea1dd23231a557650fdcb5c558abb990b92d392498c4ccbf743bddd0b
-prop-flag-mast.glb                d7e1ef01144adf17c3431e279fbbd4da99d1a7b5  CC-BY-4.0  15b28474370f4d733be37a8756c7c74bebc970704a2c9246303a2e1a358a68e7
+prop-flag-mast-simple.glb         5ab86729fcad2f9ef0227fd2052c97fd17d40f49  CC-BY-4.0  023b67289cb75f20d4b40a6c4b58baccee3845712a5717a286f47ddc2cfa1e83
+prop-flag-mast.glb                5ab86729fcad2f9ef0227fd2052c97fd17d40f49  CC-BY-4.0  0f5f9e087802f0fadd94ec71de2259c3bf0c2c0431c583dcd8c8d708881864a9
 prop-floodlight-light.glb           222cfee8e3645f48d5c75a558f46d0ba5690b27f  CC-BY-4.0  1c60a916d14f105befbeaaba9c17c0f7b79825560a1d38ced89546d1e9227c5d
 prop-floodlight.glb                 222cfee8e3645f48d5c75a558f46d0ba5690b27f  CC-BY-4.0  23067eb340d9d4f65f127996d42055baf5800b9b4b8a9c8d192c42c1c0cf9ebe
 prop-food-beignet-fire-light.glb    b5f20779446f7f216ab7ff151dcd4ece756b38cc  CC-BY-4.0  9a430e32e4c942a38e178209fbff8f614bbf8a9931f2bc28d2bf1442e88f0deb
