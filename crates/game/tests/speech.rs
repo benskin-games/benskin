@@ -5,7 +5,7 @@ use std::{f32::consts::FRAC_PI_2, time::Duration};
 use avian3d::prelude::*;
 use benskin::{
     SimulationPlugin,
-    bike::{Bike, Controls},
+    bike::{Bike, Controls, Motorbike},
     bike_motion::OnStand,
     chase::Bitten,
     client::{Bumped, Client, Passenger},
@@ -179,15 +179,20 @@ fn the_voice_comes_from_the_officer_at_a_check_across_the_map() {
 }
 
 #[test]
-fn a_client_shouts_when_an_animal_bites_their_driver_and_not_another_one() {
+fn a_client_minds_a_bite_of_their_driver_and_not_of_another_rider() {
     let mut app = new_app();
     moments(&mut app, STAY, A_LINE);
     let world = app.world_mut();
     let bike = world.query_filtered::<Entity, With<Bike>>().single(world).unwrap();
-    let another = world.spawn_empty().id();
-    for (who, said) in [(another, vec![]), (bike, vec![Moment::Bitten])] {
+    let another = world.spawn(Motorbike).id();
+    for (who, mood, said) in
+        [(another, Mood::Calm, vec![]), (bike, Mood::Worried, vec![Moment::Bitten])]
+    {
         app.world_mut().write_message(Bitten { by: Beast::Dog, who, at: Vec3::ZERO });
         assert_eq!(moments(&mut app, STAY, 10), said);
+        let world = app.world_mut();
+        let moods: Vec<_> = world.query::<&Client>().iter(world).map(Client::mood).collect();
+        assert_eq!(moods, [mood]);
     }
 }
 

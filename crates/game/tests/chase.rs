@@ -207,6 +207,9 @@ fn cross_animals_attack_the_driver_off_his_bike_and_take_no_money() {
         run(&mut app, 5);
         assert_eq!(bites(&app) > 0, attacks, "{beast:?}, off the bike: {gets_off}");
         assert_eq!(app.world().resource::<Purse>().wallet().cash, cash);
+        let world = app.world_mut();
+        let moods: Vec<_> = world.query::<&Client>().iter(world).map(Client::mood).collect();
+        assert_eq!(moods, [Mood::Calm], "{beast:?}: the client on the seat minds nothing");
     }
 }
 
