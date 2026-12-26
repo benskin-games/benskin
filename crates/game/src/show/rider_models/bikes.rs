@@ -111,6 +111,23 @@ pub(crate) struct Bikes {
     pub(super) glowing: Handle<StandardMaterial>,
 }
 
+#[cfg(test)]
+impl Bikes {
+    /// Only this look, for the tests.
+    pub(super) fn with_one_look(paint: Paint, look: [Handle<Mesh>; 2]) -> Self {
+        Self {
+            looks: HashMap::from([(paint, look)]),
+            with_clients: Vec::new(),
+            wheel: Handle::default(),
+            axles: [Vec3::ZERO; 2],
+            glass: Handle::default(),
+            headlamp: Vec3::ZERO,
+            painted: Handle::default(),
+            glowing: Handle::default(),
+        }
+    }
+}
+
 pub(super) fn load(mut commands: Commands, assets: Res<AssetServer>) {
     commands.insert_resource(Files { bike: assets.load(BIKE), mattress: assets.load(MATTRESS) });
 }
