@@ -9,8 +9,9 @@ use bevy::{
 };
 
 use super::{
-    Aim, Found, OnTop, Over, Plate, Says, SmallMapArea, StreetName,
+    Aim, Found, OnTop, Over, Plate, Says, SmallMapArea,
     large::Tool,
+    nearby::{self, Names, Trades},
     paper::{self, Look, Paper},
     signs::{self, Sign},
     usual,
@@ -72,11 +73,6 @@ fn bush() -> Image {
     Image::new_fill(default(), TextureDimension::D2, &[red, green, blue, 0], format, usage)
 }
 
-/// So many names of streets come in one frame.
-const NAMES_AT_ONCE: usize = 4;
-/// The drawing and the line of the usual way lie under the names.
-const UNDER_THE_NAMES: usize = 2;
-
 /// Builds the drawing of this map, in place of the one of the last map.
 pub(super) fn build(
     mut commands: Commands,
@@ -112,9 +108,13 @@ pub(super) fn build(
             let whole = Node { width: percent(100), height: percent(100), ..default() };
             plate.spawn((MaterialNode(paper), whole));
             usual::build_line(plate);
-            let signs = signs::trades(&town.0)
+            let names = Names(vec![None; town.0.streets.len()]);
+            plate.spawn((names, nearby::layer()));
+            let trades = signs::trades(&town.0).into_iter().map(|sign| (sign, None));
+            plate.spawn((Trades(trades.collect()), nearby::layer()));
+            let signs = signs::washers(&town.0)
                 .into_iter()
-                .chain(signs::washers(&town.0).into_iter().map(|at| Sign::Washer(at.into())))
+                .map(|at| Sign::Washer(at.into()))
                 .chain((0..MOST_VISITED).map(Sign::Visited))
                 .chain((0..MOST_ROOMS).map(Sign::Room))
                 .chain([Sign::Counter, Sign::Home, Sign::RepairShop, Sign::Asked])
@@ -122,14 +122,43 @@ pub(super) fn build(
                 .chain([Sign::Picked, Sign::Bike, Sign::Driver]);
             for sign in signs {
                 let place = in_the_middle(Vec2::splat(LARGE_ICON));
-                draw(sign, &assets, LARGE_ICON, plate.spawn((sign, place, Visibility::Hidden)));
+                draw_sign(
+                    sign,
+                    &assets,
+                    LARGE_ICON,
+                    plate.spawn((sign, place, Visibility::Hidden)),
+                );
             }
             usual::build_prices(plate, &assets);
         });
 }
 
+/// The name of a street, before it moves to the street.
+pub(super) fn name_of_a_street(name: &str, assets: &AssetServer) -> impl Bundle {
+    let text = (Text::new(name), font(assets, false), TextColor(CREAM));
+    let around = Node {
+        padding: UiRect::axes(px(5), px(0)),
+        border_radius: BorderRadius::all(px(4)),
+        ..default()
+    };
+    (
+        in_the_middle(NAME),
+        Visibility::Hidden,
+        children![(
+            around,
+            BackgroundColor(CHARCOAL.with_alpha(0.8)),
+            children![(text, TextLayout::no_wrap())]
+        )],
+    )
+}
+
 /// Puts the picture of this sign into its place, which is this wide.
-fn draw(sign: Sign, assets: &AssetServer, width: f32, mut place: EntityCommands) {
+pub(super) fn draw_sign(
+    sign: Sign,
+    assets: &AssetServer,
+    width: f32,
+    mut place: EntityCommands,
+) -> Entity {
     match sign.icon() {
         Some(file) => {
             place.insert(ImageNode::new(assets.load(file)).with_color(sign.tint()));
@@ -138,45 +167,7 @@ fn draw(sign: Sign, assets: &AssetServer, width: f32, mut place: EntityCommands)
             place.with_child(crate::wash_button::drop_of_water(width));
         }
     }
-}
-
-/// Writes the names of the streets on a new drawing, a few in each frame: a town has more than a
-/// frame can write.
-pub(super) fn name_the_streets(
-    mut commands: Commands,
-    assets: Res<AssetServer>,
-    town: Res<Town>,
-    plate: Single<Entity, With<Plate>>,
-    mut named: Local<(Option<Entity>, usize)>,
-) {
-    if named.0 != Some(*plate) {
-        *named = (Some(*plate), 0);
-    }
-    let left =
-        town.0.streets.iter().enumerate().skip(named.1).filter_map(|(at, it)| Some((at, it.name?)));
-    for (number, name) in left.take(NAMES_AT_ONCE) {
-        named.1 = number + 1;
-        let text = (Text::new(name), font(&assets, false), TextColor(CREAM));
-        let around = Node {
-            padding: UiRect::axes(px(5), px(0)),
-            border_radius: BorderRadius::all(px(4)),
-            ..default()
-        };
-        let street = commands
-            .spawn((
-                StreetName(number),
-                in_the_middle(NAME),
-                Visibility::Hidden,
-                children![(
-                    around,
-                    BackgroundColor(CHARCOAL.with_alpha(0.8)),
-                    children![(text, TextLayout::no_wrap())]
-                )],
-            ))
-            .id();
-        // Over the drawing and its line, and under every sign.
-        commands.entity(*plate).insert_children(UNDER_THE_NAMES, &[street]);
-    }
+    place.id()
 }
 
 /// Builds the words and the buttons on top of the large map.
@@ -288,7 +279,7 @@ pub(super) fn build_over(mut commands: Commands, assets: Res<AssetServer>) {
             ] {
                 let line = Node { align_items: AlignItems::Center, column_gap: px(6), ..default() };
                 legend.spawn(line).with_children(|line| {
-                    draw(sign, &assets, IN_A_LINE, line.spawn(icon()));
+                    draw_sign(sign, &assets, IN_A_LINE, line.spawn(icon()));
                     line.spawn((words(says, false, CREAM), TextLayout::no_wrap()));
                 });
             }

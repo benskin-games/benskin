@@ -46,13 +46,17 @@ change the number:
 | 21:00 | 35%, and at least 45% on streets that stay open late |
 | Rain | 40% of the others |
 
+In front of a school, pupils meet in twos and threes from 6:30 to 8:00, from 12:00 to 13:30 and from
+15:00 to 17:30. Within 32 m of the gate, every place has people then, and most of them are pupils. These
+places fill before all others.
+
 The [level](quality.md) sets the limit. A group has one to three people.
 
 | Level | Groups at most | Up to | Kinds of people |
 |---|---|---|---|
-| Least | 5 | 40 m | 8 |
-| Light | 7 | 45 m | 8 |
-| Medium | 20 | 65 m | 14 |
+| Least | 5 | 40 m | 6 |
+| Light | 7 | 45 m | 6 |
+| Medium | 20 | 65 m | 13 |
 | Strong | 70 | 90 m | 30 |
 | Full | 120 | 110 m | 30 |
 
@@ -60,7 +64,7 @@ Nobody stands within 25 m of a police check, so nobody hides it.
 
 ## Try it
 
-`just demo people morning`, `evening` or `night`. Add `--at bar`, `--at market` or another place.
+`just demo people morning`, `noon`, `evening` or `night`. `noon` starts at the lycée. Add `--at bar`, `--at market` or another place.
 
 No file has a clip for sitting. `show/sitting.rs` bends the legs of whoever sits, by the length of their own legs.
 
