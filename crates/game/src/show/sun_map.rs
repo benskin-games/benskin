@@ -31,6 +31,7 @@ use crate::{
     mirror::Eye,
     play::groves::Groves,
     quality::{self, QualityChoice},
+    show::photo_light::PhotoLight,
     sky::Air,
     town_view::FarShapes,
     travel::{MapStage, OnEachMap, SkyTurn, rides_over},
@@ -70,6 +71,7 @@ impl Plugin for SunMapPlugin {
                 (cast, darken)
                     .chain()
                     .run_if(resource_exists::<Assets<Image>>)
+                    .run_if(resource_exists::<PhotoLight>)
                     .run_if(resource_exists::<Town>.and_then(resource_exists::<Shape>)),
             );
     }
@@ -164,7 +166,8 @@ fn side_on(level: Level) -> usize {
 fn cast(
     mut map: ResMut<SunMap>,
     (town, shape, groves): (Res<Town>, Res<Shape>, Option<Res<Groves>>),
-    (day, sky, choice): (Res<Day>, Option<Res<SkyTurn>>, Option<Res<QualityChoice>>),
+    (day, sky): (Res<Day>, Option<Res<SkyTurn>>),
+    (choice, photo): (Option<Res<QualityChoice>>, Res<PhotoLight>),
     (houses, last): (FarShapes, Query<(), With<Lingers>>),
     mut images: ResMut<Assets<Image>>,
     camera: Query<&GlobalTransform, Eye>,
@@ -187,7 +190,7 @@ fn cast(
     map.waits &= !last.is_empty();
     let Some(eye) = camera.iter().next().map(|eye| eye.translation().xz()) else { return };
     let light = Daylight::at(day.hour());
-    if map.casting.is_some() || map.waits || light.sun_is_up <= 0.0 {
+    if map.casting.is_some() || map.waits || light.sun_is_up <= 0.0 || !photo.shade {
         return;
     }
     let laid = town.0.region.laid();
@@ -285,14 +288,14 @@ struct Shaded<'w> {
 /// Gives the picture and its strength to the materials, when they change.
 fn darken(
     mut map: ResMut<SunMap>,
-    (day, air): (Res<Day>, Option<Res<Air>>),
+    (day, air, shown): (Res<Day>, Option<Res<Air>>, Res<PhotoLight>),
     mut shaded: Shaded,
     mut given: Local<Option<AssetId<Image>>>,
 ) {
     let Some(picture) = map.picture.clone() else { return };
     let light = Daylight::at(day.hour());
     let strength = match (&map.sun, air) {
-        (Some(_), Some(air)) => air.shade(&light),
+        (Some(_), Some(air)) if shown.shade => air.shade(&light),
         _ => 0.0,
     };
     let is_new = *given != Some(picture.id());
