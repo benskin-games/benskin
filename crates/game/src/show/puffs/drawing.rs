@@ -82,10 +82,11 @@ pub(super) fn mesh_of(puffs: &[Puff], camera: &Transform, light: Vec3) -> Mesh {
     let mut indices = Vec::with_capacity(puffs.len() * 6);
     for puff in puffs {
         let half = puff.width_now() / 2.0;
-        let alpha = puff.alpha_now() * clear_of(camera.translation, puff.at, half);
-        if alpha == 0.0 {
+        let clear = clear_of(camera.translation, puff.at, half);
+        if clear == 0.0 {
             continue;
         }
+        let alpha = puff.alpha_now() * clear;
         let color = puff.color.to_linear().to_vec3() * light;
         let first = positions.len() as u16;
         // A streak lies along the flight as the camera sees it.
@@ -117,13 +118,14 @@ pub(super) fn draw(
     drawn: Single<(&Mesh3d, &mut Visibility), With<Drawn>>,
 ) {
     let (mesh, mut visibility) = drawn.into_inner();
-    if puffs.alive.is_empty() {
+    // Nothing lights them, so they take the light of the street from here.
+    let next = mesh_of(&puffs.alive, &camera, light.level());
+    // None is alive, or the only clouds are at the camera.
+    if next.count_vertices() == 0 {
         visibility.set_if_neq(Visibility::Hidden);
         return;
     }
     visibility.set_if_neq(Visibility::Inherited);
-    // Nothing lights them, so they take the light of the street from here.
-    let next = mesh_of(&puffs.alive, &camera, light.level());
     // The handle is ours, so the mesh is always there.
     let _ = meshes.insert(mesh.id(), next);
 }

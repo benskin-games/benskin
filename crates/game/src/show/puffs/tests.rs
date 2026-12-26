@@ -128,8 +128,8 @@ fn a_puff_is_a_square_that_faces_the_camera() {
 fn a_cloud_never_covers_the_camera_and_a_small_drop_still_shows() {
     let camera = Transform::default();
     let mut puffs = puffs(PUFFS);
-    puffs.gust(Vec3::NEG_Z * 0.5, 1.0, CREAM);
-    puffs.step(0.5);
+    // A cloud stands on its ground, so its middle is about at the camera.
+    puffs.gust(Vec3::NEG_Y, 1.0, CREAM);
     assert_eq!(mesh_of(&puffs.alive, &camera, Vec3::ONE).indices().unwrap().len(), 0);
     puffs.splash(Vec3::NEG_Z * 0.5);
     assert_eq!(mesh_of(&puffs.alive, &camera, Vec3::ONE).indices().unwrap().len(), 6);
