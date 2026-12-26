@@ -33,6 +33,7 @@ mod ahead;
 mod far_boxes;
 mod far_inside;
 mod moving;
+mod pace;
 mod solids;
 mod standing;
 
