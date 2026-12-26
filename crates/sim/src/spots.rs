@@ -122,14 +122,14 @@ pub struct Places {
 }
 
 /// How far a driver rides on this map before the next check can appear, in metres. A map where they
-/// have more places needs a longer way, so that a driver meets about 6 checks on 10 km everywhere.
+/// have more places needs a longer way, so that a driver meets about 6 checks on 10 km.
 fn apart(region: Region) -> f32 {
     match region {
-        Region::LargeTown => RIDE_LENGTH,
-        Region::MountainTown => 160.0,
-        Region::FirstRoad => 420.0,
-        Region::SecondRoad => 380.0,
-        Region::MarketTown => 60.0,
+        Region::LargeTown | Region::ForestVillage => RIDE_LENGTH,
+        Region::FirstRoad => 430.0,
+        Region::MountainTown => 330.0,
+        Region::SecondRoad => 390.0,
+        Region::MarketTown => 120.0,
     }
 }
 
@@ -168,7 +168,7 @@ impl Places {
                     let around = found.unwrap_or_else(|| {
                         let way = ways.around_lane(turns.0, turns.1);
                         let list = way.filter(|way| way.costs >= COSTS_TIME).map(|way| {
-                            places.around.push(stands_beside(map, &way.stops, &stands));
+                            places.around.push(stands_beside(&ways.lanes, &way.stops, &stands));
                             places.around.len() - 1
                         });
                         known.push((turns, list));
@@ -299,16 +299,16 @@ fn has_room_for_the_colleague(lane: &Lane, line: OnLane, spot: &Spot, solid: &[L
 }
 
 /// The places beside the way through these stops, for those who take it.
-fn stands_beside(map: &Map, way: &[(f32, f32)], stands: &[Stand]) -> Vec<Spot> {
+fn stands_beside(lanes: &[Lane], way: &[(f32, f32)], stands: &[Stand]) -> Vec<Spot> {
     let legs = way.windows(2).flat_map(|leg| {
-        let streets = map.streets.iter();
+        let streets = lanes.iter().flat_map(Lane::parts);
         let streets = streets.filter(move |it| leg.iter().all(|&stop| it.passes(stop)));
-        streets.map(move |street| (street.lane, street.before, leg))
+        streets.map(move |street| (street, leg))
     });
     let legs: Vec<_> = legs.collect();
     let is_met = |stand: &&Stand| {
-        legs.iter().any(|(lane, before, leg)| {
-            (*lane, *before) == (stand.street.lane, stand.street.before)
+        legs.iter().any(|(street, leg)| {
+            **street == stand.street
                 && stand.spot.before(leg[0]) > 0.0
                 && stand.spot.before(leg[1]) < 0.0
         })

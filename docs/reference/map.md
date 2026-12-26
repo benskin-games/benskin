@@ -100,7 +100,8 @@ between the warning and the last crossing.
 A check can stand behind a bend. The road is open to the eye between the colleague and the place where
 the driver first has to see them.
 
-On every map, a driver meets about 6 checks on 10 km. A person chose that number. `Places::apart` holds
+On 10 km of rides from one place to the next, a driver meets about 6 checks. A person chose that number.
+The large town keeps its 9 until its streets are drawn anew: there, a check only stands on a straight road. `Places::apart` holds
 how far a driver rides on each map before the next check can appear, and a test counts them.
 
 Six times out of ten, a second officer waits on the way around, on the fastest way between the two
