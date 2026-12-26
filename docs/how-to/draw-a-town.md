@@ -35,6 +35,7 @@ The large town is the example: `scripts/town/large_town.py`. For a town on a mou
    stones and for the state of a road. A name in `BIGLIFE` can also be that of one large road. `MAIN` names the
    main street, if `STRAIGHT` has other roads too.
    `QUIET` names short lanes by their first corner: nobody has room for a row of houses there.
+   `AIRY` names lanes the same way whose houses stand less close, where a phone would draw too much.
 2. Write what only your town needs, such as a roundabout, in the function `edit`. That of the large town
    also cuts the small streets out of `AREAS`, the rectangles of its large buildings. Leave it out if there is
    nothing.

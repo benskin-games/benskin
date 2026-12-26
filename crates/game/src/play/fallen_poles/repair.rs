@@ -41,7 +41,7 @@ pub(crate) struct Hands<'w, 's> {
 impl Hands<'_, '_> {
     /// Where the player stands with free hands. A small part of the bike goes first: the same key
     /// mends it.
-    fn free_at(&self) -> Option<Vec2> {
+    pub(crate) fn free_at(&self) -> Option<Vec2> {
         let (bike, velocity, damage, is_knocked) = **self.bike.as_ref()?;
         match self.walker.as_deref() {
             Some(&(walker, is_busy)) => {

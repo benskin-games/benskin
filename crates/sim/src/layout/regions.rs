@@ -1,9 +1,9 @@
 //! The maps outside the large town. Each one has its own file, so that several people can build at
 //! the same time. `docs/reference/town-plan.md` says who has what.
 
-use super::{Field, Point, Standing, lane};
+use super::{Field, Point, Standing, drawn, lane};
 use crate::{
-    map::{Area, Hill, Life, Lot, Map, Place, SpeedBump, Street, Zone},
+    map::{Area, Days, Hill, Life, Lot, Map, Place, SpeedBump, Street, Zone},
     region::{Gate, Region, RegionKind},
     shortcut,
     water::{River, Waters},
@@ -73,6 +73,7 @@ pub(crate) fn map(region: Region, seed: u32) -> Map {
         kiosk: plan.kiosk,
         workshop: plan.workshop,
         hills: plan.hills,
+        days: Days::default(),
     };
     if region == Region::LargeTown {
         // One piece, so that a house may stand where two parts of the town meet.
@@ -123,7 +124,8 @@ pub(super) fn fields(region: Region) -> &'static [Field] {
 const SQUARE: f32 = 20.0;
 
 /// The ground up to `reach` metres from the middle of these streets, in whole squares, but for what
-/// `taken` has already. The areas never overlap.
+/// `taken` has already. What lies between the streets on all sides is ground too. The areas never
+/// overlap.
 fn ground_beside(lanes: &[Vec<Street>], reach: f32, taken: &[Area]) -> Vec<Area> {
     let lots: Vec<Lot> =
         lanes.iter().flatten().map(|street| street.area(0.0).grown(reach)).collect();
@@ -133,28 +135,53 @@ fn ground_beside(lanes: &[Vec<Street>], reach: f32, taken: &[Area]) -> Vec<Area>
         low = (low.0.min(x), low.1.min(z));
         high = (high.0.max(x), high.1.max(z));
     }
-    let (first, last) = (((low.0 - 10.0) / SQUARE).floor() as i32, (high.0 / SQUARE).ceil() as i32);
-    let (back, front) = ((low.1 / SQUARE).floor() as i32, (high.1 / SQUARE).ceil() as i32);
+    // One more square on each side, so that the land around the ground is in one piece.
+    let (first, last) =
+        (((low.0 - 10.0) / SQUARE).floor() as i32 - 1, (high.0 / SQUARE).ceil() as i32 + 1);
+    let (back, front) = ((low.1 / SQUARE).floor() as i32 - 1, (high.1 / SQUARE).ceil() as i32 + 1);
+    let square = |column: i32, row: i32| {
+        let (x, z) = (column as f32 * SQUARE + 10.0, row as f32 * SQUARE);
+        Area { low: (x, z), high: (x + SQUARE, z + SQUARE) }
+    };
+    let columns = (last - first) as usize;
+    let number =
+        |column: i32, row: i32| (row - back) as usize * columns + (column - first) as usize;
+    let mut kinds = vec![Square::Outside; columns * (front - back) as usize];
+    for row in back..front {
+        for column in first..last {
+            if taken.iter().any(|area| area.overlaps(&square(column, row))) {
+                kinds[number(column, row)] = Square::Taken;
+            }
+        }
+    }
+    for lot in &lots {
+        let ends = |along: fn(Point) -> f32| {
+            let ends = lot.corners().map(along);
+            (
+                ends.iter().copied().fold(f32::MAX, f32::min),
+                ends.into_iter().fold(f32::MIN, f32::max),
+            )
+        };
+        let ((left, right), (top, bottom)) = (ends(|it| it.0), ends(|it| it.1));
+        for row in (top / SQUARE).floor() as i32..(bottom / SQUARE).ceil() as i32 {
+            for column in
+                ((left - 10.0) / SQUARE).floor() as i32..((right - 10.0) / SQUARE).ceil() as i32
+            {
+                let kind = &mut kinds[number(column, row)];
+                if *kind == Square::Outside && lot.overlaps(square(column, row)) {
+                    *kind = Square::Ground;
+                }
+            }
+        }
+    }
+    fill_the_gaps(&mut kinds, columns);
+    fill_the_holes(&mut kinds, columns);
     let mut areas: Vec<Area> = Vec::new();
     for row in back..front {
         let z = row as f32 * SQUARE;
-        let square = |column: i32| {
-            let x = column as f32 * SQUARE + 10.0;
-            Area { low: (x, z), high: (x + SQUARE, z + SQUARE) }
-        };
-        let is_taken = |it: &Area| taken.iter().any(|area| area.overlaps(it));
-        let is_beside = |it: &Area| lots.iter().any(|lot| lot.overlaps(it)) || is_taken(it);
-        // A gap of one square between two others leaves no room for the bank at the edge.
-        let is_gap = |it: &Area| {
-            let next = |x: f32, z: f32| {
-                let moved = |at: Point| (at.0 + x * SQUARE, at.1 + z * SQUARE);
-                is_beside(&Area { low: moved(it.low), high: moved(it.high) })
-            };
-            (next(-1.0, 0.0) && next(1.0, 0.0)) || (next(0.0, -1.0) && next(0.0, 1.0))
-        };
-        let is_ground = |it: &Area| !is_taken(it) && (is_beside(it) || is_gap(it));
+        let is_ground = |column: &i32| kinds[number(*column, row)] == Square::Ground;
         let mut parts: Vec<Area> = Vec::new();
-        for next in (first..last).map(square).filter(is_ground) {
+        for next in (first..last).filter(is_ground).map(|column| square(column, row)) {
             match parts.last_mut() {
                 Some(part) if part.high.0 == next.low.0 => part.high = next.high,
                 _ => parts.push(next),
@@ -172,6 +199,50 @@ fn ground_beside(lanes: &[Vec<Street>], reach: f32, taken: &[Area]) -> Vec<Area>
         }
     }
     areas
+}
+
+/// What a square of the land around a map is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Square {
+    Outside,
+    Ground,
+    /// Another area has it.
+    Taken,
+}
+
+/// Makes ground of a gap of one square between two others: it leaves no room for the bank at the edge.
+fn fill_the_gaps(kinds: &mut [Square], columns: usize) {
+    let before = kinds.to_vec();
+    let is_beside = |at: usize| before.get(at).is_some_and(|it| *it != Square::Outside);
+    for at in columns..kinds.len().saturating_sub(columns) {
+        let is_gap = (is_beside(at - 1) && is_beside(at + 1))
+            || (is_beside(at - columns) && is_beside(at + columns));
+        if kinds[at] == Square::Outside && is_gap {
+            kinds[at] = Square::Ground;
+        }
+    }
+}
+
+/// Makes ground of every square that has no way out between the others. `columns` squares are in a row,
+/// and the first and the last row and column lie outside.
+fn fill_the_holes(kinds: &mut [Square], columns: usize) {
+    let mut is_out = vec![false; kinds.len()];
+    let mut next = vec![0];
+    while let Some(at) = next.pop() {
+        if kinds[at] != Square::Outside || std::mem::replace(&mut is_out[at], true) {
+            continue;
+        }
+        let column = at % columns;
+        next.extend((column > 0).then(|| at - 1));
+        next.extend((column + 1 < columns).then_some(at + 1));
+        next.extend(at.checked_sub(columns));
+        next.extend((at + columns < kinds.len()).then_some(at + columns));
+    }
+    for (kind, is_out) in kinds.iter_mut().zip(is_out) {
+        if *kind == Square::Outside && !is_out {
+            *kind = Square::Ground;
+        }
+    }
 }
 
 /// How far the ground goes on both sides of a road between two towns, in metres.

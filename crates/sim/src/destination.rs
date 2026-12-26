@@ -11,7 +11,7 @@ use std::{
 use crate::map::{BuildingKind, HALF_WIDTH, Map, Street};
 
 mod far;
-pub(crate) use far::ACROSS_THE_TOWN;
+pub(crate) use far::{ACROSS_THE_TOWN, TO_THE_NEXT_TOWN};
 mod normal;
 mod strangers;
 
@@ -217,15 +217,15 @@ fn has_a_door(kind: BuildingKind) -> bool {
     use BuildingKind::{
         BananaTree, CarvedPoles, CattlePen, CattleRamp, CocoaDryer, CocoaTree, Display,
         FisherStatue, Floodlight, Goal, Goods, HillMast, KapokTree, OldBaobab, PoliceHut,
-        RailwayStatue, StadiumStand, StadiumTerrace, StadiumWall, Terrace, TraderStatue,
-        Unfinished, WaterTower, ZebuStatue,
+        RailwayStatue, RunnerStatue, StadiumStand, StadiumTerrace, StadiumWall, Terrace,
+        TraderStatue, Unfinished, WaterTower, ZebuStatue,
     };
     let is_a_part = matches!(
         kind,
         CarvedPoles | StadiumStand | StadiumTerrace | StadiumWall | Floodlight | Goal | HillMast
     );
     let is_for_cattle = matches!(kind, ZebuStatue | CattlePen | CattleRamp | CocoaDryer);
-    let is_a_statue = matches!(kind, FisherStatue | RailwayStatue | TraderStatue);
+    let is_a_statue = matches!(kind, FisherStatue | RailwayStatue | TraderStatue | RunnerStatue);
     let is_a_tree = matches!(kind, OldBaobab | KapokTree | CocoaTree | BananaTree);
     !is_a_part
         && !is_for_cattle

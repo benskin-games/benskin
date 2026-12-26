@@ -15,7 +15,7 @@ use benskin::{
     reaction::Reactions,
     savings::SavingsPlugin,
     town::Built,
-    weather::Day,
+    weather::{Day, DaysBefore},
 };
 use benskin_sim::{
     drink::{Drink, Drunk, REFUSED_FROM, SIPS},
@@ -161,6 +161,18 @@ fn a_drink_costs_money_and_time_and_makes_him_slow() {
 }
 
 #[test]
+fn whoever_works_through_the_night_is_still_drunk_in_the_morning() {
+    let mut evening = Evening::new();
+    evening.0.insert_resource(HowDrunk(Drunk::after(4.0)));
+    let mut day = evening.0.world_mut().resource_mut::<Day>();
+    // 31 is 7:00 of the next day.
+    *day = day.clone().at_hour(31.0);
+    evening.wait(0.2);
+    assert_eq!(evening.0.world().resource::<DaysBefore>().0, 1, "another day came");
+    assert!(evening.drunk().beers() > 3.0);
+}
+
+#[test]
 fn whoever_quits_the_game_is_still_drunk_at_the_next_start() {
     let store = MemoryStore::default();
     let mut evening = Evening::saved_in(store.clone());
@@ -196,9 +208,17 @@ fn whoever_is_too_drunk_gets_no_more_alcohol() {
 fn he_comes_out_where_he_went_in() {
     let mut evening = Evening::new();
     let before = evening.walker();
-    evening.enter().ask(BarAsk::Leave).wait(12.0);
+    evening.enter().ask(BarAsk::Leave);
+    // Later, someone in the busy street may push him.
+    for _ in 0..240 {
+        if evening.visit().is_none() {
+            break;
+        }
+        evening.wait(0.05);
+    }
     assert!(evening.visit().is_none());
-    assert!(evening.walker().distance(before) < 0.3);
+    let after = evening.walker();
+    assert!(after.distance(before) < 0.3, "from {before} to {after}");
     let mut held =
         evening.0.world_mut().query_filtered::<(), (With<OnFoot>, With<RigidBodyDisabled>)>();
     assert_eq!(held.iter(evening.0.world()).count(), 0);

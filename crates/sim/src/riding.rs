@@ -2,7 +2,7 @@
 //!
 //! Speeds are in metres per second.
 
-use crate::{map::Hill, slip, turbo};
+use crate::{slip, turbo};
 
 /// The fastest any bike goes without a [turbo](crate::turbo).
 pub const TOP_SPEED: f32 = 14.0;
@@ -16,6 +16,8 @@ pub const RUBS: f32 = 0.5;
 const RUBS_AWAY: f32 = RUBS * 9.81;
 /// Share of its weight on a slope that the rider wins back with a lower gear.
 const LOW_GEAR: f32 = 0.6;
+/// The steepest bank of a brook, as a share. Every hill is less steep.
+const STEEPEST_BANK: f32 = 0.65;
 /// Share of the top speed that a bike reaches in reverse.
 const REVERSE: f32 = 0.3;
 /// The sharpest turn, in radians per second.
@@ -85,7 +87,7 @@ impl Handling {
     /// so that even a tired engine starts there. Downhill, nothing changes: its weight does the work.
     #[must_use]
     pub fn uphill(self, steep: f32) -> Self {
-        let more = LOW_GEAR * 9.81 * steep.clamp(0.0, Hill::STEEPEST);
+        let more = LOW_GEAR * 9.81 * steep.clamp(0.0, STEEPEST_BANK);
         Self {
             acceleration: self.acceleration + more,
             last_acceleration: self.last_acceleration + more,
@@ -202,6 +204,7 @@ pub fn turn_rate(speed: f32, steer: f32) -> f32 {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::map::Hill;
 
     #[test]
     fn a_rider_who_wants_more_than_the_top_speed_does_not_get_it() {

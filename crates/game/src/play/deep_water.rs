@@ -1,25 +1,25 @@
-//! What water does to the player: a brook slows a bike and a walker down, and in deep water both sink,
-//! then find themselves on the bank again. It costs nothing.
+//! What water does to the player: a brook slows a bike and a walker down, and in deep water both sink and
+//! drift down the river, then find themselves on the bank again. It costs nothing. After a torrential rain, a brook is deep too.
 
 use avian3d::prelude::*;
-use benskin_sim::water::{LEVEL, WADED, Waters};
+use benskin_sim::water::WADED;
 use bevy::prelude::*;
 
 use crate::{
     bike::{self, Bike},
     bike_motion::OnStand,
-    ground::Town,
     knock::Knocked,
     on_foot::{self, OnFoot},
+    river_level::RiverLevel,
     stir::Stirs,
     travel::{MapStage, OnEachMap},
 };
 
 /// How long someone sinks before they are on the bank again, in seconds.
-const SINKS: f32 = 1.6;
+const SINKS: f32 = 2.4;
 /// How fast they sink, in metres per second.
 const SINKING: f32 = 0.7;
-/// How quickly deep water stops them, per second.
+/// How quickly deep water stops them and carries them along, per second.
 const STOPS: f32 = 3.0;
 /// The top speed through a brook, in metres per second, and how quickly the water brings a faster
 /// one down to it, per second.
@@ -70,11 +70,12 @@ fn turned_back(place: Transform) -> Transform {
     place.with_rotation(bike::looking(-ahead.xz()))
 }
 
-/// The speed that water of this depth leaves after a step, on the ground.
-fn slowed(velocity: Vec2, depth: f32, seconds: f32) -> Vec2 {
+/// The speed that water of this depth leaves after a step, on the ground. Deep water carries them
+/// along with its `current`.
+fn slowed(velocity: Vec2, depth: f32, current: Vec2, seconds: f32) -> Vec2 {
     let speed = velocity.length();
     if depth > WADED {
-        return velocity * (-STOPS * seconds).exp();
+        return current + (velocity - current) * (-STOPS * seconds).exp();
     }
     let most = WADING / (depth / WADED).clamp(0.3, 1.0);
     if speed <= most {
@@ -96,14 +97,11 @@ type Player = (Or<(With<Bike>, With<OnFoot>)>, Without<OnStand>);
 fn sink(
     mut commands: Commands,
     time: Res<Time>,
-    town: Res<Town>,
+    level: RiverLevel,
     mut players: Query<Wet, Player>,
     mut stirs: MessageWriter<Stirs>,
 ) {
-    let waters: &Waters = &town.0.waters;
-    if waters.is_empty() {
-        return;
-    }
+    let Some(waters) = level.waters() else { return };
     let seconds = time.delta_secs();
     for (player, mut place, mut velocity, walks, mut safe, sinks) in &mut players {
         let Vec3 { x, z, .. } = place.translation;
@@ -114,17 +112,19 @@ fn sink(
             }
             continue;
         }
-        let depth = waters.depth(x, z);
+        let depth = level.depth(place.translation.xz());
         let foot = place.translation.y - if walks { on_foot::HEIGHT } else { bike::SIZE.y } / 2.0;
         let is_deep = depth > WADED;
-        if depth > 0.0 && foot <= LEVEL - IN_IT.min(depth / 2.0) {
-            let slow = slowed(velocity.xz(), depth, seconds);
+        if depth > 0.0 && foot <= level.surface(place.translation.xz()) - IN_IT.min(depth / 2.0) {
+            let current = if is_deep { level.current(place.translation.xz()) } else { Vec2::ZERO };
+            let slow = slowed(velocity.xz(), depth, current, seconds);
             (velocity.x, velocity.z) = (slow.x, slow.y);
             if is_deep {
                 velocity.y = velocity.y.max(-SINKING);
             }
         }
-        if foot > HANGS || !(is_deep || sinks.is_some()) {
+        // Nobody rides or walks out of it, so once they sink, the time always runs.
+        if sinks.is_none() && (foot > HANGS || !is_deep) {
             continue;
         }
         let before = sinks.as_ref().map_or(0.0, |sinks| sinks.0);
@@ -154,7 +154,8 @@ mod tests {
     const STEP: f32 = 1.0 / 64.0;
 
     fn after_a_second(speed: f32, depth: f32) -> f32 {
-        (0..64).fold(Vec2::X * speed, |velocity, _| slowed(velocity, depth, STEP)).length()
+        let slowed = |velocity, _| slowed(velocity, depth, Vec2::ZERO, STEP);
+        (0..64).fold(Vec2::X * speed, slowed).length()
     }
 
     #[test]
@@ -167,5 +168,13 @@ mod tests {
     #[test]
     fn deep_water_stops_anyone() {
         assert!(after_a_second(15.0, 2.0) < 1.0);
+    }
+
+    #[test]
+    fn deep_water_carries_them_along() {
+        let current = Vec2::new(0.0, 1.5);
+        let drifts = (0..64).fold(Vec2::ZERO, |velocity, _| slowed(velocity, 2.0, current, STEP));
+        assert!(drifts.y > 1.2 && drifts.x == 0.0, "{drifts}");
+        assert_eq!(slowed(Vec2::ZERO, WADED, current, STEP), Vec2::ZERO, "one stands in a brook");
     }
 }

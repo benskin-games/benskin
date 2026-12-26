@@ -36,7 +36,8 @@ const UPSTREAM: u8 = 9;
 pub(super) struct Sheet {
     pub(super) corners: Vec<Vec3>,
     normals: Vec<Vec3>,
-    /// On the ground, how wet and how worn it is. On water, how deep it is and how far out.
+    /// On the ground, how wet and how worn it is. On water, how deep it is and how far out: less
+    /// than 0 on a bank that only a flood covers.
     marks: Vec<Vec2>,
     /// Where the water flows, as fast as it does.
     flows: Vec<Vec2>,
@@ -115,7 +116,7 @@ fn bank(waters: &Waters, at: Vec3) -> Corner {
 /// A corner of the water over a bed at this height.
 pub(super) fn water(waters: &Waters, river: Option<Reach>, at: Vec3, bed: f32) -> Corner {
     let out = waters.out_at_sea(at.x, at.z).clamp(OUT.0, OUT.1);
-    let marks = Vec2::new((LEVEL - bed).max(0.0), out);
+    let marks = Vec2::new(LEVEL - bed, out);
     let (flow, place) = river.map_or_else(default, |river| {
         let stream = river.at(at.x, at.z);
         let place = Vec4::new(stream.along, stream.aside, stream.share, river.wild());
@@ -156,7 +157,7 @@ fn cut(waters: &Waters, cells: impl Iterator<Item = Cell>, sheets: &mut (Sheet, 
         let corners = cell.corners.iter().map(|&corner| Vec3::from(corner));
         // The shader takes the water off the mud beside a bank, and there one sees the bed.
         sheets.0.add(corners.clone().map(|at| bank(waters, at)));
-        if cell.is_under_water() {
+        if waters.reaches(&cell) {
             let river = waters.reach_of(&cell);
             sheets.1.add(corners.map(|at| water(waters, river, at.with_y(LEVEL), at.y)));
         }

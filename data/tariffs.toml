@@ -63,6 +63,8 @@ finish = 15000
 guard = 100
 # Someone looks after the bike for a whole night.
 night_guard = 300
+# A room for one night, with a yard for the bike.
+night_room = 500
 # The owner lends an old bike after a theft, and adds this to the debt.
 lent_bike = 2500
 # The driver buys his own bike back at the scrapyard.
@@ -91,6 +93,10 @@ lost_animal = 2500
 [poles]
 # The crew of the power company puts a fallen pole up at once.
 repair = 700
+
+[wash]
+# Someone beside the road washes the bike, and the shoes of everyone on it.
+bike = 200
 
 [time]
 # Seconds.
@@ -151,3 +157,5 @@ turn_back = 15
 raise_pole = 12
 # The way around a street that a fallen pole closes.
 around_pole = 30
+# Someone beside the road washes the bike.
+wash = 8

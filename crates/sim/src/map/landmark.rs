@@ -27,6 +27,21 @@ pub(super) fn raise_the_standing(region: Region, buildings: &mut Vec<Building>) 
     }
 }
 
+/// How far the open place before a church goes, in metres.
+const BEFORE_A_CHURCH: f32 = 16.0;
+
+/// The open places before the churches, where people meet. Nobody builds there.
+pub(super) fn forecourts(region: Region) -> impl Iterator<Item = Lot> {
+    let is_a_church =
+        |it: &Standing| matches!(it.kind, BuildingKind::Cathedral | BuildingKind::RoundChurch);
+    layout::standing(region).filter(is_a_church).map(|Standing { kind, at, towards }| {
+        let (width, depth, _) = kind.size();
+        let ahead = (depth + BEFORE_A_CHURCH) / 2.0;
+        let middle = (at.0 + towards.0 * ahead, at.1 + towards.1 * ahead);
+        Lot::around(middle, (width / 2.0, BEFORE_A_CHURCH / 2.0), (towards.1, -towards.0))
+    })
+}
+
 /// In the forest, the house nearest to the middle of each group is the open hut where the men sit.
 pub(super) fn open_the_huts(region: Region, buildings: &mut [Building]) {
     let kind = BuildingKind::OpenHut;

@@ -91,6 +91,10 @@ pub enum BuildingKind {
     LeleMonument,
     /// The town hall, on a base of dark stones.
     TownHall,
+    /// A large church of concrete arches, with a front of coloured glass and a bell tower at its side.
+    Cathedral,
+    /// A round church under two wide roofs, with an open bell tower.
+    RoundChurch,
     /// The stand from where people watch the parades.
     ParadeStand,
     /// A goods wagon on the last rails of the closed railway.
@@ -131,6 +135,8 @@ pub enum BuildingKind {
     RailwayStatue,
     /// The statue of the market town: a trader with a basin on her head.
     TraderStatue,
+    /// The statue of the town on the slope: a runner climbs the mountain over black stones.
+    RunnerStatue,
     /// A tree older than the road beside it, with a trunk as wide as a hut.
     OldBaobab,
     /// The highest tree of the forest: its roots stand like walls around its foot.
@@ -151,7 +157,7 @@ pub const CHAIR: (f32, f32) = (0.68, 0.1);
 
 impl BuildingKind {
     /// Every kind.
-    pub const ALL: [Self; 67] = [
+    pub const ALL: [Self; 70] = [
         Self::House,
         Self::Villa,
         Self::Kitchen,
@@ -193,6 +199,8 @@ impl BuildingKind {
         Self::CoveredMarket,
         Self::LeleMonument,
         Self::TownHall,
+        Self::Cathedral,
+        Self::RoundChurch,
         Self::ParadeStand,
         Self::OldWagon,
         Self::StadiumStand,
@@ -213,6 +221,7 @@ impl BuildingKind {
         Self::FisherStatue,
         Self::RailwayStatue,
         Self::TraderStatue,
+        Self::RunnerStatue,
         Self::OldBaobab,
         Self::KapokTree,
         Self::CocoaTree,
@@ -277,6 +286,8 @@ impl BuildingKind {
             Self::CoveredMarket => (30.9, 14.1, 6.5),
             Self::LeleMonument => (6.1, 6.1, 7.7),
             Self::TownHall => (28.1, 11.8, 7.2),
+            Self::Cathedral => (23.0, 28.1, 21.8),
+            Self::RoundChurch => (27.6, 25.46, 18.1),
             Self::ParadeStand => (23.3, 9.6, 8.0),
             Self::OldWagon => (17.0, 2.6, 3.6),
             Self::StadiumStand => (46.4, 13.1, 9.9),
@@ -297,6 +308,7 @@ impl BuildingKind {
             Self::FisherStatue => (5.2, 3.9, 6.0),
             Self::RailwayStatue => (2.5, 2.2, 4.6),
             Self::TraderStatue => (2.6, 2.6, 5.2),
+            Self::RunnerStatue => (4.1, 1.4, 5.0),
             Self::OldBaobab => (13.2, 11.6, 12.7),
             Self::KapokTree => (9.9, 9.0, 9.0),
             Self::CocoaTree => (4.3, 1.2, 4.5),

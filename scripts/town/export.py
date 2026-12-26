@@ -174,13 +174,17 @@ HILL = {
     ((-352, -600), (-160, -580)): ("trade", 0.3),
     ((-352, -600), (-170, -265)): ("homes", 0.5),
 }
+# how far a small street may leave its drawn line, in metres: houses fill long pieces better
+BENDS = P.C.get("BENDS", 2.2)
+# who lives along a large road with this name, where its quarter does not say it
+LIVES = P.C.get("LIVES", {})
 out = []
 npieces = 0
 laid = set()
 for i, (c, pts, name) in enumerate(R):
     if len(pts) < 2:
         continue
-    p = simple(pts, keep[i], 1.6 if c else 2.2)
+    p = simple(pts, keep[i], 1.6 if c else BENDS)
     p = [q for k, q in enumerate(p) if k == 0 or q != p[k - 1]]
     if len(p) < 2:
         continue
@@ -189,6 +193,8 @@ for i, (c, pts, name) in enumerate(R):
         e, k = P.quarter(q)
         if name == "hill":
             return HILL.get((pts[0], pts[-1]), ("old-homes", 0))[0]
+        if name in LIVES:
+            return LIVES[name]
         if c == 0:
             return None
         large = BIGLIFE.get(name, BIGLIFE.get(k, "avenue" if c == 2 else "homes"))
@@ -204,6 +210,8 @@ for i, (c, pts, name) in enumerate(R):
         qual = HILL[pts[0], pts[-1]][1]
     if tuple(round(v, 1) for v in p[0]) in P.C.get("QUIET", ()):
         small = "quiet"
+    if tuple(round(v, 1) for v in p[0]) in P.C.get("AIRY", ()):
+        small = "new-homes"
     if name[:1] == "!":
         small, qual = name[1:].split()
         qual = float(qual)

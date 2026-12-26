@@ -1,5 +1,5 @@
 //! The water shows the light copies of people, animals and carts on the level with simple copies. It
-//! moves too much to show a whole one. Both files have the same skeleton, so the copy walks along.
+//! moves too much to show a whole one, so it takes the welded copies of whoever is far away. Both files have the same skeleton, so the copy walks along.
 
 use bevy::{
     gltf::{Gltf, GltfMesh},
@@ -31,7 +31,7 @@ pub(super) fn show(
     mut commands: Commands,
     mirror: Option<Res<Mirror>>,
     assets: (Res<AssetServer>, Res<Assets<Gltf>>, Res<Assets<GltfMesh>>),
-    mut copies: ResMut<LightCopies>,
+    (mut copies, mut shapes): (ResMut<LightCopies>, ResMut<Assets<Mesh>>),
     bodies: Query<Whole, Without<Mirrored>>,
 ) {
     if !mirror.is_some_and(|it| it.is_on && it.shows_copies) {
@@ -42,6 +42,8 @@ pub(super) fn show(
             continue;
         }
         let Some(light) = copies.mesh(body, (&assets.0, &assets.1, &assets.2)) else { continue };
+        let welded = body.part.is_none().then(|| copies.weld(&light, &mut shapes)).flatten();
+        let light = welded.unwrap_or(light);
         let mut copy = commands.spawn((
             Name::new("Copy in the water"),
             WaterCopy,
@@ -119,7 +121,7 @@ mod tests {
             let mesh = world.resource::<Assets<Mesh>>().get(&world.get::<Mesh3d>(it).unwrap().0);
             mesh.unwrap().indices().unwrap().len() / 3
         };
-        assert!(triangles(copy) * 3 < triangles(body) * 2);
+        assert!(triangles(copy) * 3 < triangles(body));
 
         let coat = world.resource::<Assets<StandardMaterial>>().reserve_handle();
         app.world_mut().entity_mut(body).insert(MeshMaterial3d(coat.clone()));

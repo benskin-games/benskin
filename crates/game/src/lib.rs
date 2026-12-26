@@ -36,6 +36,7 @@ pub use play::drenched;
 pub use play::games;
 pub use play::seeds;
 pub use play::soiled;
+pub use play::washing;
 pub use show::{duck, lens_drops, rain_sign, wet_clothes};
 
 // The modules that moved keep their names here.
@@ -50,7 +51,7 @@ pub use play::{
     pieces, police, power, reaction, rides, rivals, runaway, second_client, soak, speech, stir,
     strangers, street, theft, touch, travel, trunks, watering, weather,
 };
-pub(crate) use play::{footing, standing, work};
+pub(crate) use play::{footing, river_level, standing, work};
 pub use show::bar_view;
 pub(crate) use show::bike_in_water;
 pub use show::floored_view;
@@ -69,14 +70,15 @@ pub use show::{
 };
 pub(crate) use show::{
     banks_view, bounce, dome, eddies, figure, flora, glow, ground_look, ground_photos, horizon,
-    mirror, mirror_copies, open_water, patch, photos, round, shade, shore, smooth, soil_look, soup,
-    tumble, ui, vehicle_look, wall_photos, water, waves, wet,
+    mirror, mirror_copies, open_water, patch, photos, round, shade, shore, small, smooth,
+    soil_look, soup, tumble, ui, vehicle_look, wall_photos, water, waves, wet,
 };
 pub use show::{bike_mirrors, bike_plate, pitch_view};
 
 pub use show::climbing_view;
 pub use show::foundations;
 pub(crate) use show::limb;
+pub(crate) use show::pay_button;
 
 pub(crate) use show::goods_look;
 pub(crate) use show::lamp_post;
@@ -84,10 +86,11 @@ pub(crate) use show::landmark_look;
 pub(crate) use show::ministry_look;
 pub(crate) use show::village_look;
 
-pub use play::turbo;
+pub use play::{tired, turbo};
 pub use show::groves_view;
 pub use show::pylons;
-pub use show::turbo_button;
+pub use show::wash_button;
+pub use show::{focus_view, turbo_button};
 
 pub use play::townsfolk;
 pub(crate) use show::bones;
@@ -148,7 +151,7 @@ impl Plugin for SimulationPlugin {
             turbo::TurboPlugin,
             play::groves::GrovesPlugin,
             (kick::KickPlugin, climbing::ClimbingPlugin),
-            soiled::SoiledPlugin,
+            (soiled::SoiledPlugin, washing::WashingPlugin),
         ));
         play::one_thread::run_fixed_step_on_one_thread(app);
     }

@@ -175,7 +175,7 @@ pub fn stretches(map: &Map) -> Vec<Stretch> {
 }
 
 /// Where the ground of the main street starts and ends along `z`: the lowest place first.
-fn ends_of_the_strip(map: &Map) -> (f32, f32) {
+pub(super) fn ends_of_the_strip(map: &Map) -> (f32, f32) {
     let main = map.streets.iter().filter(|street| street.main);
     let ends = main.flat_map(|street| [street.from.1, street.to.1]);
     let (far, near) = ends.fold((0.0f32, 0.0f32), |(far, near), z| (far.min(z), near.max(z)));

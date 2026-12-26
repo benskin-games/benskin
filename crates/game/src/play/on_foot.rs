@@ -17,6 +17,7 @@ use crate::{
     busy::Busy,
     client::{self, Client},
     climbing::{Climbs, hands_full},
+    deep_water::Sinks,
     footing::Footing,
     ground::Shape,
     kick::Kicks,
@@ -141,7 +142,7 @@ fn body() -> Collider {
 }
 
 /// The middle of the driver when he stands at `x`, `z`.
-fn standing(shape: &Shape, x: f32, z: f32) -> Vec3 {
+pub(crate) fn standing(shape: &Shape, x: f32, z: f32) -> Vec3 {
     Vec3::new(x, shape.0.height(x, z) + HEIGHT / 2.0 + 0.02, z)
 }
 
@@ -221,7 +222,7 @@ type Walks = (
 );
 
 /// In a bar, `bar` moves him.
-type Strolls = (Without<AtTheBar>, Without<Bike>);
+type Strolls = (Without<AtTheBar>, Without<Bike>, Without<Sinks>);
 
 pub(crate) fn walk(
     (time, shape, footing): (Res<Time>, Res<Shape>, Footing),

@@ -220,8 +220,8 @@ pub fn play_under(sky: &Sky, driver: impl Into<Driver>, tariffs: &Tariffs, seed:
     let mut strangers = Rng::with_seed(seed ^ STRANGER_SEED);
     let mut yards = Rng::with_seed(seed ^ YARDS_SEED);
     let mut waves = Rng::with_seed(seed ^ PAIR_SEED);
-    let mut wishes = ways::dice(seed);
     let mut movers = moving::dice(seed);
+    let mut wishes = ways::dice(seed);
     let mut poles = Rng::with_seed(seed ^ poles::POLES_SEED);
     let mut elapsed = 0;
     let mut rides = 0;

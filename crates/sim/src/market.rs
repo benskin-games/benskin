@@ -7,11 +7,13 @@
 
 use fastrand::Rng;
 
+#[cfg(test)]
+use crate::map::beside::GOODS;
 use crate::{
     clutter::{Clutter, Kept},
     map::{
         Building, BuildingKind, Life, Lot, Map, Object, PASSAGE, Street,
-        beside::{BEHIND_GOODS, GOODS},
+        beside::{BEHIND_GOODS, goods_beside},
     },
     spots::ROOM,
 };
@@ -128,7 +130,9 @@ pub(crate) fn pitches(
     let vehicles = map.vehicles();
     let mut pitches = Vec::new();
     for street in map.streets.iter().filter(|it| it.life == Life::Trade) {
-        let ground = street.area(ROOM + DEPTH).grown(PASSAGE);
+        let across = goods_beside(street);
+        let ground = street.area(ROOM.max(across) + DEPTH).grown(PASSAGE);
+        let near = map.around(street);
         let shortcuts = map.shortcuts.iter().map(|it| it.free().grown(APART));
         // What stands there, with the room that it needs.
         let poles = objects.iter().filter_map(Object::solid);
@@ -145,10 +149,10 @@ pub(crate) fn pitches(
         let before: Vec<Lot> =
             pitches.iter().filter(is_near).map(|it| it.area.grown(APART)).collect();
         let is_free = |lot: &Lot| {
-            map.is_open(lot, &crossings)
+            near.is_open(lot, &crossings)
                 && taken.iter().chain(&before).all(|it| !it.overlaps(*lot))
                 // The slowest question comes last.
-                && map.waters.leaves(lot)
+                && near.waters.leaves(lot)
         };
         // The passages to the yards stay free, and so does the ground of a police check.
         let houses = buildings.iter().map(|it| it.area.grown(PASSAGE));
@@ -156,7 +160,7 @@ pub(crate) fn pitches(
         let is_unbuilt = |lot: &Lot| {
             is_free(lot)
                 && houses.iter().all(|it| !it.overlaps(*lot))
-                && map.streets.iter().all(|it| !it.area(ROOM).overlaps(*lot))
+                && near.streets.iter().all(|it| !it.area(ROOM).overlaps(*lot))
         };
         let goods: Vec<Lot> = (buildings.iter())
             .filter(|it| it.kind == BuildingKind::Goods && it.area.overlaps(ground))
@@ -170,7 +174,7 @@ pub(crate) fn pitches(
         rng.shuffle(&mut small);
         let kinds = [&large[..KINDS[0]], &small[..KINDS[1]]];
         for side in [-1.0, 1.0] {
-            pitches.extend(row(street, (side, GOODS), (kinds, &mut rng), &is_free, &continues));
+            pitches.extend(row(street, (side, across), (kinds, &mut rng), &is_free, &continues));
             let behind = (side, street.setback() + DEPTH / 2.0);
             pitches.extend(row(street, behind, (kinds, &mut rng), &is_unbuilt, &|_| false));
         }

@@ -9,9 +9,7 @@ use std::time::Duration;
 
 use benskin_sim::{
     slip,
-    townsfolk::{
-        Company, Does, Haunt, HauntKind, Haunts, Seen, Vehicle, Walker, share_outside, wanted,
-    },
+    townsfolk::{Company, Does, Haunt, HauntKind, Haunts, Seen, Vehicle, Walker, wanted},
     weather::Weather,
 };
 use bevy::{platform::collections::HashMap, prelude::*};
@@ -201,7 +199,7 @@ fn choose(
     }
     life.until_next_look = LOOKS_EVERY.as_secs_f32();
     let share = |haunt: &Haunt| match &day {
-        Some(day) => share_outside(day.hour(), day.weather() == Weather::Rain, haunt.is_late),
+        Some(day) => haunt.share(day.hour(), day.weather() == Weather::Rain),
         None => 1.0,
     };
     let is_out = |number| there.iter().any(|it| it.1.haunt == number);
@@ -278,8 +276,8 @@ fn come(
         let place = u64::from(haunt.at.0.to_bits()) << 32 | u64::from(haunt.at.1.to_bits());
         let place = place ^ u64::from(count) << 32;
         let id = (life.number, seed ^ place.wrapping_mul(0x9E37_79B9_7F4A_7C15));
-        // Nobody walks to a table: its guests come when nobody looks.
-        if haunt.kind == HauntKind::Table && !jumped && !is_unseen {
+        // Nobody walks to a table or into a field: its people come when nobody looks.
+        if haunt.kind.is_apart() && !jumped && !is_unseen {
             continue;
         }
         let company = if jumped || is_unseen {

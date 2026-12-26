@@ -1,13 +1,14 @@
 //! What is special about the water near the camera: it turns behind the posts of the nearest bridge and
 //! where a brook joins a larger river, and a river stays brown far out in the sea. `eddies.wesl` draws it, so it costs no draw call.
 
-use benskin_sim::water::{Bridge, Meeting, Mouth, Waters};
+use benskin_sim::water::{Bridge, FASTER, Meeting, Mouth, RISES, Waters};
 use bevy::{prelude::*, render::render_resource::ShaderType};
 
 use crate::{
     ground::Town,
     mirror::Eye,
     open_water::{OpenWater, Rivers},
+    river_level::RiverLevel,
     town_look::BridgeLook,
 };
 
@@ -32,9 +33,15 @@ pub(crate) struct Eddies {
     meeting: Vec4,
     /// Each post along x and z, and half its width.
     posts: [Vec4; POSTS],
+    /// How high the rivers have risen, in metres, how many seconds of flow the flood has added, and how
+    /// much faster than usual they are now.
+    flood: Vec4,
     /// The nearest mouths along x and z, and half the width of the river there: 0 for none.
     mouths: [Vec4; MOUTHS],
 }
+
+/// A smaller change of the level is not seen, and costs an upload.
+const SMALLEST_RISE: f32 = 0.002;
 
 /// Where rivers end: in each other, and in the sea.
 #[derive(Default)]
@@ -86,10 +93,10 @@ fn posts(bridge: &Bridge) -> Vec<Vec4> {
 
 /// Tells the water which posts are near the camera.
 fn follow_the_camera(
-    town: Res<Town>,
+    (time, town, level): (Res<Time>, Res<Town>, RiverLevel),
     rivers: Res<Rivers>,
     eye: Query<&Transform, Eye>,
-    mut ends: Local<Ends>,
+    (mut ends, mut added): (Local<Ends>, Local<f32>),
     mut open: ResMut<Assets<OpenWater>>,
 ) {
     let waters = &town.0.waters;
@@ -97,7 +104,15 @@ fn follow_the_camera(
         *ends = Ends { meetings: waters.meetings(), mouths: waters.mouths() };
     }
     let Ok(eye) = eye.single() else { return };
-    let eddies = Eddies::near(waters, &ends, (eye.translation.x, eye.translation.z));
+    let flood = level.flood();
+    // The shader has one clock. A river that got faster on it would jump, so the seconds of a flood
+    // add up here.
+    *added += FASTER * flood * time.delta_secs();
+    let risen = (RISES * flood / SMALLEST_RISE).round() * SMALLEST_RISE;
+    let eddies = Eddies {
+        flood: Vec4::new(risen, *added, FASTER * flood, flood),
+        ..Eddies::near(waters, &ends, (eye.translation.x, eye.translation.z))
+    };
     if open.get(&rivers.0).is_some_and(|water| water.extension.eddies != eddies)
         && let Some(mut water) = open.get_mut(&rivers.0)
     {

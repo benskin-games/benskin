@@ -5,10 +5,10 @@ use fastrand::Rng;
 use super::CLUE_READING_CHANCE;
 use crate::{
     comfort::Mood,
-    destination::{ACROSS_THE_TOWN, Way},
+    destination::{ACROSS_THE_TOWN, TO_THE_NEXT_TOWN, Way},
     fare::Fare,
     hurry::careful_ride,
-    moving::{Luggage, Piece, Ropes, Struggle, fuel, paid, price},
+    moving::{LEAVES_TOWN, Luggage, Piece, Ropes, Struggle, fuel, paid, price},
     riding::TOP_SPEED,
     tariffs::Tariffs,
 };
@@ -65,7 +65,10 @@ impl Moves {
     ) -> Option<Moved> {
         let luggage = Luggage::of(rng.f32(), rng.f32() < AT_THE_MARKET)?;
         let (shortest, longest) = ACROSS_THE_TOWN;
-        let metres = shortest + (longest - shortest) * rng.f32();
+        let mut metres = shortest + (longest - shortest) * rng.f32();
+        if rng.f32() < LEAVES_TOWN && luggage != Luggage::Pig {
+            metres += TO_THE_NEXT_TOWN;
+        }
         let mut fare = pays(Way::usual_metres(metres));
         fare.price += price(luggage, &tariffs.moving);
         (self != Self::Never).then(|| self.ride(luggage, (metres, fare), rng, tariffs))

@@ -1,6 +1,9 @@
 //! The signs on the map: what they mean, where they are, and which ones have room.
 
-use benskin_sim::map::{BuildingKind, Map};
+use benskin_sim::{
+    clutter::{self, Clutter},
+    map::{BuildingKind, Map},
+};
 use bevy::prelude::*;
 
 /// What a sign on the map stands for. A later one lies over an earlier one.
@@ -13,10 +16,14 @@ pub(super) enum Sign {
     Visited(usize),
     /// Where he deposits money.
     Counter,
+    /// A house that rents rooms for the night, by its number from the nearest.
+    Room(usize),
     /// Where he lives.
     Home,
     /// Where he repairs the bike.
     RepairShop,
+    /// Where someone washes bikes for money.
+    Washer(Vec2),
     /// Where someone who waves wants to go, while a client is on the bike.
     Asked,
     /// Where the client with this number on the bike goes.
@@ -49,32 +56,39 @@ impl Trade {
 }
 
 impl Sign {
-    pub(super) fn icon(self) -> &'static str {
-        match self {
+    /// The file of its icon. A drop of water has none.
+    pub(super) fn icon(self) -> Option<&'static str> {
+        Some(match self {
+            Self::Washer(_) => return None,
             Self::Trade { kind: Trade::Shop, .. } => "icons/map-shop.png",
             Self::Trade { kind: Trade::Bar, .. } => "icons/map-bar.png",
             Self::Trade { kind: Trade::Bank, .. } => "icons/map-bank.png",
             Self::Visited(_) => "icons/map-visited.png",
             Self::Counter => "icons/map-counter.png",
-            Self::Home => "icons/map-home.png",
+            Self::Room(_) | Self::Home => "icons/map-home.png",
             Self::RepairShop => "icons/map-repair-shop.png",
             Self::Asked | Self::Destination(_) => "icons/map-destination.png",
             Self::Picked => "icons/map-picked.png",
             Self::Bike => "icons/map-bike.png",
             Self::Driver => "icons/map-driver.png",
-        }
+        })
     }
 
-    /// Its colour on top of the icon. Someone who only asks is fainter than a client.
+    /// Its colour on top of the icon. Someone who only asks is fainter than a client, and a room for
+    /// one night is fainter than the home of the driver.
     pub(super) fn tint(self) -> Color {
-        if self == Self::Asked { Color::WHITE.with_alpha(0.55) } else { Color::WHITE }
+        match self {
+            Self::Asked | Self::Room(_) => Color::WHITE.with_alpha(0.55),
+            _ => Color::WHITE,
+        }
     }
 
     /// Its size beside the sign of the driver.
     pub(super) fn share(self) -> f32 {
         match self {
-            Self::Trade { .. } => 0.6,
+            Self::Trade { .. } | Self::Washer(_) => 0.6,
             Self::Visited(_) => 0.5,
+            Self::Room(_) => 0.7,
             _ => 1.0,
         }
     }
@@ -88,16 +102,23 @@ impl Sign {
     }
 }
 
+/// The places where someone washes bikes.
+pub(super) fn washers(map: &Map) -> Vec<(f32, f32)> {
+    let kept = clutter::clutter(map).into_iter();
+    kept.filter(|it| it.kind == Clutter::Wash).map(|it| it.area.middle()).collect()
+}
+
 /// The shops, the bars and the banks, each with the free room around it. The first ones are far
 /// apart, and each next one is the farthest from all before it. So the signs with more room than
 /// some distance never lie on each other, and no gap between them could take one more.
 pub(super) fn trades(map: &Map) -> Vec<Sign> {
+    let washers = washers(map);
     let mut left: Vec<(Trade, Vec2, f32)> = map
         .buildings()
         .iter()
         .filter_map(|building| {
             let at = Vec2::from(building.area.middle());
-            let counters = map.kiosk.into_iter().chain(map.workshop);
+            let counters = map.kiosk.into_iter().chain(map.workshop).chain(washers.iter().copied());
             let away = counters.map(|counter| at.distance(counter.into()));
             let free = away.fold(f32::INFINITY, f32::min);
             Some((Trade::of(building.kind)?, at, free))

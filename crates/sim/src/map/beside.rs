@@ -1,8 +1,8 @@
 //! What stands beside the streets of a map.
 
 use super::{
-    AROUND_A_STOP, Area, Building, BuildingKind, HALF_WIDTH, Lot, MAIN_SETBACK, Map, Object,
-    ObjectKind, Street, StreetLamp, building::GOODS_SIZE, holds, landmark, street::apart,
+    AROUND_A_STOP, Area, Building, BuildingKind, HALF_WIDTH, Life, Lot, MAIN_SETBACK, Map, Object,
+    ObjectKind, Street, StreetLamp, building::GOODS_SIZE, landmark, street::apart,
 };
 use crate::{
     arena::Arena, clutter::WASHING_LINE, layout, shortcut::Shortcut, signs, spots::ROOM, warnings,
@@ -16,6 +16,13 @@ const POLE_TRIES: [f32; 5] = [0.0, 5.0, -5.0, 10.0, -10.0];
 /// The way that stays free between the goods of a trader and a pole or a tree, in metres. A bike
 /// that slips behind the goods must be able to come out again.
 pub(crate) const BEHIND_GOODS: f32 = 3.0;
+/// The same as [`GOODS`] beside a main street. People wait and police stop riders nearer to its road.
+const GOODS_BESIDE_THE_MAIN_STREET: f32 = 9.1;
+
+/// From the middle of a street to the middle of the goods that traders lay out beside it, in metres.
+pub(crate) fn goods_beside(street: &Street) -> f32 {
+    if street.main { GOODS_BESIDE_THE_MAIN_STREET } else { GOODS }
+}
 /// No pole of a street stands closer than this to a crossing.
 const POLE_FREE: f32 = 14.0;
 /// Nor does a painted sign stand closer than this to one.
@@ -64,7 +71,7 @@ impl Map {
         let buses = self.streets.iter().filter_map(|it| warnings::broken_bus(self.region, it));
         let ground: Vec<_> = buses.map(|it| it.area.grown(BESIDE_A_VEHICLE.0)).collect();
         buildings.retain(|it| ground.iter().all(|bus| !it.area.overlaps(*bus)));
-        buildings
+        self.aged(buildings)
     }
 
     /// The buildings without what fills the ground between them.
@@ -203,10 +210,11 @@ impl Map {
         crossings.iter().all(|at| !near.contains(at.0, at.1))
             && self.streets.iter().all(|street| {
                 // Where a lane bends, the goods beside one part leave the other part free.
-                let free =
-                    if street.main { MAIN_SETBACK } else { GOODS - GOODS_SIZE.1 / 2.0 - 0.1 };
+                let has_traders = !street.main || street.life == Life::Trade;
+                let before_the_goods = goods_beside(street) - GOODS_SIZE.1 / 2.0 - 0.1;
+                let free = if has_traders { before_the_goods } else { MAIN_SETBACK };
                 !street.area(free).overlaps(goods)
             })
-            && self.ground.iter().any(|ground| holds(ground, goods))
+            && self.holds(goods, 0.0)
     }
 }

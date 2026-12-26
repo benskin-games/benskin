@@ -38,6 +38,8 @@ const TALKS: (f32, f32) = (0.9, 0.1);
 /// Where the upper and the lower arm point, for someone who looks towards `z` and lifts the left one.
 const UPPER: Vec3 = Vec3::new(0.28, -0.9, 0.3);
 const LOWER: Vec3 = Vec3::new(-0.1, 0.35, 0.9);
+/// Where the lower arm points over a row of tea, which is as high as a hand.
+const PICKS: Vec3 = Vec3::new(-0.1, -0.2, 0.95);
 
 /// What people carry on their head.
 const LOADS: [&str; 4] =
@@ -146,6 +148,7 @@ fn cast(who: Walker) -> &'static [Model] {
         Walker::Child => {
             &[Model::Pedestrian(Pedestrian::DressGirl), Model::Pedestrian(Pedestrian::PrimaryPupil)]
         }
+        Walker::Picker => &[Model::Neighbour(TeaPicker)],
     }
 }
 
@@ -281,6 +284,8 @@ fn find_the_arms(
 /// Whether someone talks or shows what they want at this moment.
 fn talks(person: &Townsperson, seconds: f32) -> bool {
     let has_a_word = match person.does {
+        // Her hand goes from leaf to leaf.
+        Does::Stands(HauntKind::Field, _) => return true,
         Does::Stands(HauntKind::Counter, _) => true,
         Does::Stands(HauntKind::Roadside, _) | Does::Sits => person.has_company,
         _ => false,
@@ -311,7 +316,8 @@ fn talk(
             continue;
         }
         let beat = (seconds * BEATS + f32::from(person.number)).sin();
-        let lower = LOWER + Vec3::new(0.12 * beat, 0.3 * beat, 0.0);
+        let picks = matches!(person.does, Does::Stands(HauntKind::Field, _));
+        let lower = if picks { PICKS } else { LOWER } + Vec3::new(0.12 * beat, 0.3 * beat, 0.0);
         for (bone, way) in [(hand.upper, UPPER), (hand.lower, lower)] {
             let way = (way * Vec3::new(hand.side, 1.0, 1.0)).normalize();
             turn((model, bone), &parents, &mut places, |now| towards(now, way, hand.up));

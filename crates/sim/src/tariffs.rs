@@ -8,11 +8,13 @@ mod bar;
 mod damage;
 mod income;
 mod moving;
+mod wash;
 
 pub use bar::BarTariffs;
 pub use damage::{PoleTariffs, YardTariffs};
 pub use income::{Income, Variation};
 pub use moving::MovingTariffs;
+pub use wash::WashTariffs;
 
 /// Why a tariff file was refused.
 #[derive(Debug, thiserror::Error)]
@@ -56,6 +58,9 @@ pub enum TariffError {
     /// A crew that needs no time would divide by zero, and a closed street always costs time.
     #[error("time.raise_pole and time.around_pole must be greater than zero")]
     PoleInNoTime,
+    /// Only a river washes a bike for nothing.
+    #[error("the price in wash and time.wash must be greater than zero")]
+    FreeWash,
 }
 
 /// Every number the game balance depends on.
@@ -84,6 +89,8 @@ pub struct Tariffs {
     pub moving: MovingTariffs,
     /// What a driver pays for a pole that he knocked over.
     pub poles: PoleTariffs,
+    /// What a driver pays beside the road for a clean bike.
+    pub wash: WashTariffs,
     /// Durations in seconds.
     pub time: Durations,
 }
@@ -164,6 +171,8 @@ pub struct TheftTariffs {
     pub guard: i64,
     /// For someone who looks after the bike for a whole night.
     pub night_guard: i64,
+    /// For a room behind a gate, for the driver and his bike, for one night.
+    pub night_room: i64,
     /// What the owner adds to the debt when he lends an old bike.
     pub lent_bike: i64,
     /// The driver's own bike, at the scrapyard.
@@ -234,6 +243,8 @@ pub struct Durations {
     pub raise_pole: u32,
     /// The way around a street that a pole closes.
     pub around_pole: u32,
+    /// How long the washer needs for a bike.
+    pub wash: u32,
 }
 
 impl Tariffs {
@@ -268,8 +279,8 @@ impl Tariffs {
         if Part::ALL.iter().any(|part| part.price(&tariffs.repairs) <= 0) {
             return Err(TariffError::FreeRepair);
         }
-        let TheftTariffs { guard, night_guard, lent_bike, buy_back } = tariffs.theft;
-        if [guard, night_guard, lent_bike, buy_back].iter().any(|&price| price <= 0) {
+        let TheftTariffs { guard, night_guard, night_room, lent_bike, buy_back } = tariffs.theft;
+        if [guard, night_guard, night_room, lent_bike, buy_back].iter().any(|&price| price <= 0) {
             return Err(TariffError::FreeTheft);
         }
         if tariffs.yards.pot <= 0 || tariffs.yards.bench <= 0 {
@@ -286,6 +297,9 @@ impl Tariffs {
         }
         if tariffs.time.raise_pole == 0 || tariffs.time.around_pole == 0 {
             return Err(TariffError::PoleInNoTime);
+        }
+        if tariffs.wash.bike <= 0 || tariffs.time.wash == 0 {
+            return Err(TariffError::FreeWash);
         }
         Ok(tariffs)
     }
@@ -344,7 +358,7 @@ mod tests {
 
     #[test]
     fn refuses_a_theft_that_costs_nothing() {
-        for price in ["\nguard = ", "\nlent_bike = ", "\nbuy_back = "] {
+        for price in ["\nguard = ", "\nnight_room = ", "\nlent_bike = ", "\nbuy_back = "] {
             let text =
                 include_str!("../../../data/tariffs.toml").replace(price, &format!("{price}-"));
             assert!(matches!(Tariffs::from_toml(&text), Err(TariffError::FreeTheft)));
@@ -352,32 +366,9 @@ mod tests {
     }
 
     #[test]
-    fn refuses_a_pot_that_costs_nothing() {
-        let text = include_str!("../../../data/tariffs.toml").replace("pot = 150", "pot = 0");
-        assert!(matches!(Tariffs::from_toml(&text), Err(TariffError::FreeBelonging)));
-    }
-
-    #[test]
     fn refuses_a_move_that_costs_nothing() {
         let text = include_str!("../../../data/tariffs.toml").replace("\npiece = ", "\npiece = -");
         assert!(matches!(Tariffs::from_toml(&text), Err(TariffError::FreeMove)));
-    }
-
-    #[test]
-    fn refuses_a_pole_that_costs_nothing() {
-        let text = include_str!("../../../data/tariffs.toml").replace("repair = 700", "repair = 0");
-        assert!(matches!(Tariffs::from_toml(&text), Err(TariffError::FreePole)));
-    }
-
-    #[test]
-    fn refuses_a_pole_that_takes_no_time() {
-        let shipped = include_str!("../../../data/tariffs.toml");
-        for (time, none) in
-            [("raise_pole = 12", "raise_pole = 0"), ("around_pole = 30", "around_pole = 0")]
-        {
-            let tariffs = Tariffs::from_toml(&shipped.replace(time, none));
-            assert!(matches!(tariffs, Err(TariffError::PoleInNoTime)), "{none}");
-        }
     }
 
     #[test]

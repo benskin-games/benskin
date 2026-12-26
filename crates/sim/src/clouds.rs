@@ -4,7 +4,9 @@ use crate::weather::Weather;
 
 /// The share of the sky that low clouds cover over Yaoundé, by the hour: the mean of 2022 to 2025 in
 /// the ERA5 archive. Grey cloud lies over the hills at dawn, and the sun breaks it up.
-const LOW: [(f32, f32); 4] = [(7.0, 0.72), (11.0, 0.42), (15.0, 0.24), (19.0, 0.13)];
+/// After midnight the hours go on: 27 is 3:00.
+const LOW: [(f32, f32); 6] =
+    [(7.0, 0.72), (11.0, 0.42), (15.0, 0.24), (19.0, 0.13), (27.0, 0.13), (31.0, 0.72)];
 /// The share that high, thin clouds cover. It hardly changes over the day.
 const HIGH: f32 = 0.65;
 /// How far the clouds go from their mean and back, as a share of the sky. In one hour out of five,
@@ -63,6 +65,7 @@ mod tests {
     fn dawn_is_grey_and_the_evening_is_clear() {
         assert_eq!((usual(7.0), usual(19.0), usual(22.0)), (0.72, 0.13, 0.13));
         assert!((usual(13.0) - 0.33).abs() < 1e-3);
+        assert_eq!(usual(31.0), usual(7.0), "the next morning");
     }
 
     #[test]
