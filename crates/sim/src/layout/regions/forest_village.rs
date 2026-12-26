@@ -6,6 +6,7 @@ use fastrand::Rng;
 
 use super::{Area, Life, Plan, Point, Region, Street, Zone, lane};
 use crate::{
+    country::Laid,
     map::Layout,
     region::Gate,
     soil::Soil,
@@ -70,8 +71,9 @@ const PATHS: [(usize, usize); 30] = [
     (18, 19),
     (16, 19),
 ];
-/// The river, from the west down to the south.
-const RIVER: [Point; 18] = [
+/// The river, from the west down to the south. It is a part of the great river of the country, and its
+/// last two points lie on the map of the first road.
+const RIVER: [Point; 19] = [
     (-985.0, -610.0),
     (-760.0, -585.0),
     (-520.0, -620.0),
@@ -88,15 +90,16 @@ const RIVER: [Point; 18] = [
     (400.0, 420.0),
     (340.0, 600.0),
     (210.0, 740.0),
-    (180.0, 880.0),
-    (190.0, 985.0),
+    (179.9, 880.4),
+    (195.2, 1_031.2),
+    (340.1, 1_102.8),
 ];
 /// A smaller one that flows into it from the east.
 const STREAM: [Point; 5] =
     [(985.0, 250.0), (780.0, 235.0), (600.0, 270.0), (480.0, 250.0), (380.0, 250.0)];
 /// Half the width of the water, its depth, and the width of each bank. Nobody can ride through the
 /// river.
-const RIVER_IS: (f32, f32, f32) = (5.0, 2.4, 3.2);
+const RIVER_IS: (f32, f32, f32) = (5.0, 3.2, 3.2);
 /// The same for the stream. A bike can.
 const STREAM_IS: (f32, f32, f32) = (1.5, 0.4, 2.6);
 
@@ -140,8 +143,12 @@ pub(super) fn plan(seed: u32) -> Plan {
 }
 
 fn rivers() -> [River; 2] {
-    [(&RIVER[..], RIVER_IS), (&STREAM[..], STREAM_IS)]
-        .map(|(points, (half_width, depth, bank))| River::through(points, half_width, depth, bank))
+    [(&RIVER[..], RIVER_IS), (&STREAM[..], STREAM_IS)].map(|(points, is)| {
+        // The noise in its width goes by the metres of the country, as on the next map.
+        let laid = Region::ForestVillage.laid();
+        let points: Vec<Point> = points.iter().map(|at| laid.out(*at)).collect();
+        River::through(&points, is.0, is.1, is.2).laid(Laid::COUNTRY.seen_from(laid))
+    })
 }
 
 /// The rivers, and a bridge wherever one of these paths crosses them.

@@ -107,7 +107,7 @@ pub(crate) struct Land<'w> {
 impl Land<'_> {
     /// Whether a river or the sea is within this many metres of a place.
     pub(crate) fn has_open_water(&self, at: Vec2, metres: f32) -> bool {
-        self.town.as_ref().is_some_and(|town| town.0.waters.is_near(at.x, at.y, metres))
+        self.town.as_ref().is_some_and(|town| town.0.shown().waters.is_near(at.x, at.y, metres))
     }
 
     /// How to ask [`stands_from`] about each place. Without a map, water stands on
@@ -115,7 +115,7 @@ impl Land<'_> {
     pub(crate) fn stands_from(&self) -> impl Fn(Vec2) -> f32 + Sync {
         let known = self.shape.as_ref().zip(self.town.as_ref());
         let known = known.map(|(shape, town)| (&shape.0, town.0.shown().soils()));
-        let waters = self.town.as_ref().map(|town| &town.0.waters);
+        let waters = self.town.as_ref().map(|town| &town.0.shown().waters);
         move |at| {
             if waters.is_some_and(|waters| waters.depth(at.x, at.y) > 0.0) {
                 return 0.0;
