@@ -29,6 +29,10 @@ pub(super) const UNITS: &[Unit] = &[
     unit("workshop", "The repair shop", |_, scene| {
         scene.start = before(scene.region, |map| map.workshop);
     }),
+    unit("garage", "A repair shop away from the main street", |_, scene| {
+        scene.start =
+            before(scene.region, |map| map.repair_shops().find(|it| map.workshop != Some(*it)));
+    }),
     unit("washer", "Someone who washes bikes beside the road", |_, scene| {
         scene.start = beside_a_washer(scene.region);
     }),

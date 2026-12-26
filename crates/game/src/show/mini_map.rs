@@ -222,7 +222,7 @@ fn learn(
     let stops = speed.length() < STOPS;
     if stops && !std::mem::replace(&mut *stopped, stops) {
         let client = clients.iter().map(|to| to.0).find(|to| to.distance(at) < WITH_CLIENT);
-        let counters = town.0.kiosk.into_iter().chain(town.0.workshop).map(Vec2::from);
+        let counters = town.0.kiosk.into_iter().chain(town.0.repair_shops()).map(Vec2::from);
         let doors: Vec<_> = trades.iter().flat_map(Trades::places).chain(counters).collect();
         if let Some(place) = client.or_else(|| signs::visited(&doors, at, AT_THE_DOOR)) {
             new |= known.visit(place.into());

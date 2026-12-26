@@ -1,6 +1,7 @@
 //! Looks at the people who work beside the street, without a window.
 
 mod errands;
+mod garage;
 
 use std::time::{Duration, Instant};
 
