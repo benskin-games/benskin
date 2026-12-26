@@ -40,6 +40,8 @@ pub enum Life {
     Lowland,
     /// A village beside the sea: low homes, sheds to smoke fish, nets that dry.
     Fishers,
+    /// A boardwalk over a lake: houses of boards on posts, each with its porch over the water.
+    Stilts,
     /// Stores for goods, with a kitchen for those who work there. The factories between them have
     /// their own places, because their chimneys must not touch the high voltage.
     Works,
@@ -70,6 +72,7 @@ impl Life {
             Self::Axis | Self::Trade | Self::Crafts => 0.97,
             Self::Ministries | Self::Port | Self::Fishers => 0.95,
             Self::Station | Self::Estate | Self::OldHomes | Self::Homes | Self::Students => 0.94,
+            Self::Stilts => 0.9,
             Self::Avenue => 0.88,
             Self::Works => 0.8,
             Self::Lowland => 0.8,
@@ -96,6 +99,7 @@ impl Life {
             | Self::Campus
             | Self::Lowland
             | Self::Fishers
+            | Self::Stilts
             | Self::Works
             | Self::Port
             | Self::Quiet
@@ -129,6 +133,8 @@ impl Life {
             Self::Ministries => (7.0, 12.0),
             // Close together, as beside a real beach. Here and there one sees the sea.
             Self::Fishers => (PASSAGE, 4.0),
+            // A pirogue passes between two yards.
+            Self::Stilts => (2.6, 6.5),
             Self::Works => (5.0, 12.0),
             Self::Quiet | Self::Quarry | Self::OpenRoad => (4.0, 10.0),
             Self::Hamlet | Self::Forest => (3.5, 8.0),
@@ -146,7 +152,7 @@ impl Life {
             Self::Axis | Self::Avenue | Self::Trade | Self::Station => &[Shop, Callbox],
             Self::Homes | Self::OldHomes => &[House, Shop, Kitchen],
             Self::NewHomes | Self::Estate => &[House],
-            Self::Lowland => &[StiltHouse, Kitchen],
+            Self::Lowland | Self::Stilts => &[StiltHouse, Kitchen],
             Self::Fishers => &[BlockHouse, Smokehouse, Kitchen],
             Self::Students => &[CopyShop, Kitchen, Callbox],
             Self::Works => &[Kitchen, Callbox],
@@ -178,6 +184,8 @@ impl Life {
             | Self::Port
             | Self::Quarry
             | Self::OpenRoad
+            // Water.
+            | Self::Stilts
             | Self::Hamlet
             | Self::Forest => 0.0,
         }
@@ -208,6 +216,7 @@ impl Life {
             | Self::Port
             | Self::Quarry
             | Self::OpenRoad
+            | Self::Stilts
             | Self::Hamlet
             | Self::Forest => &[],
         }
@@ -230,6 +239,7 @@ impl Life {
             Self::Homes | Self::OpenRoad => 0.55,
             Self::Quiet => 0.9,
             Self::Hamlet => 0.8,
+            Self::Stilts => 0.0,
             Self::Forest => 1.0,
         }
     }
@@ -253,6 +263,7 @@ impl Life {
             | Self::Quiet
             | Self::Quarry
             | Self::OpenRoad
+            | Self::Stilts
             | Self::Hamlet
             | Self::Forest => 0.0,
         }
@@ -286,7 +297,7 @@ impl Life {
             Self::Port => (0.85, &[Tricycle, Pickup, Tricycle, Taxi, Tricycle]),
             Self::Quiet => (0.2, &[Car, Truck, Pickup, DumpTruck]),
             Self::Quarry => (0.6, &[DumpTruck]),
-            Self::Hamlet | Self::Forest => (0.0, &[Tricycle]),
+            Self::Stilts | Self::Hamlet | Self::Forest => (0.0, &[Tricycle]),
             Self::OpenRoad => (0.3, &[StationWagon, Truck, Minibus, Tanker, Taxi, DumpTruck]),
         };
         let kind = rng.choice(kinds).copied();
@@ -304,7 +315,7 @@ impl Life {
             Self::Students => &[SmallTree, Bush, Palm, BananaPlant],
             Self::Ministries => &[Palm, LargeTree, Bush, Palm],
             Self::Lowland => &[BananaPlant, Palm, Bush, BananaPlant, LargeTree],
-            Self::Fishers => &[Palm, Palm, Bush, Palm, LargeTree],
+            Self::Fishers | Self::Stilts => &[Palm, Palm, Bush, Palm, LargeTree],
             Self::NewHomes | Self::Estate => &[SmallTree, Bush, Palm, SmallTree],
             Self::Homes | Self::OldHomes | Self::Crafts => {
                 &[BananaPlant, SmallTree, LargeTree, Bush, Palm]

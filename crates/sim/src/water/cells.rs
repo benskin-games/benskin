@@ -44,7 +44,10 @@ impl Waters {
     pub fn cells(&self, square: &Area) -> Vec<Cell> {
         let (low, high) = (square.low, square.high);
         let corners = [(low.0, low.1), (low.0, high.1), (high.0, high.1), (high.0, low.1)];
-        let mut pieces = vec![corners.map(|(x, z)| [f64::from(x), 0.0, f64::from(z)]).to_vec()];
+        let level = || vec![corners.map(|(x, z)| [x, 0.0, z]).to_vec()];
+        let pieces = self.lake.as_ref().and_then(|lake| lake.pieces(square)).unwrap_or_else(level);
+        let wide = |piece: Vec<[f32; 3]>| piece.iter().map(|at| at.map(f64::from)).collect();
+        let mut pieces: Vec<Vec<Corner>> = pieces.into_iter().map(wide).collect();
         for course in self.courses() {
             let bed = course.level_bed(corners);
             let near = if bed.is_some() { Vec::new() } else { course.within(square) };

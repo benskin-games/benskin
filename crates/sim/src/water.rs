@@ -8,7 +8,9 @@ use crate::map::{Area, Lot, Street};
 mod bridge;
 mod cells;
 pub(crate) mod course;
+mod deck;
 mod flood;
+mod lake;
 mod murmur;
 mod quay;
 mod stream;
@@ -18,7 +20,10 @@ mod wild;
 pub use bridge::{Bridge, BridgeKind};
 pub use cells::Cell;
 use course::{Course, Point};
+pub use deck::{Board, Deck, DeckKind, Edge};
+use deck::Decks;
 pub use flood::{FASTER, RISES};
+use lake::Lake;
 pub use murmur::Murmur;
 pub use quay::{Quay, WallPiece};
 pub use stream::{Meeting, Mouth, Reach, Stream};
@@ -157,7 +162,7 @@ impl River {
     }
 }
 
-/// The rivers of a map, its sea, and the bridges.
+/// The rivers of a map, its sea, its lake, and what people built over them.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct Waters {
     /// The rivers.
@@ -168,6 +173,10 @@ pub struct Waters {
     pub quays: Vec<Quay>,
     /// The line where the sea starts. The sea is on the right of who follows it.
     sea: Option<Course>,
+    /// The lake.
+    lake: Option<Lake>,
+    /// What stands on posts over the lake.
+    decks: Decks,
     /// Where the ground is cut along the water: squares of the ground, level at their border.
     squares: Vec<Area>,
 }
@@ -205,9 +214,18 @@ impl Waters {
         Self { quays: quays.to_vec(), ..self }
     }
 
+    /// The same waters with a lake inside the first of these shores and outside of the others. The last
+    /// point of each joins the first one.
+    pub(crate) fn with_lake(self, shores: &[Vec<Point>]) -> Self {
+        Self { lake: Lake::inside(shores), ..self }
+    }
+
     /// The same waters, which know in which of these squares of the ground they are.
     pub(crate) fn on(self, squares: impl IntoIterator<Item = Area>) -> Self {
-        let is_cut = |square: &Area| self.courses().any(|course| course.touches(square));
+        let is_cut = |square: &Area| {
+            self.courses().any(|course| course.touches(square))
+                || self.lake.as_ref().is_some_and(|lake| lake.touches(square))
+        };
         let mut squares: Vec<Area> = squares.into_iter().filter(is_cut).collect();
         squares.sort_by(|one, other| {
             one.low.1.total_cmp(&other.low.1).then(one.low.0.total_cmp(&other.low.0))
@@ -223,7 +241,7 @@ impl Waters {
     /// Whether the map has any water of this kind.
     #[must_use]
     pub fn is_empty(&self) -> bool {
-        self.rivers.is_empty() && self.sea.is_none()
+        self.rivers.is_empty() && self.sea.is_none() && self.lake.is_none()
     }
 
     /// The squares of the ground with a bank, a bed or a beach. The ground is level at their border.
@@ -238,11 +256,26 @@ impl Waters {
         self.sea.as_ref().map_or(&[], |sea| &sea.points)
     }
 
+    /// The shore of the lake, then the islands in it. The last point of each joins the first one. Empty
+    /// without a lake.
+    #[must_use]
+    pub fn lake_shores(&self) -> &[Vec<Point>] {
+        self.lake.as_ref().map_or(&[], Lake::shores)
+    }
+
+    /// How far out from the nearest shore of the lake a place is: less than 0 on land. Without a lake,
+    /// every place is far inland.
+    #[must_use]
+    pub fn out_on_the_lake(&self, x: f32, z: f32) -> f32 {
+        self.lake.as_ref().map_or(f32::MIN, |lake| lake.out(x, z))
+    }
+
     /// The height of the bank, of the beach or of the bed: 0 on dry level ground. A bridge changes
     /// nothing about it.
     #[must_use]
     pub fn bed(&self, x: f32, z: f32) -> f32 {
-        self.courses().map(|course| course.height(x, z)).fold(0.0, f32::min)
+        let lake = self.lake.as_ref().map_or(0.0, |lake| lake.height(x, z));
+        self.courses().map(|course| course.height(x, z)).fold(lake, f32::min)
     }
 
     /// How deep the water is: 0 on dry ground.
@@ -284,16 +317,17 @@ impl Waters {
         self.quays.iter().any(|quay| quay.area.distance(x, z) < Quay::WORKED_ON)
     }
 
-    /// Whether people built something over the ground here: a bridge or a quay.
+    /// Whether people built something over the ground here: a bridge, a quay or a deck.
     #[must_use]
     pub fn is_built_over(&self, x: f32, z: f32) -> bool {
-        self.bridge_at(x, z).is_some() || self.has_a_quay_at(x, z)
+        self.bridge_at(x, z).is_some() || self.has_a_quay_at(x, z) || self.has_a_deck_at(x, z)
     }
 
     /// Whether a bank, a bed or a beach is within this many metres of a place.
     #[must_use]
     pub fn is_near(&self, x: f32, z: f32, metres: f32) -> bool {
         self.courses().any(|course| course.is_near(x, z, metres))
+            || self.lake.as_ref().is_some_and(|lake| lake.distance(x, z) < metres)
     }
 
     /// The same, without the sea.
@@ -312,6 +346,7 @@ impl Waters {
         self.has_a_quay_at(x, z)
             || !self.is_near(x, z, round)
             || !(self.courses().any(|course| course.is_in(&area))
+                || self.lake.as_ref().is_some_and(|lake| lake.is_in(&area))
                 || self.bridges.iter().any(|bridge| bridge.area().overlaps(area)))
     }
 
@@ -330,6 +365,9 @@ impl Waters {
                 .collect(),
             // Which side of the shore a place is on depends on all of it, but only near it.
             sea: self.sea.clone(),
+            // Both are quick to ask everywhere, and all copies share them.
+            lake: self.lake.clone(),
+            decks: self.decks.clone(),
             bridges: self.bridges.iter().filter(|it| near(&it.area())).copied().collect(),
             quays: {
                 let around = area.grown(Quay::WORKED_ON);

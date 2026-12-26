@@ -79,7 +79,7 @@ fn wildness(life: Life) -> f32 {
         Life::Estate | Life::OldHomes | Life::Students | Life::Crafts => 0.45,
         Life::Homes | Life::Hamlet => 0.55,
         Life::Quiet => 0.8,
-        Life::Lowland | Life::OpenRoad => 0.9,
+        Life::Lowland | Life::Stilts | Life::OpenRoad => 0.9,
         Life::Forest => 1.0,
     }
 }

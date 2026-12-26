@@ -72,6 +72,7 @@ impl Region {
             Self::MarketTown => ((5_236.59, -269.67), -2.2354),
             Self::ForestVillage => ((2_369.07, 216.46), 3.0969),
             Self::SlopeTown => ((1_374.33, -2_831.74), -0.1744),
+            Self::LakeTown => ((4_421.51, 1_225.0), 0.9882),
         };
         Laid { at, turn }
     }

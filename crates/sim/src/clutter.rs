@@ -247,7 +247,7 @@ fn place(map: &Map) -> Vec<Kept> {
             let ground = it.area.grown(FREE);
             ground.corners().iter().all(|&(x, z)| map.has_ground(x, z))
                 && !near_streets.iter().any(|street| street.overlaps(ground))
-                && map.waters.leaves(&ground)
+                && map.waters.holds_up(&ground)
                 && !near_taken.iter().any(|other| other.overlaps(ground))
                 && !near_buildings.iter().any(|other| other.overlaps(past(building, &it.area)))
         };

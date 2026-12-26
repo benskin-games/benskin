@@ -180,7 +180,7 @@ fn is_a_school(kind: BuildingKind) -> bool {
 fn crowd(life: Life) -> f32 {
     match life {
         Life::Trade | Life::Station => 1.0,
-        Life::Axis | Life::Crafts => 0.9,
+        Life::Axis | Life::Crafts | Life::Stilts => 0.9,
         Life::Avenue | Life::OldHomes | Life::Ministries | Life::Fishers | Life::Students => 0.7,
         Life::Homes | Life::Campus => 0.6,
         // The gates are closed, and people come for the stalls beside them.

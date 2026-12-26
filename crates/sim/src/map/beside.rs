@@ -85,7 +85,7 @@ impl Map {
         yards::raise_the_monuments(&self.places, &mut buildings);
         landmark::raise(&self.places, &mut buildings);
         landmark::raise_the_standing(self.region, &mut buildings);
-        buildings.retain(|it| self.waters.leaves(&it.area));
+        buildings.retain(|it| self.waters.carries(&it.area));
         landmark::open_the_huts(self.region, &mut buildings);
         buildings.extend(self.shortcuts.iter().flat_map(Shortcut::buildings));
         buildings
