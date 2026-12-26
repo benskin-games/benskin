@@ -18,7 +18,7 @@ use benskin::{
     speech::{Speech, SpeechPlugin, Voice},
 };
 use benskin_sim::{
-    chase::Beast, checkpoint::Officer, crossing::Who, relief::Relief, story::Moment,
+    chase::Beast, checkpoint::Officer, comfort::Mood, crossing::Who, relief::Relief, story::Moment,
 };
 use bevy::{prelude::*, time::TimeUpdateStrategy};
 
@@ -188,5 +188,45 @@ fn a_client_shouts_when_an_animal_bites_their_driver_and_not_another_one() {
     for (who, said) in [(another, vec![]), (bike, vec![Moment::Bitten])] {
         app.world_mut().write_message(Bitten { by: Beast::Dog, who, at: Vec3::ZERO });
         assert_eq!(moments(&mut app, STAY, 10), said);
+    }
+}
+
+/// How everyone on the bike feels after a bite, and how many of them shout.
+fn bitten_with(passengers: &[Passenger]) -> (Vec<Mood>, usize) {
+    let mut app = new_app();
+    app.update();
+    let world = app.world_mut();
+    let bike = world.query_filtered::<Entity, With<Bike>>().single(world).unwrap();
+    let seated: Vec<_> = world.query_filtered::<Entity, With<Client>>().iter(world).collect();
+    seated.into_iter().for_each(|client| world.entity_mut(client).despawn());
+    for &who in passengers {
+        world.spawn((Client::default(), who, Transform::default(), ChildOf(bike)));
+    }
+    moments(&mut app, STAY, A_LINE);
+    app.world_mut().write_message(Bitten { by: Beast::Dog, who: bike, at: Vec3::ZERO });
+    let mut shouts = Vec::new();
+    for _ in 0..2 * A_LINE {
+        app.update();
+        let now = app.world().resource::<Speech>().now();
+        if let Some(said) = now.filter(|said| said.moment == Moment::Bitten)
+            && !shouts.contains(&said.line.fr)
+        {
+            shouts.push(said.line.fr);
+        }
+    }
+    let world = app.world_mut();
+    (world.query::<&Client>().iter(world).map(Client::mood).collect(), shouts.len())
+}
+
+#[test]
+fn a_bite_angers_two_clients_and_one_of_them_shouts() {
+    let two = [Passenger::Groom, Passenger::MarketTrader];
+    assert_eq!(bitten_with(&two), (vec![Mood::Worried; 2], 1));
+}
+
+#[test]
+fn a_bite_angers_a_stranger_who_says_nothing() {
+    for who in [Passenger::ManInCap, Passenger::ManInOpenShirt] {
+        assert_eq!(bitten_with(&[who]), (vec![Mood::Worried], 0), "{who:?}");
     }
 }
