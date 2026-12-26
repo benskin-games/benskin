@@ -23,7 +23,8 @@ ART={
 'piste des collines':(1,[(330,560),(415,680),(560,722),(690,680),(850,722)]),
 'piste du nord-est':(1,[(640,-152),(690,-300),(655,-450),(550,-575),(400,-605),(240,-600)]),
 }
-STRAIGHT=('grande rue',)
+STRAIGHT=('grande rue','grande rue du marche')
+LIVES={'grande rue du marche':'trade'}
 FILLS=3;STEP=18;MOST=540
 Q=dict(
 centre=('',(20,-10),(150,190),56,64,.08,'tall'),
@@ -90,11 +91,12 @@ def edit(R,keep):
     # the ground of the straight street is laid in pieces of 20 m, so it starts and ends on one
     for i,(c,q,n) in enumerate(R):
         if n!='grande rue': continue
-        for z in(-120,180):
+        for z in(-120,-10,180):
             if (0,z) not in q: q.append((0,z))
-        q.sort(key=lambda v:-v[1]);cut=[q.index((0,180)),q.index((0,-120))]
-        for part in(q[:cut[0]+1],q[cut[1]:]): R.append((c,part,'bout de la grande rue'));keep.append(set(part))
-        R[i]=(c,q[cut[0]:cut[1]+1],n);keep[i]|={(0,180),(0,-120)}
+        q.sort(key=lambda v:-v[1]);cut=[q.index((0,z)) for z in(180,-10,-120)]
+        for part in(q[:cut[0]+1],q[cut[2]:]): R.append((c,part,'bout de la grande rue'));keep.append(set(part))
+        R.append((c,q[cut[0]:cut[1]+1],'grande rue du marche'));keep.append(set(q))
+        R[i]=(c,q[cut[1]:cut[2]+1],n);keep[i]|={(0,-10),(0,-120)}
         break
     R.append((0,ring+[ring[0]],'!open-road .86'));keep.append(set(ring))
     def own(q,life,quality): R.append((0,q,'!%s %.2f'%(life,quality)));keep.append(set(q))

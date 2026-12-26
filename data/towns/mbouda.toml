@@ -1,8 +1,7 @@
 # The streets of a town, lane by lane. x goes east and z goes south, in metres.
 # docs/how-to/draw-a-town.md says how it was drawn. A lane that starts or ends on another one has a corner there.
 lanes = [
-  { quarter = "centre", life = "trade", quality = 0.92, main = true, points = [[0.0, 180.0], [0.0, 165.8], [0.0, 150.0]] },  # grande rue
-  { quarter = "centre", life = "axis", quality = 0.92, main = true, points = [[0.0, 150.0], [0.0, 113.1], [0.0, 60.3], [0.0, 26.1], [0.0, -10.0], [0.0, -40.0], [0.0, -49.7], [0.0, -102.4], [0.0, -120.0]] },  # grande rue
+  { quarter = "centre", life = "axis", quality = 0.92, main = true, points = [[0.0, -10.0], [0.0, -40.0], [0.0, -49.7], [0.0, -102.4], [0.0, -120.0]] },  # grande rue
   { quarter = "sud", life = "open-road", quality = 0.88, points = [[928.0, 322.0], [917.6, 324.5], [849.5, 342.4], [810.0, 345.0], [790.2, 340.7], [770.5, 332.7], [710.6, 304.6], [690.0, 300.0]] },  # route de Bafoussam
   { quarter = "sud", life = "avenue", quality = 0.88, points = [[690.0, 300.0], [668.9, 298.9], [640.0, 302.0], [603.7, 306.6], [560.0, 318.0]] },  # route de Bafoussam
   { quarter = "sud", life = "open-road", quality = 0.88, points = [[560.0, 318.0], [538.3, 326.2], [503.2, 344.3], [451.7, 370.6]] },  # route de Bafoussam
@@ -572,6 +571,7 @@ lanes = [
   { quarter = "est", life = "trade", quality = 0.27, points = [[765.0, 21.5], [786.7, 37.2], [799.8, 26.9]] },
   { quarter = "march", life = "trade", quality = 0.86, points = [[0.0, 190.0], [0.0, 180.0]] },  # bout de la grande rue
   { quarter = "centre", life = "axis", quality = 0.90, points = [[0.0, -120.0], [0.0, -130.0]] },  # bout de la grande rue
+  { quarter = "centre", life = "trade", quality = 0.89, main = true, points = [[0.0, 180.0], [0.0, 165.8], [0.0, 150.0], [0.0, 113.1], [0.0, 80.0], [0.0, 60.3], [0.0, 26.1], [0.0, -10.0]] },  # grande rue du marche
   { quarter = "centre", life = "open-road", quality = 0.86, points = [[20.0, -150.0], [14.1, -135.9], [0.0, -130.0], [-14.1, -135.9], [-20.0, -150.0], [-14.1, -164.1], [-0.0, -170.0], [14.1, -164.1], [20.0, -150.0]] },
   { quarter = "haut", life = "station", quality = 0.35, points = [[-210.4, -357.3], [-216.0, -312.0], [-250.0, -287.0], [-292.0, -296.0], [-318.0, -340.0], [-324.1, -415.9]] },
   { quarter = "est", life = "old-homes", quality = 0.10, points = [[640.0, 302.0], [640.0, 250.0], [640.0, 190.0]] },
