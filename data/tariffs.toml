@@ -5,7 +5,7 @@ calibrated = false
 [income]
 # The price of a ride: see `fare.rs`. It counts the normal way, and never the one that the driver takes.
 start = 100
-per_km = 550
+per_km = 425
 # For a kilometre of road with average danger, for one without street lamps at night, and for each
 # police check to expect.
 accidents_per_km = 125
