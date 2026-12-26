@@ -89,20 +89,14 @@ fn way_to_grow(look: Look) -> Option<Grow> {
     })
 }
 
-/// Whether it is a piece of a field, whose rows go on in the next one, or grows flat along a wall. It
-/// may not turn to the camera.
-fn is_field(look: Look) -> bool {
-    matches!(
-        look,
-        Look::Object(ObjectKind::Crop(_))
-            | Look::Tree(Tree::Maize)
-            | Look::Beside(Clutter::Bougainvillea)
-    )
+/// Whether its rows go on in the next plant, or it grows flat along a wall. It may not turn to the camera.
+fn lies_along(look: Look) -> bool {
+    matches!(look, Look::Object(ObjectKind::Crop(Crop::Tea)) | Look::Beside(Clutter::Bougainvillea))
 }
 
 /// Whether pictures of this plant take over from far.
 pub(crate) fn has_portrait(look: Look) -> bool {
-    look.is_plant() && !is_field(look)
+    look.is_plant() && !lies_along(look)
 }
 
 /// The mesh of this plant for the pictures of it, if it has some. It has the material of the

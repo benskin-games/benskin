@@ -316,6 +316,15 @@ impl Course {
         (first - away).max(away - last).max(0.0)
     }
 
+    /// Whether water is less than this many metres away and, with its banks, at least so `wide` there.
+    pub(super) fn is_near_wide(&self, x: f32, z: f32, metres: f32, wide: f32) -> bool {
+        self.is_near(x, z, metres)
+            && self.nearest(x, z).is_some_and(|(at, ..)| {
+                let (first, last) = self.sides(at, (x, z));
+                last - first >= wide
+            })
+    }
+
     /// Whether some of a rectangle is not level.
     pub(super) fn is_in(&self, area: &Lot) -> bool {
         let (width, length) = area.size();

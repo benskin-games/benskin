@@ -43,6 +43,8 @@ const BEACH: [(f32, f32); 5] =
 const NARROW: (f32, f32) = (16.0, 34.0);
 /// How far in front of a building or a tree the bank starts.
 const KEEPS_AWAY: f32 = 1.5;
+/// A river is a lake where it is at least this wide with its banks, in metres.
+const LAKE: f32 = 60.0;
 
 /// One river, from where it enters the map to its mouth.
 #[derive(Debug, Clone, PartialEq)]
@@ -310,6 +312,12 @@ impl Waters {
     #[must_use]
     pub fn is_beside_a_river(&self, x: f32, z: f32, metres: f32) -> bool {
         self.rivers.iter().any(|river| river.course.distance(x, z) < metres)
+    }
+
+    /// Whether a lake is less than this many metres away: a river that is very wide there.
+    #[must_use]
+    pub fn is_beside_a_lake(&self, x: f32, z: f32, metres: f32) -> bool {
+        self.rivers.iter().any(|river| river.course.is_near_wide(x, z, metres, LAKE))
     }
 
     /// Whether this lot stays on level ground, off every bank, beach and bridge. A crane whose middle
