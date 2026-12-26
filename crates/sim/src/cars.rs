@@ -12,8 +12,20 @@ use crate::{
     slip,
 };
 
-/// What drives, one of each. Each one leaves half of the road free.
-pub const DRIVES: [VehicleKind; 3] = [VehicleKind::Taxi, VehicleKind::Minibus, VehicleKind::Car];
+/// What drives, in this order, again and again. Each one leaves half of the road free. Those that
+/// a low level shows come first, and most cars of a town are taxis.
+pub const DRIVES: [VehicleKind; 10] = [
+    VehicleKind::Taxi,
+    VehicleKind::Minibus,
+    VehicleKind::Car,
+    VehicleKind::Taxi,
+    VehicleKind::Taxi,
+    VehicleKind::Pickup,
+    VehicleKind::Hatchback,
+    VehicleKind::Taxi,
+    VehicleKind::StationWagon,
+    VehicleKind::Truck,
+];
 
 /// From the middle of the road to the middle of a car.
 pub const LINE: f32 = 2.2;
@@ -56,8 +68,12 @@ pub const LOST: f32 = 180.0;
 const LOST_WHEN_STUCK: f32 = 90.0;
 /// How long a car waits before it may go away sooner.
 const PATIENCE: f32 = 20.0;
-/// Two cars never appear closer to each other than this.
-const APART: f32 = 40.0;
+/// Nearer than this to the player, no car appears even when the street fills at once.
+const FILLS_FROM: f32 = 45.0;
+/// Two cars in one lane never appear closer to each other than this, in metres.
+const APART: f32 = 25.0;
+/// Nor to a car that comes the other way, in metres.
+const APART_FROM_OPPOSITE: f32 = 9.0;
 /// No car drives this close to the end of a road.
 const BEFORE_THE_END: f32 = 10.0;
 
@@ -138,24 +154,37 @@ pub fn lanes(map: &Map) -> Vec<Lane> {
     both_ways.collect()
 }
 
-/// Where a car appears next: a lane, and the place along it. It is always [`APPEARS`] from the
-/// player, on the road that the player is on or near, and away from the other cars. `None` when no
-/// place is good now.
+/// Where a car appears next: a lane, and the place along it. It is on the road that the player is on
+/// or near, and away from the other cars. It is always [`APPEARS`] from the player, or nearer when
+/// the street `fills` because the player is suddenly there. `None` when no place is good now.
 #[must_use]
 pub fn appears(
     lanes: &[Lane],
     player: (f32, f32),
     others: &[(f32, f32)],
+    fills: bool,
     rng: &mut Rng,
 ) -> Option<(usize, f32)> {
-    let lane = rng.choice(0..lanes.len())?;
+    let away = if fills { FILLS_FROM + (APPEARS - FILLS_FROM) * rng.f32() } else { APPEARS };
+    let reaches = |lane: &usize| {
+        let (along, across) = lanes[*lane].locate(player);
+        across.abs() < away
+            && (lanes[*lane].goes_on(along - away) || lanes[*lane].goes_on(along + away))
+    };
+    // A street that fills looks only at the roads around the player: there is no time to lose.
+    let near: Vec<usize> = (0..lanes.len()).filter(|lane| !fills || reaches(lane)).collect();
+    let lane = rng.choice(near)?;
     let (along, across) = lanes[lane].locate(player);
-    let reach = (APPEARS * APPEARS - across * across).sqrt();
+    let reach = (away * away - across * across).sqrt();
     // Three out of four come towards the player.
     let before = if rng.f32() < 0.75 { -1.0 } else { 1.0 };
     let place = along + before * lanes[lane].towards * reach;
     let at = lanes[lane].at(place);
-    let is_free = others.iter().all(|other| (other.0 - at.0).hypot(other.1 - at.1) >= APART);
+    let is_free = others.iter().all(|&other| {
+        let is_opposite = lanes[lane].locate(other).1.abs() > LINE;
+        let apart = if is_opposite { APART_FROM_OPPOSITE } else { APART };
+        (other.0 - at.0).hypot(other.1 - at.1) >= apart
+    });
     (reach.is_finite() && lanes[lane].goes_on(place) && is_free).then_some((lane, place))
 }
 
