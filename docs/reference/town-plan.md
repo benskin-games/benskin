@@ -10,10 +10,12 @@ This page says how the large town is divided, so that several people can build a
 | Size of one map | Under 2,000 m on each side. The town uses 1,960 m by 1,960 m | `map/tests/streets.rs` |
 | Houses and objects in view on the lowest level | 14,000 triangles | `town_view/tests.rs` |
 | Ground on the lowest level | 20,000 triangles, for the whole map together | `view/tests/shape.rs` |
+| Rivers and sea with their banks, around the bike | 10,000 triangles | `view/tests/shape.rs` |
 | Time lost on the way around a police check | 32 to 48 seconds on average | `spots/tests.rs` |
 | Crossings, bends and ends of streets | About 500, or the start of the game gets slow | Nothing yet |
 
-The map is full: a new place takes the room of another one, or goes to another town.
+The map is full, from one side to the other: a new place takes the room of another one, or goes to
+another town.
 
 ## Who builds what
 
@@ -28,7 +30,12 @@ streets that are there now are the least that a quarter needs to join the town.
 | Factories | `industry.rs` | `x` 190 to 610, `z` -980 to -680 | Warehouses, a brewery, trucks, the power station |
 | Stadium | `stadium.rs`, and `arena.rs` for the stadium itself | `x` 350 to 730, `z` 200 to 560 | The stadium, bars, a small market |
 | Plantations | `plantation.rs` | `x` -450 to -190, `z` 200 to 400 | Bananas, cocoa, the cattle market |
-| Fishermen | `fishers.rs` | `x` 350 to 730, `z` 560 to 800 | A village, boats, the edge of a lake |
+| Fishermen | `fishers.rs` | `x` 350 to 730, `z` 560 to 800 | A village, boats, the beach |
+| Hospital | `hospital.rs` | `x` 790 to 1190, `z` -340 to 0 | A large hospital, schools, people in a hurry |
+| Mosque | `mosque.rs` | `x` 790 to 1190, `z` 0 to 380 | Tailors, grilled meat, narrow lanes |
+| Port | `port.rs` | `x` 790 to 1190, `z` 380 to 760 | Containers, trucks, customs, a bit of beach |
+| Quarry | `quarry.rs` | `x` 970 to 1190, `z` -680 to -340 | A hill that people cut away, dust |
+| Scrapyards | `scrapyards.rs` | `x` 790 to 1130, `z` -980 to -860 | Wrecks, mechanics, cheap parts |
 
 `trunk.rs` holds the large roads between them. Nobody changes it alone: every quarter depends on it.
 `shortcuts.rs` holds four dark lanes in a bad state between quarters. Two leave the track in the west, for
@@ -45,15 +52,18 @@ the old quarter and for the hill. The others go behind the market and into the b
 - To put a building at one spot, or plants in rows, write a list of `Standing` or of `Field` in the file
   of the quarter. Then name the list in `standing()` or `plants()` of `layout/quarters.rs`. The front of
   each building looks at a street less than 20 m away. Plants without room do not grow.
+- Your models [load by themselves](loading.md) when the player comes near. That page says what a new one needs.
 - Buildings that no quarter has yet need a `BuildingKind`. Send the model first, in its own pull
   request, so that the quarters only meet for a short time.
 
 ## Rules for every town and zone
 
 - Take the mood of real places, never a copy of one. No monument or building repeats a real one, and
-  none carries a real name or sign.
+  none carries a real name or sign. [The names of places](names.md) lists the invented ones.
 - Houses of a town stand close together along its streets. Leave a gap only for a yard, a passage, a
   field or a view that you want. The roads in the open country and the forest village stay loose.
+- Fill every other gap between two buildings with a stall, a callbox or a shop, and the rest with
+  tall grass. Short grass counts as empty. Only the lawns of the ministries stay short.
 - Fill the streets: people who walk, sell and wait, and vehicles that drive and park. The budgets in
   [Limits](#limits) still hold, so put the crowd where the player rides most.
 
@@ -92,7 +102,7 @@ larger one. So each town is a map of its own. The road to the others leaves at t
 | Mountain town, Nkongsamba | `mountain_town.rs` | Cooler and greener, below a mountain, with a railway station | 1 km wide |
 | Second road | `second_road.rs` | High grassland, fog in the morning | 4 km of bends |
 | Market town, Mbouda | `market_town.rs` | A large weekly market, with cattle | 1 km wide |
-| Forest village | None yet | Groups of houses a short walk apart, in thick forest. Its paths are 1 m wide at most, with grass on both sides, so only bikes and people get through | Its own road leaves the first road |
+| Forest village | `forest_village.rs` | [Groups of houses in the forest](forest-village.md), joined by paths of one metre | 1,940 m by 1,960 m, larger than the town |
 
 The two roads and the two towns are there with the least that a rider needs to go through them. Only the builder of a
 map edits its file.

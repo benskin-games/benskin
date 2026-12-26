@@ -7,10 +7,10 @@ use benskin_sim::{
 use bevy::prelude::*;
 
 use super::Townsperson;
-use crate::{client, ground::Shape, noise::Hears, stir::Wades};
+use crate::{bystanders::Bystander, floor::Floor, noise::Hears, stir::Wades};
 
 /// A body for everyone of a company.
-pub(super) fn bodies(commands: &mut Commands, company: &Company, shape: &Shape) -> Vec<Entity> {
+pub(super) fn bodies(commands: &mut Commands, company: &Company, floor: &Floor) -> Vec<Entity> {
     let members = company.members();
     let body = |(at, member): (usize, &Member)| {
         let hearer = if member.who.is_young() { Hearer::Child } else { Hearer::Person };
@@ -27,16 +27,12 @@ pub(super) fn bodies(commands: &mut Commands, company: &Company, shape: &Shape) 
                 Name::new("Townsperson"),
                 person,
                 ears,
+                Bystander { can_fall: member.can_fall(), has_own_way: true },
                 Wades { strength: 0.35, stride: 0.5 },
-                standing(member.at, shape),
+                floor.body(member.at),
                 Visibility::default(),
             ))
             .id()
     };
     members.iter().enumerate().map(body).collect()
-}
-
-/// The middle of the body of someone who stands here.
-pub(super) fn standing((x, z): (f32, f32), shape: &Shape) -> Transform {
-    Transform::from_xyz(x, shape.0.height(x, z) + client::SIZE.y / 2.0, z)
 }

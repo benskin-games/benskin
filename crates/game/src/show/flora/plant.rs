@@ -9,7 +9,7 @@ use bevy::{
 };
 use fastrand::Rng;
 
-use super::sheet::Cell;
+use super::{sheet::Cell, span::Span};
 
 /// How far a tip moves in the wind, in metres, for each metre that a leaf stands away from its stem.
 const LEAF_BENDS: f32 = 0.10;
@@ -53,7 +53,30 @@ fn bends(height: f32) -> f32 {
 }
 
 impl Plant {
-    #[cfg(test)]
+    pub(super) fn is_empty(&self) -> bool {
+        self.order.is_empty()
+    }
+
+    /// Adds a copy of another plant, turned and as many times as large.
+    pub(super) fn copy(&mut self, other: &Self, foot: Vec3, turn: Quat, size: f32) {
+        let first = self.corners.len() as u32;
+        self.corners.extend(other.corners.iter().map(|&at| foot + turn * at * size));
+        self.normals.extend(other.normals.iter().map(|&normal| turn * normal));
+        self.colors.extend(&other.colors);
+        self.places.extend(&other.places);
+        self.sway.extend(&other.sway);
+        self.order.extend(other.order.iter().map(|corner| first + corner));
+    }
+
+    pub(super) fn corners(&self) -> usize {
+        self.corners.len()
+    }
+
+    /// Says between which distances everything from this corner on shows.
+    pub(super) fn shows(&mut self, first: usize, span: Span) {
+        self.colors[first..].iter_mut().for_each(|color| color[3] = span.code());
+    }
+
     pub(super) fn triangles(&self) -> usize {
         self.order.len() / 3
     }
@@ -121,8 +144,21 @@ impl Plant {
         shades: [f32; 2],
         rng: &mut Rng,
     ) {
+        self.broad_twig((foot, tip), aside.normalize_or(Vec3::X), normals, paint, shades, rng);
+    }
+
+    /// The same, as many times as wide as its picture as `aside` is long.
+    pub(super) fn broad_twig(
+        &mut self,
+        (foot, tip): (Vec3, Vec3),
+        aside: Vec3,
+        normals: [Vec3; 2],
+        paint: Paint,
+        shades: [f32; 2],
+        rng: &mut Rng,
+    ) {
         let up = tip - foot;
-        let half = aside.normalize_or(Vec3::X) * up.length() / paint.cell.height() / 2.0;
+        let half = aside * up.length() / paint.cell.height() / 2.0;
         let when = rng.f32();
         let moves = [bends(foot.y), bends(tip.y) + up.length() * LEAF_BENDS];
         let mut corner = |at: Vec3, across: f32, high: usize| {
@@ -134,6 +170,33 @@ impl Plant {
         let [a, b] = [corner(foot - half, 0.0, 0), corner(foot + half, 1.0, 0)];
         let [c, d] = [corner(tip + half, 1.0, 1), corner(tip - half, 0.0, 1)];
         self.order.extend([a, b, c, a, c, d]);
+    }
+
+    /// A picture of grass like a piece of a cone: narrow at its foot, and as wide as it is long at its
+    /// tip. It bends outwards along these places.
+    pub(super) fn fan(&mut self, path: &[Vec3], aside: Vec3, paint: Paint, rng: &mut Rng) {
+        const NARROW: f32 = 0.3;
+        let when = rng.f32();
+        let long: f32 = path.windows(2).map(|it| it[0].distance(it[1])).sum();
+        let (mut before, mut gone): (Option<[u32; 2]>, f32) = (None, 0.0);
+        for (step, &at) in path.iter().enumerate() {
+            if step > 0 {
+                gone += at.distance(path[step - 1]);
+            }
+            let along = gone / long;
+            let half = aside * long / 2.0 * (NARROW + (1.0 - NARROW) * along);
+            let sways = along * long * LEAF_BENDS;
+            let color = paint.color * (0.45 + 0.6 * along);
+            let row = [(-1.0, 0.0), (1.0, 1.0)].map(|(side, across)| {
+                let place = paint.cell.place(across, along);
+                let normal = Vec3::Y + half * side * 0.6;
+                self.corner(at + half * side, normal, color, place, [sways, when])
+            });
+            if let Some([a, b]) = before {
+                self.order.extend([a, b, row[1], a, row[1], row[0]]);
+            }
+            before = Some(row);
+        }
     }
 
     /// A long leaf along these places. `up` is where its upper side looks at its foot.

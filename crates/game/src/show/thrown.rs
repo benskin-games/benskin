@@ -3,7 +3,8 @@
 //! there, the one that sits on the bike flies. When they do what is in `benskin_sim::shock`. It is for the eyes only: a
 //! bike waits by itself, in [`knock`](crate::knock).
 //!
-//! A client of the player gets off for good, in [`way_home`](crate::way_home).
+//! A client of the player who has had enough gets off for good, in [`way_home`](crate::way_home), and
+//! [`floored_view`](crate::floored_view) shows the fall.
 
 use benskin_sim::shock::Moment;
 use bevy::{ecs::system::SystemParam, mesh::skinning::SkinnedMesh, prelude::*};
@@ -11,6 +12,7 @@ use bevy::{ecs::system::SystemParam, mesh::skinning::SkinnedMesh, prelude::*};
 use crate::{
     bike::Bike,
     bike_view::Driver,
+    climbing::Climbs,
     ground::Shape,
     knock::Knocked,
     on_foot::{self, OnFoot},
@@ -34,7 +36,7 @@ const UP: f32 = 0.35;
 /// How far beside the bike he stands to lift it, in metres.
 const BESIDE: f32 = 0.75;
 /// How much of the time to get up he needs until he kneels, from 0 to 1.
-const KNEELS: f32 = 0.6;
+pub(crate) const KNEELS: f32 = 0.6;
 
 /// How much later than the one before each one gets up, in seconds.
 const LATER: f32 = 0.2;
@@ -90,9 +92,9 @@ struct Seats<'w, 's> {
 impl Seats<'_, '_> {
     /// Their model, and where it is. The one who drives is first.
     fn on(&self, bike: Entity) -> Vec<(Entity, Model)> {
-        let is_on = |it: &Entity| self.parents.get(*it).is_ok_and(|it| it.parent() == bike);
+        // The model of a client of the player sits on the client, and the client on the bike.
+        let is_on = |it: &Entity| self.parents.iter_ancestors(*it).take(2).any(|it| it == bike);
         let driver = self.drivers.iter().filter(is_on).map(|it| (it, Model::Driver));
-        // A client of the player is not a child of the bike: the client is, and holds the model.
         let others = self.others.iter().filter(|(it, _, look)| look.get() && is_on(it));
         let others = others.map(|(it, model, _)| (it, *model));
         let mut all: Vec<_> = driver
@@ -266,20 +268,22 @@ fn kneel(commands: &mut Commands, model: Entity, kneels: bool) {
 }
 
 /// Slow at both ends.
-fn smooth(share: f32) -> f32 {
+pub(crate) fn smooth(share: f32) -> f32 {
     share * share * (3.0 - 2.0 * share)
 }
 
 /// There is only one driver: on the bike, on foot, or in the air.
 pub(crate) fn hide_the_other(
-    walkers: Query<(), With<OnFoot>>,
+    walkers: Query<Option<&Climbs>, With<OnFoot>>,
     thrown: Query<(&Thrown, &Visibility), Without<Driver>>,
     mut drivers: Query<(Entity, &mut Visibility), With<Driver>>,
 ) {
     for (driver, mut look) in &mut drivers {
         let flies =
             thrown.iter().any(|(it, look)| it.seat == driver && *look != Visibility::Hidden);
-        let is_off = !walkers.is_empty() || flies;
+        // While he gets on or off, the one on the bike shows it.
+        let walks = |climbs: Option<&Climbs>| climbs.and_then(Climbs::share).is_none();
+        let is_off = walkers.iter().any(walks) || flies;
         look.set_if_neq(if is_off { Visibility::Hidden } else { Visibility::Inherited });
     }
 }

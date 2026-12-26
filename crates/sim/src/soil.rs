@@ -2,7 +2,10 @@
 //!
 //! Lengths are in metres. Each quarter of a map names its soil, so one town can have several.
 
-use crate::map::Area;
+use crate::{
+    layout,
+    map::{Area, Map},
+};
 
 /// A kind of earth. `docs/reference/soils.md` says where each one is found, and who described it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -121,6 +124,16 @@ impl Soils {
     pub fn mix(&self, x: f32, z: f32, of: impl Fn(Soil) -> f32) -> f32 {
         let each = self.kinds().into_iter().zip(self.shares(x, z));
         each.map(|(soil, share)| of(soil) * share).sum()
+    }
+}
+
+impl Map {
+    /// Where each kind of earth lies. Outside the neighbourhoods, the nearest one goes on.
+    #[must_use]
+    pub fn soils(&self) -> Soils {
+        let zones = self.zones.iter().map(|zone| (zone.area, zone.soil));
+        let has_a_beach = !self.waters.shore().is_empty();
+        Soils::new(zones.chain(has_a_beach.then_some((layout::BEACH, Soil::PaleSand))))
     }
 }
 

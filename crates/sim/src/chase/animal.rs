@@ -134,6 +134,11 @@ impl Animal {
         self.has_cloth
     }
 
+    /// Opens its mouth, because it was knocked over.
+    pub fn drops_cloth(&mut self) {
+        self.has_cloth = false;
+    }
+
     /// Tells it how much of the dry grip is left. With less, it runs more slowly.
     pub fn runs_on(&mut self, grip: f32) {
         self.footing = slip::on_foot(grip);

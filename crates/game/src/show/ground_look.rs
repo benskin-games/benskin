@@ -2,6 +2,7 @@
 //! when it starts. The shader `ground.wesl` draws asphalt, earth, stones, cracks and paint from them.
 
 use benskin_sim::{
+    grove,
     map::{Area, Map},
     relief::{Cover, Relief, Surface},
     verge::Verge,
@@ -15,8 +16,10 @@ use bevy::{
 
 use crate::{
     ground::{Shape, Town},
+    play::groves::Groves,
     soil_look,
     view::Earth,
+    weeds::planted,
     wet::{Land, Wet},
     work,
 };
@@ -35,8 +38,9 @@ const STAINS: usize = 4;
 const STAIN_LAYERS: u32 = 5;
 /// Half the width of a crack, as a share of a slab.
 const CRACK: f32 = 0.035;
-/// How sharp the grain stays on ground that the camera sees at a small angle.
-const ANISOTROPY: u16 = 8;
+/// How sharp the grain stays on ground that the camera sees at a small angle. With less, the road is
+/// a blur until the bike is close.
+const ANISOTROPY: u16 = if cfg!(target_os = "android") { 8 } else { 16 };
 
 /// The old paint of a road.
 const PAINT: Color = Color::srgb_u8(0xe6, 0xdc, 0xc3);
@@ -93,14 +97,14 @@ pub(crate) const PAINTED: f32 = -1.0;
 pub(crate) fn cover_the_ground(
     shape: Res<Shape>,
     town: Res<Town>,
-    earth: Res<Earth>,
+    (earth, mut groves): (Res<Earth>, ResMut<Groves>),
     images: Option<ResMut<Assets<Image>>>,
     mut materials: ResMut<Assets<Wet>>,
 ) {
     // A test has nothing to draw with.
     let Some(mut images) = images else { return };
     let Some(mut ground) = materials.get_mut(&earth.0) else { return };
-    let (cover, from, size) = cover(&shape.0, &town.0);
+    let (cover, from, size) = cover(&shape.0, &town.0, groves.get());
     let soils = town.0.soils();
     let water = &mut ground.extension;
     (water.land.from, water.land.size) = (from, size);
@@ -136,7 +140,7 @@ pub(crate) fn image(
 
 /// What covers the whole map, and on a second layer the paint on it, with one texel for each metre.
 /// Then the place of the first texel and the number of texels.
-fn cover(relief: &Relief, map: &Map) -> (Image, Vec2, Vec2) {
+fn cover(relief: &Relief, map: &Map, groves: &grove::Groves) -> (Image, Vec2, Vec2) {
     let low = map.ground.iter().map(|area| Vec2::from(area.low)).reduce(Vec2::min);
     let high = map.ground.iter().map(|area| Vec2::from(area.high)).reduce(Vec2::max);
     let from = low.unwrap_or_default().floor();
@@ -156,13 +160,15 @@ fn cover(relief: &Relief, map: &Map) -> (Image, Vec2, Vec2) {
                 continue;
             }
             let (near, verge) = (relief.within(&area), verge.within(&area));
+            let groves = groves.grass_within(&area);
             for row in top..bottom {
                 for column in left..right {
                     let (x, z) = place(column, row);
                     let at = ((row - top) * width + column) * 4;
                     let cover = near.cover(x, z);
                     data[at..at + 4].copy_from_slice(&texel(cover));
-                    lanes[at..at + 4].copy_from_slice(&lane(cover, verge.grass(x, z)));
+                    lanes[at..at + 4]
+                        .copy_from_slice(&lane(cover, planted((&verge, &groves), x, z)));
                 }
             }
         }
@@ -325,9 +331,9 @@ mod tests {
     #[test]
     fn the_cover_has_a_texel_for_each_metre_of_the_map() {
         let (shape, town) = (Shape::default().0, Town::default().0);
-        let verge = Verge::of(&town);
+        let (verge, groves) = (Verge::of(&town), grove::Groves::of(&town));
         let start = std::time::Instant::now();
-        let (image, from, size) = cover(&shape, &town);
+        let (image, from, size) = cover(&shape, &town, &groves);
         let lanes = (size.x * size.y) as usize * 4;
         println!("made in {:?}", start.elapsed());
         assert_eq!((from, size), (Vec2::new(-770.0, -1_160.0), Vec2::new(1_961.0, 1_961.0)));
@@ -335,7 +341,7 @@ mod tests {
             let at = (((z - from.y) * size.x + (x - from.x)) * 4.0) as usize;
             let cover = shape.cover(x, z);
             assert_eq!(bytes(&image)[at..at + 4], texel(cover), "at {x}, {z}");
-            let lane = lane(cover, verge.grass(x, z));
+            let lane = lane(cover, planted((&verge, &groves), x, z));
             assert_eq!(bytes(&image)[lanes + at..lanes + at + 4], lane, "at {x}, {z}");
         }
     }

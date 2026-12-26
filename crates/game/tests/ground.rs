@@ -14,7 +14,7 @@ use benskin::{
     street,
 };
 use benskin_sim::{
-    comfort::Mood,
+    comfort::{Comfort, Mood},
     map::{BumpKind, Map, SpeedBump},
     relief::{Hole, Relief, Surface},
 };
@@ -175,19 +175,34 @@ fn both_kinds_of_speed_bump_shake_a_fast_bike_and_spare_a_slow_one() {
     }
 }
 
+/// How many riders go down the street to measure the ground, each with a throttle of their own.
+const RIDERS: u8 = 8;
+
 /// Without this test, the bumps and potholes could hide a ground that nobody feels.
+///
+/// The bike jumps over the small waves of the ground, and a hair of throttle changes where it lands. One
+/// ride alone shakes a client by 5 to 10, so the test takes the average of several.
 #[test]
 fn the_shape_of_the_ground_alone_shakes_the_client_at_full_throttle() {
-    let mut app = new_app(Shape(Relief::uneven(street::SEED, Vec::new())));
-    let world = app.world_mut();
-    let mut others =
-        world.query_filtered::<Entity, Or<(With<Bump>, With<Pothole>, With<Puddle>, With<Goat>)>>();
-    for other in others.iter(world).collect::<Vec<_>>() {
-        world.despawn(other);
-    }
-    let ride = ride(&mut app, 1.0, END_OF_THE_STREET);
-    assert!(ride.end.z < END_OF_THE_STREET, "the bike only reached {}", ride.end);
-    assert_ne!(ride.mood, Some(Mood::Calm), "jolts: {:?}", ride.jolts);
+    let shaking = (0..RIDERS).map(|rider| {
+        let mut app = new_app(Shape(Relief::uneven(street::SEED, Vec::new())));
+        let world = app.world_mut();
+        let mut others = world
+            .query_filtered::<Entity, Or<(With<Bump>, With<Pothole>, With<Puddle>, With<Goat>)>>();
+        for other in others.iter(world).collect::<Vec<_>>() {
+            world.despawn(other);
+        }
+        let throttle = 1.0 - 0.0005 * f32::from(rider);
+        let ride = ride(&mut app, throttle, END_OF_THE_STREET);
+        assert!(ride.end.z < END_OF_THE_STREET, "the bike only reached {}", ride.end);
+        ride.shaking()
+    });
+    let shaking: Vec<f32> = shaking.collect();
+    let average = shaking.iter().sum::<f32>() / f32::from(RIDERS);
+    println!("a ride shakes the client by {average} on average: {shaking:?}");
+    let mut client = Comfort::default();
+    client.jolt(FELT + average.sqrt());
+    assert_ne!(client.mood(), Mood::Calm, "{average} on average: {shaking:?}");
 }
 
 #[test]

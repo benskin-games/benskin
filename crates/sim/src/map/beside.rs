@@ -4,18 +4,19 @@ use fastrand::Rng;
 
 use super::{
     AROUND_A_STOP, Area, Building, BuildingKind, HALF_WIDTH, Lot, MAIN_SETBACK, Map, Object,
-    ObjectKind, PlaceKind, Street, StreetLamp, building::GOODS_SIZE, holds, landmark,
-    row::ON_THE_ROAD, street::apart,
+    ObjectKind, Street, StreetLamp, building::GOODS_SIZE, holds, landmark, street::apart,
 };
 use crate::{
     arena::Arena, clutter::WASHING_LINE, layout, shortcut::Shortcut, signs, spots::ROOM, yards,
 };
 
+/// From the middle of a street to the middle of the goods that traders put on it.
+pub(crate) const GOODS: f32 = 3.6;
 /// Where else along the street a pole may stand when its own place is taken, in metres.
 const POLE_TRIES: [f32; 5] = [0.0, 5.0, -5.0, 10.0, -10.0];
 /// The way that stays free between the goods of a trader and a pole or a tree, in metres. A bike
 /// that slips behind the goods must be able to come out again.
-const BEHIND_GOODS: f32 = 3.0;
+pub(crate) const BEHIND_GOODS: f32 = 3.0;
 /// No pole of a street stands closer than this to a crossing.
 const POLE_FREE: f32 = 14.0;
 /// Nor does a painted sign stand closer than this to one.
@@ -49,10 +50,12 @@ impl Map {
     pub(crate) fn around(&self, street: &Street) -> Self {
         let near = street.area(0.0).grown(NEAR_A_STREET);
         let streets = self.streets.iter().filter(|it| it.area(0.0).overlaps(near) || *it == street);
-        Self { streets: streets.copied().collect(), ..self.clone() }
+        let waters = self.waters.within(&near.bounds());
+        Self { streets: streets.copied().collect(), waters, ..self.clone() }
     }
 
-    /// Finds a place for each of [`Map::buildings`].
+    /// Finds a place for each of [`Map::buildings`]. Stands, booths and walls fill much of the ground
+    /// between the houses.
     pub(super) fn place_buildings(&self) -> Vec<Building> {
         let mut buildings = self.houses();
         buildings.extend(self.fillings(&buildings));
@@ -83,6 +86,8 @@ impl Map {
         yards::raise_the_monuments(&self.places, &mut buildings);
         landmark::raise(self.region, &self.places, &mut buildings);
         landmark::raise_the_standing(self.region, &mut buildings);
+        buildings.retain(|it| self.waters.leaves(&it.area));
+        landmark::open_the_huts(self.region, &mut buildings);
         buildings.extend(self.shortcuts.iter().flat_map(Shortcut::buildings));
         buildings
     }
@@ -133,6 +138,7 @@ impl Map {
                 && lamps.iter().all(|it| far(it.at, object.kind.room() + 0.5))
                 && objects.iter().all(|it| far(it.at, object.kind.room() + it.kind.room()))
                 && self.leaves_the_shortcuts(object.at, object.kind.room())
+                && !self.waters.is_near(object.at.0, object.at.1, object.kind.room())
             {
                 objects.push(object);
             }
@@ -182,6 +188,7 @@ impl Map {
         self.ground.iter().any(|ground| ground.grown(-room).contains(x, z))
             && off_the_streets
             && leaves_the_stops
+            && !self.waters.is_near(x, z, room + 1.0)
             && self.leaves_the_shortcuts((x, z), room)
             && Arena::of(&self.places).is_none_or(|it| it.leaves_a_way((x, z), room))
             && buildings.iter().all(|it| it.area.distance(x, z) >= room && leaves_a_way(it))
@@ -195,30 +202,14 @@ impl Map {
         self.shortcuts.iter().all(|it| far(it.free()) && far(it.yard()))
     }
 
-    /// The buildings that are always there.
-    pub(super) fn landmarks(&self) -> Vec<Building> {
-        let mut landmarks = Vec::new();
-        for place in &self.places {
-            if place.kind == PlaceKind::PoliceCheck {
-                let kind = BuildingKind::PoliceHut;
-                let (width, depth, height) = kind.size();
-                // The players see its porch, and the bikes have room beside the road.
-                let middle = (place.at.0 + 7.4 + depth / 2.0, place.at.1);
-                let area = Lot::around(middle, (width / 2.0, depth / 2.0), (0.0, 1.0));
-                landmarks.push(Building { kind, area, height, towards: (-1.0, 0.0), variant: 0 });
-            }
-        }
-        landmarks
-    }
-
     /// Whether goods on the road leave the crossings and the main road free.
-    pub(super) fn is_open(&self, goods: &Lot, crossings: &[(f32, f32)]) -> bool {
+    pub(crate) fn is_open(&self, goods: &Lot, crossings: &[(f32, f32)]) -> bool {
         let near = goods.grown(8.0);
         crossings.iter().all(|at| !near.contains(at.0, at.1))
             && self.streets.iter().all(|street| {
                 // Where a lane bends, the goods beside one part leave the other part free.
                 let free =
-                    if street.main { MAIN_SETBACK } else { ON_THE_ROAD - GOODS_SIZE.1 / 2.0 - 0.1 };
+                    if street.main { MAIN_SETBACK } else { GOODS - GOODS_SIZE.1 / 2.0 - 0.1 };
                 !street.area(free).overlaps(goods)
             })
             && self.ground.iter().any(|ground| holds(ground, goods))

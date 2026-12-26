@@ -1,7 +1,7 @@
 use super::*;
 use crate::{
     map::{BuildingKind, Map},
-    townsfolk::{people, share_outside, wanted},
+    townsfolk::{Walker, people, share_outside, wanted},
     way_home::Door,
 };
 
@@ -126,22 +126,66 @@ fn everyone_goes_home_when_asked() {
     assert!(people.len() * 4 <= before, "{} of {before} are still out", people.len());
 }
 
-#[test]
-fn people_jump_out_of_the_way_of_a_bike() {
-    let town = town();
+/// Someone alone who stands beside the street.
+fn alone(town: &Town, who: Walker) -> Company {
     let mut company = town.near(TRADE, 40).into_iter().find(|it| it.members.len() == 1).unwrap();
     company.does = Does::Stands(HauntKind::Roadside, 60.0);
+    (company.members[0].who, company.members[0].number) = (who, 0);
+    company
+}
+
+/// How near a bike of this speed comes to the middle of someone who stands in its way.
+fn nearest(town: &Town, who: Walker, speed: f32) -> f32 {
+    let mut company = alone(town, who);
     let at = company.members[0].at;
     let mut bike =
-        Vehicle { at: (at.0 + 0.1, at.1 + 30.0), velocity: (0.0, -14.0), half_width: 0.4 };
+        Vehicle { at: (at.0 + 0.1, at.1 + 30.0), velocity: (0.0, -speed), half_width: 0.4 };
     let mut nearest = f32::MAX;
-    for _ in 0..(5 * 64) {
+    for _ in 0..(8 * 64) {
         company.step(STEP, 1.0, Seen { vehicles: &[bike], others: &[] });
         bike.at.1 += bike.velocity.1 * STEP;
         nearest = nearest.min(length(minus(bike.at, company.members[0].at)));
     }
-    assert!(nearest > 0.8, "{nearest} m");
     assert!(length(minus(company.members[0].at, at)) < 0.1, "they go back to their place");
+    nearest
+}
+
+#[test]
+fn people_jump_out_of_the_way_of_a_bike() {
+    let town = town();
+    for (who, speed) in [(Walker::Man, 7.0), (Walker::Man, 9.5), (Walker::Child, 14.0)] {
+        let nearest = nearest(&town, who, speed);
+        assert!(nearest > 0.8, "{who:?}: {nearest} m at {speed} m/s");
+    }
+}
+
+#[test]
+fn a_grown_up_sees_a_fast_bike_too_late() {
+    let nearest = nearest(&town(), Walker::Man, 14.0);
+    assert!(nearest < 0.4, "{nearest} m");
+}
+
+#[test]
+fn the_others_wait_for_someone_who_fell() {
+    let town = town();
+    let mut company = town.near(TRADE, 40).into_iter().find(|it| it.members.len() == 2).unwrap();
+    while company.does() != Does::Walks || company.gone < 2.0 {
+        if company.wants_to_go() {
+            company.think(&town.haunts, &town.ways, &[]);
+        }
+        company.step(STEP, 1.0, Seen::default());
+    }
+    let (gone, home) = (company.gone, company.members[1].at);
+    let lies = (home.0 + 0.5, home.1);
+    for _ in 0..(10 * 64) {
+        company.strays(1, Some(lies));
+        company.step(STEP, 1.0, Seen::default());
+    }
+    assert!(company.misses_someone() && company.members[1].at == lies);
+    assert!((company.gone - gone).abs() < 1e-3, "the other one walks on");
+    company.strays(1, None);
+    (0..64).for_each(|_| company.step(STEP, 1.0, Seen::default()));
+    assert!(company.gone > gone + 0.5, "they do not go on");
 }
 
 #[test]
@@ -265,8 +309,9 @@ fn guests_jump_up_from_a_bike_and_then_walk_away() {
     let town = town();
     let (table, mut company) = guests_near(&town, TRADE).remove(0);
     let front = (-table.towards.1, table.towards.0);
-    let at = (table.at.0 + front.0 * 8.0, table.at.1 + front.1 * 8.0);
-    let velocity = (front.0 * -9.0, front.1 * -9.0);
+    let at = (table.at.0 + front.0 * 6.0, table.at.1 + front.1 * 6.0);
+    // Grown-ups see a faster bike too late.
+    let velocity = (front.0 * -7.0, front.1 * -7.0);
     let bike = Vehicle { at, velocity, half_width: 0.4 };
     company.step(STEP, 1.0, Seen { vehicles: &[bike], others: &[] });
     assert!(matches!(company.does(), Does::Stands(HauntKind::Roadside, _)), "{:?}", company.does());

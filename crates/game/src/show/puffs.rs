@@ -7,7 +7,7 @@
 use std::ops::Range;
 
 use avian3d::prelude::LinearVelocity;
-use benskin_sim::relief::Surface;
+use benskin_sim::{relief::Surface, water::LEVEL};
 use bevy::prelude::*;
 
 use crate::{
@@ -33,10 +33,13 @@ use pool::{Puffs, dust_of, smoke_of, thrown_at};
 /// How many puffs live at once when no tier says it.
 const PUFFS: u16 = 160;
 /// Drops that hit the ground each second in the heaviest rain, for each puff that may live.
-const SPLASHES: f32 = 2.2;
+const SPLASHES: f32 = 2.8;
+/// Clouds of the finest drops that a downpour throws up, each second, for each puff that may live.
+const MIST: f32 = 0.05;
+const MIST_SEEN: Range<f32> = 7.0..26.0;
 /// How far ahead of the camera drops are seen to hit the ground, in metres. The camera is 8 m
 /// behind the bike.
-const SPLASHES_SEEN: Range<f32> = 5.0..20.0;
+const SPLASHES_SEEN: Range<f32> = 5.0..18.0;
 /// Beyond this distance from the camera, nobody sees what a wheel throws up, in metres.
 const WHEELS_SEEN: f32 = 35.0;
 /// Above this height over the ground, the wheels are in the air, in metres.
@@ -88,12 +91,18 @@ fn blow(
     puffs.most = tier.map_or(PUFFS, |tier| tier.level().settings().puffs);
     puffs.step(seconds);
     let soils = town.0.soils();
-    let on_the_ground = |at: Vec2| Vec3::new(at.x, shape.0.height(at.x, at.y), at.y);
+    // Drops hit the water of a river, not its bed.
+    let on_the_ground = |at: Vec2| Vec3::new(at.x, shape.0.height(at.x, at.y).max(LEVEL), at.y);
 
     let hits = SPLASHES * f32::from(puffs.most) * air.rain();
     for _ in 0..puffs.splashes.take(hits, seconds) {
         let at = puffs.place_ahead(&camera, SPLASHES_SEEN);
         puffs.splash(on_the_ground(at));
+    }
+    let clouds = MIST * f32::from(puffs.most) * air.rain().powi(2);
+    for _ in 0..puffs.mist.take(clouds, seconds) {
+        let at = puffs.place_ahead(&camera, MIST_SEEN);
+        puffs.mist(on_the_ground(at));
     }
     for _ in 0..puffs.gusts.take(GUSTS * air.dust(), seconds) {
         let at = puffs.place_ahead(&camera, GUSTS_SEEN);
@@ -103,10 +112,10 @@ fn blow(
         let is_seen = at.distance(camera.translation.xz()) < WHEELS_SEEN;
         if strength > THROWS_FROM
             && is_seen
-            && let Some(puddle) = waters.at(at)
+            && let Some(level) = waters.level(at)
         {
             let muddy = soil_look::muddy_water(&soils, at);
-            puffs.kick(Vec3::new(at.x, puddle.translation.y, at.y), strength, muddy);
+            puffs.kick(Vec3::new(at.x, level, at.y), strength, muddy);
         }
     }
     for (bike, velocity) in &bikes {
@@ -120,8 +129,8 @@ fn blow(
             continue;
         }
         let muddy = || soil_look::muddy_water(&soils, wheel.xz());
-        if let Some(puddle) = waters.at(wheel.xz()) {
-            let water = ground.with_y(puddle.translation.y);
+        if let Some(level) = waters.level(wheel.xz()) {
+            let water = ground.with_y(level);
             for _ in 0..puffs.thrown.take(SHEET * share, seconds) {
                 puffs.sheet(water, velocity.0, share, muddy());
             }

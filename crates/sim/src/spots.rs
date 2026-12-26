@@ -38,6 +38,8 @@ pub const SEEN_FROM: f32 = 90.0;
 /// The way around a check adds at least this many seconds. Where blocks are short, as in a new
 /// quarter, everyone would ride around it, so no officer waits there.
 const COSTS_TIME: f32 = 20.0;
+/// No check is closer than this to a river, in metres.
+const OFF_A_BRIDGE: f32 = 12.0;
 /// From one place that is tried to the next, in metres.
 const STEP: f32 = 2.0;
 
@@ -174,6 +176,10 @@ fn stands<'a>(map: &'a Map, solid: &[Lot]) -> Vec<(&'a Street, Spot)> {
         let steps = (street.length() / STEP) as u16;
         for step in 0..=steps {
             let at = street.point(f32::from(step) * STEP, 0.0);
+            // Nobody stops riders on a bridge.
+            if near.waters.is_near(at.0, at.1, OFF_A_BRIDGE) {
+                continue;
+            }
             let road = near.quality(at.0, at.1);
             for from in [(x, z), (-x, -z)] {
                 let sides = [1.0, -1.0].map(|side| Spot { at, from, side, road, around: None });

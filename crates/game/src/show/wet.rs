@@ -81,7 +81,9 @@ pub(crate) struct Sheet {
     pub(crate) film: f32,
     /// How hard it rains, from 0 to 1.
     pub(crate) rain: f32,
-    pub(crate) unused: Vec2,
+    /// How strong the wind is, from 0 to 1.
+    pub(crate) wind: f32,
+    pub(crate) unused: f32,
 }
 
 /// The waves and the mirror on any water. `water.rs` sets it.
@@ -105,9 +107,13 @@ impl MaterialExtension for Water {
 /// Rain or dust in the air.
 pub(crate) type InTheAir = ExtendedMaterial<StandardMaterial, FadesNear>;
 
-/// Hides what is next to the camera. `shower.wesl` does it.
+/// Hides what is next to the camera, and some of the drops of a light rain. `shower.wesl` does it.
 #[derive(Asset, AsBindGroup, TypePath, Debug, Clone, Default)]
-pub(crate) struct FadesNear {}
+pub(crate) struct FadesNear {
+    /// The share of the streaks that show, from 0 to 1, then nothing. A browser needs four numbers.
+    #[uniform(100)]
+    pub(crate) shown: Vec4,
+}
 
 impl MaterialExtension for FadesNear {
     fn fragment_shader() -> ShaderRef {

@@ -3,12 +3,13 @@
 use benskin_sim::{
     clutter::Clutter,
     map::{BuildingKind, ObjectKind},
+    market::Pitch,
     quality::Level,
 };
 use bevy::prelude::*;
 
 use super::{Look, Part, Reach};
-use crate::vehicle_look;
+use crate::{ministry_look, vehicle_look, village_look};
 
 impl Look {
     /// Whether anybody would miss it from far. The goods in front of a shop are too small, and the
@@ -17,6 +18,8 @@ impl Look {
         !matches!(
             self,
             Self::Building(BuildingKind::Display, _)
+                // A rider sees what is under its roof, so no box can lie there.
+                | Self::Building(BuildingKind::OpenHut, _)
                 | Self::Lamp
                 | Self::Beside(_)
                 | Self::Object(
@@ -37,6 +40,12 @@ impl Look {
     /// The most triangles that it takes from some way off, and from far.
     pub(crate) fn most_from_afar(self) -> [usize; 2] {
         match self {
+            Self::Building(BuildingKind::EarthHouse | BuildingKind::OpenHut, _) => {
+                village_look::MOST_FROM_AFAR
+            }
+            // Its light copy is a file. From far, its fence, its hut, its gate and its sign are boxes.
+            Self::Building(BuildingKind::Scrapyard, _) => [2_950, 132],
+            Self::Building(..) if self.textured().is_some() => ministry_look::MOST_FROM_AFAR,
             // No light level shows it.
             Self::Tree(_) => [900, 240],
             Self::Beside(Clutter::Bougainvillea) => [210, 48],
@@ -103,27 +112,57 @@ impl Look {
             Self::Vehicle(kind) => vehicle_look::most_from_afar(kind),
             // `lamp_post.rs` makes what shows from some way off.
             Self::Lamp => [160, 18],
+            // Its rails tell it from the road.
+            Self::Bridge(_) => [500, 60],
             // With fewer, a house loses its doors and its windows.
             _ => [220, 18],
         }
     }
 
-    /// From where nobody sees it any more, in metres, when that is nearer than where it goes away.
+    /// From where nobody sees it any more, in metres. Nothing for what the mesh of its part of the town
+    /// shows from there on.
     pub(crate) fn last_seen(self, level: Level) -> Option<f32> {
-        // From here, a bush is about 5 pixels high.
-        match (self, level) {
-            (Self::Object(ObjectKind::Bush), Level::Least) => Some(90.0),
-            (Self::Object(ObjectKind::Bush), Level::Light) => Some(110.0),
-            // Like all that people keep beside their houses.
-            (Self::Beside(_), _) => Some(self.reach(level).middle + 1.0),
+        use ObjectKind::{Branch, Bush, CookingPot, PowerPole, TrafficCone};
+        let by_level = |far: [f32; 5]| Some(far[level as usize]);
+        match self {
+            // Without its goods, a street of traders looks deserted from here.
+            Self::Beside(Clutter::Market(_)) => by_level([50.0, 60.0, 200.0, 200.0, 200.0]),
+            Self::Beside(_) => by_level([40.0, 50.0, 85.0, 130.0, 130.0]),
+            Self::Lamp => by_level([110.0, 130.0, 200.0, 380.0, 380.0]),
+            // From here, a bush is about 5 pixels high.
+            Self::Object(Bush) => by_level([90.0, 110.0, 250.0, 250.0, 250.0]),
+            Self::Object(TrafficCone | CookingPot | Branch) => {
+                by_level([25.0, 35.0, 130.0, 250.0, 250.0])
+            }
+            // Its goods have many triangles, and they are as small as a cone.
+            Self::Building(BuildingKind::Display, _) => by_level([25.0, 35.0, 130.0, 250.0, 250.0]),
+            _ if self.is_plant() => Some(250.0),
+            Self::Object(PowerPole) => by_level([90.0, 110.0, 180.0, 250.0, 250.0]),
+            // Each kind of sign in a view is a draw call, and a full street has many.
+            _ if !self.shows_from_afar() => by_level([35.0, 45.0, 120.0, 250.0, 250.0]),
             _ => None,
         }
     }
 
+    /// How far its nearer looks show.
     pub(crate) fn reach(self, level: Level) -> Reach {
-        if matches!(self, Self::Vehicle(_)) {
-            // Beside the player, the corners of the light copy show even in a small picture.
+        let reach = self.reach_from_afar(level);
+        match self.last_seen(level) {
+            // No farther look takes over.
+            Some(middle) if !self.is_plant() => Reach { middle, ..reach },
+            Some(last) => Reach { middle: reach.middle.min(last * 0.8), ..reach },
+            None => reach,
+        }
+    }
+
+    fn reach_from_afar(self, level: Level) -> Reach {
+        let is_yard = matches!(self, Self::Building(BuildingKind::Scrapyard, _));
+        if is_yard || matches!(self, Self::Vehicle(_)) {
             return match level {
+                // The light copy keeps the texture. Only the corners of a vehicle beside the
+                // player show in a small picture.
+                Level::Least if is_yard => Reach { whole: 0.1, middle: 26.0 },
+                Level::Light if is_yard => Reach { whole: 0.2, middle: 30.0 },
                 Level::Least => Reach { whole: 6.0, middle: 28.0 },
                 Level::Light => Reach { whole: 6.5, middle: 30.0 },
                 Level::Medium => Reach { whole: 25.0, middle: 110.0 },
@@ -131,20 +170,30 @@ impl Look {
                 Level::Full => Reach { whole: 120.0, middle: 500.0 },
             };
         }
+        if matches!(self, Self::Building(BuildingKind::EarthHouse | BuildingKind::OpenHut, _)) {
+            return village_look::reach(level);
+        }
+        if matches!(self, Self::Building(..)) && self.textured().is_some() {
+            return ministry_look::reach(level);
+        }
         if matches!(self, Self::Building(BuildingKind::Villa, 2..)) {
             // Its barbed wire alone has 1,800 triangles: too many beside the road for a light level.
             match level {
                 Level::Least => return Reach { whole: 8.0, middle: 65.0 },
-                Level::Light => return Reach { whole: 9.0, middle: 78.0 },
+                Level::Light => return Reach { whole: 9.0, middle: 65.0 },
                 _ => {}
             }
         }
-        if matches!(self, Self::Building(BuildingKind::Goods | BuildingKind::Display, _)) {
+        if self.is_goods() || matches!(self, Self::Building(BuildingKind::Display, _)) {
             // Each fruit in a crate or a basket has 80 triangles, so one place has up to 10,000. A
             // light level shows the light copies.
             return match level {
                 Level::Least => Reach { whole: 4.0, middle: 25.0 },
                 Level::Light => Reach { whole: 5.0, middle: 35.0 },
+                // Pitches stand side by side.
+                Level::Medium if matches!(self, Self::Beside(_)) => {
+                    Reach { whole: 9.0, middle: 110.0 }
+                }
                 Level::Medium => Reach { whole: 12.0, middle: 110.0 },
                 Level::Strong => Reach { whole: 20.0, middle: 250.0 },
                 Level::Full => Reach { whole: 30.0, middle: 500.0 },
@@ -169,6 +218,14 @@ impl Look {
                 Level::Full => Reach { whole: 80.0, middle: 100.0 },
             };
         }
+        if matches!(self, Self::Building(BuildingKind::YardWall | BuildingKind::StadiumWall, _)) {
+            // It is a plain slab: a second look for the same wall is one more draw call.
+            match level {
+                Level::Least => return Reach { whole: 0.1, middle: 65.0 },
+                Level::Light => return Reach { whole: 0.2, middle: 65.0 },
+                _ => {}
+            }
+        }
         let is_tall = matches!(self, Self::Building(BuildingKind::TwoStorey, _));
         // A roof on many posts has up to 3,000 triangles, and trucks stand beside the market.
         // Rows of cars wait at the gate of the station.
@@ -183,18 +240,19 @@ impl Look {
             // Two of them can face each other across a street, with 2,000 triangles each, and two
             // cars with 6,000 each can stand in front.
             (Level::Least, false) if is_open => Reach { whole: 12.0, middle: 65.0 },
-            (Level::Light, false) if is_open => Reach { whole: 13.0, middle: 78.0 },
+            (Level::Light, false) if is_open => Reach { whole: 13.0, middle: 65.0 },
             (Level::Least, false) if is_tall => Reach { whole: 15.0, middle: 65.0 },
-            (Level::Light, false) if is_tall => Reach { whole: 16.0, middle: 78.0 },
+            (Level::Light, false) if is_tall => Reach { whole: 16.0, middle: 65.0 },
             (Level::Least, true) => Reach { whole: 8.0, middle: 25.0 },
             // Every packet on the shelves of a shop is a part, so shops are the heaviest of all.
             (Level::Least, false) if self.sells() => Reach { whole: 13.0, middle: 65.0 },
             (Level::Least, false) => Reach { whole: 20.0, middle: 65.0 },
             (Level::Light, true) => Reach { whole: 10.0, middle: 35.0 },
-            (Level::Light, false) if self.sells() => Reach { whole: 14.0, middle: 78.0 },
-            (Level::Light, false) => Reach { whole: 22.0, middle: 78.0 },
-            (Level::Medium, true) => Reach { whole: 40.0, middle: 110.0 },
-            (Level::Medium, false) => Reach { whole: 50.0, middle: 180.0 },
+            (Level::Light, false) if self.sells() => Reach { whole: 14.0, middle: 65.0 },
+            (Level::Light, false) => Reach { whole: 22.0, middle: 65.0 },
+            (Level::Medium, true) => Reach { whole: 30.0, middle: 85.0 },
+            // Close by, a house has 12,000 triangles.
+            (Level::Medium, false) => Reach { whole: 42.0, middle: 130.0 },
             (Level::Strong, true) => Reach { whole: 80.0, middle: 250.0 },
             (Level::Strong, false) => Reach { whole: 140.0, middle: 440.0 },
             (Level::Full, true) => Reach { whole: 160.0, middle: 500.0 },
@@ -209,6 +267,7 @@ impl Look {
             Self::Building(kind, edition) => (kind, edition),
             Self::Kiosk => return const { &[Vec3::new(0.0, 1.95, 1.4)] },
             Self::Workshop => return const { &[Vec3::new(0.0, 2.3, 1.4)] },
+            Self::Beside(Clutter::Market(pitch)) => return bulb_of(pitch),
             _ => return &[],
         };
         // Each model of a shop has a bulb on a wire here.
@@ -264,5 +323,18 @@ impl Look {
                 && place.translation.xz().distance(bulb.xz()) < 0.5)
         };
         Some((bulb, self.parts().into_iter().find(is_over_it)?))
+    }
+}
+
+/// The bulb on the pole of the parasol of this pitch. The small ones get light from their neighbours.
+fn bulb_of(pitch: Pitch) -> &'static [Vec3] {
+    match pitch {
+        Pitch::Vegetables => const { &[Vec3::new(0.35, 1.7, 0.1)] },
+        Pitch::Fruit => const { &[Vec3::new(-0.35, 1.7, 0.15)] },
+        Pitch::Roots => const { &[Vec3::new(0.75, 1.7, 0.1)] },
+        Pitch::Fish => const { &[Vec3::new(-0.85, 1.7, 0.02)] },
+        Pitch::Pots => const { &[Vec3::new(-0.15, 1.7, 0.1)] },
+        Pitch::Food => const { &[Vec3::new(-0.25, 1.7, 0.1)] },
+        Pitch::Sacks | Pitch::Plantains | Pitch::Tomatoes => &[],
     }
 }

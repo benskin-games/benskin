@@ -24,7 +24,8 @@ People are out alone or in groups of two and three.
 
 - They pass others on foot at 0.6 m or more. Between two walls, a group walks in a line.
 - They wait at the kerb until no vehicle can reach them before they are across.
-- They jump aside when a vehicle would reach them in 1.4 seconds.
+- They jump aside when a vehicle would reach them in 1.4 seconds. Grown-ups see a bike faster than 8 m/s later than
+  that, and from about 12 m/s it [knocks them over](crashes.md#people-who-walk-through-the-town).
 - Guests of a bar jump up when a bike comes at them, or when someone breaks their table. Then they walk on.
   Nobody sits there again until the trader has put it back overnight.
 - They make room for a bike that hardly moves.
@@ -48,7 +49,7 @@ The [level](quality.md) sets the limit. A group has one to three people.
 |---|---|---|---|
 | Least | 5 | 40 m | 7 |
 | Light | 7 | 45 m | 7 |
-| Medium | 24 | 65 m | 13 |
+| Medium | 20 | 65 m | 13 |
 | Strong | 70 | 90 m | 21 |
 | Full | 120 | 110 m | 21 |
 

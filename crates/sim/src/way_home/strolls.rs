@@ -78,8 +78,8 @@ impl Ways {
         }
     }
 
-    /// Whether people can stand here: on the ground, off the roads, and this far from walls and
-    /// goods, in metres.
+    /// Whether people can stand here: on the ground, off the roads, and this far from walls, goods
+    /// and water, in metres.
     #[must_use]
     pub fn has_room(&self, at: Place, room: f32) -> bool {
         let near = |lots: &[Lot]| lots.iter().any(|lot| lot.distance(at.0, at.1) <= room);
@@ -87,6 +87,7 @@ impl Ways {
             && !near(&self.roads)
             && !near(&self.walls)
             && !near(&self.goods)
+            && !self.waters.is_near(at.0, at.1, room)
     }
 
     /// Whether a place is on a road.
@@ -167,7 +168,7 @@ impl Stroll {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::map::Map;
+    use crate::{map::Map, water::Waters};
 
     /// A road along `z`, and a wall across the way beside it.
     fn ways() -> Ways {
@@ -178,6 +179,7 @@ mod tests {
             roads: vec![lot((0.0, 0.0), (4.0, 40.0))],
             goods: Vec::new(),
             walls: vec![lot((7.0, 12.0), (2.0, 1.0))],
+            waters: Waters::default(),
         }
     }
 
@@ -217,6 +219,27 @@ mod tests {
         let room =
             [(0.0, 0.0), (7.0, 10.5), (20.0, 0.0), (90.0, 0.0)].map(|at| ways.has_room(at, 0.7));
         assert_eq!(room, [false, false, true, false]);
+    }
+
+    #[test]
+    fn people_cross_a_river_on_its_bridge() {
+        let map = Map::first(21);
+        let ways = Ways::of(&map, Vec::new(), &[]);
+        let mut crossed = 0;
+        for bridge in &map.waters.bridges {
+            let ends = [-1.0, 1.0].map(|side| {
+                let along = side * (bridge.half_length + 4.0);
+                End::At(bridge.point(along, bridge.half_width))
+            });
+            let Some(stroll) = ways.stroll(ends[0], ends[1]) else { continue };
+            crossed += 1;
+            for step in 0..(stroll.length() * 4.0) as u16 {
+                let ((x, z), _) = stroll.at(f32::from(step) / 4.0);
+                let is_dry = map.waters.bed(x, z) > -0.3 || map.waters.bridge_at(x, z).is_some();
+                assert!(is_dry, "in the water at {x}, {z}");
+            }
+        }
+        assert!(crossed > map.waters.bridges.len() / 2, "only {crossed} bridges");
     }
 
     #[test]

@@ -47,3 +47,13 @@ All five are free for any use (CC0). `scripts/pack_grounds.py` in `benskin-asset
 | Computer | `*-1024.png`, 17 MB in all | 28 MB |
 
 Until the photos are there, the ground shows its plain colours.
+
+## No road changes in front of the bike
+
+The bike rides on pieces of ground that exist only near it. Farther away, `view/ahead.rs` shows each road with
+the same ruts and holes, in one mesh for each part of it. [The level](quality.md) says how far. Beyond that, one flat
+mesh shows the whole town. A test rides with the turbo and checks that no road comes near without its ruts and holes.
+
+The graphics chip draws each mesh by itself, so ground that is some way off shares meshes. All pieces
+that show their flat look only are one mesh, and so are all parts of the map more than 300 m away. Both
+have the same corners as the ground whose place they take, so the player sees no change.

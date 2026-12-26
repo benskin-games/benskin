@@ -1,7 +1,7 @@
 //! Where people stand in the streets: beside a road, or at the counter of a shop.
 
 use crate::{
-    map::{Building, BuildingKind, CHAIR, HALF_WIDTH, Life, Map, PlaceKind, Street},
+    map::{Building, BuildingKind, CHAIR, Life, Map, PlaceKind, Street},
     way_home::Ways,
 };
 
@@ -94,12 +94,13 @@ fn crowd(life: Life) -> f32 {
     match life {
         Life::Trade | Life::Station => 1.0,
         Life::Axis => 0.9,
-        Life::Avenue | Life::OldHomes => 0.7,
+        Life::Avenue | Life::OldHomes | Life::Ministries => 0.7,
         Life::Homes => 0.6,
         Life::Lowland => 0.4,
-        Life::NewHomes | Life::Estate => 0.35,
+        Life::NewHomes | Life::Estate | Life::Hamlet => 0.35,
         Life::Quiet => 0.15,
         Life::OpenRoad => 0.04,
+        Life::Forest => 0.0,
     }
 }
 
@@ -109,7 +110,7 @@ fn beside(street: &Street) -> impl Iterator<Item = Haunt> {
         [-1.0, 1.0].map(|side| {
             let seed = mixed(u64::from(step) << 1 | u64::from(side > 0.0));
             let (least, most) = BESIDE;
-            let out = HALF_WIDTH + least + (most - least) * share_of(seed);
+            let out = street.half_width + least + (most - least) * share_of(seed);
             let along = f32::from(step) * APART + 1.6 * share_of(mixed(seed)) - 0.8;
             let (at, middle) = (street.point(along, side * out), street.point(along, 0.0));
             let way = minus(middle, at);

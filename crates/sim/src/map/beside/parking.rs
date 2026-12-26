@@ -113,6 +113,8 @@ impl Map {
             && self.shortcuts.iter().all(|it| !it.free().overlaps(area))
             && lamps.iter().all(|it| !clear.contains(it.at.0, it.at.1))
             && objects.iter().filter_map(Object::solid).all(|it| !clear.overlaps(it))
+            // The slowest question comes last.
+            && self.waters.leaves(area)
     }
 
     /// More vehicles where people live and trade. The others are there already, and stay where they
