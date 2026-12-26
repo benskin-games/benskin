@@ -127,7 +127,7 @@ fn apart(region: Region) -> f32 {
     match region {
         Region::LargeTown | Region::ForestVillage => RIDE_LENGTH,
         Region::FirstRoad => 430.0,
-        Region::MountainTown => 330.0,
+        Region::MountainTown => 60.0,
         Region::SecondRoad => 480.0,
         Region::MarketTown => 42.0,
         Region::SlopeTown => 50.0,

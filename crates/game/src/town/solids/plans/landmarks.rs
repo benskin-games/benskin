@@ -13,6 +13,7 @@ pub(super) fn of(kind: BuildingKind) -> Option<&'static Plan> {
         BuildingKind::CoveredMarket => Some(&COVERED_MARKET),
         BuildingKind::LeleMonument => Some(&LELE_MONUMENT),
         BuildingKind::TownHall => Some(&TOWN_HALL),
+        BuildingKind::Cathedral => Some(&CATHEDRAL),
         BuildingKind::ParadeStand => Some(&PARADE_STAND),
         BuildingKind::OldWagon => Some(&OLD_WAGON),
         _ => None,
@@ -73,6 +74,67 @@ const TOWN_HALL: Plan = Plan {
         [8.75, 11.4, 4.2, 6.0, 0.95],
     ],
     posts: (&[(-2.95, 5.7)], 0.1),
+    ..NONE
+};
+
+/// The nave, which gets wider towards its front, the two walls and the two pillars of the porch on its
+/// floor, and the two blades of the bell tower.
+const CATHEDRAL: Plan = Plan {
+    floors: &[[-5.9, 10.9, 8.8, 13.3, 0.48]],
+    blocks: &[
+        [-3.6, 8.8, -13.1, -7.2, UP],
+        [-4.15, 9.4, -7.2, -4.0, UP],
+        [-4.7, 9.9, -4.0, 1.5, UP],
+        [-5.1, 10.3, 1.5, 5.0, UP],
+        [-5.4, 10.6, 5.0, 8.95, UP],
+        [-6.1, -5.3, 8.6, 12.4, UP],
+        [10.5, 11.2, 8.6, 12.4, UP],
+        [-1.8, -1.2, 11.6, 12.2, UP],
+        [6.4, 7.0, 11.6, 12.2, UP],
+        [-11.0, -10.4, 6.2, 8.8, UP],
+        [-8.8, -8.2, 6.2, 8.8, UP],
+    ],
+    ..NONE
+};
+
+/// The round hall as boxes, the porch, the ring of pillars, and the four pillars
+/// of the bell tower.
+pub(crate) const ROUND_CHURCH: Plan = Plan {
+    floors: &[[-1.4, 5.2, 9.1, 11.7, 0.59]],
+    blocks: &[
+        [-6.0, 9.8, -3.35, 1.65, UP],
+        [-5.4, 9.1, -5.25, 3.55, UP],
+        [-4.3, 8.1, -6.75, 5.05, UP],
+        [-3.0, 6.7, -7.85, 6.15, UP],
+        [-1.4, 5.2, -8.7, 7.0, UP],
+        [-1.4, -0.3, 9.4, 12.1, UP],
+        [4.1, 5.1, 9.4, 12.1, UP],
+    ],
+    posts: (
+        &[
+            (-0.2, -11.1),
+            (3.9, -11.1),
+            (-3.9, -9.5),
+            (7.6, -9.5),
+            (-6.8, -6.7),
+            (10.6, -6.7),
+            (-8.3, -2.9),
+            (12.1, -2.9),
+            (-8.3, 1.1),
+            (12.1, 1.1),
+            (-6.8, 4.9),
+            (10.6, 4.9),
+            (-3.9, 7.7),
+            (7.6, 7.7),
+            (-0.2, 9.4),
+            (3.9, 9.4),
+            (-13.2, 4.1),
+            (-10.2, 4.1),
+            (-13.2, 7.1),
+            (-10.2, 7.1),
+        ],
+        0.45,
+    ),
     ..NONE
 };
 

@@ -235,6 +235,8 @@ fn building(kind: BuildingKind, edition: u8) -> Vec<Part> {
         (BuildingKind::MarketGate, _) => vec![model("building-market-gate")],
         (BuildingKind::CoveredMarket, _) => vec![model("building-covered-market")],
         (BuildingKind::LeleMonument, _) => vec![model("building-lele-monument")],
+        (BuildingKind::Cathedral, _) => vec![model("building-cathedral")],
+        (BuildingKind::RoundChurch, _) => vec![model("building-round-church")],
         (BuildingKind::TownHall, _) => vec![model("building-town-hall")],
         (BuildingKind::ParadeStand, _) => vec![model("building-parade-stand")],
         (BuildingKind::OldWagon, _) => vec![model("building-old-wagon")],

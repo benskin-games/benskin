@@ -96,6 +96,7 @@ pub mod showers;
 pub mod sign;
 pub mod sitting;
 pub mod sky;
+pub(crate) mod small;
 pub(crate) mod smooth;
 pub(crate) mod soil_look;
 pub mod sound;
