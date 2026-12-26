@@ -35,7 +35,7 @@ pub use bump::{BumpKind, Pit, SpeedBump};
 pub use hill::Hill;
 pub use lamp::{LAMP_SPACING, StreetLamp};
 pub use life::Life;
-pub use object::{Object, ObjectKind, Vehicle, VehicleKind};
+pub use object::{Crop, Object, ObjectKind, Vehicle, VehicleKind};
 pub use street::{HALF_PATH, OnStreet, Street};
 pub(crate) use street::{MAIN_SETBACK, POLE_ASIDE};
 use street::{ON_IT, apart};

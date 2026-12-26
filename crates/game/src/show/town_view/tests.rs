@@ -1,9 +1,10 @@
 use std::{
     collections::{HashMap, HashSet},
-    sync::LazyLock,
+    sync::{Arc, LazyLock},
     time::{Duration, Instant},
 };
 
+use benskin_sim::{map::Map, region::Region as Place, relief::Relief};
 use bevy::{
     log::LogPlugin,
     render::{RenderPlugin, settings::WgpuSettings},
@@ -18,6 +19,7 @@ use super::{
 use crate::{
     coats,
     ground::{Shape, Town},
+    soup::Soup,
     street,
 };
 
@@ -39,6 +41,7 @@ struct Made {
     looks: HashMap<Look, [Mesh; 3]>,
     cloth: HashMap<Look, [Mesh; 2]>,
     far: Vec<(Region, Mesh)>,
+    from_afar: HashMap<Look, Arc<Soup>>,
 }
 
 /// The meshes of every look, from the real models. They load once for all tests: twice at the same
@@ -74,7 +77,8 @@ fn made() -> Made {
     let far = far.iter(world).map(|(far, mesh)| (far.0, get(&mesh.0))).collect();
     let looks = looks.iter().map(|(&look, details)| (look, details.each_ref().map(get)));
     let cloth = cloth.iter().map(|(&look, copies)| (look, copies.each_ref().map(get)));
-    Made { looks: looks.collect(), cloth: cloth.collect(), far }
+    let from_afar = world.resource::<FarTowns>().from_afar.clone();
+    Made { looks: looks.collect(), cloth: cloth.collect(), far, from_afar }
 }
 
 fn triangles(mesh: &Mesh) -> usize {
@@ -90,14 +94,6 @@ fn bounds(mesh: &Mesh) -> (Vec3, Vec3) {
 #[test]
 fn every_model_fits_its_ground_and_the_town_fits_the_lowest_tier() {
     let Made { looks, far, .. } = &*MADE;
-    let far: Vec<_> = far
-        .iter()
-        .map(|(region, mesh)| {
-            let (low, high) = bounds(mesh);
-            let middle = middle_of(*region);
-            (*region, triangles(mesh), (low + middle, high + middle))
-        })
-        .collect();
     for look in Look::all() {
         let details = &looks[&look];
         let [_, middle, far] = details.each_ref().map(triangles);
@@ -126,11 +122,40 @@ fn every_model_fits_its_ground_and_the_town_fits_the_lowest_tier() {
         }
     }
 
-    let map = street::map();
+    fits_the_lowest_tier(&street::map(), far);
+}
+
+#[test]
+fn the_other_maps_fit_the_lowest_tier() {
+    // The large town has a test of its own. In the forest, trees fill the picture and not houses.
+    let is_open = |place: &Place| !matches!(place, Place::LargeTown | Place::ForestVillage);
+    for place in Place::ALL.into_iter().filter(is_open) {
+        let map = Map::of(place, street::SEED);
+        let shape = Shape(Relief::of(&map));
+        let far = far::joined_at_once(built::all_things(&map, &shape), &MADE.from_afar);
+        println!("{place:?}:");
+        fits_the_lowest_tier(&map, &far);
+    }
+}
+
+/// Looks along every street of a map, both ways. `far` is what stands in for its houses from far.
+fn fits_the_lowest_tier(map: &Map, far: &[(Region, Mesh)]) {
+    let Made { looks, .. } = &*MADE;
+    let far: Vec<_> = far
+        .iter()
+        .map(|(region, mesh)| {
+            let (low, high) = bounds(mesh);
+            let middle = middle_of(*region);
+            (*region, triangles(mesh), (low + middle, high + middle))
+        })
+        .collect();
     let buildings = map.buildings().into_iter();
     let buildings =
         buildings.map(|it| (Vec2::from(it.area.middle()), Look::of(it.kind, it.variant)));
-    let objects = map.objects().into_iter().map(|it| (Vec2::from(it.at), Look::Object(it.kind)));
+    let objects = map.objects().into_iter().map(|it| {
+        let at = Vec2::from(it.at);
+        (at, Look::of_object(it.kind, at).on(Level::Light))
+    });
     let lamps = map.lamps().into_iter().map(|it| (Vec2::from(it.at), Look::Lamp));
     let vehicles = map.vehicles().into_iter();
     let vehicles = vehicles.map(|it| {

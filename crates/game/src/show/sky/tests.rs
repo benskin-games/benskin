@@ -55,6 +55,15 @@ fn the_heaviest_rain_never_hides_the_road() {
 }
 
 #[test]
+fn the_thickest_fog_never_hides_the_road_and_adds_nothing_to_the_rain() {
+    let dry = Air::dry().in_the_fog(1.0);
+    assert!((-(56.0 * dry.haze).powi(2)).exp() > 0.7, "{dry:?}");
+    assert!(dry.haze > 2.0 * Air::dry().haze, "{dry:?}");
+    let rain = Air::of(Weather::Rain);
+    assert_eq!(rain.in_the_fog(1.0).haze, rain.haze);
+}
+
+#[test]
 fn the_dust_of_a_strong_sun_never_hides_the_road() {
     let air = later(Air::dry(), Weather::StrongSun, None, 600.0);
     assert!((-(56.0 * air.haze).powi(2)).exp() > 0.9, "{air:?}");

@@ -2,7 +2,7 @@
 
 use benskin_sim::{
     clutter::Clutter,
-    map::{BuildingKind, ObjectKind},
+    map::{BuildingKind, ObjectKind, VehicleKind},
     market::Pitch,
     quality::Level,
 };
@@ -62,6 +62,9 @@ impl Look {
             Self::Building(BuildingKind::Villa, _) => [240, 30],
             // Its column and its steps are many small parts.
             Self::Building(BuildingKind::Monument, _) => [240, 60],
+            Self::Building(BuildingKind::RiderMonument | BuildingKind::DrumMonument, _) => {
+                [400, 96]
+            }
             // Its posts and its rail tell it from a plain house.
             Self::Building(BuildingKind::Veranda, _) => [240, 30],
             // Many pieces stand side by side, and each one is a plain slab.
@@ -156,6 +159,14 @@ impl Look {
     }
 
     fn reach_from_afar(self, level: Level) -> Reach {
+        use VehicleKind::{Bus, DumpTruck, Tanker, Truck};
+
+        if matches!(self, Self::Vehicle(Truck | DumpTruck | Tanker | Bus)) && level.is_light() {
+            // Its plain model has up to 9,000 triangles. Beside a market or a row of shops, that is too
+            // much for a light level. Only somebody on foot comes this near.
+            let (whole, middle) = if level == Level::Least { (3.0, 30.0) } else { (3.5, 40.0) };
+            return Reach { whole, middle };
+        }
         let is_yard = matches!(self, Self::Building(BuildingKind::Scrapyard, _));
         if is_yard || matches!(self, Self::Vehicle(_)) {
             return match level {
