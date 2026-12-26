@@ -173,9 +173,10 @@ streets come from `scripts/town/buea.py`: see [Draw a town](../how-to/draw-a-tow
 | Students | `x` -250 to 170, `z` 400 to 620 | Bars, shops, rooms to rent |
 | Main street | `x` 0, `z` -220 to 140 | The only straight part of the long street |
 | Market | 103, 77 | Eight roofs along a lane |
+| Statue of the runner | 14, -212 | Where the main street ends and the climb to the old quarter begins. He climbs towards the mountain |
 | Gardens | `x` -410 to -10, `z` -460 to -160 | Villas along paved lanes, and the town hall at -255, -428 |
 | Old quarter | `z` -640 to -460 | Small houses close together, under the forest |
-| Tea | 560, -205 | Rows of tea below the last road on the mountain, with the view over the low land |
+| Tea | 560, -205 | Rows of tea and those who pick it, below the last road on the mountain, with the view over the low land |
 
 - `SLOPE` in `buea.py` turns the small streets: some stay level, and the others climb.
 - `Region::lies_on` in `country.rs` says how the country rises behind the town and falls in front of it.
@@ -193,7 +194,8 @@ the map.
 `crates/game/src/play/travel.rs` changes the map while the picture is dark. Everything with a
 `Transform` leaves with the old map, unless it has the component `Stays`. Then the systems that build a
 map run again. So add such a system with `on_each_map`, and never only to `Startup`. A gate does not
-take a player who has a client on the bike, runs after someone, or stands at a police check.
+take a player who runs after someone or stands at a police check. It takes a client only when they move
+to a town behind it, with the component `Beyond`: see [moving house](layout.md#moving-house-and-pigs-from-the-market).
 
 A saved game goes on in the town where the bike slept. The driver's room, where the bike is safe for
 free, is in the large town only.

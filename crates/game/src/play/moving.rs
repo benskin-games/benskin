@@ -23,12 +23,17 @@ use crate::{
     runaway::Prices,
     second_client,
     seeds::{Behaviour, Seeds, dice_at},
+    travel::{MapStage, OnEachMap},
     weather::Day,
 };
 
 mod load;
+mod trip;
 
+#[cfg(test)]
+pub(crate) use load::falling;
 pub use load::{Fallen, Pile};
+pub use trip::Beyond;
 
 /// Someone's things stand this far from them, along their street, in metres.
 const NEXT_TO: f32 = 1.15;
@@ -171,6 +176,7 @@ impl Plugin for MovingPlugin {
         app.init_resource::<Everyone>()
             .init_resource::<Seeds>()
             .add_message::<Happened>()
+            .on_each_map(MapStage::After, || trip::ride_on)
             .add_observer(load::leave_beside)
             .add_observer(load::set_down)
             .add_systems(
@@ -242,14 +248,16 @@ type OfABike = (&'static Transform, &'static LinearVelocity);
 /// The road shakes the load, and an animal pulls at the ropes.
 fn ride_along(
     mut commands: Commands,
-    (time, shape): (Res<Time>, Res<Shape>),
+    (time, town, shape): (Res<Time>, Res<Town>, Res<Shape>),
     bike: Single<OfABike, With<Bike>>,
     mut movers: Query<(Entity, &mut Moves), With<Client>>,
     mut last: Local<Vec3>,
     mut happened: MessageWriter<Happened>,
 ) {
     let (place, &LinearVelocity(velocity)) = *bike;
-    let jolt = velocity.distance(std::mem::replace(&mut *last, velocity));
+    let before = std::mem::replace(&mut *last, velocity);
+    // The next map turns the bike, and nobody feels that.
+    let jolt = if town.is_changed() { 0.0 } else { velocity.distance(before) };
     for (client, mut moves) in &mut movers {
         let moves = &mut *moves;
         if moves.on_the_rack.is_empty() {

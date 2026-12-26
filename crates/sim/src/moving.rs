@@ -19,6 +19,8 @@ use crate::{
 /// Of all the clients that the driver knows, this share moves house. Beside a market, as many more
 /// bring a pig home.
 pub const SHARE: f32 = 0.15;
+/// Of those who move house, this share goes to the next town. A pig stays in its own.
+pub const LEAVES_TOWN: f32 = 0.3;
 /// The driver picks up what fell from this far, in metres.
 pub const REACH: f32 = 3.5;
 /// How many times the patience of anyone else someone has who sits next to all they own: they get off

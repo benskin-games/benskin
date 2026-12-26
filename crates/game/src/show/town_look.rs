@@ -172,6 +172,7 @@ impl Look {
                 | BuildingKind::FisherStatue
                 | BuildingKind::RailwayStatue
                 | BuildingKind::TraderStatue
+                | BuildingKind::RunnerStatue
                 | BuildingKind::OldBaobab
                 | BuildingKind::KapokTree
                 | BuildingKind::CocoaTree

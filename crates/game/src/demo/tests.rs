@@ -124,7 +124,7 @@ fn a_word_that_nobody_knows_is_refused_with_what_there_is() {
     assert!(refusal("police cook").contains("corrupt"));
     assert!(refusal("police honest --colour red").contains("--weather"));
     assert!(refusal("police honest --hour").contains("needs a value"));
-    assert!(refusal("police honest --hour 30").contains("from 7 to 22"));
+    assert!(refusal("police honest --hour 30").contains("from 0 to 24"));
     assert!(refusal("police honest --broken roof").contains("tail-lamp"));
     assert!(refusal("police honest --at moon").contains("market"));
     assert!(refusal("police honest --after 3").contains("--picture"));
