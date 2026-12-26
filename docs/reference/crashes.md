@@ -65,6 +65,11 @@ do the owner of the bike and the mechanic at their work.
 Whoever jumped or fell walks back to their place, around whatever stands in the way. While a bike stands there, they
 wait beside it. Try it with `just demo crash market`.
 
+### People who walk through the town
+
+They follow the same rule. No child falls, and neither does a mother with her baby or a woman who expects one. The
+others of the group wait until whoever fell is back with them. See [People of the town](townsfolk.md).
+
 ### Who lies there
 
 | Who | Slides for 1.5 s, then lies there for | Gets up in |

@@ -323,17 +323,20 @@ only a look: the ride does not change.
 
 | Who | How |
 |---|---|
-| The driver | Holds the handlebar and lifts one leg over the seat. With a client behind him, the leg goes over in front |
-| A client | Walks to the bike, holds the shoulder of the driver and lifts one leg over the seat |
+| The driver | Holds the handlebar, bends forward and brings one leg over the seat. With a client behind him, the leg goes over in front |
+| A client | Walks to the bike, steps on the footrest, holds the shoulder of the driver and rises. Then the other leg goes over the seat, with a bent knee |
 | The market trader and the businesswoman | Turn around and sit down sideways, always on the left. From the other side, they walk around the back |
 
-To get off, they do the same backwards. It takes the driver 1.1 seconds, and a client 1 to 1.6 seconds, by their
+To get off, they do the same backwards. It takes the driver 1.3 seconds, and a client 1.3 to 2.2 seconds, by their
 hurry. A client who waits a few metres away first has to walk. The bike stands still meanwhile, and the client blames nobody
 for that time. Someone who jumps off a moving bike, or is thrown off, does none of this.
 
 The times are in `crates/sim/src/climb.rs`. No clip shows the movement.
 `show/climbing_view/` bends the bones between the pose on foot and the one on the seat. A new person needs no
 new clip.
+The leg that goes over is given by the angles of its hip and its knee, in `moves.rs`. A test fails when a
+hip or a knee goes further than in a healthy adult.
+
 To see it: `just demo bike gets-off`, `just demo client waits` and `just demo client gets-off`.
 
 ## The headlamp
