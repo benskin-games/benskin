@@ -3,7 +3,7 @@
 | Path | Holds | Depends on |
 |---|---|---|
 | `crates/sim` | Rules of encounters, [the maps](town-plan.md#other-towns) and the gates between them, the map with its streets, buildings and [kinds of earth](soils.md), the shape of the ground, the [forest](forest-village.md#the-forest), how a bike rides, other moto-taxis and what their riders think of the driver, how fast the driver walks and runs, cars on the main roads, a touch between two bikes, what weight does in a [crash](crashes.md), what a hit does to a bench, people and animals who cross, animals at the puddles, potholes, puddles, goats, weather, client comfort, money, clients who flee, thieves who steal a parked bike, purchases, simulated days, the lines of the passengers, officers, bandits, runaway clients and other riders | No engine |
-| `crates/game` | App, bike, clients who get on, pay or flee, the purse and the kiosk, broken parts, thieves who steal a parked bike and the chase after them, the counter of the repair shop, what the game keeps between two starts, police checks, other moto-taxis, cars that drive, people who work beside the street, people and animals who cross, models of animals, passengers and pedestrians that walk, wait, wave, ride and run, with the things they hold, models of the houses, stalls and trees, uneven ground, the asphalt, earth, cracks and paint that it shows, tufts of grass and stones beside the roads, the ground and the town around the bike, speed bumps of asphalt and of rubber, street with potholes, puddles and goats, the bank at the edge of the ground, wooden bench that breaks, stalls, tables and goods that fly apart, street lamps, power poles and pylons with their cables and the low wires that stop a bike, switch of the headlamp, bulbs of shops and stalls, the glow around them, model of the bike and how it moves, model of the driver on it, the driver who gets off and walks, or whom a crash throws off, light of each hour, light that the ground sends back, sky with a pale horizon, rain, splashes, spray and dust, the water that shines on a wet street and on puddles, cameras, picture mode, input, settings and their page, marks and hints for the thumbs, signs above the clients, texture limits of each tier, frame log, the count of [what takes the memory](../how-to/track-memory.md) | Bevy, Avian, `crates/sim`, `crates/streaming` |
+| `crates/game` | App, bike, clients who get on, pay or flee, the purse and the kiosk, broken parts, thieves who steal a parked bike and the chase after them, people who move house with their things, the counter of the repair shop, what the game keeps between two starts, police checks, other moto-taxis, cars that drive, people who work beside the street, people and animals who cross, models of animals, passengers and pedestrians that walk, wait, wave, ride and run, with the things they hold, models of the houses, stalls and trees, uneven ground, the asphalt, earth, cracks and paint that it shows, tufts of grass and stones beside the roads, the ground and the town around the bike, speed bumps of asphalt and of rubber, street with potholes, puddles and goats, the bank at the edge of the ground, wooden bench that breaks, stalls, tables and goods that fly apart, street lamps, power poles and pylons with their cables and the low wires that stop a bike, switch of the headlamp, bulbs of shops and stalls, the glow around them, model of the bike and how it moves, model of the driver on it, the driver who gets off and walks, or whom a crash throws off, light of each hour, light that the ground sends back, sky with a pale horizon, rain, splashes, spray and dust, the water that shines on a wet street and on puddles, cameras, picture mode, input, settings and their page, marks and hints for the thumbs, signs above the clients, texture limits of each tier, frame log, the count of [what takes the memory](../how-to/track-memory.md) | Bevy, Avian, `crates/sim`, `crates/streaming` |
 | `crates/game/assets` | The clean models with the other coats of the zebu, and `SOURCES.txt`: where each one comes from. `just` adds [the font](#the-settings-page) | `benskin-assets` |
 | `crates/streaming` | [Texture streaming](texture-streaming.md), and what is near the viewer. Knows nothing about Benskin | Bevy |
 | `crates/bake` | The tool that turns each texture into every size, with BC7 and ETC2 encoders | Bevy, for PNG and KTX2 |
@@ -827,6 +827,34 @@ A robbery costs the cash and time, never a wound, and mobile money stays. The ru
 in `crates/sim/src/bandit.rs`, the times in `data/tariffs.toml`. `Cast` in
 `crates/game/src/play/strangers.rs` picks the stranger for a test or a picture.
 
+## Moving house, and pigs from the market
+
+Some clients take their things along: two suitcases, a mattress and a bag, or a whole room. Beside any
+market, some bring a large pig home, alive. Their things stand beside them, so the player sees from the
+road what the ride will be. The rule is in `crates/sim/src/moving.rs`.
+
+| What | How it works |
+|---|---|
+| The way | Across the town, 350 to 2,000 m: the longest takes over three minutes |
+| The fare | Grows with the way. Each thing adds `piece`, and a pig `animal`: see `[moving]` in `data/tariffs.toml` |
+| The bike | Brakes, pulls and grips less with each thing. A pig counts as four, and sticks out on both sides |
+| The ropes | Each hard jolt loosens them. The load leans first, and then the thing on top falls |
+| A pig | Struggles every 14 s, pulls the bike to one side and loosens the ropes. Below 5 m/s, it does so much less |
+| The client | Has three times the usual patience, never flees, and rides alone |
+
+No button asks for a choice. How the player rides is the answer:
+
+| Answer | What the player does | What it costs |
+|---|---|---|
+| Refuse | Rides on | Nothing |
+| Tie the ropes | Stands still for 3 s at most | Time |
+| Go back | Stands next to what fell for 1 s, up to 3.5 m away | Time |
+| Leave it | Rides on | The client keeps `lost` or `lost_animal` back from the pay |
+
+`just ride` compares a driver who refuses, one who never looks back, one who ties the ropes all the
+time and one who looks back. `Everyone` in `crates/game/src/play/moving.rs` picks the luggage for a test
+or a picture.
+
 ## On the screen
 
 The game draws these buttons, and the map.
@@ -902,6 +930,7 @@ follow each other. A line that waits for a local confirmation (`unsure`) is neve
 | Another rider | While they bargain with a client whom the player could take, once one of them has the client, and before a check |
 | Another rider, after a silence | As they pass a player whom they call a colleague or a rival, once a minute at most |
 | The owner of a yard | When the driver rides in, breaks something, gets the warning, or comes to the closed way |
+| Someone who [moves house](#moving-house-and-pigs-from-the-market) | As they get on, when the load leans, when something falls or is back, and when the pig struggles |
 
 What happens now cuts small talk short. Someone who is out of the picture speaks from a box at the
 top right, as clients do with the driver's eyes camera. On a narrow screen, the bubble is above the head.
