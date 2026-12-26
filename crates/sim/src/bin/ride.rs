@@ -6,8 +6,8 @@ use benskin_sim::day::Sleeps;
 use benskin_sim::{
     colleagues::Opinion,
     day::{
-        DayReport, Driver, Habit, Manners, Moves, Parks, Rider, SecondClient, Shortcuts, Trust,
-        average_net, average_net_in, average_net_in_a_row, play, play_in_a_row,
+        DayReport, Driver, FallenPole, Habit, Manners, Moves, Parks, Rider, SecondClient,
+        Shortcuts, Trust, average_net, average_net_in, average_net_in_a_row, play, play_in_a_row,
     },
     shop::{Item, Kit},
     tariffs::Tariffs,
@@ -82,6 +82,13 @@ fn main() -> ExitCode {
         let reports = play_in_a_row(driver, &tariffs, 0, days);
         let net = reports.iter().map(|day| day.net).sum::<i64>() / i64::from(days);
         println!("{:<18}{net:>12}", format!("{shortcuts:?}"));
+    }
+
+    println!("\n{:<18}{:>12}", "Fallen poles", "Net (FCFA)");
+    for pole in [FallenPole::GoesAround, FallenPole::Pays, FallenPole::PaysWhenItLasts] {
+        let reports = play_in_a_row(Driver { pole, ..keeps_a_bike }, &tariffs, 0, days);
+        let net = reports.iter().map(|day| day.net).sum::<i64>() / i64::from(days);
+        println!("{:<18}{net:>12}", format!("{pole:?}"));
     }
 
     println!("\n{:<18}{:>12}", "Second client", "Net (FCFA)");
