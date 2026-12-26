@@ -130,6 +130,7 @@ few numbers. The code is in `flora.rs` and `crates/game/src/show/flora`.
 | Mould, moss and missing bark | `wood.wesl` | On some trees only. It depends on the place in the world, so no two trees are the same |
 | The relief of the bark | `wood.wesl`, `carve` in `leafy.rs` | Only on a computer, from the Strong level up |
 | What the player touches | `touch.rs`, `leafy.wesl` | Grass and leaves bend away from the front wheel or the feet, and rise again within about 3 seconds |
+| Leaves before the camera | `clear.rs`, `leafy.wesl` | What covers the player goes little by little, up to 2.6 m beside the camera. Its shadow stays |
 | Whole plants from far | `portrait.rs`, `portrait.wesl` | One picture that holds each plant from six sides, and the material that turns it to the camera |
 
 Each plant grows in four steps of detail. A light level never shows the first two. `Best` and `Good` hold

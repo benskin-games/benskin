@@ -149,3 +149,14 @@ fn only_the_parts_in_the_paint_of_the_iron_rust() {
     // The boards of a scaffold.
     assert_ne!(of("prop-site-scaffold", [0xbd, 0x83, 0x59]), Stuff::Iron);
 }
+
+#[test]
+fn a_house_keeps_its_walls_rather_than_the_floor_under_them() {
+    let mut house = Soup::boxed(Vec3::Y * -0.85, Vec3::new(7.0, 2.3, 6.0), WHITE);
+    let walls = Soup::boxed(Vec3::Y * 1.75, Vec3::new(6.8, 2.9, 5.8), WHITE);
+    house.add(&walls, Transform::IDENTITY);
+    let far = house.simpler(12, Spare::Edges { thin: 0.25, under: f32::MAX });
+    let heights = || far.0.iter().flat_map(|it| it.corners).map(|corner| corner.y);
+    assert_eq!(heights().fold(f32::MIN, f32::max), 3.2, "the walls are gone");
+    assert_eq!(heights().fold(f32::MAX, f32::min), 0.0, "the walls float");
+}

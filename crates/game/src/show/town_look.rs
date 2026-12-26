@@ -14,6 +14,7 @@ mod bridges;
 mod campus;
 mod cattle;
 mod clutter;
+mod detailed;
 mod door;
 mod dress;
 mod far_boxes;
@@ -47,6 +48,8 @@ pub(crate) use worn::Worn;
 pub enum Look {
     /// A building, or goods as large as a box.
     Building(BuildingKind, u8),
+    /// The same building with a detailed model. Only `Look::on` gives it, for the highest level.
+    Detailed(BuildingKind, u8),
     /// A tree, a pole or a sign.
     Object(ObjectKind),
     /// One of the kinds of trees.
@@ -131,7 +134,7 @@ impl Look {
     /// missing.
     pub(crate) fn size(self) -> Vec3 {
         match self {
-            Self::Building(kind, _) => {
+            Self::Building(kind, _) | Self::Detailed(kind, _) => {
                 let (width, depth, height) = kind.size();
                 Vec3::new(width, height, depth)
             }

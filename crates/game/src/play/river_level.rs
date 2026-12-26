@@ -15,7 +15,7 @@ pub(crate) struct RiverLevel<'w> {
 impl RiverLevel<'_> {
     /// The waters of this map, without the rain in them.
     pub(crate) fn waters(&self) -> Option<&Waters> {
-        self.town.as_ref().map(|town| &town.0.waters).filter(|waters| !waters.is_empty())
+        self.town.as_ref().map(|town| &town.0.shown().waters).filter(|waters| !waters.is_empty())
     }
 
     /// How full the rivers are, from 0 for their usual level to 1 for a flood.
