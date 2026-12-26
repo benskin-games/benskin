@@ -1,7 +1,8 @@
 //! Someone beside the road who washes bikes, with a drum of water, a bucket and a sponge: where they
 //! stand, and what they ask for. Free of any engine.
 //!
-//! Mud is only seen, so a wash changes no ride and no other price. A river washes for nothing.
+//! A wash changes no ride. Clients in [some quarters](crate::standards) pay more for a clean bike. A river
+//! washes for nothing.
 
 use crate::{
     Outcome,

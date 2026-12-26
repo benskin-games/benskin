@@ -1,6 +1,7 @@
 //! Mud on the bike and on the shoes of those who ride through water. Free of any engine.
 //!
-//! It is only seen: it changes no price and no ride. It stays until clear water rinses it off, in a
+//! It changes no ride. In some quarters the clients pay less extra for a dirty bike: see
+//! [`standards`](crate::standards). It stays until clear water rinses it off, in a
 //! brook or at the edge of the sea, or until someone beside the road washes the bike: see
 //! [`wash`](crate::wash).
 
