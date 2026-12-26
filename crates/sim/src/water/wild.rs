@@ -10,8 +10,11 @@ const SEED: u32 = 0x71_4e;
 const BAYS: [(f32, f32); 2] = [(31.0, 0.62), (9.0, 0.38)];
 /// The water is this much narrower or wider than half the width of the river, as a share of it.
 const WATER: (f32, f32) = (-0.2, 0.36);
-/// The bank is up to this much wider than the river says: never steeper, so that a bike gets out.
-const BANK: f32 = 0.55;
+/// The bank is so much wider than the river says, at least and at most: never steeper.
+const BANK: (f32, f32) = (0.0, 0.55);
+/// The same for a brook. It is never narrower than its river says, so that a bike gets out of it.
+const BROOK_WATER: (f32, f32) = (0.0, 0.36);
+const BROOK_BANK: (f32, f32) = (0.2, 0.55);
 /// Mud under shallow water takes this share of the water beside the bank, at least and at most, and
 /// never more than this many metres.
 const SHELF: (f32, f32, f32) = (0.1, 0.42, 1.9);
@@ -41,8 +44,14 @@ pub(super) fn widths(line: &[Point], half_width: f32, (mouth, over): (f32, f32))
 
 impl Edge {
     /// The left side, 0, or the right one, 1, of a river that is about this wide with banks like
-    /// this.
-    pub(super) fn at(side: u32, (x, z): Point, (half_width, bank): (f32, f32)) -> Self {
+    /// this. A bike rides through a brook.
+    pub(super) fn at(
+        side: u32,
+        (x, z): Point,
+        (half_width, bank): (f32, f32),
+        is_brook: bool,
+    ) -> Self {
+        let (waters, banks) = if is_brook { (BROOK_WATER, BROOK_BANK) } else { (WATER, BANK) };
         // From 0 to 1, and mostly not in the middle.
         let wild = |layer: u32| {
             let parts = BAYS
@@ -50,8 +59,8 @@ impl Edge {
             ((parts.iter().sum::<f32>() - 0.5) * 1.7 + 0.5).clamp(0.0, 1.0)
         };
         let from = |(low, high): (f32, f32), share: f32| low + (high - low) * share;
-        let water = half_width * (1.0 + from(WATER, wild(1)));
+        let water = half_width * (1.0 + from(waters, wild(1)));
         let shelf = (water * from((SHELF.0, SHELF.1), wild(2))).min(SHELF.2);
-        Self { water, bank: bank * (1.0 + BANK * wild(3)), shelf }
+        Self { water, bank: bank * (1.0 + from(banks, wild(3))), shelf }
     }
 }

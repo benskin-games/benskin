@@ -19,7 +19,7 @@ side wider and narrower on its own:
 | Part | Size |
 |---|---|
 | Water | From 20% narrower to 36% wider than the width in the table |
-| Bank | Up to 55% wider than the river says, never steeper |
+| Bank | Up to 55% wider than the river says, never steeper. On a brook, at least 20% wider, so that a bike gets out |
 | Shallow water beside the bank of a deep river | 0.22 m deep, up to 1.9 m wide |
 
 The shader lays mud on the shallow part, up to 0.24 m high, so the water ends in small bays.

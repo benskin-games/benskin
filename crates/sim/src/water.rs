@@ -72,7 +72,7 @@ impl River {
         let wide = wild::widths(&line, half_width, mouth);
         let aways = line.iter().zip(wide).map(|(&at, half_width)| {
             let [left, right] = [0, 1].map(|side| {
-                let edge = wild::Edge::at(side, at, (half_width, bank));
+                let edge = wild::Edge::at(side, at, (half_width, bank), is_shallow);
                 let mut away = vec![
                     level_bed * edge.water,
                     edge.water,
