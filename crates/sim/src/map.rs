@@ -29,6 +29,7 @@ mod row;
 mod runners;
 mod street;
 mod surface;
+mod track;
 mod ways;
 mod wide;
 
@@ -45,6 +46,7 @@ pub use street::{HALF_PATH, OnStreet, Street};
 pub(crate) use street::{MAIN_SETBACK, POLE_ASIDE};
 use street::{ON_IT, apart};
 pub(crate) use surface::quality;
+pub(crate) use track::end_in_tracks;
 pub(crate) use wide::Behind;
 use wide::Sees;
 pub use wide::{Join, SEES, Shown};

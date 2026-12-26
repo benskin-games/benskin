@@ -98,10 +98,13 @@ fn a_ride_there_and_back_brings_the_same_town_back() {
     ride_through_the_gate(&mut app, Region::FirstRoad);
     assert_eq!(region(&app), Region::FirstRoad);
     let road = things(&mut app);
-    let water = ["Banks", "Bridge", "Rails of a bridge"];
-    for gone in ["Kiosk", "Workshop", "Bench", "Other rider", "Crossing"].into_iter().chain(water) {
+    for gone in ["Kiosk", "Workshop", "Bench", "Other rider", "Crossing"] {
         assert!(before.contains_key(gone), "{gone}");
         assert!(!road.contains_key(gone), "{gone} came along");
+    }
+    // The great river has a bridge here too, but the town has more of them.
+    for fewer in ["Bridge", "Rails of a bridge"] {
+        assert!(road[fewer] < before[fewer], "{fewer}: {} of {}", road[fewer], before[fewer]);
     }
     ride_through_the_gate(&mut app, Region::LargeTown);
     assert_eq!(region(&app), Region::LargeTown);
@@ -136,7 +139,10 @@ fn a_bank_of_the_last_map_is_no_safe_place_on_the_next_one() {
     ride_through_the_gate(&mut app, Region::FirstRoad);
     let bike = app.world().entity(bike);
     assert!(!bike.contains::<Sinks>(), "it still sinks");
-    assert_eq!(bike.get::<LastSafe>().unwrap().0, None, "it goes back to {before:?}");
+    // The road has water too, so the driver soon knows a safe place there.
+    let (safe, here) = (bike.get::<LastSafe>().unwrap().0, bike.get::<Transform>().unwrap());
+    let is_here = safe.is_none_or(|it| it.translation.distance(here.translation) < 20.0);
+    assert!(is_here, "it goes back to {safe:?}, and was at {before:?}");
 }
 
 #[test]
