@@ -14,16 +14,21 @@ use super::{
 
 /// High canes that bend outwards, with leaves on their upper half.
 pub(super) fn bamboo(plant: &mut Plant, detail: Detail, rng: &mut Rng) {
+    const CANES: u8 = 24;
+    const TWIGS: u8 = 20;
     let (canes, twigs, larger) = match detail {
-        Detail::Best => (24u8, 20u8, 0.95),
-        Detail::Good => (20, 11, 1.2),
-        Detail::Some => (11, 6, 1.75),
+        Detail::Best => (24u8, 20u8, 1.0f32),
+        Detail::Good => (24, 11, 1.2),
+        Detail::Some => (14, 6, 1.75),
         Detail::Far => (5, 3, 3.0),
     };
     let steps = trunk_steps(detail).min(8);
-    for number in 0..canes {
+    let seed = rng.u64(..);
+    // Those that stay from further away are the same ones, all around.
+    for number in (0..CANES).filter(|it| it * 7 % CANES < canes) {
+        let rng = &mut Rng::with_seed(seed ^ u64::from(number) << 20);
         let turn = Vec2::from_angle(f32::from(number) * 2.4);
-        let share = ((f32::from(number) + 0.5) / f32::from(canes)).sqrt();
+        let share = ((f32::from(number) + 0.5) / f32::from(CANES)).sqrt();
         let foot = Vec3::new(turn.x, 0.0, turn.y) * 0.5 * share;
         let high = 4.9 - 1.3 * share * rng.f32();
         let leans = Vec3::new(turn.x, 0.0, turn.y) * (0.35 + 1.35 * share * rng.f32());
@@ -45,8 +50,11 @@ pub(super) fn bamboo(plant: &mut Plant, detail: Detail, rng: &mut Rng) {
             if detail == Detail::Best { 7 } else { 3 },
             Paint { cell: Cell::Stem, color: old },
         );
-        for twig in 0..twigs {
-            let along = 0.3 + 0.7 * (f32::from(twig) + rng.f32()) / f32::from(twigs);
+        for twig in (0..TWIGS).filter(|it| it * 7 % TWIGS < twigs) {
+            let rng = &mut Rng::with_seed(seed ^ (u64::from(number) << 20) ^ (u64::from(twig) + 1));
+            // The ones that show from further away are large up close too.
+            let larger = if twig * 7 % TWIGS < 6 { larger.max(1.6) } else { larger };
+            let along = 0.3 + 0.7 * (f32::from(twig) + rng.f32()) / f32::from(TWIGS);
             let turn = Vec2::from_angle(rng.f32() * TAU);
             let out = Vec3::new(turn.x, 0.15 - 0.5 * rng.f32(), turn.y).normalize();
             let long = 0.68 * larger * (0.8 + 0.4 * rng.f32());
@@ -115,14 +123,18 @@ pub(super) fn maize(plant: &mut Plant, detail: Detail, rng: &mut Rng) {
 
 /// Large leaves like hearts, each on its own stalk.
 pub(super) fn cocoyam(plant: &mut Plant, detail: Detail, rng: &mut Rng) {
+    const LEAVES: u8 = 32;
     let count = match detail {
-        Detail::Best => 38u8,
-        Detail::Good => 30,
-        Detail::Some => 19,
+        Detail::Best => LEAVES,
+        Detail::Good => 28,
+        Detail::Some => 24,
         Detail::Far => 10,
     };
-    for number in 0..count {
-        let share = ((f32::from(number) + 0.5) / f32::from(count)).sqrt();
+    let seed = rng.u64(..);
+    // Those that stay from further away are the same ones.
+    for number in (0..LEAVES).filter(|it| it * 7 % LEAVES < count) {
+        let rng = &mut Rng::with_seed(seed ^ u64::from(number) << 20);
+        let share = ((f32::from(number) + 0.5) / f32::from(LEAVES)).sqrt();
         let turn = Vec2::from_angle(f32::from(number) * 2.4);
         let out = Vec3::new(turn.x, 0.0, turn.y);
         let foot = out * 0.5 * share;
