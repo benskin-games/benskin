@@ -10,6 +10,7 @@ use crate::{
     bike::Bike,
     cars::CarsPlugin,
     client::{Client, Passenger},
+    ground::Town,
     parts::{Damage, Smashed},
     police::{Check, PolicePlugin},
     riders::{RidersPlugin, Waving},
@@ -36,7 +37,7 @@ fn started(line: &str) -> (App, Scene) {
     app.add_plugins((MinimalPlugins, TransformPlugin, SimulationPlugin))
         .add_plugins((RidersPlugin, PolicePlugin, TheftPlugin, CarsPlugin, StirPlugin))
         .insert_resource(TimeUpdateStrategy::ManualDuration(Duration::from_micros(15_625)));
-    stage(&mut app, unit, |scene| options.change(scene));
+    stage(&mut app, unit, options.map, |scene| options.change(scene));
     app.finish();
     app.cleanup();
     let scene = app.world().resource::<Scene>().clone();
@@ -94,7 +95,7 @@ fn every_part_client_party_and_place_has_a_unit() {
     assert!(known.clone().all(|who| seated.contains(&who)), "{seated:?}");
     assert_eq!(units("crossing").len(), Kind::ALL.len());
     for name in ["crossroads", "market", "bus-station", "police-check", "estate", "lowland"] {
-        assert_ne!(place::start(name), Some(place::Start::default()), "{name}");
+        assert_ne!(place::start(name, Region::default()), Some(place::Start::default()), "{name}");
     }
     let map = crate::street::map();
     assert!(map.places.iter().any(|place| place.kind == PlaceKind::Market));
@@ -194,6 +195,14 @@ fn the_bike_smashes_a_bench_and_a_stall_by_itself() {
         wait(&mut app, 4.0);
         assert!(app.world().resource::<Hits>().0 > 0, "{line} hits nothing");
     }
+}
+
+#[test]
+fn a_demo_starts_at_any_spot_of_any_map() {
+    let (app, scene) = started("place start --map mountain-town --at 0,160,0,20");
+    assert_eq!(app.world().resource::<Town>().0.region, Region::MountainTown);
+    assert_eq!(scene.start, place::Start { at: Vec2::new(0.0, 160.0), towards: Vec2::NEG_Y });
+    assert!(refusal("place start --map moon").contains("mountain-town"));
 }
 
 #[test]

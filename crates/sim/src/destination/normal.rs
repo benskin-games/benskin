@@ -3,7 +3,7 @@
 //! It stays on the streets and takes the least time for a careful driver, so it prefers good
 //! roads. A driver who knows the bad ones or a yard often finds a shorter way.
 
-use std::ops::Add;
+use std::{cmp::Reverse, collections::BinaryHeap, ops::Add};
 
 use super::{Beside, Destinations, apart};
 use crate::{
@@ -119,34 +119,22 @@ pub(super) struct NormalWays {
 }
 
 impl NormalWays {
-    pub(super) fn of(map: &Map, stops: &[(f32, f32)]) -> Self {
-        let count = stops.len();
-        let mut ways = vec![vec![None; count]; count];
-        let mut next: Vec<Vec<usize>> = vec![(0..count).collect(); count];
-        for (from, &at) in stops.iter().enumerate() {
-            ways[from][from] = Some(Way::default());
-            for there in map.next_of(stops, at) {
-                let Some(to) = stops.iter().position(|stop| *stop == there) else { continue };
-                let joins = map.streets.iter().filter(|it| it.passes(at) && it.passes(there));
-                ways[from][to] = joins
-                    .map(|street| Way::along(street, apart(street, at, there)))
-                    .reduce(Way::better);
-            }
-        }
-        for over in 0..count {
-            let onwards = ways[over].clone();
-            for from in 0..count {
-                let Some(start) = ways[from][over] else { continue };
-                for (to, end) in onwards.iter().enumerate() {
-                    let Some(end) = end else { continue };
-                    let way = start + *end;
-                    if ways[from][to].is_none_or(|it| way.dislike() < it.dislike()) {
-                        ways[from][to] = Some(way);
-                        next[from][to] = next[from][over];
-                    }
-                }
-            }
-        }
+    /// `next` says which stops follow each stop on a street.
+    pub(super) fn of(map: &Map, stops: &[(f32, f32)], next: &[Vec<(usize, f32)>]) -> Self {
+        let legs: Vec<Vec<(usize, Way)>> = stops
+            .iter()
+            .zip(next)
+            .map(|(&at, next)| {
+                let leg = |&(to, _): &(usize, f32)| {
+                    let there = stops[to];
+                    let joins = map.streets.iter().filter(|it| it.passes(at) && it.passes(there));
+                    let ways = joins.map(|street| Way::along(street, apart(street, at, there)));
+                    Some((to, ways.reduce(Way::better)?))
+                };
+                next.iter().filter_map(leg).collect()
+            })
+            .collect();
+        let (ways, next) = (0..stops.len()).map(|from| ways_from(from, &legs)).unzip();
         Self { ways, next }
     }
 
@@ -159,6 +147,31 @@ impl NormalWays {
         }
         stops
     }
+}
+
+/// The normal way from this stop to each one, and the stop that comes first on it. `legs` holds the
+/// ways to the stops that follow each stop.
+fn ways_from(start: usize, legs: &[Vec<(usize, Way)>]) -> (Vec<Option<Way>>, Vec<usize>) {
+    let mut ways = vec![None; legs.len()];
+    let mut first: Vec<_> = (0..legs.len()).collect();
+    ways[start] = Some(Way::default());
+    // The best way comes first. The order of the bits is that of the seconds, as none is below 0.
+    let mut waiting = BinaryHeap::from([Reverse((0.0_f32.to_bits(), start))]);
+    while let Some(Reverse((dislike, here))) = waiting.pop() {
+        let Some(way) = ways[here] else { continue };
+        if f32::from_bits(dislike) > way.dislike() {
+            continue;
+        }
+        for &(there, leg) in &legs[here] {
+            let way = way + leg;
+            if ways[there].is_none_or(|it: Way| way.dislike() < it.dislike()) {
+                ways[there] = Some(way);
+                first[there] = if here == start { there } else { first[here] };
+                waiting.push(Reverse((way.dislike().to_bits(), there)));
+            }
+        }
+    }
+    (ways, first)
 }
 
 impl Destinations {

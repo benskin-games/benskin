@@ -3,6 +3,11 @@
 //! A ride lasts from ten seconds to three minutes, and the [normal way](Way) to the place makes its
 //! [price](crate::fare). Places are in metres, as `(x, z)` on the ground.
 
+use std::{
+    cmp::Reverse,
+    collections::{BinaryHeap, HashMap},
+};
+
 use crate::map::{BuildingKind, HALF_WIDTH, Map, Street};
 
 mod normal;
@@ -51,9 +56,10 @@ impl Destinations {
     #[must_use]
     pub fn of(map: &Map) -> Self {
         let stops = map.stops();
-        let ways = ways(map, &stops);
+        let next = next_stops(map, &stops);
+        let ways = (0..stops.len()).map(|from| ways_from(from, &next)).collect();
         let (streets, fronts, lit) = (map.streets.clone(), Vec::new(), Vec::new());
-        let normal = NormalWays::of(map, &stops);
+        let normal = NormalWays::of(map, &stops, &next);
         let mut places = Self { streets, stops, ways, normal, fronts, lit };
         let buildings = map.buildings().into_iter().filter(|it| has_a_door(it.kind));
         let fronts = buildings.filter_map(|it| front(map, it.area.middle()));
@@ -149,26 +155,38 @@ impl Destinations {
     }
 }
 
-/// The shortest way from each stop to each other one, in metres.
-fn ways(map: &Map, stops: &[(f32, f32)]) -> Vec<Vec<f32>> {
-    let next: Vec<_> = stops.iter().map(|&at| map.next_of(stops, at)).collect();
-    let direct = |from: usize, to: usize| {
-        if from == to {
-            0.0
-        } else if next[from].contains(&stops[to]) {
-            let ((x, z), (to_x, to_z)) = (stops[from], stops[to]);
-            (x - to_x).hypot(z - to_z)
-        } else {
-            f32::INFINITY
-        }
+/// The stops that follow each stop on a street, and how far they are, in metres.
+fn next_stops(map: &Map, stops: &[(f32, f32)]) -> Vec<Vec<(usize, f32)>> {
+    let numbers: HashMap<_, _> = (0..).zip(stops).map(|(number, at)| (bits(*at), number)).collect();
+    let next = |&(x, z): &(f32, f32)| {
+        let next = map.next_of(stops, (x, z)).into_iter();
+        next.map(|to| (numbers[&bits(to)], (x - to.0).hypot(z - to.1))).collect()
     };
-    let all = 0..stops.len();
-    let mut ways: Vec<Vec<f32>> =
-        all.clone().map(|from| all.clone().map(|to| direct(from, to)).collect()).collect();
-    for over in all.clone() {
-        for from in all.clone() {
-            for to in all.clone() {
-                ways[from][to] = ways[from][to].min(ways[from][over] + ways[over][to]);
+    stops.iter().map(next).collect()
+}
+
+/// A place that a map can find again.
+fn bits((x, z): (f32, f32)) -> (u32, u32) {
+    (x.to_bits(), z.to_bits())
+}
+
+/// The shortest way from this stop to each one, when `next` says which ones follow each stop and how far
+/// they are.
+fn ways_from(start: usize, next: &[Vec<(usize, f32)>]) -> Vec<f32> {
+    let mut ways = vec![f32::INFINITY; next.len()];
+    ways[start] = 0.0;
+    // The nearest stop comes first. The order of the bits is that of the metres, as none is below 0.
+    let mut waiting = BinaryHeap::from([Reverse((0.0_f32.to_bits(), start))]);
+    while let Some(Reverse((metres, here))) = waiting.pop() {
+        let metres = f32::from_bits(metres);
+        if metres > ways[here] {
+            continue;
+        }
+        for &(there, leg) in &next[here] {
+            let metres = metres + leg;
+            if metres < ways[there] {
+                ways[there] = metres;
+                waiting.push(Reverse((metres.to_bits(), there)));
             }
         }
     }
@@ -195,10 +213,13 @@ fn apart(street: &Street, one: (f32, f32), other: (f32, f32)) -> f32 {
 /// Whether someone can live, work or shop there.
 fn has_a_door(kind: BuildingKind) -> bool {
     use BuildingKind::{
-        Display, Floodlight, Goal, Goods, PoliceHut, StadiumStand, StadiumTerrace, StadiumWall,
-        Terrace, Unfinished, WaterTower,
+        CarvedPoles, Display, Floodlight, Goal, Goods, PoliceHut, StadiumStand, StadiumTerrace,
+        StadiumWall, Terrace, Unfinished, WaterTower,
     };
-    let is_a_part = matches!(kind, StadiumStand | StadiumTerrace | StadiumWall | Floodlight | Goal);
+    let is_a_part = matches!(
+        kind,
+        StadiumStand | StadiumTerrace | StadiumWall | Floodlight | Goal | CarvedPoles
+    );
     !is_a_part && !matches!(kind, Goods | Terrace | Display | PoliceHut | Unfinished | WaterTower)
 }
 
@@ -208,7 +229,7 @@ fn front(map: &Map, (x, z): (f32, f32)) -> Option<(f32, f32)> {
     let (street, place) = places
         .filter(|(_, place)| place.beyond == 0.0)
         .min_by(|(_, one), (_, other)| one.across.abs().total_cmp(&other.across.abs()))?;
-    let across = (HALF_WIDTH - FROM_THE_EDGE) * place.across.signum();
+    let across = (street.half_width - FROM_THE_EDGE).max(0.0) * place.across.signum();
     Some(street.point(place.along, across))
 }
 

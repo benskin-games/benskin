@@ -148,6 +148,13 @@ fn goes_to(app: &mut App) -> Vec2 {
     the_only(world.query::<&GoesTo>().single(world)).0
 }
 
+/// Both ends of the normal way on the map.
+fn line(app: &mut App) -> (Vec2, Vec2) {
+    let world = app.world_mut();
+    let line = the_only(world.query::<&Agreed>().single(world)).line();
+    (line[0], line[line.len() - 1])
+}
+
 /// The stranger gets on, and the bike is on the road.
 fn pick_up(app: &mut App) {
     let there = waits_at(app);
@@ -193,9 +200,11 @@ fn a_bandit_shows_each_clue_then_robs_without_a_fight() {
     let mut app = new_app(true, EVERY_CLUE);
     pick_up(&mut app);
     let first = goes_to(&mut app);
+    assert_eq!(line(&mut app).1, first, "the map keeps the second place a secret");
     ride_to(&mut app, first);
     let then = goes_to(&mut app);
     assert_ne!(first, then, "someone vague names another place");
+    assert_eq!(line(&mut app), (first, then));
     assert_eq!(count::<Travels>(&mut app), 0, "a bandit holds no fare up");
     ride_to(&mut app, then);
     stay(&mut app, 10);

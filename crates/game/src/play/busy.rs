@@ -19,6 +19,8 @@ pub enum Work {
     Pays,
     /// He mends this part of the bike.
     Mends(Part),
+    /// He gets on the bike, or off it.
+    Climbs,
 }
 
 /// The driver on foot is busy.
@@ -37,8 +39,14 @@ impl Busy {
         let lasts = match work {
             Work::Pays => time.pay,
             Work::Mends(_) => time.mend,
+            Work::Climbs => return Self::until_done(work),
         };
         Self { work, since: 0.0, lasts: lasts as f32 }
+    }
+
+    /// Someone else says when this work is done.
+    pub(crate) fn until_done(work: Work) -> Self {
+        Self { work, since: 0.0, lasts: f32::INFINITY }
     }
 }
 

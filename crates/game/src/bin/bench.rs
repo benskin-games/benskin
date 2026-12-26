@@ -19,11 +19,16 @@ use benskin::{
     cars_view::CarsViewPlugin,
     chase::ChasePlugin,
     chase_view::ChaseViewPlugin,
+    climbing_view::ClimbingViewPlugin,
     crossing::{CrossingPlugin, Crossings},
     crossing_view::CrossingViewPlugin,
     daylight,
     driver_view::DriverViewPlugin,
+    floored_view::FlooredViewPlugin,
     foot_down::FootDownViewPlugin,
+    forest_view::ForestViewPlugin,
+    groves_view::GrovesViewPlugin,
+    kick_view::KickViewPlugin,
     kit_view::KitViewPlugin,
     on_foot_view::OnFootViewPlugin,
     onlookers::OnlookersPlugin,
@@ -47,6 +52,8 @@ use benskin::{
     theft::TheftPlugin,
     theft_view::TheftViewPlugin,
     town_view::TownViewPlugin,
+    townsfolk::TownsfolkPlugin,
+    townsfolk_view::TownsfolkViewPlugin,
     travel_view::TravelViewPlugin,
     view::ViewPlugin,
     walking::WalkingPlugin,
@@ -109,7 +116,7 @@ fn bench() -> Result<AppExit, Box<dyn std::error::Error>> {
             (BikeMotionPlugin, BikeJoinedPlugin),
             (BreakageViewPlugin, WaresViewPlugin),
             // One call takes 15 plugins at most.
-            (TownViewPlugin, WeedsPlugin),
+            (TownViewPlugin, WeedsPlugin, ForestViewPlugin, GrovesViewPlugin),
             PropsViewPlugin,
             PurseViewPlugin,
             RunawayViewPlugin,
@@ -118,11 +125,12 @@ fn bench() -> Result<AppExit, Box<dyn std::error::Error>> {
             WalkingPlugin,
             (PuffsViewPlugin, AirWavePlugin),
             (DriverViewPlugin, FootDownViewPlugin),
-            PassengerViewPlugin,
+            (PassengerViewPlugin, ClimbingViewPlugin),
         ))
         .add_plugins((
             StreetPeoplePlugin,
             KitViewPlugin,
+            KickViewPlugin,
             OnFootViewPlugin,
             PolesViewPlugin,
             TravelViewPlugin,
@@ -140,7 +148,8 @@ fn bench() -> Result<AppExit, Box<dyn std::error::Error>> {
     // With no picture too, so that the path of the ride stays the same.
     .add_observer(fit_everything);
     if riders > 0 {
-        app.add_plugins((RidersPlugin, PolicePlugin, CarsPlugin, TheftPlugin, OnlookersPlugin))
+        app.add_plugins((RidersPlugin, PolicePlugin, CarsPlugin, TheftPlugin))
+            .add_plugins((OnlookersPlugin, TownsfolkPlugin))
             .insert_resource(Traffic {
                 from_the_front: riders.div_ceil(2),
                 same_way: riders / 2,
@@ -153,6 +162,7 @@ fn bench() -> Result<AppExit, Box<dyn std::error::Error>> {
                 CarsViewPlugin,
                 TheftViewPlugin,
                 OnlookersViewPlugin,
+                TownsfolkViewPlugin,
             ));
         }
     }
@@ -161,7 +171,7 @@ fn bench() -> Result<AppExit, Box<dyn std::error::Error>> {
             .insert_resource(Crossings { parties, ..default() });
         if has_picture {
             app.add_plugins((
-                CrossingViewPlugin,
+                (CrossingViewPlugin, FlooredViewPlugin),
                 ChaseViewPlugin,
                 WateringViewPlugin,
                 StraysPlugin,

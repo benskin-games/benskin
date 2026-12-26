@@ -14,8 +14,9 @@ use crate::{
     bargain::Agreed,
     bike::{self, Bike},
     client::{self, Client, Passenger},
+    floor::Floor,
     footing::Footing,
-    ground::{Shape, Town},
+    ground::Town,
     on_foot::OnFoot,
     rides::GoesTo,
     stir::Wades,
@@ -172,7 +173,7 @@ type NotThePlayer = (Without<Bike>, Without<OnFoot>);
 pub(crate) fn run(
     mut commands: Commands,
     (time, prices, footing): (Res<Time>, Res<Prices>, Footing),
-    (shape, town, ways): (Res<Shape>, Res<Town>, Res<WaysHome>),
+    (floor, town, ways): (Floor, Res<Town>, Res<WaysHome>),
     (bike, walker): Players,
     mut clients: Query<&mut Client>,
     mut runners: Query<WhoRuns, NotThePlayer>,
@@ -216,8 +217,7 @@ pub(crate) fn run(
                 }
             }
         }
-        let (x, z) = runner.rule.place();
-        place.translation = Vec3::new(x, shape.0.height(x, z) + client::SIZE.y / 2.0, z);
+        place.translation = floor.body(runner.rule.place()).translation;
     }
 }
 
@@ -229,7 +229,7 @@ mod tests {
     use bevy::ecs::system::RunSystemOnce;
 
     use super::*;
-    use crate::way_home::find_the_doors;
+    use crate::{ground::Shape, way_home::find_the_doors};
 
     /// What a client went through while the player rode at `velocity` for two seconds, and
     /// someone else ran away on the right.

@@ -94,6 +94,7 @@ pub(super) struct Puffs {
     pub(super) dice: Dice,
     pub(super) seed: u64,
     pub(super) splashes: Due,
+    pub(super) mist: Due,
     pub(super) gusts: Due,
     /// Of all wheels together.
     pub(super) thrown: Due,
@@ -108,6 +109,7 @@ impl Default for Puffs {
             dice: Dice::default(),
             seed: Behaviour::Puffs as u64,
             splashes: Due::default(),
+            mist: Due::default(),
             gusts: Due::default(),
             thrown: Due::default(),
             smoke: Due::default(),
@@ -145,17 +147,35 @@ impl Puffs {
 
     /// A drop that hits the ground.
     pub(super) fn splash(&mut self, at: Vec3) {
-        let up = self.between(0.6..1.3);
+        let up = self.between(0.9..2.1);
+        let side = Vec2::from_angle(self.between(0.0..TAU)) * self.between(0.0..0.5);
         self.add(Puff {
             at,
-            velocity: Vec3::Y * up,
+            velocity: Vec3::new(side.x, up, side.y),
             weight: 1.0,
             age: 0.0,
-            life: 0.2,
-            width: (0.025, 0.07),
+            life: 0.24,
+            width: (0.04, 0.1),
             streak: 0.05,
             color: SKY_WATER,
-            alpha: 0.7,
+            alpha: 0.85,
+        });
+    }
+
+    /// The finest drops of a downpour, which hang low over the ground.
+    pub(super) fn mist(&mut self, ground: Vec3) {
+        let width = self.between(1.6..3.2);
+        let life = self.between(0.9..1.6);
+        self.add(Puff {
+            at: ground + Vec3::Y * width * 0.2,
+            velocity: WIND * 0.5,
+            weight: 0.0,
+            age: 0.0,
+            life,
+            width: (width * 0.6, width),
+            streak: 0.0,
+            color: SKY_WATER,
+            alpha: 0.13,
         });
     }
 

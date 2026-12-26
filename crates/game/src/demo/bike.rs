@@ -7,17 +7,23 @@ use benskin_sim::{
 };
 use bevy::prelude::*;
 
-use super::{AfterTheScene, Scene, Stage, Unit, unit};
+use super::{AfterTheScene, Scene, Stage, Unit, ready::is_ready, unit};
 use crate::{
-    bike::Bike, camera::CameraMode, crossing::add_party, ground::Shape, riders::Traffic,
-    theft::Lent,
+    bike::Bike, camera::CameraMode, crossing::add_party, ground::Shape, on_foot::ChangeSeat,
+    riders::Traffic, theft::Lent,
 };
 
+/// How often the driver changes his mind, in seconds.
+const CHANGES: f32 = 3.0;
 /// Where the herd crosses behind the bike, along `z`, in metres.
 const BEHIND: f32 = 14.0;
 
 pub(super) const UNITS: &[Unit] = &[
     unit("whole", "Nothing is broken", |_, _| {}),
+    unit("gets-off", "The driver gets off and on again, over and over", |app, scene| {
+        scene.client = None;
+        app.add_systems(FixedUpdate, change_seats.run_if(is_ready));
+    }),
     unit("all", "Every part is broken", |_, scene| scene.broken = Broken::ALL),
     unit("headlamp", "A broken headlamp, at night", |_, scene| {
         scene.hour = 21.0;
@@ -61,4 +67,12 @@ pub(super) const UNITS: &[Unit] = &[
 
 fn breaks(scene: &mut Scene, part: Part) {
     scene.broken = scene.broken.with(part);
+}
+
+fn change_seats(time: Res<Time>, mut since: Local<f32>, mut seat: MessageWriter<ChangeSeat>) {
+    *since += time.delta_secs();
+    if *since > CHANGES {
+        *since = 0.0;
+        seat.write(ChangeSeat);
+    }
 }

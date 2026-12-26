@@ -1,0 +1,175 @@
+//! The mountains behind the towns, and the wooded hills between them and the edge of a map.
+//!
+//! One mesh shows them all. They are kilometres away, further than the camera sees, so each corner
+//! stands in its true direction on a shell just inside the sky, and the shell follows the player.
+//! That is how it looks from the middle of the map: one kilometre of riding hardly turns a mountain.
+
+use benskin_sim::{quality::Level, region::Region};
+use bevy::{
+    asset::{embedded_asset, embedded_path},
+    camera::visibility::NoFrustumCulling,
+    light::{NotShadowCaster, NotShadowReceiver},
+    mesh::MeshVertexBufferLayoutRef,
+    pbr::{MaterialPipeline, MaterialPipelineKey},
+    prelude::*,
+    render::render_resource::{
+        AsBindGroup, RenderPipelineDescriptor, ShaderType, SpecializedMeshPipelineError,
+    },
+    shader::ShaderRef,
+};
+
+use crate::{
+    daylight::Daylight,
+    ground::Town,
+    mirror::Eye,
+    quality::{self, QualityChoice},
+    sky::{Air, StreetLight},
+    travel::Stays,
+    weather::Day,
+    wet::embedded,
+};
+
+mod land;
+
+/// How far one sees through the air, in kilometres: there, about two thirds of a colour is gone. On a dry
+/// day, and in the heaviest rain.
+const CLEAR_FOR: (f32, f32) = (10.0, 1.3);
+
+/// The mountains around one map.
+#[derive(Component, Debug, Clone, Copy, PartialEq)]
+#[require(Stays)]
+pub(crate) struct Horizon {
+    region: Region,
+    is_light: bool,
+}
+
+/// How the light falls on them. `horizon.wesl` says what each number is.
+#[derive(Asset, AsBindGroup, TypePath, Debug, Clone, Default)]
+pub(crate) struct Slopes {
+    #[uniform(0)]
+    look: Look,
+}
+
+#[derive(ShaderType, Debug, Clone, Copy, Default, PartialEq)]
+struct Look {
+    sun: Vec4,
+    to_the_sun: Vec4,
+    sky: Vec4,
+    air: Vec4,
+    high_air: Vec4,
+}
+
+impl Material for Slopes {
+    fn vertex_shader() -> ShaderRef {
+        embedded(embedded_path!("horizon/horizon.wesl"))
+    }
+
+    fn fragment_shader() -> ShaderRef {
+        embedded(embedded_path!("horizon/horizon.wesl"))
+    }
+
+    fn enable_prepass() -> bool {
+        false
+    }
+
+    fn enable_shadows() -> bool {
+        false
+    }
+
+    fn specialize(
+        _pipeline: &MaterialPipeline,
+        descriptor: &mut RenderPipelineDescriptor,
+        layout: &MeshVertexBufferLayoutRef,
+        _key: MaterialPipelineKey<Self>,
+    ) -> Result<(), SpecializedMeshPipelineError> {
+        let corners = layout.0.get_layout(&[
+            Mesh::ATTRIBUTE_POSITION.at_shader_location(0),
+            Mesh::ATTRIBUTE_NORMAL.at_shader_location(1),
+            land::ATTRIBUTE_PLACE.at_shader_location(2),
+        ])?;
+        descriptor.vertex.buffers = vec![corners];
+        Ok(())
+    }
+}
+
+/// Draws the horizon of each map that has one.
+pub(crate) struct HorizonPlugin;
+
+impl Plugin for HorizonPlugin {
+    fn build(&self, app: &mut App) {
+        // A test has nothing to draw with.
+        if app.world().contains_resource::<AssetServer>() {
+            embedded_asset!(app, "horizon/horizon.wesl");
+            app.add_plugins(MaterialPlugin::<Slopes>::default());
+        } else {
+            app.init_resource::<Assets<Slopes>>();
+        }
+        app.add_systems(Update, raise);
+    }
+}
+
+/// Another map has another horizon, and a light level has fewer triangles.
+fn raise(
+    mut commands: Commands,
+    town: Option<Res<Town>>,
+    tier: Option<Res<QualityChoice>>,
+    old: Query<(Entity, &Horizon)>,
+    mut meshes: ResMut<Assets<Mesh>>,
+    mut materials: ResMut<Assets<Slopes>>,
+) {
+    let Some(town) = town else { return };
+    let wanted = Horizon { region: town.0.region, is_light: quality::now(tier) < Level::Medium };
+    let middle = wanted.region.lies_at();
+    if old.iter().any(|(_, it)| *it == wanted) || (middle.is_none() && old.is_empty()) {
+        return;
+    }
+    for (entity, _) in &old {
+        commands.entity(entity).despawn();
+    }
+    let Some(middle) = middle else { return };
+    commands.spawn((
+        Name::new("Horizon"),
+        wanted,
+        Mesh3d(meshes.add(land::mesh(middle.into(), wanted.is_light))),
+        MeshMaterial3d(materials.add(Slopes::default())),
+        NotShadowCaster,
+        NotShadowReceiver,
+        NoFrustumCulling,
+    ));
+}
+
+/// The horizon follows the player, and shows the hour and the weather.
+pub(crate) fn color(
+    (light, air, day): (Res<StreetLight>, Res<Air>, Res<Day>),
+    camera: Single<&Transform, (Eye, Without<Horizon>)>,
+    mut materials: ResMut<Assets<Slopes>>,
+    mut horizons: Query<(&MeshMaterial3d<Slopes>, &mut Transform), With<Horizon>>,
+) {
+    for (material, mut place) in &mut horizons {
+        place.translation = Vec3::new(camera.translation.x, 0.0, camera.translation.z);
+        let look = Look::of(&Daylight::at(day.hour()), &light, &air);
+        if materials.get(&material.0).is_some_and(|it| it.look != look)
+            && let Some(mut slopes) = materials.get_mut(&material.0)
+        {
+            slopes.look = look;
+        }
+    }
+}
+
+impl Look {
+    fn of(hour: &Daylight, light: &StreetLight, air: &Air) -> Self {
+        let sun = hour.sun.to_vec3() * hour.sunlight * air.through(hour);
+        let sky = hour.glow.to_vec3() * hour.skylight * air.sky_light;
+        let (dry, wet) = CLEAR_FOR;
+        let clear_for = dry + (wet - dry) * air.rain().max(0.6 * air.storm);
+        // What lies between the eye and a slope has the colour of the sky behind it.
+        let high = light.horizon.to_vec3().lerp(light.sky.to_vec3(), 0.8);
+        Self {
+            sun: sun.extend(0.0),
+            to_the_sun: hour.to_the_sun.extend(0.0),
+            sky: sky.extend(0.0),
+            air: light.horizon.to_vec3().extend(clear_for),
+            high_air: high.extend(0.0),
+        }
+    }
+}
