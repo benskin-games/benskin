@@ -38,6 +38,7 @@ pub mod lying;
 pub mod map;
 pub mod market;
 pub mod market_day;
+pub mod moving;
 pub mod noise;
 pub mod on_foot;
 pub mod onlookers;

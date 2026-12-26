@@ -27,6 +27,7 @@ pub mod headlamp;
 pub mod kick;
 pub mod knock;
 pub mod look;
+pub mod moving;
 pub mod noise;
 pub mod on_foot;
 pub(crate) mod one_thread;
