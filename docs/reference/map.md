@@ -289,7 +289,8 @@ their bumps and holes, the land between them, and whoever stands or rides there.
   `Hill::STEEPEST`, which is 12%.
 - Uphill, a bike pulls harder in a lower gear, and wins back 60% of what the slope takes. So a tired
   engine still starts there. The bumps of a road do not count as a hill.
-- A hill that reaches the edge of the ground, or any water, would leave a step there.
+- A hill that reaches any water would leave a step there. In the large town, so would a hill at the edge
+  of the ground: its bank is level.
 - A building stands on the lowest corner of its lot, so the hill covers the foot of its upper side.
   On a slope of 11%, that is up to 90 cm for a house 8 metres deep.
 
