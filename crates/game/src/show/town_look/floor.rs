@@ -187,7 +187,9 @@ impl Look {
                     ]
                 }
             }
-            (BuildingKind::StudentRooms, _) => &const { [slab((-10.5, 10.6), (-4.35, 4.35), 0.25)] },
+            (BuildingKind::StudentRooms, _) => {
+                &const { [slab((-10.5, 10.6), (-4.35, 4.35), 0.25)] }
+            }
             (BuildingKind::CopyShop, _) => &const { [slab((-2.05, 2.05), (-1.95, 1.9), 0.16)] },
             (BuildingKind::ChiefHall, _) => &const { [slab((-5.8, 5.8), (-5.8, 5.8), 0.18)] },
             (BuildingKind::Kitchen, _) => &const { [slab((-1.75, 1.8), (-1.45, 1.0), 0.08)] },

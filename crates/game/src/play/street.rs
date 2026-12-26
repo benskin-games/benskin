@@ -117,7 +117,7 @@ pub fn pits(map: &Map) -> Vec<Pit> {
     let strip = is_dug_by_hand(map).then(|| Area::around((0.0, 0.0), (STRIP, HALF_LENGTH)));
     let mut taken: Vec<_> = strip.into_iter().collect();
     // Nobody digs into a speed bump.
-    taken.extend(map.bumps.iter().map(|bump| bump.area(FREE_AROUND_A_BUMP)));
+    taken.extend(map.bumps.iter().map(|bump| bump.area(FREE_AROUND_A_BUMP).bounds()));
     map.pits(&taken)
 }
 

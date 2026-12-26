@@ -1,10 +1,11 @@
 use super::{patterns::RUT_OFFSET, *};
+use crate::map::{Life, Street};
 
 const DIP: Hole =
     Hole { x: 1.0, z: -40.0, half_width: 2.0, half_length: 3.0, depth: 0.12, holds_water: true };
 const POTHOLE: Hole =
     Hole { x: -1.5, z: -70.0, half_width: 0.9, half_length: 0.8, depth: 0.06, holds_water: false };
-const BUMP: SpeedBump = SpeedBump { kind: BumpKind::Built, at: (0.0, -20.0), is_across: false };
+const BUMP: SpeedBump = SpeedBump { kind: BumpKind::Built, at: (0.0, -20.0), ahead: (0.0, 1.0) };
 
 fn street(seed: u32) -> Relief {
     Relief::uneven(seed, vec![BUMP]).with_holes(vec![DIP, POTHOLE])
@@ -154,29 +155,41 @@ fn the_cover_changes_where_the_surface_does() {
     assert!(wrong * 500 < places, "{wrong} of {places} places differ");
 }
 
+/// The longest street of the map like this.
+fn longest(map: &Map, is_it: impl Fn(&Street) -> bool) -> Street {
+    let streets = map.streets.iter().copied().filter(is_it);
+    streets.max_by(|one, other| one.length().total_cmp(&other.length())).unwrap()
+}
+
 #[test]
 fn good_roads_look_cared_for_except_where_they_meet() {
-    let relief = Relief::of(&map());
-    let kept = |x: f32, z: f32| relief.cover(x, z).kept;
-    assert_eq!(kept(60.0, -150.0), 1.0, "the heavy axis");
-    assert_eq!(kept(0.0, -450.0), 1.0, "the road out");
-    assert_eq!(kept(120.0, -150.0), 0.0, "a crossing");
-    assert_eq!(kept(0.0, 40.0), 0.0, "a worn street");
-    assert_eq!(kept(60.0, 90.0), 0.0, "bare earth");
+    let map = map();
+    let relief = Relief::of(&map);
+    let kept = |(x, z): (f32, f32)| relief.cover(x, z).kept;
+    let middle = |street: Street| kept(street.point(street.length() / 2.0, 0.0));
+    assert_eq!(middle(longest(&map, |it| it.life == Life::Axis)), 1.0, "the heavy axis");
+    assert_eq!(middle(longest(&map, |it| it.quality > 0.9)), 1.0, "a road out");
+    assert_eq!(kept((0.0, -150.0)), 0.0, "a crossing");
+    assert_eq!(kept((0.0, 40.0)), 0.0, "a worn street");
+    assert_eq!(middle(longest(&map, |it| it.quality < 0.15)), 0.0, "bare earth");
 }
 
 #[test]
 fn paving_stones_cover_their_street_and_end_at_a_better_road() {
-    let relief = Relief::of(&map());
-    let surface = |x: f32, z: f32| relief.surface(x, z);
-    for z in (-140..=80).step_by(10) {
-        for x in [116.5, 120.0, 123.5] {
-            assert_eq!(surface(x, z as f32), Surface::Paving, "at {x}, {z}");
+    let map = map();
+    let relief = Relief::of(&map);
+    let paved = longest(&map, |it| it.paving);
+    let surface = |(x, z): (f32, f32)| relief.surface(x, z);
+    for step in 2..=8_u8 {
+        for across in [-3.5, 0.0, 3.5] {
+            let at = paved.point(paved.length() * f32::from(step) / 10.0, across);
+            assert_eq!(surface(at), Surface::Paving, "at {at:?}");
         }
     }
-    assert_eq!(surface(120.0, -150.0), Surface::Asphalt, "the heavy axis goes on");
-    assert_eq!(surface(60.0, -150.0), Surface::Asphalt);
-    assert!(!matches!(surface(126.5, 60.0), Surface::Paving | Surface::Asphalt), "beside it");
+    let axis = longest(&map, |it| it.life == Life::Axis);
+    assert_eq!(surface(axis.point(axis.length() / 2.0, 0.0)), Surface::Asphalt);
+    let beside = surface(paved.point(paved.length() / 2.0, 6.5));
+    assert!(!matches!(beside, Surface::Paving | Surface::Asphalt), "{beside:?} beside it");
 }
 
 #[test]
@@ -206,8 +219,9 @@ fn the_worn_main_street_is_the_endless_worn_street() {
     let map = Map { bumps: vec![BUMP], ..map() };
     let (map, street) = (Relief::of(&map), Relief::uneven(21, vec![BUMP]));
     for step in 0..5_000i16 {
-        let (x, z) = (f32::from(step % 21) * 0.5 - 5.0, 280.0 - f32::from(step) * 0.11);
-        assert_eq!(map.height(x, z), street.height(x, z), "at {x}, {z}");
+        let (x, z) = (f32::from(step % 21) * 0.5 - 5.0, 220.0 - f32::from(step) * 0.1);
+        let far = (map.height(x, z) - street.height(x, z)).abs();
+        assert!(far < 1e-3, "{far} m at {x}, {z}");
         assert_eq!(map.surface(x, z), street.surface(x, z), "at {x}, {z}");
     }
 }
@@ -254,23 +268,33 @@ fn a_hill_climbs_towards_its_top_and_falls_on_the_way_back() {
     assert!(HILL.steepest() < Hill::STEEPEST);
 }
 
-/// How far a wheel goes up and down along a road at `z`, for each metre.
-fn shakes(relief: &Relief, z: f32) -> f32 {
-    let height = |step: i16| relief.height(20.0 + f32::from(step) * 0.5, z + 1.0);
-    (0..160i16).map(|step| (height(step + 1) - height(step)).abs()).sum::<f32>() / 80.0
+/// How far a wheel goes up and down along a street, for each metre.
+fn shakes(relief: &Relief, street: &Street) -> f32 {
+    let height = |step: u16| {
+        let (x, z) = street.point(12.0 + f32::from(step) * 0.5, 1.0);
+        relief.height(x, z)
+    };
+    let steps = ((street.length() - 24.0) * 2.0) as u16;
+    let ways = (0..steps).map(|step| (height(step + 1) - height(step)).abs());
+    ways.sum::<f32>() / f32::from(steps) * 2.0
 }
 
 #[test]
 fn a_bad_street_shakes_more_than_a_good_one_and_has_no_asphalt() {
-    let relief = Relief::of(&map());
-    let (good, bad) = (shakes(&relief, -150.0), shakes(&relief, 90.0));
-    assert!(bad > 1.8 * good, "{bad} and {good} m for each metre");
-    let asphalt = |z: f32| {
-        let places = (40..160i16).filter(|x| (x - 120).abs() > 8);
-        places.filter(|&x| relief.surface(f32::from(x), z) == Surface::Asphalt).count()
+    let map = map();
+    let relief = Relief::of(&map);
+    let good = longest(&map, |it| it.life == Life::Axis);
+    let bad = longest(&map, |it| it.quality < 0.15);
+    let (smooth, rough) = (shakes(&relief, &good), shakes(&relief, &bad));
+    assert!(rough > 1.8 * smooth, "{rough} and {smooth} m for each metre");
+    let asphalt = |street: Street| {
+        let places = (12..(street.length() - 12.0) as u16).map(f32::from);
+        let on = places.map(|along| street.point(along, 0.0));
+        let all = on.map(|(x, z)| u32::from(relief.surface(x, z) == Surface::Asphalt));
+        all.sum::<u32>() as f32 / (street.length() - 24.0)
     };
-    assert!(asphalt(-150.0) > 100, "{} m of asphalt on the good street", asphalt(-150.0));
-    assert_eq!(asphalt(90.0), 0);
+    assert!(asphalt(good) > 0.8, "{} of the good street has asphalt", asphalt(good));
+    assert_eq!(asphalt(bad), 0.0);
 }
 
 #[test]

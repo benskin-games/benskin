@@ -77,26 +77,15 @@ impl Map {
 
     /// Finds a place for each of [`Map::buildings`].
     pub(super) fn place_buildings(&self) -> Vec<Building> {
-        let mut rng = Rng::with_seed(u64::from(self.seed) ^ 0x56);
         let mut buildings = self.landmarks();
-        // What a newer street needs goes away, and all others stay where they are.
-        let before = self.before_it_grew();
-        before.build(&before.streets, &before.crossings(), &mut rng, &mut buildings);
         let crossings = self.crossings();
-        let newer = &self.streets[self.first_streets..];
-        buildings.retain(|it| {
-            let goods = it.kind == BuildingKind::Goods;
-            newer.iter().all(|street| !street.area(street.setback() - 0.1).overlaps(it.area))
-                && (!goods || self.is_open(&it.area, &crossings))
-        });
-        let (older, own) = newer.split_at(self.older_streets - self.first_streets);
-        self.build(older, &crossings, &mut rng, &mut buildings);
-        for street in own {
+        for street in &self.streets {
+            // Its own random numbers, so that a change in one street moves no house of another.
             let mut rng = self.numbers_of(street.from, 0x56);
-            self.build(std::slice::from_ref(street), &crossings, &mut rng, &mut buildings);
+            self.build(street, &crossings, &mut rng, &mut buildings);
         }
         yards::raise_the_monuments(&self.places, &mut buildings);
-        landmark::raise(self.region, &self.places, &mut buildings);
+        landmark::raise(&self.places, &mut buildings);
         landmark::raise_the_standing(self.region, &mut buildings);
         buildings.retain(|it| self.waters.leaves(&it.area));
         buildings.extend(self.shortcuts.iter().flat_map(Shortcut::buildings));
@@ -109,24 +98,23 @@ impl Map {
         Rng::with_seed(own ^ u64::from(self.seed) ^ salt)
     }
 
-    /// The buildings along these streets, side by side.
+    /// The buildings along this street, side by side.
     fn build(
         &self,
-        streets: &[Street],
+        street: &Street,
         crossings: &[(f32, f32)],
         rng: &mut Rng,
         buildings: &mut Vec<Building>,
     ) {
-        for street in streets {
-            let ground = street.area(0.0).grown(NEAR_A_STREET);
-            let mut near: Vec<_> =
-                buildings.iter().filter(|it| it.area.overlaps(ground)).copied().collect();
-            let known = near.len();
-            for side in [-1.0, 1.0] {
-                self.around(street).build_a_side(street, side, crossings, rng, &mut near);
-            }
-            buildings.extend(near.drain(known..));
+        let ground = street.area(0.0).grown(NEAR_A_STREET);
+        let mut near: Vec<_> =
+            buildings.iter().filter(|it| it.area.overlaps(ground)).copied().collect();
+        let known = near.len();
+        let map = self.around(street);
+        for side in [-1.0, 1.0] {
+            map.build_a_side(street, side, crossings, rng, &mut near);
         }
+        buildings.extend(near.drain(known..));
     }
 
     /// The buildings on one side of a street, and the goods on the road in front of them.
@@ -187,13 +175,11 @@ impl Map {
 
     /// Finds a place for each of [`Map::objects`].
     pub(super) fn place_objects(&self) -> Vec<Object> {
-        let mut shared = Rng::with_seed(u64::from(self.seed) ^ 0x7ee5);
         let buildings = self.buildings();
         let (lamps, crossings) = (self.lamps(), self.crossings());
         let mut objects: Vec<Object> = Vec::new();
-        for (at, street) in self.streets.iter().enumerate() {
-            let mut own = self.numbers_of(street.from, 0x7ee5);
-            let rng = if at < self.older_streets { &mut shared } else { &mut own };
+        for street in &self.streets {
+            let mut rng = self.numbers_of(street.from, 0x7ee5);
             let ground = street.area(0.0).grown(NEAR_A_STREET);
             let is_near = |(x, z): (f32, f32)| ground.contains(x, z);
             let map = self.around(street);
@@ -202,7 +188,9 @@ impl Map {
             let lamps: Vec<_> = lamps.iter().filter(|it| is_near(it.at)).copied().collect();
             let mut near: Vec<_> = objects.iter().filter(|it| is_near(it.at)).copied().collect();
             let known = near.len();
-            for object in street.poles_and_signs().into_iter().chain(street.plants(rng)) {
+            let signs = warnings::beside(self.region, street);
+            let wanted = street.poles().into_iter().chain(signs).chain(street.plants(&mut rng));
+            for object in wanted {
                 let tries: &[f32] = if object.kind.is_close() { &POLE_TRIES } else { &[0.0] };
                 let places = tries.iter().map(|&along| street.moved(&object, along));
                 let has_room = |it: &Object| {
@@ -260,14 +248,12 @@ impl Map {
 
     /// Finds a place for each of [`Map::vehicles`].
     pub(super) fn place_vehicles(&self) -> Vec<Vehicle> {
-        let mut shared = Rng::with_seed(u64::from(self.seed) ^ 0x7a11);
         let (buildings, lamps, objects) = (self.buildings(), self.lamps(), self.objects());
         let (crossings, relief) = (self.crossings(), Relief::of(self));
         let mut vehicles: Vec<Vehicle> = Vec::new();
-        vehicles.extend(self.streets.iter().filter_map(warnings::broken_bus));
-        for (at, street) in self.streets.iter().enumerate() {
-            let mut own = self.numbers_of(street.from, 0x7a11);
-            let rng = if at < self.older_streets { &mut shared } else { &mut own };
+        vehicles.extend(self.streets.iter().filter_map(|it| warnings::broken_bus(self.region, it)));
+        for street in &self.streets {
+            let mut rng = self.numbers_of(street.from, 0x7a11);
             let ground = street.area(0.0).grown(NEAR_A_STREET);
             let map = self.around(street);
             let buildings: Vec<_> =
@@ -278,7 +264,7 @@ impl Map {
                 let (least, most) = VEHICLES_APART;
                 let mut along = most * rng.f32();
                 while along < street.length() {
-                    let kind = street.life.parked(rng);
+                    let kind = street.life.parked(&mut rng);
                     let keeps_right = rng.f32() >= WRONG_WAY;
                     let gap = least + (most - least) * rng.f32();
                     let is_free = |it: &Vehicle| {
