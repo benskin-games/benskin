@@ -73,17 +73,29 @@ pub(crate) fn go_on(app: &mut App, region: Region, nights: u32) {
 }
 
 impl Making {
-    /// Starts to make this map, if nobody did.
+    /// Starts to make this map with these parts, if nobody did, aside from the work of the ride.
     pub(super) fn make(&mut self, region: Region, days: Days, kinds: &Kinds) {
-        if self.0.as_ref().is_none_or(|it| (it.0, it.1) != (region, days)) {
-            let kinds = kinds.clone();
-            let work = Work::aside(move || {
+        let kinds = kinds.clone();
+        self.start(region, days, || {
+            Work::aside(move || {
                 let (map, relief) = land_after(region, days);
                 let (town, shape) = (Town(map), Shape(relief));
                 let ready = kinds.make(&town, &shape);
                 ((town.0, shape.0), ready)
-            });
-            self.0 = Some((region, days, work));
+            })
+        });
+    }
+
+    /// The same without parts: the picture is dark in the night, so there is time to make them then.
+    fn make_for_the_morning(&mut self, region: Region, days: Days) {
+        self.start(region, days, || {
+            Work::start(move || (land_after(region, days), Ready::default()))
+        });
+    }
+
+    fn start(&mut self, region: Region, days: Days, work: impl FnOnce() -> Work<Prepared>) {
+        if self.0.as_ref().is_none_or(|it| (it.0, it.1) != (region, days)) {
+            self.0 = Some((region, days, work()));
         }
     }
 
@@ -111,7 +123,7 @@ pub(super) fn plugin(app: &mut App) {
 fn prepare(
     (town, today): (Res<Town>, Today),
     (day, prices): (Res<Day>, Res<Prices>),
-    (kinds, mut tomorrow): (Res<Kinds>, ResMut<Tomorrow>),
+    mut tomorrow: ResMut<Tomorrow>,
 ) {
     let days = today.days();
     if day.second() + PREPARED > prices.0.time.day {
@@ -119,7 +131,7 @@ fn prepare(
         if let Some(seeds) = &today.seeds {
             after.seed = seeds.of(Behaviour::Town);
         }
-        tomorrow.make(town.0.region, after, &kinds);
+        tomorrow.make_for_the_morning(town.0.region, after);
     }
 }
 
@@ -129,7 +141,7 @@ fn sleep(
     (town, today): (Res<Town>, Today),
     mut evenings: MessageReader<Evening>,
     mut slept: Local<bool>,
-    (kinds, mut tomorrow): (Res<Kinds>, ResMut<Tomorrow>),
+    mut tomorrow: ResMut<Tomorrow>,
     mut journey: ResMut<Journey>,
 ) {
     *slept |= evenings.read().any(|evening| evening.slept);
@@ -143,7 +155,7 @@ fn sleep(
         *journey = Journey::Sleeps(0.0);
     }
     if matches!(*journey, Journey::Sleeps(_)) {
-        tomorrow.make(town.0.region, days, &kinds);
+        tomorrow.make_for_the_morning(town.0.region, days);
     }
 }
 
