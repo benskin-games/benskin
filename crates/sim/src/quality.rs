@@ -238,6 +238,7 @@ impl Level {
                 everyday_shadow_distance: None,
             },
             Self::Full => RenderSettings {
+                msaa_samples: 8,
                 shadow_distance: 150,
                 street_lamps: 10,
                 bulbs: 16,
