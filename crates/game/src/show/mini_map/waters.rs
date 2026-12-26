@@ -21,8 +21,9 @@ pub(super) fn draw<const N: usize>(
 ) {
     let waters = &map.waters;
     for river in &waters.rivers {
-        let half = river.half_width.max(THINNEST);
-        for ends in river.points().windows(2) {
+        let edges = river.edges();
+        for (ends, wide) in river.points().windows(2).zip(edges.windows(2)) {
+            let half = ((wide[0].0 + wide[0].1 + wide[1].0 + wide[1].1) / 4.0).max(THINNEST);
             let ((x, z), (to_x, to_z)) = (ends[0], ends[1]);
             let long = (to_x - x).hypot(to_z - z).max(f32::MIN_POSITIVE);
             let ahead = ((to_x - x) / long, (to_z - z) / long);
@@ -52,8 +53,9 @@ mod tests {
         draw(&mut sheet, &map, |paint| paint);
         assert_eq!(sheet.at(-600.0, 750.0), WATER, "the sea");
         assert_eq!(sheet.at(-600.0, 640.0), [0; 3], "land");
-        let river = map.waters.rivers[0].points();
-        let mouth = river.iter().find(|point| point.1 > 620.0).copied().unwrap_or_default();
-        assert_eq!(sheet.at(mouth.0, mouth.1), WATER, "the large river");
+        let rivers = map.waters.rivers.iter().flat_map(|river| river.points());
+        let mut in_the_picture = rivers.filter(|point| area.contains(point.0, point.1));
+        let mouth = in_the_picture.next().copied().unwrap_or_default();
+        assert_eq!(sheet.at(mouth.0, mouth.1), WATER, "a river");
     }
 }

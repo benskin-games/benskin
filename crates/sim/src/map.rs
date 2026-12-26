@@ -16,26 +16,32 @@ mod area;
 pub(crate) mod beside;
 mod building;
 mod bump;
+mod days;
+mod filling;
 mod hill;
 mod known;
 mod lamp;
 mod landmark;
 mod life;
 mod object;
+mod row;
 mod runners;
 mod street;
+mod surface;
 mod ways;
 
 pub use area::{Area, Lot};
-pub use building::{Building, BuildingKind};
+pub use building::{Building, BuildingKind, CHAIR};
 pub use bump::{BumpKind, Pit, SpeedBump};
+pub use days::Days;
 pub use hill::Hill;
 pub use lamp::{LAMP_SPACING, StreetLamp};
 pub use life::Life;
-pub use object::{Object, ObjectKind, Vehicle, VehicleKind};
+pub use object::{Crop, Object, ObjectKind, Vehicle, VehicleKind};
+pub use street::{HALF_PATH, OnStreet, Street};
 pub(crate) use street::{MAIN_SETBACK, POLE_ASIDE};
 use street::{ON_IT, apart};
-pub use street::{OnStreet, Street};
+pub(crate) use surface::quality;
 
 /// The quality of a street that nobody looked after since long ago: patches of asphalt and ruts.
 pub const WORN: f32 = 0.4;
@@ -166,6 +172,8 @@ pub struct Map {
     pub workshop: Option<(f32, f32)>,
     /// The hills. Without any, the ground is level apart from its bumps.
     pub hills: Vec<Hill>,
+    /// What the nights of a game changed.
+    pub days: Days,
 }
 
 /// Half the width of the ground on the two sides of the main street and of the road out.
@@ -229,6 +237,27 @@ impl Map {
         self.zones.iter().any(|zone| zone.area.contains(x, z))
     }
 
+    /// Whether the whole lot is on the ground, with this much more ground around it. It may lie on
+    /// several areas that touch each other, but in the large town: there all houses stay where they are
+    /// until its streets are drawn again.
+    fn holds(&self, lot: &Lot, around: f32) -> bool {
+        let is_in = |area: &Area| lot.corners().iter().all(|&(x, z)| area.contains(x, z));
+        if self.ground.iter().any(|area| is_in(&area.grown(-around))) {
+            return true;
+        }
+        if self.region == Region::LargeTown {
+            return false;
+        }
+        let corners = lot.grown(around).corners();
+        corners.iter().zip(corners.iter().cycle().skip(1)).all(|(from, to)| {
+            let (x, z) = (to.0 - from.0, to.1 - from.1);
+            let steps = (x.hypot(z) / BORDER_STEP).ceil().max(1.0);
+            (0..steps as u16)
+                .map(|step| f32::from(step) / steps)
+                .all(|share| self.has_ground(from.0 + x * share, from.1 + z * share))
+        })
+    }
+
     /// The border of the ground, as straight lines from one corner to the next.
     #[must_use]
     pub fn outline(&self) -> Vec<((f32, f32), (f32, f32))> {
@@ -255,33 +284,8 @@ impl Map {
     }
 }
 
-/// The quality of the road at `x`, `z` with these streets, the main ones first.
-pub(crate) fn quality(streets: &[Street], x: f32, z: f32) -> f32 {
-    let mut quality = WORN;
-    let mut main_road: f32 = 0.0;
-    for street in streets.iter().filter(|street| street.main) {
-        let place = street.locate(x, z);
-        let near = 1.0 - smooth(HALF_WIDTH + 1.0, HALF_WIDTH + 8.0, place.across.abs());
-        // Two main streets that follow each other share the metres where one becomes the other.
-        let half = QUALITY_CHANGES_OVER / 2.0;
-        let inside = place.along.min(street.length() - place.along).max(0.0);
-        let here = smooth(-half, half, inside - place.beyond);
-        quality += (street.quality - WORN) * near * here;
-        // Another street may go on from the end of the last one.
-        main_road = main_road.max(near * (1.0 - smooth(0.0, half, place.beyond)));
-    }
-    for street in streets.iter().filter(|street| !street.main) {
-        let place = street.locate(x, z);
-        let near = 1.0 - smooth(HALF_WIDTH, HALF_WIDTH + 4.0, place.across.abs().max(place.beyond));
-        quality += (street.quality - quality) * near * (1.0 - main_road);
-    }
-    quality
-}
-
-/// Whether the whole lot is on this ground.
-fn holds(ground: &Area, lot: &Lot) -> bool {
-    lot.corners().iter().all(|&(x, z)| ground.contains(x, z))
-}
+/// Between two points of the border of a lot where [`Map::holds`] looks for ground, in metres.
+const BORDER_STEP: f32 = 2.0;
 
 /// 0 up to `from`, 1 after `to`, and a smooth slope in between.
 pub(crate) fn smooth(from: f32, to: f32, value: f32) -> f32 {

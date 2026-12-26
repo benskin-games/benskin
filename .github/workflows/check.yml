@@ -12,7 +12,7 @@ permissions:
 
 concurrency:
   group: check-${{ github.ref }}
-  # On main, a run always ends, so that merges in a row do not leave main unchecked and without a cache.
+  # On main, a run always ends, so that merges in a row do not leave main unchecked.
   # GitHub keeps only the newest run in waiting.
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
@@ -66,10 +66,7 @@ jobs:
         with:
           persist-credentials: false
       - uses: jdx/mise-action@v5
-      # The first part builds for the lints and for the tests, so its build serves all parts.
       - uses: ./.github/actions/rust-cache
-        with:
-          save: ${{ github.ref == 'refs/heads/main' && matrix.part == 1 }}
       # Sounds and gamepads need them on Linux.
       - run: sudo apt-get update && sudo apt-get install -y libasound2-dev libudev-dev
       - if: matrix.part == 1
@@ -82,8 +79,6 @@ jobs:
         run: just test-part ${{ matrix.part }} 4
       - if: matrix.part == 1
         run: just ride 5000
-      - if: github.ref == 'refs/heads/main' && matrix.part == 1
-        run: scripts/kept-build.sh save
 
   # One name for all of the above. A skipped Rust part is fine only when `quick` said that it has no work.
   all:

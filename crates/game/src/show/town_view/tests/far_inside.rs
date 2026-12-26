@@ -34,8 +34,8 @@ fn in_front(face: Face, point: Vec3) -> Option<f32> {
 fn no_far_face_lies_on_a_nearer_one() {
     let mut shared = Vec::new();
     for (look, [whole, middle, far]) in &MADE.looks {
-        // Each plant shows one of its looks at a time.
-        if look.is_plant() {
+        // Plants and goods on the ground show one of their looks at a time.
+        if look.is_plant() || look.is_spread_goods() {
             continue;
         }
         let near: Vec<Face> = [whole, middle].into_iter().flat_map(faces).collect();

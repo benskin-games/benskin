@@ -23,6 +23,9 @@ const DAY: [(f32, f32); 9] = [
 /// Where shops and bars are open late, this share stays at least.
 const LATE: f32 = 0.45;
 
+/// Out of this many women, the last one expects a child.
+const EXPECTS: u8 = 6;
+
 /// Someone who walks through the town.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Walker {
@@ -40,12 +43,22 @@ pub enum Walker {
     Pupil,
     /// A child.
     Child,
+    /// A woman who picks tea.
+    Picker,
 }
 
 impl Walker {
     /// Everyone.
-    pub const ALL: [Self; 7] =
-        [Self::Woman, Self::Man, Self::Elder, Self::Mother, Self::Seller, Self::Pupil, Self::Child];
+    pub const ALL: [Self; 8] = [
+        Self::Woman,
+        Self::Man,
+        Self::Elder,
+        Self::Mother,
+        Self::Seller,
+        Self::Pupil,
+        Self::Child,
+        Self::Picker,
+    ];
 
     /// How fast they walk, in metres per second.
     #[must_use]
@@ -58,6 +71,8 @@ impl Walker {
             Self::Seller => 1.2,
             Self::Pupil => 1.35,
             Self::Child => 1.1,
+            // The rows are narrow, and her eyes are on the leaves.
+            Self::Picker => 0.8,
         }
     }
 
@@ -65,6 +80,14 @@ impl Walker {
     #[must_use]
     pub fn is_young(self) -> bool {
         matches!(self, Self::Pupil | Self::Child)
+    }
+
+    /// Whether a fast bike can knock over the one with this number. No child, no mother with her baby,
+    /// and no woman who expects one.
+    #[must_use]
+    pub fn can_fall(self, number: u8) -> bool {
+        let expects = self == Self::Woman && number % EXPECTS == EXPECTS - 1;
+        !(self.is_young() || self == Self::Mother || expects)
     }
 }
 
@@ -102,4 +125,11 @@ pub(super) fn together(dice: &mut Rng, hour: f32) -> Vec<Walker> {
         ..0.72 => vec![adult(dice), adult(dice), adult(dice)],
         _ => vec![adult(dice)],
     }
+}
+
+/// Who sits together at a table of a bar: one or two adults.
+pub(super) fn guests(dice: &mut Rng) -> Vec<Walker> {
+    use Walker::{Elder, Man, Woman};
+    let count = if dice.f32() < 0.35 { 1 } else { 2 };
+    (0..count).map(|_| [Man, Man, Man, Woman, Woman, Elder][dice.usize(..6)]).collect()
 }

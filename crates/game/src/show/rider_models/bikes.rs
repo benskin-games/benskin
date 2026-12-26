@@ -11,12 +11,13 @@ use bevy::{
 
 use crate::{
     bike_view::BETWEEN_THE_AXLES,
+    figure::{self, on_a_body},
     quality::{self, QualityChoice},
     riders::load_behind,
-    riders_view::{BIKE_COLORS, LIGHT},
+    riders_view::{BIKE_COLORS, LIGHT, load_of},
     soup::{Soup, Spare},
     town_view::texel,
-    view::CHARCOAL,
+    view::{CHARCOAL, CREAM},
 };
 
 const BIKE: &str = "models/player-bike-light.glb";
@@ -98,6 +99,9 @@ pub(crate) struct Paint {
 pub(crate) struct Bikes {
     /// Without its wheels, then all of it with few triangles.
     pub(super) looks: HashMap<Paint, [Handle<Mesh>; 2]>,
+    /// With a rider and three clients in soft shapes, for the light levels: their models would be too
+    /// many triangles. The head of the rider turns, so it is not in it.
+    pub(super) with_clients: Vec<Handle<Mesh>>,
     pub(super) wheel: Handle<Mesh>,
     /// Front and rear, in the space of the model.
     pub(super) axles: [Vec3; 2],
@@ -107,13 +111,30 @@ pub(crate) struct Bikes {
     pub(super) glowing: Handle<StandardMaterial>,
 }
 
+#[cfg(test)]
+impl Bikes {
+    /// Only this look, for the tests.
+    pub(super) fn with_one_look(paint: Paint, look: [Handle<Mesh>; 2]) -> Self {
+        Self {
+            looks: HashMap::from([(paint, look)]),
+            with_clients: Vec::new(),
+            wheel: Handle::default(),
+            axles: [Vec3::ZERO; 2],
+            glass: Handle::default(),
+            headlamp: Vec3::ZERO,
+            painted: Handle::default(),
+            glowing: Handle::default(),
+        }
+    }
+}
+
 pub(super) fn load(mut commands: Commands, assets: Res<AssetServer>) {
     commands.insert_resource(Files { bike: assets.load(BIKE), mattress: assets.load(MATTRESS) });
 }
 
 /// What is needed to read the triangles of a file.
 #[derive(SystemParam)]
-pub(super) struct Shapes<'w> {
+pub(crate) struct Shapes<'w> {
     files: Res<'w, Assets<Gltf>>,
     nodes: Res<'w, Assets<GltfNode>>,
     shapes: Res<'w, Assets<GltfMesh>>,
@@ -124,7 +145,11 @@ pub(super) struct Shapes<'w> {
 
 impl Shapes<'_> {
     /// The parts of a file by their names, each where it is in the model.
-    fn parts(&self, file: &Handle<Gltf>, paint: impl Fn([f32; 4]) -> [f32; 4]) -> Vec<Piece> {
+    pub(crate) fn parts(
+        &self,
+        file: &Handle<Gltf>,
+        paint: impl Fn([f32; 4]) -> [f32; 4],
+    ) -> Vec<Piece> {
         let Some(file) = self.files.get(file) else { return Vec::new() };
         let nodes = || file.nodes.iter().filter_map(|it| self.nodes.get(it));
         let is_inside = |name: &str| {
@@ -150,6 +175,16 @@ impl Shapes<'_> {
         parts
     }
 
+    /// The light copy of a model with one part. It has no picture of its own, so it takes its colours
+    /// from the one of the whole model.
+    pub(crate) fn light_copy(&self, light: &Handle<Gltf>, whole: &Handle<Gltf>) -> Option<Soup> {
+        let shape =
+            |file| self.shapes.get(self.files.get(file)?.meshes.first()?)?.primitives.first();
+        let picture = self.materials.get(shape(whole)?.material.as_ref()?)?;
+        let image = self.images.get(picture.base_color_texture.as_ref()?)?;
+        Soup::read(self.meshes.get(&shape(light)?.mesh)?, |at| texel(image, at))
+    }
+
     fn read(&self, shape: &GltfPrimitive, paint: impl Fn([f32; 4]) -> [f32; 4]) -> Option<Soup> {
         let texture = self.materials.get(shape.material.as_ref()?)?.base_color_texture.as_ref()?;
         let image = self.images.get(texture)?;
@@ -158,9 +193,9 @@ impl Shapes<'_> {
 }
 
 /// A named part of a model.
-struct Piece {
+pub(crate) struct Piece {
     name: String,
-    soup: Soup,
+    pub(crate) soup: Soup,
     at: Vec3,
 }
 
@@ -283,6 +318,7 @@ pub(super) fn build_bikes(
     let at = |name: &str| parts.iter().find(|it| it.name == name).map_or(Vec3::ZERO, |it| it.at);
     let axles = [at(FRONT_WHEEL), at(REAR_WHEEL[0])];
     let mut looks = HashMap::new();
+    let mut with_clients = Vec::new();
     let own =
         [&joined(&parts, |name| !is_wheel(name) && name != STAND), &simple_bike(&parts, axles)];
     looks.insert(STOLEN, own.map(|bike| assets.add(bike.mesh())));
@@ -292,6 +328,10 @@ pub(super) fn build_bikes(
         let parts = shapes.parts(&files.bike, |color| if is_yellow(color) { paint } else { color });
         let whole = joined(&parts, |name| !is_wheel(name) && name != STAND);
         let simple = simple_bike(&parts, axles);
+        let mut full = simple.clone();
+        full.join(figure::rider(CREAM));
+        full.join(load_of(Manner::ThreeClients, true));
+        with_clients.push(assets.add(on_a_body(&full)));
         for has_mattress in [false, true] {
             let meshes = [&whole, &simple].map(|bike| {
                 let mut bike = bike.clone();
@@ -306,6 +346,7 @@ pub(super) fn build_bikes(
     let headlamp = joined(&parts, |name| name == HEADLAMP).middle();
     commands.insert_resource(Bikes {
         looks,
+        with_clients,
         wheel: assets.add(wheel_of(&parts).mesh()),
         axles,
         // Ahead is `-z`, as for its glow.

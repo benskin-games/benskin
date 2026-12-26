@@ -1,24 +1,30 @@
 //! Which models each thing of the town is made of, and from how far each of its looks shows.
 //! `assets/models/SOURCES.txt` says where the models come from.
 
-use std::f32::consts::FRAC_PI_2;
-
 use benskin_sim::{
     clutter::Clutter,
-    map::{BuildingKind, ObjectKind, VehicleKind},
+    map::{BuildingKind, Crop, ObjectKind, VehicleKind},
+    market::Pitch,
 };
 use bevy::prelude::*;
 
-use crate::{lamps, ministry_look, parts, vehicle_look, wares};
+use crate::{
+    goods_look, lamps, landmark_look, ministry_look, parts, vehicle_look, village_look, wares,
+};
 
 mod bridges;
 mod clutter;
 mod dress;
 mod floor;
+mod glow;
+mod hill;
 mod light;
 mod models;
+mod objects;
+mod statues;
 mod trees;
 mod village;
+mod worn;
 
 pub use bridges::BridgeLook;
 pub(crate) use dress::dress_of;
@@ -56,6 +62,13 @@ pub(crate) enum Part {
     Model(&'static str, Transform),
     /// A plain box: its middle, its size and its colour.
     Plain(Vec3, Vec3, Color),
+}
+
+/// A model that wears a texture, and where it stands in its look.
+pub(crate) struct Worn {
+    /// The whole one, and a light copy that shows the same texture.
+    pub(crate) files: [&'static str; 2],
+    pub(crate) place: Transform,
 }
 
 /// From how far each look shows, in metres.
@@ -106,10 +119,17 @@ impl Look {
             // Through the gate and the yard.
             (BuildingKind::MinistryOffice, _) => &[(0.0, 10.4)],
             (BuildingKind::CouncilHall, _) => &[(0.0, 6.8)],
+            (BuildingKind::EarthHouse, 0) => &[(-0.5, 2.5)],
+            (BuildingKind::EarthHouse, _) => &[(0.78, 2.5)],
             // Under the arches.
             (BuildingKind::TradingHouse, _) => &[(0.0, 3.8)],
+            (BuildingKind::HillHouse, _) => hill::door(edition),
             // Through the open gate, past the heap of scrap, into the hut at the back.
             (BuildingKind::Scrapyard, _) => &[(-0.9, 4.7), (-3.3, 5.3), (-3.3, 6.8)],
+            // Through the doors below the glass.
+            (BuildingKind::Cathedral, _) => &[(2.6, 9.0)],
+            // Through the porch.
+            (BuildingKind::RoundChurch, _) => &[(1.95, 7.2)],
             (BuildingKind::TownHall, _) => &[(0.0, 4.2)],
             // The middle one of its three ways in.
             (BuildingKind::CoveredMarket, _) => &[(-1.72, 3.2)],
@@ -131,6 +151,8 @@ impl Look {
                 | BuildingKind::StationGate
                 | BuildingKind::WaterTower
                 | BuildingKind::ChiefHall
+                | BuildingKind::HillMast
+                | BuildingKind::HillShed
                 | BuildingKind::FishShelter
                 | BuildingKind::Smokehouse
                 | BuildingKind::Lighthouse
@@ -148,7 +170,24 @@ impl Look {
                 | BuildingKind::StadiumWall
                 | BuildingKind::Floodlight
                 | BuildingKind::Goal
-                | BuildingKind::MarketShed,
+                | BuildingKind::MarketShed
+                | BuildingKind::RiderMonument
+                | BuildingKind::DrumMonument
+                | BuildingKind::ZebuStatue
+                | BuildingKind::CattlePen
+                | BuildingKind::CattleShed
+                | BuildingKind::CattleRamp
+                | BuildingKind::CocoaDryer
+                | BuildingKind::BananaShed
+                | BuildingKind::FisherStatue
+                | BuildingKind::RailwayStatue
+                | BuildingKind::TraderStatue
+                | BuildingKind::RunnerStatue
+                | BuildingKind::OldBaobab
+                | BuildingKind::KapokTree
+                | BuildingKind::CocoaTree
+                | BuildingKind::BananaTree
+                | BuildingKind::OpenHut,
                 _,
             ) => &[],
         }
@@ -160,9 +199,10 @@ impl Look {
             BuildingKind::House => 5,
             BuildingKind::Goods => 7,
             BuildingKind::Villa | BuildingKind::Shop | BuildingKind::Display => 4,
-            BuildingKind::TwoStorey | BuildingKind::Unfinished | BuildingKind::StadiumWall => 3,
+            BuildingKind::TwoStorey | BuildingKind::Unfinished => 3,
+            BuildingKind::HillHouse | BuildingKind::StadiumWall => 3,
             BuildingKind::Rooms | BuildingKind::TradingHouse | BuildingKind::StiltHouse => 2,
-            BuildingKind::Terrace | BuildingKind::Stall => 2,
+            BuildingKind::Terrace | BuildingKind::Stall | BuildingKind::EarthHouse => 2,
             BuildingKind::MinistrySlab | BuildingKind::MinistryOffice => 2,
             _ => 1,
         }
@@ -181,7 +221,8 @@ impl Look {
             .flat_map(|kind| (0..Self::editions(kind)).map(move |it| Self::Building(kind, it)));
         buildings
             .chain(ObjectKind::ALL.map(Self::Object))
-            .chain(Tree::ALL.map(Self::Tree))
+            .chain([Crop::Tea, Crop::Coffee].map(|it| Self::Object(ObjectKind::Crop(it))))
+            .chain(Tree::ALL.into_iter().chain([Tree::Kapok]).map(Self::Tree))
             .chain(Clutter::ALL.map(Self::Beside))
             .chain(VehicleKind::ALL.map(Self::Vehicle))
             .chain(wares::PARTS.map(Self::Ware))
@@ -257,6 +298,7 @@ impl Look {
         matches!(
             self,
             Self::Tree(_)
+                | Self::Object(ObjectKind::Crop(_))
                 | Self::Object(LargeTree | SmallTree | Palm | BananaPlant | Bush)
                 | Self::Beside(Clutter::Bougainvillea)
         )
@@ -267,33 +309,15 @@ impl Look {
         self.is_plant() || village::stands_alone(self)
     }
 
-    /// The files of its model when a texture gives its colours, as for a vehicle, a ministry or a boat:
-    /// the whole one, and a light copy that shows the same texture.
-    pub(crate) fn textured(self) -> Option<[&'static str; 2]> {
+    /// Whether it is made of goods that wear the picture of the market.
+    pub(crate) fn is_spread_goods(self) -> bool {
+        use Pitch::{Cane, Harvest, Leaves, Medicine, Orchard, Smoked};
         match self {
-            Self::Vehicle(kind) => Some(vehicle_look::models(kind)),
-            Self::Building(BuildingKind::Scrapyard, _) => {
-                Some(["building-scrapyard", "building-scrapyard-simple"])
+            Self::Beside(Clutter::Market(pitch)) => {
+                matches!(pitch, Leaves | Smoked | Medicine | Orchard | Cane | Harvest)
             }
-            Self::Building(kind, edition) => {
-                ministry_look::models(kind, edition).or_else(|| village::models(self))
-            }
-            _ => village::models(self),
-        }
-    }
-
-    /// Where the files of `textured` stand, seen from the middle of its ground. The front of a vehicle
-    /// or a boat is at `-x` in its file, and that of anything else at `+z`.
-    pub(crate) fn turned(self) -> Transform {
-        match self {
-            Self::Vehicle(_)
-            | Self::Beside(Clutter::Boat | Clutter::BlueBoat | Clutter::OldBoat) => {
-                Transform::from_rotation(Quat::from_rotation_y(FRAC_PI_2))
-            }
-            Self::Building(kind, edition) => {
-                Transform::from_xyz(0.0, 0.0, ministry_look::ahead(kind, edition))
-            }
-            _ => Transform::IDENTITY,
+            Self::Ware(part) => goods_look::of(part).is_some(),
+            _ => false,
         }
     }
 
@@ -305,8 +329,22 @@ impl Look {
             Self::Building(BuildingKind::Unfinished, 0) => {
                 unfinished().into_iter().map(|(at, size)| (at, size, None)).collect()
             }
+            Self::Building(
+                kind @ (BuildingKind::RiderMonument | BuildingKind::DrumMonument),
+                _,
+            ) => statues::boxes(kind),
             Self::Building(BuildingKind::Scrapyard, _) => models::scrapyard(),
+            Self::Building(kind, _) if landmark_look::models(kind).is_some() => {
+                landmark_look::frame(kind)
+            }
+            _ if self.is_spread_goods() => goods_look::frame(&self.parts()),
+            Self::Building(BuildingKind::HillHouse, edition) => hill::house(edition),
+            Self::Building(BuildingKind::HillMast, _) => hill::mast(),
+            Self::Building(BuildingKind::HillShed, _) => hill::market_shed(),
             Self::Vehicle(kind) => vehicle_look::frame(kind),
+            Self::Building(BuildingKind::EarthHouse | BuildingKind::OpenHut, _) => {
+                village_look::frame(self)
+            }
             Self::Building(kind, edition) if village::models(self).is_none() => {
                 ministry_look::frame(kind, edition)
             }

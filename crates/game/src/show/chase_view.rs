@@ -10,6 +10,7 @@ use bevy::{
 use crate::{
     chase::Chaser,
     crossing_view::{self, Block, EARTH, KHAKI, blocks, built},
+    small::Small,
     view::{CHARCOAL, CREAM, painted},
     walking::{DrawnNear, Going, Model, StandIn, Variant},
 };
@@ -102,11 +103,15 @@ fn dress(
             Beast::Hen => Model::Hen,
         };
         let on_the_ground = Transform::from_xyz(0.0, ground, 0.0).with_rotation(model.ahead());
-        commands
-            .entity(body)
-            .insert((Going::default(), DrawnNear(NEAR_ON_LOW)))
-            .with_child((StandIn, shape, paint.clone()))
-            .with_child((model, Variant { number, ..default() }, on_the_ground));
+        let plain = commands.spawn((StandIn, shape, paint.clone(), ChildOf(body))).id();
+        commands.entity(body).insert((Going::default(), DrawnNear(NEAR_ON_LOW))).with_child((
+            model,
+            Variant { number, ..default() },
+            on_the_ground,
+        ));
+        if beast == Beast::Hen {
+            commands.entity(plain).insert(Small::HEN);
+        }
         if let Some(mouth) = mouth(beast) {
             let held = Transform::from_translation(mouth + Vec3::Y * ground);
             commands.entity(body).with_child((

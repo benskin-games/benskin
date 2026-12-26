@@ -6,9 +6,12 @@ use benskin_sim::day::Sleeps;
 use benskin_sim::{
     colleagues::Opinion,
     day::{
-        DayReport, Driver, Habit, Manners, Parks, Rider, SecondClient, Shortcuts, Trust,
-        average_net, average_net_in, average_net_in_a_row, play, play_in_a_row,
+        DayReport, Drinks, Driver, FallenPole, Habit, Manners, Moves, Parks, Rider, SecondClient,
+        Shortcuts, Trust, average_net, average_net_in, average_net_in_a_row, play, play_in_a_row,
     },
+    destination::Way,
+    fare::Conditions,
+    hurry::Hurry,
     shop::{Item, Kit},
     tariffs::Tariffs,
     weather::Weather,
@@ -34,7 +37,8 @@ fn main() -> ExitCode {
     if !tariffs.calibrated {
         println!("Prices are placeholders (data/tariffs.toml, calibrated = false).");
     }
-    println!("{:<18}{:>12}{:>16}", "Rider", "Net (FCFA)", "Owner paid (%)");
+    fares(&tariffs);
+    println!("\n{:<18}{:>12}{:>16}", "Rider", "Net (FCFA)", "Owner paid (%)");
     for rider in Rider::ALL {
         let paid = (0..days).filter(|&day| play(rider, &tariffs, u64::from(day)).net >= 0).count();
         let share = 100 * paid as u64 / u64::from(days);
@@ -84,14 +88,52 @@ fn main() -> ExitCode {
         println!("{:<18}{net:>12}", format!("{shortcuts:?}"));
     }
 
+    println!("\n{:<18}{:>12}", "Fallen poles", "Net (FCFA)");
+    for pole in [FallenPole::GoesAround, FallenPole::Pays, FallenPole::PaysWhenItLasts] {
+        let reports = play_in_a_row(Driver { pole, ..keeps_a_bike }, &tariffs, 0, days);
+        let net = reports.iter().map(|day| day.net).sum::<i64>() / i64::from(days);
+        println!("{:<18}{net:>12}", format!("{pole:?}"));
+    }
+
     println!("\n{:<18}{:>12}", "Second client", "Net (FCFA)");
     for second in [SecondClient::Never, SecondClient::Always, SecondClient::WhenItFits] {
         let name = format!("{second:?}");
         println!("{name:<18}{:>12}", average_net(Driver { second, ..bare }, &tariffs, days));
     }
+    println!("\n{:<18}{:>12}", "At the bar", "Net (FCFA)");
+    for drinks in Drinks::ALL {
+        let name = format!("{drinks:?}");
+        println!("{name:<18}{:>12}", average_net(Driver { drinks, ..bare }, &tariffs, days));
+    }
+    println!("\n{:<18}{:>12}", "Moving house", "Net (FCFA)");
+    for moves in [Moves::Never, Moves::RushesOn, Moves::TiesOften, Moves::LooksBack] {
+        let name = format!("{moves:?}");
+        println!("{name:<18}{:>12}", average_net(Driver { moves, ..bare }, &tariffs, days));
+    }
     parked_bikes(&tariffs, days);
     nights(&tariffs, days);
     ExitCode::SUCCESS
+}
+
+/// What rides of some lengths cost, at a moment that moves no price, and at the cheapest and the
+/// dearest one.
+fn fares(tariffs: &Tariffs) {
+    println!("{:<18}{:>12}{:>20}", "Ride (s)", "Metres", "Price (FCFA)");
+    let calm = Conditions {
+        weather: Weather::Dry,
+        is_dark: false,
+        hour: 10.0,
+        hurry: Hurry::Ordinary,
+        gives_in: 0.5,
+    };
+    let cheap = Conditions { hour: 13.0, hurry: Hurry::Unhurried, gives_in: 0.0, ..calm };
+    let dear = Conditions { weather: Weather::Rain, gives_in: 1.0, ..calm };
+    for seconds in [10.0, 30.0, 60.0, 180.0, 600.0] {
+        let way = Way::usual(seconds);
+        let [cheap, usual, dear] =
+            [cheap, calm, dear].map(|now| tariffs.income.fare(&way, &now).price);
+        println!("{seconds:<18}{:>12.0}{:>20}", way.metres, format!("{usual} ({cheap}-{dear})"));
+    }
 }
 
 /// What each way to look after the parked bike earns, in months of 30 days.

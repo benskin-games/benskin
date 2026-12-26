@@ -10,6 +10,7 @@ use crate::{
     crossing::Crosser,
     floored::Floored,
     pedestrians::Pedestrian,
+    small::Small,
     view::{CHARCOAL, CREAM, RIPE_PLANTAIN, painted},
     walking::{Going, Model, Rolls, StandIn, Variant, ZEBU},
 };
@@ -67,8 +68,11 @@ fn dress(
     for (body, crosser) in &bodies {
         let look = crosser.number % crosser.who.looks();
         let plain = looks_made.plain((crosser.who, look), &mut meshes, &mut materials);
-        let figure = (Figure, StandIn, plain);
-        commands.entity(body).insert(Going::default()).with_child(figure);
+        let mut figure = commands.spawn((Figure, StandIn, plain, ChildOf(body)));
+        if let Some(small) = Small::of(crosser.who) {
+            figure.insert(small);
+        }
+        commands.entity(body).insert(Going::default());
         for (model, place) in models(crosser.who, look) {
             let variant = Variant { coat: look, number: crosser.number };
             commands.entity(body).with_child((model, variant, place));

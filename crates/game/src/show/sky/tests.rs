@@ -55,6 +55,15 @@ fn the_heaviest_rain_never_hides_the_road() {
 }
 
 #[test]
+fn the_thickest_fog_never_hides_the_road_and_adds_nothing_to_the_rain() {
+    let dry = Air::dry().in_the_fog(1.0);
+    assert!((-(56.0 * dry.haze).powi(2)).exp() > 0.7, "{dry:?}");
+    assert!(dry.haze > 2.0 * Air::dry().haze, "{dry:?}");
+    let rain = Air::of(Weather::Rain);
+    assert_eq!(rain.in_the_fog(1.0).haze, rain.haze);
+}
+
+#[test]
 fn the_dust_of_a_strong_sun_never_hides_the_road() {
     let air = later(Air::dry(), Weather::StrongSun, None, 600.0);
     assert!((-(56.0 * air.haze).powi(2)).exp() > 0.9, "{air:?}");
@@ -364,4 +373,17 @@ fn rain_is_darker_at_night_than_by_day() {
     let level =
         |hour| StreetLight::of(&Daylight::at(hour), &Air::of(Weather::Rain)).level.luminance();
     assert!(level(NIGHT) < 0.5 * level(12.0));
+}
+
+#[test]
+fn a_light_rain_beats_the_water_less_and_hides_less_of_the_street() {
+    let mut app = street_in(Weather::Rain, 1.0);
+    let heavy = *app.world().resource::<Air>();
+    app.insert_resource(Day::under(Sky::always_raining(0.3)));
+    half_a_minute(&mut app);
+    let light = *app.world().resource::<Air>();
+    assert!((light.rain - 0.3).abs() < 0.02 && heavy.rain > 0.95, "{light:?}, {heavy:?}");
+    assert!(light.haze < heavy.haze && light.sunlight > heavy.sunlight, "{light:?}");
+    assert!((sheets(&app).1.rain - light.rain).abs() < 0.01);
+    assert_eq!(shown(&mut app), ["Rain"]);
 }

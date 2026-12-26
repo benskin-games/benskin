@@ -11,6 +11,9 @@ use crate::{
     town_look::Look,
 };
 
+/// The food of one look, whole and light, and what it wears.
+pub(super) type Food = ([Handle<Mesh>; 2], Handle<StandardMaterial>);
+
 /// The meshes of each look, from near to far, and the material that they share.
 #[derive(Resource)]
 pub(super) struct Looks {
@@ -27,6 +30,8 @@ pub(super) struct Looks {
     /// The materials of the looks that have a texture. Those that wear the same picture share one.
     pub(super) textured: HashMap<Look, Handle<StandardMaterial>>,
     pub(super) rolling: HashMap<Look, Rolling<Handle<Mesh>>>,
+    /// The food of each look, whole and light, and what it wears.
+    pub(super) food: HashMap<Look, Food>,
     papers: HashMap<Handle<Image>, Handle<StandardMaterial>>,
 }
 
@@ -47,6 +52,7 @@ impl FromWorld for Looks {
                 .add(StandardMaterial { unlit: true, ..default() }),
             textured: HashMap::new(),
             rolling: HashMap::new(),
+            food: HashMap::new(),
             papers: HashMap::new(),
         }
     }
@@ -61,19 +67,24 @@ impl Looks {
         (meshes, materials): (&mut Assets<Mesh>, &mut Assets<StandardMaterial>),
         shrinking: &mut Shrinking,
     ) {
-        let Made { meshes: details, patch, cloth, paint, rolling, .. } = made;
+        let Made { meshes: details, patch, cloth, paint, rolling, food, .. } = made;
         self.meshes.insert(look, details.map(|mesh| meshes.add(mesh)));
         self.patches.extend(patch.map(|mesh| (look, meshes.add(mesh))));
         self.cloth.extend(cloth.map(|copies| (look, copies.map(|mesh| meshes.add(mesh)))));
         self.rolling.extend(rolling.map(|rolling| (look, rolling.kept(|part| meshes.add(part)))));
-        if let Some(paint) = paint
-            && let Some(picture) = paint.base_color_texture.clone()
-        {
+        let mut paper_with = |paint: StandardMaterial| {
+            let picture = paint.base_color_texture.clone()?;
             let paper = self.papers.entry(picture).or_insert_with_key(|picture| {
                 shrinking.add(picture.clone());
                 materials.add(paint)
             });
-            self.textured.insert(look, paper.clone());
+            Some(paper.clone())
+        };
+        self.textured.extend(paint.and_then(&mut paper_with).map(|paper| (look, paper)));
+        if let Some((copies, skin)) = food
+            && let Some(skin) = paper_with(skin)
+        {
+            self.food.insert(look, (copies.map(|mesh| meshes.add(mesh)), skin));
         }
     }
 
@@ -83,9 +94,12 @@ impl Looks {
         self.patches.remove(&look);
         self.cloth.remove(&look);
         self.rolling.remove(&look);
-        if self.textured.remove(&look).is_some() {
-            let Self { papers, textured, .. } = self;
-            papers.retain(|_, paper| textured.values().any(|worn| worn == paper));
+        let wore_a_picture =
+            [self.textured.remove(&look).is_some(), self.food.remove(&look).is_some()];
+        if wore_a_picture.contains(&true) {
+            let Self { papers, textured, food, .. } = self;
+            let skins = || food.values().map(|(_, skin)| skin);
+            papers.retain(|_, paper| textured.values().chain(skins()).any(|worn| worn == paper));
         }
     }
 }

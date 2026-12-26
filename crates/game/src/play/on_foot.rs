@@ -11,11 +11,13 @@ use bevy::{
 };
 
 use crate::{
+    bar::AtTheBar,
     bike::{self, Bike},
     bike_motion::OnStand,
     busy::Busy,
     client::{self, Client},
     climbing::{Climbs, hands_full},
+    deep_water::Sinks,
     footing::Footing,
     ground::Shape,
     kick::Kicks,
@@ -29,7 +31,7 @@ pub const RADIUS: f32 = 0.25;
 /// How tall he is, in metres.
 pub const HEIGHT: f32 = 1.75;
 /// A bike slower than this has stopped, in metres per second. He never jumps off.
-const STOPPED: f32 = 0.1;
+pub(crate) const STOPPED: f32 = 0.1;
 /// How far from the middle of the bike he can get on, in metres.
 const REACH: f32 = 2.2;
 /// Where he can get off, from the middle of the bike, in metres: right is positive, then back. The
@@ -140,7 +142,7 @@ fn body() -> Collider {
 }
 
 /// The middle of the driver when he stands at `x`, `z`.
-fn standing(shape: &Shape, x: f32, z: f32) -> Vec3 {
+pub(crate) fn standing(shape: &Shape, x: f32, z: f32) -> Vec3 {
     Vec3::new(x, shape.0.height(x, z) + HEIGHT / 2.0 + 0.02, z)
 }
 
@@ -219,11 +221,14 @@ type Walks = (
     Option<&'static Climbs>,
 );
 
+/// In a bar, `bar` moves him.
+type Strolls = (Without<AtTheBar>, Without<Bike>, Without<Sinks>);
+
 pub(crate) fn walk(
     (time, shape, footing): (Res<Time>, Res<Shape>, Footing),
     steps: Res<Steps>,
     look: Option<Res<Look>>,
-    walker: Option<Single<Walks, Without<Bike>>>,
+    walker: Option<Single<Walks, Strolls>>,
     bike: Query<&Transform, With<Bike>>,
 ) {
     let Some(walker) = walker else { return };

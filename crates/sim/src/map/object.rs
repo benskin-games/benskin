@@ -3,6 +3,31 @@
 use super::Lot;
 use crate::signs::Sign;
 
+/// What grows in rows in a field. Every plant of a field is of the same kind.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Crop {
+    /// Banana plants.
+    Banana,
+    /// Low trees with large leaves, whose fruit grows on the trunk.
+    Cocoa,
+    /// Tea: two pieces of hedge, cut flat, which go on in the next plant of the row.
+    Tea,
+    /// Coffee: bushes as high as a person, with red fruit along their branches.
+    Coffee,
+}
+
+impl Crop {
+    /// The plant beside a street that takes as much room.
+    #[must_use]
+    pub fn plain(self) -> ObjectKind {
+        match self {
+            Self::Banana => ObjectKind::BananaPlant,
+            Self::Cocoa => ObjectKind::SmallTree,
+            Self::Tea | Self::Coffee => ObjectKind::Bush,
+        }
+    }
+}
+
 /// Something along the streets that is not a building.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum ObjectKind {
@@ -16,6 +41,8 @@ pub enum ObjectKind {
     BananaPlant,
     /// A bush.
     Bush,
+    /// A plant of a field.
+    Crop(Crop),
     /// A pole of the power lines.
     PowerPole,
     /// A street lamp that has not worked for long.
@@ -43,7 +70,7 @@ pub enum ObjectKind {
 }
 
 impl ObjectKind {
-    /// Every kind.
+    /// Every kind, except the crops: each takes the room of another plant.
     pub const ALL: [Self; 24] = [
         Self::LargeTree,
         Self::SmallTree,
@@ -76,6 +103,7 @@ impl ObjectKind {
     #[must_use]
     pub fn trunk(self) -> Option<(f32, f32, f32)> {
         match self {
+            Self::Crop(crop) => crop.plain().trunk(),
             Self::LargeTree => Some((0.25, 0.25, 3.4)),
             Self::SmallTree | Self::Palm => Some((0.15, 0.15, 2.0)),
             Self::BananaPlant
@@ -114,6 +142,11 @@ impl ObjectKind {
     /// How much free ground it needs around its middle.
     pub(crate) fn room(self) -> f32 {
         match self {
+            // More of them stand around the one in the middle.
+            Self::Crop(Crop::Banana) => 3.6,
+            Self::Crop(Crop::Tea) => 2.0,
+            Self::Crop(Crop::Coffee) => 1.4,
+            Self::Crop(crop) => crop.plain().room(),
             Self::LargeTree => 2.8,
             Self::Palm | Self::Billboard => 2.3,
             Self::BananaPlant => 1.7,

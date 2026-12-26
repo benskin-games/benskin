@@ -24,10 +24,87 @@ fn one_river() -> Waters {
 fn a_river_is_deep_in_the_middle_and_dry_beside_its_bank() {
     let waters = one_river();
     assert_eq!(waters.depth(0.0, 0.0), 3.0);
-    assert_eq!(waters.depth(5.0, 0.0), 0.0);
-    assert!((waters.bed(5.0, 0.0) - LEVEL).abs() < 1e-4);
-    assert_eq!(waters.bed(8.1, 0.0), 0.0);
-    assert_eq!(waters.bed(-8.1, 0.0), 0.0);
+    let reach = waters.rivers[0].reach();
+    for side in [-1.0, 1.0] {
+        let (shallow, bank) = (waters.depth(side * 3.9, 0.0), waters.bed(side * 7.0, 0.0));
+        assert!((0.0..1.5).contains(&shallow), "{shallow}");
+        assert!((LEVEL..0.0).contains(&bank), "{bank}");
+        assert_eq!(waters.bed(side * (reach + 0.1), 0.0), 0.0);
+    }
+}
+
+#[test]
+fn a_river_opens_before_the_sea() {
+    let line = [(0.0, 0.0), (0.0, 200.0), (0.0, 600.0)];
+    let river = River::with_mouth(&line, (5.0, 3.0, 3.0), (23.0, 300.0));
+    let wide: Vec<f32> = river.edges().iter().map(|it| it.0 + it.1).collect();
+    assert!(wide[..wide.len() / 3].iter().all(|it| *it < 14.0), "{wide:?}");
+    assert!(wide[wide.len() - 1] > 36.0, "{wide:?}");
+}
+
+#[test]
+fn a_river_is_fast_in_the_middle_and_on_the_outside_of_a_bend() {
+    // It turns to the left, so its outside is on the right.
+    let line = [(0.0, 0.0), (0.0, 80.0), (40.0, 150.0), (120.0, 170.0)];
+    let waters = Waters::new(vec![River::through(&line, 5.0, 3.0, 3.0)], &[]);
+    let speeds = |x: f32, z: f32| {
+        let reach = waters.reach_at(x, z).expect("a river");
+        let ahead = reach.at(x, z).ahead;
+        [-3.0, 0.0, 3.0].map(|aside| reach.at(x - ahead.1 * aside, z + ahead.0 * aside).speed())
+    };
+    let [left, middle, right] = speeds(0.0, 20.0);
+    assert!(middle > 0.95 && left < 0.9 && right < 0.9, "{left}, {middle}, {right}");
+    let points = waters.rivers[0].points();
+    let (x, z) = points[points.len() / 2];
+    let [left, _, right] = speeds(x, z);
+    assert!(right > left + 0.1, "{left}, {right}");
+}
+
+#[test]
+fn a_shallow_river_is_wild_and_a_deep_one_is_calm() {
+    let mut rivers = town().waters.rivers;
+    rivers.sort_by(|one, other| one.depth.total_cmp(&other.depth));
+    let wild: Vec<f32> = rivers.iter().map(River::wild).collect();
+    assert!(wild.is_sorted_by(|one, next| one > next), "{wild:?}");
+    assert!(wild[0] > 0.9 && wild[wild.len() - 1] < 0.1, "{wild:?}");
+}
+
+#[test]
+fn the_brook_meets_the_large_river_once() {
+    let waters = town().waters;
+    let [meeting] = waters.meetings()[..] else { panic!("{:?}", waters.meetings()) };
+    let large = waters.rivers.iter().max_by(|one, other| one.depth.total_cmp(&other.depth));
+    let large = large.expect("a river");
+    assert!(large.course.distance(meeting.at.0, meeting.at.1) == 0.0, "{meeting:?}");
+    // The large river flows to the south, and the brook comes from the east.
+    assert!(!meeting.is_on_the_right && meeting.along > 300.0, "{meeting:?}");
+}
+
+#[test]
+fn two_rivers_flow_into_the_sea() {
+    let waters = town().waters;
+    let mouths = waters.mouths();
+    assert_eq!(mouths.len(), 2, "{mouths:?}");
+    for Mouth { at: (x, z), half_width } in mouths {
+        assert!((0.0..15.0).contains(&waters.out_at_sea(x, z)), "{x}, {z}");
+        assert!(half_width > 0.5, "{half_width} m");
+    }
+}
+
+#[test]
+fn what_floats_does_not_jump_between_two_parts_of_a_river() {
+    for river in town().waters.rivers {
+        let points = river.points().to_vec();
+        let waters = Waters::new(vec![river], &[]);
+        for ends in points.windows(2) {
+            let (x, z) = ends[1];
+            let along = |share: f32| {
+                let (x, z) = (x + (x - ends[0].0) * share, z + (z - ends[0].1) * share);
+                waters.reach_at(x, z).map_or(0.0, |it| it.at(x, z).along)
+            };
+            assert!((along(0.01) - along(-0.01)).abs() < 0.5, "a jump at {x}, {z}");
+        }
+    }
 }
 
 #[test]
@@ -74,11 +151,11 @@ fn all_along_a_river_the_water_is_as_deep_as_promised() {
 fn no_river_leaves_the_ground_before_the_sea() {
     let map = town();
     for river in &map.waters.rivers {
-        let on_the_map = along(river).skip_while(|&(x, z)| !map.has_ground(x, z));
-        for (x, z) in on_the_map {
-            let has_banks =
-                [-river.reach(), river.reach()].map(|aside| map.has_ground(x + aside, z));
-            assert_eq!(has_banks, [true; 2], "{x}, {z}");
+        let has_banks = |(x, z): Point| {
+            [-river.reach(), river.reach()].iter().all(|aside| map.has_ground(x + aside, z))
+        };
+        for (x, z) in along(river).skip_while(|&at| !has_banks(at)) {
+            assert!(has_banks((x, z)), "{x}, {z}");
         }
     }
 }
@@ -87,10 +164,25 @@ fn no_river_leaves_the_ground_before_the_sea() {
 fn a_rider_can_go_down_the_bank_of_the_brook_and_up_again() {
     let waters = town().waters;
     let brook = &waters.rivers[1];
-    let across = &brook.course.across;
-    for ends in across.windows(2) {
-        let slope = (ends[1].1 - ends[0].1).abs() / (ends[1].0 - ends[0].0);
-        assert!(slope < 0.65, "a slope of {slope}");
+    let heights = &brook.course.heights;
+    for aways in &brook.course.aways {
+        for (away, height) in aways.windows(2).zip(heights.windows(2)) {
+            let slope = (height[1] - height[0]).abs() / (away[1] - away[0]);
+            assert!(slope < 0.65, "a slope of {slope}");
+        }
+    }
+}
+
+#[test]
+fn no_river_has_an_even_edge() {
+    for river in town().waters.rivers {
+        let edges = river.edges();
+        for side in [|it: &(f32, f32)| it.0, |it: &(f32, f32)| it.1] {
+            let wide = edges.iter().map(side);
+            let least = wide.clone().fold(f32::MAX, f32::min);
+            let most = wide.fold(0.0, f32::max);
+            assert!(most > 1.3 * least, "from {least} m to {most} m");
+        }
     }
 }
 
@@ -133,6 +225,17 @@ fn bridges_are_of_wood_of_paving_stones_and_of_tar() {
 fn every_bridge_of_the_town_has_a_length_with_a_model() {
     for bridge in town().waters.bridges {
         assert!(Bridge::HALF_LENGTHS.contains(&bridge.half_length), "{bridge:?}");
+    }
+}
+
+#[test]
+fn a_river_is_narrow_where_a_street_crosses_it() {
+    for river in town().waters.rivers {
+        let bridges = town().waters.bridges;
+        for bridge in bridges.iter().filter(|it| river.course.distance(it.at.0, it.at.1) == 0.0) {
+            let at_the_bridge = river.reach_near(bridge.at, 14.0);
+            assert!(at_the_bridge < river.half_width + 1.21 * river.bank, "{at_the_bridge} m");
+        }
     }
 }
 

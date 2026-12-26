@@ -12,7 +12,7 @@ use benskin_sim::{
 
 use super::{MODULES, Module, Scene, Unit, place};
 use crate::{
-    daylight::{MORNING, NIGHT},
+    daylight::by_the_clock,
     savings::{item_name, part_name},
 };
 
@@ -22,9 +22,10 @@ use picture::Picture;
 
 const OPTIONS: &str = "\
 Options, after the unit:
-  --hour 20.5          The hour, from 7 to 22
+  --hour 20.5          The hour, from 0 to 24
   --weather rain       dry, sun or rain. It stays
   --map mountain-town  Another map than the large town
+  --nights 7           So many nights have changed the town
   --at market          Start at a unit of `place`, or at 0,160,0,20: x and z, then where to look
   --speed 40           The bike rides off by itself, in km/h
   --broken seat,wheel  Parts that are broken
@@ -51,6 +52,7 @@ pub(super) struct Options {
     hour: Option<f32>,
     weather: Option<Weather>,
     pub(super) map: Option<Region>,
+    nights: Option<u32>,
     at: Option<String>,
     speed: Option<f32>,
     broken: Option<Broken>,
@@ -111,9 +113,12 @@ impl Options {
             }
             let mut value = || words.next().ok_or_else(|| format!("{option} needs a value"));
             match option.as_str() {
-                "--hour" => options.hour = Some(number(option, value()?, MORNING, NIGHT)?),
+                "--hour" => {
+                    options.hour = by_the_clock(number(option, value()?, 0.0, 24.0)?);
+                }
                 "--weather" => options.weather = Some(weather(value()?)?),
                 "--map" => options.map = Some(map(value()?)?),
+                "--nights" => options.nights = Some(number(option, value()?, 0, 1_000)?),
                 "--at" => options.at = Some(place_name(value()?)?),
                 "--speed" => options.speed = Some(number(option, value()?, 1.0, 120.0)? / 3.6),
                 "--broken" => options.broken = Some(broken(value()?)?),
@@ -140,6 +145,7 @@ impl Options {
     /// Changes what the unit chose.
     pub(super) fn change(&self, scene: &mut Scene) {
         scene.hour = self.hour.unwrap_or(scene.hour);
+        scene.nights = self.nights.unwrap_or(scene.nights);
         scene.weather = self.weather.or(scene.weather);
         scene.speed = self.speed.or(scene.speed);
         scene.broken = self.broken.unwrap_or(scene.broken);

@@ -4,7 +4,8 @@ A town of the game is drawn, not typed. You draw the rivers and the large roads 
 the small streets from them, and another one writes the file that the game reads. You need Python 3, and
 Pillow for the picture.
 
-The large town is the example: `scripts/town/large_town.py`.
+The large town is the example: `scripts/town/large_town.py`. For a town on a mountain, look at `scripts/town/buea.py`:
+`SLOPE` makes the small streets follow the slope.
 
 ## Draw it
 
@@ -31,8 +32,12 @@ The large town is the example: `scripts/town/large_town.py`.
 
 1. Say in your file who lives where: `LIFE` for the small streets of each quarter and `BIGLIFE` for its large
    roads. The names are those of `Life` in the game, such as `old-homes`. `PAVED` and `QUALITY` are for paving
-   stones and for the state of a road.
-2. Write what only your town needs, such as a roundabout, in the function `edit`. Leave it out if there is
+   stones and for the state of a road. A name in `BIGLIFE` can also be that of one large road. `MAIN` names the
+   main street, if `STRAIGHT` has other roads too.
+   `QUIET` names short lanes by their first corner: nobody has room for a row of houses there.
+   `AIRY` names lanes the same way whose houses stand less close, where a phone would draw too much.
+2. Write what only your town needs, such as a roundabout, in the function `edit`. That of the large town
+   also cuts the small streets out of `AREAS`, the rectangles of its large buildings. Leave it out if there is
    nothing.
 3. Write the file of the streets and look for faults:
 
@@ -41,8 +46,11 @@ The large town is the example: `scripts/town/large_town.py`.
    python3 check.py ../../data/towns/mbouda.toml
    ```
 
+   `POWER` in your file lists the places that the large power lines join. The first one starts at the power
+   station.
+
    `components` must be one number: every street hangs together. `unjoined crossings` must be 0.
-4. Read it in the Rust file of your map with `drawn::lanes(include_str!(…))`. That file keeps the places,
+4. Read it in the Rust file of your map with `drawn::town(include_str!(…))`: it has the `lanes` and the `power`. That file keeps the places,
    the zones, the gates and the hills.
 
 ## The file of the streets

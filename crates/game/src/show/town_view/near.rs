@@ -11,7 +11,7 @@ use super::{
     built::BuiltThing,
     far::{FAR_WHEN_LIGHT, far_until},
 };
-use crate::{town_look::Look, wares};
+use crate::{landmark_look, town::is_scenery, town_look::Look, wares};
 
 /// What shows at most this far from the player is there before they see the map, in metres. The haze
 /// hides nearly all of what comes later.
@@ -40,14 +40,18 @@ pub(super) fn standing_on(map: &Map, things: &[BuiltThing]) -> Vec<Standing> {
         .chain(map.kiosk.map(|at| (at, Look::Kiosk)))
         .chain(map.workshop.map(|at| (at, Look::Workshop)))
         .map(|(at, look)| Standing { at: at.into(), look });
-    let things = things.iter().map(|it| Standing { at: it.place.translation.xz(), look: it.look });
+    let things = things.iter().flat_map(|it| {
+        let at = it.place.translation.xz();
+        let looks = [Some(it.look), landmark_look::crown(it.look)].into_iter().flatten();
+        looks.map(move |look| Standing { at, look })
+    });
     things.chain(kept).collect()
 }
 
 /// How far something with this look shows on this level, in metres. Nothing when the level leaves it
 /// out.
 fn seen(look: Look, level: Level) -> Option<f32> {
-    let is_left_out = level.is_light() && matches!(look, Look::Beside(kind) if !kind.is_boat());
+    let is_left_out = level.is_light() && matches!(look, Look::Beside(kind) if is_scenery(kind));
     let seen = look.last_seen(level).unwrap_or(far_until(level) + HALF_A_REGION);
     (!is_left_out).then_some(seen)
 }
@@ -96,7 +100,10 @@ impl Need {
 /// Which looks a player at this place needs, and when.
 pub(super) fn needs(standing: &[Standing], player: Vec2, level: Level) -> HashMap<Look, Need> {
     // What flies apart in a crash, and the cars that drive, can be anywhere.
-    let anywhere = wares::PARTS.map(Look::Ware).into_iter().chain(DRIVES.map(Look::Vehicle));
+    // The light levels have no pitch that sells what wears the picture of the market.
+    let is_there = |ware: &Look| !(level.is_light() && ware.is_spread_goods());
+    let anywhere =
+        wares::PARTS.map(Look::Ware).into_iter().filter(is_there).chain(DRIVES.map(Look::Vehicle));
     let mut needs: HashMap<Look, Need> = anywhere.map(|look| (look, Need::ANY_TIME)).collect();
     for thing in standing {
         let look = thing.look.on(level);
@@ -128,7 +135,10 @@ pub(super) fn needs_beyond(beyond: &[Beyond], player: Vec2, level: Level) -> Vec
 
 #[cfg(test)]
 mod tests {
-    use benskin_sim::map::{BuildingKind, ObjectKind};
+    use benskin_sim::{
+        clutter::Clutter,
+        map::{BuildingKind, ObjectKind},
+    };
 
     use super::*;
     use crate::{ground::Shape, town_view::built::all_things};
@@ -163,7 +173,7 @@ mod tests {
     fn a_thing_that_only_shows_close_by_loads_late() {
         assert!(!need(LAMP, 600.0, Level::Strong).unwrap().loads());
         assert!(need(LAMP, 100.0, Level::Strong).unwrap().at_the_start);
-        let kept = Look::Beside(benskin_sim::clutter::Clutter::ALL[0]);
+        let kept = Look::Beside(Clutter::ALL[0]);
         assert_eq!(need(kept, 10.0, Level::Light), None);
     }
 

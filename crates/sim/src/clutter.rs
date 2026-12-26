@@ -8,6 +8,7 @@ use crate::{
     map::{Building, BuildingKind, Lot, Map, ObjectKind, PASSAGE},
     market::{self, Pitch},
     spots::ROOM,
+    wash,
 };
 
 mod shore;
@@ -51,6 +52,8 @@ pub enum Clutter {
     Bougainvillea,
     /// A fence of thorny plants.
     Fence,
+    /// A drum of water, basins and jerrycans: someone washes bikes here.
+    Wash,
     /// Heaps of nets with their floats.
     Nets,
     /// A long fishing boat of black boards, with a red front.
@@ -66,6 +69,8 @@ pub enum Clutter {
 /// From the wall to the things, and how much ground stays free around them, in metres.
 const FROM_THE_WALL: f32 = 0.3;
 const FREE: f32 = 0.15;
+/// Things, and the way past them, are nearer to their building than this, in metres.
+const AROUND: f32 = 10.0;
 /// How far behind the front of the building the things may start, in metres. The first free place is
 /// taken.
 const BACK: [f32; 3] = [0.0, 1.5, 3.0];
@@ -76,7 +81,7 @@ const TENDED: f32 = 24.0;
 
 impl Clutter {
     /// All of them.
-    pub const ALL: [Self; 31] = [
+    pub const ALL: [Self; 38] = [
         Self::Sand,
         Self::Blocks,
         Self::Concrete,
@@ -95,6 +100,7 @@ impl Clutter {
         Self::Flowers,
         Self::Bougainvillea,
         Self::Fence,
+        Self::Wash,
         Self::Nets,
         Self::Boat,
         Self::BlueBoat,
@@ -108,6 +114,12 @@ impl Clutter {
         Self::Market(Pitch::Sacks),
         Self::Market(Pitch::Plantains),
         Self::Market(Pitch::Tomatoes),
+        Self::Market(Pitch::Leaves),
+        Self::Market(Pitch::Smoked),
+        Self::Market(Pitch::Medicine),
+        Self::Market(Pitch::Orchard),
+        Self::Market(Pitch::Cane),
+        Self::Market(Pitch::Harvest),
     ];
 
     /// Their width along the front of the building, their depth and their height, in metres.
@@ -132,6 +144,7 @@ impl Clutter {
             Self::Flowers => (0.7, 1.6, 0.5),
             Self::Bougainvillea => (2.2, 1.1, 1.8),
             Self::Fence => (0.3, 4.9, 1.3),
+            Self::Wash => (1.8, 2.2, 0.9),
             Self::Nets => (3.9, 2.9, 0.9),
             Self::Boat | Self::BlueBoat => (3.0, 9.6, 1.5),
             Self::OldBoat => (1.6, 9.6, 1.5),
@@ -213,17 +226,32 @@ fn place(map: &Map) -> Vec<Kept> {
     let soft: Vec<Lot> = soft.collect();
     taken.extend(&soft);
     let mut kept = Vec::new();
-    for (building, kind) in wanted(map, &buildings) {
-        let places = [1.0, -1.0].into_iter().flat_map(|side| BACK.map(|back| (side, back)));
+    let streets: Vec<Lot> = map.streets.iter().map(|it| it.area(ROOM)).collect();
+    let washes = wash::beside(map, &buildings).into_iter().map(|it| (it, Clutter::Wash));
+    for (building, kind) in wanted(map, &buildings).into_iter().chain(washes) {
+        let back = if kind == Clutter::Wash { wash::BACK } else { BACK };
+        let places = [1.0, -1.0].into_iter().flat_map(|side| back.map(|back| (side, back)));
+        let places = places.map(|(side, back)| beside(building, kind, side, back));
+        let places = places.filter(|it| kind != Clutter::Wash || wash::is_apart(&kept, &it.area));
+        let places: Vec<Kept> = places.collect();
+        if places.is_empty() {
+            continue;
+        }
+        // What is too far from this building to matter would only take time.
+        let ground = building.area.grown(AROUND);
+        let is_near = |it: &Lot| it.overlaps(ground);
+        let near_streets: Vec<Lot> = streets.iter().copied().filter(is_near).collect();
+        let near_taken: Vec<Lot> = taken.iter().copied().filter(is_near).collect();
+        let near_buildings: Vec<Lot> = buildings.iter().map(|it| it.area).filter(is_near).collect();
         let is_free = |it: &Kept| {
             let ground = it.area.grown(FREE);
             ground.corners().iter().all(|&(x, z)| map.has_ground(x, z))
-                && map.streets.iter().all(|street| !street.area(ROOM).overlaps(ground))
+                && !near_streets.iter().any(|street| street.overlaps(ground))
                 && map.waters.leaves(&ground)
-                && !taken.iter().any(|other| other.overlaps(ground))
-                && buildings.iter().all(|other| !other.area.overlaps(past(building, &it.area)))
+                && !near_taken.iter().any(|other| other.overlaps(ground))
+                && !near_buildings.iter().any(|other| other.overlaps(past(building, &it.area)))
         };
-        let place = places.map(|(side, back)| beside(building, kind, side, back)).find(is_free);
+        let place = places.into_iter().find(is_free);
         if let Some(it) = place {
             taken.push(it.area);
             kept.push(it);
@@ -256,7 +284,7 @@ fn wanted<'a>(map: &Map, buildings: &'a [Building]) -> Vec<(&'a Building, Clutte
         Machines, Nets, Pots, Rubbish, Rubble, Sand, Scaffold, Sewing, Sofas,
     };
     // A kind of building, one in how many of them, and what they keep.
-    let who: [(BuildingKind, usize, &[Clutter]); 16] = [
+    let who: [(BuildingKind, usize, &[Clutter]); 17] = [
         (BuildingKind::Unfinished, 1, &[Sand, Blocks, Concrete, Scaffold, Rubble]),
         // In the order of the painted signs of `signs`: the tailor is the second one.
         (BuildingKind::Rooms, 1, &[Flowers, Sewing, Carpentry]),
@@ -265,6 +293,7 @@ fn wanted<'a>(map: &Map, buildings: &'a [Building]) -> Vec<(&'a Building, Clutte
         (BuildingKind::House, 2, &[Flowers, Rubbish, Fence, Ashes, Machines]),
         (BuildingKind::Villa, 2, &[Bougainvillea]),
         (BuildingKind::StiltHouse, 3, &[Fence]),
+        (BuildingKind::EarthHouse, 2, &[Ashes, Fence]),
         (BuildingKind::Kitchen, 3, &[Ashes]),
         (BuildingKind::TwoStorey, 3, &[Container, Flowers]),
         (BuildingKind::Scrapyard, 1, &[Machines]),
@@ -317,72 +346,4 @@ fn past(building: &Building, area: &Lot) -> Lot {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::map::{HALF_WIDTH, Object};
-
-    #[test]
-    fn every_kind_stands_somewhere_and_the_roads_stay_free() {
-        let map = Map::first(21);
-        let kept = clutter(&map);
-        for kind in Clutter::ALL {
-            assert!(kept.iter().any(|it| it.kind == kind), "no {kind:?}");
-        }
-        // `market.rs` tests the pitches, which stand on the road like the goods of the map.
-        for it in kept.iter().filter(|it| !it.kind.gives_way()) {
-            let is_off = |street: &crate::map::Street| !street.area(HALF_WIDTH).overlaps(it.area);
-            assert!(map.streets.iter().all(is_off), "{it:?}");
-        }
-    }
-
-    #[test]
-    fn nothing_stands_in_a_soft_plant() {
-        let map = Map::first(21);
-        let kept = clutter(&map);
-        let is_soft = |it: &Object| matches!(it.kind, ObjectKind::Bush | ObjectKind::BananaPlant);
-        for plant in map.objects().into_iter().filter(is_soft) {
-            let is_free = |it: &Kept| it.area.distance(plant.at.0, plant.at.1) > 0.4;
-            assert!(kept.iter().all(is_free), "{plant:?}");
-        }
-    }
-
-    #[test]
-    fn the_quarter_of_the_ministries_is_clean_and_a_ministry_alone_is_not() {
-        use crate::map::{Life, Street};
-        let map = Map::first(21);
-        let kept = clutter(&map);
-        for street in map.streets.iter().filter(|street| street.life == Life::Ministries) {
-            let near =
-                |it: &&Kept| street.area(15.0).contains(it.area.middle().0, it.area.middle().1);
-            assert_eq!(kept.iter().find(near), None, "beside {street:?}");
-        }
-        let alone = |it: &&Building| {
-            let (x, z) = it.area.middle();
-            let is_near = |street: &&Street| street.area(30.0).contains(x, z);
-            it.kind == BuildingKind::MinistryOffice
-                && map.streets.iter().filter(is_near).all(|it| it.life != Life::Ministries)
-        };
-        let buildings = map.buildings();
-        let ministry = buildings.iter().find(alone).expect("a ministry alone");
-        assert!(kept.iter().any(|it| it.area.grown(1.0).overlaps(ministry.area)));
-    }
-
-    #[test]
-    fn a_bike_still_gets_past_them() {
-        let map = Map::first(21);
-        let buildings = map.buildings();
-        for it in clutter(&map).into_iter().filter(|it| !it.kind.gives_way()) {
-            // One side touches the wall of its building. The other one has the width of a passage.
-            let (deep, wide) = it.area.size();
-            let half = (deep / 2.0, wide / 2.0 + PASSAGE - 0.1);
-            let near = Lot::around(it.area.middle(), half, it.towards);
-            let near = buildings.iter().filter(|other| other.area.overlaps(near));
-            let sides = near.map(|other| {
-                let ((x, z), (at_x, at_z)) = (other.area.middle(), it.area.middle());
-                ((at_x - x) * it.towards.1 - (at_z - z) * it.towards.0) > 0.0
-            });
-            let sides: Vec<_> = sides.collect();
-            assert!(sides.windows(2).all(|two| two[0] == two[1]), "{it:?}");
-        }
-    }
-}
+mod tests;

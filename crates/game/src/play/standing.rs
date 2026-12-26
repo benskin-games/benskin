@@ -16,22 +16,88 @@ pub(crate) mod boats;
 /// A building lower than this leans with the ground, in metres: it is a table, or goods.
 const LEANS_BELOW: f32 = 2.0;
 
+/// Where the stairs of each house on a hill start: how far to the right of its middle, in metres, for
+/// someone who looks at the front.
+const STAIRS: [f32; 3] = [-3.8, 0.0, -0.35];
+/// Their first step is at most this much higher than usual, in metres.
+const FIRST_STEP: f32 = 0.1;
+
 /// The part of a tyre that can touch the road, from the point under its axle: how far aside, and how
 /// far ahead, in metres.
 const TREAD: ([f32; 2], [f32; 5]) = ([-0.08, 0.08], [-0.2, -0.1, 0.0, 0.1, 0.2]);
 /// How high the axles of a car are, in metres. The wheels of a truck are larger, and touch less.
 const AXLE: f32 = 0.33;
 
-/// Where a building stands: no corner of it hangs in the air.
+/// A hill that falls more than this under a building, in metres, needs a base of stones there.
+const MOST_FALL: f32 = 0.1;
+/// How deep the ground may cover the higher end of the front of such a building, in metres. A door in the
+/// middle of it stays free.
+const FRONT_COVERED: f32 = 0.3;
+/// The highest step from the ground up to that door, in metres: more needs a stair. A wide front rather
+/// goes deeper into the hill at its higher end.
+const DOOR_STEP: f32 = 0.35;
+
+/// Where a building stands: no corner of it hangs in the air. On a hill, it is as high as the ground
+/// in front of it, and `foundations.rs` puts a base of stones under its lower side.
 pub(crate) fn building(it: &Building, shape: &Shape) -> Transform {
-    // The police built their hut on the slope beside the road.
-    if it.height < LEANS_BELOW || it.kind == BuildingKind::PoliceHut {
+    if leans(it) {
         return low(&it.area, it.towards, shape);
     }
     let (x, z) = it.area.middle();
     let corners = it.area.corners().into_iter().map(|(x, z)| shape.0.height(x, z));
-    let height = corners.fold(shape.0.height(x, z), f32::min);
+    let level = corners.fold(shape.0.height(x, z), f32::min);
+    let height = on_a_base(it, shape).map_or(level, |base| base.max(level));
     Transform::from_xyz(x, height, z).with_rotation(facing(it.towards))
+}
+
+/// Whether it leans with the ground. The police built their hut on the slope beside the road.
+pub(crate) fn leans(it: &Building) -> bool {
+    it.height < LEANS_BELOW || it.kind == BuildingKind::PoliceHut
+}
+
+/// Whether its model goes on under its floor, so that it needs no base of stones.
+pub(crate) fn has_its_own_base(it: &Building) -> bool {
+    matches!(it.kind, BuildingKind::HillHouse | BuildingKind::HillMast)
+}
+
+/// How far to the right of the middle of the front its door or the start of its stairs is, in metres.
+fn entrance(it: &Building) -> f32 {
+    let has_stairs = it.kind == BuildingKind::HillHouse;
+    if has_stairs { STAIRS[usize::from(it.variant) % STAIRS.len()] } else { 0.0 }
+}
+
+/// How high the ground is this far to the right of the middle of the front, in metres.
+fn front(it: &Building, shape: &Shape, aside: f32) -> f32 {
+    let (x, z) = it.area.middle();
+    let ahead = it.area.size().1 / 2.0;
+    let (ahead_x, ahead_z) = it.towards;
+    shape.0.height(x + ahead * ahead_x + aside * ahead_z, z + ahead * ahead_z - aside * ahead_x)
+}
+
+/// How high the ground is where people come in, in metres.
+pub(crate) fn before_the_entrance(it: &Building, shape: &Shape) -> f32 {
+    front(it, shape, entrance(it))
+}
+
+/// How high the base under a building on a hill is. `None` on level ground.
+fn on_a_base(it: &Building, shape: &Shape) -> Option<f32> {
+    let width = it.area.size().0;
+    let (low, high) = ends([-0.5, 0.0, 0.5].map(|aside| front(it, shape, aside * width)));
+    let before = before_the_entrance(it, shape);
+    match it.kind {
+        BuildingKind::HillHouse => return Some((high - FRONT_COVERED).min(before + FIRST_STEP)),
+        // Its wall goes into the ground.
+        BuildingKind::HillMast => return None,
+        _ => {}
+    }
+    let (lowest, highest) = ends(it.area.corners().map(|(x, z)| shape.0.lifted(x, z)));
+    (highest - lowest >= MOST_FALL)
+        .then(|| (high - FRONT_COVERED.min(high - low)).min(before + DOOR_STEP))
+}
+
+/// The lowest and the highest of these.
+fn ends<const COUNT: usize>(heights: [f32; COUNT]) -> (f32, f32) {
+    heights.into_iter().fold((f32::MAX, f32::MIN), |(low, high), it| (low.min(it), high.max(it)))
 }
 
 /// Where a parked vehicle stands.
@@ -84,26 +150,18 @@ pub(crate) fn service_car(line: &Transform, at: (f32, f32), shape: &Shape) -> Tr
 pub(crate) fn low(area: &Lot, towards: (f32, f32), shape: &Shape) -> Transform {
     let middle = Vec2::from(area.middle());
     let turn = facing(towards).inverse();
-    // Its corners, and three places between them on each side.
+    // Its corners, and three places on each side.
     let corners = area.corners().map(|corner| {
         let from_the_middle = Vec2::from(corner) - middle;
         (turn * Vec3::new(from_the_middle.x, 0.0, from_the_middle.y)).xz()
     });
-    let feet: Vec<Vec2> = [0.0, 0.25, 0.5, 0.75]
+    let feet: Vec<Vec2> = [0, 1, 2, 3]
         .into_iter()
-        .flat_map(|part| [0, 1, 2, 3].map(|at| corners[at].lerp(corners[(at + 1) % 4], part)))
+        .flat_map(|at| {
+            [0.0, 0.25, 0.5, 0.75].map(|share| corners[at].lerp(corners[(at + 1) % 4], share))
+        })
         .collect();
-    let mut place = leaning(area.middle(), towards, &feet, |at| shape.0.height(at.0, at.1));
-    // On a rough lane, a long table cannot touch the ground everywhere. No foot hangs further over it
-    // than another one is in it.
-    let gaps = feet.iter().map(|foot| {
-        let foot = place * Vec3::new(foot.x, 0.0, foot.y);
-        foot.y - shape.0.height(foot.x, foot.z)
-    });
-    let (lowest, highest) =
-        gaps.fold((f32::MAX, f32::MIN), |(low, high), gap| (low.min(gap), high.max(gap)));
-    place.translation.y -= f32::midpoint(lowest, highest);
-    place
+    leaning(area.middle(), towards, &feet, |at| shape.0.height(at.0, at.1))
 }
 
 /// Where something stands that people keep beside their house, or where their boat lies.
@@ -170,8 +228,17 @@ fn leaning(
         rises += away * (its_height - mean);
     }
     let slope = rises / squares.max(Vec2::splat(f32::EPSILON));
+    // Over a rut or the edge of a hole, it stands as far above the ground on one side as in it on
+    // the other.
+    let above = feet.iter().zip(&heights).map(|(foot, it)| it - mean - slope.dot(*foot - middle));
+    let (low, high) = above.fold((0.0_f32, 0.0_f32), |(low, high), it| (low.min(it), high.max(it)));
+    let mean = mean + low.midpoint(high);
     let up = Vec3::new(-slope.x, 1.0, -slope.y).normalize();
-    Transform::from_xyz(at.0, mean - slope.dot(middle), at.1)
+    // No foot hangs further over the ground than another one goes into it.
+    let off = feet.iter().zip(&heights).map(|(foot, its)| its - mean - slope.dot(*foot - middle));
+    let (low, high) =
+        off.fold((f32::MAX, f32::MIN), |(low, high), off| (low.min(off), high.max(off)));
+    Transform::from_xyz(at.0, mean + low.midpoint(high) - slope.dot(middle), at.1)
         .with_rotation(turn * Quat::from_rotation_arc(Vec3::Y, up))
 }
 

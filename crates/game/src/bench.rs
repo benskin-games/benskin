@@ -6,7 +6,8 @@ use bevy::prelude::*;
 
 use crate::{
     bike::{Bike, Controls},
-    ground,
+    ground::{self, Town},
+    parts::Damage,
     town_view::{Loading, Veil},
 };
 
@@ -17,6 +18,8 @@ pub const SEED: u64 = 16;
 const FAR_END: f32 = -275.0;
 /// Before the wooden bench: a turn at 0 runs into it, and the bike stays there.
 const NEAR_END: f32 = -25.0;
+/// How far before the end of a shorter main street, in metres.
+const BEFORE_THE_END: f32 = 15.0;
 /// The same in the street of the large market, where the ride starts at the near end.
 const MARKET: (f32, f32) = (310.0, 420.0);
 /// How far a target is from the one before it, along the street, in metres.
@@ -31,6 +34,15 @@ const REACHED: f32 = 6.0;
 const GRIP: f32 = 2.0;
 /// Throttle in a sharp turn: at full speed the circle is wider than the road.
 const TURNING_THROTTLE: f32 = 0.4;
+
+/// Whoever is slower than this for so many steps stands before something, such as a car that comes the
+/// other way: in metres per second.
+const STANDS: f32 = 1.0;
+const PATIENCE: u16 = 2 * 64;
+/// Then the rider goes back for so many steps.
+const GOES_BACK: u16 = 2 * 64;
+/// From then on the ride stays this close to the middle, between the two rows of cars, in metres.
+const BETWEEN_THE_CARS: f32 = 0.4;
 
 /// Rides up and down the street for as long as the app runs.
 pub struct RidePlugin {
@@ -51,7 +63,14 @@ impl Plugin for RidePlugin {
         if self.in_the_market {
             app.add_systems(PostStartup, go_to_the_market.before(ground::load_around_the_bike));
         }
-        app.insert_resource(Rider::new(self.seed, self.in_the_market))
+        let mut rider = Rider::new(self.seed, self.in_the_market);
+        // In another town, the main street may be shorter.
+        if let Some(Town(map)) = app.world().get_resource().filter(|_| !self.in_the_market) {
+            let main = map.streets.iter().filter(|it| it.main);
+            let end = main.map(|it| it.from.1.min(it.to.1)).fold(0.0, f32::min);
+            rider.ends.0 = rider.ends.0.max(end + BEFORE_THE_END);
+        }
+        app.insert_resource(rider)
             .insert_resource(Scene {
                 name: if self.in_the_market { "market" } else { "street" }.into(),
                 notes: vec![
@@ -77,6 +96,8 @@ struct Rider {
     /// The far end and the near end of the ride.
     ends: (f32, f32),
     sway: f32,
+    /// For how many steps the bike has stood.
+    stood: u16,
 }
 
 impl Rider {
@@ -87,7 +108,7 @@ impl Rider {
             (0.0, (FAR_END, NEAR_END), SWAY)
         };
         let target = Vec2::Y * start;
-        let mut rider = Self { dice: seed, target, stride: -STRIDE, ends, sway };
+        let mut rider = Self { dice: seed, target, stride: -STRIDE, ends, sway, stood: 0 };
         rider.aim_further();
         rider
     }
@@ -111,7 +132,16 @@ impl Rider {
         f32::from(u16::from_le_bytes([low, high])) / f32::from(u16::MAX) * 2.0 - 1.0
     }
 
-    fn controls(&mut self, bike: &Transform) -> Controls {
+    fn controls(&mut self, bike: &Transform, speed: f32) -> Controls {
+        let goes_back = self.stood >= PATIENCE;
+        self.stood = if goes_back || speed < STANDS { self.stood + 1 } else { 0 };
+        if self.stood == PATIENCE + GOES_BACK {
+            self.stood = 0;
+            self.sway = BETWEEN_THE_CARS.min(self.sway);
+            self.target.x = 0.0;
+        } else if goes_back {
+            return Controls { throttle: -1.0, steer: 0.0 };
+        }
         if bike.translation.xz().distance(self.target) < REACHED {
             self.aim_further();
         }
@@ -156,9 +186,13 @@ fn steer(
     mut rider: ResMut<Rider>,
     mut scene: ResMut<Scene>,
     mut controls: ResMut<Controls>,
-    bike: Single<(&Transform, &Position), With<Bike>>,
+    mut bike: Single<(&Transform, &Position, &LinearVelocity, &mut Damage), With<Bike>>,
 ) {
-    let (transform, position) = *bike;
+    let (transform, position, velocity, damage) = &mut *bike;
     scene.passes_through(position.0);
-    *controls = rider.controls(transform);
+    if rider.stood >= PATIENCE {
+        // A broken bike would creep for the rest of the ride.
+        **damage = Damage::default();
+    }
+    *controls = rider.controls(transform, velocity.length());
 }
