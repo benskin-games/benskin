@@ -1,7 +1,10 @@
 //! The houses, the mast and the market of the hill from far. The game shows these boxes together with
 //! the models, so each box lies inside its model.
 
+use benskin_sim::floors::Slab;
 use bevy::prelude::*;
+
+use super::floor::slab;
 
 const RUST: Color = Color::srgb_u8(0x94, 0x5a, 0x45);
 const STONES: Color = Color::srgb_u8(0x80, 0x6d, 0x5e);
@@ -31,12 +34,55 @@ pub(super) fn door(edition: u8) -> &'static [(f32, f32)] {
     }
 }
 
-/// How high each corner of that way is above the foot of the house, in metres.
-pub(super) fn stairs(edition: u8) -> &'static [f32] {
+/// The stairs and the terrace of a house, as `Look::floor` says.
+pub(super) fn floor(edition: u8) -> &'static [Slab] {
     match edition {
-        0 => &[0.0, 1.15, 1.15, 1.15],
-        1 => &[0.0, 0.95, 0.95],
-        _ => &[0.0, 2.12, 2.35, 2.35, 2.35],
+        // From the left up to a landing.
+        0 => {
+            &const {
+                [
+                    slab((-3.58, -3.27), (2.72, 3.6), 0.16),
+                    slab((-3.27, -2.94), (2.72, 3.6), 0.33),
+                    slab((-2.94, -2.61), (2.72, 3.6), 0.49),
+                    slab((-2.61, -2.29), (2.72, 3.6), 0.66),
+                    slab((-2.29, -1.96), (2.72, 3.6), 0.82),
+                    slab((-1.96, -1.64), (2.72, 3.6), 0.99),
+                    slab((-1.64, -0.45), (2.62, 3.6), 1.15),
+                    slab((-3.75, 3.75), (-3.3, 2.65), 1.15),
+                ]
+            }
+        }
+        // Straight up, between the two parts of the terrace.
+        1 => {
+            &const {
+                [
+                    slab((-0.58, 0.58), (1.95, 3.13), 0.19),
+                    slab((-0.58, 0.58), (1.95, 2.88), 0.38),
+                    slab((-0.58, 0.58), (1.95, 2.62), 0.57),
+                    slab((-0.58, 0.58), (1.95, 2.36), 0.76),
+                    slab((-3.7, 3.7), (-2.9, 1.85), 0.95),
+                    slab((-3.7, -0.65), (1.8, 3.15), 0.95),
+                    slab((0.65, 3.7), (1.8, 3.15), 0.95),
+                ]
+            }
+        }
+        // To the right, along the front.
+        _ => {
+            &const {
+                [
+                    slab((0.02, 0.41), (2.77, 3.59), 0.23),
+                    slab((0.41, 0.83), (2.77, 3.59), 0.47),
+                    slab((0.83, 1.24), (2.77, 3.59), 0.71),
+                    slab((1.24, 1.67), (2.77, 3.59), 0.94),
+                    slab((1.67, 2.08), (2.77, 3.59), 1.18),
+                    slab((2.08, 2.5), (2.77, 3.59), 1.41),
+                    slab((2.5, 2.93), (2.77, 3.59), 1.65),
+                    slab((2.93, 3.35), (2.77, 3.59), 1.88),
+                    slab((3.35, 3.76), (2.68, 3.59), 2.12),
+                    slab((-3.7, 3.7), (-3.27, 2.68), 2.35),
+                ]
+            }
+        }
     }
 }
 

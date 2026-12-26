@@ -1,6 +1,6 @@
 //! The ways of those who walk through the town: from a door or a place beside a street to another.
 
-use super::{Area, DETOUR, Door, Lot, Place, Squares, Ways, length, minus};
+use super::{Area, DETOUR, Lot, Place, Squares, Ways, length, minus};
 
 /// How far around a way its walls matter, in metres: nobody steps further aside.
 const ASIDE: f32 = 3.0;
@@ -8,8 +8,6 @@ const ASIDE: f32 = 3.0;
 const LOOKS: f32 = 0.5;
 /// This near to its ends, a way may touch the wall of a door, in metres.
 const AT_THE_END: f32 = 0.7;
-/// Whoever is this near to the middle of the stairs of a house is on them, in metres.
-const ON_STAIRS: f32 = 0.8;
 
 /// Where a stroll starts or ends.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -30,8 +28,6 @@ pub struct Stroll {
     /// Between these two, nobody is in a door.
     outside: (f32, f32),
     walls: Vec<Lot>,
-    /// The parts of the stairs at its doors: both ends of each, and how high they are.
-    stairs: Vec<[(Place, f32); 2]>,
 }
 
 impl Ways {
@@ -69,7 +65,6 @@ impl Ways {
             roads: Vec::new(),
             outside: (first, first + outdoors),
             walls: near(&self.walls).into_iter().chain(near(&self.goods)).collect(),
-            stairs: [from, to].into_iter().flat_map(|end| self.stairs_of(end)).collect(),
         };
         stroll.roads = stroll.parts_on(&near(&self.roads));
         Some(stroll)
@@ -81,11 +76,6 @@ impl Ways {
             End::Door(number) => self.doors.get(number).map(|it| (it.step, &*it.inside)),
             End::At(place) => Some((place, &[])),
         }
-    }
-
-    fn stairs_of(&self, end: End) -> Vec<[(Place, f32); 2]> {
-        let End::Door(number) = end else { return Vec::new() };
-        self.doors.get(number).map(Door::stairs).unwrap_or_default()
     }
 
     /// Whether people can stand here: on the ground, off the roads, and this far from walls, goods
@@ -137,20 +127,6 @@ impl Stroll {
         ((from.0 + way.0 * share, from.1 + way.1 * share), (way.0 / metres, way.1 / metres))
     }
 
-    /// How high the stairs of a house are at this place. `None` for whoever is not on them.
-    #[must_use]
-    pub fn floor(&self, at: Place) -> Option<f32> {
-        let on = |[(from, low), (to, high)]: &[(Place, f32); 2]| {
-            let (way, there) = (minus(*to, *from), minus(at, *from));
-            let share = (way.0 * there.0 + way.1 * there.1) / (way.0 * way.0 + way.1 * way.1);
-            let near = share.clamp(0.0, 1.0);
-            let away = length((there.0 - way.0 * near, there.1 - way.1 * near));
-            (share > 0.0 && away < ON_STAIRS).then_some((away, low + (high - low) * near))
-        };
-        let parts = self.stairs.iter().filter_map(on);
-        parts.min_by(|one, other| one.0.total_cmp(&other.0)).map(|it| it.1)
-    }
-
     /// The first part of the way on a road that ends after `gone`: from where to where.
     #[must_use]
     pub fn next_road(&self, gone: f32) -> Option<(f32, f32)> {
@@ -198,7 +174,7 @@ mod tests {
     fn ways() -> Ways {
         let lot = |at, half| Lot::from(Area::around(at, half));
         Ways {
-            doors: vec![Door { step: (8.0, 0.0), inside: vec![(10.0, 0.0)], floors: Vec::new() }],
+            doors: vec![super::super::Door { step: (8.0, 0.0), inside: vec![(10.0, 0.0)] }],
             ground: vec![lot((0.0, 0.0), (40.0, 40.0))],
             roads: vec![lot((0.0, 0.0), (4.0, 40.0))],
             goods: Vec::new(),
@@ -228,19 +204,6 @@ mod tests {
         let stroll = ways().stroll(End::At((8.0, 6.0)), End::Door(0)).unwrap();
         assert_eq!(stroll.from_a_door(stroll.length()), 0.0);
         assert!((stroll.from_a_door(1.0) - 5.0).abs() < 0.6);
-    }
-
-    #[test]
-    fn whoever_strolls_to_a_house_on_a_hill_climbs_its_stairs() {
-        let mut ways = ways();
-        ways.doors[0].floors = vec![1.0, 2.0];
-        let there = End::At((8.0, 6.0));
-        for (from, to) in [(there, End::Door(0)), (End::Door(0), there)] {
-            let stroll = ways.stroll(from, to).unwrap();
-            assert_eq!(stroll.floor((9.0, 0.2)), Some(1.5));
-            assert_eq!(stroll.floor((10.0, 0.0)), Some(2.0));
-            assert_eq!(stroll.floor((8.0, 3.0)), None);
-        }
     }
 
     #[test]

@@ -4,6 +4,7 @@
 use avian3d::prelude::LinearVelocity;
 use benskin_sim::{
     climb::{AROUND, BESIDE, Side},
+    floors::Floors,
     lying::Lying,
     map::Area,
     slip,
@@ -15,6 +16,7 @@ use crate::{
     bike::Bike,
     client::{self, Passenger},
     climbing::Climbs,
+    floor::{Floor, Raised},
     floored::Floored,
     footing::Footing,
     ground::{Shape, Town},
@@ -131,24 +133,20 @@ impl Plugin for WayHomePlugin {
 
 pub(crate) fn find_the_doors(mut commands: Commands, town: Res<Town>, shape: Res<Shape>) {
     let doors = town.0.buildings().into_iter().filter_map(|building| {
-        let look = Look::of(building.kind, building.variant);
-        let door = Door::of(&building, look.door())?;
-        let Some(stairs) = look.stairs() else { return Some(door) };
-        let foot = standing::building(&building, &shape).translation.y;
-        let floors: Vec<_> = stairs.iter().map(|up| foot + up).collect();
-        Some(door.up_stairs(&floors, |(x, z)| shape.0.height(x, z)))
+        Door::of(&building, Look::of(building.kind, building.variant).door())
     });
     let around = |at, size: Vec3| Area::around(at, (size.x / 2.0, size.z / 2.0));
     let kiosk = town.0.kiosk.map(|at| around(at, purse::KIOSK_SIZE));
     let workshop = town.0.workshop.map(|at| around(at, parts::WORKSHOP_SIZE));
     let others: Vec<_> = kiosk.into_iter().chain(workshop).collect();
     commands.insert_resource(WaysHome(Ways::of(&town.0, doors.collect(), &others)));
+    commands.insert_resource(raised(&town, &shape));
 }
 
 pub(crate) fn set_down(
     mut commands: Commands,
     ways: Res<WaysHome>,
-    shape: Res<Shape>,
+    floor: Floor,
     bike: Single<(&Transform, &LinearVelocity, Option<&Knocked>), With<Bike>>,
     (seats, bodies): (Query<&Seat>, Query<&Children>),
     models: Query<(), With<Model>>,
@@ -177,7 +175,7 @@ pub(crate) fn set_down(
                 home.walk = home.walk.after(around);
             }
         }
-        let place = stands(&home.walk, &shape);
+        let place = floor.body(home.walk.place());
         let mut person =
             commands.spawn((Name::new("Walks home"), home, place, Visibility::default()));
         if let Some(who) = who {
@@ -203,13 +201,16 @@ pub(crate) fn set_down(
     }
 }
 
-/// The middle of the body of someone who walks.
-fn stands(walk: &Walk, shape: &Shape) -> Transform {
-    let (x, z) = walk.place();
-    let ground = shape.0.height(x, z);
-    // The hill may cover the lowest steps.
-    let feet = walk.floor().map_or(ground, |floor| floor.max(ground));
-    Transform::from_xyz(x, feet + client::SIZE.y / 2.0, z)
+/// The verandas, the steps and the halls of the town.
+pub(crate) fn raised(town: &Town, shape: &Shape) -> Raised {
+    let mut floors = Floors::default();
+    for building in town.0.buildings() {
+        let slabs = Look::of(building.kind, building.variant).floor();
+        if !slabs.is_empty() {
+            floors.add(&building, standing::building(&building, shape).translation.y, slabs);
+        }
+    }
+    Raised(floors)
 }
 
 type NotTheBike = (Without<Bike>, Without<Runner>, Without<Climbs>);
@@ -223,7 +224,7 @@ type Walker = (
 
 pub(crate) fn go_home(
     mut commands: Commands,
-    (time, shape, footing): (Res<Time>, Res<Shape>, Footing),
+    (time, floor, footing): (Res<Time>, Floor, Footing),
     bike: Single<&Transform, With<Bike>>,
     eyes: Query<&GlobalTransform, crate::mirror::Eye>,
     mut people: Query<Walker, NotTheBike>,
@@ -242,7 +243,7 @@ pub(crate) fn go_home(
         let careful = slip::on_foot(ground.grip(place.translation));
         let metres = home.speed * careful * pace * time.delta_secs();
         let is_inside = home.walk.go(metres);
-        *place = stands(&home.walk, &shape);
+        *place = floor.body(home.walk.place());
         let is_far = place.translation.distance(bike.translation) > OUT_OF_MIND;
         let is_seen =
             |eye: &GlobalTransform| eye.forward().dot(place.translation - eye.translation()) > 0.0;

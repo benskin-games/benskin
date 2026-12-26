@@ -43,8 +43,6 @@ pub struct Door {
     step: Place,
     /// The corners of the way from there. At the last one, nobody sees them any more.
     inside: Vec<Place>,
-    /// How high the step and each corner are. Empty for a door on the ground.
-    floors: Vec<f32>,
 }
 
 impl Door {
@@ -63,23 +61,7 @@ impl Door {
         let at =
             |aside: f32, out: f32| (middle.0 + z * aside + x * out, middle.1 - x * aside + z * out);
         let inside = corners.iter().map(|&(aside, deep)| at(aside, half - deep)).collect();
-        Some(Self { step: at(first, half + DOORSTEP), inside, floors: Vec::new() })
-    }
-
-    /// The parts of its stairs: both ends of each, and how high they are.
-    fn stairs(&self) -> Vec<[(Place, f32); 2]> {
-        let corners = [self.step].into_iter().chain(self.inside.iter().copied());
-        let corners: Vec<_> = corners.zip(self.floors.iter().copied()).collect();
-        corners.array_windows().copied().collect()
-    }
-
-    /// The same door at the top of stairs: `floors` is how high each corner is, and `ground` how
-    /// high the ground is, in metres.
-    #[must_use]
-    pub fn up_stairs(mut self, floors: &[f32], ground: impl Fn(Place) -> f32) -> Self {
-        debug_assert_eq!(floors.len(), self.inside.len());
-        self.floors = [ground(self.step)].into_iter().chain(floors.iter().copied()).collect();
-        self
+        Some(Self { step: at(first, half + DOORSTEP), inside })
     }
 }
 
@@ -136,8 +118,7 @@ impl Ways {
         legs.extend(&door.inside);
         legs.reverse();
         let place = legs.pop()?;
-        let floors: Vec<_> = door.floors.iter().rev().copied().collect();
-        Some(Walk { place, floor: floors.get(legs.len()).copied(), legs, floors })
+        Some(Walk { place, legs })
     }
 }
 
@@ -152,10 +133,6 @@ pub struct Walk {
     place: Place,
     /// The corners of the way still to come. The next one is the last.
     legs: Vec<Place>,
-    /// How high they are, once they are on the stairs of a house.
-    floor: Option<f32>,
-    /// How high the last corners of the way are, in the order of `legs`.
-    floors: Vec<f32>,
 }
 
 impl Walk {
@@ -163,12 +140,6 @@ impl Walk {
     #[must_use]
     pub fn place(&self) -> Place {
         self.place
-    }
-
-    /// How high they are on the stairs of the house. `None` while they walk on the ground.
-    #[must_use]
-    pub fn floor(&self) -> Option<f32> {
-        self.floor
     }
 
     /// The same way, but it starts at the first of these places and goes through the others first.
@@ -188,14 +159,11 @@ impl Walk {
             if left > metres {
                 let share = metres / left;
                 self.place = (self.place.0 + way.0 * share, self.place.1 + way.1 * share);
-                let next = self.floors.get(self.legs.len() - 1);
-                self.floor = self.floor.zip(next).map(|(from, to)| from + (to - from) * share);
                 return false;
             }
             metres -= left;
             self.place = next;
             self.legs.pop();
-            self.floor = self.floors.get(self.legs.len()).copied();
         }
         true
     }
@@ -275,8 +243,7 @@ mod tests {
 
     #[test]
     fn a_walk_that_starts_elsewhere_goes_through_every_place() {
-        let walk =
-            Walk { place: (9.0, 9.0), legs: vec![(5.0, 0.0)], floors: Vec::new(), floor: None };
+        let walk = Walk { place: (9.0, 9.0), legs: vec![(5.0, 0.0)] };
         let places = steps(walk.after([(-1.0, 0.0), (-1.0, 2.0), (1.0, 2.0)]));
         for at in [(-1.0, 0.0), (-1.0, 2.0), (1.0, 2.0), (5.0, 0.0)] {
             assert!(places.iter().any(|&it| length(minus(it, at)) < 0.11), "not through {at:?}");
@@ -325,16 +292,10 @@ mod tests {
             variant: 0,
         };
         let door = Door::of(&building, &[(1.5, 2.0)]).unwrap();
-        assert_eq!(
-            door,
-            Door { step: (1.5, 3.0 + DOORSTEP), inside: vec![(1.5, 1.0)], floors: vec![] }
-        );
+        assert_eq!(door, Door { step: (1.5, 3.0 + DOORSTEP), inside: vec![(1.5, 1.0)] });
         let turned = Building { towards: (-1.0, 0.0), ..building };
         let door = Door::of(&turned, &[(1.5, 2.0)]).unwrap();
-        assert_eq!(
-            door,
-            Door { step: (-5.0 - DOORSTEP, 1.5), inside: vec![(-3.0, 1.5)], floors: vec![] }
-        );
+        assert_eq!(door, Door { step: (-5.0 - DOORSTEP, 1.5), inside: vec![(-3.0, 1.5)] });
     }
 
     #[test]
@@ -346,27 +307,6 @@ mod tests {
         let walk = ways.home(&[door.step], door.step).unwrap();
         assert_eq!(walk.legs[..2], [door.inside[1], door.inside[0]]);
         assert_eq!(steps(walk).last(), Some(&door.inside[1]));
-    }
-
-    #[test]
-    fn someone_climbs_the_stairs_of_a_house_without_a_jump() {
-        let map = Map::first(1);
-        let (mut ways, homes) = ways(&map);
-        let door = Door::of(&homes[0], &[(0.0, 0.5), (0.0, 2.5)]).unwrap();
-        let from = (door.step.0 + 3.0 * homes[0].towards.0, door.step.1 + 3.0 * homes[0].towards.1);
-        ways.doors = vec![door.up_stairs(&[0.2, 1.2], |_| 0.1)];
-        let mut walk = ways.home(&[from], from).unwrap();
-        assert_eq!(walk.floor(), None);
-        let mut floors = Vec::new();
-        while !walk.go(0.1) {
-            floors.extend(walk.floor());
-        }
-        assert_eq!(walk.floor(), Some(1.2));
-        assert!(floors[0] < 0.15 && floors.len() > 25, "{floors:?}");
-        assert!(
-            floors.windows(2).all(|two| (0.0..0.06).contains(&(two[1] - two[0]))),
-            "{floors:?}"
-        );
     }
 
     #[test]

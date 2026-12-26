@@ -120,6 +120,31 @@ fn market_shed() -> Vec<Part> {
     [model("building-market-shed")].into_iter().chain(goods.map(on)).collect()
 }
 
+/// The fence, the hut, the gate and the sign of the scrapyard. Those of the fence lie between the two
+/// sides of its sheets, so that nobody in the yard sees them.
+pub(super) fn scrapyard() -> Vec<(Vec3, Vec3, Option<Color>)> {
+    const SHEETS: Color = Color::srgb_u8(0x75, 0x52, 0x40);
+    const HUT: Color = Color::srgb_u8(0x4f, 0x5c, 0x58);
+    const IRON: Color = Color::srgb_u8(0x6b, 0x42, 0x30);
+    const SIGN: Color = Color::srgb_u8(0xcf, 0xc4, 0xab);
+    const THIN: f32 = 0.008;
+    let fence =
+        |x, z, wide, deep| (Vec3::new(x, 0.93, z), Vec3::new(wide, 1.74, deep), Some(SHEETS));
+    let post = |x| (Vec3::new(x, 1.42, 3.457), Vec3::new(0.09, 2.8, 0.09), Some(IRON));
+    vec![
+        fence(0.0, -3.557, 8.96, THIN),
+        fence(-4.514, -0.043, THIN, 6.88),
+        fence(4.514, -0.043, THIN, 6.88),
+        fence(-3.56, 3.471, 1.84, THIN),
+        fence(3.56, 3.471, 1.84, THIN),
+        (Vec3::new(-2.82, 1.16, -2.293), Vec3::new(2.04, 2.04, 1.54), Some(HUT)),
+        post(-2.62),
+        post(2.62),
+        (Vec3::new(0.0, 2.8, 3.457), Vec3::new(5.3, 0.08, 0.06), Some(IRON)),
+        (Vec3::new(0.0, 3.17, 3.457), Vec3::new(2.2, 0.5, 0.02), Some(SIGN)),
+    ]
+}
+
 fn building(kind: BuildingKind, edition: u8) -> Vec<Part> {
     match (kind, edition) {
         (BuildingKind::House, 0) => vec![model("building-tin-house")],
@@ -157,7 +182,8 @@ fn building(kind: BuildingKind, edition: u8) -> Vec<Part> {
         (BuildingKind::TradingHouse, 0) => vec![model("building-merchant-house")],
         (BuildingKind::TradingHouse, _) => vec![model("building-merchant-house-2")],
         (BuildingKind::GlassOffice, _) => vec![model("building-glass-office")],
-        (BuildingKind::Scrapyard, _) => vec![model("building-scrapyard")],
+        // `textured` names its model.
+        (BuildingKind::Scrapyard, _) => Vec::new(),
         (BuildingKind::Monument, _) => vec![model("building-monument")],
         (BuildingKind::Veranda, _) => vec![model("building-veranda")],
         // Half as long as the wall of a villa.
@@ -173,7 +199,12 @@ fn building(kind: BuildingKind, edition: u8) -> Vec<Part> {
         (BuildingKind::ChiefHall, _) => vec![model("building-chief-hall")],
         (BuildingKind::HillHouse, 0) => on_blocks("building-hill-house", 0.32),
         (BuildingKind::HillHouse, 1) => on_blocks("building-hill-house-2", 0.0),
-        (BuildingKind::HillHouse, _) => on_blocks("building-hill-house-3", 0.25),
+        (BuildingKind::HillHouse, _) => {
+            // Between the last step and the terrace, the model has a gap as wide as a hand.
+            let gap =
+                Part::Plain(Vec3::new(3.56, 2.08, 2.74), Vec3::new(0.38, 0.06, 0.16), CONCRETE);
+            on_blocks("building-hill-house-3", 0.25).into_iter().chain([gap]).collect()
+        }
         (BuildingKind::HillMast, _) => vec![model("building-hill-mast")],
         (BuildingKind::HillShed, _) => market_shed(),
         // `textured` names their models.
