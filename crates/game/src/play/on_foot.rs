@@ -17,6 +17,7 @@ use crate::{
     busy::Busy,
     client::{self, Client},
     climbing::{Climbs, hands_full},
+    deep_water::Sinks,
     footing::Footing,
     ground::Shape,
     kick::Kicks,
@@ -221,7 +222,7 @@ type Walks = (
 );
 
 /// In a bar, `bar` moves him.
-type Strolls = (Without<AtTheBar>, Without<Bike>);
+type Strolls = (Without<AtTheBar>, Without<Bike>, Without<Sinks>);
 
 pub(crate) fn walk(
     (time, shape, footing): (Res<Time>, Res<Shape>, Footing),

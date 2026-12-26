@@ -4,7 +4,7 @@ use fastrand::Rng;
 
 use super::{
     AROUND_A_STOP, Area, Building, BuildingKind, Life, Lot, Map, PASSAGE, Street,
-    beside::{GOODS, NEAR_A_STREET},
+    beside::{NEAR_A_STREET, goods_beside},
     building::GOODS_SIZE,
     holds,
 };
@@ -99,7 +99,7 @@ impl Map {
                 );
             }
             if has_goods {
-                let from = GOODS - GOODS_SIZE.1 / 2.0;
+                let from = goods_beside(street) - GOODS_SIZE.1 / 2.0;
                 let goods = street.building(BuildingKind::Goods, side, middle, from, variant);
                 if self.is_open(&goods.area, crossings)
                     && buildings.iter().all(|it| !it.area.overlaps(goods.area.grown(1.5)))

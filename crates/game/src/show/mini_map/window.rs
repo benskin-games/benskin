@@ -33,6 +33,8 @@ const SMALL_SHARE: f32 = 0.29;
 const TOP: f32 = 16.0;
 pub(super) const EDGE: f32 = 2.0;
 pub(super) const LARGE_ICON: f32 = 36.0;
+/// An icon beside words, and on a button.
+const IN_A_LINE: f32 = 26.0;
 /// Room for the name of a street, and between it and the ends of the street.
 pub(super) const NAME: Vec2 = Vec2::new(260.0, 28.0);
 /// `cloth_blue` in the palette, lighter: a road that the driver rode. `paper.wesl` has it too.
@@ -124,22 +126,30 @@ pub(super) fn build(
             }
             let signs = signs::trades(&town.0)
                 .into_iter()
+                .chain(signs::washers(&town.0).into_iter().map(|at| Sign::Washer(at.into())))
                 .chain((0..MOST_VISITED).map(Sign::Visited))
                 .chain((0..MOST_ROOMS).map(Sign::Room))
                 .chain([Sign::Counter, Sign::Home, Sign::RepairShop, Sign::Asked])
                 .chain((0..SEATS).map(Sign::Destination))
                 .chain([Sign::Picked, Sign::Bike, Sign::Driver]);
             for sign in signs {
-                let icon = ImageNode::new(assets.load(sign.icon())).with_color(sign.tint());
-                plate.spawn((
-                    sign,
-                    in_the_middle(Vec2::splat(LARGE_ICON)),
-                    icon,
-                    Visibility::Hidden,
-                ));
+                let place = in_the_middle(Vec2::splat(LARGE_ICON));
+                draw(sign, &assets, LARGE_ICON, plate.spawn((sign, place, Visibility::Hidden)));
             }
             usual::build_prices(plate, &assets);
         });
+}
+
+/// Puts the picture of this sign into its place, which is this wide.
+fn draw(sign: Sign, assets: &AssetServer, width: f32, mut place: EntityCommands) {
+    match sign.icon() {
+        Some(file) => {
+            place.insert(ImageNode::new(assets.load(file)).with_color(sign.tint()));
+        }
+        None => {
+            place.with_child(crate::wash_button::drop_of_water(width));
+        }
+    }
 }
 
 /// Builds the words and the buttons on top of the large map.
@@ -153,8 +163,8 @@ pub(super) fn build_over(mut commands: Commands, assets: Res<AssetServer>) {
         (tool, OnTop, node, dark(), BorderColor::all(CREAM))
     };
     let sign = |text| (Text::new(text), font(&assets, true), TextColor(CREAM));
-    let me = ImageNode::new(assets.load(Sign::Driver.icon()));
-    let icon = || Node { width: px(26), height: px(26), ..default() };
+    let icon = || Node { width: px(IN_A_LINE), height: px(IN_A_LINE), ..default() };
+    let me = Sign::Driver.icon().map(|file| ImageNode::new(assets.load(file))).unwrap_or_default();
 
     let mut over = commands.spawn((
         Over,
@@ -241,6 +251,7 @@ pub(super) fn build_over(mut commands: Commands, assets: Res<AssetServer>) {
                 (Says::Picked, Sign::Picked),
                 (Says::Visited, Sign::Visited(0)),
                 (Says::RepairShop, Sign::RepairShop),
+                (Says::Washer, Sign::Washer(Vec2::ZERO)),
                 (Says::Counter, Sign::Counter),
                 (Says::Home, Sign::Home),
                 (Says::Room, Sign::Room(0)),
@@ -248,11 +259,11 @@ pub(super) fn build_over(mut commands: Commands, assets: Res<AssetServer>) {
                 (Says::Bar, trade(Bar)),
                 (Says::Bank, trade(Bank)),
             ] {
-                let image = ImageNode::new(assets.load(sign.icon())).with_color(sign.tint());
-                legend.spawn((
-                    Node { align_items: AlignItems::Center, column_gap: px(6), ..default() },
-                    children![(icon(), image), (words(says, false, CREAM), TextLayout::no_wrap())],
-                ));
+                let line = Node { align_items: AlignItems::Center, column_gap: px(6), ..default() };
+                legend.spawn(line).with_children(|line| {
+                    draw(sign, &assets, IN_A_LINE, line.spawn(icon()));
+                    line.spawn((words(says, false, CREAM), TextLayout::no_wrap()));
+                });
             }
             let line = Node { width: px(26), height: px(8), ..default() };
             for (says, color) in [(Says::Ridden, BLUE), (Says::Usual, BIKE_RED)] {

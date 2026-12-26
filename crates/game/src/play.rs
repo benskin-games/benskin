@@ -61,6 +61,7 @@ pub mod townsfolk;
 pub mod travel;
 pub mod trunks;
 pub mod turbo;
+pub mod washing;
 pub mod watering;
 pub mod weather;
 pub(crate) mod work;

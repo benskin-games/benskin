@@ -233,6 +233,7 @@ handcart.glb                        8ab1239f24702be9b88f399994e0dce4a5e640f9  CC
 hen-light.glb                       9a1c1a65832b52e3a13c19c4aefa087bc1cecf11  CC-BY-4.0  8b91bf3bfad8eb20e01cc47f6eab561685a3f8baa3b5eabb9991e81e988d8e97
 hen-small.png                       9a1c1a65832b52e3a13c19c4aefa087bc1cecf11  CC-BY-4.0  3885142654991645cd19839df3b732f9c117e612cd1891ec3b39f673b00ba102
 hen.glb                             9a1c1a65832b52e3a13c19c4aefa087bc1cecf11  CC-BY-4.0  cfcfca331610f10bd7d33da7cf46099e28e13c93041636a763ebf95a5c4f4408
+mechanic-green-small.png            9a1c1a65832b52e3a13c19c4aefa087bc1cecf11  CC-BY-4.0  8e1265659b1359bc2bb1dee33a9e0638d67edf04dcdc44432203191780398e25
 mechanic-light.glb                  9a1c1a65832b52e3a13c19c4aefa087bc1cecf11  CC-BY-4.0  702bf5ed320b8524c4f50b9e9ece96b92f64530cdc13159b60814dcede9ccba8
 mechanic-small.png                  9a1c1a65832b52e3a13c19c4aefa087bc1cecf11  CC-BY-4.0  39c2f4f822beb0148b4726449409c42c20875dc71f0c6dd198af3382fb932fc1
 mechanic.glb                        9a1c1a65832b52e3a13c19c4aefa087bc1cecf11  CC-BY-4.0  0154528820bcb006119e40c910c1542ac5648331dfa02880f79c77d8f9c083cb

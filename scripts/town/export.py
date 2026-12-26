@@ -174,6 +174,8 @@ HILL = {
     ((-352, -600), (-160, -580)): ("trade", 0.3),
     ((-352, -600), (-170, -265)): ("homes", 0.5),
 }
+# who lives along a large road with this name, where its quarter does not say it
+LIVES = P.C.get("LIVES", {})
 out = []
 npieces = 0
 laid = set()
@@ -189,6 +191,8 @@ for i, (c, pts, name) in enumerate(R):
         e, k = P.quarter(q)
         if name == "hill":
             return HILL.get((pts[0], pts[-1]), ("old-homes", 0))[0]
+        if name in LIVES:
+            return LIVES[name]
         if c == 0:
             return None
         large = BIGLIFE.get(name, BIGLIFE.get(k, "avenue" if c == 2 else "homes"))

@@ -8,6 +8,7 @@ use crate::{
     map::{Building, BuildingKind, Lot, Map, ObjectKind, PASSAGE},
     market::{self, Pitch},
     spots::ROOM,
+    wash,
 };
 
 /// Things that stand together beside a wall.
@@ -49,6 +50,8 @@ pub enum Clutter {
     Bougainvillea,
     /// A fence of thorny plants.
     Fence,
+    /// A drum of water, basins and jerrycans: someone washes bikes here.
+    Wash,
     /// What a trader sells on the road of a market.
     Market(Pitch),
 }
@@ -66,7 +69,7 @@ const TENDED: f32 = 24.0;
 
 impl Clutter {
     /// All of them.
-    pub const ALL: [Self; 33] = [
+    pub const ALL: [Self; 34] = [
         Self::Sand,
         Self::Blocks,
         Self::Concrete,
@@ -85,6 +88,7 @@ impl Clutter {
         Self::Flowers,
         Self::Bougainvillea,
         Self::Fence,
+        Self::Wash,
         Self::Market(Pitch::Vegetables),
         Self::Market(Pitch::Fruit),
         Self::Market(Pitch::Roots),
@@ -124,6 +128,7 @@ impl Clutter {
             Self::Flowers => (0.7, 1.6, 0.5),
             Self::Bougainvillea => (2.2, 1.1, 1.8),
             Self::Fence => (0.3, 4.9, 1.3),
+            Self::Wash => (1.8, 2.2, 0.9),
             Self::Market(pitch) => pitch.size(),
         }
     }
@@ -187,11 +192,14 @@ fn place(map: &Map) -> Vec<Kept> {
     let soft: Vec<Lot> = soft.collect();
     taken.extend(&soft);
     let mut kept = Vec::new();
-    for (building, kind) in wanted(map, &buildings) {
-        let places = [1.0, -1.0].into_iter().flat_map(|side| BACK.map(|back| (side, back)));
+    let washes = wash::beside(map, &buildings).into_iter().map(|it| (it, Clutter::Wash));
+    for (building, kind) in wanted(map, &buildings).into_iter().chain(washes) {
+        let back = if kind == Clutter::Wash { wash::BACK } else { BACK };
+        let places = [1.0, -1.0].into_iter().flat_map(|side| back.map(|back| (side, back)));
         let is_free = |it: &Kept| {
             let ground = it.area.grown(FREE);
-            ground.corners().iter().all(|&(x, z)| map.has_ground(x, z))
+            (kind != Clutter::Wash || wash::is_apart(&kept, &it.area))
+                && ground.corners().iter().all(|&(x, z)| map.has_ground(x, z))
                 && map.streets.iter().all(|street| !street.area(ROOM).overlaps(ground))
                 && map.waters.leaves(&ground)
                 && !taken.iter().any(|other| other.overlaps(ground))

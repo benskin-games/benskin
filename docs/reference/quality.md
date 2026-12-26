@@ -112,7 +112,7 @@ beyond 40 metres. Nearer, light copies with about half the triangles show everyo
 the cart. The officers and the bandit are models from 50 metres, before they ask the player to stop.
 The other levels always draw the whole models.
 
-Sellers, grill cooks, night guards, a bike owner and the mechanic work beside the street. Each level
+Sellers, grill cooks, night guards, a bike owner, the mechanic and those who wash bikes work beside the street. Each level
 shows only the nearest of them:
 
 | Level | People at work at once | Up to |
@@ -143,7 +143,7 @@ The level says from how far each one shows:
 | Full | up to 280 m | up to 880 m | up to 160 m | up to 500 m |
 
 A house with two floors shows its whole model up to 15 m on Least and 16 m on Light. A shop or a bar
-does so up to 13 m and 14 m. An unfinished house and a stall do so up to 11 m and 12 m.
+does so up to 11 m and 12 m. An unfinished house and a stall do so up to 11 m and 12 m.
 The open roof of a market and the gate of the station do the same. On Medium, a stall shows its whole model up to 20 m, and a pole
 up to 30 m. The main parts keep the doors and the windows.
 
