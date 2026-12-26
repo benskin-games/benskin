@@ -45,6 +45,9 @@ impl Shower {
         let streaks = usize::from(self.count) * 9 * usize::from(self.layers);
         let mut positions = Vec::with_capacity(streaks * VERTICES_PER_STREAK);
         let mut numbers = Vec::with_capacity(streaks * VERTICES_PER_STREAK);
+        // Where each corner is across its streak. The shader makes the edges soft with it.
+        let sides: Vec<_> =
+            [1.0, -1.0, 0.0].map(|side| [side, 0.0]).repeat(streaks * VERTICES_PER_STREAK / 3);
         let mut indices = Vec::with_capacity(streaks * VERTICES_PER_STREAK);
 
         for layer in 0..self.layers {
@@ -69,7 +72,9 @@ impl Shower {
                         ]);
                         // Neighbours have far numbers, so a light rain is thin everywhere.
                         let own = frac(i, OWN_STEP) as f32;
-                        numbers.extend([[own, 0.0]; VERTICES_PER_STREAK]);
+                        // The second number is how far along the streak it is.
+                        let ends = [0.0, 0.0, 1.0, 0.0, 0.0, 1.0];
+                        numbers.extend(ends.map(|along| [own, along]));
                         indices.extend([
                             first,
                             first + 1,
@@ -91,6 +96,7 @@ impl Shower {
         .with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, positions)
         .with_inserted_attribute(Mesh::ATTRIBUTE_NORMAL, normals)
         .with_inserted_attribute(Mesh::ATTRIBUTE_UV_0, numbers)
+        .with_inserted_attribute(Mesh::ATTRIBUTE_UV_1, sides)
         .with_inserted_indices(Indices::U32(indices))
     }
 

@@ -7,6 +7,7 @@ use crate::map::{Area, Lot, Street};
 
 mod along;
 mod bridge;
+mod built;
 mod cells;
 pub(crate) mod course;
 mod flood;
@@ -19,6 +20,7 @@ mod wild;
 
 pub use along::Beside;
 pub use bridge::{Bridge, BridgeKind};
+pub(crate) use built::Built;
 pub use cells::Cell;
 use course::{Course, Point};
 pub use flood::{FASTER, RISES};
