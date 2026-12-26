@@ -1,0 +1,212 @@
+//! The vehicles that stand beside the roads of a map.
+
+use fastrand::Rng;
+
+use super::{BEHIND_GOODS, NEAR_A_STREET, POLE_FREE};
+use crate::{
+    map::{
+        AROUND_A_STOP, Area, Building, BuildingKind, HALF_WIDTH, Lot, Map, Object, PASSAGE,
+        StreetLamp, Vehicle,
+    },
+    relief::Relief,
+    warnings,
+};
+
+/// The way that stays free between a vehicle and a house, and between it and a pole, in metres.
+const BESIDE_A_VEHICLE: (f32, f32) = (1.2, 0.3);
+/// Free ground between two vehicles, at least and at most, in metres.
+const VEHICLES_APART: (f32, f32) = (25.0, 60.0);
+/// Where the ground bends under a vehicle, its driver goes on this much further, in metres.
+const VEHICLE_TRIES: [f32; 3] = [0.0, 3.0, -3.0];
+/// The most that a tyre of a parked vehicle is above or in the ground, in metres. A real tyre gives
+/// way by as much.
+const MOST_TWIST: f32 = 0.02;
+/// The share of the drivers who park against the traffic.
+const WRONG_WAY: f32 = 0.2;
+/// Between two drivers who look for a place in one row, in metres.
+const NEXT_DRIVER: (f32, f32) = (6.0, 8.0);
+/// Between two rows, in metres. A police check, a rider or a herd that crosses finds room there.
+const NEXT_ROW: (f32, f32) = (20.0, 32.0);
+/// From this share on, a street is busy, and drivers park on both sides. In a quiet one they park
+/// on one side only, so a police check always finds room on the other side.
+const BUSY: f32 = 0.7;
+/// The same on the main street, where many people and animals cross.
+const NEXT_ROW_ON_MAIN: (f32, f32) = (45.0, 80.0);
+/// Between the bumpers of two vehicles in a row, in metres: someone on foot can pass.
+const IN_A_ROW: f32 = 1.4;
+/// No more than this many stand in one row, so a bike always finds a way through.
+const LONGEST_ROW: usize = 3;
+/// So many drivers look for a place in one row. Some find none, or stay at home.
+const LOOK_FOR_A_ROW: usize = 5;
+/// The way through between two rows, in metres.
+const BETWEEN_ROWS: f32 = 4.0;
+
+/// What a place must leave free: houses, lamps and poles, and things.
+type Around<'a> = (&'a [Building], &'a [StreetLamp], &'a [Object]);
+
+impl Map {
+    /// Finds a place for each of [`Map::vehicles`].
+    pub(in crate::map) fn place_vehicles(&self) -> Vec<Vehicle> {
+        let mut rng = Rng::with_seed(u64::from(self.seed) ^ 0x7a11);
+        let (buildings, lamps, objects) = (self.buildings(), self.lamps(), self.objects());
+        let (crossings, relief) = (self.crossings(), Relief::of(self));
+        let mut vehicles: Vec<Vehicle> = Vec::new();
+        vehicles.extend(self.streets.iter().filter_map(warnings::broken_bus));
+        for street in &self.streets {
+            let ground = street.area(0.0).grown(NEAR_A_STREET);
+            let map = self.around(street);
+            let buildings: Vec<_> =
+                buildings.iter().filter(|it| it.area.overlaps(ground)).copied().collect();
+            let objects: Vec<_> =
+                objects.iter().filter(|it| ground.contains(it.at.0, it.at.1)).copied().collect();
+            for side in [-1.0, 1.0] {
+                let (least, most) = VEHICLES_APART;
+                let mut along = most * rng.f32();
+                while along < street.length() {
+                    let kind = street.life.parked(&mut rng);
+                    let keeps_right = rng.f32() >= WRONG_WAY;
+                    let gap = least + (most - least) * rng.f32();
+                    let is_free = |it: &Vehicle| {
+                        map.can_park(&it.area, (&buildings, &lamps, &objects), &crossings)
+                            && vehicles.iter().all(|other| !other.area.overlaps(it.area.grown(3.0)))
+                    };
+                    let place = |kind, more| street.vehicle(kind, side, along + more, keeps_right);
+                    let parks = kind.filter(|&kind| is_free(&place(kind, 0.0))).and_then(|kind| {
+                        let mut places = VEHICLE_TRIES.into_iter().map(|more| place(kind, more));
+                        places.find(|it| is_free(it) && relief.twist(it) <= MOST_TWIST)
+                    });
+                    vehicles.extend(parks);
+                    along += gap;
+                }
+            }
+        }
+        self.fill_the_kerbs(&mut vehicles, (&buildings, &lamps, &objects), &crossings, &relief);
+        // Chosen last, so that no choice moves a vehicle.
+        for vehicle in &mut vehicles {
+            vehicle.variant = rng.u8(..);
+        }
+        vehicles
+    }
+
+    fn can_park(
+        &self,
+        area: &Lot,
+        (buildings, lamps, objects): (&[Building], &[StreetLamp], &[Object]),
+        crossings: &[(f32, f32)],
+    ) -> bool {
+        let (from_a_house, from_a_pole) = BESIDE_A_VEHICLE;
+        let leaves_a_way = |it: &Building| {
+            // A bike that slips behind the goods must be able to come out again.
+            let way = if it.kind == BuildingKind::Goods { BEHIND_GOODS } else { from_a_house };
+            !it.area.overlaps(area.grown(way))
+        };
+        let clear = area.grown(from_a_pole);
+        let near_a_crossing = area.grown(POLE_FREE);
+        self.ground.iter().any(|ground| {
+            let inner = ground.grown(-PASSAGE);
+            area.corners().iter().all(|&(x, z)| inner.contains(x, z))
+        }) && self.streets.iter().all(|street| !street.area(HALF_WIDTH).overlaps(area))
+            && self.bumps.iter().all(|bump| !area.overlaps(bump.area(PASSAGE)))
+            && crossings.iter().all(|it| !near_a_crossing.contains(it.0, it.1))
+            && self.counters().all(|it| !area.overlaps(Area::around(it, AROUND_A_STOP)))
+            && buildings.iter().all(leaves_a_way)
+            && self.shortcuts.iter().all(|it| !it.free().overlaps(area))
+            && lamps.iter().all(|it| !clear.contains(it.at.0, it.at.1))
+            && objects.iter().filter_map(Object::solid).all(|it| !clear.overlaps(it))
+            // The slowest question comes last.
+            && self.waters.leaves(area)
+    }
+
+    /// More vehicles where people live and trade. The others are there already, and stay where they
+    /// are.
+    fn fill_the_kerbs(
+        &self,
+        vehicles: &mut Vec<Vehicle>,
+        (buildings, lamps, objects): Around,
+        crossings: &[(f32, f32)],
+        relief: &Relief,
+    ) {
+        let mut rng = Rng::with_seed(u64::from(self.seed) ^ 0xCA25);
+        for street in &self.streets {
+            let share = street.life.fills_its_kerbs();
+            let next_row = if street.main { NEXT_ROW_ON_MAIN } else { NEXT_ROW };
+            let one_side = if rng.bool() { 1.0 } else { -1.0 };
+            let sides: &[f32] = if share >= BUSY { &[-1.0, 1.0] } else { &[one_side] };
+            let ground = street.area(0.0).grown(NEAR_A_STREET);
+            let map = self.around(street);
+            let buildings: Vec<_> =
+                buildings.iter().filter(|it| it.area.overlaps(ground)).copied().collect();
+            let objects: Vec<_> =
+                objects.iter().filter(|it| ground.contains(it.at.0, it.at.1)).copied().collect();
+            for &side in sides {
+                let mut along = next_row.1 * rng.f32();
+                let mut looked = 0;
+                while along < street.length() {
+                    let kind = street.life.parked(&mut rng).filter(|_| rng.f32() < share);
+                    let keeps_right = rng.f32() >= WRONG_WAY;
+                    let place = kind.map(|kind| street.vehicle(kind, side, along, keeps_right));
+                    let parks = place.filter(|it| {
+                        leaves_a_way_through(it, vehicles)
+                            && map.can_park(&it.area, (&buildings, lamps, &objects), crossings)
+                            && relief.twist(it) <= MOST_TWIST
+                    });
+                    vehicles.extend(parks);
+                    looked += 1;
+                    let ends = looked % LOOK_FOR_A_ROW == 0;
+                    let (least, most) = if ends { next_row } else { NEXT_DRIVER };
+                    along += least + (most - least) * rng.f32();
+                }
+            }
+        }
+    }
+}
+
+/// Whether a vehicle stands alone, or in a short row with room between the bumpers.
+fn leaves_a_way_through(new: &Vehicle, others: &[Vehicle]) -> bool {
+    let near = |one: &Vehicle, metres| {
+        let area = one.area.grown(metres);
+        others.iter().filter(move |it| it.area.overlaps(area))
+    };
+    // The new one joins every row that it touches.
+    let mut row: Vec<&Vehicle> = Vec::new();
+    let mut next: Vec<&Vehicle> = near(new, BETWEEN_ROWS).collect();
+    while let Some(one) = next.pop() {
+        if row.len() >= LONGEST_ROW {
+            return false;
+        }
+        if !row.contains(&one) {
+            row.push(one);
+            next.extend(near(one, BETWEEN_ROWS).filter(|it| *it != one));
+        }
+    }
+    row.len() < LONGEST_ROW && near(new, IN_A_ROW).next().is_none()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::map::Life;
+
+    #[test]
+    fn busy_streets_have_many_vehicles_in_short_rows() {
+        let map = Map::first(21);
+        let vehicles = map.vehicles();
+        let beside = |life: Life| {
+            let streets = map.streets.iter().filter(|it| it.life == life);
+            let near = |it: &&Vehicle, street: &crate::map::Street| {
+                let (x, z) = it.area.middle();
+                street.area(12.0).contains(x, z)
+            };
+            let metres: f32 = streets.clone().map(|it| it.length()).sum();
+            let count = vehicles.iter().filter(|it| streets.clone().any(|one| near(it, one)));
+            100.0 * count.count() as f32 / metres
+        };
+        println!("{} vehicles, {} on 100 m of trade", vehicles.len(), beside(Life::Trade));
+        assert!(beside(Life::Trade) >= 1.5, "{}", beside(Life::Trade));
+        assert!(beside(Life::Quiet) < beside(Life::Trade));
+        for (number, one) in vehicles.iter().enumerate() {
+            let rest = &vehicles[number + 1..];
+            assert!(rest.iter().all(|it| !it.area.overlaps(one.area.grown(1.0))), "{one:?}");
+        }
+    }
+}

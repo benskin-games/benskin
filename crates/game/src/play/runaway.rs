@@ -19,6 +19,7 @@ use crate::{
     ground::Town,
     on_foot::OnFoot,
     rides::GoesTo,
+    soiled::Soiled,
     stir::Wades,
     way_home::WaysHome,
 };
@@ -89,6 +90,12 @@ impl Runner {
     pub fn end(&self) -> Option<End> {
         self.end
     }
+
+    /// Someone who runs in a test.
+    #[cfg(test)]
+    pub(crate) fn who_runs() -> Self {
+        Self { rule: Runaway::from((10.0, 0.0), (1.0, 0.0)), end: None, price: 300, since: 0.0 }
+    }
 }
 
 /// The player caught the runner, or lost them.
@@ -129,6 +136,7 @@ type Nervous = (
     &'static GoesTo,
     &'static Agreed,
     Option<&'static Passenger>,
+    Option<&'static Soiled>,
 );
 
 pub(crate) fn jump_off(
@@ -139,7 +147,7 @@ pub(crate) fn jump_off(
 ) {
     let (bike, velocity) = *bike;
     let ahead = bike::heading(bike);
-    for (client, seat, mut flees, goes_to, agreed, who) in &mut clients {
+    for (client, seat, mut flees, goes_to, agreed, who, soiled) in &mut clients {
         let nerves = flees.plan.ride(goes_to.away(bike), velocity.dot(ahead), time.delta_secs());
         let side = flees.clue.unwrap_or_else(|| Side::with_more_room(bike));
         flees.clue = (nerves != Nerves::Quiet).then_some(side);
@@ -155,6 +163,8 @@ pub(crate) fn jump_off(
                 Transform::from_translation(place),
                 Visibility::default(),
             ));
+            // The mud of the ride stays on their shoes.
+            runner.insert(soiled.copied().unwrap_or_default());
             if let Some(&who) = who {
                 runner.insert(who);
             }
@@ -244,15 +254,7 @@ mod tests {
         world.insert_resource(Prices(Tariffs::shipped().unwrap()));
         world.init_resource::<Messages<ChaseOver>>();
         world.spawn((Bike, Transform::default(), LinearVelocity(velocity)));
-        world.spawn((
-            Runner {
-                rule: Runaway::from((10.0, 0.0), (1.0, 0.0)),
-                end: None,
-                price: 300,
-                since: 0.0,
-            },
-            Transform::default(),
-        ));
+        world.spawn((Runner::who_runs(), Transform::default()));
         let other = world.spawn(Client::default()).id();
         for _ in 0..8 {
             world.run_system_once(run).unwrap();

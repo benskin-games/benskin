@@ -219,6 +219,33 @@ impl BuildingKind {
         }
     }
 
+    /// Whether people build against its walls. The builder of a quarter chose the ground around the
+    /// others.
+    pub(super) fn has_neighbours(self) -> bool {
+        matches!(
+            self,
+            Self::House
+                | Self::Villa
+                | Self::Kitchen
+                | Self::Shop
+                | Self::Bar
+                | Self::Callbox
+                | Self::Stall
+                | Self::Bank
+                | Self::TwoStorey
+                | Self::TallBuilding
+                | Self::Unfinished
+                | Self::Rooms
+                | Self::TradingHouse
+                | Self::GlassOffice
+                | Self::Scrapyard
+                | Self::StiltHouse
+                | Self::Terrace
+                | Self::Display
+                | Self::YardWall
+        )
+    }
+
     /// What stands in front of it, on its own ground.
     pub(super) fn front(self) -> Option<Self> {
         match self {
