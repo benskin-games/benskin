@@ -164,6 +164,8 @@ pub struct TheftTariffs {
     pub guard: i64,
     /// For someone who looks after the bike for a whole night.
     pub night_guard: i64,
+    /// For a room behind a gate, for the driver and his bike, for one night.
+    pub night_room: i64,
     /// What the owner adds to the debt when he lends an old bike.
     pub lent_bike: i64,
     /// The driver's own bike, at the scrapyard.
@@ -268,8 +270,8 @@ impl Tariffs {
         if Part::ALL.iter().any(|part| part.price(&tariffs.repairs) <= 0) {
             return Err(TariffError::FreeRepair);
         }
-        let TheftTariffs { guard, night_guard, lent_bike, buy_back } = tariffs.theft;
-        if [guard, night_guard, lent_bike, buy_back].iter().any(|&price| price <= 0) {
+        let TheftTariffs { guard, night_guard, night_room, lent_bike, buy_back } = tariffs.theft;
+        if [guard, night_guard, night_room, lent_bike, buy_back].iter().any(|&price| price <= 0) {
             return Err(TariffError::FreeTheft);
         }
         if tariffs.yards.pot <= 0 || tariffs.yards.bench <= 0 {
@@ -344,7 +346,7 @@ mod tests {
 
     #[test]
     fn refuses_a_theft_that_costs_nothing() {
-        for price in ["\nguard = ", "\nlent_bike = ", "\nbuy_back = "] {
+        for price in ["\nguard = ", "\nnight_room = ", "\nlent_bike = ", "\nbuy_back = "] {
             let text =
                 include_str!("../../../data/tariffs.toml").replace(price, &format!("{price}-"));
             assert!(matches!(Tariffs::from_toml(&text), Err(TariffError::FreeTheft)));
