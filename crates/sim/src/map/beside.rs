@@ -79,7 +79,7 @@ impl Map {
         let mut buildings = self.landmarks();
         let crossings = self.crossings();
         for street in &self.streets {
-            // Its own random numbers, so that a change in one street moves no house of another.
+            // Its own random numbers, so that a change in one street moves few houses of another.
             let mut rng = self.numbers_of(street.from, 0x56);
             self.build(std::slice::from_ref(street), &crossings, &mut rng, &mut buildings);
         }

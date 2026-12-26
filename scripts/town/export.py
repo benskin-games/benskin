@@ -230,6 +230,11 @@ for i, (c, pts, name) in enumerate(R):
     for l, q in runs:
         if l is None:
             continue
+        # a street never turns back on itself: the corner that it passed by comes first
+        for m in range(len(q) - 2):
+            one, two, three = q[m : m + 3]
+            if math.dist(one, three) + math.dist(three, two) < 1.01 * math.dist(one, two):
+                q[m + 1], q[m + 2] = three, two
         npieces += len(q) - 1
         extra = ", main = true" if name in P.C.get("MAIN", P.C.get("STRAIGHT", ())) else ""
         extra += ", paving = true" if (k in PAVED and c == 0) else ""

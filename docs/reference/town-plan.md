@@ -69,7 +69,8 @@ lane of your own, use `own` in `edit`. Then write the file again and check it.
 
 ## Large power lines
 
-The power comes from the power station of the factories, at 300, -812. `Map::power_lines` has the lines.
+The power comes from the power station of the factories, at 300, -812. The first lines start on the road 96 m from
+it, at 392, -840. `Map::power_lines` has the lines.
 `POWER` in `large_town.py` lists the places that they join, and their poles follow the best roads from one to the
 next. Every other street takes its power from the nearest of these.
 
