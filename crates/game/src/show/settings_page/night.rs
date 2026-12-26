@@ -14,6 +14,7 @@ use super::{Page, PageInput, Press, controls::OnControls, in_language, input::dr
 use crate::{
     bike::Controls,
     counter::{self, Goods, Order, Served},
+    games::OpenGame,
     money_plate::number,
     purse::Purse,
     settings::Spoken,
@@ -69,7 +70,8 @@ enum Tells {
     Morning(u32, Morning, i64),
 }
 
-/// What the player paid for repairs this evening, in FCFA.
+/// What the player paid for repairs on this page since the last night, in FCFA. They may ride on
+/// and come back to it.
 #[derive(Resource, Debug, Default)]
 struct Repaired(i64);
 
@@ -195,6 +197,7 @@ impl Plugin for NightPagePlugin {
         app.init_resource::<Tells>()
             .init_resource::<Repaired>()
             .add_systems(Startup, (build, button::build))
+            .add_systems(OpenGame, |mut repaired: ResMut<Repaired>| repaired.0 = 0)
             .add_systems(PreUpdate, (answer, evening).chain().in_set(PageInput).after(drive))
             .add_systems(
                 Update,
@@ -217,7 +220,7 @@ fn answer(
     (mut tells, mut page): (ResMut<Tells>, ResMut<Page>),
     (mut clock, mut controls): (ResMut<Time<Virtual>>, ResMut<Controls>),
     (mut ends, mut orders): (MessageWriter<EndsTheDay>, MessageWriter<Order>),
-    mut repaired: ResMut<Repaired>,
+    repaired: Res<Repaired>,
 ) {
     let mut repairs = false;
     for OnControls(press) in presses.read() {
@@ -231,7 +234,6 @@ fn answer(
                 let Some(here) = here.as_ref().filter(|here| here.can_stop()) else { continue };
                 if !page.covers_the_ride() {
                     *tells = Tells::Evening(here.offer(), here.is_late());
-                    repaired.0 = 0;
                     open(&mut page, &mut clock, &mut controls);
                 }
                 continue;
@@ -267,14 +269,13 @@ fn answer(
 fn evening(
     here: Option<Here>,
     ends: MessageReader<EndsTheDay>,
-    (mut tells, mut page, mut repaired): (ResMut<Tells>, ResMut<Page>, ResMut<Repaired>),
+    (mut tells, mut page): (ResMut<Tells>, ResMut<Page>),
     (mut clock, mut controls): (ResMut<Time<Virtual>>, ResMut<Controls>),
 ) {
     let Some(here) = here.filter(|here| here.is_late() && here.is_free()) else { return };
     // The answer of a moment ago still waits for its night.
     if ends.is_empty() && *tells == Tells::Nothing && !page.covers_the_ride() {
         *tells = Tells::Evening(here.offer(), true);
-        repaired.0 = 0;
         open(&mut page, &mut clock, &mut controls);
     }
 }
@@ -285,9 +286,11 @@ fn look_again(
     mut served: MessageReader<Served>,
     (mut tells, mut repaired): (ResMut<Tells>, ResMut<Repaired>),
 ) {
-    let repairs = served.read().filter(|it| it.goods == Goods::Repair);
-    repaired.0 += repairs.map(|it| it.paid).sum::<i64>();
-    if let (Tells::Evening(_, is_late), Some(here)) = (*tells, here) {
+    let paid: i64 = served.read().filter(|it| it.goods == Goods::Repair).map(|it| it.paid).sum();
+    // A repair at the shop is not a cost of the evening.
+    let Tells::Evening(_, is_late) = *tells else { return };
+    repaired.0 += paid;
+    if let Some(here) = here {
         tells.set_if_neq(Tells::Evening(here.offer(), is_late));
     }
 }
@@ -295,11 +298,12 @@ fn look_again(
 fn morning(
     mut mornings: MessageReader<Morning>,
     (days, purse): (Res<DaysBefore>, Res<Purse>),
-    (mut tells, mut page): (ResMut<Tells>, ResMut<Page>),
+    (mut tells, mut page, mut repaired): (ResMut<Tells>, ResMut<Page>, ResMut<Repaired>),
     (mut clock, mut controls): (ResMut<Time<Virtual>>, ResMut<Controls>),
 ) {
     let Some(night) = mornings.read().last() else { return };
     *tells = Tells::Morning(days.0.saturating_add(1), *night, purse.wallet().total());
+    repaired.0 = 0;
     open(&mut page, &mut clock, &mut controls);
 }
 

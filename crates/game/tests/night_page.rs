@@ -132,6 +132,10 @@ fn a_key_repairs_the_bike_once_before_the_night_and_the_morning_shows_it() {
     assert!(broken(&mut app).is_empty());
     assert_eq!(wallet(&app), Wallet { cash: 200, mobile: -7_650 });
     assert!(!shows(&mut app, "stays broken"));
+    // Who rides on after the repair still finds it on the bill, and only once.
+    tap(&mut app, KeyCode::Escape);
+    assert!(!shows(&mut app, "End the day here?"));
+    tap(&mut app, KeyCode::KeyB);
     tap(&mut app, KeyCode::Enter);
     assert!(shows(&mut app, "Day 2"));
     assert!(
@@ -142,6 +146,12 @@ fn a_key_repairs_the_bike_once_before_the_night_and_the_morning_shows_it() {
         bills.iter().map(|bill| (bill.repairs, bill.total())).collect::<Vec<_>>(),
         [(price, price + 200 - 7_650 - wallet(&app).total())]
     );
+    // The next night does not list it again.
+    for key in [KeyCode::Enter, KeyCode::KeyB, KeyCode::Enter] {
+        tap(&mut app, key);
+    }
+    let bills = &app.world().resource::<Bills>().0;
+    assert_eq!(bills.iter().map(|bill| bill.repairs).collect::<Vec<_>>(), [price, 0]);
 }
 
 #[test]
