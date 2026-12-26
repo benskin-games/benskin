@@ -150,9 +150,8 @@ pub(crate) fn set_down(
     ways: Res<WaysHome>,
     floor: Floor,
     bike: Single<(&Transform, &LinearVelocity, Option<&Knocked>), With<Bike>>,
-    (seats, bodies): (Query<&Seat>, Query<&Children>),
+    (seats, bodies, models): (Query<&Seat>, Query<&Children>, Query<(), With<Model>>),
     (soiled, drenched): (Query<&Soiled>, Query<&Drenched>),
-    models: Query<(), With<Model>>,
     mut got_off: MessageReader<GotOff>,
 ) {
     let (bike, velocity, knocked) = *bike;
