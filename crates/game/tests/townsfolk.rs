@@ -13,7 +13,7 @@ use benskin::{
     townsfolk::{Together, Townsfolk, TownsfolkPlugin, Townsperson},
     travel::Journey,
 };
-use benskin_sim::townsfolk::Does;
+use benskin_sim::{map::BuildingKind, townsfolk::Does};
 use bevy::{prelude::*, time::TimeUpdateStrategy};
 
 const FOLK: Townsfolk = Townsfolk { seed: 5, most: 25, reach: 80.0 };
@@ -119,6 +119,28 @@ fn people_stay_on_their_map() {
     let world = app.world_mut();
     let all: Vec<_> = world.query::<&Together>().iter(world).flat_map(|it| it.bodies()).collect();
     assert!(all.iter().all(|body| after.iter().any(|it| it.0 == **body)));
+}
+
+#[test]
+fn guests_sit_at_a_bar_and_stay_while_the_player_looks() {
+    let mut app = town(Townsfolk { most: 200, ..FOLK });
+    let bars = app.world().resource::<Town>().0.buildings();
+    let bar = bars.into_iter().find(|it| it.kind == BuildingKind::Terrace).unwrap();
+    let world = app.world_mut();
+    let mut bikes = world.query_filtered::<&mut Transform, With<Bike>>();
+    let mut place = bikes.single_mut(world).unwrap();
+    let before = Vec2::from(bar.area.middle()) + Vec2::from(bar.towards) * 12.0;
+    (place.translation.x, place.translation.z) = before.into();
+    run(&mut app, 6);
+    let sit = |app: &mut App| {
+        let all = bodies(app).into_iter();
+        all.filter(|it| it.1.does == Does::Sits).map(|it| (it.0, it.2)).collect::<Vec<_>>()
+    };
+    let before = sit(&mut app);
+    assert!(before.len() >= 2, "{}", before.len());
+    run(&mut app, 640);
+    let after = sit(&mut app);
+    assert!(before.iter().all(|it| after.contains(it)), "{before:?} and then {after:?}");
 }
 
 /// The bike comes at this person from 8 m away and rides on. Returns whether they fell.

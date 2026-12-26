@@ -12,11 +12,13 @@ use crate::{
 
 mod hills;
 mod hole;
+mod nearby;
 mod patterns;
 mod road;
 mod sides;
 
 pub use hole::Hole;
+use nearby::Nearby;
 pub(crate) use patterns::noise;
 use patterns::{
     ASPHALT_EDGE, ASPHALT_HALF_WIDTH, RUT_DEPTH, asphalt, asphalt_side, by_quality, dust, mix,
@@ -126,6 +128,8 @@ pub struct Relief {
     waters: Waters,
     /// What lifts the ground.
     hills: Vec<Hill>,
+    /// Small parts of the ground of a whole map, which answer faster.
+    nearby: Option<Nearby>,
 }
 
 impl Relief {
@@ -145,7 +149,8 @@ impl Relief {
     #[must_use]
     pub fn of(map: &Map) -> Self {
         let uneven = Self::uneven(map.seed, map.bumps.clone()).on_hills(map.hills.clone());
-        Self { streets: map.streets.clone(), waters: map.waters.clone(), ..uneven }
+        let nearby = Some(Nearby::default());
+        Self { streets: map.streets.clone(), waters: map.waters.clone(), nearby, ..uneven }
     }
 
     /// The same ground inside `area`, faster to ask: it forgets what is too far to matter there.
@@ -167,6 +172,7 @@ impl Relief {
             has_streets: self.has_streets || !self.streets.is_empty(),
             waters: self.waters.within(&asked),
             hills: self.hills.iter().filter(|hill| hill.touches(&asked)).copied().collect(),
+            nearby: None,
             ..self.clone()
         }
     }
@@ -174,12 +180,15 @@ impl Relief {
     /// The same ground with these holes in it.
     #[must_use]
     pub fn with_holes(self, holes: Vec<Hole>) -> Self {
-        Self { holes, ..self }
+        Self { holes, nearby: self.nearby.map(|_| Nearby::default()), ..self }
     }
 
     /// Height of what one stands on: the ground, or a bridge over it.
     #[must_use]
     pub fn height(&self, x: f32, z: f32) -> f32 {
+        if let Some(near) = self.near(x, z) {
+            return near.height(x, z);
+        }
         if self.waters.bridge_at(x, z).is_some() {
             return Bridge::HEIGHT;
         }
@@ -189,6 +198,9 @@ impl Relief {
     /// Height of the ground, also under a bridge.
     #[must_use]
     pub fn ground(&self, x: f32, z: f32) -> f32 {
+        if let Some(near) = self.near(x, z) {
+            return near.ground(x, z);
+        }
         self.waters.bed(x, z) + self.rim(x, z)
             - self.holes.iter().map(|hole| hole.drop(x, z)).sum::<f32>()
     }
@@ -213,6 +225,9 @@ impl Relief {
     /// What covers the ground.
     #[must_use]
     pub fn surface(&self, x: f32, z: f32) -> Surface {
+        if let Some(near) = self.near(x, z) {
+            return near.surface(x, z);
+        }
         if self.holes.iter().any(|hole| hole.distance_squared(x, z) < 1.0) {
             return Surface::WetEarth;
         }
@@ -230,6 +245,9 @@ impl Relief {
     /// The same as [`Relief::surface`] without the holes, for a picture of the ground.
     #[must_use]
     pub fn cover(&self, x: f32, z: f32) -> Cover {
+        if let Some(near) = self.near(x, z) {
+            return near.cover(x, z);
+        }
         let far = Cover::FAR_ACROSS;
         let bare = Cover {
             asphalt: -EDGE_SEEN,
@@ -303,15 +321,6 @@ impl Relief {
     pub fn worn(&self, x: f32, z: f32) -> f32 {
         let Some(seed) = self.seed else { return 0.0 };
         self.on_the_roads(x, z, |road| road.worn(seed)) / RUT_DEPTH
-    }
-
-    /// Angle at which something `length` long rests on the ground, in radians: positive when it
-    /// climbs. It is centred at `x`, `z` and points along the unit vector `towards`.
-    #[must_use]
-    pub fn climb(&self, x: f32, z: f32, towards: (f32, f32), length: f32) -> f32 {
-        let (ahead_x, ahead_z) = (towards.0 * length / 2.0, towards.1 * length / 2.0);
-        let rise = self.height(x + ahead_x, z + ahead_z) - self.height(x - ahead_x, z - ahead_z);
-        (rise / length).atan()
     }
 
     /// Height of the ground without any hole.
