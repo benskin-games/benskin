@@ -3,13 +3,20 @@
 //! The player opens it at any place, or it opens by itself when the time of the day is over. The
 //! ride waits behind it.
 
-use benskin_sim::{night::Risk, story::Language};
+use benskin_sim::{
+    night::{Bill, Risk},
+    story::Language,
+    wallet::Pays,
+};
 use bevy::prelude::*;
 
 use super::{Page, PageInput, Press, controls::OnControls, in_language, input::drive, page::Shows};
 use crate::{
     bike::Controls,
+    counter::{self, Goods, Order, Served},
+    games::OpenGame,
     money_plate::number,
+    purse::Purse,
     settings::Spoken,
     theft::night::{EndsTheDay, Here, Morning, Offer},
     weather::DaysBefore,
@@ -27,6 +34,8 @@ pub enum NightAsk {
     Open,
     /// Goes on with the day.
     Back,
+    /// Pays for the broken parts, with the money they have.
+    Repair,
     /// Pays someone to look after the bike all night.
     Guard,
     /// Leaves the bike here. In the morning, it begins the day.
@@ -35,11 +44,12 @@ pub enum NightAsk {
 
 /// What the keyboard and the gamepads ask. `asks` tells whether one of these was pressed.
 pub(super) fn ask_of_buttons(asks: impl Fn(&[KeyCode], &[GamepadButton]) -> bool) -> Option<Press> {
-    use GamepadButton::{East, South, West};
-    use KeyCode::{Enter, Escape, KeyG};
+    use GamepadButton::{East, North, South, West};
+    use KeyCode::{Enter, Escape, KeyG, KeyR};
 
-    let table: [(&[KeyCode], &[GamepadButton], NightAsk); 3] = [
+    let table: [(&[KeyCode], &[GamepadButton], NightAsk); 4] = [
         (&[Enter], &[South], NightAsk::Sleep),
+        (&[KeyR], &[North], NightAsk::Repair),
         (&[KeyG], &[West], NightAsk::Guard),
         (&[Escape], &[East], NightAsk::Back),
     ];
@@ -55,9 +65,15 @@ enum Tells {
     Nothing,
     /// What the place is like, and whether the day is over, so that nobody can go on.
     Evening(Offer, bool),
-    /// The number of the new day, and whether the bike was gone.
-    Morning(u32, bool),
+    /// The number of the new day, how the night went, and the money that is left, in FCFA. A debt
+    /// is negative.
+    Morning(u32, Morning, i64),
 }
+
+/// What the player paid for repairs on this page since the last night, in FCFA. They may ride on
+/// and come back to it.
+#[derive(Resource, Debug, Default)]
+struct Repaired(i64);
 
 /// The words of the page.
 #[derive(Component, Debug, Clone, Copy, PartialEq, Eq)]
@@ -65,7 +81,9 @@ enum Says {
     Title,
     Risk,
     Advice,
+    Bill,
     Back,
+    Repair,
     Guard,
     Sleep,
 }
@@ -101,6 +119,17 @@ impl Says {
             (Tells::Evening(offer, _), Self::Advice) if offer.risk > Risk::None => {
                 say("À la maison, il n’y a pas de risque.", "At home, there is no risk.")
             }
+            (Tells::Evening(Offer { repair: Some(_), .. }, _), Self::Bill) => say(
+                "La moto reste cassée tant que vous ne payez pas la réparation.",
+                "The bike stays broken until you pay for the repair.",
+            ),
+            (Tells::Evening(Offer { repair: Some(repair), .. }, _), Self::Repair) => {
+                let price = number(repair.price);
+                match language {
+                    Language::Fr => format!("Réparer\u{a0}: {price}"),
+                    Language::En => format!("Repair: {price}"),
+                }
+            }
             (Tells::Evening(_, false), Self::Back) => say("Continuer", "Ride on"),
             (Tells::Evening(offer, _), Self::Guard) if offer.risk > Risk::None => {
                 let price = number(offer.guard);
@@ -110,27 +139,53 @@ impl Says {
                 }
             }
             (Tells::Evening(..), Self::Sleep) => say("Dormir ici", "Sleep here"),
-            (Tells::Morning(day, _), Self::Title) => match language {
+            (Tells::Morning(day, ..), Self::Title) => match language {
                 Language::Fr => format!("Jour {day}"),
                 Language::En => format!("Day {day}"),
             },
-            (Tells::Morning(_, true), Self::Risk) => {
+            (Tells::Morning(_, Morning { robbed: true, .. }, _), Self::Risk) => {
                 say("On a volé la moto cette nuit\u{a0}!", "Someone stole the bike last night!")
             }
-            (Tells::Morning(_, false), Self::Risk) => {
+            (Tells::Morning(..), Self::Risk) => {
                 say("La moto est toujours là.", "The bike is still there.")
             }
-            (Tells::Morning(_, true), Self::Advice) => say(
+            (Tells::Morning(_, Morning { robbed: true, .. }, _), Self::Advice) => say(
                 "Le propriétaire prête une vieille moto. La partie est enregistrée.",
                 "The owner lends you an old bike. The game is saved.",
             ),
             (Tells::Morning(..), Self::Advice) => {
                 say("La partie est enregistrée.", "The game is saved.")
             }
+            (Tells::Morning(_, Morning { bill, .. }, left), Self::Bill) => {
+                words_of(bill, left, language)
+            }
             (Tells::Morning(..), Self::Sleep) => say("Partir", "Go"),
             _ => String::new(),
         }
     }
+}
+
+/// Every cost of the night, their sum, and what is left.
+fn words_of(bill: Bill, left: i64, language: Language) -> String {
+    let costs = [
+        ("Propriétaire", "Owner", bill.owner),
+        ("Gardien", "Guard", bill.guard),
+        ("Réparations", "Repairs", bill.repairs),
+        ("Moto prêtée", "Lent bike", bill.lent_bike),
+    ];
+    let costs =
+        costs.into_iter().filter(|(.., price)| *price > 0).map(|(french, english, price)| {
+            format!("{}\u{a0}{}", in_language(language, french, english), number(price))
+        });
+    let costs = costs.collect::<Vec<_>>().join(" + ");
+    let has = match (left < 0, language) {
+        (true, Language::Fr) => "Vous devez",
+        (true, Language::En) => "You owe",
+        (false, Language::Fr) => "Il vous reste",
+        (false, Language::En) => "You have",
+    };
+    let (total, left) = (number(bill.total()), number(left.abs()));
+    format!("{costs} = {total}\u{a0}FCFA\n{has}\u{a0}{left}\u{a0}FCFA")
 }
 
 /// Shows the end of the day. It needs `SettingsPagePlugin`, which reads the presses, and
@@ -140,9 +195,15 @@ pub struct NightPagePlugin;
 impl Plugin for NightPagePlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<Tells>()
+            .init_resource::<Repaired>()
             .add_systems(Startup, (build, button::build))
+            .add_systems(OpenGame, |mut repaired: ResMut<Repaired>| repaired.0 = 0)
             .add_systems(PreUpdate, (answer, evening).chain().in_set(PageInput).after(drive))
-            .add_systems(Update, (morning, write, color, show, button::offer).chain());
+            .add_systems(
+                Update,
+                (look_again.after(counter::serve), morning, write, color, show, button::offer)
+                    .chain(),
+            );
     }
 }
 
@@ -158,16 +219,29 @@ fn answer(
     here: Option<Here>,
     (mut tells, mut page): (ResMut<Tells>, ResMut<Page>),
     (mut clock, mut controls): (ResMut<Time<Virtual>>, ResMut<Controls>),
-    mut ends: MessageWriter<EndsTheDay>,
+    (mut ends, mut orders): (MessageWriter<EndsTheDay>, MessageWriter<Order>),
+    repaired: Res<Repaired>,
 ) {
+    let mut repairs = false;
     for OnControls(press) in presses.read() {
         let Press::Night(ask) = *press else { continue };
+        // The night comes before the counter in a frame, and would take the money for the repair.
+        if repairs {
+            continue;
+        }
         let guarded = match (*tells, ask) {
             (_, NightAsk::Open) => {
                 let Some(here) = here.as_ref().filter(|here| here.can_stop()) else { continue };
                 if !page.covers_the_ride() {
                     *tells = Tells::Evening(here.offer(), here.is_late());
                     open(&mut page, &mut clock, &mut controls);
+                }
+                continue;
+            }
+            (Tells::Evening(offer, _), NightAsk::Repair) => {
+                if offer.repair.is_some_and(|repair| repair.can_pay) {
+                    orders.write(Order { goods: Goods::Repair, pays: Pays::Both });
+                    repairs = true;
                 }
                 continue;
             }
@@ -181,7 +255,7 @@ fn answer(
             _ => continue,
         };
         if let Some(guarded) = guarded {
-            ends.write(EndsTheDay { guarded });
+            ends.write(EndsTheDay { guarded, repaired: repaired.0 });
         }
         *tells = Tells::Nothing;
         page.close();
@@ -206,14 +280,30 @@ fn evening(
     }
 }
 
+/// A repair changes the bike and the money while the page is open.
+fn look_again(
+    here: Option<Here>,
+    mut served: MessageReader<Served>,
+    (mut tells, mut repaired): (ResMut<Tells>, ResMut<Repaired>),
+) {
+    let paid: i64 = served.read().filter(|it| it.goods == Goods::Repair).map(|it| it.paid).sum();
+    // A repair at the shop is not a cost of the evening.
+    let Tells::Evening(_, is_late) = *tells else { return };
+    repaired.0 += paid;
+    if let Some(here) = here {
+        tells.set_if_neq(Tells::Evening(here.offer(), is_late));
+    }
+}
+
 fn morning(
     mut mornings: MessageReader<Morning>,
-    days: Res<DaysBefore>,
-    (mut tells, mut page): (ResMut<Tells>, ResMut<Page>),
+    (days, purse): (Res<DaysBefore>, Res<Purse>),
+    (mut tells, mut page, mut repaired): (ResMut<Tells>, ResMut<Page>, ResMut<Repaired>),
     (mut clock, mut controls): (ResMut<Time<Virtual>>, ResMut<Controls>),
 ) {
-    let Some(Morning { robbed }) = mornings.read().last() else { return };
-    *tells = Tells::Morning(days.0.saturating_add(1), *robbed);
+    let Some(night) = mornings.read().last() else { return };
+    *tells = Tells::Morning(days.0.saturating_add(1), *night, purse.wallet().total());
+    repaired.0 = 0;
     open(&mut page, &mut clock, &mut controls);
 }
 

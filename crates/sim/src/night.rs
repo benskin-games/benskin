@@ -85,6 +85,27 @@ impl Bed {
     }
 }
 
+/// What the evening and the night cost, in FCFA. The driver reads it in the morning.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Bill {
+    /// The share of the owner of the bike.
+    pub owner: i64,
+    /// The guard.
+    pub guard: i64,
+    /// The repairs that the driver chose.
+    pub repairs: i64,
+    /// The old bike that the owner lends after a theft.
+    pub lent_bike: i64,
+}
+
+impl Bill {
+    /// Everything together.
+    #[must_use]
+    pub fn total(self) -> i64 {
+        self.owner + self.guard + self.repairs + self.lent_bike
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

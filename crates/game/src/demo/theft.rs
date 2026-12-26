@@ -1,5 +1,8 @@
 use avian3d::prelude::Position;
-use benskin_sim::shop::{Item, Kit};
+use benskin_sim::{
+    parts::{Broken, Part},
+    shop::{Item, Kit},
+};
 use bevy::prelude::*;
 
 use super::{Scene, Unit, ready::is_ready, unit};
@@ -20,6 +23,12 @@ pub(super) const UNITS: &[Unit] = &[
     unit("padlock", "The thief needs longer", |app, scene| {
         scene.kit = Kit::default().with(Item::Padlock);
         parks(app, scene, 1.0);
+    }),
+    unit("night", "The bike is broken: press B to end the day here", |_, scene| {
+        scene.client = None;
+        scene.hour = 21.0;
+        scene.money = 3_000;
+        scene.broken = Broken::default().with(Part::Wheel).with(Part::Engine);
     }),
 ];
 

@@ -1,5 +1,8 @@
 //! A line that water follows, and how high the ground is at each distance from it.
 
+use std::ops::RangeInclusive;
+
+use super::strips::Strips;
 use crate::map::{Area, Lot};
 
 pub(super) type Point = (f32, f32);
@@ -17,9 +20,15 @@ const ACROSS_THE_SEA: f32 = 40.0;
 #[derive(Debug, Clone, PartialEq)]
 pub(super) struct Course {
     pub(super) points: Vec<Point>,
-    /// Heights of the ground by the distance from the line, on its left less than 0. Further out, the
-    /// first and the last one go on.
-    pub(super) across: Vec<(f32, f32)>,
+    /// Heights of the ground, from the left of the line to its right. Further out, the first and the
+    /// last one go on.
+    pub(super) heights: Vec<f32>,
+    /// How far from the line each of these heights is, at each point: on its left less than 0.
+    pub(super) aways: Vec<Vec<f32>>,
+    /// To the right of the line at each point, as long as makes the ground on both sides meet there.
+    rights: Vec<Point>,
+    /// The largest of `aways`, because each question about the ground asks for it.
+    reach: f32,
     /// The ground around every few straight parts, so that a question looks only at the near ones.
     around: Vec<Area>,
 }
@@ -65,13 +74,90 @@ pub(super) fn bent(points: &[Point]) -> Vec<Point> {
     line
 }
 
+/// The same line, with a point at least about every `STEP` metres.
+pub(super) fn with_more_points(line: &[Point]) -> Vec<Point> {
+    let mut more = Vec::from_iter(line.first().copied());
+    for ends in line.windows(2) {
+        let steps = (length(ends[0], ends[1]) / (1.4 * STEP)).ceil().max(1.0) as u16;
+        let share = |step: u16| f32::from(step) / f32::from(steps);
+        more.extend((1..=steps).map(|step| between(ends[0], ends[1], share(step))));
+    }
+    more
+}
+
+/// To the right of a line at each of its points. Between two straight parts, it is as long as makes
+/// two lines meet there that follow both parts at the same distance.
+fn rights(points: &[Point]) -> Vec<Point> {
+    let ways: Vec<Point> = points
+        .windows(2)
+        .map(|ends| {
+            let long = length(ends[0], ends[1]).max(f32::MIN_POSITIVE);
+            ((ends[1].0 - ends[0].0) / long, (ends[1].1 - ends[0].1) / long)
+        })
+        .collect();
+    let Some(last) = ways.len().checked_sub(1) else { return vec![(0.0, 0.0); points.len()] };
+    (0..points.len())
+        .map(|at| {
+            let (before, after) = (ways[at.saturating_sub(1)], ways[at.min(last)]);
+            let (x, z) = (before.0 + after.0, before.1 + after.1);
+            let size = (x * before.0 + z * before.1).max(f32::MIN_POSITIVE);
+            (-z / size, x / size)
+        })
+        .collect()
+}
+
+fn widest(aways: &[Vec<f32>]) -> f32 {
+    aways.iter().flatten().map(|it| it.abs()).fold(0.0, f32::max)
+}
+
 impl Course {
-    pub(super) fn new(points: Vec<Point>, across: Vec<(f32, f32)>) -> Self {
+    /// The place beside a point where a height of the profile is.
+    pub(super) fn beside(&self, at: usize, column: usize) -> (f64, f64) {
+        let ((x, z), (right_x, right_z)) = (self.points[at], self.rights[at]);
+        let away = f64::from(self.aways[at][column]);
+        (f64::from(x) + away * f64::from(right_x), f64::from(z) + away * f64::from(right_z))
+    }
+
+    /// The same ground along the whole line: each height, and how far from the line it is.
+    pub(super) fn even(points: Vec<Point>, across: &[(f32, f32)]) -> Self {
+        let aways = vec![across.iter().map(|it| it.0).collect(); points.len()];
+        Self::new(points, across.iter().map(|it| it.1).collect(), aways)
+    }
+
+    /// A line with its own distances at each point.
+    pub(super) fn new(points: Vec<Point>, heights: Vec<f32>, aways: Vec<Vec<f32>>) -> Self {
+        let rights = rights(&points);
+        Self::with_rights(points, heights, aways, rights)
+    }
+
+    fn with_rights(
+        points: Vec<Point>,
+        heights: Vec<f32>,
+        aways: Vec<Vec<f32>>,
+        rights: Vec<Point>,
+    ) -> Self {
         let last = points.len().saturating_sub(1);
         let around = (0..last)
             .step_by(TOGETHER)
             .map(|first| around(&points[first..=(first + TOGETHER).min(last)]));
-        Self { around: around.collect(), points, across }
+        let reach = widest(&aways);
+        Self { around: around.collect(), points, heights, aways, rights, reach }
+    }
+
+    /// Pulls both sides towards the line where they are further from it than `most` says, and by which
+    /// share of the way, at each point.
+    pub(super) fn narrow(&mut self, most: impl Fn(Point) -> (f32, f32)) {
+        for (at, aways) in self.points.iter().zip(&mut self.aways) {
+            let (most, share) = most(*at);
+            let middle = aways.len() / 2;
+            let (left, right) = aways.split_at_mut(middle);
+            for side in [left, right] {
+                let widest = side.iter().map(|it| it.abs()).fold(0.0, f32::max);
+                let by = 1.0 + (most / widest - 1.0).min(0.0) * share;
+                side.iter_mut().for_each(|it| *it *= by);
+            }
+        }
+        self.reach = widest(&self.aways);
     }
 
     /// The number of the nearest straight part, how far aside of it a place is, and how far away the
@@ -130,42 +216,46 @@ impl Course {
         ((to.0 - from.0) / long, (to.1 - from.1) / long)
     }
 
-    /// The height at this distance from the line.
-    pub(super) fn profile(&self, aside: f32) -> f32 {
-        let next = self.across.iter().position(|it| it.0 > aside);
-        match next {
-            Some(0) => self.across[0].1,
-            None => self.across.last().map_or(0.0, |it| it.1),
-            Some(next) => {
-                let (one, other) = (self.across[next - 1], self.across[next]);
-                one.1 + (other.1 - one.1) * (aside - one.0) / (other.0 - one.0)
-            }
-        }
-    }
-
     /// The height of the ground, or 0 past an end of the line.
     pub(super) fn height(&self, x: f32, z: f32) -> f32 {
         let reach = self.reach();
         let is_far = |area: &Area| area.distance(x, z) > reach;
-        if self.across.last().is_some_and(|it| it.1 == 0.0) && self.around.iter().all(is_far) {
+        if self.has_an_end() && self.around.iter().all(is_far) {
             return 0.0;
         }
         match self.nearest(x, z) {
-            Some((_, aside, away)) if away < f32::MAX => self.profile(aside),
+            Some((at, _, away)) if away < f32::MAX => {
+                Strips { course: self, at }.height(f64::from(x), f64::from(z)) as f32
+            }
             _ => 0.0,
         }
     }
 
-    /// How far from the line its profile goes.
-    fn reach(&self) -> f32 {
-        self.across.iter().map(|it| it.0.abs()).fold(0.0, f32::max)
+    /// Whether the ground is level again on the right of the line. The sea has no other side.
+    fn has_an_end(&self) -> bool {
+        self.heights.last().is_some_and(|it| *it == 0.0)
     }
 
-    /// The first and the last distance where the ground is not level.
-    pub(super) fn sides(&self) -> (f32, f32) {
-        let first = self.across.first().map_or(0.0, |it| it.0);
-        let last = self.across.last().map_or(0.0, |it| if it.1 == 0.0 { it.0 } else { f32::MAX });
-        (first, last)
+    /// How far from the line its profile goes, at most.
+    pub(super) fn reach(&self) -> f32 {
+        self.reach
+    }
+
+    /// The first and the last distance where the ground is not level, beside a place at this straight
+    /// part.
+    fn sides(&self, at: usize, (x, z): Point) -> (f32, f32) {
+        let (from, to) = (self.points[at], self.points[at + 1]);
+        let (dx, dz) = (to.0 - from.0, to.1 - from.1);
+        let long = (dx * dx + dz * dz).max(f32::MIN_POSITIVE);
+        let share = (((x - from.0) * dx + (z - from.1) * dz) / long).clamp(0.0, 1.0);
+        let between = |column: Option<usize>| {
+            column.map_or(0.0, |it| {
+                let (one, other) = (self.aways[at][it], self.aways[at + 1][it]);
+                one + (other - one) * share
+            })
+        };
+        let last = self.heights.len().checked_sub(1);
+        (between(last.map(|_| 0)), if self.has_an_end() { between(last) } else { f32::MAX })
     }
 
     /// Whether ground that is not level is less than this many metres away. Most places are far from
@@ -173,15 +263,13 @@ impl Course {
     pub(super) fn is_near(&self, x: f32, z: f32, metres: f32) -> bool {
         let far = self.reach() + metres;
         let is_far = |area: &Area| area.distance(x, z) >= far;
-        // The sea has no other side.
-        let has_an_end = self.sides().1 < f32::MAX;
-        !(has_an_end && self.around.iter().all(is_far)) && self.distance(x, z) < metres
+        !(self.has_an_end() && self.around.iter().all(is_far)) && self.distance(x, z) < metres
     }
 
     /// Distance to the ground that is not level: 0 on it.
     pub(super) fn distance(&self, x: f32, z: f32) -> f32 {
-        let Some((_, aside, away)) = self.nearest(x, z) else { return f32::MAX };
-        let (first, last) = self.sides();
+        let Some((at, aside, away)) = self.nearest(x, z) else { return f32::MAX };
+        let (first, last) = self.sides(at, (x, z));
         if away == f32::MAX {
             let ends = [self.points.first(), self.points.last()].into_iter().flatten();
             return ends
@@ -220,23 +308,25 @@ impl Course {
     /// The straight parts that matter in `area`, as lines without a gap.
     pub(super) fn within(&self, area: &Area) -> Vec<Self> {
         // The strips of the sea go on far out, where the nearest part of its line is not across.
-        let has_an_end = self.across.last().is_some_and(|it| it.1 == 0.0);
-        let more = if has_an_end { 1.0 } else { ACROSS_THE_SEA };
+        let more = if self.has_an_end() { 1.0 } else { ACROSS_THE_SEA };
         let asked = area.grown(self.reach() + more);
         let is_near = |ends: &[Point]| around(ends).grown(0.01).overlaps(&asked);
-        let mut lines: Vec<Vec<Point>> = Vec::new();
-        let mut last = None;
+        let mut lines: Vec<RangeInclusive<usize>> = Vec::new();
         for (at, ends) in self.points.windows(2).enumerate() {
             if !is_near(ends) {
                 continue;
             }
             match lines.last_mut() {
-                Some(line) if last == Some(at - 1) => line.push(ends[1]),
-                _ => lines.push(ends.to_vec()),
+                Some(line) if *line.end() == at => *line = *line.start()..=at + 1,
+                _ => lines.push(at..=at + 1),
             }
-            last = Some(at);
         }
-        lines.into_iter().map(|points| Self::new(points, self.across.clone())).collect()
+        let part = |line: RangeInclusive<usize>| {
+            let (points, aways) = (&self.points[line.clone()], &self.aways[line.clone()]);
+            let rights = self.rights[line].to_vec();
+            Self::with_rights(points.to_vec(), self.heights.clone(), aways.to_vec(), rights)
+        };
+        lines.into_iter().map(part).collect()
     }
 }
 
@@ -248,7 +338,7 @@ mod tests {
     fn the_quick_answer_for_far_places_is_the_same_as_the_distance() {
         let line = bent(&[(0.0, 0.0), (120.0, 30.0), (150.0, 160.0)]);
         for sea in [0.0, -3.0] {
-            let course = Course::new(line.clone(), vec![(-9.0, 0.0), (-4.0, -2.0), (9.0, sea)]);
+            let course = Course::even(line.clone(), &[(-9.0, 0.0), (-4.0, -2.0), (9.0, sea)]);
             for place in 0..900_u16 {
                 let (row, column) = (f32::from(place / 30), f32::from(place % 30));
                 let (x, z) = (column * 10.0 - 70.0, row * 10.0 - 70.0);
