@@ -63,6 +63,12 @@ pub enum BuildingKind {
     WaterTower,
     /// The hall of a chief, under a high roof of straw.
     ChiefHall,
+    /// A small house on a base of stones, which stays level where the ground falls away.
+    HillHouse,
+    /// The mast of the telephone networks, in its yard, on top of a hill.
+    HillMast,
+    /// The smaller roof of a market, on posts, over its tables.
+    HillShed,
     /// The high tower of a ministry, behind blades of concrete. It shows from far away.
     MinistryTower,
     /// A long ministry of six floors, with flags in front of it.
@@ -145,7 +151,7 @@ pub const CHAIR: (f32, f32) = (0.68, 0.1);
 
 impl BuildingKind {
     /// Every kind.
-    pub const ALL: [Self; 64] = [
+    pub const ALL: [Self; 67] = [
         Self::House,
         Self::Villa,
         Self::Kitchen,
@@ -173,6 +179,9 @@ impl BuildingKind {
         Self::StationGate,
         Self::WaterTower,
         Self::ChiefHall,
+        Self::HillHouse,
+        Self::HillMast,
+        Self::HillShed,
         Self::MinistryTower,
         Self::MinistrySlab,
         Self::MinistryOffice,
@@ -254,6 +263,9 @@ impl BuildingKind {
             Self::StationGate => (15.6, 2.9, 18.4),
             Self::WaterTower => (10.6, 10.5, 25.2),
             Self::ChiefHall => (13.0, 13.0, 15.0),
+            Self::HillHouse => (8.0, 7.3, 5.7),
+            Self::HillMast => (9.4, 9.2, 38.1),
+            Self::HillShed => (9.8, 6.6, 3.9),
             Self::MinistryTower => (22.8, 21.0, 58.0),
             Self::MinistrySlab => (38.0, 21.5, 24.5),
             Self::MinistryOffice => (26.6, 21.5, 14.4),
@@ -315,6 +327,7 @@ impl BuildingKind {
                 | Self::GlassOffice
                 | Self::Scrapyard
                 | Self::StiltHouse
+                | Self::HillHouse
                 | Self::Terrace
                 | Self::Display
                 | Self::YardWall

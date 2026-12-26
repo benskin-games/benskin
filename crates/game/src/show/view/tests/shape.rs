@@ -2,10 +2,15 @@
 
 use bevy::ecs::system::RunSystemOnce;
 
-use super::{super::joined::Outlines, *};
+use super::{
+    super::{dressing::HILL_NEAR, joined::Outlines},
+    *,
+};
 
 #[test]
 fn the_player_sees_the_ground_that_the_bike_rides_on() {
+    // On a hill, one large triangle takes the place of many small ones.
+    let hills = benskin_sim::relief::Relief::of(&street::map()).smooth();
     let mut app = dressed_street();
     let mut compared = 0;
     for (x, z) in PLACES {
@@ -29,7 +34,9 @@ fn the_player_sees_the_ground_that_the_bike_rides_on() {
                 let hit =
                     collider.cast_ray(Vec3::ZERO, Quat::IDENTITY, from, Vec3::NEG_Y, 2.0, true);
                 let height = from.y - hit.unwrap().0;
-                assert!((height - at.y).abs() < 1e-3, "{height} is not {} at {at}", at.y);
+                let is_hilly = hills.is_hilly(&ground.0.area());
+                let most = if is_hilly { 1e-2 } else { 1e-3 };
+                assert!((height - at.y).abs() < most, "{height} is not {} at {at}", at.y);
                 compared += 1;
             }
         }
@@ -165,8 +172,11 @@ fn an_edge_hides_the_gap_around_each_mesh_of_the_ground() {
     // By the distance up to which the camera sees the mesh.
     let mut off = [NEAR, MIDDLE, OUT_OF_SIGHT].map(|until| (until, 0.0f32));
     for (place, range, mesh) in drawn_ground(&mut app) {
-        // The far looks and the yards have no range.
+        // The far looks and the yards on level ground have no range. No yard has an edge.
         let Some(range) = range else { continue };
+        if [range.start_margin.start, range.end_margin.end].contains(&HILL_NEAR) {
+            continue;
+        }
         let (top, edge): (Vec<&Triangle3d>, Vec<&Triangle3d>) =
             mesh.iter().partition(|it| it.normal().unwrap().y > 0.5);
         let corners: Vec<Vec3> = top.iter().flat_map(|it| it.vertices).collect();

@@ -23,6 +23,7 @@ mod shortcuts;
 mod stadium;
 mod trunk;
 
+pub(crate) use hill::HILLS;
 pub(super) use shortcuts::{OPEN as SHORTCUTS, lanes as shortcuts};
 pub(super) use trunk::{OPEN, TOLL, lanes as trunk_lanes};
 
@@ -82,12 +83,13 @@ impl Field {
 
 /// What stands at one spot in each quarter. A quarter adds its list here.
 pub(super) fn standing() -> impl Iterator<Item = Standing> {
-    let quarters = [
+    let lists = [
+        hill::STANDING.as_slice(),
         plantation::STANDING.as_slice(),
         ministries::STANDING.as_slice(),
         fishers::STANDING.as_slice(),
     ];
-    quarters.into_iter().flatten().copied()
+    lists.into_iter().flatten().copied()
 }
 
 /// The plants of all fields, row by row. A quarter adds its fields here.
