@@ -14,6 +14,7 @@ use bevy::prelude::*;
 
 use crate::{
     client::Client,
+    climbing::Climbs,
     footing::Footing,
     ground::Shape,
     ground::Town,
@@ -243,6 +244,8 @@ fn climb_back(
     }
 }
 
+type Climbers<'w, 's> = Query<'w, 's, (), With<Climbs>>;
+
 pub(crate) fn drive(
     (controls, feel, turbo, day): (Res<Controls>, Res<Feel>, Res<Turbo>, Res<Day>),
     mut reactions: ResMut<Reactions>,
@@ -251,7 +254,7 @@ pub(crate) fn drive(
     mut bikes: Query<Ridden, (WithPhysics, Without<Knocked>)>,
     puddles: Query<&CollidingEntities, With<Puddle>>,
     footing: Footing,
-    (clients, movers): (Query<(), With<Client>>, Query<&Moves>),
+    (clients, climbers, movers): (Query<(), With<Client>>, Climbers, Query<&Moves>),
 ) {
     let load = pair::braking(clients.iter().count());
     let seconds = time.delta_secs();
@@ -300,6 +303,8 @@ pub(crate) fn drive(
         .on_ground(grip);
         let speed = match asked {
             Some(asked) => ride.speed_towards(current, asked.speed, asked.brakes, seconds),
+            // It waits for whoever gets on or off.
+            None if !climbers.is_empty() => ride.speed_towards(current, 0.0, true, seconds),
             None if controls.throttle < 0.0 => {
                 still.brake(ride, current, controls.throttle, seconds)
             }

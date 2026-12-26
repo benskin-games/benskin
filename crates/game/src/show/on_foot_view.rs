@@ -79,7 +79,7 @@ fn show_the_work(
     models: Query<Option<&Standing>, With<Model>>,
 ) {
     for (children, busy) in &walkers {
-        let gesture = busy.map(gesture);
+        let gesture = busy.and_then(gesture);
         for child in children {
             let Ok(now) = models.get(*child) else { continue };
             match gesture {
@@ -96,11 +96,12 @@ fn show_the_work(
 }
 
 /// The movement for this moment of his work.
-fn gesture(busy: &Busy) -> &'static str {
+fn gesture(busy: &Busy) -> Option<&'static str> {
     match busy.work {
-        Work::Pays => PAY,
-        Work::Mends(_) if busy.since < KNEELS_DOWN => KNEEL,
-        Work::Mends(_) => MEND,
+        Work::Pays => Some(PAY),
+        Work::Mends(_) if busy.since < KNEELS_DOWN => Some(KNEEL),
+        Work::Mends(_) => Some(MEND),
+        Work::Climbs => None,
     }
 }
 

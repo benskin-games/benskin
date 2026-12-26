@@ -10,6 +10,16 @@ bandit-cap-disguised.glb             507f6dea86fd6a1aae857f26f735a875ee32c892  e
 bandit-cap-revealed.glb              507f6dea86fd6a1aae857f26f735a875ee32c892  2cf3e010144bd0101bc73d9e4e5c435d9e28e44469c20d8ecececf12db634462
 bandit-shirt-disguised.glb           507f6dea86fd6a1aae857f26f735a875ee32c892  e6badc08176f7771fb67b81050c4a3df2571787465aae7d680e7f0b7d208a1ae
 bike-owner.glb                       507f6dea86fd6a1aae857f26f735a875ee32c892  a855338c536fde8245872b1d6846db567607e3189ca637e15755b2217145227d
+building-abaa.glb                    de9c7811638f2b859fc44979062a174f4af1dce5  61af02809e0fc40d82f1c51edc51faa9e4888437a466b7ac4234317bdc6594af
+building-carved-poles.glb            bd6359477ff56a8d344b66485dc17d3d0dcec890  d5d958b82524feab7d95782bc10717b8a9d21600be2de245a1be2d091742873c
+building-council-hall.glb            bd6359477ff56a8d344b66485dc17d3d0dcec890  e5674c14a48191a98b9fcbbab31dd00f4023d459e5648b57aa8218a9d13ed0eb
+building-forest-house-2.glb          de9c7811638f2b859fc44979062a174f4af1dce5  6dce0a05406bfb0fe244c4bb49227d226881c8d70998121320e01d959625dbcb
+building-forest-house.glb            de9c7811638f2b859fc44979062a174f4af1dce5  364ccb8434f48518a03b2c62b8fa06d527195109d2a93585433ac82cd55ad179
+building-ministry-office-2.glb       bd6359477ff56a8d344b66485dc17d3d0dcec890  be561360cf3302ebd31fc91cf0db83d199318fab25df59e78f8c6fe06063ae90
+building-ministry-office.glb         bd6359477ff56a8d344b66485dc17d3d0dcec890  df86c4e551b4063aa00905ece54b5d0aefcfb49cd427510afac30ae4797837ce
+building-ministry-slab-2.glb         bd6359477ff56a8d344b66485dc17d3d0dcec890  8ebd9aef8a0f5b41bec0021b465019621b19d5fef5ddf50eb7ecfb0b0d6dd7fd
+building-ministry-slab.glb           bd6359477ff56a8d344b66485dc17d3d0dcec890  526535036e6f0cc18a36de7e6159835f2c63c092706b2353315afc1d635b46d4
+building-ministry-tower.glb          bd6359477ff56a8d344b66485dc17d3d0dcec890  df5b48c1d12bb680cd3a31eaca1da5f3f4eab5fed1bd2ae80ea682db8eca7cf4
 crossing-camel.glb                   e957f2dbb88519d7814d8129c716b0f2c15affdd  eafdb66cc944770609a22c3380a2265da364e3215fc87167fcf5715a9175ce63
 crossing-cat.glb                     e957f2dbb88519d7814d8129c716b0f2c15affdd  fc4356cd7db7654f358817fbec5108117be7f3e1ff70d92f596b6ce7a37f5d19
 crossing-dog.glb                     708869fca67cb155f2282942711b34cd3b45965f  4bdee7108bd1ddb21f3f4494c3e9f38fb83ee36a7432a9ad72a1156bb1cca4cf

@@ -14,10 +14,11 @@ use bevy::{ecs::system::SystemParam, prelude::*};
 use fastrand::Rng;
 
 use crate::{
-    bargain::Bargain,
+    bargain::{Agreed, Bargain},
     bike::{self, Bike},
     bike_motion::OnStand,
     client::{self, Client, Passenger, RideLost},
+    climbing::end_the_ride,
     ground::Town,
     police::Check,
     purse::Purse,
@@ -234,8 +235,13 @@ fn where_to(
     }
 }
 
-type OnTheSeat =
-    (Entity, &'static mut OnBoard, &'static mut GoesTo, Option<&'static Passenger>, Has<Flees>);
+type OnTheSeat = (
+    Entity,
+    &'static mut OnBoard,
+    (&'static mut GoesTo, &'static mut Agreed),
+    Option<&'static Passenger>,
+    Has<Flees>,
+);
 
 /// What the rest of the game hears about a ride with a stranger.
 #[derive(SystemParam)]
@@ -249,7 +255,7 @@ struct Tells<'w> {
 /// Where the driver rides and stops is his answer.
 fn travel(
     mut commands: Commands,
-    (time, town, prices): (Res<Time>, Res<Town>, Res<Prices>),
+    (time, town, prices, bargain): (Res<Time>, Res<Town>, Res<Prices>, Bargain),
     mut bike: Single<(&Transform, &mut LinearVelocity), With<Bike>>,
     checks: Query<&Transform, With<Check>>,
     mut strangers: Query<OnTheSeat>,
@@ -258,7 +264,7 @@ fn travel(
 ) {
     let place = *bike.0;
     let at = place.translation.xz();
-    for (client, mut stranger, mut goes_to, who, flees) in &mut strangers {
+    for (client, mut stranger, (mut goes_to, mut agreed), who, flees) in &mut strangers {
         let has_business = checks
             .iter()
             .map(|check| check.translation.xz())
@@ -278,6 +284,7 @@ fn travel(
             Moment::WantsOff => say(story::Moment::Rerouted),
             Moment::FurtherOn => {
                 if let Some(then) = stranger.then.take() {
+                    bargain.goes_on(&mut agreed, goes_to.0, then);
                     goes_to.0 = then;
                     say(story::Moment::Destination);
                 }
@@ -285,7 +292,7 @@ fn travel(
             // Someone who is about to flee does so.
             Moment::LetOff if flees => {}
             Moment::GivesUp | Moment::LetOff => {
-                commands.entity(client).despawn();
+                end_the_ride(&mut commands, client);
                 tells.got_off.write(GotOff { client, who: who.copied(), to: None });
                 if stranger.ride.stranger().is_bandit {
                     // Nobody is angry above the empty seat: that tells the driver who it was.

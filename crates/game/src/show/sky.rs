@@ -12,6 +12,7 @@ use crate::{
     daylight::{Daylight, MORNING, SKY_DAY},
     dome::{self, DomePlugin},
     glow::GlowPlugin,
+    horizon::{self, HorizonPlugin},
     lamps::LampsViewPlugin,
     quality::{self, QualityChoice},
     show::beams::BeamsPlugin,
@@ -97,6 +98,7 @@ impl Plugin for SkyPlugin {
                 GlowPlugin,
                 BeamsPlugin,
                 DomePlugin,
+                HorizonPlugin,
                 bounce::MirrorsTheStreet,
             ))
             .insert_resource(ClearColor(SKY_DAY))
@@ -111,6 +113,7 @@ impl Plugin for SkyPlugin {
                     (
                         haze,
                         dome::color,
+                        horizon::color,
                         bounce::light_from_below,
                         wet_the_ground,
                         thicken_the_rain,
@@ -165,7 +168,10 @@ fn skip_ahead(keys: Res<ButtonInput<KeyCode>>, mut day: ResMut<Day>) {
 
 fn change_the_air(time: Res<Time>, day: Res<Day>, mut air: ResMut<Air>) {
     let clouds = Clouds::at(day.weather(), day.hour(), day.second() as f32);
-    let target = Air::towards(day.weather(), day.coming()).under(clouds).in_the_wind(day.wind());
+    let target = Air::towards(day.weather(), day.coming())
+        .raining(day.rainfall())
+        .under(clouds)
+        .in_the_wind(day.wind());
     *air = air.next(target, time.delta_secs());
 }
 

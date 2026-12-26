@@ -21,11 +21,11 @@ stays under 300. Steam forbids links in both texts, and dates in the short one.
 
 ### Short description, fr (300)
 
-> Une comédie de moto-taxi au Cameroun. Transportez vos clients entre les trous et les chèvres, devinez en trois secondes quel policier est un voleur, et gardez assez d'argent pour le soir.
+> Une comédie de moto-taxi inspirée du Cameroun. Transportez vos clients entre les trous et les chèvres, devinez en trois secondes quel policier est un voleur, et gardez assez d'argent pour le soir.
 
 ### Short description, en (300)
 
-> A moto-taxi comedy set in Cameroon. Carry clients between potholes and goats, tell in three seconds which officer is a thief, and keep enough money for the evening.
+> A moto-taxi comedy inspired by Cameroon. Carry clients between potholes and goats, tell in three seconds which officer is a thief, and keep enough money for the evening.
 
 ### About this game
 
@@ -68,7 +68,7 @@ If AI tools make the sounds of [#37](https://github.com/benskin-games/benskin/is
 
 ### Mature content, en
 
-> The game shows officers who ask for bribes and a thief in uniform. Some clients leave without paying. A bandit can pose as a client and take the cash: the scene ends before any violence. The player can pay a bribe or flee a check. Bars are visible. A bike can knock over people and animals, who get up again. There is no blood, no weapon, no injury and no sexual content.
+> The game shows officers who ask for bribes and a thief in uniform. Some clients leave without paying. A bandit can pose as a client and take the cash: the scene ends before any violence. The player can pay a bribe or flee a check. Bars are visible. A bike can knock over people and animals, and the player can kick away an animal that attacks. All of them get up again. There is no blood, no weapon, no injury and no sexual content.
 
 ## Sources
 

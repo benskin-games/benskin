@@ -2,11 +2,13 @@
 //! [`Stirs`]. `water.rs` shows the waves of it, and `puffs.rs` the drops.
 
 use avian3d::prelude::LinearVelocity;
+use benskin_sim::water::LEVEL;
 use bevy::{ecs::system::SystemParam, prelude::*};
 
 use crate::{
     bike::{self, Motorbike},
     cars::Car,
+    ground::Town,
     hazard::{PUDDLE_SIZE, Puddle},
     weather::Wetness,
 };
@@ -63,11 +65,12 @@ const FULL_SPEED: f32 = 9.0;
 /// Above this, water stands in the ruts of the street too.
 pub(crate) const FLOODED_FROM: f32 = 0.35;
 
-/// The water on the street. A dry puddle is hidden.
+/// The water on the street, in the rivers and in the sea. A dry puddle is hidden.
 #[derive(SystemParam)]
 pub struct Waters<'w, 's> {
     puddles: Query<'w, 's, (&'static Transform, &'static Visibility), With<Puddle>>,
     wetness: Option<Res<'w, Wetness>>,
+    town: Option<Res<'w, Town>>,
 }
 
 impl Waters<'_, '_> {
@@ -88,10 +91,23 @@ impl Waters<'_, '_> {
         self.shown().find(|place| covers(place, point))
     }
 
-    /// Whether a foot can stir water at this point: in a puddle, or anywhere on a flooded street.
+    /// The height of the water that something touches at this point: of a puddle, a river or the sea.
+    /// Who is on a bridge touches none.
+    #[must_use]
+    pub fn level(&self, point: Vec2) -> Option<f32> {
+        let is_open = |town: &Res<Town>| {
+            let waters = &town.0.waters;
+            waters.depth(point.x, point.y) > 0.0 && waters.bridge_at(point.x, point.y).is_none()
+        };
+        let puddle = self.at(point).map(|puddle| puddle.translation.y);
+        puddle.or_else(|| self.town.as_ref().is_some_and(is_open).then_some(LEVEL))
+    }
+
+    /// Whether a foot can stir water at this point: in a puddle, a river or the sea, or anywhere on a
+    /// flooded street.
     #[must_use]
     pub fn reach(&self, point: Vec2) -> bool {
-        self.wetness() > FLOODED_FROM || self.at(point).is_some()
+        self.wetness() > FLOODED_FROM || self.level(point).is_some()
     }
 }
 

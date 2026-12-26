@@ -163,7 +163,17 @@ fn high_grass_fills_the_gaps_between_the_houses_and_leaves_the_rest() {
                     && part.solid.iter().all(|it| it.distance(x, z) > 1.0)
                     && part.free.iter().all(|it| it.distance(x, z) > 1.2)
                     && map.streets.iter().all(|it| !it.area(11.0).contains(x, z));
-                if is_free {
+                let away = |it: &Street| {
+                    let place = it.locate(x, z);
+                    place.across.abs().max(place.beyond)
+                };
+                let is_near_a_lawn = map
+                    .streets
+                    .iter()
+                    .any(|it| it.life.is_tended() && away(it) < crate::verge::LAWN.1);
+                if street.life.is_tended() {
+                    assert_eq!(part.high_grass(x, z), 0.0, "on a lawn at {x}, {z}");
+                } else if is_free && !is_near_a_lawn {
                     gaps += 1;
                     high += i32::from(part.high_grass(x, z) > 0.3);
                 }
@@ -175,5 +185,24 @@ fn high_grass_fills_the_gaps_between_the_houses_and_leaves_the_rest() {
     for building in map.buildings().iter().step_by(5) {
         let (x, z) = building.area.middle();
         assert_eq!(groves.high_grass(x, z), 0.0, "{building:?}");
+    }
+}
+
+#[test]
+fn no_plant_stands_in_the_water_or_on_a_beach() {
+    let map = Map::first(21);
+    let (trees, low) = all(&map);
+    let beside = |it: &&Plant| map.waters.is_near(it.at.0, it.at.1, 8.0);
+    assert!(trees.iter().filter(beside).count() > 100, "the rivers lost their trees");
+    for plant in trees.iter().chain(&low).filter(beside) {
+        let (x, z) = plant.at;
+        assert!(map.waters.bed(x, z) > -0.01, "{plant:?}");
+        assert!(map.waters.bridge_at(x, z).is_none(), "{plant:?} on a bridge");
+    }
+    let groves = Groves::of(&map);
+    for river in &map.waters.rivers {
+        for (x, z) in river.points().iter().step_by(9) {
+            assert!(groves.within(&Area::around((*x, *z), (1.0, 1.0))).high_grass(*x, *z) == 0.0);
+        }
     }
 }

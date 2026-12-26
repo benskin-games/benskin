@@ -63,6 +63,16 @@ pub enum BuildingKind {
     WaterTower,
     /// The hall of a chief, under a high roof of straw.
     ChiefHall,
+    /// The high tower of a ministry, behind blades of concrete. It shows from far away.
+    MinistryTower,
+    /// A long ministry of six floors, with flags in front of it.
+    MinistrySlab,
+    /// The offices of a ministry behind railings, with a guard at the gate.
+    MinistryOffice,
+    /// The round hall of the council.
+    CouncilHall,
+    /// Three carved poles among plants, in the middle of a roundabout.
+    CarvedPoles,
     /// The old railway station, on a base of stones.
     RailwayStation,
     /// The long store of the station, with a platform for sacks of coffee.
@@ -93,11 +103,15 @@ pub enum BuildingKind {
     Goal,
     /// The roof of a small market, over tables of concrete.
     MarketShed,
+    /// A house of the forest: walls of earth on poles, under a roof of raffia.
+    EarthHouse,
+    /// The open hut where the men of a forest village sit: a roof of raffia over two benches and a fire.
+    OpenHut,
 }
 
 impl BuildingKind {
     /// Every kind.
-    pub const ALL: [Self; 42] = [
+    pub const ALL: [Self; 49] = [
         Self::House,
         Self::Villa,
         Self::Kitchen,
@@ -125,6 +139,11 @@ impl BuildingKind {
         Self::StationGate,
         Self::WaterTower,
         Self::ChiefHall,
+        Self::MinistryTower,
+        Self::MinistrySlab,
+        Self::MinistryOffice,
+        Self::CouncilHall,
+        Self::CarvedPoles,
         Self::RailwayStation,
         Self::GoodsShed,
         Self::MarketGate,
@@ -140,6 +159,8 @@ impl BuildingKind {
         Self::Floodlight,
         Self::Goal,
         Self::MarketShed,
+        Self::EarthHouse,
+        Self::OpenHut,
     ];
 
     /// Its size along the street, across it, and its height, in metres: that of its model.
@@ -173,6 +194,11 @@ impl BuildingKind {
             Self::StationGate => (15.6, 2.9, 18.4),
             Self::WaterTower => (10.6, 10.5, 25.2),
             Self::ChiefHall => (13.0, 13.0, 15.0),
+            Self::MinistryTower => (22.8, 21.0, 58.0),
+            Self::MinistrySlab => (38.0, 21.5, 24.5),
+            Self::MinistryOffice => (26.6, 21.5, 14.4),
+            Self::CouncilHall => (22.8, 23.3, 15.6),
+            Self::CarvedPoles => (10.1, 10.1, 10.6),
             Self::RailwayStation => (15.5, 12.5, 7.4),
             Self::GoodsShed => (27.2, 14.7, 6.9),
             Self::MarketGate => (9.6, 7.4, 10.6),
@@ -188,6 +214,8 @@ impl BuildingKind {
             Self::Floodlight => (4.1, 1.8, 22.2),
             Self::Goal => (7.6, 2.0, 2.6),
             Self::MarketShed => (15.4, 8.0, 4.6),
+            Self::EarthHouse => (8.0, 6.0, 4.1),
+            Self::OpenHut => (7.4, 5.8, 3.8),
         }
     }
 

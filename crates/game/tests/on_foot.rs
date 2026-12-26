@@ -58,9 +58,14 @@ impl Street {
         self.wait(seconds)
     }
 
+    /// He gets off or on, and has the time for it.
     fn press(&mut self) -> &mut Self {
+        self.press_for(1.6)
+    }
+
+    fn press_for(&mut self, seconds: f32) -> &mut Self {
         self.0.world_mut().write_message(ChangeSeat);
-        self.wait(0.1)
+        self.wait(seconds)
     }
 
     fn put<Who: Component>(&mut self, at: Vec3) -> &mut Self {
@@ -112,6 +117,34 @@ fn he_gets_off_next_to_the_bike_and_back_on() {
     assert_eq!(street.count::<OnStand>(), 1);
     street.press();
     assert_eq!((street.count::<OnFoot>(), street.count::<OnStand>()), (0, 0));
+}
+
+#[test]
+fn he_does_not_walk_before_he_is_off_and_does_not_ride_before_he_sits() {
+    let mut street = Street::new();
+    street.press_for(0.1);
+    let before = street.place::<OnFoot>().unwrap();
+    street.walk(RUNS, 0.8);
+    assert!(street.place::<OnFoot>().unwrap().distance(before) < 0.05, "he walked away");
+    street.walk(RUNS, 1.0).walk(Push::default(), 0.5);
+    assert!(street.place::<OnFoot>().unwrap().distance(before) > 1.0, "he never got off");
+
+    let mut street = Street::new();
+    let bike = street.press().place::<Bike>().unwrap();
+    street.press_for(0.1).ride(FAST, 0.8);
+    assert_eq!((street.count::<OnFoot>(), street.count::<OnStand>()), (1, 1));
+    assert!(street.place::<Bike>().unwrap().distance(bike) < 0.05);
+}
+
+#[test]
+fn he_walks_to_the_side_of_the_bike_before_he_gets_on() {
+    let mut street = Street::new();
+    let bike = street.press().place::<Bike>().unwrap();
+    street.put::<OnFoot>(Vec3::new(bike.x + 1.9, HEIGHT / 2.0, bike.z)).wait(0.2).press_for(0.6);
+    let driver = street.place::<OnFoot>().unwrap();
+    assert!((0.6..1.2).contains(&(driver.x - bike.x)), "{driver} is not beside {bike}");
+    street.wait(2.0);
+    assert_eq!(street.count::<OnFoot>(), 0);
 }
 
 #[test]
@@ -189,7 +222,7 @@ fn he_mends_a_small_part_in_a_few_seconds_and_stays_there_meanwhile() {
     let mut street = Street::new();
     street.breaks(broken).press().mend();
     let before = street.place::<OnFoot>().unwrap();
-    street.walk(RUNS, lasts - 1.0).press();
+    street.walk(RUNS, lasts - 1.0).press_for(0.1);
     assert_eq!((street.broken(), street.count::<Busy>()), (broken, 1));
     assert!(street.place::<OnFoot>().unwrap().distance(before) < 0.1, "he walked away");
     street.walk(Push::default(), 1.5);

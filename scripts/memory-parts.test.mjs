@@ -24,6 +24,13 @@ test("what the game cannot count is the rest of its memory", () => {
   ]);
 });
 
+test("the system names two more parts of the rest", () => {
+  const { bytes } = parse(`${ANSWER}end\n`);
+  assert.deepEqual(lines(partsOf(bytes, 1_010, { files: 300e6, shared: 100e6 })), [
+    "RAM: textures 2 MB, models 3 MB, sounds 5 MB, program and libraries 300 MB, shared with the graphics driver 100 MB, other 600 MB",
+  ]);
+});
+
 test("the size of the window comes with the answer, and an older game leaves it out", () => {
   const { bytes } = parse(`${ANSWER}window-width 1736\nwindow-height 1205\nend\n`);
   assert.equal(windowOf(bytes), "1736x1205");

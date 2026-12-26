@@ -47,6 +47,7 @@ impl Map {
                 ),
             }));
         }
+        lamps.retain(|lamp| !self.waters.is_near(lamp.at.0, lamp.at.1, 1.0));
         lamps
     }
 }

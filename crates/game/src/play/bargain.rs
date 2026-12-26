@@ -30,7 +30,7 @@ pub struct Agreed {
     gives_in: f32,
     /// What the things of the client add, in FCFA.
     extra: i64,
-    /// The normal way to the place that the client names, as `x` and `z`.
+    /// The normal way to the place that the client names now, as `x` and `z`.
     line: Vec<Vec2>,
 }
 
@@ -66,7 +66,7 @@ impl Agreed {
         self.way.metres
     }
 
-    /// The normal way to the place that the client names, as `x` and `z`.
+    /// The normal way to the place that the client names now, as `x` and `z`.
     #[must_use]
     pub fn line(&self) -> &[Vec2] {
         &self.line
@@ -127,11 +127,20 @@ impl Bargain<'_> {
         };
         let way = through.windows(2).map(leg).fold(Way::default(), |all, leg| all + leg);
         let line = match through {
-            [from, to, ..] => places.normal_line((*from).into(), (*to).into()),
+            [from, to, ..] => self.line(*from, *to),
             _ => Vec::new(),
         };
-        let line = line.into_iter().map(Vec2::from).collect();
         Agreed { way, fare: self.fare(&way, who, gives_in, day), gives_in, extra: 0, line }
+    }
+
+    /// Someone vague names the next place, `to`. The price has counted the way there from the start.
+    pub(crate) fn goes_on(&self, agreed: &mut Agreed, from: Vec2, to: Vec2) {
+        agreed.line = self.line(from, to);
+    }
+
+    fn line(&self, from: Vec2, to: Vec2) -> Vec<Vec2> {
+        let line = self.places.0.normal_line(from.into(), to.into());
+        line.into_iter().map(Vec2::from).collect()
     }
 
     /// The price of the same ride now, for a client who does not sit yet.

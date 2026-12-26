@@ -5,12 +5,7 @@ use super::{super::outskirts::nearest_stop, Area, Point, Street, lane};
 use crate::map::Life;
 
 /// The ground of these lanes. No two areas of the map overlap.
-pub(in crate::layout) const OPEN: [Area; 4] = [
-    Area { low: (-550.0, 100.0), high: (-510.0, 200.0) },
-    Area { low: (-550.0, -420.0), high: (-510.0, -340.0) },
-    Area { low: (190.0, 300.0), high: (290.0, 380.0) },
-    Area { low: (-190.0, -860.0), high: (-90.0, -780.0) },
-];
+pub(in crate::layout) const OPEN: [Area; 1] = [Area { low: (190.0, 300.0), high: (290.0, 380.0) }];
 
 /// From the edge of a quarter to its first lane, about, in metres.
 const INSIDE: f32 = 40.0;

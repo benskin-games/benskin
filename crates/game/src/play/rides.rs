@@ -14,6 +14,7 @@ use crate::{
     bike::{self, Bike},
     bike_motion::OnStand,
     client::{self, Client, Passenger},
+    climbing::{Climbs, end_the_ride},
     ground::Town,
     knock::Knocked,
     moving::{Beyond, Brings, Moves},
@@ -137,12 +138,14 @@ pub(crate) fn send_the_first_client(
 fn pass_time(
     time: Res<Time>,
     bike: Single<(&Transform, &LinearVelocity), With<Bike>>,
-    mut clients: Query<(&mut Client, &mut Patience)>,
+    mut clients: Query<(Entity, &mut Client, &mut Patience)>,
+    climbers: Query<&Climbs>,
 ) {
     let moves = bike.1.dot(bike::heading(bike.0)).abs() > STOPPED;
-    for (mut client, mut patience) in &mut clients {
+    for (entity, mut client, mut patience) in &mut clients {
         patience.runs |= moves;
-        if patience.runs {
+        // Nobody blames the driver for the time that they need themselves.
+        if patience.runs && !climbers.iter().any(|climbs| climbs.seat == entity) {
             patience.deadline.pass(time.delta_secs(), client.comfort_mut());
         }
     }
@@ -180,7 +183,7 @@ pub(crate) fn arrive(
                 wallet.cash += paid;
                 wallet.pay(fuel);
             });
-            commands.entity(entity).despawn();
+            end_the_ride(&mut commands, entity);
             got_off.write(GotOff { client: entity, who: who.copied(), to: Some(goes_to.0) });
             info!("the client pays {paid} FCFA");
         }
@@ -192,7 +195,6 @@ type WhoWaves = (
     &'static mut Waving,
     &'static Passenger,
     &'static Transform,
-    &'static mut Visibility,
     Option<(&'static Asks, &'static Agreed, Option<&'static Beyond>)>,
     Option<&'static Brings>,
 );
@@ -225,7 +227,7 @@ pub(crate) fn get_on(
         let fits = on_board == 0 || !brings.is_some_and(Brings::something);
         waving.waits() && near(client) && fits && meeting.lets_on(*waits, **who)
     });
-    let Some((_, mut waving, &who, waited, mut visibility, asks, brings)) = next else { return };
+    let Some((waits, mut waving, &who, waited, asks, brings)) = next else { return };
     if on_board > 0 {
         *stood = before + time.delta_secs();
         if *stood < pair::STANDS {
@@ -239,11 +241,12 @@ pub(crate) fn get_on(
         info!("a second client gets on");
     }
     taken.write(Taken { at: waited.translation, by: bike });
-    waving.leaves(&mut visibility);
+    waving.comes();
     *rides += 1;
     let mut rng = dice_at(seeds.of(Behaviour::Rides), *rides);
     let roll = rng.f32();
     let mut client = commands.spawn((client::seated(who), Seat::after(on_board), ChildOf(bike)));
+    let seat = client.id();
     let from = (place.translation.x, place.translation.z);
     let (rolls, gives_in) = ([rng.f32(), rng.f32()], rng.f32());
     let luggage = brings.and_then(Brings::luggage);
@@ -254,24 +257,27 @@ pub(crate) fn get_on(
         beyond: beyond.copied(),
     });
     let wish = wish.or_else(|| bargain.wish(who, luggage, from.into(), (rolls, gives_in), &day));
+    let mut moves = None;
     if let Some(Wish { to, agreed, beyond }) = wish {
         let metres = agreed.metres();
         client.insert((GoesTo(to), Patience::running(who, metres), agreed));
         if let Some(beyond) = beyond {
             client.insert(beyond);
         }
-        if let Some(luggage) = luggage {
-            // They stay with their things, so they never flee.
-            client.insert((Moves::new(luggage, metres), Travels::default()));
-            day.lose(prices.0.time.load);
-            return;
-        }
+        moves = luggage.map(|luggage| Moves::new(luggage, metres));
     }
-    if plans_to_flee(roll) {
+    if let Some(moves) = moves {
+        // They stay with their things, so they never flee.
+        client.insert((moves, Travels::default()));
+        day.lose(prices.0.time.load);
+    } else if plans_to_flee(roll) {
         client.insert(Flees::default());
     } else {
         client.insert(Travels::default());
     }
+    // They sit for the rules. The player sees them come.
+    let climbs = Climbs::client((seat, Some(who)), 0.0, place, waited.translation, false);
+    commands.entity(waits).insert(climbs);
 }
 
 #[cfg(test)]

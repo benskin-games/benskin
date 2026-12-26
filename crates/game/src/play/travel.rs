@@ -6,6 +6,8 @@
 //!
 //! Every thing with a place in the world belongs to its map, unless it has [`Stays`].
 
+use std::sync::{Mutex, PoisonError};
+
 use avian3d::prelude::*;
 use benskin_sim::{
     map::Map,
@@ -118,12 +120,24 @@ type Land = (Map, Relief);
 #[derive(Resource, Default)]
 struct Next(Option<(Region, Work<Land>)>);
 
-/// Makes the map of this region, with the holes of its roads.
+/// The smaller maps that the game has made.
+static LANDS: Mutex<Vec<(Region, Land)>> = Mutex::new(Vec::new());
+
+/// The map of this region, with the holes of its roads. It is made once.
 #[must_use]
 pub fn land(region: Region) -> Land {
+    if region == Region::LargeTown {
+        return (street::map(), street::relief());
+    }
+    let known = || LANDS.lock().unwrap_or_else(PoisonError::into_inner);
+    if let Some((_, land)) = known().iter().find(|(it, _)| *it == region) {
+        return land.clone();
+    }
     let map = Map::of(region, street::SEED);
     let relief = street::relief_of(&map);
-    (map, relief)
+    let land = (map, relief);
+    known().push((region, land.clone()));
+    land
 }
 
 /// Starts the game on this map in place of the large town.
