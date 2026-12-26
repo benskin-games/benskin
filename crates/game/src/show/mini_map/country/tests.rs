@@ -1,6 +1,7 @@
 //! The country on the large map.
 
 use super::*;
+use crate::mini_map::river;
 
 const HALF: Vec2 = Vec2::new(640.0, 360.0);
 
@@ -82,4 +83,45 @@ fn the_large_map_reaches_as_far_as_the_maps_that_he_knows() {
     country.others.push(drawn(place(Region::FirstRoad, &[(0.0, 0.0)])));
     assert!(country.reach().is_some_and(|reach| reach.contains(beyond)));
     assert!(country.sees(Vec2::new(50.0, 0.0)) && !country.sees(Vec2::new(400.0, 0.0)));
+}
+
+#[test]
+fn the_river_keeps_its_place_on_the_screen_from_one_map_to_the_next() {
+    for region in Region::ALL {
+        let here = view(region, Vec2::new(-80.0, 300.0));
+        let at = (1_500.0, -700.0);
+        let on_this_map = here.place(region.laid().back(at).into());
+        let on_the_river = view_on(&here, region, None).place(at.into());
+        assert!(on_this_map.distance(on_the_river) < 0.1, "{region:?}");
+    }
+}
+
+#[test]
+fn the_river_stays_while_the_game_draws_a_map_again() {
+    let mut app = App::new();
+    app.add_plugins((TaskPoolPlugin::default(), AssetPlugin::default())).init_asset::<Image>();
+    // Beside the river in Grand Tchop.
+    let bank = Region::MarketTown.laid().back((4_711.0, -989.0));
+    let here = Some(place(Region::MarketTown, &[bank]));
+    app.insert_resource(Country { here, ..default() }).add_systems(Update, river::follow);
+    let runs = |app: &App| app.world().resource::<Country>().river.places().count();
+    app.update();
+    let before = runs(&app);
+    assert!(before > 0);
+
+    let next = (Region::MarketTown, String::new(), Days::default());
+    let mut country = app.world_mut().resource_mut::<Country>();
+    let here = country.here.take();
+    country.waits.push(next);
+    app.update();
+    assert_eq!(runs(&app), before, "it waits for the map");
+
+    let mut country = app.world_mut().resource_mut::<Country>();
+    // Nothing says that the drawing is done.
+    country.bypass_change_detection().waits.clear();
+    app.update();
+    assert_eq!(runs(&app), 0, "he knows nothing of it any more");
+    app.world_mut().resource_mut::<Country>().here = here;
+    app.update();
+    assert_eq!(runs(&app), before);
 }
