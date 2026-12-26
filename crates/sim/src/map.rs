@@ -16,6 +16,7 @@ mod area;
 pub(crate) mod beside;
 mod building;
 mod bump;
+mod days;
 mod filling;
 mod hill;
 mod known;
@@ -32,6 +33,7 @@ mod ways;
 pub use area::{Area, Lot};
 pub use building::{Building, BuildingKind, CHAIR};
 pub use bump::{BumpKind, Pit, SpeedBump};
+pub use days::Days;
 pub use hill::Hill;
 pub use lamp::{LAMP_SPACING, StreetLamp};
 pub use life::Life;
@@ -176,6 +178,8 @@ pub struct Map {
     pub workshop: Option<(f32, f32)>,
     /// The hills. Without any, the ground is level apart from its bumps.
     pub hills: Vec<Hill>,
+    /// What the nights of a game changed.
+    pub days: Days,
 }
 
 /// Half the width of the ground on the two sides of the main street and of the road out.
@@ -252,6 +256,7 @@ impl Map {
             kiosk: Some(KIOSK),
             workshop: Some(WORKSHOP),
             hills: layout::HILLS.to_vec(),
+            days: Days::default(),
         };
         // They go where the houses leave room.
         map.shortcuts = shortcut::places::find(&map);
