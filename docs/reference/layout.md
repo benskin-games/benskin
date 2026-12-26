@@ -722,7 +722,7 @@ printed street map. It uses no map data from the real world. `crates/game/src/sh
 It never shows the police or the bandits: [strangers](#strangers) look like any client on it. A client who plans to flee has a place to go too, so the
 map gives nobody away.
 
-A client goes to the front of a real building, 90 to 160 m away along the streets. On the road out,
+A client goes to the front of a real building, 90 to 150 m away along the streets. On the road out,
 it is the building whose distance comes nearest to 120 m. The first client of a game goes straight
 on. Every client pays the same fare.
 

@@ -117,8 +117,24 @@ lanes, the next one waits beside a lane, 60 to 150 metres away.
 ## What the streets are made of
 
 `BuildingKind` and `ObjectKind`, in `crates/sim/src/map/`, list what may stand there. `size` gives
-the ground of each building: that of its model. A lot is as wide as its building, so small shops
-stand close and a villa takes more room. Every building looks at its street.
+the ground of each building: that of its model. A lot is as wide as its building. Every building looks
+at its street.
+
+Houses fill about three quarters of the two sides of a street where people live or trade. `Life`, in
+`crates/sim/src/map/life.rs`, has the numbers of each kind of street:
+
+| Number | What it decides |
+|---|---|
+| `density` | How many of the lots have a building. Quiet lanes and open roads stay almost empty |
+| `closeness` | How many houses stand against the next one, 30 to 60 cm apart |
+| `gap` | The way beside all others: 2.5 m or more, so a bike gets through |
+| `smaller` | What people build where a large house has no room |
+| `fills` | How often something fills the ground that is left: a stand, a booth, a small shop or a yard wall. One street has at most three kinds of small ones. 0 keeps a place open, such as a lawn |
+| `fillers` | Which small buildings do so. Walls need no line here |
+
+No way between two houses of a row is 0.7 to 2.5 m wide, because a bike would get caught there. The rows
+are in `crates/sim/src/map/row.rs`. `filling.rs` beside it fills the gaps on every map, at corners and
+beside landmarks too. It leaves the shortcuts and the stadium free, and 2.5 m around whatever a quarter put at one spot.
 
 | Thing | Where |
 |---|---|

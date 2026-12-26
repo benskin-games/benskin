@@ -7,8 +7,8 @@ use benskin_sim::{
 use bevy::prelude::*;
 
 use super::{
-    AfterTheScene, Scene, Stage, Unit, clients, place::Start, ready::is_ready, street::crosses_at,
-    unit,
+    AfterTheScene, Scene, Stage, Unit, bike, clients, place::Start, ready::is_ready,
+    street::crosses_at, unit,
 };
 use crate::{
     bike::Bike,
@@ -41,6 +41,14 @@ pub(super) const UNITS: &[Unit] = &[
         scene.weather = Some(Weather::Rain);
         app.add_systems(Stage, soak.in_set(AfterTheScene));
     }),
+    unit(
+        "after-a-ride",
+        "Both are soaked, with mud on their shoes and on the bike",
+        |app, scene| {
+            scene.weather = Some(Weather::Rain);
+            app.add_systems(Stage, (soak, bike::muddy).in_set(AfterTheScene));
+        },
+    ),
     unit("refuses", "Someone waits, and refuses to ride without an umbrella", |app, scene| {
         minds(app, scene, 0.1);
     }),
