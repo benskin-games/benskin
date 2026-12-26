@@ -3,10 +3,15 @@
 //! Houses stand upright on their level lots. Whatever is wide and low leans with the ground: a
 //! vehicle stands on its tyres, and a table on its legs.
 
-use benskin_sim::map::{Building, BuildingKind, Lot, Object, ObjectKind, Vehicle, VehicleKind};
+use benskin_sim::{
+    clutter::Kept,
+    map::{Building, BuildingKind, Lot, Object, ObjectKind, Vehicle, VehicleKind},
+};
 use bevy::prelude::*;
 
 use crate::ground::Shape;
+
+pub(crate) mod boats;
 
 /// A building lower than this leans with the ground, in metres: it is a table, or goods.
 const LEANS_BELOW: f32 = 2.0;
@@ -157,6 +162,14 @@ pub(crate) fn low(area: &Lot, towards: (f32, f32), shape: &Shape) -> Transform {
         })
         .collect();
     leaning(area.middle(), towards, &feet, |at| shape.0.height(at.0, at.1))
+}
+
+/// Where something stands that people keep beside their house, or where their boat lies.
+pub(crate) fn kept(it: &Kept, shape: &Shape) -> Transform {
+    if it.kind.floats() {
+        return boats::moored(&it.area, it.towards, it.kind.size().1, shape);
+    }
+    low(&it.area, it.towards, shape)
 }
 
 /// Where something of the street stands.

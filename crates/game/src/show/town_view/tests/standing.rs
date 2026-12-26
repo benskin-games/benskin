@@ -43,7 +43,7 @@ fn things() -> Vec<(Look, Transform)> {
     let vehicles = vehicles.map(|it| (Look::Vehicle(it.kind), standing::vehicle(&it, &shape)));
     let lamps = map.lamps().into_iter().map(|it| (Look::Lamp, lamps::place_of(&it, &shape)));
     let kept = clutter::clutter(&map).into_iter();
-    let kept = kept.map(|it| (Look::Beside(it.kind), standing::low(&it.area, it.towards, &shape)));
+    let kept = kept.map(|it| (Look::Beside(it.kind), standing::kept(&it, &shape)));
     let all = buildings.chain(objects).chain(vehicles).chain(lamps).chain(kept);
     // Leaves reach over fences and roofs, and roots go into the earth.
     all.filter(|(look, _)| !look.is_plant()).collect()
@@ -73,6 +73,15 @@ impl Seen {
     pub(super) fn new() -> Self {
         let pieces = stretches(&street::map()).into_iter().flat_map(|it| it.pieces).collect();
         Self { shape: Shape::default(), pieces, grids: BTreeMap::new() }
+    }
+
+    /// What carries this look here. A boat lies on the beach or floats.
+    fn under(&mut self, look: Look, x: f32, z: f32) -> f32 {
+        let bed = self.shape.0.bed(x, z);
+        match look {
+            Look::Beside(kind) if kind.is_boat() && bed < 0.0 => bed.max(standing::boats::AFLOAT),
+            _ => self.height(x, z),
+        }
     }
 
     pub(super) fn height(&mut self, x: f32, z: f32) -> f32 {
@@ -110,7 +119,7 @@ fn everything_stands_on_the_ground_that_the_player_sees() {
         let (mut low, mut high) = (f32::MAX, f32::MIN);
         for foot in feet {
             let foot = place * *foot;
-            let above = foot.y - ground.height(foot.x, foot.z);
+            let above = foot.y - ground.under(look, foot.x, foot.z);
             (low, high) = (low.min(above), high.max(above));
         }
         let feet = match look {
