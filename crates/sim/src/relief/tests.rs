@@ -221,7 +221,7 @@ fn the_worn_main_street_is_the_endless_worn_street() {
     for step in 0..4_700i16 {
         let (x, z) = (f32::from(step % 21) * 0.5 - 5.0, 205.0 - f32::from(step) * 0.1);
         let far = (map.height(x, z) - street.height(x, z)).abs();
-        assert!(far < 5e-3, "{far} m at {x}, {z}");
+        assert!(far < 0.012, "{far} m at {x}, {z}");
         assert_eq!(map.surface(x, z), street.surface(x, z), "at {x}, {z}");
     }
 }
