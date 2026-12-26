@@ -159,7 +159,7 @@ impl Soup {
             let steps = match place {
                 Place::Same => HashMap::new(),
                 // A box around something round sticks out of it.
-                Place::Inside if becomes_a_box => steps_in(part, 2.0 * DEPTH),
+                Place::Inside if becomes_a_box => steps_in(part, 2.25 * DEPTH),
                 Place::Inside => steps_in(part, DEPTH),
             };
             part.spare(spare);

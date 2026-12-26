@@ -9,7 +9,7 @@ use bevy::prelude::*;
 use super::{
     Looks, New,
     beyond::{self, Beyond},
-    built::all_things,
+    built::{BuiltThing, all_things},
     facades::Facades,
     far::FarTowns,
     files::{Files, Shelf, are_settled, open},
@@ -27,7 +27,8 @@ use crate::{
     roof_garden::Roofs,
     town_detail::Better,
     town_look::Look,
-    work::{self, Steps},
+    travel::{OfAMap, ThisMap},
+    work::{self, Steps, Work},
 };
 
 /// How many looks load their files at the same time while the player sees the map.
@@ -48,7 +49,7 @@ pub struct Loading {
     since_asked: f32,
     /// What the player sees first behind each gate, and the work that finds it.
     pub(super) beyond: Vec<Beyond>,
-    pub(super) looking: Option<Steps<Vec<Beyond>>>,
+    pub(super) looking: Option<Work<Vec<Beyond>>>,
     /// Whether each part of the far town shows all that is there. `far.rs` sets it.
     pub(super) far_is_done: bool,
     /// Tests want every look, wherever the player is.
@@ -87,18 +88,25 @@ impl Loading {
     }
 }
 
+/// What stands on a map.
+pub(super) struct Stands(Vec<BuiltThing>, Vec<Standing>);
+
+impl OfAMap for Stands {
+    fn of(town: &Town, shape: &Shape) -> Self {
+        let things = all_things(&town.0, shape);
+        let standing = standing_on(&town.0, &things);
+        Self(things, standing)
+    }
+}
+
 /// Lists what stands on the map that the player comes to.
-pub(super) fn list(
-    mut loading: ResMut<Loading>,
-    (town, shape): (Res<Town>, Res<Shape>),
-    mut far: ResMut<FarTowns>,
-) {
-    let things = all_things(&town.0, &shape);
-    loading.standing = standing_on(&town.0, &things);
+pub(super) fn list(mut loading: ResMut<Loading>, map: ThisMap, mut far: ResMut<FarTowns>) {
+    let Stands(things, standing) = map.part();
+    loading.standing = standing;
     loading.needs.clear();
     loading.since_asked = f32::INFINITY;
     loading.beyond.clear();
-    loading.looking = Some(beyond::look(&town));
+    loading.looking = Some(beyond::look(&map.town));
     far.list(things);
 }
 

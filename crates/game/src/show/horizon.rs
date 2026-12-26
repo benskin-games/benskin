@@ -20,11 +20,11 @@ use bevy::{
 
 use crate::{
     daylight::Daylight,
-    ground::Town,
+    ground::{Shape, Town},
     mirror::Eye,
     quality::{self, QualityChoice},
     sky::{Air, StreetLight},
-    travel::Stays,
+    travel::{MakesAhead, MapStage, OfAMap, OnEachMap, Stays, ThisMap},
     weather::Day,
     wet::embedded,
 };
@@ -106,21 +106,35 @@ impl Plugin for HorizonPlugin {
         } else {
             app.init_resource::<Assets<Slopes>>();
         }
-        app.add_systems(Update, raise);
+        app.makes_ahead::<Raised>()
+            .on_each_map(MapStage::After, || raise)
+            .add_systems(Update, raise);
+    }
+}
+
+/// The meshes of the horizon of a map: for a light level, and for the others.
+struct Raised(Option<[Mesh; 2]>);
+
+impl OfAMap for Raised {
+    fn of(town: &Town, _: &Shape) -> Self {
+        let region = town.0.region;
+        let mesh = |eye: (f32, f32), is_light| land::mesh(eye.into(), region, is_light);
+        Self(region.lies_at().map(|eye| [mesh(eye, false), mesh(eye, true)]))
     }
 }
 
 /// Another map has another horizon, and a light level has fewer triangles.
 fn raise(
     mut commands: Commands,
-    town: Option<Res<Town>>,
+    map: Option<ThisMap>,
     tier: Option<Res<QualityChoice>>,
     old: Query<(Entity, &Horizon)>,
     mut meshes: ResMut<Assets<Mesh>>,
     mut materials: ResMut<Assets<Slopes>>,
 ) {
-    let Some(town) = town else { return };
-    let wanted = Horizon { region: town.0.region, is_light: quality::now(tier) < Level::Medium };
+    let Some(map) = map else { return };
+    let wanted =
+        Horizon { region: map.town.0.region, is_light: quality::now(tier) < Level::Medium };
     let middle = wanted.region.lies_at();
     if old.iter().any(|(_, it)| *it == wanted) || (middle.is_none() && old.is_empty()) {
         return;
@@ -129,10 +143,15 @@ fn raise(
         commands.entity(entity).despawn();
     }
     let Some(middle) = middle else { return };
+    let ready = map.ready_part().and_then(|Raised(meshes)| meshes);
+    let mesh = ready.map_or_else(
+        || land::mesh(middle.into(), wanted.region, wanted.is_light),
+        |[full, light]| if wanted.is_light { light } else { full },
+    );
     commands.spawn((
         Name::new("Horizon"),
         wanted,
-        Mesh3d(meshes.add(land::mesh(middle.into(), wanted.region, wanted.is_light))),
+        Mesh3d(meshes.add(mesh)),
         MeshMaterial3d(materials.add(Slopes::default())),
         NotShadowCaster,
         NotShadowReceiver,
