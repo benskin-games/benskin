@@ -75,10 +75,10 @@ impl Look {
             // Without most of its leaves, a palm is a post.
             Self::Object(ObjectKind::Palm) => [480, 150],
             Self::Object(ObjectKind::BananaPlant) => [426, 126],
-            Self::Object(ObjectKind::LargeTree) => [333, 108],
-            Self::Object(ObjectKind::SmallTree) => [130, 72],
-            Self::Object(ObjectKind::Bush) => [100, 36],
-            Self::Object(ObjectKind::Crop(Crop::Tea | Crop::Coffee)) => [76, 28],
+            Self::Object(ObjectKind::LargeTree) => [400, 108],
+            Self::Object(ObjectKind::SmallTree) => [190, 72],
+            Self::Object(ObjectKind::Bush) => [170, 36],
+            Self::Object(ObjectKind::Crop(Crop::Tea | Crop::Coffee)) => [110, 28],
             // This look replaces the whole one on the light levels: see `reach`.
             Self::Building(BuildingKind::Villa, 2..) => [560, 30],
             // The leaves of its gate are small parts.
@@ -167,43 +167,6 @@ impl Look {
         }
     }
 
-    /// From where nobody sees it any more, in metres. Nothing for what the mesh of its part of the town
-    /// shows from there on.
-    pub(crate) fn last_seen(self, level: Level) -> Option<f32> {
-        use ObjectKind::{Branch, Bush, CookingPot, PowerPole, TrafficCone};
-        let by_level = |far: [f32; 5]| Some(far[level as usize]);
-        match self {
-            // A field has hundreds of them.
-            Self::Object(ObjectKind::Crop(Crop::Tea | Crop::Coffee)) => {
-                by_level([70.0, 90.0, 250.0, 250.0, 250.0])
-            }
-            // Without its goods, a street of traders looks deserted from here.
-            Self::Beside(Clutter::Market(_)) => by_level([50.0, 60.0, 200.0, 200.0, 200.0]),
-            Self::Ware(_) if self.is_spread_goods() => by_level([30.0, 40.0, 60.0, 90.0, 120.0]),
-            // On an empty beach, a boat that goes away is easy to see.
-            Self::Beside(kind) if kind.is_boat() => Some(250.0),
-            Self::Beside(_) => by_level([40.0, 50.0, 85.0, 130.0, 130.0]),
-            Self::Lamp => by_level([110.0, 130.0, 200.0, 380.0, 380.0]),
-            // From here, a bush is about 5 pixels high.
-            Self::Object(Bush) => by_level([90.0, 110.0, 250.0, 250.0, 250.0]),
-            Self::Object(TrafficCone | CookingPot | Branch) => {
-                by_level([25.0, 35.0, 130.0, 250.0, 250.0])
-            }
-            // Its goods have many triangles, and they are as small as a cone.
-            Self::Building(BuildingKind::Display, _) => by_level([25.0, 35.0, 130.0, 250.0, 250.0]),
-            // The trunk under it shows as far as a building.
-            Self::Tree(Tree::Kapok) => None,
-            // Each kind of tree in a view is a draw call.
-            _ if self.is_plant() => by_level([140.0, 200.0, 250.0, 250.0, 250.0]),
-            // As far as the mesh of the town on a light level, and nearer than `town.rs` puts it there.
-            _ if self.stands_alone() => by_level([220.0, 220.0, 380.0, 380.0, 380.0]),
-            Self::Object(PowerPole) => by_level([90.0, 110.0, 180.0, 250.0, 250.0]),
-            // Each kind of sign in a view is a draw call, and a full street has many.
-            _ if !self.shows_from_afar() => by_level([35.0, 45.0, 120.0, 250.0, 250.0]),
-            _ => None,
-        }
-    }
-
     /// How far its nearer looks show.
     pub(crate) fn reach(self, level: Level) -> Reach {
         let reach = self.reach_from_afar(level);
@@ -226,6 +189,19 @@ impl Look {
         }
         if self.is_spread_goods() {
             return goods_look::reach(level);
+        }
+        if crate::flora::has_portrait(self) {
+            // Then a picture of the same leaves takes over, for a few triangles. That of a very high tree
+            // is not as sharp.
+            let high = if matches!(self, Self::Tree(Tree::Kapok)) { 2.5 } else { 1.0 };
+            let (whole, middle) = match level {
+                Level::Least => (8.0, 18.0),
+                Level::Light => (10.0, 20.0),
+                Level::Medium => (12.0, 26.0),
+                Level::Strong => (30.0, 62.0),
+                Level::Full => (60.0, 160.0),
+            };
+            return Reach { whole: whole * high, middle: middle * high };
         }
         if let Self::Building(kind, _) = self
             && kind.is_of_a_quarry()

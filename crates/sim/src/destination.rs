@@ -14,9 +14,11 @@ mod far;
 pub(crate) use far::{ACROSS_THE_TOWN, TO_THE_NEXT_TOWN};
 mod normal;
 mod strangers;
+mod urgent;
 
 use normal::NormalWays;
 pub use normal::Way;
+pub use urgent::{SMOOTHLY, is_urgent};
 
 /// How long a careful driver takes for the shortest and for the longest ride that a client asks for
 /// on the street, in seconds.
@@ -41,6 +43,8 @@ pub struct Destinations {
     fronts: Vec<Beside>,
     /// The lit crossroads.
     lit: Vec<Beside>,
+    /// Where an ambulance stops, in a town with a hospital.
+    emergency: Option<Beside>,
 }
 
 /// A place beside a street.
@@ -62,8 +66,12 @@ impl Destinations {
         let ways = (0..stops.len()).map(|from| ways_from(from, &next)).collect();
         let (streets, fronts, lit) = (map.streets.clone(), Vec::new(), Vec::new());
         let normal = NormalWays::of(map, &stops, &next);
-        let mut places = Self { streets, stops, ways, normal, fronts, lit };
-        let buildings = map.buildings().into_iter().filter(|it| has_a_door(it.kind));
+        let mut places = Self { streets, stops, ways, normal, fronts, lit, emergency: None };
+        let buildings = map.buildings();
+        let emergency = buildings.iter().find(|it| it.kind == BuildingKind::Emergency);
+        let emergency = emergency.and_then(|it| front(map, it.area.middle()));
+        places.emergency = emergency.map(|at| places.beside(at));
+        let buildings = buildings.iter().filter(|it| has_a_door(it.kind));
         let fronts = buildings.filter_map(|it| front(map, it.area.middle()));
         places.fronts = fronts.map(|at| places.beside(at)).collect();
         places.lit = map.lit.iter().map(|&at| places.beside(at)).collect();

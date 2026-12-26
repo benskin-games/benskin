@@ -20,6 +20,7 @@ mod floor;
 mod glow;
 mod hill;
 mod hospital;
+mod last_seen;
 mod light;
 mod models;
 mod objects;

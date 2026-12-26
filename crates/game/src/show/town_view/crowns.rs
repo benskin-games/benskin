@@ -23,16 +23,16 @@ pub(super) fn is_ready(look: Look, looks: &Looks) -> bool {
 
 /// Puts the crown of this look, if it has one, on something that already shows its models.
 pub(super) fn put(look: Look, looks: &Looks, level: Level, thing: &mut ChildSpawnerCommands) {
-    let meshes = landmark_look::crown(look).and_then(|crown| looks.meshes.get(&crown));
-    for (detail, mesh) in (0..).zip(meshes.into_iter().flatten()) {
-        thing.spawn((
+    let Some(grown) = landmark_look::crown(look) else { return };
+    for (detail, mesh) in (0..).zip(looks.meshes.get(&grown).into_iter().flatten()) {
+        let mut crown = thing.spawn((
             Crown(detail),
             Streamed,
             Mesh3d(mesh.clone()),
-            MeshMaterial3d(looks.leaves.clone()),
             range(look, detail, level, false),
             Transform::IDENTITY,
         ));
+        looks.plants.put_on(&mut crown, grown, detail == 2);
     }
 }
 

@@ -7,7 +7,7 @@ use bevy::prelude::*;
 use super::{Rolling, making::Made, mipmaps::Shrinking};
 use crate::{
     finish::{Finished, TownPaint},
-    flora::{Leafy, PlantPaint},
+    flora::PlantPaint,
     town_look::Look,
 };
 
@@ -20,7 +20,7 @@ pub(super) struct Looks {
     pub(super) meshes: HashMap<Look, [Handle<Mesh>; 3]>,
     pub(super) patches: HashMap<Look, Handle<Mesh>>,
     pub(super) paint: Handle<Finished>,
-    pub(super) leaves: Handle<Leafy>,
+    pub(super) plants: PlantPaint,
     /// For the plain copy of a parasol, and for the round one, which is larger.
     pub(super) cloth: HashMap<Look, [Handle<Mesh>; 2]>,
     /// Adds light to what is behind it.
@@ -38,13 +38,13 @@ pub(super) struct Looks {
 impl FromWorld for Looks {
     fn from_world(world: &mut World) -> Self {
         let paint = world.resource::<TownPaint>().0.clone();
-        let leaves = world.resource::<PlantPaint>().0.clone();
+        let plants = world.resource::<PlantPaint>().clone();
         let shine = StandardMaterial { alpha_mode: AlphaMode::Add, unlit: true, ..default() };
         Self {
             meshes: HashMap::new(),
             patches: HashMap::new(),
             paint,
-            leaves,
+            plants,
             cloth: HashMap::new(),
             shine: world.resource_mut::<Assets<StandardMaterial>>().add(shine),
             lit: world

@@ -28,15 +28,16 @@ pub(crate) struct Flows {
     surface: Surface,
     #[uniform(100)]
     gloss: Gloss,
+    /// What stands in the water near the camera. It shares the buffer of the rest: OpenGL on a
+    /// phone allows 11 in one shader, and the engine takes ten.
+    #[uniform(100)]
+    pub(crate) eddies: Eddies,
     #[texture(101)]
     #[sampler(102)]
     mirror: Option<Handle<Image>>,
     #[texture(103)]
     #[sampler(104)]
     waves: Option<Handle<Image>>,
-    /// What stands in the water near the camera.
-    #[uniform(105)]
-    pub(crate) eddies: Eddies,
 }
 
 impl MaterialExtension for Flows {
@@ -90,5 +91,15 @@ impl Plugin for OpenWaterPlugin {
             app.init_resource::<Assets<OpenWater>>();
         }
         app.init_resource::<Rivers>().add_plugins(EddiesPlugin);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    /// With a second one, a phone that draws with OpenGL ends the game when it comes near a river.
+    #[test]
+    fn the_shader_has_one_buffer_of_its_own() {
+        let shader = include_str!("open_water.wesl");
+        assert_eq!(shader.matches("var<uniform>").count(), 1);
     }
 }
