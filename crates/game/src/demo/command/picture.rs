@@ -1,6 +1,6 @@
 //! `--picture`: one picture of the demo, for whoever cannot sit in front of it.
 
-use std::path::PathBuf;
+use std::{path::PathBuf, time::Duration};
 
 use bevy::{
     prelude::*,
@@ -11,6 +11,11 @@ use crate::demo::ready::is_ready;
 
 /// How long the demo runs before the picture, when nobody says it, in seconds.
 const USUAL: f32 = 5.0;
+
+/// A slow machine draws the end before the picture in short steps, or it would miss what lives for a
+/// moment, such as the splash of a drop. In seconds: from when on, and how short.
+const CAREFUL_FROM: f32 = 0.4;
+const SHORT_STEP: f32 = 1.0 / 30.0;
 
 /// A picture to take.
 #[derive(Resource, Debug, Clone, PartialEq)]
@@ -33,11 +38,19 @@ impl Picture {
     }
 }
 
-fn take(mut commands: Commands, time: Res<Time>, mut picture: ResMut<Picture>) {
+fn take(
+    mut commands: Commands,
+    time: Res<Time>,
+    mut clock: ResMut<Time<Virtual>>,
+    mut picture: ResMut<Picture>,
+) {
     if picture.asked {
         return;
     }
     picture.left -= time.delta_secs();
+    if picture.left < CAREFUL_FROM {
+        clock.set_max_delta(Duration::from_secs_f32(SHORT_STEP));
+    }
     if picture.left > 0.0 {
         return;
     }

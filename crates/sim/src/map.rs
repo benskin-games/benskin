@@ -36,9 +36,9 @@ pub use hill::Hill;
 pub use lamp::{LAMP_SPACING, StreetLamp};
 pub use life::Life;
 pub use object::{Object, ObjectKind, Vehicle, VehicleKind};
+pub use street::{HALF_PATH, OnStreet, Street};
 pub(crate) use street::{MAIN_SETBACK, POLE_ASIDE};
 use street::{ON_IT, apart};
-pub use street::{OnStreet, Street};
 pub(crate) use surface::quality;
 
 /// The quality of a street that nobody looked after since long ago: patches of asphalt and ruts.

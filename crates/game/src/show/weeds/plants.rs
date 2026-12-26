@@ -117,7 +117,11 @@ impl Plants {
         let dries = if matches!(cell, Cell::Grass | Cell::Lawn) { DRIEST } else { 0.0 };
         let dry = dries * rng.f32() * rng.f32();
         let color = LinearRgba::WHITE.mix(&dried(), dry) * (0.85 + 0.35 * rng.f32());
-        self.pictures(foot, (cell, size), color, 0.15, growth.pictures, rng);
+        if cell == Cell::Lawn || !is_rich {
+            self.pictures(foot, (cell, size), color, 0.15, growth.pictures, rng);
+        } else {
+            self.cone(foot, (cell, size), color, rng);
+        }
     }
 
     /// One place of the turf. Low and high places are next to each other, as in grass that nobody
@@ -140,6 +144,34 @@ impl Plants {
         // Little light reaches the short blades between the tall ones.
         let color = LinearRgba::WHITE * (0.72 + 0.4 * tall + 0.16 * rng.f32());
         self.pictures(foot, (Cell::Lawn, size), color, 0.7, growth.pictures, rng);
+    }
+
+    /// Pictures that open outwards from one foot to all sides, so that it is as full from above.
+    fn cone(
+        &mut self,
+        foot: Vec3,
+        (cell, size): (Cell, Vec2),
+        color: LinearRgba,
+        rng: &mut fastrand::Rng,
+    ) {
+        const PICTURES: u8 = 3;
+        let (first, when) = (rng.f32() * TAU, rng.f32());
+        for picture in 0..PICTURES {
+            let turn = first + (f32::from(picture) + 0.5 * rng.f32()) * TAU / f32::from(PICTURES);
+            let (out, aside) =
+                (Vec3::new(turn.cos(), 0.0, turn.sin()), Vec3::new(-turn.sin(), 0.0, turn.cos()));
+            let aside = aside * size.x / 2.0;
+            let tip = foot + (Vec3::Y * 0.85 + out * (0.4 + 0.4 * rng.f32())) * size.y;
+            let foot = foot - Vec3::Y * 0.04;
+            let mut corner = |at: Vec3, across: f32, up: f32| {
+                let sway = [0.16 * size.y * up, when];
+                self.corner(at, color * (0.5 + 0.62 * up), cell.place(across, up), sway)
+            };
+            let [a, b] =
+                [corner(foot - aside * 0.35, 0.0, 0.0), corner(foot + aside * 0.35, 1.0, 0.0)];
+            let [c, d] = [corner(tip + aside, 1.0, 1.0), corner(tip - aside, 0.0, 1.0)];
+            self.triangles.extend([[a, b, c], [a, c, d]]);
+        }
     }
 
     /// Flat pictures around one foot. Their upper edge leans out by up to `leans` times their height.

@@ -9,7 +9,8 @@ seed always gives the same map. `x` goes to the right and `z` goes back. The bik
 The town is one map without any loading screen. Each quarter has its own kind of streets, as in a
 real town. The first three lie side by side, and `crates/sim/src/layout.rs` draws them. The four
 others stand around them, and `crates/sim/src/layout/outskirts.rs` draws those. Seven newer ones fill the
-land between, each in its own file: see [the town plan](town-plan.md).
+land between, each in its own file: see [the town plan](town-plan.md). Other maps lie behind the toll, one of
+them [a village in the forest](forest-village.md).
 
 | Quarter | Where | Its [ground](soils.md) | Its streets |
 |---|---|---|---|
@@ -171,6 +172,7 @@ Some kinds have several looks on the same ground. The `variant` of the building 
 | `TwoStorey` | House of two floors, or one of two wooden houses with a balcony |
 | `Rooms` | Two rows of rooms |
 | `StiltHouse` | Two wooden houses on stilts |
+| `EarthHouse` | Two houses of earth under a roof of raffia, in the [forest village](forest-village.md#the-houses) |
 | `TradingHouse` | Two old trading houses |
 | `Unfinished` | Empty frame, or one of two unfinished houses where people live on the ground floor |
 
@@ -214,8 +216,8 @@ road to the other towns, passes the factories, follows the boulevard and leaves 
 
 Each pylon looks for the nearest free place by itself, 135 m from the last one at most. It keeps off
 roads, houses, trees, shortcuts and parked vehicles. The lowest wire hangs over every roof and tree. A
-test checks this, so a tall new building under the line makes it fail. `crates/game/src/show/pylons.rs`
-draws them.
+test checks this, so a tall new building under the line makes it fail. On a hill the pylons and their wires
+stand higher. `crates/game/src/show/pylons.rs` draws them.
 
 ## Shortcuts
 
@@ -297,7 +299,8 @@ their bumps and holes, the land between them, and whoever stands or rides there.
 building, or where people sweep the ground around their walls. The rest depends on who comes by:
 little beside shops, more beside houses, most on the quiet street and on the road out.
 
-The ground shows it as green patches, up to the horizon. `crates/game/src/show/weeds.rs` grows tufts on
+The ground shows it as green patches, up to the horizon. It does the same under the high grass of the
+groves. `crates/game/src/show/weeds.rs` grows tufts on
 them and small stones beside the roads, around the camera only. [Quality](quality.md) says how far.
 
 ## Groves

@@ -54,7 +54,8 @@ impl Map {
         Self { streets: streets.copied().collect(), waters, ..self.clone() }
     }
 
-    /// Finds a place for each of [`Map::buildings`].
+    /// Finds a place for each of [`Map::buildings`]. Stands, booths and walls fill much of the ground
+    /// between the houses.
     pub(super) fn place_buildings(&self) -> Vec<Building> {
         let mut buildings = self.houses();
         buildings.extend(self.fillings(&buildings));
@@ -86,6 +87,7 @@ impl Map {
         landmark::raise(self.region, &self.places, &mut buildings);
         landmark::raise_the_standing(self.region, &mut buildings);
         buildings.retain(|it| self.waters.leaves(&it.area));
+        landmark::open_the_huts(self.region, &mut buildings);
         buildings.extend(self.shortcuts.iter().flat_map(Shortcut::buildings));
         buildings
     }
