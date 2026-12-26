@@ -6,6 +6,10 @@
 
 use crate::region::Region;
 
+mod laid;
+
+pub use laid::Laid;
+
 /// A mountain of its own.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Mountain {

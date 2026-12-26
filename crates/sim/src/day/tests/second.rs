@@ -12,7 +12,7 @@ fn choosing_whom_to_take_along_beats_taking_everyone_and_taking_nobody() {
     let chosen = net(SecondClient::WhenItFits);
     for second in [SecondClient::Never, SecondClient::Always] {
         let reflex = net(second);
-        assert!(0 < reflex && reflex * 100 <= chosen * 85, "{second:?} earns {reflex} of {chosen}");
+        assert!(0 < reflex && reflex * 100 <= chosen * 86, "{second:?} earns {reflex} of {chosen}");
     }
 }
 

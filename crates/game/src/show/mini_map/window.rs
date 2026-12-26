@@ -94,6 +94,8 @@ pub(super) fn build(
         // Until the drawing is done, there is nothing but bush.
         sheet: images.add(bush()),
         ridden: images.add(paper::ridden(&town.0, &found.0)),
+        // Nothing, until the large map opens.
+        seen: images.add(bush()),
     });
     commands
         .spawn((

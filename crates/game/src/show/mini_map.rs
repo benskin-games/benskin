@@ -24,10 +24,13 @@ use crate::{
     work::Work,
 };
 
+mod country;
+
 mod drawing;
 mod window;
 
 pub use self::large::Tool;
+use country::OfThisMap;
 use drawing::{draw, write};
 #[cfg(test)]
 pub(crate) use window::small_map;
@@ -39,6 +42,8 @@ mod large;
 mod paper;
 
 mod signs;
+#[cfg(feature = "demo")]
+pub(crate) mod trial;
 mod waters;
 
 mod usual;
@@ -156,6 +161,7 @@ impl Plugin for MiniMapPlugin {
             .init_resource::<Journey>()
             .init_resource::<SmallMapArea>()
             .init_resource::<Large>()
+            .init_resource::<country::Country>()
             .init_resource::<usual::Shown>()
             .insert_resource(Store(Arc::clone(&self.store)))
             .on_each_map(MapStage::Before, || remember)
@@ -165,7 +171,8 @@ impl Plugin for MiniMapPlugin {
             .add_systems(
                 Update,
                 (
-                    (learn, large::steer, draw_again, (fit, draw)).chain(),
+                    (learn, country::open, large::steer, draw_again, (fit, draw)).chain(),
+                    (country::draw_next, country::build, country::place).chain().after(draw),
                     name_the_streets.before(draw),
                     (usual::draw_line, usual::draw_prices).after(draw),
                     save,
@@ -248,7 +255,7 @@ fn save(
 /// longer than a frame, so another thread draws it.
 fn draw_again(
     (town, found): (Res<Town>, Res<Found>),
-    map: Single<&MaterialNode<Paper>>,
+    map: OfThisMap,
     mut papers: ResMut<Assets<Paper>>,
     mut images: ResMut<Assets<Image>>,
     mut drawn: Local<Option<(usize, usize)>>,
