@@ -8,7 +8,9 @@ use benskin::{
     bike::{Bike, Controls, Feel},
     client::Client,
     crossing::{Crosser, Crossing, CrossingPlugin, Crossings, Scared, add_party},
+    floored::Floored,
     ground::Shape,
+    noise::Clash,
     riders::{OtherRider, RidersPlugin, Traffic, from_the_front},
 };
 use benskin_sim::{
@@ -22,6 +24,14 @@ use bevy::{prelude::*, time::TimeUpdateStrategy};
 const STEPS_PER_SECOND: u32 = 64;
 /// Where the party of a test crosses: before the first bump, which also shakes the client.
 const HERE: f32 = -45.0;
+
+/// Every hit that made a noise.
+#[derive(Resource, Default)]
+struct Thuds(Vec<Clash>);
+
+fn remember_thuds(mut thuds: ResMut<Thuds>, mut clashes: MessageReader<Clash>) {
+    thuds.0.extend(clashes.read());
+}
 
 #[derive(Resource, Default)]
 struct Scares(Vec<f32>);
@@ -39,7 +49,8 @@ fn new_app(crossings: Crossings) -> App {
         .insert_resource(Shape(Relief::flat()))
         .insert_resource(crossings)
         .init_resource::<Scares>()
-        .add_systems(Update, remember_scares);
+        .init_resource::<Thuds>()
+        .add_systems(Update, (remember_scares, remember_thuds));
     app
 }
 
@@ -211,4 +222,64 @@ fn another_rider_waits_for_a_herd_and_a_handcart_then_goes_on() {
         assert!(end.z > HERE, "still behind {kind:?}, at {end}");
         assert!(slowest < 1.0, "the rider never waited for {kind:?}: {slowest} m/s");
     }
+}
+
+/// Lets a walker step on the road, and puts the bike 5 m before them, at this speed. The number of the
+/// walker is `seed % 7`. Returns whether they fell, and the slowest the bike went, or nothing when nobody
+/// steps on the road.
+fn ride_into_a_walker(app: &mut App, speed: f32) -> Option<(bool, f32)> {
+    let on_the_road = |app: &mut App| {
+        let world = app.world_mut();
+        let mut walkers = world.query_filtered::<&Transform, With<Crosser>>();
+        let place = walkers.iter(world).next().map(|it| it.translation);
+        place.filter(|it| it.x.abs() < 1.0)
+    };
+    let walker = (0..60 * STEPS_PER_SECOND).find_map(|_| {
+        app.update();
+        on_the_road(app)
+    })?;
+    let world = app.world_mut();
+    let mut bikes = world.query_filtered::<(&mut Transform, &mut LinearVelocity), With<Bike>>();
+    let (mut place, mut velocity) = bikes.single_mut(world).ok()?;
+    place.translation = Vec3::new(walker.x, 0.55, walker.z + 5.0);
+    velocity.0 = Vec3::NEG_Z * speed;
+    app.insert_resource(Controls { throttle: 1.0, steer: 0.0 });
+    let (mut falls, mut slowest) = (false, f32::MAX);
+    for _ in 0..STEPS_PER_SECOND {
+        app.update();
+        let world = app.world_mut();
+        falls |= world.query::<&Floored>().iter(world).next().is_some();
+        let mut bikes = world.query_filtered::<&LinearVelocity, With<Bike>>();
+        slowest = slowest.min(bikes.single(world).ok()?.length());
+    }
+    Some((falls, slowest))
+}
+
+/// Another seed gives another look: this one is a seller.
+const SELLER: u64 = 1;
+const MOTHER: u64 = 7;
+
+#[test]
+fn a_fast_bike_knocks_a_seller_over_who_gets_up_again() {
+    let mut app = street_with(Kind::Walker, SELLER, HERE);
+    // Nobody steps on the road far from the player.
+    let (falls, slowest) = ride_into_a_walker(&mut app, 13.0).unwrap();
+    assert!(falls, "the seller stays on his feet");
+    assert!(slowest > 10.0, "it stops the bike: {slowest} m/s");
+    let thuds = &app.world().resource::<Thuds>().0;
+    assert_eq!(thuds.len(), 1, "{thuds:?}");
+    assert!(thuds[0].crash().loudness() > 90.0, "nobody hears it: {thuds:?}");
+    // A party that the player leaves behind stands still.
+    app.insert_resource(Controls { throttle: 0.0, steer: 0.0 });
+    run(&mut app, 4);
+    let lie = |app: &mut App| app.world_mut().query::<&Floored>().iter(app.world()).count();
+    assert_eq!(lie(&mut app), 1, "he jumps up at once");
+    run(&mut app, 9);
+    assert_eq!(lie(&mut app), 0, "he never gets up");
+}
+
+#[test]
+fn nobody_rides_into_a_mother_with_her_baby() {
+    let mut app = street_with(Kind::Walker, MOTHER, HERE);
+    assert!(!ride_into_a_walker(&mut app, 13.0).unwrap().0);
 }

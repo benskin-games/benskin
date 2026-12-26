@@ -247,3 +247,27 @@ fn only_rain_brings_the_next_client_sooner() {
     assert_eq!(Weather::StrongSun.ride_time(&time), 80);
     assert_eq!(Weather::Dry.ride_time(&time), 80);
 }
+
+#[test]
+fn about_half_of_the_rains_are_torrential_and_the_others_clearly_lighter() {
+    let rains: Vec<f32> = skies()
+        .flat_map(|sky| sky.spells)
+        .filter(|spell| spell.weather == Weather::Rain)
+        .map(|spell| spell.rainfall)
+        .collect();
+    let heavy = rains.iter().filter(|rain| **rain >= DOWNPOUR.0).count() as f32;
+    let share = heavy / rains.len() as f32;
+    assert!((0.4..0.6).contains(&share), "{share} of {} rains", rains.len());
+    assert!(rains.iter().all(|rain| *rain >= DOWNPOUR.0 || (LIGHTER.0..=LIGHTER.1).contains(rain)));
+}
+
+#[test]
+fn a_rain_keeps_its_strength_and_nothing_falls_beside_it() {
+    for sky in skies() {
+        for second in (0..DAY).step_by(10) {
+            assert_eq!(sky.rainfall(second) > 0.0, sky.at(second) == Weather::Rain);
+        }
+    }
+    assert_eq!(Sky::always(Weather::Rain).rainfall(10), 1.0);
+    assert_eq!(Sky::always(Weather::Dry).rainfall(10), 0.0);
+}

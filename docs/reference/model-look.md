@@ -83,6 +83,8 @@ levels load none.
 
 ## What a model file needs
 
+[How the town loads](loading.md) says when the game loads it, and what a large one needs.
+
 | Rule | Why |
 |---|---|
 | Neighbours share the place of their corners | The game finds round shapes there. A gap stays a sharp edge |
@@ -120,7 +122,35 @@ stands on the ground, and its triangles at each step.
 
 `weeds.rs` puts the tufts of grass, the weeds and the flowers beside the roads. They use the same
 picture and the same material. From the Medium level up, a second layer of thick short grass stands
-around the camera. It reaches 18 m on Medium, 27 m on Strong and 35 m on Full.
+around the camera. It reaches 11 m on Medium, 25 m on Strong and 33 m on Full.
+
+`groves_view.rs` draws [the groves](map.md#groves). Each draw costs a phone more than the triangles in
+it. So all trees around the camera are one mesh on a phone, and up to nine on a computer. While the
+camera moves, another thread makes the next ones. `flora/copse.rs` copies the same
+plants into them, and a tree far away is only a few flat
+pictures, or one that looks at the camera.
+
+| Level | Trees reach | Bushes reach | High grass reaches | Triangles in view with their shadows, most |
+|---|---|---|---|---|
+| Least | 150 m | 45 m | 51 m | 15,500 |
+| Light | 174 m | 51 m | 62 m | 20,000 |
+| Medium | 276 m | 69 m | 85 m | 60,000 |
+| Strong | 441 m | 199 m | 199 m | 360,000 |
+| Full | 793 m | 309 m | 309 m | 1,100,000 |
+
+Nothing appears at once. The mesh holds a copy of each plant for each step of detail, and each copy says
+between which distances it shows. The shader brings it in and out little by little, as the camera
+moves. The next copy shows in exactly the pixels that the last one leaves. The next plants grow ahead of
+the camera (`groves_view/middle.rs`), so they are there before anybody sees them.
+
+Only trees throw a shadow, because each step of the shadows draws its plants once more. The simple
+computer tier uses Medium, and its whole picture has 375,000 triangles.
+
+Where more grows than that, the game shortens all three distances until it fits. A test keeps them above
+70 percent.
+
+A lawn is grass that gardeners look after, as around the ministries: `Verge::tended`. Its blades are
+12 to 27 cm high, always green, and differ in shade, so that it has volume.
 
 `room.rs` keeps plants out of other things. A tree turns, or stays smaller, where a branch would go
 through a wall. Grass leaves out the ground of buildings, vehicles and other solid things.
@@ -134,13 +164,35 @@ Nothing sinks into the ground, hangs in the air or goes through something else. 
 
 | What | How it stands |
 |---|---|
-| Parked and driving vehicles | On their four tyres, also on a speed bump. `VehicleKind::tyres` says where the tyres are. When you move an axle of a model, change it there too |
+| Parked vehicles | On their tyres, and none of them in the ground. On a hump, one tyre may hang over it. `VehicleKind::tyres` says where the tyres are. When you move an axle of a model, change it there too |
+| Driving vehicles | The same, and each wheel goes up and down to stay on the road or on a speed bump |
+| People who walk | On the ground, or on the veranda, step or hall that is there. Ask `floor::Floor` for the height, not `Shape`. `Look::floor` says where each model has a floor. When you change it in a model, change it there too |
 | Tables, goods, barriers, and what people keep beside a house | They lean with the ground |
 | Houses, poles and signs | Upright. The ground is level where houses stand |
 | Parts of one stall | Next to each other. Only the pole of a parasol may go through the middle of a table |
 
+For what moves, `town_view/tests/moving.rs` drives a car along every lane and walks through every door. A
+wheel may be 5 cm from the road that is drawn, because the ground is made of flat pieces.
+
 The test allows 10 cm between a foot and the ground, because the ground has bumps that a table cannot
 follow. Plants are free: roots go into the earth, and leaves reach over fences.
+
+## What is solid
+
+A rider stops at what the player sees, and at nothing else. Whoever sees a way into a yard, under a
+roof or between two pillars can take it, on the bike and on foot.
+
+`crates/game/src/town/solids/plans.rs` lists the walls, posts, floors and things of each building. The
+numbers are metres in the model. A building without a plan is one solid box. Two tests of the town
+compare each plan with its model:
+
+| Test | It fails when |
+|---|---|
+| Nothing stops a rider in the air | A rider stops more than 60 cm from anything they see |
+| Nobody rides through things | Something they see is more than 35 cm from anything solid |
+
+Tables and goods of traders have no plan: a bike breaks them. The edge of a floor is a gentle slope,
+because a steep one stops a slow bike.
 
 ## The test scene
 

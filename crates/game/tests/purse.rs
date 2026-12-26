@@ -190,7 +190,7 @@ fn nobody_deposits_from_the_road() {
 /// The driver gets off, and stands here.
 fn stand_at(app: &mut App, x: f32, z: f32) {
     app.world_mut().write_message(ChangeSeat);
-    hold(app, STAY, 5);
+    hold(app, STAY, 90);
     let world = app.world_mut();
     let mut drivers = world.query_filtered::<&mut Position, With<OnFoot>>();
     let there = Vec3::new(x, HEIGHT / 2.0, z);

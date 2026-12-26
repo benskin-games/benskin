@@ -1,4 +1,4 @@
-//! What the player asks for with the buttons of the driver on foot.
+//! What the player asks for with the buttons of the driver on foot, and for a kick.
 
 use benskin_sim::on_foot::Push;
 use bevy::{ecs::system::SystemParam, prelude::*};
@@ -7,6 +7,7 @@ use super::Press;
 use crate::{
     busy::Mend,
     fallen_poles::RaisePole,
+    kick::Kick,
     on_foot::{ChangeSeat, Steps},
     theft::Guard,
 };
@@ -15,6 +16,7 @@ use crate::{
 #[derive(SystemParam)]
 pub(super) struct BesideTheBike<'w> {
     seats: MessageWriter<'w, ChangeSeat>,
+    kicks: MessageWriter<'w, Kick>,
     mends: MessageWriter<'w, Mend>,
     guards: MessageWriter<'w, Guard>,
     poles: MessageWriter<'w, RaisePole>,
@@ -27,6 +29,9 @@ impl BesideTheBike<'_> {
         match press {
             Press::ChangeSeat => {
                 self.seats.write(ChangeSeat);
+            }
+            Press::Kick => {
+                self.kicks.write(Kick);
             }
             Press::Mend => {
                 // One key repairs what there is: a part of the bike first, then a pole.

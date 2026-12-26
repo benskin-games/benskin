@@ -1,12 +1,19 @@
-//! What people built on the map.
+//! What stands on the map.
 
 use benskin_sim::map::Map;
 use bevy::prelude::*;
 
 use super::far::{Region, region};
-use crate::{coats, ground::Shape, lamps, soup::Soup, standing, town_look::Look};
+use crate::{
+    coats,
+    ground::{Shape, Span},
+    lamps,
+    soup::Soup,
+    standing,
+    town_look::{BridgeLook, Look},
+};
 
-/// Something that people built, where, and its coat if it has one.
+/// Something that stands on the map, where, and its coat if it has one.
 pub(super) struct BuiltThing {
     pub(super) look: Look,
     pub(super) place: Transform,
@@ -14,23 +21,29 @@ pub(super) struct BuiltThing {
     pub(super) coat: Option<&'static coats::Coat>,
 }
 
-/// Everything that people built, and where.
-pub(super) fn built_things(map: &Map, shape: &Shape) -> Vec<BuiltThing> {
+/// Everything that stands on the map, plants included, but for the kiosk and the workshop.
+pub(super) fn all_things(map: &Map, shape: &Shape) -> Vec<BuiltThing> {
     let buildings = map
         .buildings()
         .into_iter()
         .map(|it| (Look::of(it.kind, it.variant), standing::building(&it, shape)));
-    let objects =
-        map.objects().into_iter().map(|it| (Look::Object(it.kind), standing::object(&it, shape)));
+    let objects = map
+        .objects()
+        .into_iter()
+        .map(|it| (Look::of_object(it.kind, it.at.into()), standing::object(&it, shape)));
     let lamps = map.lamps().into_iter().map(|it| (Look::Lamp, lamps::place_of(&it, shape)));
     let vehicles = map.vehicles().into_iter().map(|it| {
         let place = standing::vehicle(&it, shape);
         (Look::Vehicle(it.kind), place, coats::coat_of(it.kind, it.variant))
     });
+    let bridges = map.waters.bridges.iter().map(|&it| {
+        let look = BridgeLook::of(&it);
+        (Look::Bridge(look), Span(it).place().with_scale(look.stretched(&it)))
+    });
     let all = buildings
         .chain(objects)
         .chain(lamps)
-        .filter(|(look, _)| !look.is_plant())
+        .chain(bridges)
         .map(|(look, place)| (look, place, None))
         .chain(vehicles);
     all.map(|(look, place, coat)| {

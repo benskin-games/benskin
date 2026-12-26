@@ -10,18 +10,19 @@ use bevy::{
     winit::WinitPlugin,
 };
 
+use super::far::{FAR_WHEN_LIGHT, Region, middle_of};
 use super::*;
-use super::{
-    far::{FAR_WHEN_LIGHT, middle_of},
-    making::Made,
-};
 use crate::{
     coats,
     ground::{Shape, Town},
     street,
 };
 
+mod ahead;
+mod far_boxes;
 mod far_inside;
+mod moving;
+mod solids;
 mod standing;
 
 /// The most triangles of the town that a rider sees at once on the lowest tier. The ground takes
@@ -29,6 +30,13 @@ mod standing;
 const MOST_TRIANGLES: usize = 21_000;
 /// The most meshes of the town at once: each one is a draw call.
 const MOST_MESHES: usize = 40;
+
+/// What the real models give.
+struct Made {
+    looks: HashMap<Look, [Mesh; 3]>,
+    cloth: HashMap<Look, [Mesh; 2]>,
+    far: Vec<(Region, Mesh)>,
+}
 
 /// The meshes of every look, from the real models. They load once for all tests: twice at the same
 /// time took over a minute on a busy machine.
@@ -46,10 +54,11 @@ fn made() -> Made {
     ))
     .init_resource::<Town>()
     .init_resource::<Shape>();
+    app.world_mut().resource_mut::<Loading>().everything = true;
     app.finish();
     app.cleanup();
     let start = Instant::now();
-    while !app.world().contains_resource::<Looks>() {
+    while !app.world().resource::<Loading>().is_done() {
         app.update();
         assert!(start.elapsed() < Duration::from_secs(60), "the models never load");
     }
@@ -61,16 +70,7 @@ fn made() -> Made {
     let far = far.iter(world).map(|(far, mesh)| (far.0, get(&mesh.0))).collect();
     let looks = looks.iter().map(|(&look, details)| (look, details.each_ref().map(get)));
     let cloth = cloth.iter().map(|(&look, copies)| (look, copies.each_ref().map(get)));
-    Made {
-        looks: looks.collect(),
-        whole: Vec::new(),
-        patches: HashMap::new(),
-        cloth: cloth.collect(),
-        far,
-        from_afar: far::FromAfar::default(),
-        textures: HashMap::new(),
-        rolling: HashMap::new(),
-    }
+    Made { looks: looks.collect(), cloth: cloth.collect(), far }
 }
 
 fn triangles(mesh: &Mesh) -> usize {
@@ -105,8 +105,10 @@ fn every_model_fits_its_ground_and_the_town_fits_the_lowest_tier() {
             assert!(triangles(&details[0]) > middle, "{kind:?} has no model");
             let half = look.size() / 2.0;
             for (low, high) in details.each_ref().map(bounds) {
-                let fits = low.x > -half.x - 0.06 && low.z > -half.z - 0.06 && low.y > -0.06;
-                assert!(fits && high.x < half.x + 0.06 && high.z < half.z + 0.06, "{kind:?}");
+                // Its mirrors and its ladder may reach a little over the edge.
+                let edge = half + 0.14;
+                let fits = low.x > -edge.x && low.z > -edge.z && low.y > -0.001;
+                assert!(fits && high.x < edge.x && high.z < edge.z, "{kind:?}: {low} {high}");
             }
         }
         if let Look::Building(kind, _) = look {

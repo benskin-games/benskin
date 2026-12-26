@@ -8,8 +8,10 @@ use benskin_sim::noise::{Alert, Hearer, Reaction, Source};
 use bevy::{app::AnimationSystems, prelude::*, transform::TransformSystems};
 
 use crate::{
+    bones,
     noise::Hears,
     riders::OtherRider,
+    tumble::Tumble,
     walking::{Model, Shown},
 };
 
@@ -43,7 +45,7 @@ const THROWN_UP: [Vec3; 2] = [Vec3::new(0.45, 0.1, 0.8), Vec3::new(0.3, 0.85, 0.
 
 /// The bones that show a reaction, and how far each one is on its way.
 #[derive(Component, Debug, Clone, Copy)]
-struct Startled {
+pub(crate) struct Startled {
     /// The back, the neck and the head.
     bones: [Option<Entity>; 3],
     /// The upper and the lower arm, left then right. Only for those with a free hand.
@@ -137,15 +139,20 @@ fn complains(alert: &Alert) -> bool {
     alert.reaction == Reaction::Grumbles && (COMPLAINS.0..COMPLAINS.1).contains(&alert.since)
 }
 
-fn react(
+pub(crate) fn react(
     time: Res<Time>,
     bodies: Query<(&Hears, Option<&OtherRider>)>,
     mut models: Query<(Entity, &ChildOf, &GlobalTransform, &InheritedVisibility, &mut Startled)>,
     parents: Query<&ChildOf>,
     mut places: Query<&mut Transform>,
+    falling: Query<(), With<Tumble>>,
 ) {
     let near = |rate: f32| 1.0 - (-rate * time.delta_secs()).exp();
     for (model, body, place, visible, mut startled) in &mut models {
+        // Nobody who falls or lies on the ground flinches.
+        if falling.contains(model) {
+            continue;
+        }
         let Ok((hears, rider)) = bodies.get(body.parent()) else { continue };
         // A rider who shows where they go looks there.
         let is_busy = rider.is_some_and(|rider| rider.signals().head.is_some());
@@ -176,15 +183,7 @@ fn react(
         // A person ducks, and an animal raises its head.
         let nod = Quat::from_rotation_x(flinch * if is_person { BENDS } else { -RAISES });
         let mut turn = |bone: Entity, turned: &dyn Fn(Quat) -> Quat| {
-            // The turn of what holds this bone, seen from the model.
-            let holder = parents
-                .iter_ancestors(bone)
-                .take_while(|&part| part != model)
-                .filter_map(|part| places.get(part).ok())
-                .fold(Quat::IDENTITY, |turn, part| part.rotation * turn);
-            if let Ok(mut bone) = places.get_mut(bone) {
-                bone.rotation = holder.inverse() * turned(holder * bone.rotation);
-            }
+            bones::turn((model, bone), &parents, &mut places, turned);
         };
         // Someone without a back that bends turns their neck and their head more.
         let whole: f32 =
@@ -210,11 +209,7 @@ fn react(
             }
             for (bone, way) in arm.into_iter().zip(pose) {
                 let way = back * (way * Vec3::new(side, 1.0, 1.0)).normalize();
-                turn(bone, &|now| {
-                    // Each bone lies along its own `y`.
-                    let there = Quat::from_rotation_arc(now * Vec3::Y, way);
-                    Quat::IDENTITY.slerp(there, share) * now
-                });
+                turn(bone, &|now| bones::towards(now, way, share));
             }
         }
     }

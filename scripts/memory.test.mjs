@@ -2,11 +2,11 @@ import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { basename, dirname, join } from "node:path";
+import { basename, join } from "node:path";
 import { test } from "node:test";
 
-import { androidGraphics, drmBytes, nvidiaBytes, psReading, readerFor, statusBytes, windowsReading } from "./memory-readers.mjs";
-import { computerLimit, growth, line, phoneLimit, qualityFile, savedTier, summary } from "./memory.mjs";
+import { androidGraphics, drmBytes, nvidiaBytes, psReading, ramIn, readerFor, statusBytes, windowsReading } from "./memory-readers.mjs";
+import { change, computerLimit, growth, line, phoneLimit, savedTier, settingsFolder, summary } from "./memory.mjs";
 
 const MIB = 1_048_576;
 
@@ -25,8 +25,8 @@ test("the page has a limit for each quality and each phone", () => {
 test("the quality is the one the player saved, or medium", (t) => {
   const env = { XDG_CONFIG_HOME: folder(t) };
   assert.equal(savedTier(env), "medium");
-  mkdirSync(dirname(qualityFile(env)));
-  writeFileSync(qualityFile(env), " High\n");
+  mkdirSync(settingsFolder(env));
+  writeFileSync(join(settingsFolder(env), "quality.txt"), " High\n");
   assert.equal(savedTier(env), "high");
 });
 
@@ -35,6 +35,12 @@ test("memory of Linux and Android is in kibibytes", () => {
   assert.equal(statusBytes("Name:\tbenskin\n", "VmRSS"), undefined);
   assert.equal(androidGraphics("         Native Heap:    50000      60000\n            Graphics:     2000       2000\n"), 2_048_000);
   assert.equal(androidGraphics("No process found"), null);
+});
+
+test("Linux says which RAM is files, and which is shared", () => {
+  const status = "VmRSS:\t 300 kB\nRssAnon:\t 170 kB\nRssFile:\t 100 kB\nRssShmem:\t 30 kB\n";
+  assert.deepEqual(ramIn(status), { ram: 307_200, files: 102_400, shared: 30_720 });
+  assert.deepEqual(ramIn(""), { ram: 0, files: undefined, shared: undefined });
 });
 
 test("a client of the graphics card counts once, in its newest numbers", () => {
@@ -72,8 +78,16 @@ test("only what grows after loading is a leak", () => {
   assert.equal(growth(loads.slice(0, 100)), undefined);
 });
 
+test("a short ride says how far the memory moved, and that streets still load", () => {
+  const ride = (seconds) => Array.from({ length: seconds }, (_, second) => at(second, 2_000 + second));
+  assert.equal(change(ride(200)), "After the first minute, it was between 2,060 MB and 2,199 MB, +60 MB a minute. New streets load as you ride, so only 10 minutes or more show a leak.");
+  assert.match(change(ride(700)), /\+60 MB a minute\.$/);
+  assert.match(change(ride(100)), /3 minutes or more/);
+});
+
 test("the line and the end say when the game goes over its limit", () => {
   assert.match(line(at(75, 1_000), 1_200), /1:15 +1,000 MB +\[#{5}-{15}\] 25% of 4,000 MB \(low\) +peak 1,200 MB$/);
+  assert.match(line(at(0, 1, { graphics: 50, window: "1736x1205" }), 1), /graphics 50 MB +window 1736x1205$/);
   assert.match(line(at(0, 4_001, { graphics: 50 }), 4_001), /graphics 50 MB +OVER THE LIMIT$/);
   assert.match(summary([at(0, 100), at(1, 4_001), at(2, 100)]), /Peak: 4,001 MB.*\nOVER THE LIMIT in 1 of 3/);
   assert.match(summary([at(0, 100)]), /stayed under/);
@@ -105,7 +119,8 @@ test("this system says the memory of a program, and that it ended", { timeout: 6
 test("the command follows a program until it ends, and keeps the numbers", { timeout: 60_000 }, async (t) => {
   const { name, stop } = await holder(t, 100);
   const out = join(folder(t), "new", "memory.csv");
-  const command = spawn(process.execPath, [join(import.meta.dirname, "memory.mjs"), "--program", name, "--every", "0.1", "--out", out]);
+  const env = { ...process.env, APPDATA: folder(t) };
+  const command = spawn(process.execPath, [join(import.meta.dirname, "memory.mjs"), "--program", name, "--every", "0.1", "--out", out], { env });
   t.after(() => command.kill());
   let said = "";
   command.stderr.on("data", (text) => (said += text));
@@ -120,5 +135,5 @@ test("the command follows a program until it ends, and keeps the numbers", { tim
   await stop();
   assert.equal(await ended, 0, said);
   assert.match(said, /Peak: \d+ MB/);
-  assert.match(readFileSync(out, "utf8"), /^seconds,memory_mb,graphics_mb,limit_mb\n0\.0,\d+\.\d,/);
+  assert.match(readFileSync(out, "utf8"), /^seconds,memory_mb,graphics_mb,limit_mb,window,ramTextures,.*\n0\.0,\d+\.\d,/);
 });

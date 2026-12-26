@@ -1,5 +1,7 @@
 //! Rides the bike into the poles of the power lines, without a window.
 
+mod paying;
+
 use std::{collections::HashMap, time::Duration};
 
 use avian3d::prelude::*;
@@ -8,17 +10,13 @@ use benskin::{
     adapters::MemoryStore,
     bike::{Bike, Controls},
     client::Client,
-    fallen_poles::{Fallen, FallenPoles, FallenPolesMemoryPlugin, RaisePole, Stump, TornCable},
+    fallen_poles::{Fallen, FallenPoles, FallenPolesMemoryPlugin, Stump, TornCable},
     games::OpenGame,
     ground::{Shape, Town},
     knock::Knocked,
-    on_foot::ChangeSeat,
-    parts::Damage,
     ports::TextStore,
     power::{LowWire, Power},
-    purse::Purse,
     riders::{OtherRider, RidersPlugin, Traffic},
-    runaway::Prices,
     street,
     town::Placed,
     travel::Journey,
@@ -29,7 +27,6 @@ use benskin_sim::{
     map::{HALF_WIDTH, Life, ObjectKind, Street},
     region::Region,
     relief::Relief,
-    wallet::Wallet,
 };
 use bevy::{prelude::*, time::TimeUpdateStrategy};
 
@@ -266,79 +263,6 @@ fn the_company_puts_it_up_after_some_nights() {
     let mut bikes = world.query_filtered::<&Transform, With<Bike>>();
     let bike = bikes.single(world).unwrap().translation;
     assert!((bike - at).dot(along(&street)) < 0.0, "the bike rides through it");
-}
-
-/// A pole lies, and the player waits on the bike this far from it, with this much money.
-fn beside_a_fallen_pole(away: f32, money: i64) -> App {
-    let mut app = simulation();
-    ride_into(&mut app, FAST, 150);
-    let (pole, street) = a_pole();
-    let world = app.world_mut();
-    let mut knocked = world.query_filtered::<Entity, With<Knocked>>();
-    let knocked: Vec<_> = knocked.iter(world).collect();
-    knocked.into_iter().for_each(|it| _ = world.entity_mut(it).remove::<Knocked>());
-    app.insert_resource(Purse::with(Wallet { cash: money, mobile: 0 }));
-    (0..60).for_each(|_| put(&mut app, pole - along(&street) * away, along(&street), 0.0));
-    // The bike comes to rest.
-    (0..60).for_each(|_| app.update());
-    app
-}
-
-fn price(app: &App) -> i64 {
-    app.world().resource::<Prices>().0.poles.repair
-}
-
-fn cash(app: &App) -> i64 {
-    app.world().resource::<Purse>().wallet().cash
-}
-
-/// The player asks for the repair as often as they like, and the crew has the time it needs.
-fn ask_and_wait(app: &mut App) {
-    for _ in 0..3 {
-        app.world_mut().write_message(RaisePole);
-        (0..5).for_each(|_| app.update());
-    }
-    let seconds = app.world().resource::<Prices>().0.time.raise_pole;
-    (0..seconds * 64).for_each(|_| app.update());
-}
-
-#[test]
-fn who_pays_sees_the_pole_go_up_and_pays_once() {
-    let mut app = beside_a_fallen_pole(3.0, 5_000);
-    app.world_mut().write_message(RaisePole);
-    (0..200).for_each(|_| app.update());
-    assert!((5.0..85.0).contains(&leans(&mut app)), "the crew pulls it up slowly");
-    assert_eq!(count::<TornCable>(&mut app), 2, "the street opens once it stands");
-    ask_and_wait(&mut app);
-    assert_eq!(cash(&app), 5_000 - price(&app));
-    assert!(leans(&mut app) < 0.1);
-    assert_eq!((count::<TornCable>(&mut app), count::<Stump>(&mut app)), (0, 0));
-    assert!(app.world().resource::<FallenPoles>().0.is_empty());
-}
-
-#[test]
-fn a_driver_on_foot_pays_too() {
-    let mut app = beside_a_fallen_pole(3.0, 5_000);
-    app.world_mut().write_message(ChangeSeat);
-    (0..30).for_each(|_| app.update());
-    let world = app.world_mut();
-    // A small broken part of the bike goes first, with the same key.
-    let mut bikes = world.query::<&mut Damage>();
-    bikes.iter_mut(world).for_each(|mut it| *it = Damage::default());
-    ask_and_wait(&mut app);
-    assert_eq!(cash(&app), 5_000 - price(&app));
-    assert!(leans(&mut app) < 0.1);
-}
-
-#[test]
-fn nobody_pays_from_far_away_or_without_the_money() {
-    let price = price(&simulation());
-    for (away, money) in [(30.0, 5_000), (3.0, price - 1), (3.0, -500)] {
-        let mut app = beside_a_fallen_pole(away, money);
-        ask_and_wait(&mut app);
-        assert_eq!(cash(&app), money);
-        assert!(leans(&mut app) > 80.0, "it stands for {money} FCFA at {away} m");
-    }
 }
 
 #[test]
