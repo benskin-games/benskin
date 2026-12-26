@@ -10,10 +10,12 @@ import bevy_pbr::render::{
     mesh_view_bindings::view,
     pbr_fragment::pbr_input_from_standard_material,
     pbr_functions::{
-        alpha_discard, apply_pbr_lighting, main_pass_post_lighting_processing, visibility_range_dither
+        alpha_discard, apply_pbr_lighting, main_pass_post_lighting_processing
     },
     view_transformations::position_world_to_clip,
 };
+@if(VISIBILITY_RANGE_DITHER)
+import bevy_pbr::render::pbr_functions::visibility_range_dither;
 
 // The share of the sunlight that the shade takes away, from 0 to 1, then nothing.
 @group(constants::MATERIAL_BIND_GROUP) @binding(100) var<uniform> shade: vec4<f32>;
@@ -88,7 +90,14 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
 @if(VISIBILITY_RANGE_DITHER)
     visibility_range_dither(in.position, in.visibility_range_dither);
     // Another place of the pattern, so that the two never leave the same pixels.
+@if(VISIBILITY_RANGE_DITHER)
     visibility_range_dither(in.position + vec4(2.0, 1.0, 0.0, 0.0), i32(round(in.uv_b.x)));
+@if(!VISIBILITY_RANGE_DITHER) {
+    // An older chip has no such pattern: only the nearer one of the two pictures shows.
+    if (in.uv_b.x >= 8.0 || in.uv_b.x < -8.0) {
+        discard;
+    }
+}
     var pbr_input = pbr_input_from_standard_material(in, is_front);
     pbr_input.material.base_color = alpha_discard(
         pbr_input.material.flags,
