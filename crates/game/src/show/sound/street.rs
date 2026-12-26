@@ -1,4 +1,5 @@
-//! The sounds that never stop: the engine, the street, the rain, the wind and the radio of the bars.
+//! The sounds that never stop: the engine, the street, the rain, the wind, the water and the radio of
+//! the bars.
 //!
 //! They all play from the start. Only their volume and their pitch follow the ride.
 
@@ -11,7 +12,9 @@ use benskin_sim::{
 };
 use bevy::{audio::Volume, prelude::*};
 
-use super::{Files, Group, Quiet, SILENT, Sound, TUNE_LEVEL, TUNES, Volumes, ease, nearness};
+use super::{
+    Files, Group, Quiet, SILENT, Sound, TUNE_LEVEL, TUNES, Volumes, ease, nearness, water::Around,
+};
 use crate::{
     bar::AtTheBar,
     bike::{self, Bike, Controls, Fitted},
@@ -23,7 +26,7 @@ use crate::{
 };
 
 /// The sounds that repeat for ever.
-pub(super) const LOOPS: [Sound; 7] = [
+pub(super) const LOOPS: [Sound; 10] = [
     Sound::EngineLow,
     Sound::EngineMid,
     Sound::StreetDay,
@@ -31,6 +34,9 @@ pub(super) const LOOPS: [Sound; 7] = [
     Sound::StreetNight,
     Sound::Rain,
     Sound::Wind,
+    Sound::RiverTorrent,
+    Sound::RiverCalm,
+    Sound::SeaWaves,
 ];
 
 /// Turns of the engine in a minute: at rest, at full speed, and in each file.
@@ -60,6 +66,7 @@ const RADIO_LOADS: f32 = 120.0;
 /// How fast each sound follows the ride.
 const ENGINE_FOLLOWS: Duration = Duration::from_millis(250);
 const STREET_FOLLOWS: Duration = Duration::from_secs(3);
+const WATER_FOLLOWS: Duration = Duration::from_secs(1);
 
 /// What decides the sounds of this moment. Each number goes from 0 to 1.
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
@@ -187,7 +194,7 @@ fn follow(
     (controls, day, town): (Res<Controls>, Res<Day>, Res<Town>),
     (volumes, quiet): (Res<Volumes>, Res<Quiet>),
     bike: Option<Single<Rides, With<Bike>>>,
-    walker: Query<(), With<OnFoot>>,
+    (walker, around): (Query<(), With<OnFoot>>, Res<Around>),
     mut loops: Query<(&mut Loop, Option<&mut AudioSink>)>,
 ) {
     let Some((place, velocity, fitted)) = bike.map(Single::into_inner) else { return };
@@ -199,11 +206,13 @@ fn follow(
     let seconds = time.delta_secs();
     for (mut playing, sink) in &mut loops {
         let sound = playing.sound;
+        let water = around.volume(sound);
         let within = match sound {
+            _ if water.is_some() => WATER_FOLLOWS,
             Sound::EngineLow | Sound::EngineMid | Sound::Wind => ENGINE_FOLLOWS,
             _ => STREET_FOLLOWS,
         };
-        let (volume, pitch) = scene.tone(sound);
+        let (volume, pitch) = water.map_or_else(|| scene.tone(sound), |volume| (volume, 1.0));
         let before = playing.tone;
         playing.tone =
             (ease(before.0, volume, within, seconds), ease(before.1, pitch, within, seconds));

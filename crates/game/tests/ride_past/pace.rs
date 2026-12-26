@@ -21,11 +21,11 @@ const WHEN_FREE: Duration = Duration::from_millis(20);
 const RESTS: u32 = 9;
 
 /// How many times longer than a free machine this one needs for the same work.
-pub(super) struct Pace(Arc<AtomicU32>);
+pub struct Pace(Arc<AtomicU32>);
 
 impl Pace {
     /// Measures it again and again, on a thread of its own, until this value goes.
-    pub(super) fn start() -> Self {
+    pub fn start() -> Self {
         let pace = Arc::new(AtomicU32::new(measure().1.to_bits()));
         let ours = Arc::downgrade(&pace);
         thread::spawn(move || {
@@ -46,7 +46,7 @@ impl Pace {
     }
 
     /// Does one frame, and waits until the other threads had the work of a free machine in `time`.
-    pub(super) fn give<T>(&self, time: Duration, frame: impl FnOnce() -> T) -> T {
+    pub fn give<T>(&self, time: Duration, frame: impl FnOnce() -> T) -> T {
         let start = Instant::now();
         let done = frame();
         thread::sleep(time.mul_f32(self.now()).saturating_sub(start.elapsed()));

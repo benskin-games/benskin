@@ -8,6 +8,7 @@ import { fileURLToPath } from "node:url";
 const FIRST = 70;
 /** Seconds of what is slow, measured on GitHub on 2026-12-25. A wrong number only makes the parts less even. */
 const SLOW = {
+  "--test ride_past": 260,
   "--lib": 205,
   "--test edge": 180,
   "--test settings_page": 180,
