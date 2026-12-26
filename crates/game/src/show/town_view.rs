@@ -1,7 +1,6 @@
 //! Shows the town with its models. Each thing has three looks, from its whole model down to its
-//! largest parts, and shows one of them by its distance. Their colours are in their corners, so
-//! they all share one material and no texture. Only a vehicle and the food at the stalls
-//! have a texture, except from far, and so does any look with `Look::textured`.
+//! largest parts, and shows one of them by its distance. Their colours are in their corners, so they
+//! share one material. Only food and what has `Look::textured` wear a texture, except from far.
 //!
 //! The far looks of what people built are always there, joined into a few large meshes: a draw call
 //! for each kind of house would be too many. The parts of a far look are also in the nearer looks,
@@ -232,9 +231,8 @@ fn dress(
             commands.entity(entity).insert(rolling.lamps);
         }
         commands.entity(entity).insert((Dressed, Wears(look))).with_children(|thing| {
-            // `food.rs` shows food from near.
-            let nearest = usize::from(light_copies::is_only_food(look));
-            for (detail, mesh) in (0..).zip(meshes).take(looks_of(look, drives)).skip(nearest) {
+            for detail in looks_of(look, drives) {
+                let mesh = &meshes[usize::from(detail)];
                 let mesh = rolling.filter(|_| detail == 0).map_or(mesh, |it| &it.frame);
                 let better = better.copy(look, grade).filter(|_| detail == 0);
                 let mut thing = thing.spawn((

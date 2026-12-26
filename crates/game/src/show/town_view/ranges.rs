@@ -5,7 +5,7 @@ use std::ops::Range;
 use benskin_sim::quality::Level;
 use bevy::camera::visibility::VisibilityRange;
 
-use super::far::far_until;
+use super::{far::far_until, light_copies::is_only_food};
 use crate::town_look::{Look, Reach};
 
 /// A rider sees wheels turn up to here at least, in metres.
@@ -34,11 +34,13 @@ pub(super) fn range(look: Look, detail: u8, level: Level, drives: bool) -> Visib
     VisibilityRange { start_margin, end_margin, use_aabb: false }
 }
 
-/// How many looks something has of its own.
-pub(super) fn looks_of(look: Look, drives: bool) -> usize {
+/// Which looks something has of its own, the nearest first.
+pub(super) fn looks_of(look: Look, drives: bool) -> Range<u8> {
+    // `food.rs` shows food from near.
+    let first = u8::from(is_only_food(look));
     // The kiosk and the workshop are not on the list of what stands on the map.
     let is_joined = !drives && !look.is_plant() && !matches!(look, Look::Kiosk | Look::Workshop);
-    if is_joined { 2 } else { 3 }
+    first..if is_joined { 2 } else { 3 }
 }
 
 /// Where something goes little by little that nobody sees from `end` on.
