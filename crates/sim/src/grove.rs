@@ -71,7 +71,7 @@ fn wildness(life: Life) -> f32 {
         // Gardeners cut whatever grows by itself on a lawn.
         Life::Ministries => 0.1,
         // Many feet on pale sand.
-        Life::Trade | Life::Station | Life::Fishers => 0.3,
+        Life::Trade | Life::Station | Life::Quarry | Life::Port | Life::Fishers => 0.3,
         Life::Axis | Life::Avenue | Life::NewHomes => 0.4,
         Life::Estate | Life::OldHomes => 0.45,
         Life::Homes | Life::Hamlet => 0.55,

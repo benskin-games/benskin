@@ -19,6 +19,7 @@ use benskin_sim::{
     crash::Obstacle,
     map::{BuildingKind, Life},
     quality::{Platform, Quality},
+    scrapyards,
 };
 use bevy::{prelude::*, time::TimeUpdateStrategy};
 
@@ -148,6 +149,23 @@ fn two_ways_lead_from_the_market_street_to_the_crossroads() {
     ] {
         let mut app = new_app();
         assert!(ride_to(&mut app, &stops, |app, at| stays_on_the_ground(app, at)), "{stops:?}");
+    }
+}
+
+#[test]
+fn a_bike_rides_through_a_scrapyard_from_lane_to_lane() {
+    for yard in scrapyards::yards(&street::map().places) {
+        let mut app = new_app();
+        let [start, inside, gap, end] = yard.way();
+        let ahead = Vec2::from(inside) - Vec2::from(start);
+        put(&mut app, start.0, start.1, f32::atan2(-ahead.x, -ahead.y));
+        app.update();
+        // The gate has 5.4 m between its feet, and the gap 6.3 m.
+        assert!(
+            ride_to(&mut app, &[inside, gap, end], |app, at| stays_on_the_ground(app, at)),
+            "stuck at {}",
+            place(&mut app).translation
+        );
     }
 }
 

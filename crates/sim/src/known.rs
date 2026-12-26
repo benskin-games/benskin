@@ -11,6 +11,10 @@ use crate::{
     shortcut::Shortcut,
 };
 
+mod seen;
+
+pub use seen::{CELL, Seen};
+
 /// How far from every crossing a driver must be on a shortcut to have found it, in metres. Closer
 /// than this, he may only be crossing it.
 const FOUND_AFTER: f32 = 15.0;

@@ -31,8 +31,12 @@ pub enum Life {
     Lowland,
     /// A village beside the sea: low homes, sheds to smoke fish, nets that dry.
     Fishers,
+    /// The port: containers side by side, trucks that wait, and bars for the dockers.
+    Port,
     /// Almost nobody.
     Quiet,
+    /// A track of trucks past rock and machines. Hardly anybody lives there.
+    Quarry,
     /// A road between two neighbourhoods.
     OpenRoad,
     /// Some houses of one family around a swept yard, in the middle of the forest.
@@ -52,13 +56,14 @@ impl Life {
     pub(super) fn density(self) -> f32 {
         match self {
             Self::Axis | Self::Trade => 0.97,
-            Self::Ministries | Self::Fishers => 0.95,
+            Self::Ministries | Self::Port | Self::Fishers => 0.95,
             Self::Station | Self::Estate | Self::OldHomes | Self::Homes => 0.94,
             Self::Avenue => 0.88,
             Self::Lowland => 0.8,
             Self::NewHomes => 0.78,
             Self::Quiet => 0.2,
             Self::OpenRoad => 0.12,
+            Self::Quarry => 0.05,
             Self::Hamlet => 0.9,
             Self::Forest => 0.0,
         }
@@ -75,7 +80,9 @@ impl Life {
             Self::Ministries
             | Self::Lowland
             | Self::Fishers
+            | Self::Port
             | Self::Quiet
+            | Self::Quarry
             | Self::OpenRoad
             | Self::Hamlet
             | Self::Forest => 0.0,
@@ -90,10 +97,11 @@ impl Life {
             Self::Avenue => (PASSAGE, 6.0),
             Self::Lowland => (PASSAGE, 7.0),
             Self::NewHomes => (PASSAGE, 8.0),
+            Self::Port => (PASSAGE, 3.5),
             Self::Ministries => (7.0, 12.0),
             // Close together, as beside a real beach. Here and there one sees the sea.
             Self::Fishers => (PASSAGE, 4.0),
-            Self::Quiet | Self::OpenRoad => (4.0, 10.0),
+            Self::Quiet | Self::Quarry | Self::OpenRoad => (4.0, 10.0),
             Self::Hamlet | Self::Forest => (3.5, 8.0),
         }
     }
@@ -107,7 +115,13 @@ impl Life {
             Self::NewHomes | Self::Estate => &[House],
             Self::Lowland => &[StiltHouse, Kitchen],
             Self::Fishers => &[BlockHouse, Smokehouse, Kitchen],
-            Self::Ministries | Self::Quiet | Self::OpenRoad | Self::Hamlet | Self::Forest => &[],
+            Self::Ministries
+            | Self::Port
+            | Self::Quarry
+            | Self::Quiet
+            | Self::OpenRoad
+            | Self::Hamlet
+            | Self::Forest => &[],
         }
     }
 
@@ -122,7 +136,12 @@ impl Life {
             Self::Lowland | Self::Fishers => 0.35,
             // The tall grass of a street without neighbours takes the rest.
             Self::Quiet => 0.18,
-            Self::Ministries | Self::OpenRoad | Self::Hamlet | Self::Forest => 0.0,
+            Self::Ministries
+            | Self::Port
+            | Self::Quarry
+            | Self::OpenRoad
+            | Self::Hamlet
+            | Self::Forest => 0.0,
         }
     }
 
@@ -139,7 +158,13 @@ impl Life {
             Self::Quiet => &[Kitchen, Stall],
             Self::Lowland => &[StiltHouse, Kitchen],
             Self::Fishers => &[Smokehouse, Kitchen],
-            Self::Estate | Self::Ministries | Self::OpenRoad | Self::Hamlet | Self::Forest => &[],
+            Self::Estate
+            | Self::Ministries
+            | Self::Port
+            | Self::Quarry
+            | Self::OpenRoad
+            | Self::Hamlet
+            | Self::Forest => &[],
         }
     }
 
@@ -152,7 +177,8 @@ impl Life {
             Self::Lowland => 0.7,
             Self::Fishers => 0.45,
             Self::NewHomes => 0.18,
-            Self::OldHomes => 0.3,
+            Self::Port => 0.1,
+            Self::OldHomes | Self::Quarry => 0.3,
             Self::Homes | Self::OpenRoad => 0.55,
             Self::Quiet => 0.9,
             Self::Hamlet => 0.8,
@@ -162,9 +188,10 @@ impl Life {
 
     pub(super) fn build(self, rng: &mut Rng) -> BuildingKind {
         use BuildingKind::{
-            Bank, Bar, BlockHouse, BoardHouse, Callbox, EarthHouse, GlassOffice, House, Kitchen,
-            MinistryOffice, MinistrySlab, Rooms, Scrapyard, Shop, Smokehouse, Stall, StiltHouse,
-            TallBuilding, TradingHouse, TwoStorey, Unfinished, Villa,
+            Bank, Bar, BlockHouse, BoardHouse, Callbox, ContainerLifter, Containers, DockerBar,
+            EarthHouse, GlassOffice, House, Kitchen, Logs, MinistryOffice, MinistrySlab,
+            OpenContainer, PortGoods, PortTruck, Rooms, Scrapyard, Shop, Smokehouse, Stall,
+            StiltHouse, TallBuilding, TradingHouse, TwoStorey, Unfinished, Villa,
         };
         // Out of 20 lots, how many have each kind.
         let shares: &[(BuildingKind, u8)] = match self {
@@ -249,7 +276,17 @@ impl Life {
                 (Shop, 1),
                 (Bar, 1),
             ],
-            Self::Quiet | Self::OpenRoad => &[
+            Self::Port => &[
+                (Containers, 7),
+                (PortTruck, 3),
+                (DockerBar, 3),
+                (PortGoods, 2),
+                (OpenContainer, 1),
+                (Logs, 1),
+                (ContainerLifter, 1),
+                (Kitchen, 2),
+            ],
+            Self::Quiet | Self::Quarry | Self::OpenRoad => &[
                 (House, 10),
                 (Kitchen, 3),
                 (Shop, 2),
@@ -281,7 +318,9 @@ impl Life {
             Self::Ministries
             | Self::Lowland
             | Self::Fishers
+            | Self::Port
             | Self::Quiet
+            | Self::Quarry
             | Self::OpenRoad
             | Self::Hamlet
             | Self::Forest => 0.0,
@@ -308,7 +347,10 @@ impl Life {
             Self::Ministries => (0.0, &[Suv]),
             Self::Lowland => (0.12, &[Tricycle, Car]),
             Self::Fishers => (0.12, &[Tricycle, Pickup]),
+            // Its trucks stand among the containers, and take far fewer triangles than two of these.
+            Self::Port => (0.85, &[Tricycle, Pickup, Tricycle, Taxi, Tricycle]),
             Self::Quiet => (0.2, &[Car, Truck, Pickup, DumpTruck]),
+            Self::Quarry => (0.6, &[DumpTruck]),
             Self::Hamlet | Self::Forest => (0.0, &[Tricycle]),
             Self::OpenRoad => (0.3, &[StationWagon, Truck, Minibus, Tanker, Taxi, DumpTruck]),
         };
@@ -319,6 +361,7 @@ impl Life {
     pub(super) fn plant(self, rng: &mut Rng) -> ObjectKind {
         use ObjectKind::{BananaPlant, Bush, LargeTree, Palm, SmallTree};
         let kinds: &[ObjectKind] = match self {
+            Self::Port => &[Bush, Palm],
             Self::Axis | Self::Avenue | Self::Trade | Self::Station => &[SmallTree, Bush, Palm],
             Self::Ministries => &[Palm, LargeTree, Bush, Palm],
             Self::Lowland => &[BananaPlant, Palm, Bush, BananaPlant, LargeTree],
@@ -327,7 +370,7 @@ impl Life {
             Self::Homes | Self::OldHomes => &[BananaPlant, SmallTree, LargeTree, Bush, Palm],
             Self::Hamlet => &[BananaPlant, Palm, BananaPlant, SmallTree, Bush],
             Self::Forest => &[Bush, BananaPlant, Bush, Palm],
-            Self::Quiet | Self::OpenRoad => {
+            Self::Quiet | Self::Quarry | Self::OpenRoad => {
                 &[LargeTree, Bush, Palm, BananaPlant, SmallTree, Bush, LargeTree]
             }
         };

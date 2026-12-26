@@ -2,6 +2,7 @@
 //! power poles and the holes of the roads. Only what is around the driver exists. `town_view.rs` shows it.
 
 mod arena;
+mod quarry;
 
 use avian3d::prelude::*;
 use benskin_sim::{

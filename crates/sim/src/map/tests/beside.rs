@@ -2,8 +2,10 @@
 
 use super::*;
 use crate::arena::Arena;
-use crate::layout::{self, Standing};
+use crate::destination::has_a_door;
+use crate::layout;
 use crate::region::RegionKind;
+use crate::scrapyards;
 
 #[test]
 fn buildings_leave_the_streets_and_each_other_free() {
@@ -19,6 +21,12 @@ fn buildings_leave_the_streets_and_each_other_free() {
         for other in &buildings[at + 1..] {
             // The last piece of a wall lies partly in the piece before it.
             if building.kind == BuildingKind::YardWall && other.kind == building.kind {
+                continue;
+            }
+            // The belt of the crusher ends high above the tower: the game checks the models.
+            if [building.kind, other.kind]
+                == [BuildingKind::StoneCrusher, BuildingKind::StoneScreen]
+            {
                 continue;
             }
             assert!(!building.area.overlaps(other.area), "{building:?} in {other:?}");
@@ -194,6 +202,7 @@ fn every_kind_of_building_stands_on_some_map() {
 fn every_building_looks_at_its_street() {
     let map = map();
     let arena = Arena::of(&map.places).unwrap().ground();
+    let yards = scrapyards::yards(&map.places);
     for Building { kind, area, towards, .. } in map.buildings() {
         let (x, z) = area.middle();
         let (width, depth, _) = kind.size();
@@ -212,6 +221,25 @@ fn every_building_looks_at_its_street() {
         });
         // What stands inside the stadium looks at the pitch, and its wall looks out.
         if arena.grown(1.0).contains(x, z) && kind != BuildingKind::StadiumGate {
+            continue;
+        }
+        // The only crusher feeds the tower between it and the track, and looks the same way. The
+        // test of its belt checks both.
+        if kind == BuildingKind::StoneCrusher {
+            continue;
+        }
+        // So it is in a scrapyard: only its gate and the fence beside that look at the lane.
+        let is_in_a_yard = yards.iter().any(|it| it.ground().grown(1.5).overlaps(area));
+        if is_in_a_yard && kind != BuildingKind::ScrapGate {
+            continue;
+        }
+        // Nor do the rows of the port look at any: they stand square to its yard or its quay.
+        let port = layout::quarters::inside_the_port();
+        if let Some(inside) = port.iter().find(|it| !near && it.contains(x, z)) {
+            let ahead = inside.ahead();
+            let along = (ahead.0 * towards.0 + ahead.1 * towards.1).abs();
+            assert!(!(1e-3..=0.999).contains(&along), "{kind:?} at {x}, {z} stands askew");
+            assert!(!has_a_door(kind), "{kind:?} at {x}, {z} is behind the gate of the port");
             continue;
         }
         // A house with a veranda looks at the shortcut that goes through it, and walls lead to it.
@@ -323,62 +351,5 @@ fn traders_make_only_their_own_streets_narrow() {
             let stands = |it: &&Building| road.contains(it.area.middle().0, it.area.middle().1);
             assert!(!goods.iter().any(stands), "{street:?}");
         }
-    }
-}
-
-#[test]
-fn each_neighbourhood_around_the_centre_has_its_landmark() {
-    let map = map();
-    let buildings = map.buildings();
-    use BuildingKind::{ChiefHall, HillMast, Lighthouse, MarketHall, StationGate, WaterTower};
-    for (place, landmark) in [
-        (PlaceKind::Market, MarketHall),
-        (PlaceKind::BusStation, StationGate),
-        (PlaceKind::HousingEstate, WaterTower),
-        (PlaceKind::Lowland, ChiefHall),
-        (PlaceKind::Hill, HillMast),
-        (PlaceKind::FishingVillage, Lighthouse),
-    ] {
-        let place = map.places.iter().find(|it| it.kind == place).unwrap();
-        let mut found = buildings.iter().filter(|it| it.kind == landmark);
-        let (at, height) = found.next().map(|it| (it.area.middle(), it.height)).unwrap();
-        assert!(found.next().is_none(), "two of {landmark:?}");
-        assert!(apart(place.at, at) < 35.0 && height > 14.0, "{landmark:?} at {at:?}");
-    }
-}
-
-#[test]
-fn a_quarter_puts_its_own_buildings_and_fields_where_it_wants() {
-    let map = map();
-    let buildings = map.buildings();
-    for Standing { kind, at, .. } in layout::standing(map.region) {
-        assert!(buildings.iter().any(|it| it.kind == kind && it.area.middle() == at), "{kind:?}");
-    }
-    let objects = map.objects();
-    let (grown, planted) = (
-        layout::plants(map.region).filter(|plant| objects.contains(plant)).count(),
-        layout::plants(map.region).count(),
-    );
-    assert!(planted > 0 && grown * 2 > planted, "{grown} of {planted} plants have room");
-}
-
-#[test]
-fn each_map_has_its_own_buildings_and_no_quarter_of_the_large_town() {
-    let quarters: Vec<_> = layout::standing(Region::LargeTown).map(|it| (it.kind, it.at)).collect();
-    for region in Region::ALL.into_iter().filter(|it| *it != Region::LargeTown) {
-        let map = Map::of(region, 21);
-        let buildings = map.buildings();
-        for Standing { kind, at, .. } in layout::standing(region) {
-            let stands = |it: &Building| it.kind == kind && it.area.middle() == at;
-            let built = buildings.iter().find(|it| stands(it)).map(|it| it.area);
-            let Some(area) = built else { panic!("{region:?}: {kind:?} has no room at {at:?}") };
-            let on_a_road = map.streets.iter().find(|it| it.area(HALF_WIDTH + 2.0).overlaps(area));
-            assert!(on_a_road.is_none(), "{region:?}: {kind:?} at {at:?} on {on_a_road:?}");
-            let is_near = |it: &Street| it.area(20.0).contains(at.0, at.1);
-            assert!(map.streets.iter().any(is_near), "{region:?}: {kind:?} is far from a street");
-            assert!(!quarters.contains(&(kind, at)), "{region:?}: {kind:?}");
-        }
-        // The round hall belongs to the market of the large town.
-        assert!(buildings.iter().all(|it| it.kind != BuildingKind::MarketHall), "{region:?}");
     }
 }

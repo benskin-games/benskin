@@ -8,19 +8,22 @@ use benskin_sim::{
 };
 use bevy::prelude::*;
 
-use crate::{
-    goods_look, lamps, landmark_look, ministry_look, parts, vehicle_look, village_look, wares,
-};
+use crate::{goods_look, lamps, parts, wares};
 
 mod bridges;
 mod clutter;
 mod dress;
+mod far_boxes;
 mod floor;
 mod glow;
 mod hill;
+mod hospital;
 mod light;
 mod models;
 mod objects;
+mod port;
+mod quarry;
+mod scrap;
 mod statues;
 mod trees;
 mod village;
@@ -28,8 +31,8 @@ mod worn;
 
 pub use bridges::BridgeLook;
 pub(crate) use dress::dress_of;
-use models::unfinished;
 pub use trees::Tree;
+pub(crate) use worn::Worn;
 
 /// Everything that may stand in the town. The number tells apart those of one kind.
 #[derive(Component, Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -62,13 +65,6 @@ pub(crate) enum Part {
     Model(&'static str, Transform),
     /// A plain box: its middle, its size and its colour.
     Plain(Vec3, Vec3, Color),
-}
-
-/// A model that wears a texture, and where it stands in its look.
-pub(crate) struct Worn {
-    /// The whole one, and a light copy that shows the same texture.
-    pub(crate) files: [&'static str; 2],
-    pub(crate) place: Transform,
 }
 
 /// From how far each look shows, in metres.
@@ -113,6 +109,10 @@ impl Look {
             (BuildingKind::BoardHouse, _) => &[(-2.7, 2.5)],
             (BuildingKind::BlockHouse, _) => &[(0.3, 2.5)],
             (BuildingKind::FishersBar, _) => &[(-0.5, 3.2)],
+            // Under the gallery, and through the open door.
+            (BuildingKind::CustomsHouse, _) => &[(-1.5, 6.0)],
+            // Between the tables, and beside the counter.
+            (BuildingKind::DockerBar, _) => &[(1.05, 4.2)],
             (BuildingKind::MinistryTower, _) => &[(0.0, 5.0)],
             // The first one has high stairs, and nobody climbs them.
             (BuildingKind::MinistrySlab, 1..) => &[(0.0, 7.8)],
@@ -123,6 +123,9 @@ impl Look {
             (BuildingKind::EarthHouse, _) => &[(0.78, 2.5)],
             // Under the arches.
             (BuildingKind::TradingHouse, _) => &[(0.0, 3.8)],
+            // Under the canopy, and through the wide doors that stand open.
+            (BuildingKind::Hospital, _) => &[(0.0, 9.0)],
+            (BuildingKind::Emergency, _) => &[(-0.55, 10.0)],
             (BuildingKind::HillHouse, _) => hill::door(edition),
             // Through the open gate, past the heap of scrap, into the hut at the back.
             (BuildingKind::Scrapyard, _) => &[(-0.9, 4.7), (-3.3, 5.3), (-3.3, 6.8)],
@@ -171,6 +174,49 @@ impl Look {
                 | BuildingKind::Floodlight
                 | BuildingKind::Goal
                 | BuildingKind::MarketShed
+                | BuildingKind::QuarryFace
+                | BuildingKind::QuarryCorner
+                | BuildingKind::StoneCrusher
+                | BuildingKind::StoneScreen
+                | BuildingKind::Conveyor
+                | BuildingKind::Weighbridge
+                | BuildingKind::StoneBreakers
+                | BuildingKind::GravelHeap
+                | BuildingKind::SandHeap
+                | BuildingKind::Boulders
+                | BuildingKind::Digger
+                | BuildingKind::WheelLoader
+                | BuildingKind::Ward
+                | BuildingKind::Walkway
+                | BuildingKind::HospitalGate
+                | BuildingKind::Pharmacy
+                | BuildingKind::Lycee
+                | BuildingKind::Classrooms
+                | BuildingKind::LyceeGate
+                | BuildingKind::FlagMast
+                | BuildingKind::SchoolBell
+                | BuildingKind::Stretcher
+                | BuildingKind::WreckCar
+                | BuildingKind::WreckHatchback
+                | BuildingKind::WreckMinibus
+                | BuildingKind::WreckStack
+                | BuildingKind::EngineRow
+                | BuildingKind::PanelRack
+                | BuildingKind::ScrapHeap
+                | BuildingKind::ScrapFence
+                | BuildingKind::ScrapGate
+                | BuildingKind::PartsShop
+                | BuildingKind::MechanicShed
+                | BuildingKind::QuayCrane
+                | BuildingKind::YardCrane
+                | BuildingKind::Containers
+                | BuildingKind::OpenContainer
+                | BuildingKind::Logs
+                | BuildingKind::PortGate
+                | BuildingKind::PortGoods
+                | BuildingKind::PortTruck
+                | BuildingKind::ContainerLifter
+                | BuildingKind::Forklift
                 | BuildingKind::RiderMonument
                 | BuildingKind::DrumMonument
                 | BuildingKind::ZebuStatue
@@ -203,6 +249,7 @@ impl Look {
             BuildingKind::HillHouse | BuildingKind::StadiumWall => 3,
             BuildingKind::Rooms | BuildingKind::TradingHouse | BuildingKind::StiltHouse => 2,
             BuildingKind::Terrace | BuildingKind::Stall | BuildingKind::EarthHouse => 2,
+            BuildingKind::Containers | BuildingKind::PortTruck => 2,
             BuildingKind::MinistrySlab | BuildingKind::MinistryOffice => 2,
             _ => 1,
         }
@@ -304,9 +351,14 @@ impl Look {
         )
     }
 
-    /// Whether its far look shows by itself, and not in the mesh of its part of the map.
+    /// Whether its far look shows by itself, and not in the mesh of its part of the map. That mesh is
+    /// always there, and a rider would see it in something open.
     pub(crate) fn stands_alone(self) -> bool {
-        self.is_plant() || village::stands_alone(self)
+        self.is_plant()
+            || self.is_spread_goods()
+            || scrap::models(self).is_some()
+            || port::stands_alone(self)
+            || village::stands_alone(self)
     }
 
     /// Whether it is made of goods that wear the picture of the market.
@@ -318,37 +370,6 @@ impl Look {
             }
             Self::Ware(part) => goods_look::of(part).is_some(),
             _ => false,
-        }
-    }
-
-    /// The boxes that stand in for its largest parts from far: their middles, their sizes, and
-    /// their colours when they have not that of the model. A frame that a rider sees through needs
-    /// them, for its floors would float without posts. So does a vehicle, whose body is one part.
-    pub(crate) fn frame(self) -> Vec<(Vec3, Vec3, Option<Color>)> {
-        match self {
-            Self::Building(BuildingKind::Unfinished, 0) => {
-                unfinished().into_iter().map(|(at, size)| (at, size, None)).collect()
-            }
-            Self::Building(
-                kind @ (BuildingKind::RiderMonument | BuildingKind::DrumMonument),
-                _,
-            ) => statues::boxes(kind),
-            Self::Building(BuildingKind::Scrapyard, _) => models::scrapyard(),
-            Self::Building(kind, _) if landmark_look::models(kind).is_some() => {
-                landmark_look::frame(kind)
-            }
-            _ if self.is_spread_goods() => goods_look::frame(&self.parts()),
-            Self::Building(BuildingKind::HillHouse, edition) => hill::house(edition),
-            Self::Building(BuildingKind::HillMast, _) => hill::mast(),
-            Self::Building(BuildingKind::HillShed, _) => hill::market_shed(),
-            Self::Vehicle(kind) => vehicle_look::frame(kind),
-            Self::Building(BuildingKind::EarthHouse | BuildingKind::OpenHut, _) => {
-                village_look::frame(self)
-            }
-            Self::Building(kind, edition) if village::models(self).is_none() => {
-                ministry_look::frame(kind, edition)
-            }
-            _ => village::frame(self),
         }
     }
 }

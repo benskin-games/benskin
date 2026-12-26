@@ -1,12 +1,19 @@
-//! The models that wear a picture, and how they stand.
+//! The models that wear a texture, and where they stand.
 
 use std::f32::consts::FRAC_PI_2;
 
 use benskin_sim::{clutter::Clutter, map::BuildingKind, quality::Platform};
 use bevy::prelude::*;
 
-use super::{Look, Part, Worn, village};
+use super::{Look, Part, hospital, port, quarry, scrap, village};
 use crate::{goods_look, landmark_look, ministry_look, vehicle_look, village_look};
+
+/// A model that wears a texture, and where it stands in its look.
+pub(crate) struct Worn {
+    /// The whole one, and a light copy that shows the same texture.
+    pub(crate) files: [&'static str; 2],
+    pub(crate) place: Transform,
+}
 
 impl Look {
     /// Its models when a texture gives their colours, as for a vehicle or a ministry. They all wear the
@@ -17,7 +24,11 @@ impl Look {
             Self::Building(BuildingKind::Scrapyard, _) => {
                 Some(["building-scrapyard", "building-scrapyard-simple"])
             }
-            Self::Building(kind, edition) => ministry_look::models(kind, edition)
+            Self::Building(kind, edition) => quarry::models(kind)
+                .or_else(|| hospital::models(kind))
+                .or_else(|| port::models(self))
+                .or_else(|| scrap::models(self))
+                .or_else(|| ministry_look::models(kind, edition))
                 .or_else(|| village_look::models(kind, edition))
                 .or_else(|| landmark_look::models(kind))
                 .or_else(|| village::models(self)),

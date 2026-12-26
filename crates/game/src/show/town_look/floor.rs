@@ -193,6 +193,57 @@ impl Look {
             (BuildingKind::Unfinished, 0) => &const { [slab((-5.05, 5.05), (-4.2, 3.9), 0.2)] },
             (BuildingKind::Unfinished, 1) => &const { [slab((-4.7, 3.9), (-3.8, 3.45), 0.3)] },
             (BuildingKind::Unfinished, _) => &const { [slab((-4.7, 3.9), (-3.85, 3.4), 0.3)] },
+            // The steps up to the hall.
+            (BuildingKind::Hospital, _) => {
+                &const {
+                    [
+                        slab((-3.6, 3.6), (0.9, 4.4), 0.6),
+                        slab((-3.6, 3.6), (4.35, 4.75), 0.46),
+                        slab((-3.6, 3.6), (4.7, 5.12), 0.31),
+                        slab((-3.6, 3.6), (5.1, 5.5), 0.16),
+                    ]
+                }
+            }
+            // The ramp for the stretchers goes down from the floor.
+            (BuildingKind::Emergency, _) => {
+                &const {
+                    [
+                        slab((-9.5, 9.5), (-8.25, 2.65), 0.26),
+                        slab((-2.4, 2.4), (2.6, 2.9), 0.23),
+                        slab((-2.4, 2.4), (2.9, 3.2), 0.19),
+                        slab((-2.4, 2.4), (3.2, 3.5), 0.14),
+                        slab((-2.4, 2.4), (3.5, 3.8), 0.1),
+                        slab((-2.4, 2.4), (3.8, 4.1), 0.055),
+                    ]
+                }
+            }
+            (BuildingKind::Ward, _) => {
+                &const {
+                    [
+                        slab((-11.4, 11.4), (-5.8, 5.48), 0.45),
+                        slab((-1.6, 1.6), (5.4, 5.78), 0.3),
+                        slab((-1.6, 1.6), (5.4, 6.08), 0.15),
+                    ]
+                }
+            }
+            (BuildingKind::Pharmacy, _) => {
+                &const { [slab((-4.85, 4.85), (-4.9, 4.7), 0.3), slab((1.35, 4.0), (4.6, 4.98), 0.15)] }
+            }
+            (BuildingKind::Lycee, _) => &const { [slab((-20.0, 20.4), (-6.1, 5.75), 0.45)] },
+            (BuildingKind::Classrooms, _) => {
+                &const { [slab((-12.4, 12.4), (-4.4, 4.8), 0.3), slab((-3.9, -2.3), (4.8, 5.12), 0.15)] }
+            }
+            // Under its gallery, and the two steps up to it.
+            (BuildingKind::CustomsHouse, _) => {
+                &const {
+                    [
+                        slab((-9.43, 6.4), (-5.65, 5.37), 0.35),
+                        slab((-3.12, 0.1), (5.38, 5.69), 0.23),
+                        slab((-3.12, 0.1), (5.7, 6.0), 0.12),
+                    ]
+                }
+            }
+            (BuildingKind::DockerBar, _) => &const { [slab((-2.45, 3.55), (-2.7, -0.36), 0.17)] },
             _ => &[],
         }
     }
