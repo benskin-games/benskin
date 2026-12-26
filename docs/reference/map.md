@@ -432,8 +432,8 @@ The large town has six:
 - Uphill, a bike pulls harder in a lower gear, and wins back 60% of what the slope takes. So a tired
   engine still starts there. The bank of a brook counts as a slope, so high grass
   on it stops nobody. The bumps of a road do not count as a hill.
-- A hill that reaches any water would leave a step there. In the large town, so would a hill at the edge
-  of the ground: its bank is level.
+- Water on a hill runs down with it, and so do its banks and bridges. In the large town, a hill at the edge
+  of the ground would leave a step: the bank there is level.
 - A building on a hill stands as high as the ground at its front, so its door is free. A base of stones
   fills what is open under its lower side, and the hill covers the foot of its upper side.
 - In the large town, the hill of the hill quarter is the roundest. On a rounder one, the pieces of the
@@ -442,6 +442,17 @@ The large town has six:
 - Nobody lays goods beside the road where a hill is steep.
 - Where the ground of the large town falls more than 10 cm under a house, only a `HillHouse` stands. Its
   model has a base and stairs of its own, and stands by the first step of those.
+
+## Land
+
+The mountain town has a `Land` in `Map::land`: ridges and valleys under the whole map, shaped by five brooks.
+[Shape the land of a map](../how-to/shape-the-land.md) says how to make one.
+
+- Its houses stand between 5 m and 65 m above the zero of the map. No street climbs by more than 10%.
+- It is a grid of heights 20 m apart. Between them the ground is round everywhere, so the pieces of the roads
+  meet.
+- Each map counts heights from its own zero, and `Region::zero` says how high that is above the sea. Whoever
+  rides through a gate keeps the same height above the ground.
 
 ## Grass
 
