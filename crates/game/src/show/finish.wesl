@@ -11,13 +11,12 @@ import bevy_pbr::render::{
     pbr_fragment::pbr_input_from_standard_material,
     pbr_functions::{apply_pbr_lighting, main_pass_post_lighting_processing},
 };
+@if(VISIBILITY_RANGE_DITHER)
+import bevy_pbr::render::pbr_functions::visibility_range_dither;
 
 struct Finish {
-    // How much of the detail shows, from 0 to 1.
-    detail: f32,
-    unused_a: f32,
-    unused_b: f32,
-    unused_c: f32,
+    // How much of the detail shows, from 0 to 1, then the dust that the rain splashes up a wall, linear.
+    show: vec4<f32>,
 };
 
 @group(constants::MATERIAL_BIND_GROUP) @binding(100) var<uniform> finish: Finish;
@@ -37,6 +36,7 @@ const BRICKS: i32 = 8;
 const TILES: i32 = 9;
 const BOARDS: i32 = 10;
 const GLASS: i32 = 11;
+const STEEL: i32 = 12;
 
 // From one rib of a sheet to the next, in metres.
 const RIB: f32 = 0.16;
@@ -55,8 +55,7 @@ const BRICKS_WIDE: f32 = 2.6;
 const TILES_WIDE: f32 = 3.4;
 const WOOD_WIDE: f32 = 1.1;
 const METAL_WIDE: f32 = 2.6;
-// The dust that the rain splashes up a wall, rust, mortar and bare concrete, all linear.
-const DUST: vec3<f32> = vec3(0.45, 0.19, 0.08);
+// Rust, mortar and bare concrete, all linear.
 const RUST: vec3<f32> = vec3(0.27, 0.085, 0.03);
 const MORTAR: vec3<f32> = vec3(0.33, 0.27, 0.21);
 const CEMENT: vec3<f32> = vec3(0.27, 0.25, 0.22);
@@ -83,6 +82,10 @@ struct Place {
 // One photo: how light it is, around 1, its height from 0 to 1, and how much it falls to the right
 // and up.
 fn photo(layer: i32, wide: f32, it: Place) -> vec4<f32> {
+    // Until the photos are there, the surface is smooth.
+    if textureDimensions(photos).x < 2u {
+        return vec4(1.0, 0.5, 0.0, 0.0);
+    }
     let turn = vec2(1.0, -1.0) / wide;
     let texel = textureSampleGrad(photos, photo_sampler, it.at * turn, layer, it.right * turn, it.down * turn);
     let leans = (texel.ba - 0.5) * 2.0;
@@ -166,7 +169,7 @@ fn plaster(place: Place, color: vec3<f32>, is_upright: f32, age: f32) -> Surface
         it.height -= bare * (0.008 + 0.003 * stone.x);
         it.falls = mix(it.falls, rough.zw * 2.0, bare);
     }
-    it.color = mix(it.color, DUST, (0.24 + 0.2 * age) * splash(at) * (0.7 + 0.6 * (1.0 - grain.y)) * is_upright);
+    it.color = mix(it.color, finish.show.yzw, (0.24 + 0.2 * age) * splash(at) * (0.7 + 0.6 * (1.0 - grain.y)) * is_upright);
     return it;
 }
 
@@ -184,9 +187,9 @@ fn concrete(place: Place, color: vec3<f32>, has_joints: bool) -> Surface {
         let stone = stones(at, BLOCK, 0.016, place.pixel);
         it.color *= (0.88 + 0.24 * stone.y) * (1.0 + 0.24 * stone.x);
         it.height -= 0.005 * stone.x;
-        it.color = mix(it.color, DUST, 0.4 * splash(at));
+        it.color = mix(it.color, finish.show.yzw, 0.4 * splash(at));
     }
-    it.color = mix(it.color, DUST, 0.3 * smoothstep(0.4, 0.85, noise(at * 0.8 + 2.0)));
+    it.color = mix(it.color, finish.show.yzw, 0.3 * smoothstep(0.4, 0.85, noise(at * 0.8 + 2.0)));
     return it;
 }
 
@@ -202,7 +205,7 @@ fn bricks(place: Place, color: vec3<f32>) -> Surface {
     it.height = 0.0;
     it.falls = grain.zw * 1.3 + clay.zw * 0.6;
     it.roughness = 0.96;
-    it.color = mix(it.color, DUST, 0.34 * splash(at));
+    it.color = mix(it.color, finish.show.yzw, 0.34 * splash(at));
     return it;
 }
 
@@ -260,6 +263,29 @@ fn sheet(place: Place, color: vec3<f32>) -> Surface {
     return it;
 }
 
+// Zinc has pale and dark flakes. Rain and dust dull it, and rust starts at the foot. `up` is the
+// height above the ground, in metres.
+fn steel(at: vec3<f32>, up: f32, color: vec3<f32>, pixel: f32) -> Surface {
+    // Through the air, for the sides of a pole have no common place on their surface.
+    let through = at.xz + at.y * vec2(0.83, 0.57);
+    let flakes = noise(through * 55.0) - 0.5;
+    let runs = noise(vec2(dot(at.xz, vec2(23.0, 31.0)), at.y * 0.8)) - 0.5;
+    let foot = 1.0 - smoothstep(0.1, 1.1, up);
+    // Longer than wide, for the water carries it down.
+    let around = dot(at.xz, vec2(17.0, 21.0));
+    let old = noise(vec2(around, at.y * 5.0)) * 0.6 + noise(vec2(around * 3.1, at.y * 11.0)) * 0.4;
+    let rust = smoothstep(0.74, 0.86, old + 0.20 * foot) * 0.7;
+    let dust = foot * (0.22 + 0.2 * noise(through * 9.0));
+    var it: Surface;
+    it.color = color * (1.0 + 0.16 * flakes * shows(55.0, pixel) + 0.20 * runs);
+    it.color = mix(it.color, finish.show.yzw, dust);
+    it.color = mix(it.color, RUST, rust);
+    it.height = 0.0;
+    it.falls = vec2(0.0);
+    it.roughness = mix(0.42, 0.95, max(rust, dust));
+    return it;
+}
+
 // Glass shows the sky, or the street when it leans down. Its light is that of the hour, for the sun
 // and the lamps shine on this colour like on any other.
 fn glass(color: vec3<f32>, normal: vec3<f32>, to_eye: vec3<f32>) -> Surface {
@@ -287,6 +313,9 @@ fn bumped(normal: vec3<f32>, east: vec3<f32>, south: vec3<f32>, slope: vec2<f32>
 
 @fragment
 fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> FragmentOutput {
+@if(VISIBILITY_RANGE_DITHER)
+    visibility_range_dither(in.position, in.visibility_range_dither);
+
     var pbr_input = pbr_input_from_standard_material(in, is_front);
     let kind = i32(round(in.color.a));
     let at = in.uv;
@@ -313,6 +342,8 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
         it = bricks(place, plain);
     } else if kind == TILES {
         it = tiles(place, plain);
+    } else if kind == STEEL {
+        it = steel(in.world_position.xyz, at.y, plain, place.pixel);
     } else if kind == GLASS {
         it = glass(plain, pbr_input.N, pbr_input.V);
     } else if kind == LEAVES {
@@ -326,7 +357,7 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     let slope = vec2(dpdx(it.height), dpdy(it.height))
         - vec2(dot(it.falls, place.right), dot(it.falls, place.down));
     // The models without the detail have glass too.
-    let detail = select(finish.detail, 1.0, kind == GLASS);
+    let detail = select(finish.show.x, 1.0, kind == GLASS);
     if detail > 0.0 && kind > 0 {
         pbr_input.material.base_color = vec4(mix(plain, it.color, detail), 1.0);
         pbr_input.material.perceptual_roughness = it.roughness;
@@ -346,5 +377,7 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     var out: FragmentOutput;
     out.color = apply_pbr_lighting(pbr_input);
     out.color = main_pass_post_lighting_processing(pbr_input, out.color);
+    // Until here, the opacity said what the triangle is made of.
+    out.color.a = 1.0;
     return out;
 }

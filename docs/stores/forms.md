@@ -11,7 +11,7 @@ Use this table when a form asks a question that this page does not list.
 |---|---|
 | Bribery | Yes. A corrupt officer wants a bribe, and the player can pay it |
 | Theft | Yes. A thief in uniform takes the cash. Clients flee without paying. A bandit who poses as a client takes the cash, and the picture goes black first |
-| Violence | Slapstick. A hard crash throws the driver off the bike, and he gets up after two seconds. People and hens step aside. No blood, wound, death or weapon, and no reward for a crash |
+| Violence | Slapstick. A hard crash throws the driver off the bike, and he gets up after two seconds. Other riders and clients fall too. A fast bike can knock over an adult, a hen or a goat, and they lie there for some seconds, get up and complain. Pupils and mothers with a baby always get away. The player can kick an animal away, such as a dog that bites. It rolls over, lies there for some seconds, stands up and runs off. No blood, wound, death or weapon, and no reward for a crash or a kick |
 | Alcohol | Bars stand along the street. Nobody drinks |
 | Tobacco, drugs, sex, swearing, gambling | None |
 | Player contact, accounts, shared content | None |
@@ -27,7 +27,7 @@ These issues change the table: bike theft
 Apple's list has no question on crime, bribery or theft. The questions of Google and Steam are visible
 only with an account. So the notes for the reviewer say it on every store:
 
-> Benskin is a comedy about moto-taxi drivers in Cameroon. It shows police bribery and theft. An officer may ask for a bribe, which the player can pay or avoid. A thief in uniform may take the player's cash. Clients may leave without paying. A bandit who poses as a client may take the cash, and the scene ends before any violence. The officers belong to no real unit. A crash throws the driver off his bike, and he gets up unhurt. AI tools made the images, 3D models and texts, and most of the code. No AI runs in the game. It needs no account and no connection.
+> Benskin is a comedy about moto-taxi drivers, inspired by Cameroon and set in invented towns. It shows police bribery and theft. An officer may ask for a bribe, which the player can pay or avoid. A thief in uniform may take the player's cash. Clients may leave without paying. A bandit who poses as a client may take the cash, and the scene ends before any violence. The officers belong to no real unit. A crash throws riders off their bikes, and a fast bike can knock over a person or an animal in the street. The player can kick away an animal that attacks. All of them get up, without blood or wounds. AI tools made the images, 3D models and texts, and most of the code. No AI runs in the game. It needs no account and no connection.
 
 ## Google Play
 
@@ -52,12 +52,12 @@ only with an account. So the notes for the reviewer say it on every store:
 | Horror or fear | None |
 | Alcohol, tobacco or drug use or references | Infrequent: the street has bars |
 | Medical, sexual or suggestive content | None |
-| Cartoon or fantasy violence | Infrequent: the driver falls off his bike and gets up |
+| Cartoon or fantasy violence | Frequent: riders fall off their bikes, people and animals are knocked over, the player kicks animals away, and all get up |
 | Realistic violence, weapons | None |
 | Gambling, contests, loot boxes | None |
 
-With these answers, Apple's table gives 13+, because of the bars. Without the alcohol answer, it could be
-lower. Never remove that answer to get a lower age.
+The game is for players of 18 and older. These answers alone give 13+ in Apple's table, so choose the higher age by
+hand. Never soften an answer to get a lower age.
 
 ## Steam
 
@@ -89,8 +89,8 @@ See [#50](https://github.com/benskin-games/benskin/issues/50).
 
 ## The privacy page
 
-The text is in `web/privacy.html`, in French and English. A merge puts it at
-<https://benskin-games.github.io/benskin/privacy.html> with the next browser version.
+The text is in `site/privacy.html`, in French and English. A merge puts it at
+<https://benskin-games.github.io/benskin/privacy.html>.
 Stephane Segning chose the publisher's name, Benskin Games, and the contact address on 2026-12-24. The name must match the store accounts.
 
 What the code does today:
@@ -98,7 +98,7 @@ What the code does today:
 | Version | Leaves the device | Stays on the device |
 |---|---|---|
 | Android | Nothing: no network permission | Settings, and the streets found on the map |
-| Browser | The request for the page. GitHub logs the IP address | Settings, and the streets found on the map |
+| The download page | The request for the page, and one to GitHub for the newest version. GitHub logs the IP address | Nothing |
 | Computer, from GitHub | A request to GitHub for updates, every six hours | Settings, and the streets found on the map |
 | Steam and other stores | Nothing from the game. The updater is off | Settings, and the streets found on the map |
 

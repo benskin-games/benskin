@@ -1,4 +1,4 @@
-//! What the player asks for with the buttons of the driver on foot.
+//! What the player asks for with the buttons of the driver on foot, and for a kick.
 
 use benskin_sim::on_foot::Push;
 use bevy::{ecs::system::SystemParam, prelude::*};
@@ -6,16 +6,22 @@ use bevy::{ecs::system::SystemParam, prelude::*};
 use super::Press;
 use crate::{
     busy::Mend,
+    fallen_poles::RaisePole,
+    kick::Kick,
     on_foot::{ChangeSeat, Steps},
     theft::Guard,
+    washing::Wash,
 };
 
 /// Everything that a press on one of these buttons can change.
 #[derive(SystemParam)]
 pub(super) struct BesideTheBike<'w> {
     seats: MessageWriter<'w, ChangeSeat>,
+    kicks: MessageWriter<'w, Kick>,
     mends: MessageWriter<'w, Mend>,
     guards: MessageWriter<'w, Guard>,
+    poles: MessageWriter<'w, RaisePole>,
+    washes: MessageWriter<'w, Wash>,
     steps: ResMut<'w, Steps>,
 }
 
@@ -26,8 +32,21 @@ impl BesideTheBike<'_> {
             Press::ChangeSeat => {
                 self.seats.write(ChangeSeat);
             }
+            Press::Kick => {
+                self.kicks.write(Kick);
+            }
             Press::Mend => {
+                // One key repairs what there is: a part of the bike first, then a pole, then the
+                // mud.
                 self.mends.write(Mend);
+                self.poles.write(RaisePole);
+                self.washes.write(Wash);
+            }
+            Press::RaisePole => {
+                self.poles.write(RaisePole);
+            }
+            Press::Wash => {
+                self.washes.write(Wash);
             }
             Press::Guard => {
                 self.guards.write(Guard);

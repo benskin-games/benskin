@@ -2,9 +2,12 @@
 //! map, so a new street brings its own poles and cables.
 
 use super::{Cable, CableKind, End, IN_THE_WAY, Network, POINTS, Pole, apart, hang, length};
-use crate::map::{
-    Building, BuildingKind, HALF_WIDTH, Life, Lot, Map, Object, ObjectKind, POLE_ASIDE, Street,
-    StreetLamp, Vehicle,
+use crate::{
+    clutter::{Clutter, clutter},
+    map::{
+        Building, BuildingKind, HALF_WIDTH, Life, Lot, Map, Object, ObjectKind, POLE_ASIDE, Street,
+        StreetLamp, Vehicle,
+    },
 };
 
 type Point = (f32, f32);
@@ -45,18 +48,25 @@ const PULL_THEIR_OWN: [Life; 6] =
 
 /// What stands on the map, where a cable may touch it.
 pub(super) struct Around<'a> {
-    map: &'a Map,
-    buildings: Vec<Building>,
+    pub(super) map: &'a Map,
+    pub(super) buildings: Vec<Building>,
     lamps: Vec<StreetLamp>,
-    objects: Vec<Object>,
-    vehicles: Vec<Vehicle>,
+    pub(super) objects: Vec<Object>,
+    pub(super) vehicles: Vec<Vehicle>,
+    /// The ground that the traders take, with their goods or a whole stand.
+    goods: Vec<Lot>,
 }
 
 impl<'a> Around<'a> {
     pub(super) fn new(map: &'a Map) -> Self {
+        let buildings = map.buildings();
+        let goods = buildings.iter().filter(|it| it.kind == BuildingKind::Goods);
+        let pitches = clutter(map).into_iter().filter(|it| matches!(it.kind, Clutter::Market(_)));
+        let goods = goods.map(|it| it.area).chain(pitches.map(|it| it.area)).collect();
         Self {
             map,
-            buildings: map.buildings(),
+            buildings,
+            goods,
             lamps: map.lamps(),
             objects: map.objects(),
             vehicles: map.vehicles(),
@@ -68,7 +78,8 @@ impl<'a> Around<'a> {
         let height = ObjectKind::PowerPole.trunk().map_or(0.0, |(.., height)| height);
         let poles = self.objects.iter().filter(is_pole);
         let poles = poles.map(|it| Pole { at: it.at, height, towards: it.towards });
-        let mut network = Network { poles: poles.collect(), cables: Vec::new() };
+        let mut network =
+            Network { poles: poles.collect(), cables: Vec::new(), high: self.high_voltage() };
         self.lines(&mut network);
         self.low_wires(&mut network);
         self.services(&mut network);
@@ -218,10 +229,8 @@ impl<'a> Around<'a> {
                 let points = hang(ends[0], ends[1], length);
                 let is_clear =
                     closes_one_side(street, &points) && self.is_clear(&points, Some(building));
-                let no_goods = self.buildings.iter().all(|it| {
-                    it.kind != BuildingKind::Goods
-                        || it.area.distance(middle.0, middle.1) >= LOW_FROM_GOODS
-                });
+                let no_goods =
+                    (self.goods.iter()).all(|it| it.distance(middle.0, middle.1) >= LOW_FROM_GOODS);
                 let kind = CableKind::Low;
                 let low = Cable { kind, from, height: LOW_UP, to: end, length };
                 (is_clear && no_goods).then_some(low)
@@ -313,6 +322,8 @@ fn service(building: &Building) -> Option<End> {
         (BuildingKind::Rooms, it) => [(2.8, 1.3), (2.8, 1.2)][usize::from(it % 2)],
         (BuildingKind::TradingHouse, it) => [(6.0, 1.0), (4.8, 1.1)][usize::from(it % 2)],
         (BuildingKind::StiltHouse, _) => (3.6, 0.9),
+        // Under the edge of the roof, above the base of stones.
+        (BuildingKind::HillHouse, it) => [(3.4, 0.9), (2.5, 0.7), (3.1, 1.2)][usize::from(it % 3)],
         (BuildingKind::Bar, _) => (2.6, 0.6),
         (BuildingKind::Bank, _) => (5.0, 1.8),
         (BuildingKind::TallBuilding, _) => (6.0, 1.1),

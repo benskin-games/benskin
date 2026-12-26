@@ -37,52 +37,48 @@ function night(...paths) {
 const nights = () => readFileSync(history, "utf8").trim().split("\n").map((line) => JSON.parse(line));
 
 test("the first night starts the history", () => {
-  const size = save("size.json", { compressed: 11_200_000 });
   const physics = save("physics-1.json", { physics_ms: { p99: 1.25 } });
-  const text = night(save("ride.json", ride), size, physics);
+  const text = night(save("ride.json", ride), physics);
   assert.equal(nights().length, 1);
-  assert.match(text, /\| 1111111 \| 40 \| 55\.5 \| 1\.25 \| 1100 \| 9 \| 210 \| 11\.2 \| Test \/ One \|/);
+  assert.match(text, /\| 1111111 \| 40 \| 55\.5 \| 1\.25 \| 1100 \| 9 \| 210 \| Test \/ One \|/);
 });
 
 test("the next night comes first in the table and last in the file", () => {
-  const size = save("size.json", { compressed: 1 });
-  night(save("ride.json", ride), size);
-  const text = night(save("ride.json", { ...ride, commit: "2222222222222222" }), size);
+  night(save("ride.json", ride));
+  const text = night(save("ride.json", { ...ride, commit: "2222222222222222" }));
   assert.deepEqual(nights().map((night) => night.commit[0]), ["1", "2"]);
   assert.ok(text.indexOf("2222222") < text.indexOf("1111111"), text);
 });
 
 test("the best run without a picture gives the physics, never the ride that was drawn", () => {
-  const size = save("size.json", { compressed: 1 });
   const runs = [2.5, 1.5, 3.5].map((p99) => save(`physics-${p99}.json`, { physics_ms: { p99 } }));
-  night(save("ride.json", ride), size, ...runs);
-  night(save("ride.json", ride), size, join(folder, "missing.json"));
+  night(save("ride.json", ride), ...runs);
+  night(save("ride.json", ride), join(folder, "missing.json"));
   assert.deepEqual(nights().map((night) => night.physics_p99_ms), [1.5, null]);
 });
 
-test("a ride that failed leaves a gap, and the size is still kept", () => {
-  night(join(folder, "missing.json"), save("size.json", { compressed: 11_200_000 }));
+test("a ride that failed leaves a gap, and the physics are still kept", () => {
+  night(join(folder, "missing.json"), save("physics-1.json", { physics_ms: { p99: 1.25 } }));
   assert.equal(nights()[0].frame_p99_ms, null);
-  assert.equal(nights()[0].browser_mb, 11.2);
+  assert.equal(nights()[0].physics_p99_ms, 1.25);
 });
 
 test("a number that was not measured is a gap, not a zero", () => {
-  night(save("ride.json", { ...ride, memory_mb: "not measured" }), join(folder, "missing.json"));
+  night(save("ride.json", { ...ride, memory_mb: "not measured" }));
   assert.equal(nights()[0].memory_mb, null);
-  assert.equal(nights()[0].browser_mb, null);
 });
 
 test("keeps one year", () => {
   const old = JSON.stringify({ date: "2026-01-01T00:00:00Z", commit: "old" });
   writeFileSync(history, `${old}\n`.repeat(365));
-  night(save("ride.json", ride), save("size.json", { compressed: 1 }));
+  night(save("ride.json", ride));
   assert.equal(nights().length, 365);
   assert.equal(nights().at(-1).commit, ride.commit);
 });
 
 test("never replaces a history it cannot read", () => {
   writeFileSync(history, "{\n");
-  const run = spawnSync("node", [script, history, save("r.json", ride), save("s.json", {})]);
+  const run = spawnSync("node", [script, history, save("r.json", ride)]);
   assert.equal(run.status, 2);
   assert.equal(readFileSync(history, "utf8"), "{\n");
 });

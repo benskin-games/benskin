@@ -4,17 +4,22 @@
 mod together;
 
 use bevy::{
-    asset::RenderAssetUsages,
+    asset::{RenderAssetUsages, embedded_asset, embedded_path},
     light::{NotShadowCaster, NotShadowReceiver},
-    mesh::{Indices, PrimitiveTopology},
+    mesh::{Indices, PrimitiveTopology, VertexAttributeValues},
+    pbr::{ExtendedMaterial, MaterialExtension},
     prelude::*,
+    render::render_resource::AsBindGroup,
+    shader::ShaderRef,
 };
 
 use crate::{
     bike::{self, Bike},
     hazard::GOAT_SIZE,
+    moving::Pile,
     shade::Tree,
     walking::Model,
+    wet::embedded,
 };
 
 pub(crate) use together::Lying;
@@ -31,17 +36,42 @@ const OUT: f32 = 1.2;
 const CELLS: f32 = 11.0;
 /// Weaker than this, nobody sees it.
 const FAINT: f32 = 0.03;
+/// Half the size of the patch under someone's things, in metres.
+const UNDER_A_PILE: Vec2 = Vec2::new(0.5, 0.42);
 /// The patch of what moves shows up to this far, in metres.
 const MOVING_SHOWS: f32 = 70.0;
 /// The rings of a round patch, as shares of its radius, and how dark each one is.
 const RINGS: [(f32, f32); 3] = [(0.45, 0.8), (0.75, 0.3), (1.0, 0.0)];
 const SIDES: u16 = 12;
+/// The patch of a vehicle is as dark as this many patches on top of each other: asphalt is dark, and
+/// nearly no light comes under a low floor. With less, a car seems to float.
+const UNDER_A_VEHICLE: f32 = 4.5;
+
+type Paint = ExtendedMaterial<StandardMaterial, Fading>;
+
+/// Lets a patch fade out with the distance.
+#[derive(Asset, AsBindGroup, TypePath, Debug, Clone, Default)]
+struct Fading {}
+
+impl MaterialExtension for Fading {
+    fn vertex_shader() -> ShaderRef {
+        embedded(embedded_path!("patch.wesl"))
+    }
+
+    fn enable_prepass() -> bool {
+        false
+    }
+
+    fn enable_shadows() -> bool {
+        false
+    }
+}
 
 /// The round patch of whatever moves, and the material of every patch.
 #[derive(Resource)]
 struct Patches {
     round: Handle<Mesh>,
-    material: Handle<StandardMaterial>,
+    material: Handle<Paint>,
 }
 
 /// Puts a patch under the bike, the people and the animals.
@@ -49,6 +79,13 @@ pub(crate) struct PatchPlugin;
 
 impl Plugin for PatchPlugin {
     fn build(&self, app: &mut App) {
+        // A test has nothing to draw with.
+        if app.world().contains_resource::<AssetServer>() {
+            embedded_asset!(app, "patch.wesl");
+            app.add_plugins(MaterialPlugin::<Paint>::default());
+        } else {
+            app.init_resource::<Assets<Paint>>();
+        }
         app.add_plugins(together::plugin)
             .add_systems(Startup, prepare)
             .add_systems(Update, lay_them.run_if(resource_exists::<Patches>));
@@ -58,9 +95,9 @@ impl Plugin for PatchPlugin {
 fn prepare(
     mut commands: Commands,
     mut meshes: ResMut<Assets<Mesh>>,
-    mut materials: ResMut<Assets<StandardMaterial>>,
+    mut materials: ResMut<Assets<Paint>>,
 ) {
-    let material = StandardMaterial {
+    let base = StandardMaterial {
         unlit: true,
         alpha_mode: AlphaMode::Blend,
         depth_bias: CLOSER,
@@ -68,7 +105,7 @@ fn prepare(
     };
     commands.insert_resource(Patches {
         round: meshes.add(round_patch()),
-        material: materials.add(material),
+        material: materials.add(Paint { base, extension: Fading {} }),
     });
 }
 
@@ -127,6 +164,18 @@ pub(crate) fn patch_under(tree: &Tree) -> Option<Mesh> {
     })
 }
 
+/// The same patch, as dark as a vehicle needs it.
+pub(crate) fn under_a_vehicle(mut patch: Mesh) -> Mesh {
+    if let Some(VertexAttributeValues::Float32x4(colors)) =
+        patch.attribute_mut(Mesh::ATTRIBUTE_COLOR)
+    {
+        for [.., dark] in colors {
+            *dark = 1.0 - (1.0 - *dark).powf(UNDER_A_VEHICLE);
+        }
+    }
+    patch
+}
+
 /// Black, and more or less of it at each corner.
 fn mesh(corners: Vec<([f32; 3], f32)>, order: Vec<u32>) -> Mesh {
     let colors: Vec<_> = corners.iter().map(|it| [0.0, 0.0, 0.0, DARKEST * it.1]).collect();
@@ -165,7 +214,7 @@ fn half_size(model: Model) -> Option<Vec2> {
 
 /// What has its patch, or needs none.
 #[derive(Component)]
-struct HasPatch;
+pub(crate) struct HasPatch;
 
 /// Drawn, and new. The bike of another rider can wait some frames before it is drawn, and a patch
 /// under something that is not drawn would never show.
@@ -176,31 +225,42 @@ fn lay_them(
     patches: Res<Patches>,
     models: Query<(Entity, &Model), IsNew>,
     bikes: Query<Entity, (With<Bike>, IsNew)>,
+    piles: Query<(Entity, &Pile), IsNew>,
 ) {
     let round = |half: Vec2| {
         let place = raised().with_scale(Vec3::new(half.x, 1.0, half.y));
         let patch = Lying { mesh: patches.round.clone(), reach: MOVING_SHOWS, moves: true };
         (Name::new("Patch"), patch, place)
     };
+    // Someone else may take a new thing away in this very step. Then it needs no patch.
+    let mut lay = |under: Entity, patch: Option<_>| {
+        commands.entity(under).queue_silenced(move |mut it: EntityWorldMut| {
+            it.insert(HasPatch);
+            if let Some(patch) = patch {
+                it.with_child(patch);
+            }
+        });
+    };
     for (entity, &model) in &models {
-        commands.entity(entity).insert(HasPatch);
-        if let Some(half) = half_size(model) {
-            // Some models look along `x` in their file.
-            let along_x = matches!(model, Model::Handcart);
-            commands.entity(entity).with_child(round(if along_x { half.yx() } else { half }));
-        }
+        // Some models look along `x` in their file.
+        let along_x = matches!(model, Model::Handcart);
+        let half = half_size(model).map(|half| if along_x { half.yx() } else { half });
+        lay(entity, half.map(round));
+    }
+    for (entity, pile) in &piles {
+        // An animal has its own.
+        let is_alive = pile.0.iter().any(|piece| piece.is_alive());
+        lay(entity, (!is_alive).then(|| round(UNDER_A_PILE)));
     }
     for bike in &bikes {
         let (name, patch, mut place) = round(Vec2::new(0.55, bike::SIZE.z * 0.62));
         place.translation.y -= bike::SIZE.y / 2.0;
-        commands.entity(bike).insert(HasPatch).with_child((name, patch, place));
+        lay(bike, Some((name, patch, place)));
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use bevy::mesh::VertexAttributeValues;
-
     use super::*;
 
     fn darkness(mesh: &Mesh) -> Vec<(Vec3, f32)> {
@@ -225,6 +285,13 @@ mod tests {
     }
 
     #[test]
+    fn a_vehicle_leaves_a_darker_patch_that_still_ends_in_nothing() {
+        let (plain, dark) = (darkness(&round_patch()), darkness(&under_a_vehicle(round_patch())));
+        assert!(dark[0].1 > plain[0].1 + 0.2);
+        assert!(plain.iter().zip(&dark).all(|(one, other)| one.1 > 0.0 || other.1 == 0.0));
+    }
+
+    #[test]
     fn a_parasol_high_above_the_ground_leaves_little_and_nothing_leaves_none() {
         assert!(patch_under(&Tree::new(Vec::new())).is_none());
         let high = Mesh::from(Cuboid::new(2.0, 0.05, 2.0)).translated_by(Vec3::Y * 3.0);
@@ -235,7 +302,7 @@ mod tests {
     #[test]
     fn an_animal_gets_one_patch_once_it_is_drawn() {
         let mut app = App::new();
-        app.init_resource::<Assets<Mesh>>().init_resource::<Assets<StandardMaterial>>();
+        app.init_resource::<Assets<Mesh>>().init_resource::<Assets<Paint>>();
         app.add_systems(Startup, prepare).add_systems(Update, lay_them);
         let zebu = app.world_mut().spawn(Model::Zebu).id();
         app.world_mut().entity_mut(zebu).remove::<(Visibility, InheritedVisibility)>();
@@ -245,6 +312,21 @@ mod tests {
         app.update();
         app.update();
         assert_eq!(app.world().get::<Children>(zebu).map(|it| it.len()), Some(1));
+    }
+
+    #[test]
+    fn someone_who_leaves_as_soon_as_he_is_drawn_does_not_stop_the_game() {
+        let mut app = App::new();
+        app.init_resource::<Assets<Mesh>>().init_resource::<Assets<Paint>>();
+        let leave = |mut commands: Commands, all: Query<Entity, With<Model>>| {
+            all.iter().for_each(|it| commands.entity(it).despawn());
+        };
+        app.add_systems(Startup, prepare)
+            .add_systems(Update, (leave, lay_them).chain_ignore_deferred());
+        app.world_mut().spawn((Model::Zebu, Visibility::default()));
+        app.update();
+        let mut left = app.world_mut().query_filtered::<(), Or<(With<Model>, With<Lying>)>>();
+        assert_eq!(left.iter(app.world()).count(), 0);
     }
 
     #[test]

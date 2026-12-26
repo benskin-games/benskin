@@ -1,18 +1,30 @@
 //! Where a client goes: the front of a real building, a short ride away.
 //!
-//! Every client pays the same fare, so every ride has about the same length. Places are in
-//! metres, as `(x, z)` on the ground.
+//! A ride lasts from ten seconds to three minutes, and the [normal way](Way) to the place makes its
+//! [price](crate::fare). Places are in metres, as `(x, z)` on the ground.
 
-use crate::{
-    map::{BuildingKind, HALF_WIDTH, Map, Street},
-    passenger::RIDE_LENGTH,
+use std::{
+    cmp::Reverse,
+    collections::{BinaryHeap, HashMap},
 };
 
+use crate::map::{BuildingKind, HALF_WIDTH, Map, Street};
+
+mod far;
+pub(crate) use far::{ACROSS_THE_TOWN, TO_THE_NEXT_TOWN};
+mod normal;
 mod strangers;
 
-/// The shortest and the longest ride that a client asks for, along the streets, in metres.
-const SHORTEST: f32 = 90.0;
-const LONGEST: f32 = 160.0;
+use normal::NormalWays;
+pub use normal::Way;
+
+/// How long a careful driver takes for the shortest and for the longest ride that a client asks for
+/// on the street, in seconds.
+pub const RIDES: (f32, f32) = (10.0, 180.0);
+/// A client goes to one of the places whose ride is this much shorter or longer than they planned.
+const ABOUT: f32 = 0.15;
+/// The first client of a game goes at least this far, in metres.
+const FIRST_RIDE: f32 = 90.0;
 /// From the edge of the road to where the client gets off, in metres.
 const FROM_THE_EDGE: f32 = 1.0;
 
@@ -24,6 +36,8 @@ pub struct Destinations {
     stops: Vec<(f32, f32)>,
     /// How far each stop is from each other one along the streets, in metres.
     ways: Vec<Vec<f32>>,
+    /// The way that careful drivers take between them.
+    normal: NormalWays,
     fronts: Vec<Beside>,
     /// The lit crossroads.
     lit: Vec<Beside>,
@@ -44,9 +58,11 @@ impl Destinations {
     #[must_use]
     pub fn of(map: &Map) -> Self {
         let stops = map.stops();
-        let ways = ways(map, &stops);
+        let next = next_stops(map, &stops);
+        let ways = (0..stops.len()).map(|from| ways_from(from, &next)).collect();
         let (streets, fronts, lit) = (map.streets.clone(), Vec::new(), Vec::new());
-        let mut places = Self { streets, stops, ways, fronts, lit };
+        let normal = NormalWays::of(map, &stops, &next);
+        let mut places = Self { streets, stops, ways, normal, fronts, lit };
         let buildings = map.buildings().into_iter().filter(|it| has_a_door(it.kind));
         let fronts = buildings.filter_map(|it| front(map, it.area.middle()));
         places.fronts = fronts.map(|at| places.beside(at)).collect();
@@ -54,24 +70,42 @@ impl Destinations {
         places
     }
 
-    /// Where a client who gets on at `from` goes. `roll` is between 0 and 1.
+    /// Where a client who gets on at `from` goes, for two rolls between 0 and 1: one for how long
+    /// the ride is, and one for the place.
     ///
-    /// Far from the houses, where no place is close enough, it is the one that comes nearest to
-    /// an ordinary ride.
+    /// Where no place is as far as they planned, it is the one that comes nearest to it.
     #[must_use]
-    pub fn choose(&self, from: (f32, f32), roll: f32) -> Option<(f32, f32)> {
-        let from = self.beside(from);
-        let away: Vec<_> = self.fronts.iter().map(|to| (to.at, self.by_road(&from, to))).collect();
-        let near: Vec<_> =
-            away.iter().filter(|(_, metres)| (SHORTEST..=LONGEST).contains(metres)).collect();
+    pub fn choose(&self, from: (f32, f32), [long, place]: [f32; 2]) -> Option<(f32, f32)> {
+        self.picked(&self.beside(from), [long, place], |_, _| true)
+    }
+
+    /// One of the places that `fits`, about as far as the first roll says.
+    fn picked(
+        &self,
+        from: &Beside,
+        [long, place]: [f32; 2],
+        fits: impl Fn(&Beside, &Way) -> bool,
+    ) -> Option<(f32, f32)> {
+        let (shortest, longest) = RIDES;
+        let planned = ride_seconds(long);
+        let away = self.fronts.iter().filter_map(|to| {
+            let way = self.fastest(from, to)?.0;
+            fits(to, &way).then_some((to.at, way.seconds))
+        });
+        let away: Vec<_> = away.collect();
+        let is_near = |&&(_, seconds): &&((f32, f32), f32)| {
+            (shortest..=longest).contains(&seconds) && (seconds / planned - 1.0).abs() < ABOUT
+        };
+        let near: Vec<_> = away.iter().filter(is_near).collect();
         if near.is_empty() {
-            let from_ordinary = |metres: f32| (metres - RIDE_LENGTH).abs();
-            return away
-                .into_iter()
-                .min_by(|one, other| from_ordinary(one.1).total_cmp(&from_ordinary(other.1)))
+            // Nobody asks for a ride that is over before it starts.
+            let rides = away.into_iter().filter(|it| it.1 >= shortest);
+            let from_planned = |it: &((f32, f32), f32)| (it.1 - planned).abs();
+            return rides
+                .min_by(|one, other| from_planned(one).total_cmp(&from_planned(other)))
                 .map(|(to, _)| to);
         }
-        let turn = (roll.clamp(0.0, 1.0) * near.len() as f32) as usize;
+        let turn = (place.clamp(0.0, 1.0) * near.len() as f32) as usize;
         near.get(turn.min(near.len() - 1)).map(|(to, _)| *to)
     }
 
@@ -83,7 +117,7 @@ impl Destinations {
         self.fronts
             .iter()
             .map(|front| front.at)
-            .filter(|to| (to.0 - from.0).abs() <= HALF_WIDTH && ahead(to) >= SHORTEST)
+            .filter(|to| (to.0 - from.0).abs() <= HALF_WIDTH && ahead(to) >= FIRST_RIDE)
             .min_by(|one, other| ahead(one).total_cmp(&ahead(other)))
     }
 
@@ -123,30 +157,50 @@ impl Destinations {
     }
 }
 
-/// The shortest way from each stop to each other one, in metres.
-fn ways(map: &Map, stops: &[(f32, f32)]) -> Vec<Vec<f32>> {
-    let next: Vec<_> = stops.iter().map(|&at| map.next_of(stops, at)).collect();
-    let direct = |from: usize, to: usize| {
-        if from == to {
-            0.0
-        } else if next[from].contains(&stops[to]) {
-            let ((x, z), (to_x, to_z)) = (stops[from], stops[to]);
-            (x - to_x).hypot(z - to_z)
-        } else {
-            f32::INFINITY
-        }
+/// The stops that follow each stop on a street, and how far they are, in metres.
+fn next_stops(map: &Map, stops: &[(f32, f32)]) -> Vec<Vec<(usize, f32)>> {
+    let numbers: HashMap<_, _> = (0..).zip(stops).map(|(number, at)| (bits(*at), number)).collect();
+    let next = |&(x, z): &(f32, f32)| {
+        let next = map.next_of(stops, (x, z)).into_iter();
+        next.map(|to| (numbers[&bits(to)], (x - to.0).hypot(z - to.1))).collect()
     };
-    let all = 0..stops.len();
-    let mut ways: Vec<Vec<f32>> =
-        all.clone().map(|from| all.clone().map(|to| direct(from, to)).collect()).collect();
-    for over in all.clone() {
-        for from in all.clone() {
-            for to in all.clone() {
-                ways[from][to] = ways[from][to].min(ways[from][over] + ways[over][to]);
+    stops.iter().map(next).collect()
+}
+
+/// A place that a map can find again.
+fn bits((x, z): (f32, f32)) -> (u32, u32) {
+    (x.to_bits(), z.to_bits())
+}
+
+/// The shortest way from this stop to each one, when `next` says which ones follow each stop and how far
+/// they are.
+fn ways_from(start: usize, next: &[Vec<(usize, f32)>]) -> Vec<f32> {
+    let mut ways = vec![f32::INFINITY; next.len()];
+    ways[start] = 0.0;
+    // The nearest stop comes first. The order of the bits is that of the metres, as none is below 0.
+    let mut waiting = BinaryHeap::from([Reverse((0.0_f32.to_bits(), start))]);
+    while let Some(Reverse((metres, here))) = waiting.pop() {
+        let metres = f32::from_bits(metres);
+        if metres > ways[here] {
+            continue;
+        }
+        for &(there, leg) in &next[here] {
+            let metres = metres + leg;
+            if metres < ways[there] {
+                ways[there] = metres;
+                waiting.push(Reverse((metres.to_bits(), there)));
             }
         }
     }
     ways
+}
+
+/// How long a careful driver takes for a ride, for a roll between 0 and 1, in seconds. Short rides are
+/// common and long ones are rare: half of them take less than 43 seconds.
+#[must_use]
+pub fn ride_seconds(roll: f32) -> f32 {
+    let (shortest, longest) = RIDES;
+    shortest * (longest / shortest).powf(roll.clamp(0.0, 1.0))
 }
 
 /// Someone this far from the middle of a street is still beside it, in metres.
@@ -161,22 +215,23 @@ fn apart(street: &Street, one: (f32, f32), other: (f32, f32)) -> f32 {
 /// Whether someone can live, work or shop there.
 fn has_a_door(kind: BuildingKind) -> bool {
     use BuildingKind::{
-        CattlePen, CattleRamp, CocoaDryer, Display, Goods, PoliceHut, Terrace, Unfinished,
-        WaterTower, ZebuStatue,
+        BananaTree, CarvedPoles, CattlePen, CattleRamp, CocoaDryer, CocoaTree, Display,
+        FisherStatue, Floodlight, Goal, Goods, HillMast, KapokTree, OldBaobab, PoliceHut,
+        RailwayStatue, RunnerStatue, StadiumStand, StadiumTerrace, StadiumWall, Terrace,
+        TraderStatue, Unfinished, WaterTower, ZebuStatue,
     };
-    !matches!(
+    let is_a_part = matches!(
         kind,
-        Goods
-            | Terrace
-            | Display
-            | PoliceHut
-            | Unfinished
-            | WaterTower
-            | ZebuStatue
-            | CattlePen
-            | CattleRamp
-            | CocoaDryer
-    )
+        CarvedPoles | StadiumStand | StadiumTerrace | StadiumWall | Floodlight | Goal | HillMast
+    );
+    let is_for_cattle = matches!(kind, ZebuStatue | CattlePen | CattleRamp | CocoaDryer);
+    let is_a_statue = matches!(kind, FisherStatue | RailwayStatue | TraderStatue | RunnerStatue);
+    let is_a_tree = matches!(kind, OldBaobab | KapokTree | CocoaTree | BananaTree);
+    !is_a_part
+        && !is_for_cattle
+        && !is_a_statue
+        && !is_a_tree
+        && !matches!(kind, Goods | Terrace | Display | PoliceHut | Unfinished | WaterTower)
 }
 
 /// The side of the road in front of a building.
@@ -185,7 +240,7 @@ fn front(map: &Map, (x, z): (f32, f32)) -> Option<(f32, f32)> {
     let (street, place) = places
         .filter(|(_, place)| place.beyond == 0.0)
         .min_by(|(_, one), (_, other)| one.across.abs().total_cmp(&other.across.abs()))?;
-    let across = (HALF_WIDTH - FROM_THE_EDGE) * place.across.signum();
+    let across = (street.half_width - FROM_THE_EDGE).max(0.0) * place.across.signum();
     Some(street.point(place.along, across))
 }
 
@@ -197,9 +252,9 @@ mod tests {
         Destinations::of(&Map::first(1))
     }
 
-    /// Where people wave: beside the main street and the road out.
+    /// Where people wave: beside the main street.
     fn pickups() -> impl Iterator<Item = (f32, f32)> {
-        (-850_i16..=290).step_by(10).map(|z| (6.0, f32::from(z)))
+        (-320_i16..=220).step_by(10).map(|z| (6.0, f32::from(z)))
     }
 
     const ROLLS: [f32; 5] = [0.0, 0.25, 0.5, 0.75, 0.999];
@@ -218,32 +273,41 @@ mod tests {
     }
 
     #[test]
-    fn a_ride_in_the_neighbourhood_is_about_as_long_as_before() {
+    fn a_ride_lasts_from_ten_seconds_to_three_minutes_and_most_are_short() {
         let (places, mut all) = (destinations(), Vec::new());
-        for from in pickups().filter(|(_, z)| *z > -200.0) {
+        for from in pickups() {
             for roll in ROLLS {
-                let metres = places.metres(from, places.choose(from, roll).unwrap());
-                assert!((SHORTEST..=LONGEST).contains(&metres), "{metres} m from {from:?}");
-                all.push(metres);
+                let to = places.choose(from, [roll, 1.0 - roll]).unwrap();
+                let seconds = places.normal_way(from, to).unwrap().seconds;
+                assert!((10.0..=180.0).contains(&seconds), "{seconds} s from {from:?}");
+                all.push(seconds);
             }
         }
-        let average = all.iter().sum::<f32>() / all.len() as f32;
-        assert!((average - RIDE_LENGTH).abs() < 12.0, "{average}");
+        all.sort_by(f32::total_cmp);
+        let (first, middle, last) =
+            (all[all.len() / 10], all[all.len() / 2], all[all.len() * 9 / 10]);
+        assert!(first < 20.0 && (30.0..60.0).contains(&middle) && last > 140.0);
     }
 
     #[test]
-    fn nobody_on_the_road_out_asks_for_a_very_short_or_long_ride() {
+    fn a_ride_lasts_as_long_as_the_client_planned() {
         let places = destinations();
-        for from in pickups() {
-            let metres = places.metres(from, places.choose(from, 0.5).unwrap());
-            assert!((70.0..=250.0).contains(&metres), "{metres} m from {from:?}");
+        for from in pickups().filter(|(_, z)| (-200.0..100.0).contains(z)) {
+            for roll in ROLLS {
+                let to = places.choose(from, [roll, 0.5]).unwrap();
+                let share = places.normal_way(from, to).unwrap().seconds / ride_seconds(roll);
+                assert!((0.7..1.4).contains(&share), "{share} of the plan from {from:?}");
+            }
         }
     }
 
     #[test]
     fn clients_from_one_place_go_to_many_streets() {
         let places = destinations();
-        let to = |roll: u8| places.choose((6.0, -50.0), f32::from(roll) / 100.0).unwrap();
+        let to = |roll: u8| {
+            let roll = f32::from(roll) / 100.0;
+            places.choose((6.0, -50.0), [roll, (roll * 7.0).fract()]).unwrap()
+        };
         let away = (0..100).map(to).filter(|to| to.0.abs() > HALF_WIDTH).count();
         assert!((20..=95).contains(&away), "{away} of 100 leave the main street");
     }
@@ -251,19 +315,18 @@ mod tests {
     #[test]
     fn the_first_client_goes_straight_on() {
         let (x, z) = destinations().straight_on((0.0, 0.0)).unwrap();
-        assert!(x.abs() < HALF_WIDTH && (-LONGEST..=-SHORTEST).contains(&z), "{x}, {z}");
+        assert!(x.abs() < HALF_WIDTH && (-160.0..=-FIRST_RIDE).contains(&z), "{x}, {z}");
     }
 
     #[test]
     fn the_way_follows_the_streets() {
         let places = destinations();
         // Along the main street, then along the axis.
-        assert_eq!(places.metres((0.0, 0.0), (100.0, -150.0)), 250.0);
-        assert_eq!(places.metres((0.0, 0.0), (0.0, -100.0)), 100.0);
-        // From the axis to the homes in the east.
-        assert_eq!(places.metres((-60.0, -150.0), (120.0, -100.0)), 230.0);
-        // A lane that bends is longer than the straight line between its ends.
-        let around = places.metres((-120.0, 90.0), (-112.0, -30.0));
-        assert!((125.0..130.0).contains(&around), "{around}");
+        let axis = places.metres((0.0, 0.0), (-128.3, -173.2));
+        assert!((axis - 280.4).abs() < 0.5, "{axis}");
+        assert!((places.metres((0.0, 0.0), (0.0, -100.0)) - 100.0).abs() < 0.01);
+        // A road that bends is longer than the straight line between its ends.
+        let around = places.metres((0.0, -150.0), (440.0, -92.0));
+        assert!((442.0..460.0).contains(&around), "{around}");
     }
 }

@@ -11,6 +11,8 @@ use bevy::{gltf::Gltf, prelude::*, world_serialization::WorldInstanceReady};
 use crate::{
     bike_motion::{Moving, Pose},
     bike_view::{BETWEEN_THE_AXLES, Driver, Seated},
+    drenched::Drenched,
+    duck::bent_on_the_bike,
 };
 
 const DRIVER_MODEL: &str = "models/driver.glb";
@@ -122,17 +124,18 @@ fn seat(pose: &Pose) -> (Transform, f32, f32) {
     (pose.look() * place, (steered + 1.0) / 2.0, (pose.sway / BENT).clamp(0.0, 1.0))
 }
 
-fn ride(
+pub(crate) fn ride(
     time: Res<Time<Fixed>>,
-    bikes: Query<&Moving>,
+    bikes: Query<(&Moving, Option<&Drenched>)>,
     mut drivers: Query<(&Astride, &ChildOf, &mut Transform)>,
     mut players: Query<&mut AnimationPlayer>,
 ) {
     for (astride, bike, mut place) in &mut drivers {
-        let pose = bikes
-            .get(bike.parent())
-            .map_or_else(|_| Pose::default(), |moving| moving.shown(time.overstep_fraction()));
-        let (at, seconds, bent) = seat(&pose);
+        let bike = bikes.get(bike.parent()).ok();
+        let shown = |(moving, _): (&Moving, _)| moving.shown(time.overstep_fraction());
+        let (at, seconds, bent) = seat(&bike.map_or_else(Pose::default, shown));
+        // He ducks in the rain as he does under the brakes: his hands stay on the handlebar.
+        let bent = bent.max(bent_on_the_bike(bike.and_then(|it| it.1)));
         *place = at;
         let Ok(mut player) = players.get_mut(astride.player) else { continue };
         for (clip, weight) in astride.clips.into_iter().zip([1.0 - bent, bent]) {

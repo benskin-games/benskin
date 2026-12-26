@@ -4,19 +4,26 @@
 //! crosses. Lengths are in metres, times in seconds and speeds in metres per second.
 //!
 //! Three rules hold for everyone. They show it at the edge for [`NOTICE`] before they leave it.
-//! Nobody steps on the road in front of a bike that could not stop. And nobody is ever hurt: a
-//! person or a hen steps out of the way of a bike that does not brake.
+//! Nobody steps on the road in front of a bike that could not stop. And everyone steps out of the way
+//! of a bike that does not brake.
+//!
+//! Faster than about 40 km/h, a grown-up or a hen may be too late. The bike knocks them over, they get
+//! up, and go on. A child, and a mother with her baby, are never too late. Nobody is ever hurt.
 
 use fastrand::Rng;
 
-use crate::map::{AROUND_A_STOP, Area, KIOSK, Lot, Map, Object, WORKSHOP};
+use crate::map::{AROUND_A_STOP, Area, Lot, Map, Object};
 
 mod bike;
+mod down;
 mod kind;
 mod party;
 
 pub use bike::Bike;
+pub(crate) use down::{ASIDE, KNOCKS, TAKES, too_late};
+pub use down::{Down, graze};
 pub use kind::{Kind, Who};
+pub(crate) use party::{JUMPING, JUMPS_WITHIN};
 pub use party::{Member, Party};
 
 /// How long the first of a party faces the road before they step on it.
@@ -45,13 +52,20 @@ pub fn places(map: &Map, seed: u64, count: u8, half_length: f32, clear: f32) -> 
     let mut rng = Rng::with_seed(seed);
     let mut kinds = [Kind::ALL; 2];
     kinds.iter_mut().for_each(|kinds| rng.shuffle(kinds));
-    let gap = (half_length - clear) / f32::from(count.div_ceil(2).max(1));
+    // The main street can end before that, and not on both sides at the same place.
+    let ends = [-1.0, 1.0].map(|side| {
+        let main = map.streets.iter().filter(|street| street.main);
+        let end = main.map(|it| (it.from.1 * side).max(it.to.1 * side)).fold(f32::MIN, f32::max);
+        if end > clear { end.min(half_length) } else { half_length }
+    });
     let mut places: Vec<(Kind, f32)> = Vec::new();
     for number in 0..count {
         let half = usize::from(number % 2);
         let turn = number / 2;
         let kind = kinds[half][usize::from(turn) % 6];
         let side = if half == 0 { -1.0 } else { 1.0 };
+        let half_length = ends[half];
+        let gap = (half_length - clear) / f32::from(count.div_ceil(2).max(1));
         // Each party has its part of the street. If that part is full, it goes anywhere else.
         let own = (clear + gap * (f32::from(turn) + 0.1), gap * 0.8);
         let anywhere = (clear, half_length - clear);
@@ -74,7 +88,7 @@ pub(crate) fn taken(map: &Map) -> Vec<Lot> {
     let posts = map.lamps().into_iter().map(|lamp| Area::around(lamp.at, (0.5, 0.5)));
     let objects = map.objects();
     let trunks = objects.iter().filter_map(Object::solid).map(|area| area.grown(0.3));
-    let stops = [KIOSK, WORKSHOP].map(|stop| Area::around(stop, AROUND_A_STOP));
+    let stops = map.counters().map(|stop| Area::around(stop, AROUND_A_STOP));
     taken.extend(map.vehicles().into_iter().map(|vehicle| vehicle.area.grown(0.3)));
     let crossings = map.crossings().into_iter();
     let crossings = crossings.map(|at| Area::around(at, (CROSSROADS, CROSSROADS)));

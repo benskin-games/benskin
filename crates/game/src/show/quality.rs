@@ -16,7 +16,12 @@ use bevy::{
     },
 };
 
-use crate::{bindings::fixed, mirror::Eye, ports::TextStore, sky, textures::TextureTier};
+use crate::{
+    bindings::fixed, mirror::Eye, pieces::MostPieces, ports::TextStore, sky, textures::TextureTier,
+};
+
+/// So many fragments of a broken bike are there at once on the levels of the weakest devices.
+const PIECES_ON_LIGHT: usize = 4;
 
 /// The tier in use now, and the platform that says what it draws.
 #[derive(Resource, Debug, Clone, Copy, PartialEq, Eq)]
@@ -74,6 +79,7 @@ impl Plugin for QualityPlugin {
         app.insert_resource(QualityChoice { tier: initial_tier(saved, platform), platform })
             .insert_resource(AwaitingFirstChoice(saved.is_none()))
             .insert_resource(Store(Arc::clone(&self.store)))
+            .add_systems(PreUpdate, limit_pieces.run_if(resource_changed::<QualityChoice>))
             .add_systems(PostStartup, (apply_quality, announce_first_start).chain())
             .add_systems(
                 Update,
@@ -130,6 +136,11 @@ impl QualityPicker<'_> {
     }
 }
 
+fn limit_pieces(mut commands: Commands, choice: Res<QualityChoice>) {
+    let is_light = choice.level().is_light();
+    commands.insert_resource(MostPieces(if is_light { PIECES_ON_LIGHT } else { usize::MAX }));
+}
+
 /// Keys 1, 2 and 3 pick a tier; F1 goes to the next one.
 fn read_keys(keys: Res<ButtonInput<KeyCode>>, mut tier: QualityPicker) {
     let picked = [fixed::LOW_TIER, fixed::MEDIUM_TIER, fixed::HIGH_TIER, fixed::NEXT_TIER]
@@ -168,9 +179,9 @@ pub(crate) fn apply_quality(
     mut commands: Commands,
     chip: (Option<Res<RenderAdapter>>, Option<Res<RenderDevice>>),
     camera: Option<Single<Entity, Eye>>,
-    mut lights: Query<&mut DirectionalLight>,
+    mut lights: Query<&mut DirectionalLight, Without<sky::Scattered>>,
     shadow_map: Option<ResMut<DirectionalLightShadowMap>>,
-    mut cascades: Query<&mut CascadeShadowConfig>,
+    mut cascades: Query<&mut CascadeShadowConfig, Without<sky::Scattered>>,
 ) {
     let settings = choice.level().settings();
     if let Some(camera) = camera {

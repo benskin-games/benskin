@@ -9,7 +9,7 @@ use crate::{dashboard::Item, look::Device, sound::Group};
 /// The page leaves the bike in the middle when it covers more than this share of the width.
 const TOO_WIDE: f32 = 0.8;
 
-/// What lies over the street. All but the settings stop the ride.
+/// What lies over the street. All but the settings and the bar stop the ride.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub(super) enum Shows {
     #[default]
@@ -31,6 +31,8 @@ pub(super) enum Shows {
     Counter,
     /// [The end of the day](super::night), and the next morning.
     Night,
+    /// [A visit to a bar](super::bar). The street goes on without the driver.
+    Bar,
 }
 
 /// The part of the settings that the page shows.
@@ -163,9 +165,16 @@ impl Page {
         self.shows == Shows::Night
     }
 
+    /// Whether the driver is in a bar, or on his way in or out.
+    #[must_use]
+    pub fn shows_bar(&self) -> bool {
+        self.shows == Shows::Bar
+    }
+
     /// Whether nothing of the street shows.
     pub(crate) fn covers_everything(&self) -> bool {
-        self.shows_first_start() || self.shows_title() || self.shows_counter() || self.shows_night()
+        let starts = self.shows_first_start() || self.shows_title();
+        starts || self.shows_counter() || self.shows_night() || self.shows_bar()
     }
 
     /// Whether what the player asks for may come over what they see now.

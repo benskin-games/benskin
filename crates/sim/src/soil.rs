@@ -2,7 +2,10 @@
 //!
 //! Lengths are in metres. Each quarter of a map names its soil, so one town can have several.
 
-use crate::map::Area;
+use crate::{
+    layout,
+    map::{Area, Map},
+};
 
 /// A kind of earth. `docs/reference/soils.md` says where each one is found, and who described it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -15,8 +18,10 @@ pub enum Soil {
     ValleyClay,
     /// Yellow-brown sand with some clay: Douala and the coast.
     CoastSand,
-    /// Black to dark brown, crumbly, with blocks of lava: Nkongsamba, and the young slopes of Buea.
+    /// Black to dark brown, crumbly, with blocks of lava: Nkongsamba, and the old slopes of Buea.
     Volcanic,
+    /// Black, fine and full of small cinders: the young slopes of Buea.
+    BlackEarth,
     /// Pale, loose sand: the banks of the rivers of Maroua.
     PaleSand,
     /// Grey clay that splits when it dries: the plains around Maroua.
@@ -25,12 +30,13 @@ pub enum Soil {
 
 impl Soil {
     /// All of them.
-    pub const ALL: [Self; 7] = [
+    pub const ALL: [Self; 8] = [
         Self::Laterite,
         Self::RedClay,
         Self::ValleyClay,
         Self::CoastSand,
         Self::Volcanic,
+        Self::BlackEarth,
         Self::PaleSand,
         Self::CrackedClay,
     ];
@@ -47,7 +53,7 @@ impl Soil {
             // The ground water of the valley leaves no room.
             Self::ValleyClay => 0.1,
             Self::CoastSand => 0.85,
-            Self::Volcanic => 0.8,
+            Self::Volcanic | Self::BlackEarth => 0.8,
             Self::PaleSand => 0.95,
             Self::CrackedClay => 0.36,
         }
@@ -121,6 +127,16 @@ impl Soils {
     pub fn mix(&self, x: f32, z: f32, of: impl Fn(Soil) -> f32) -> f32 {
         let each = self.kinds().into_iter().zip(self.shares(x, z));
         each.map(|(soil, share)| of(soil) * share).sum()
+    }
+}
+
+impl Map {
+    /// Where each kind of earth lies. Outside the neighbourhoods, the nearest one goes on.
+    #[must_use]
+    pub fn soils(&self) -> Soils {
+        let zones = self.zones.iter().map(|zone| (zone.area, zone.soil));
+        let has_a_beach = !self.waters.shore().is_empty();
+        Soils::new(zones.chain(has_a_beach.then_some((layout::BEACH, Soil::PaleSand))))
     }
 }
 

@@ -24,7 +24,10 @@ const ROAD: f32 = 6.0;
 const BESIDE: [f32; 4] = [8.0, 11.5, 19.0, STRIP];
 /// The same where another street leaves: closer to each other, because the bike rides there. They
 /// hold the usual ones, so that two pieces meet.
-pub const WITH_A_STREET: [f32; 8] = [7.0, 8.0, 10.0, 11.5, 15.0, 19.0, 24.0, STRIP];
+pub const WITH_A_STREET: [f32; 12] =
+    [7.0, 8.0, 9.75, 11.5, 13.25, 15.0, 17.0, 19.0, 21.5, 24.25, 27.0, STRIP];
+/// Cells on each side of a square of smooth ground on a hill.
+pub(crate) const YARD_CELLS: u16 = 2;
 /// Cells on each side of a piece of another street: 50 cm each.
 pub const SIDE_CELLS: u16 = 40;
 
@@ -66,7 +69,7 @@ impl Grid {
     /// it.
     #[must_use]
     pub fn over(relief: &Relief, middle: (f32, f32), columns: &[f32], rows: &[f32]) -> Self {
-        let exact = |x: f32, z: f32| relief.height(middle.0 + x, middle.1 + z);
+        let exact = |x: f32, z: f32| relief.ground(middle.0 + x, middle.1 + z);
         let is_main = columns.last() == Some(&STRIP);
         // Beside the main road, the ground is straight over the cells of another street, so that
         // the player sees the ground that the bike rides on.
@@ -172,14 +175,18 @@ pub fn stretches(map: &Map) -> Vec<Stretch> {
 }
 
 /// Where the ground of the main street starts and ends along `z`: the lowest place first.
-fn ends_of_the_strip(map: &Map) -> (f32, f32) {
+pub(super) fn ends_of_the_strip(map: &Map) -> (f32, f32) {
     let main = map.streets.iter().filter(|street| street.main);
     let ends = main.flat_map(|street| [street.from.1, street.to.1]);
-    ends.fold((0.0f32, 0.0f32), |(far, near), z| (far.min(z), near.max(z)))
+    let (far, near) = ends.fold((0.0f32, 0.0f32), |(far, near), z| (far.min(z), near.max(z)));
+    // It takes whole squares of the ground, also where the street ends within one.
+    let first = map.ground.first().map_or(0.0, |area| area.low.1);
+    let squares = |z: f32| (z - first) / PIECE_LENGTH;
+    (first + squares(far).floor() * PIECE_LENGTH, first + squares(near).ceil() * PIECE_LENGTH)
 }
 
 /// The squares beside the strip of the main street, by their middle, row by row: `z` changes last.
-pub(super) fn squares(map: &Map) -> Vec<(f32, f32)> {
+pub(crate) fn squares(map: &Map) -> Vec<(f32, f32)> {
     let mut squares = Vec::new();
     for area in &map.ground {
         for z in middles(area.low.1, area.high.1) {
@@ -191,6 +198,10 @@ pub(super) fn squares(map: &Map) -> Vec<(f32, f32)> {
     squares.sort_by(|one, other| one.1.total_cmp(&other.1).then(one.0.total_cmp(&other.0)));
     // Two areas of the ground may have the same square.
     squares.dedup();
+    // `banks.rs` cuts the others along the water.
+    let whole = |(x, z): (f32, f32)| (x as i32, z as i32);
+    let cut: HashSet<_> = map.waters.squares().iter().map(|cut| whole(cut.middle())).collect();
+    squares.retain(|&square| !cut.contains(&whole(square)));
     squares
 }
 
@@ -217,7 +228,7 @@ pub fn yards(map: &Map) -> Vec<(f32, f32)> {
 /// The yards of the map, as corners around the origin of the map.
 #[must_use]
 pub fn yards_grid(relief: &Relief, map: &Map) -> (Vec<Vec3>, Vec<[u32; 3]>) {
-    smooth_grid(relief, &yards(map), 2)
+    smooth_grid(relief, &yards(map), YARD_CELLS)
 }
 
 /// The smooth ground of these squares, as corners around the origin of the map. Level ground has two

@@ -254,14 +254,6 @@ impl Broken {
         let visit = Outcome { repair: paid, delay: tariffs.time.repair, ..Outcome::default() };
         (paid > 0).then_some(visit)
     }
-
-    /// Repairs everything overnight, even if it leaves a debt. Returns the price, in FCFA.
-    pub fn repair_overnight(&mut self, wallet: &mut Wallet, tariffs: &Tariffs) -> i64 {
-        let price = self.price(&tariffs.repairs);
-        wallet.pay(price);
-        *self = Self::default();
-        price
-    }
 }
 
 #[cfg(test)]

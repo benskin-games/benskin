@@ -9,7 +9,8 @@ import bevy_pbr::render::{
     pbr_functions::{apply_pbr_lighting, main_pass_post_lighting_processing},
 };
 import benskin::show::street_water::{
-    glitter, mirror_fits, mirror_place, mirrors, noise, overcast, ring, sky_in, stirred, street_in, waves_reach,
+    beaten, blown, blurred, glitter, mirror_fits, mirror_place, mirrors, noise, overcast, sky_in, spatter, stirred, street_in,
+    waves_reach,
 };
 
 struct Surface {
@@ -109,14 +110,17 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     }
     let near = 1.0 - smoothstep(0.35, 1.0, far / DETAIL_SEEN);
     var tip = vec2(0.0);
+    var white = 0.0;
     if near > 0.0 {
         tip = waves(place, globals.time) * (0.045 + 0.05 * surface.wind);
+        if surface.wind > 0.0 {
+            tip += blown(place, globals.time, surface.wind, surface.fine);
+        }
         if surface.rain > 0.0 {
-            var rings = ring(place, globals.time) + ring(place.yx + 17.3, globals.time * 1.13).yx;
-            if surface.fine > 0.5 {
-                rings += ring(place * 0.7 + 5.1, globals.time * 0.8);
-            }
-            tip += rings * 0.38 * surface.rain * (1.0 - smoothstep(0.25, 0.7, far / DETAIL_SEEN));
+            let seen = surface.rain * (1.0 - smoothstep(0.35, 0.9, far / DETAIL_SEEN));
+            let beats = beaten(place, globals.time, seen, surface.fine);
+            tip += beats.xy;
+            white = beats.z * covered;
         }
         // The water at the shore is too shallow for waves.
         tip *= near * mix(0.35, 1.0, depth);
@@ -128,7 +132,8 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     let drift = noise(place * vec2(1.1, 0.6) + tip * 2.0 + 0.03 * globals.time).x * 0.7
         + noise(place * vec2(3.1, 2.2) - 0.05 * globals.time).x * 0.3;
     let cloudy = 1.0 - clear;
-    let mud = clamp(1.0 - 0.8 * depth + 1.1 * (drift - 0.5), 0.0, 1.0) * mix(0.45, 1.0, cloudy);
+    let mud = clamp(1.0 - 0.8 * depth + 1.1 * (drift - 0.5), 0.0, 1.0) * mix(0.45, 1.0, cloudy)
+        + 0.35 * surface.rain * drift;
     // A wheel stirs the mud up, and leaves foam for a moment.
     let foam = smoothstep(0.55, 0.95, noise(place * 11.0 + pushed.xy * 4.0).x * 0.7 + 0.5 * pushed.z)
         * pushed.z;
@@ -160,7 +165,9 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
         above = mix(above, RIDER, 0.85 * rider_in(ray, in.world_position.xyz));
         above *= overcast(ray, far);
     }
-    let seen = out.color.rgb * (1.0 - mirror) + above * glitter(eye, pbr_input.N, ray) * mirror;
+    above = blurred(above, surface.rain, far);
+    var seen = out.color.rgb * (1.0 - mirror) + above * glitter(eye, pbr_input.N, ray) * mirror;
+    seen = mix(seen, spatter(), 0.7 * white);
     // The soaked earth fades into the ground, or into the water in the ruts around it.
     out.color = vec4(seen, max(0.4 * smoothstep(0.03, 0.1, inside), covered));
     out.color = main_pass_post_lighting_processing(pbr_input, out.color);

@@ -25,6 +25,7 @@ use super::{
     title::GameAsk,
 };
 use crate::{
+    bar::BarAsk,
     bike::Controls,
     bindings::{Action, Bindings, Column},
     counter::{AtTheCounter, Goods},
@@ -57,10 +58,16 @@ pub enum Press {
     Turbo,
     /// Gets off the bike, or back on.
     ChangeSeat,
+    /// Kicks an animal away.
+    Kick,
     /// Mends a small part of the bike.
     Mend,
     /// Pays someone to look after the parked bike.
     Guard,
+    /// Pays the crew for the fallen pole beside the player.
+    RaisePole,
+    /// Pays for a clean bike.
+    Wash,
     /// Goes back to the ride.
     Close,
     /// Goes to the next value of a row, or to the one before it.
@@ -76,6 +83,8 @@ pub enum Press {
     Game(GameAsk),
     /// Does this at the end of the day.
     Night(NightAsk),
+    /// Does this at a bar.
+    Bar(BarAsk),
     /// Changes the language on the first start.
     OtherLanguage,
     /// Shows which key does what.
@@ -216,9 +225,15 @@ pub(super) fn drive(
             Ask::Press(Press::Lamp) if !page.covers_the_ride() => {
                 flips.write(Flip);
             }
-            Ask::Press(press @ (Press::ChangeSeat | Press::Mend | Press::Guard))
-                if !page.covers_the_ride() =>
-            {
+            // The other thumb rides on.
+            Ask::Press(Press::Kick) if !page.covers_the_ride() => beside_the_bike.ask(Press::Kick),
+            Ask::Press(
+                press @ (Press::ChangeSeat
+                | Press::Mend
+                | Press::Guard
+                | Press::RaisePole
+                | Press::Wash),
+            ) if !page.covers_the_ride() => {
                 beside_the_bike.ask(press);
                 // The finger on the button neither rides nor walks.
                 page.held = !resting;
@@ -259,7 +274,8 @@ pub(super) fn drive(
                 | Press::Bind(..)
                 | Press::FirstControls
                 | Press::Game(_)
-                | Press::Night(_)),
+                | Press::Night(_)
+                | Press::Bar(_)),
             ) => {
                 on_controls.write(OnControls(press));
             }

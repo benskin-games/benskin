@@ -98,6 +98,62 @@ fn the_camera_that_looks_around_sees_a_house_but_neither_the_player_nor_a_small_
 }
 
 #[test]
+fn the_mirrors_of_the_bike_show_a_rider_but_neither_the_driver_nor_his_joined_bike() {
+    let mut world = World::new();
+    world.init_resource::<Mirror>();
+    let mut thing = |size: f32, away: f32| {
+        let bounds = Aabb::from_min_max(Vec3::splat(-size), Vec3::splat(size));
+        world.spawn((GlobalTransform::from_xyz(0.0, 0.0, -away), bounds)).id()
+    };
+    let (driver, rider, hen) = (thing(0.6, 0.4), thing(0.6, 30.0), thing(0.1, 30.0));
+    let bike = world.spawn(Joined).id();
+    let mut seen = VisibleEntities::default();
+    seen.get_mut(TypeId::of::<Mesh3d>()).extend([driver, rider, hen, bike]);
+    let camera = world.spawn((GlobalTransform::IDENTITY, seen, LooksBack)).id();
+    world.run_system_once(save_triangles).unwrap();
+    let seen = world.get::<VisibleEntities>(camera).unwrap();
+    assert_eq!(seen.get(TypeId::of::<Mesh3d>()), [rider]);
+}
+
+#[test]
+fn the_water_shows_the_light_copy_of_the_joined_bike_once_there_is_one() {
+    for (shows_copies, has_a_copy) in [(true, true), (true, false), (false, false)] {
+        let mut world = World::new();
+        world.insert_resource(Mirror { shows_copies, ..default() });
+        let bike = world.spawn(Joined).id();
+        let mut shown = vec![bike];
+        if has_a_copy {
+            let copy = world.spawn((Joined, WaterCopy)).id();
+            world.entity_mut(bike).insert(Mirrored(Some(copy)));
+            shown.push(copy);
+        }
+        let mut seen = VisibleEntities::default();
+        seen.get_mut(TypeId::of::<Mesh3d>()).extend(shown.iter().copied());
+        let camera = world.spawn((GlobalTransform::IDENTITY, seen, UnderWater)).id();
+        world.run_system_once(save_triangles).unwrap();
+        let seen = world.get::<VisibleEntities>(camera).unwrap();
+        assert_eq!(seen.get(TypeId::of::<Mesh3d>()), [*shown.last().unwrap()]);
+    }
+}
+
+#[test]
+fn only_the_level_with_copies_leaves_the_water_out_while_the_mirrors_of_the_bike_show() {
+    let draws_the_water = |shows_copies: bool, looks_back: bool| {
+        let mut world = World::new();
+        let picture = Some(Handle::default());
+        world.insert_resource(Mirror { is_on: true, shows_copies, picture, ..default() });
+        world.spawn((Camera3d::default(), camera()));
+        world.spawn((Puddle, Transform::from_xyz(0.0, 0.2, -10.0), Visibility::default()));
+        world.spawn((LooksBack, Camera { is_active: looks_back, ..default() }));
+        world.spawn((UnderWater, Camera3d::default(), Camera::default(), Transform::default()));
+        world.run_system_once(look_up).unwrap();
+        world.resource::<Mirror>().level.is_some()
+    };
+    assert!(draws_the_water(true, false) && draws_the_water(false, true));
+    assert!(!draws_the_water(true, true));
+}
+
+#[test]
 fn the_nearest_water_ahead_decides_the_height() {
     let puddles = [
         Transform::from_xyz(0.0, 0.2, -10.0),

@@ -7,13 +7,19 @@
 
 use std::f32::consts::PI;
 
-use benskin_sim::checkpoint::{Officer, Response, WATCHED};
+use benskin_sim::{
+    checkpoint::{Officer, Response, WATCHED},
+    noise::Hearer,
+};
 use bevy::prelude::*;
 
 use crate::{
+    figure::someone,
     ground::Shape,
-    police::{BESIDE, Check},
-    view::{CHARCOAL, CREAM, SKIN, UNIFORM, painted},
+    noise::Hears,
+    police::{BESIDE, CAR, Check},
+    standing,
+    view::{CREAM, UNIFORM, painted},
     walking::{DrawnNear, Going, Model, SIT_ORDER, STOP_ORDER, StandIn, Standing, Variant},
 };
 
@@ -22,8 +28,6 @@ pub(crate) const BEFORE: f32 = 1.0;
 /// Where the accomplice stands, on the road side of his bike: from the middle of the road, and
 /// before the line, in metres.
 const ACCOMPLICE: (f32, f32) = (BESIDE - 0.9, -3.0);
-/// Where the middle of the car is, in the same way.
-const CAR: (f32, f32) = (BESIDE, -2.1);
 /// On the lowest tier they are models from this far, in metres: a little before the hand goes up,
 /// for the camera is behind the bike.
 const DRAWN: f32 = WATCHED + 10.0;
@@ -68,6 +72,7 @@ fn arrive(
                 DrawnNear(DRAWN),
             )
         };
+        let hears = |number| Hears::new(Hearer::Person, entity.to_bits() + number);
         let paint = MeshMaterial3d(materials.add(Color::WHITE));
         let mut plain =
             |up: f32, color| (StandIn, Mesh3d(meshes.add(someone(up, color))), paint.clone());
@@ -76,22 +81,28 @@ fn arrive(
         let officer = (Model::Officer(who), Variant { coat: *force, number: 0 }, OnDuty(entity));
         *force = force.wrapping_add(1);
         commands
-            .spawn((Name::new("Officer"), ChildOf(entity), body(BESIDE, BEFORE)))
+            .spawn((Name::new("Officer"), hears(0), ChildOf(entity), body(BESIDE, BEFORE)))
             .with_child(plain(up, UNIFORM))
             .with_child(officer);
         if who == Officer::Honest {
             // Its front looks at the player, who sees it from far: it is one mesh there.
+            let car = (CAR.0 * check.side(), CAR.1);
             let ahead =
                 Transform::from_rotation(Quat::from_rotation_y(PI) * Model::PoliceCar.ahead());
             commands
                 .spawn((Name::new("Police car"), ChildOf(entity), body(CAR.0, CAR.1)))
-                .insert(DrawnNear(f32::MAX))
+                .insert((DrawnNear(f32::MAX), standing::service_car(line, car, &shape)))
                 .with_child((StandIn, Mesh3d(meshes.add(plain_car())), paint))
-                .with_child((Model::PoliceCar, Variant { coat: 1, number: 0 }, ahead));
+                .with_child((Model::PoliceCar, Variant::default(), ahead));
         } else if who == Officer::Impostor {
             let accomplice = (Model::Accomplice, Variant::default(), WaitsAt(entity));
             commands
-                .spawn((Name::new("Accomplice"), ChildOf(entity), body(ACCOMPLICE.0, ACCOMPLICE.1)))
+                .spawn((
+                    Name::new("Accomplice"),
+                    hears(1),
+                    ChildOf(entity),
+                    body(ACCOMPLICE.0, ACCOMPLICE.1),
+                ))
                 .with_child(plain(0.0, CREAM))
                 .with_child(accomplice);
         }
@@ -136,21 +147,6 @@ fn plain_car() -> Mesh {
     let mut mesh = part(Vec3::new(1.85, 1.0, 4.4), CREAM, 0.7);
     for other in
         [part(Vec3::new(1.87, 0.3, 4.42), UNIFORM, 0.7), part(Vec3::new(1.7, 0.5, 2.2), CREAM, 1.4)]
-    {
-        // All parts have the same attributes, so merging them cannot fail.
-        let _ = mesh.merge(&other);
-    }
-    mesh
-}
-
-/// Someone in boxes, with their feet at 0. A lower `up` makes them sit.
-pub(crate) fn someone(up: f32, color: Color) -> Mesh {
-    let part = |size: Vec3, color, y: f32| {
-        painted(Cuboid::from_size(size).into(), color).translated_by(Vec3::Y * (y + up))
-    };
-    let mut mesh = part(Vec3::new(0.5, 1.4, 0.35), color, 0.7);
-    for other in
-        [part(Vec3::splat(0.3), SKIN, 1.55), part(Vec3::new(0.38, 0.12, 0.45), CHARCOAL, 1.75)]
     {
         // All parts have the same attributes, so merging them cannot fail.
         let _ = mesh.merge(&other);

@@ -16,9 +16,11 @@ use bevy::prelude::*;
 use crate::{
     bike::{self, Bike, Driven, Motorbike},
     breakage::{GROUND_LAYER, HitAt, PIECE_LAYER, closing_speed},
+    goods_look,
+    noise::Clash,
     parts::Smashed,
     patch::Lying,
-    town::{Built, Edition, Placed, Things},
+    town::{Beside, Built, Edition, Placed, Things},
     town_look::{Look, Part},
     town_view::Dressed,
 };
@@ -27,7 +29,7 @@ use crate::{
 pub(crate) const CONE: &str = "prop-traffic-cone";
 
 /// Every part of what flies apart or flies off, by the name of its model.
-pub(crate) const PARTS: [&str; 43] = [
+pub(crate) const PARTS: [&str; 63] = [
     "building-stall-cloth",
     "building-stall-food",
     "prop-barrier",
@@ -37,6 +39,9 @@ pub(crate) const PARTS: [&str; 43] = [
     "prop-chair-blue",
     "prop-chair-red",
     "prop-chair-white",
+    "prop-craft-basins",
+    "prop-craft-pots",
+    "prop-craft-stools",
     "prop-crate-mangoes",
     "prop-crate-oranges",
     "prop-crate-tomatoes",
@@ -51,15 +56,31 @@ pub(crate) const PARTS: [&str; 43] = [
     "prop-food-water",
     "prop-fuel-bottles",
     "prop-goods-avocados",
+    "prop-goods-cassava-sticks",
     "prop-goods-charcoal",
+    "prop-goods-cocoa",
+    "prop-goods-coffee",
+    "prop-goods-crayfish",
     "prop-goods-fish",
+    "prop-goods-ginger",
     "prop-goods-greens",
+    "prop-goods-herbs",
+    "prop-goods-kola",
+    "prop-goods-medicine",
+    "prop-goods-ndole",
+    "prop-goods-okra",
     "prop-goods-onions",
+    "prop-goods-palm-nuts",
+    "prop-goods-papaya-soursop",
     "prop-goods-peanuts",
     "prop-goods-pineapples",
     "prop-goods-plantains",
     "prop-goods-potatoes",
     "prop-goods-roots",
+    "prop-goods-safou",
+    "prop-goods-smoked-fish",
+    "prop-goods-smoked-meat",
+    "prop-goods-sugar-cane",
     "prop-goods-tomatoes",
     "prop-goods-watermelons",
     "prop-grill",
@@ -69,6 +90,7 @@ pub(crate) const PARTS: [&str; 43] = [
     "prop-parasol-red",
     "prop-parasol-yellow",
     "prop-plastic-table",
+    "prop-tea-basket",
     "prop-tomato-table",
     CONE,
 ];
@@ -113,40 +135,46 @@ impl Plugin for WaresViewPlugin {
 
 /// How large a part is along `x`, up and along `z`, in metres.
 pub(crate) fn size_of(part: &str) -> Vec3 {
+    if let Some(goods) = goods_look::of(part) {
+        return goods.size;
+    }
     match part {
         "building-stall-cloth" => Vec3::new(3.2, 2.33, 2.16),
         "building-stall-food" => Vec3::new(3.38, 2.45, 2.3),
         "prop-barrier" => Vec3::new(2.0, 1.04, 0.58),
         "prop-bottle-crates" => Vec3::new(1.28, 0.85, 0.36),
-        "prop-food-beignet-fire" => Vec3::new(0.75, 0.38, 0.65),
-        "prop-food-beignet-stool" => Vec3::new(0.69, 0.9, 0.67),
-        "prop-food-braise" => Vec3::new(0.55, 0.33, 0.55),
-        "prop-food-breakfast" => Vec3::new(1.0, 1.06, 0.53),
-        "prop-food-palm-wine" => Vec3::new(1.1, 0.75, 0.36),
-        "prop-food-pot" => Vec3::new(0.7, 0.73, 0.64),
-        "prop-food-soya" => Vec3::new(0.94, 0.66, 0.93),
-        "prop-food-water" => Vec3::new(0.67, 0.53, 0.4),
+        "prop-craft-basins" => Vec3::new(0.64, 0.9, 0.64),
+        "prop-craft-pots" => Vec3::new(1.08, 0.44, 0.68),
+        "prop-craft-stools" => Vec3::new(0.88, 1.09, 0.48),
+        "prop-food-beignet-fire" => Vec3::new(0.74, 0.41, 0.7),
+        "prop-food-beignet-stool" => Vec3::new(0.68, 0.8, 0.68),
+        "prop-food-braise" => Vec3::new(0.55, 0.34, 0.49),
+        "prop-food-breakfast" => Vec3::new(1.0, 1.11, 0.52),
+        "prop-food-palm-wine" => Vec3::new(1.1, 0.76, 0.34),
+        "prop-food-pot" => Vec3::new(0.72, 0.74, 0.68),
+        "prop-food-soya" => Vec3::new(0.93, 0.61, 0.93),
+        "prop-food-water" => Vec3::new(0.68, 0.53, 0.4),
         "prop-fuel-bottles" => Vec3::new(0.84, 1.02, 0.59),
-        "prop-goods-avocados" => Vec3::new(1.0, 0.36, 0.72),
+        "prop-goods-avocados" => Vec3::new(0.96, 0.26, 0.68),
         "prop-goods-charcoal" => Vec3::new(0.89, 0.76, 0.52),
-        "prop-goods-fish" => Vec3::new(0.7, 0.18, 0.7),
-        "prop-goods-greens" => Vec3::new(0.89, 0.13, 0.55),
-        "prop-goods-onions" => Vec3::new(0.53, 0.63, 0.55),
-        "prop-goods-peanuts" => Vec3::new(0.91, 0.25, 0.45),
-        "prop-goods-pineapples" => Vec3::new(0.48, 0.5, 0.49),
-        "prop-goods-plantains" => Vec3::new(0.83, 0.41, 0.72),
-        "prop-goods-potatoes" => Vec3::new(0.49, 0.48, 0.48),
-        "prop-goods-roots" => Vec3::new(0.7, 0.27, 0.64),
-        "prop-goods-tomatoes" => Vec3::new(0.6, 0.38, 0.58),
-        "prop-goods-watermelons" => Vec3::new(0.78, 0.48, 0.66),
+        "prop-goods-fish" => Vec3::new(0.69, 0.13, 0.69),
+        "prop-goods-greens" => Vec3::new(0.94, 0.13, 0.7),
+        "prop-goods-onions" => Vec3::new(0.54, 0.63, 0.53),
+        "prop-goods-peanuts" => Vec3::new(0.89, 0.25, 0.48),
+        "prop-goods-pineapples" => Vec3::new(0.56, 0.39, 0.51),
+        "prop-goods-plantains" => Vec3::new(0.71, 0.5, 0.51),
+        "prop-goods-potatoes" => Vec3::new(0.49, 0.49, 0.49),
+        "prop-goods-roots" => Vec3::new(0.55, 0.24, 0.56),
+        "prop-goods-tomatoes" => Vec3::new(0.59, 0.32, 0.59),
+        "prop-goods-watermelons" => Vec3::new(0.74, 0.43, 0.64),
         "prop-drum" => Vec3::new(0.59, 0.89, 0.59),
         "prop-grill" => Vec3::new(1.0, 0.89, 0.48),
         "prop-jerrycan" => Vec3::new(0.28, 0.39, 0.18),
         "prop-plastic-table" => Vec3::new(0.86, 0.72, 0.86),
-        "prop-tomato-table" => Vec3::new(1.4, 0.92, 0.8),
+        "prop-tomato-table" => Vec3::new(1.4, 0.86, 0.88),
         CONE => Vec3::new(0.42, 0.7, 0.42),
-        basket if basket.starts_with("prop-basket") => Vec3::new(0.5, 0.38, 0.5),
-        fruit if fruit.starts_with("prop-crate") => Vec3::new(0.56, 0.31, 0.4),
+        basket if basket.starts_with("prop-basket") => Vec3::new(0.58, 0.37, 0.53),
+        fruit if fruit.starts_with("prop-crate") => Vec3::new(0.59, 0.31, 0.43),
         chair if chair.starts_with("prop-chair") => Vec3::new(0.52, 0.86, 0.54),
         _ => Vec3::new(2.4, 2.5, 2.28),
     }
@@ -154,6 +182,9 @@ pub(crate) fn size_of(part: &str) -> Vec3 {
 
 /// How heavy a part is, in kilograms: an estimate for a full crate, an empty drum and a dry sack.
 fn weight_of(part: &str) -> f32 {
+    if let Some(goods) = goods_look::of(part) {
+        return goods.weight;
+    }
     match part {
         "building-stall-cloth" | "building-stall-food" => 70.0,
         "prop-barrier" | "prop-grill" | "prop-goods-potatoes" | "prop-goods-watermelons" => 45.0,
@@ -161,7 +192,7 @@ fn weight_of(part: &str) -> f32 {
         "prop-bottle-crates" | "prop-fuel-bottles" | "prop-tomato-table" | "prop-jerrycan" => 25.0,
         "prop-drum" => 18.0,
         "prop-goods-greens" | "prop-food-water" | CONE => 3.0,
-        "prop-plastic-table" => 6.0,
+        "prop-plastic-table" | "prop-craft-basins" => 6.0,
         goods if goods.starts_with("prop-goods") || goods.starts_with("prop-food") => 15.0,
         fruit if fruit.starts_with("prop-crate") => 18.0,
         basket if basket.starts_with("prop-basket") => 8.0,
@@ -184,9 +215,13 @@ fn solid(part: &str) -> Collider {
 
 type Hitting = (&'static Transform, &'static mut LinearVelocity, &'static Driven, Has<Bike>);
 
-type MayGiveWay = Or<(With<Built>, With<Placed>)>;
-type Standing =
-    (&'static Transform, Option<(&'static Built, &'static Edition)>, Option<&'static Placed>);
+type MayGiveWay = Or<(With<Built>, With<Placed>, With<Beside>)>;
+type Standing = (
+    &'static Transform,
+    Option<(&'static Built, &'static Edition)>,
+    Option<&'static Placed>,
+    Option<&'static Beside>,
+);
 
 fn hit_what_stands(
     hit: On<CollisionStart>,
@@ -194,12 +229,12 @@ fn hit_what_stands(
     time: Res<Time>,
     standing: Query<Standing, MayGiveWay>,
     mut things: ResMut<Things>,
-    mut smashed: MessageWriter<Smashed>,
+    (mut smashed, mut clashes): (MessageWriter<Smashed>, MessageWriter<Clash>),
     mut bikes: Query<Hitting, With<Motorbike>>,
 ) {
     let (one, other) = (hit.collider1, hit.collider2);
     let (thing, bike) = if standing.contains(one) { (one, other) } else { (other, one) };
-    let Ok((place, building, object)) = standing.get(thing) else { return };
+    let Ok((place, building, object, beside)) = standing.get(thing) else { return };
     let Ok((bike, mut velocity, driven, is_player)) = bikes.get_mut(bike) else { return };
     // The physics has already stopped the bike: this is how it came.
     let came = driven.0;
@@ -212,6 +247,10 @@ fn hit_what_stands(
         let (half, deep, _) = kind.trunk().unwrap_or_default();
         let closing = closing(Vec2::new(half, deep));
         (Look::Object(kind), closing, flies_off(kind, closing))
+    } else if let Some(&Beside(kind)) = beside {
+        let (width, depth, _) = kind.size();
+        let closing = closing(Vec2::new(width, depth) / 2.0);
+        (Look::Beside(kind), closing, kind.falls_apart(closing))
     } else {
         return;
     };
@@ -223,6 +262,8 @@ fn hit_what_stands(
     if is_felt {
         if is_player {
             smashed.write(Smashed { obstacle: Obstacle::Wood, closing });
+        } else {
+            clashes.write(Clash::into_wood(bike.translation, closing));
         }
         let ahead = bike::heading(bike);
         velocity.0 = came - ahead * wood_shock(wood_damage(closing), came.dot(ahead));
@@ -284,6 +325,7 @@ fn lift_the_patch(
 mod tests {
     use benskin_sim::{
         breakage::is_loose,
+        clutter::Clutter,
         map::{BuildingKind, ObjectKind},
     };
 
@@ -294,8 +336,10 @@ mod tests {
         let falling = BuildingKind::ALL.into_iter().filter(|&kind| falls_apart(kind, 14.0));
         let looks = falling.flat_map(|kind| (0..8).map(move |edition| Look::of(kind, edition)));
         let loose = ObjectKind::ALL.into_iter().filter(|&kind| is_loose(kind)).map(Look::Object);
+        let pitches = Clutter::ALL.into_iter().filter(|kind| kind.gives_way()).map(Look::Beside);
         let mut names: Vec<_> = looks
             .chain(loose)
+            .chain(pitches)
             .flat_map(Look::parts)
             .map(|part| match part {
                 Part::Model(name, _) => name,

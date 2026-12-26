@@ -277,19 +277,28 @@ fn a_bumped_goat_runs_out_of_the_street() {
     let (mut app, drop) = ride_into_a_goat(0.0, 1.0, PAST_THE_HAZARD_AT_FULL_THROTTLE);
     assert!(drop > 3.0, "the bike never bumped the goat: drop {drop} m/s");
     app.insert_resource(Controls::default());
-    for _ in 0..600 {
+    for _ in 0..1_100 {
         app.update();
     }
     assert_eq!(goat_x(&mut app), None, "the goat is still in the street");
 }
 
 #[test]
-fn a_bumped_goat_runs_away_from_the_bike() {
+fn a_bumped_goat_lies_there_for_a_while_and_then_runs_away_from_the_bike() {
     let slightly_left = -0.5;
     let (mut app, drop) = ride_into_a_goat(slightly_left, 1.0, PAST_THE_HAZARD_AT_FULL_THROTTLE);
     assert!(drop > 3.0, "the bike never bumped the goat: drop {drop} m/s");
-    let x = goat_x(&mut app).unwrap();
-    assert!(x < -1.0, "the goat ran across the bike's path, to x = {x}");
+    // It has stopped to slide after a second.
+    (0..64).for_each(|_| app.update());
+    let lies = goat_x(&mut app).unwrap();
+    assert!((-2.5..slightly_left).contains(&lies), "the goat slid to x = {lies}");
+    (0..64).for_each(|_| app.update());
+    assert_eq!(goat_x(&mut app), Some(lies), "it is up at once");
+    let runs = (0..64 * 10).find_map(|_| {
+        app.update();
+        goat_x(&mut app).filter(|x| (x - lies).abs() > 1.0)
+    });
+    assert!(runs.is_some_and(|x| x < lies), "it lies at {lies} and runs to {runs:?}");
 }
 
 #[test]

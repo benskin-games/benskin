@@ -1,88 +1,47 @@
-//! The plantations, between the old quarter and the market: bananas, cocoa, and the cattle market.
-//!
-//! A good road goes around them. The old lane goes straight through, and is short and in a bad
-//! state. A deep river passes in the west, outside of the good road.
+//! The plantations, beside the road to the lowland: the cattle market, cocoa and bananas.
 
-use super::{Area, Field, Quarter, Standing, Zone, lane};
-use crate::{
-    map::{BuildingKind, Crop, Layout, Life, Place, PlaceKind},
-    soil::Soil,
+use super::{Area, Field, Point, Standing};
+use crate::map::{
+    BuildingKind::{
+        self, BananaShed, CattlePen, CattleRamp, CattleShed, CocoaDryer, House, ZebuStatue,
+    },
+    Crop,
 };
 
-/// Its ground.
-const AREA: Area = Area { low: (-450.0, 200.0), high: (-190.0, 400.0) };
+/// Towards the road, where it comes from the market.
+const ROAD: Point = (-0.3210, 0.9471);
+/// Towards the road, after the cattle market.
+const ROAD_WEST: Point = (-0.1289, 0.9917);
+/// Towards the track that leaves the road between the cocoa and the bananas.
+const TRACK: Point = (0.9138, 0.4063);
 
-/// What people built here: the cattle market first, then the dryers and the shed for bananas.
-pub(super) const STANDING: [Standing; 10] = {
-    use BuildingKind::{BananaShed, CattlePen, CattleRamp, CattleShed, CocoaDryer, ZebuStatue};
-    [
-        Standing { kind: ZebuStatue, at: (-323.0, 344.0), towards: (0.0, -1.0) },
-        Standing { kind: CattlePen, at: (-338.0, 343.0), towards: (0.0, -1.0) },
-        Standing { kind: CattlePen, at: (-350.5, 355.0), towards: (-1.0, 0.0) },
-        Standing { kind: CattlePen, at: (-349.5, 343.0), towards: (0.0, -1.0) },
-        Standing { kind: CattleShed, at: (-326.0, 363.0), towards: (1.0, 0.0) },
-        Standing { kind: CattleRamp, at: (-347.0, 370.0), towards: (-1.0, 0.0) },
-        Standing { kind: CocoaDryer, at: (-268.0, 311.0), towards: (0.0, 1.0) },
-        Standing { kind: CocoaDryer, at: (-281.0, 313.0), towards: (0.0, 1.0) },
-        Standing { kind: CocoaDryer, at: (-294.0, 315.0), towards: (0.0, 1.0) },
-        Standing { kind: BananaShed, at: (-217.0, 290.0), towards: (1.0, 0.0) },
-    ]
-};
-
-/// Bananas, and cocoa.
-pub(super) const FIELDS: [Field; 3] = [
-    Field {
-        plant: Crop::Banana,
-        area: Area { low: (-246.0, 234.0), high: (-216.0, 308.0) },
-        apart: 9.0,
-    },
-    Field {
-        plant: Crop::Banana,
-        area: Area { low: (-302.0, 334.0), high: (-212.0, 394.0) },
-        apart: 9.0,
-    },
-    Field {
-        plant: Crop::Cocoa,
-        area: Area { low: (-352.0, 244.0), high: (-264.0, 304.0) },
-        apart: 12.0,
-    },
+/// The cattle market along the road, the dryers and the house of the planter along the track, and
+/// the shed for the bananas.
+pub(super) const STANDING: [Standing; 11] = [
+    standing(ZebuStatue, (-297.2, 360.2), ROAD),
+    standing(CattlePen, (-282.9, 364.1), ROAD),
+    standing(CattlePen, (-272.1, 367.7), ROAD),
+    standing(CattleShed, (-258.4, 371.3), ROAD),
+    standing(CattleRamp, (-246.7, 377.9), ROAD),
+    standing(CattlePen, (-311.2, 357.4), ROAD_WEST),
+    standing(House, (-370.2, 332.3), TRACK),
+    standing(CocoaDryer, (-358.7, 312.2), TRACK),
+    standing(CocoaDryer, (-353.3, 300.2), TRACK),
+    standing(CocoaDryer, (-348.0, 288.1), TRACK),
+    standing(BananaShed, (-395.0, 347.8), (-0.0232, 0.9997)),
 ];
 
-pub(super) fn quarter() -> Quarter {
-    let lanes = vec![
-        // Straight through, past the cattle market.
-        lane(
-            &[(-320.0, 420.0), (-310.0, 330.0), (-255.0, 320.0), (-200.0, 310.0)],
-            0.1,
-            Life::Quiet,
-        ),
-        // Around the fields. The trucks take this one.
-        lane(
-            &[
-                (-320.0, 420.0),
-                (-352.0, 386.6),
-                (-375.0, 330.0),
-                (-360.0, 272.0),
-                (-315.0, 232.0),
-                (-250.0, 222.0),
-                (-205.0, 252.0),
-                (-200.0, 310.0),
-                (-140.0, 350.0),
-            ],
-            0.5,
-            Life::OpenRoad,
-        ),
-        lane(&[(-375.0, 330.0), (-310.0, 330.0)], 0.3, Life::OpenRoad),
-        // Between the bananas and the cocoa.
-        lane(&[(-250.0, 222.0), (-255.0, 320.0)], 0.05, Life::Quiet),
-    ];
-    let places = vec![
-        Place { kind: PlaceKind::Plantation, at: (-200.0, 310.0) },
-        Place { kind: PlaceKind::CattleMarket, at: (-310.0, 330.0) },
-    ];
-    Quarter {
-        places,
-        zone: Zone { area: AREA, layout: Layout::Winding, soil: Soil::ValleyClay },
-        lanes,
-    }
+/// Bananas south of the road and behind the cattle market, and cocoa behind the dryers.
+pub(super) const FIELDS: [Field; 3] = [
+    field(Crop::Banana, (-442.0, 380.0), (-212.0, 414.0), 10.0),
+    field(Crop::Banana, (-318.0, 250.0), (-212.0, 340.0), 10.0),
+    field(Crop::Cocoa, (-479.0, 240.0), (-366.0, 330.0), 13.0),
+];
+
+const fn standing(kind: BuildingKind, at: Point, towards: Point) -> Standing {
+    Standing { kind, at, towards }
+}
+
+const fn field(plant: Crop, low: Point, high: Point, apart: f32) -> Field {
+    Field { plant, area: Area { low, high }, apart }
 }

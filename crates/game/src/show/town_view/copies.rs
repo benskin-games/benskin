@@ -7,8 +7,12 @@ use std::{collections::HashMap, f32::consts::TAU};
 
 use bevy::prelude::*;
 
-use super::making::PLAIN;
+use super::{
+    light_copies::{is_food, light_copy},
+    making::PLAIN,
+};
 use crate::{
+    lamp_post,
     soup::Soup,
     town_look::{Look, Part, dress_of},
 };
@@ -26,61 +30,18 @@ const SOOT: Color = Color::srgb_u8(0x36, 0x36, 0x38);
 const TIN: Color = Color::srgb_u8(0xa3, 0xad, 0xb5);
 const CLAY: Color = Color::srgb_u8(0xb8, 0x5a, 0x34);
 const SACK: Color = Color::srgb_u8(0xcf, 0xc6, 0xae);
+const ONION: Color = Color::srgb_u8(0x8c, 0x3c, 0x4a);
+const LEAF: Color = Color::srgb_u8(0x83, 0x92, 0x3a);
+const HONEY: Color = Color::srgb_u8(0xb0, 0x8a, 0x32);
+const DARK_HONEY: Color = Color::srgb_u8(0x8f, 0x74, 0x2c);
+const AVOCADO: Color = Color::srgb_u8(0x30, 0x46, 0x28);
+const DARK_AVOCADO: Color = Color::srgb_u8(0x24, 0x32, 0x20);
 const DOUGH: Color = Color::srgb_u8(0xc8, 0x8c, 0x5a);
 const BARK: Color = Color::srgb_u8(0x6e, 0x3a, 0x26);
 const OLD_WOOD: Color = Color::srgb_u8(0x7a, 0x55, 0x40);
 const GREY_WOOD: Color = Color::srgb_u8(0x6a, 0x64, 0x5a);
 /// How many bumps the edge of a heap has.
 const SIDES: u8 = 10;
-
-/// The models that have a light copy, with the file of that copy. It shows the texture of the whole
-/// model.
-const LIGHT_COPIES: [(&str, &str); 39] = [
-    ("building-banana-shed", "building-banana-shed-light"),
-    ("building-cattle-pen", "building-cattle-pen-light"),
-    ("building-cattle-ramp", "building-cattle-ramp-light"),
-    ("building-cattle-shed", "building-cattle-shed-light"),
-    ("building-cocoa-dryer", "building-cocoa-dryer-light"),
-    ("building-zebu-statue", "building-zebu-statue-light"),
-    ("prop-basket-peppers", "prop-basket-peppers-light"),
-    ("prop-basket-tomatoes", "prop-basket-tomatoes-light"),
-    ("prop-crate-mangoes", "prop-crate-mangoes-light"),
-    ("prop-crate-oranges", "prop-crate-oranges-light"),
-    ("prop-crate-tomatoes", "prop-crate-tomatoes-light"),
-    ("prop-food-beignet-fire", "prop-food-beignet-fire-light"),
-    ("prop-food-beignet-stool", "prop-food-beignet-stool-light"),
-    ("prop-food-braise", "prop-food-braise-light"),
-    ("prop-food-breakfast", "prop-food-breakfast-light"),
-    ("prop-food-palm-wine", "prop-food-palm-wine-light"),
-    ("prop-food-pot", "prop-food-pot-light"),
-    ("prop-food-soya", "prop-food-soya-light"),
-    ("prop-food-water", "prop-food-water-light"),
-    ("prop-fuel-bottles", "prop-fuel-bottles-light"),
-    ("prop-goods-avocados", "prop-goods-avocados-light"),
-    ("prop-goods-charcoal", "prop-goods-charcoal-light"),
-    ("prop-goods-fish", "prop-goods-fish-light"),
-    ("prop-goods-greens", "prop-goods-greens-light"),
-    ("prop-goods-onions", "prop-goods-onions-light"),
-    ("prop-goods-peanuts", "prop-goods-peanuts-light"),
-    ("prop-goods-pineapples", "prop-goods-pineapples-light"),
-    ("prop-goods-plantains", "prop-goods-plantains-light"),
-    ("prop-goods-potatoes", "prop-goods-potatoes-light"),
-    ("prop-goods-roots", "prop-goods-roots-light"),
-    ("prop-goods-tomatoes", "prop-goods-tomatoes-light"),
-    ("prop-goods-watermelons", "prop-goods-watermelons-light"),
-    ("prop-sign-a-vendre", "prop-sign-a-vendre-light"),
-    ("prop-sign-coiffure", "prop-sign-coiffure-light"),
-    ("prop-sign-couture", "prop-sign-couture-light"),
-    ("prop-sign-marche", "prop-sign-marche-light"),
-    ("prop-sign-milestone", "prop-sign-milestone-light"),
-    ("prop-sign-photo", "prop-sign-photo-light"),
-    ("prop-sign-pneus", "prop-sign-pneus-light"),
-];
-
-/// The file of the light copy of this model, if it has one.
-pub(super) fn light_copy(model: &str) -> Option<&'static str> {
-    LIGHT_COPIES.iter().find(|(whole, _)| *whole == model).map(|&(_, light)| light)
-}
 
 /// What a heap lies in.
 #[derive(Clone, Copy, PartialEq)]
@@ -127,28 +88,30 @@ fn fruit(model: &str) -> Option<Fruit> {
             heap((0.42, 0.42), (0.56, 0.65), [BARK, OLD_WOOD], round(0.25, 0.42, CLAY))
         }
         "prop-goods-avocados" => {
-            heap((0.32, 0.27), (0.0, 0.34), [DARK_GREEN, GREEN], Holder::Nothing)
+            heap((0.34, 0.28), (0.0, 0.25), [AVOCADO, DARK_AVOCADO], Holder::Nothing)
         }
-        "prop-goods-fish" => heap((0.27, 0.27), (0.03, 0.15), [SOOT, BARK], round(0.25, 0.34, TIN)),
+        "prop-goods-fish" => {
+            heap((0.27, 0.27), (0.03, 0.12), [BARK, DOUGH], round(0.25, 0.34, TIN))
+        }
         "prop-goods-greens" => {
             heap((0.43, 0.27), (0.0, 0.13), [GREEN, DARK_GREEN], Holder::Nothing)
         }
         "prop-goods-onions" => {
-            heap((0.21, 0.21), (0.46, 0.6), [ORANGE, OLD_WOOD], round(0.2, 0.25, SACK))
+            heap((0.21, 0.21), (0.46, 0.6), [ONION, DARK_RED], round(0.2, 0.25, SACK))
         }
         "prop-goods-pineapples" => {
-            heap((0.24, 0.24), (0.24, 0.48), [GREEN, DARK_GREEN], round(0.22, 0.23, YELLOW))
+            heap((0.26, 0.24), (0.0, 0.36), [HONEY, DARK_HONEY], Holder::Nothing)
         }
-        "prop-goods-plantains" => heap((0.4, 0.34), (0.0, 0.38), [GREEN, YELLOW], Holder::Nothing),
+        "prop-goods-plantains" => heap((0.33, 0.24), (0.0, 0.46), [LEAF, HONEY], Holder::Nothing),
         "prop-goods-potatoes" => {
             heap((0.2, 0.2), (0.32, 0.47), [DOUGH, CANE], round(0.17, 0.24, SOOT))
         }
-        "prop-goods-roots" => heap((0.33, 0.3), (0.0, 0.26), [BARK, OLD_WOOD], Holder::Nothing),
+        "prop-goods-roots" => heap((0.25, 0.25), (0.0, 0.23), [BARK, OLD_WOOD], Holder::Nothing),
         "prop-goods-tomatoes" => {
-            heap((0.25, 0.25), (0.22, 0.37), [RED, DARK_RED], round(0.19, 0.29, BLUE))
+            heap((0.25, 0.25), (0.13, 0.31), [RED, DARK_RED], round(0.15, 0.29, BLUE))
         }
         "prop-goods-watermelons" => {
-            heap((0.37, 0.32), (0.0, 0.47), [GREEN, DARK_GREEN], Holder::Nothing)
+            heap((0.35, 0.3), (0.0, 0.42), [GREEN, DARK_GREEN], Holder::Nothing)
         }
         _ => return None,
     })
@@ -157,16 +120,33 @@ fn fruit(model: &str) -> Option<Fruit> {
 /// Which files a look is made of.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(super) enum Copy {
-    /// With the detail that only the game knows: see `dress_of`.
+    /// With the detail that only the game knows: see `dress_of`. The food is a mesh of its own.
     Whole,
     /// The light copy of each model that has one.
     Light,
+    /// The same without the food.
+    LightWithoutFood,
     /// Nothing in the place of the models that have a stand-in.
     WithoutStandIns,
 }
 
+/// Whether a look has more to show up close than its light copy. Its food is a mesh of its own.
+pub(super) fn has_more(look: Look) -> bool {
+    let more = |name| !is_food(name) && (light_copy(name).is_some() || dress_of(name).is_some());
+    let has_more = |part| matches!(part, Part::Model(name, _) if more(name));
+    lamp_post::is_one(look) || look.parts().into_iter().any(has_more)
+}
+
 /// All the models of a look together, or a plain box when one of them is missing.
 pub(super) fn soup_of(look: Look, models: &HashMap<&'static str, Soup>, copy: Copy) -> Soup {
+    let of_a_lamp = match copy {
+        Copy::Whole => lamp_post::Detail::Whole,
+        Copy::Light | Copy::LightWithoutFood => lamp_post::Detail::Light,
+        Copy::WithoutStandIns => lamp_post::Detail::Far,
+    };
+    if let Some(lamp) = lamp_post::soup(look, of_a_lamp) {
+        return lamp;
+    }
     let mut soup = Soup::default();
     for part in look.parts() {
         match part {
@@ -175,10 +155,16 @@ pub(super) fn soup_of(look: Look, models: &HashMap<&'static str, Soup>, copy: Co
                 soup.add(&plain, Transform::IDENTITY);
             }
             Part::Model(name, place) => {
-                if copy == Copy::WithoutStandIns && stand_in(name).is_some() {
+                let is_out = match copy {
+                    Copy::Whole | Copy::LightWithoutFood => is_food(name),
+                    Copy::WithoutStandIns => stand_in(name).is_some(),
+                    Copy::Light => false,
+                };
+                if is_out {
                     continue;
                 }
-                let light = light_copy(name).filter(|_| copy == Copy::Light);
+                let is_light = matches!(copy, Copy::Light | Copy::LightWithoutFood);
+                let light = light_copy(name).filter(|_| is_light);
                 let light = light.and_then(|it| models.get(it));
                 let Some(model) = light.or_else(|| models.get(name)) else {
                     let size = look.size();

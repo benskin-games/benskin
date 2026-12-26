@@ -14,14 +14,23 @@ use benskin_sim::{
 use benskin_streaming::domain::near::Band;
 use bevy::prelude::*;
 
-use crate::{bike, on_foot::Player, street, work::Work};
+use crate::{
+    bike,
+    on_foot::Player,
+    street,
+    travel::{MapStage, OnEachMap},
+    work::Work,
+};
 
+mod banks;
 mod grid;
 
+pub use banks::{Banks, Span};
 use grid::main_columns;
 pub use grid::{
     Grid, ROWS, SIDE_CELLS, WITH_A_STREET, columns, even, smooth_grid, stretches, yards, yards_grid,
 };
+pub(crate) use grid::{YARD_CELLS, squares};
 
 /// Length of a piece along its street, in metres.
 pub const PIECE_LENGTH: f32 = 20.0;
@@ -141,12 +150,7 @@ enum State {
 impl Stretch {
     fn new(pieces: Vec<Piece>) -> Self {
         let areas = pieces.iter().map(Piece::area);
-        let area = areas
-            .reduce(|one, other| Area {
-                low: (one.low.0.min(other.low.0), one.low.1.min(other.low.1)),
-                high: (one.high.0.max(other.high.0), one.high.1.max(other.high.1)),
-            })
-            .unwrap_or(Area::around((0.0, 0.0), (0.0, 0.0)));
+        let area = areas.reduce(Area::with).unwrap_or(Area::around((0.0, 0.0), (0.0, 0.0)));
         Self { pieces, area, state: State::Away }
     }
 
@@ -191,8 +195,8 @@ impl Plugin for GroundPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<Shape>()
             .init_resource::<Town>()
-            .add_systems(Startup, spawn.in_set(crate::Builds::Ground))
-            .add_systems(PostStartup, load_around_the_bike)
+            .on_each_map(MapStage::Now, || (spawn, banks::spawn).in_set(crate::Builds::Ground))
+            .on_each_map(MapStage::After, || load_around_the_bike)
             .add_systems(FixedUpdate, load_around_the_bike.before(bike::drive));
     }
 }

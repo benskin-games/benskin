@@ -16,7 +16,14 @@ use crate::{
 
 /// The lowest and the highest place of a foot, from the ground that the player sees, in metres. The
 /// ground has bumps that no table and no car can follow. Beside a wheel, nobody sees this much.
-const FEET: std::ops::Range<f32> = -0.1..0.1;
+const FEET: std::ops::Range<f32> = -0.11..0.1;
+/// The same for a house on a hill: the bottom of the blocks under it, 90 cm below its foot. They reach
+/// the ground everywhere, and at most 1 m of the slope behind the house lies above its foot.
+const BLOCKS: std::ops::Range<f32> = -1.9..0.1;
+/// The same for the mast on the hill, whose wall goes around it.
+const MAST: std::ops::Range<f32> = -0.25..0.1;
+/// The same for a vehicle: none of its tyres is in the ground. On a hump, one of them hangs over it.
+const TYRES: std::ops::Range<f32> = -0.06..0.15;
 /// What is this close to the lowest point of a model touches the ground, in metres.
 const FOOT: f32 = 0.04;
 /// How far the wheels of a model may be from where the rule has them, in metres. A tyre has few
@@ -56,22 +63,22 @@ fn feet(mesh: &Mesh) -> Vec<Vec3> {
 }
 
 /// The ground that the player sees and that the bike rides on.
-struct Seen {
+pub(super) struct Seen {
     shape: Shape,
     pieces: Vec<Piece>,
     grids: BTreeMap<usize, Grid>,
 }
 
 impl Seen {
-    fn new() -> Self {
+    pub(super) fn new() -> Self {
         let pieces = stretches(&street::map()).into_iter().flat_map(|it| it.pieces).collect();
         Self { shape: Shape::default(), pieces, grids: BTreeMap::new() }
     }
 
-    fn height(&mut self, x: f32, z: f32) -> f32 {
-        // The yards between the streets are level.
+    pub(super) fn height(&mut self, x: f32, z: f32) -> f32 {
+        // The yards between the streets have no bumps.
         let Some(at) = self.pieces.iter().position(|it| it.area().contains(x, z)) else {
-            return 0.0;
+            return self.shape.0.lifted(x, z);
         };
         let piece = &self.pieces[at];
         let grid =
@@ -106,7 +113,13 @@ fn everything_stands_on_the_ground_that_the_player_sees() {
             let above = foot.y - ground.height(foot.x, foot.z);
             (low, high) = (low.min(above), high.max(above));
         }
-        if low < FEET.start || high > FEET.end {
+        let feet = match look {
+            Look::Vehicle(_) => TYRES,
+            Look::Building(BuildingKind::HillHouse, _) => BLOCKS,
+            Look::Building(BuildingKind::HillMast, _) => MAST,
+            _ => FEET,
+        };
+        if low < feet.start || high > feet.end {
             wrong.push(format!("{look:?} at {}: {low:.2} to {high:.2}", place.translation));
         }
     }

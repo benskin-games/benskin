@@ -51,7 +51,8 @@ is that of the file without `-small`: `zebu-black` for `zebu-black-small.png`. T
 `assets/textures/manifest.toml` at the start. A texture that it does not name keeps the small size
 that its model holds. A model also shows that one until a larger size than 64 px is there.
 
-`just play` brings 97 textures of people, animals and vehicles, at 2048 px: about 320 MB, once.
+`just play` brings 113 textures of people, animals, vehicles, ministries and earth houses, at 2048 px. That is
+about 350 MB, once.
 [large-textures.txt](../../scripts/large-textures.txt) names the commit and the SHA-256 of each. A
 model that changes needs its new line there, and a test says so. Without a network, the game plays
 with the small textures.
@@ -66,7 +67,7 @@ one can have another layout, and the model would show wrong colours.
 | Build | Formats | Largest size |
 |---|---|---:|
 | `just package`, after `just desktop-textures` | `bc7` | 2048 px |
-| `just web` | `bc7` and `etc2`. A browser loads one of them | 1024 px |
+| `just web`, which nobody publishes | `bc7` and `etc2`. A browser loads one of them | 1024 px |
 | `just android`, from `target/phone-textures` | `etc2` | 512 px |
 
 Each takes the baked files that exist, and says so when there are none. For the phone, first run
@@ -94,7 +95,7 @@ the next frame, during a ride too.
 | Medium | Medium | Medium | Medium |
 | High | Medium | Medium | High |
 
-The memory for textures is part of the 400 MB of [the budgets](budgets.md).
+The memory for textures is part of the limit for memory in [the budgets](budgets.md#memory).
 
 ## What is not built yet
 

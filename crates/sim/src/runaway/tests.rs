@@ -107,7 +107,7 @@ fn a_driver_who_rides_on_or_stays_loses_only_the_fare() {
             let mut other = [Comfort::default()];
             let (end, seconds, runner) =
                 chase(way, &mut other, |driver, _| driver.ride(throttle, 0.0));
-            let outcome = runner.outcome(end, &tariffs());
+            let outcome = runner.outcome(end, 300, &tariffs());
             assert_eq!((end, outcome.recovered), (End::Gone, 0));
             assert_eq!(other[0].mood(), Mood::Calm);
             assert!(throttle == 0.0 || seconds < 10.0, "still followed after {seconds} s");
@@ -120,7 +120,7 @@ fn a_driver_who_never_moves_never_chased() {
     let mut other = [Comfort::default()];
     let (end, _, runner) = chase((1.0, 0.0), &mut other, |driver, _| driver.ride(0.0, 0.0));
     let nothing = RunawayOutcome { recovered: 0, tip_lost: 0, delay: 0 };
-    assert_eq!(runner.outcome(end, &tariffs()), nothing);
+    assert_eq!(runner.outcome(end, 300, &tariffs()), nothing);
     assert_eq!(other, [Comfort::default()]);
 }
 
@@ -128,9 +128,9 @@ fn a_driver_who_never_moves_never_chased() {
 fn a_caught_runner_pays_the_fare() {
     let runner = Runaway { chased: 4.2, ..Runaway::from((0.0, 0.0), (1.0, 0.0)) };
     let tariffs = tariffs();
-    let outcome = runner.outcome(End::Caught, &tariffs);
-    assert_eq!((outcome.recovered, outcome.delay), (tariffs.income.fare, 5));
-    assert_eq!(runner.outcome(End::Gone, &tariffs).recovered, 0);
+    let outcome = runner.outcome(End::Caught, 850, &tariffs);
+    assert_eq!((outcome.recovered, outcome.delay), (850, 5));
+    assert_eq!(runner.outcome(End::Gone, 850, &tariffs).recovered, 0);
 }
 
 #[test]

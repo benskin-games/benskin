@@ -1,6 +1,10 @@
 use std::collections::HashSet;
 
-use super::*;
+use super::{
+    strangers::{STRANGERS, Stranger},
+    *,
+};
+use crate::region::Region;
 
 #[test]
 fn the_versions_of_a_joke_follow_each_other() {
@@ -33,6 +37,25 @@ fn every_line_stays_long_enough_to_read_and_never_long() {
     for line in PASSENGERS.iter().flat_map(Passenger::lines) {
         for language in Language::ALL {
             assert!((2.0..=5.5).contains(&line.reading_time(language)), "{}", line.en);
+        }
+    }
+}
+
+/// Real towns, quarters and peoples of Cameroon, in small letters. A player from a place that the game
+/// leaves out must not feel forgotten, so it names none: see `docs/reference/names.md`.
+const REAL: &str = "akwa bafoussam bamenda bamil bamoun bassa bastos bonanjo buea deido douala duala ewondo \
+    foulb garoua haoussa hausa kribi limbe maroua mbouda mokolo nkongsamba sawa yaound";
+
+#[test]
+fn nobody_names_a_real_town_or_people() {
+    let passengers = PASSENGERS.iter().flat_map(Passenger::lines);
+    let strangers = STRANGERS.iter().flat_map(Stranger::lines);
+    let lines = passengers.chain(strangers).flat_map(|line| [line.fr, line.en]);
+    let towns = Region::ALL.into_iter().filter_map(Region::name);
+    for words in lines.chain(towns) {
+        let small = words.to_lowercase();
+        for word in small.split(|letter: char| !letter.is_alphabetic()) {
+            assert!(!REAL.split_whitespace().any(|real| word.starts_with(real)), "{words}");
         }
     }
 }
@@ -147,7 +170,7 @@ const VERSION_3: [(&str, &str, Moment, &str); 60] = [
     ("Mami Ngo", "1c", Moment::Boarding, "Tu ne sais pas mais je t'ai vu naître hein !"),
     ("Mami Ngo", "2a", Moment::Traffic, "Look, c'est la sœur de ta voisine, non ?"),
     ("Mami Ngo", "2b", Moment::Traffic, "Bonjour madame ! ... Tu ne la connais pas ?"),
-    ("Mami Ngo", "2c", Moment::Traffic, "Tout Douala me doit un bonjour."),
+    ("Mami Ngo", "2c", Moment::Traffic, "Tout Big Wata me doit un bonjour."),
     ("Mami Ngo", "3a", Moment::Bump, "Doucement ! J'ai connu ton père avant ta moto."),
     ("Mami Ngo", "3b", Moment::Bump, "Ce trou-là, je le connais depuis longtemps."),
     ("Mami Ngo", "3c", Moment::Bump, "Ma fille habite juste après ce trou."),
@@ -179,7 +202,7 @@ const VERSION_3: [(&str, &str, Moment, &str); 60] = [
     ("Papa Émile", "1b", Moment::Boarding, "De mon temps, les motos avaient des freins."),
     ("Papa Émile", "1c", Moment::Boarding, "Je m'assois, tu roules doucement, d'accord ?"),
     ("Papa Émile", "2a", Moment::Traffic, "À mon époque, le bouchon était une ligne."),
-    ("Papa Émile", "2b", Moment::Traffic, "Douala était plus petite, et plus lente."),
+    ("Papa Émile", "2b", Moment::Traffic, "Big Wata était plus petite, et plus lente."),
     ("Papa Émile", "2c", Moment::Traffic, "On arrivait tranquille, même en retard."),
     ("Papa Émile", "3a", Moment::Bump, "Doucement ! J'ai des souvenirs fragiles."),
     ("Papa Émile", "3b", Moment::Bump, "Ce trou m'a rappelé ma jeunesse."),

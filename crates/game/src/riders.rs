@@ -15,32 +15,35 @@ use bevy::prelude::*;
 use crate::{
     bike::{self, Asked, Bike, Driven, Motorbike, Wobbling},
     crossing,
+    games::OpenGame,
     ground::{Shape, Town},
     hazard,
     headlamp::HeadlampSwitch,
     on_foot::Player,
     rivals::{Respected, Taken},
+    seeds::{Behaviour, Seeds},
     street,
+    travel::{GoThere, MapStage, OnEachMap},
 };
 
 mod choosing;
 mod clients;
+mod start;
 
 use choosing::{BikesNearby, choose, look_around, steer};
 pub use clients::Waving;
 use clients::{board, find_the_lanes, wait_somewhere_else};
+use start::{clear, measure_the_road, spawn};
 
 /// Distance to the player under which a rider has physics and makes choices, and distance over
 /// which they only slide along the street, in metres.
 const NEAR: Band = Band { enter: 70.0, leave: 85.0 };
 /// How far from the player the riders stay, along the street, in metres.
 const END: f32 = street::HALF_LENGTH - 10.0;
+/// The near end of the riders' part of the main street of the large town, along `z`, in metres.
+const NEAR_END: f32 = street::ENDS.1 - 10.0;
 /// A rider starts at least this far from the player, in metres.
 const OUT_OF_SIGHT: f32 = 150.0;
-/// Height and length of what touches another bike in a load wider than the bike, in metres. It is
-/// low on purpose: a bike only touches another one at the height of its own collider.
-const LOAD: Vec3 = Vec3::new(0.0, 0.3, 0.5);
-
 /// The riders on the street.
 #[derive(Resource, Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Traffic {
@@ -60,7 +63,7 @@ impl Traffic {
     pub const EMPTY: Self = Self { seed: 0, from_the_front: 0, same_way: 0, clients: 0 };
 }
 
-/// The part of the main street and of the road out where the riders ride.
+/// The part of the main street where the riders ride.
 #[derive(Resource, Debug, Clone, Copy, PartialEq)]
 pub struct RidersRoad {
     /// Its far end, along `z`.
@@ -73,7 +76,7 @@ pub struct RidersRoad {
 
 impl RidersRoad {
     /// The street inside the neighbourhood, from one end to the other.
-    pub const STREET: Self = Self { far: -END, near: END, around_the_player: false };
+    pub const STREET: Self = Self { far: -END, near: NEAR_END, around_the_player: false };
 
     /// The part that the riders use while the player is at `player`: its far and its near end.
     fn now(&self, player: f32) -> (f32, f32) {
@@ -88,7 +91,7 @@ impl RidersRoad {
 
 impl Default for RidersRoad {
     fn default() -> Self {
-        Self { far: street::FAR_END + 10.0, near: END, around_the_player: true }
+        Self { far: street::ENDS.0 + 10.0, near: NEAR_END, around_the_player: true }
     }
 }
 
@@ -105,6 +108,8 @@ pub struct Touched {
     pub closing: f32,
     /// Whether one of them is the player's.
     pub player: bool,
+    /// Where they touched.
+    pub at: Vec3,
 }
 
 /// Someone else on a moto-taxi.
@@ -198,10 +203,12 @@ impl Plugin for RidersPlugin {
             .init_resource::<BikesNearby>()
             .init_resource::<Town>()
             .init_resource::<Respected>()
+            .init_resource::<Seeds>()
             .add_message::<Touched>()
             .add_message::<Taken>()
             .add_observer(touch)
-            .add_systems(PostStartup, (spawn, find_the_lanes))
+            .on_each_map(MapStage::After, || (measure_the_road, (spawn, find_the_lanes)).chain())
+            .add_systems(OpenGame, (clear, spawn).chain().after(GoThere))
             .add_systems(
                 FixedUpdate,
                 (
@@ -224,12 +231,12 @@ impl Plugin for RidersPlugin {
 
 /// A rider who comes towards the player from `z`. `number` spreads the choices of the riders.
 pub fn from_the_front(shape: &Shape, seed: u64, number: u32, z: f32) -> impl Bundle {
-    moto_taxi(shape, OtherRider::new(Manner::Ordinary, seed, number, 0, 1.0), z)
+    moto_taxi(shape, OtherRider::new(Manner::Ordinary, seed, number, 0, 1.0), number, z)
 }
 
 /// A rider at `z` who goes the same way as the player at the start, towards -z.
 pub fn the_same_way(shape: &Shape, manner: Manner, seed: u64, number: u32, z: f32) -> impl Bundle {
-    moto_taxi(shape, OtherRider::new(manner, seed, number, 0, -1.0), z)
+    moto_taxi(shape, OtherRider::new(manner, seed, number, 0, -1.0), number, z)
 }
 
 /// How far a load is behind the middle of the bike, in metres. The goat is on the lap.
@@ -239,20 +246,15 @@ pub(crate) fn load_behind(manner: Manner) -> f32 {
 
 /// The bike, as wide as its load.
 fn collider(manner: Manner) -> Collider {
-    let width = 2.0 * manner.half_width();
-    if width <= bike::SIZE.x {
-        return bike::collider();
-    }
-    let load = Collider::cuboid(width, LOAD.y, LOAD.z);
-    let bike = (Vec3::ZERO, Quat::IDENTITY, bike::collider());
-    Collider::compound(vec![bike, (Vec3::Z * load_behind(manner), Quat::IDENTITY, load)])
+    bike::collider_with_a_load(2.0 * manner.half_width(), load_behind(manner))
 }
 
-fn moto_taxi(shape: &Shape, rider: OtherRider, z: f32) -> impl Bundle {
+/// `look` decides the rider and the colour of the bike.
+fn moto_taxi(shape: &Shape, rider: OtherRider, look: u32, z: f32) -> impl Bundle {
     let place = rider.start(shape, z);
     let velocity = LinearVelocity(bike::heading(&place) * rider.choice.speed);
     let collider = collider(rider.manner());
-    let look = TaxiLook { number: rider.number, manner: rider.manner() };
+    let look = TaxiLook { number: look, manner: rider.manner() };
     (
         Name::new("Other rider"),
         (rider, look),
@@ -261,35 +263,6 @@ fn moto_taxi(shape: &Shape, rider: OtherRider, z: f32) -> impl Bundle {
         velocity,
         CollisionEventsEnabled,
     )
-}
-
-fn spawn(mut commands: Commands, traffic: Res<Traffic>, shape: Res<Shape>) {
-    let count = u32::from(traffic.from_the_front);
-    for number in 0..count {
-        let z = -END * (number + 1) as f32 / count as f32;
-        commands.spawn((from_the_front(&shape, traffic.seed, number, z), Far));
-    }
-    for number in 0..traffic.same_way {
-        let pair = f32::from(number / 2);
-        let (manner, z) = if number.is_multiple_of(2) {
-            (load(traffic.seed, number), -45.0 - 70.0 * pair)
-        } else {
-            (Manner::Hurried, 60.0 + 70.0 * pair)
-        };
-        let number = count + u32::from(number);
-        commands.spawn((the_same_way(&shape, manner, traffic.seed, number, z.min(END)), Far));
-    }
-    for number in 0..u32::from(traffic.clients) {
-        let client = Waving { number, turn: 0, away: None };
-        let place = client.place(&traffic, &shape, (-END, END));
-        let who = client.who(&traffic);
-        commands.spawn((Name::new("Waving client"), client, who, place, Visibility::default()));
-    }
-}
-
-fn load(seed: u64, number: u8) -> Manner {
-    const LOADS: [Manner; 3] = [Manner::ThreeClients, Manner::WithMattress, Manner::WithGoat];
-    LOADS[((seed + u64::from(number / 2)) % 3) as usize]
 }
 
 /// A rider too far from the player to need physics.
@@ -324,7 +297,7 @@ fn come_near(
 /// road, so this also holds for a rider next to the player.
 fn start_again(
     mut commands: Commands,
-    traffic: Res<Traffic>,
+    (traffic, seeds): (Res<Traffic>, Res<Seeds>),
     shape: Res<Shape>,
     road: Res<RidersRoad>,
     player: Player<Without<OtherRider>>,
@@ -342,7 +315,8 @@ fn start_again(
         if !seen {
             let OtherRider { towards, number, crossings, .. } = *rider;
             let manner = rider.manner();
-            *rider = OtherRider::new(manner, traffic.seed, number, crossings + 1, towards);
+            let seed = seeds.with(Behaviour::Riders, traffic.seed);
+            *rider = OtherRider::new(manner, seed, number, crossings + 1, towards);
             *place = rider.start(&shape, start);
         }
     }
@@ -376,6 +350,7 @@ fn touch(
     let closing = pair[0].2.0.distance(pair[1].2.0);
     let apart = pair[0].0.translation - pair[1].0.translation;
     let player = pair.iter().any(|bike| bike.4);
+    let at = pair[1].0.translation + apart / 2.0;
     let mut felt = false;
     for ((place, velocity, _, wobbling, _), away) in pair.iter_mut().zip([apart, -apart]) {
         if !wobbling.0.is_over() {
@@ -388,7 +363,7 @@ fn touch(
         wobbling.0 = Wobble::after_a_touch(closing, place.right().dot(away) < 0.0);
     }
     if felt {
-        touched.write(Touched { closing, player });
+        touched.write(Touched { closing, player, at });
     }
 }
 

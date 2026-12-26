@@ -19,10 +19,12 @@ use bevy::{
 use fastrand::Rng;
 
 use crate::{
-    daylight::Daylight,
+    daylight::{Daylight, NIGHT_ENDS},
     mirror::Eye,
     quality::{self, QualityChoice},
+    seeds::Seeds,
     sky::{Air, StreetLight},
+    travel::Stays,
     view::CREAM,
     weather::{self, Day, DaysBefore},
     wet::embedded,
@@ -61,6 +63,7 @@ const EVENING_SHADE: Vec3 = Vec3::new(0.62, 0.3, 0.27);
 const DUSK: Vec3 = Vec3::new(0.42, 0.5, 0.78);
 
 #[derive(Component)]
+#[require(Stays)]
 pub(crate) struct Dome;
 
 /// How the sky looks now. `dome.wesl` says what each number is.
@@ -146,22 +149,27 @@ fn spawn(
     ));
 }
 
+/// The seed of the day that the clouds belong to, and the hour a moment ago.
+type LastSeen = Option<(u64, f32)>;
+
 /// The dome follows the player, and shows the hour and the weather.
 pub(crate) fn color(
     time: Res<Time>,
     (light, air, day): (Res<StreetLight>, Res<Air>, Res<Day>),
-    (days, mut clouds_of): (Option<Res<DaysBefore>>, Local<Option<DaysBefore>>),
+    (days, seeds): (Option<Res<DaysBefore>>, Option<Res<Seeds>>),
     tier: Option<Res<QualityChoice>>,
     camera: Single<&Transform, (Eye, Without<Dome>)>,
-    mut heavens: ResMut<Assets<Heaven>>,
+    (mut heavens, mut clouds_of): (ResMut<Assets<Heaven>>, Local<LastSeen>),
     mut domes: Query<(&MeshMaterial3d<Heaven>, &mut Transform), With<Dome>>,
 ) {
-    let today = days.map(|days| *days).unwrap_or_default();
-    // Another day has other clouds.
-    let fresh = (*clouds_of != Some(today)).then(|| {
-        *clouds_of = Some(today);
-        anywhere(weather::seed_of(today.0))
-    });
+    let days = days.map(|days| *days).unwrap_or_default();
+    let seeds = seeds.map(|seeds| *seeds).unwrap_or_default();
+    let today = weather::seed_of(days.0, &seeds);
+    // Another day has other clouds, and so has another game. But who saw the morning come goes on
+    // under the same ones.
+    let before = clouds_of.replace((today, day.hour()));
+    let is_other = before.is_none_or(|(seen, hour)| seen != today && hour < SEES_THE_MORNING);
+    let fresh = is_other.then(|| anywhere(today));
     let steps = quality::now(tier).settings().cloud_steps;
     for (material, mut place) in &mut domes {
         place.translation = camera.translation;
@@ -172,9 +180,13 @@ pub(crate) fn color(
         let hour = Daylight::at(day.hour());
         heaven.look = Look { drift, living, ..Look::of(&hour, &light, &air) };
         heaven.look.steps = f32::from(steps);
-        (heaven.look.flash, heaven.look.flash_at) = lightning::at(time.elapsed_secs(), air.rain());
+        (heaven.look.flash, heaven.look.flash_at) =
+            lightning::at(time.elapsed_secs(), air.rain(), &seeds);
     }
 }
+
+/// Who was awake at this hour, 6:45, sees the same clouds at 7:00.
+const SEES_THE_MORNING: f32 = NIGHT_ENDS - 0.25;
 
 /// Where the day of this seed finds its clouds, and how they bend.
 fn anywhere(seed: u64) -> [Vec4; 2] {
@@ -297,12 +309,21 @@ mod tests {
 
     #[test]
     fn no_two_days_have_the_same_clouds() {
-        let places: Vec<_> = (0..200).map(|days| anywhere(weather::seed_of(days))[0]).collect();
+        let seeds = Seeds::default();
+        let places: Vec<_> =
+            (0..200).map(|days| anywhere(weather::seed_of(days, &seeds))[0]).collect();
         for (at, one) in places.iter().enumerate() {
             // Less than this apart, the second sky would show the clouds of the first one.
             let near = places[..at].iter().filter(|it| it.xy().distance(one.xy()) < 1.0);
             assert!(near.count() == 0, "day {at}");
         }
+    }
+
+    #[test]
+    fn another_game_has_other_clouds_on_the_same_day() {
+        let [one, other] = [1, 2].map(|game| Seeds(benskin_sim::seeds::Seeds::of_game(game)));
+        let places = [one, other].map(|seeds| anywhere(weather::seed_of(0, &seeds)));
+        assert_ne!(places[0], places[1]);
     }
 
     #[test]

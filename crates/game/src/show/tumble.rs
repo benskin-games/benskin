@@ -6,10 +6,14 @@ use bevy::{
     app::AnimationSystems, ecs::system::SystemParam, prelude::*, transform::TransformSystems,
 };
 
-use crate::ground::{Ground, Shape};
+use crate::{
+    ground::{Ground, Shape},
+    patch::Lying,
+};
 
 mod body;
 
+pub(crate) use body::FEET;
 pub(crate) use body::{Body, POINTS};
 use body::{HIPS, LIMBS, NAMES, NECK, STEP, off_the_ground};
 
@@ -40,7 +44,7 @@ impl Tumble {
 
 /// The bones of a model, in the order of [`NAMES`].
 #[derive(Component, Debug, Clone, Default)]
-pub(crate) struct Bones(Option<[Entity; POINTS]>);
+pub(crate) struct Bones(pub(crate) Option<[Entity; POINTS]>);
 
 /// Finds the bones of a model.
 #[derive(SystemParam)]
@@ -83,8 +87,12 @@ impl Plugin for TumblePlugin {
     fn build(&self, app: &mut App) {
         app.add_systems(Update, (find_the_bones, fall).chain()).add_systems(
             PostUpdate,
-            bend.after(AnimationSystems).before(TransformSystems::Propagate),
+            (bend, darken_the_ground)
+                .chain()
+                .after(AnimationSystems)
+                .before(TransformSystems::Propagate),
         );
+        app.add_observer(leave_the_ground);
     }
 }
 
@@ -154,10 +162,10 @@ pub(crate) fn fall(time: Res<Time>, walls: Walls, mut bodies: Query<&mut Tumble>
     }
 }
 
-type Places<'w, 's> = Query<'w, 's, (&'static mut Transform, Option<&'static ChildOf>)>;
+pub(crate) type Places<'w, 's> = Query<'w, 's, (&'static mut Transform, Option<&'static ChildOf>)>;
 
 /// Where this entity is now, before the engine works it out.
-fn place_of(entity: Entity, places: &Places) -> Transform {
+pub(crate) fn place_of(entity: Entity, places: &Places) -> Transform {
     let mut place = Transform::IDENTITY;
     let mut next = Some(entity);
     while let Some((own, parent)) = next.and_then(|it| places.get(it).ok()) {
@@ -167,13 +175,13 @@ fn place_of(entity: Entity, places: &Places) -> Transform {
     place
 }
 
-fn holder_of(entity: Entity, places: &Places) -> Transform {
+pub(crate) fn holder_of(entity: Entity, places: &Places) -> Transform {
     let parent = places.get(entity).ok().and_then(|it| it.1).map(ChildOf::parent);
     parent.map_or(Transform::IDENTITY, |parent| place_of(parent, places))
 }
 
 /// The clips have moved the bones already: each one turns from there to where the body has it.
-fn bend(models: Query<(&Tumble, &Bones)>, mut places: Places) {
+pub(crate) fn bend(models: Query<(&Tumble, &Bones)>, mut places: Places) {
     for (tumble, bones) in &models {
         let Some(bones) = bones.0 else { continue };
         let clip = bones.map(|bone| place_of(bone, &places));
@@ -199,6 +207,46 @@ fn bend(models: Query<(&Tumble, &Bones)>, mut places: Places) {
             turn(start, Quat::from_rotation_arc(was, is) * trunk, &mut places);
         }
         debug_assert_eq!(LIMBS[0].0, NECK);
+        if tumble.weight > 0.0 && tumble.weight < 1.0 {
+            let lowest = |points: &[Vec3]| points.iter().map(|it| it.y).fold(f32::MAX, f32::min);
+            let wanted = lowest(&from).lerp(lowest(to), tumble.weight);
+            let is = lowest(&bones.map(|bone| place_of(bone, &places).translation));
+            let holder = holder_of(bones[HIPS], &places).compute_affine().inverse();
+            // Whoever gets up turns and rises at once: without this, they would float.
+            if let Ok((mut place, _)) = places.get_mut(bones[HIPS]) {
+                place.translation += holder.transform_vector3(Vec3::Y * (wanted - is));
+            }
+        }
+    }
+}
+
+type Patches<'w, 's> = Query<'w, 's, (Entity, &'static ChildOf), With<Lying>>;
+
+/// The dark patch on the ground stays under the body, between the hips and the feet.
+fn darken_the_ground(models: Query<&Bones, With<Tumble>>, patches: Patches, mut places: Places) {
+    for (patch, model) in &patches {
+        let Ok(Bones(Some(bones))) = models.get(model.parent()) else { continue };
+        let [one, other] = FEET;
+        let points = [HIPS, one, other].map(|at| place_of(bones[at], &places).translation);
+        let middle = points.iter().sum::<Vec3>() / points.len() as f32;
+        let back = place_of(model.parent(), &places).compute_affine().inverse();
+        let under = back.transform_point3(middle);
+        if let Ok((mut place, _)) = places.get_mut(patch) {
+            place.translation = under.with_y(place.translation.y);
+        }
+    }
+}
+
+/// Whoever is on their feet has the patch below them again.
+fn leave_the_ground(
+    gone: On<Remove<Tumble>>,
+    patches: Patches,
+    mut places: Query<&mut Transform, With<Lying>>,
+) {
+    for (patch, _) in patches.iter().filter(|it| it.1.parent() == gone.entity) {
+        if let Ok(mut place) = places.get_mut(patch) {
+            place.translation = Vec3::Y * place.translation.y;
+        }
     }
 }
 
@@ -245,6 +293,50 @@ mod tests {
             .unwrap();
         for (at, (is, wanted)) in there.iter().zip(points).enumerate() {
             assert!(is.distance(wanted) < 0.15, "{}: {is} and not {wanted}", NAMES[at]);
+        }
+    }
+
+    #[test]
+    fn the_dark_patch_goes_with_the_body_and_back() {
+        let mut world = World::new();
+        world.add_observer(leave_the_ground);
+        let model = model(&mut world);
+        let lying = Lying { mesh: Handle::default(), reach: 9.0, moves: true };
+        let patch = world.spawn((lying, Transform::from_xyz(0.0, 0.03, 0.0), ChildOf(model))).id();
+        let far = STANDS.map(|at| at + Vec3::X * 5.0);
+        let tumble = Tumble::new(Body::new(far, Vec3::ZERO, Vec3::ZERO));
+        world.entity_mut(model).insert(tumble);
+        world.run_system_once(find_the_bones).unwrap();
+        world.run_system_once(bend).unwrap();
+        world.run_system_once(darken_the_ground).unwrap();
+        let place = |world: &World| world.get::<Transform>(patch).unwrap().translation;
+        // The model stands at 3 m.
+        assert!((place(&world).x - 2.0).abs() < 0.3, "{}", place(&world));
+        world.entity_mut(model).remove::<Tumble>();
+        world.flush();
+        assert_eq!(place(&world), Vec3::Y * 0.03);
+    }
+
+    #[test]
+    fn whoever_gets_up_stays_on_the_ground() {
+        for weight in [0.2, 0.5, 0.8] {
+            let mut world = World::new();
+            let model = model(&mut world);
+            let mut body = Body::new(STANDS, Vec3::new(1.0, 1.0, 4.0), Vec3::Z * 2.0);
+            for _ in 0..90 {
+                body.step(&|at, thick| off_the_ground(at, thick, 0.0));
+            }
+            world.entity_mut(model).insert(Tumble { weight, ..Tumble::new(body) });
+            world.run_system_once(find_the_bones).unwrap();
+            world.run_system_once(bend).unwrap();
+            let bones = world.get::<Bones>(model).unwrap().0.unwrap();
+            let lowest = world
+                .run_system_once(move |places: Places| {
+                    let heights = bones.map(|bone| place_of(bone, &places).translation.y);
+                    heights.into_iter().fold(f32::MAX, f32::min)
+                })
+                .unwrap();
+            assert!((-0.05..0.2).contains(&lowest), "{lowest} m above the ground at {weight}");
         }
     }
 

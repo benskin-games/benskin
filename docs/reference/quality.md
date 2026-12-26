@@ -2,6 +2,7 @@
 
 The player picks one of three quality tiers. What a tier draws depends on the platform:
 a computer draws more on `low` than a phone does, and a browser draws the least.
+[Nobody publishes the browser version](budgets.md#no-browser-version) any more.
 
 | Tier | Browser | Phone | Computer |
 |---|---|---|---|
@@ -14,17 +15,26 @@ A browser on a computer counts as a browser. The code asks for the level, never 
 
 | Level | Anti-aliasing | Shadows | Shadow map | Cascades | Shadows reach | Street lamps lit at once | Bulbs of shops and stalls lit at once | Lamps of vehicles that light the road at once | Drops in each block of rain | Splashes and puffs of dust at once | Steps through the clouds |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| Least | off | off | 1024 | 1 | - | 1 | 1 | 1 | 30 | 48 | 4 |
-| Light | off | off | 1024 | 1 | - | 2 | 2 | 2 | 50 | 96 | 4 |
-| Medium | 2 samples | under a strong sun, and in the evening | 2048 | 2 | 25 m | 4 | 6 | 5 | 80 | 160 | 8 |
-| Strong | 4 samples | under a strong sun, and in the evening | 4096 | 4 | 25 m | 6 | 10 | 7 | 120 | 256 | 14 |
-| Full | 8 samples | under a strong sun, and in the evening | 4096 | 4 | 60 m | 10 | 16 | 8 | 180 | 384 | 24 |
+| Least | off | off | 1024 | 1 | - | 1 | 1 | 1 | 60 | 80 | 4 |
+| Light | off | off | 1024 | 1 | - | 2 | 2 | 2 | 100 | 150 | 4 |
+| Medium | 2 samples | under a strong sun, and in the evening | 2048 | 2 | 25 m | 4 | 6 | 5 | 170 | 250 | 8 |
+| Strong | 4 samples | under a strong sun, and in the evening | 4096 | 4 | 50 m | 6 | 10 | 7 | 260 | 400 | 14 |
+| Full | 8 samples | under a strong sun, and in the evening | 4096 | 4 | 150 m | 10 | 16 | 8 | 380 | 600 | 24 |
 
 Some graphics chips do not offer 2 samples: Medium then turns
 anti-aliasing off. Where a chip does not offer 8, Full takes 4.
 
-The evening casts shadows from 16:00 until the sun sets at 18:30.
+The evening casts shadows from 16:00 until the sun sets at 18:30. When the weather or the hour
+changes, all shadows get darker or paler together, and they always reach equally far.
 The moon and the lamps cast none. The browser draws one cascade at most.
+
+The level also sets how many cars drive around the player. It is 3 on Least, 4 on Light,
+8 on Medium, 12 on Strong and 16 on Full. Every level has the same parked vehicles.
+
+On Least and Light, a crash throws at most 4 fragments of the bike at a time. The levels above throw all of them.
+
+Everything also has a soft dark patch under it. It fades out with the distance: on Strong and Full
+twice as far away as on the levels below.
 
 Every level shows the light that the ground sends back to walls, and the pale horizon.
 
@@ -40,9 +50,14 @@ Every level shows a soft glow around each lamp, each bulb and each cooking fire,
 nothing. The headlamp of the player always comes first among the lamps that light the road.
 
 Every level shows the same water: muddy puddles, water in the ruts of a wet street, and rings of rain.
-Wheels, feet and hooves push it, and their waves run out and meet each other. At a shore
-they turn back, so a wave only reaches another puddle through water. The rules of the weather
-are the same on all of them.
+The wheels of bikes and cars, hooves and the feet of everyone who walks push it, and their waves run out and meet each other. At a
+shore they turn back, so a wave only reaches another puddle through water. Before the rain and in its first
+half minute, gusts of wind run over the water and wrinkle it.
+
+About half of all rains are torrential, by chance. The others are lighter: fewer drops fall, one sees
+further, and the drops leave single rings. In a downpour, drops hit the water everywhere: it boils, turns
+brown and mirrors little. From Medium up, drops of four sizes hit it, and two on the levels below. Water
+never stands on a speed bump. The rules of the weather are the same on all levels, and in every rain.
 
 | Level | Moving water around the player | What the water mirrors |
 |---|---|---|
@@ -52,7 +67,8 @@ are the same on all of them.
 For the real mirror, the game draws the street a second time, from below. It does so while a puddle is
 close or the street is flooded. That picture has no ground, no grass and no shadows.
 It leaves out what looks small from the camera: a person beyond 20 metres, a house beyond 100. On
-Medium, it shows simple copies of the houses.
+Medium, it shows simple copies of the houses and the cars. People and animals wear the copies that they
+wear far away. The handcart and the bikes of other riders have light copies there.
 
 Smooth things, such as new paint, chrome and window glass, mirror what is around them in their own
 colour. Rough things, such as earth and cloth, mirror nothing. The roughness of the material decides.
@@ -66,65 +82,135 @@ The real picture has no shadows, and leaves out the player and what looks small.
 share it, so a car far away mirrors the street of the player. A chip that cannot draw such a picture
 keeps the painted one. The code is in `crates/game/src/show/bounce/`.
 
+From the eyes of the driver, the two mirrors of the bike show the real street behind it. Each mirror shows
+its own side, and both show what is right behind.
+
+| Level | What the mirrors show from the eyes of the driver | From the other cameras |
+|---|---|---|
+| Least and Light | The painted picture of smooth things | Nothing: too small to see |
+| Medium | The real street, 256 pixels high | What smooth things mirror |
+| Strong and Full | The real street, 400 pixels high | What smooth things mirror |
+
+For the real street, the game draws it a second time while a mirror is close to the camera. The picture
+has no shadows, and leaves out the player and what looks small: a rider beyond 45 metres, or 30
+on Medium. A smashed mirror shows nothing. On Medium, the water mirrors only the sky while the mirrors show
+the real street, so that the game never draws the street three times. The code is in `crates/game/src/show/bike_mirrors.rs`. Try it with
+`just demo bike mirrors`.
+
 To make something stir the water, send `Stirs`, or give it `Wades` when it walks. Both are in
 `crates/game/src/play/stir.rs`.
 
 The bike of the player has 40 parts and about 40,000 triangles. Least and Light show a copy with the same
 parts and about 6,000 triangles. The game loads only the one that it shows.
 
-On Least and Light, the people, the animals and the handcart that cross the street are plain shapes
+On Least and Light, another rider is a plain shape beyond 28 metres, or 18 with a goat.
+`figure.rs` makes these shapes: round people and bikes in one mesh each. With three clients, the clients keep
+their plain shapes up close, on a better bike.
+
+The people, the animals and the handcart that cross the street are plain shapes
 beyond 40 metres. Nearer, light copies with about half the triangles show everyone but the goats and
 the cart. The officers and the bandit are models from 50 metres, before they ask the player to stop.
 The other levels always draw the whole models.
 
-Sellers, grill cooks, night guards, a bike owner and the mechanic work beside the street. Each level
+Sellers, grill cooks, night guards, a bike owner, the mechanic and those who wash bikes work beside the street. Each level
 shows only the nearest of them:
 
 | Level | People at work at once | Up to |
 |---|---|---|
 | Least and Light | 2 | 24 m |
-| Medium | 4 | 60 m |
-| Strong | 8 | 90 m |
-| Full | 12 | 120 m |
+| Medium | 14 | 60 m |
+| Strong | 24 | 90 m |
+| Full | 36 | 120 m |
+
+At the goods of the markets, people shop. Of these too, each level shows only the nearest:
+
+| Level | People who shop at once | Up to |
+|---|---|---|
+| Least and Light | 2 | 20 m |
+| Medium | 14 | 50 m |
+| Strong | 28 | 80 m |
+| Full | 44 | 110 m |
 
 Each building, tree and pole has three looks: its whole model, its main parts, and its largest parts.
 The level says from how far each one shows:
 
 | Level | Whole building | Main parts of a building | Whole goods, tree or pole | Main parts of them |
 |---|---|---|---|---|
-| Least | up to 14 m | up to 65 m | up to 4 m | up to 25 m |
-| Light | up to 15 m | up to 78 m | up to 5 m | up to 35 m |
-| Medium | up to 50 m | up to 180 m | up to 40 m | up to 110 m |
+| Least | up to 20 m | up to 42 m | up to 8 m | up to 25 m |
+| Light | up to 22 m | up to 48 m | up to 10 m | up to 35 m |
+| Medium | up to 42 m | up to 130 m | up to 20 m | up to 85 m |
 | Strong | up to 140 m | up to 440 m | up to 80 m | up to 250 m |
 | Full | up to 280 m | up to 880 m | up to 160 m | up to 500 m |
 
-A house with two floors shows its whole model up to 11 m on Least and 12 m on Light. A shop or a bar
-does so up to 9 m and 11 m.
+A house with two floors shows its whole model up to 15 m on Least and 16 m on Light. A shop or a bar
+does so up to 11 m and 12 m. An unfinished house and a stall do so up to 11 m and 12 m.
+The open roof of a market and the gate of the station do the same. On Medium, a stall shows its whole model up to 20 m, and a pole
+up to 30 m. The main parts keep the doors and the windows.
 
-Crates and baskets of fruit have many triangles. Least and Light show a light copy as their whole
-model. The goods that hold them show the whole model up to 12 m on Medium, 20 m on Strong and 30 m
-on Full. Farther away, a plain body with a heap stands in for each crate and basket.
+Food at the stalls has many triangles. It wears a picture of real skins as long as the goods show their
+whole model:
 
-People, animals and the bikes of other riders also have a light copy. Least and Light always show it.
-Medium shows it more than 20 m from the camera, and Strong and Full never do.
+| Level | Whole food | Light copy of the food | A plain body with a heap |
+|---|---|---|---|
+| Least | Never | up to 4 m | farther |
+| Light | Never | up to 5 m | farther |
+| Medium | up to 5 m | up to 12 m | farther |
+| Strong | up to 20 m | up to 40 m | farther |
+| Full | up to 30 m | up to 60 m | farther |
+
+The pitches of a market stand side by side. There the whole food shows up to 4 m on Medium, 12 m on
+Strong and 20 m on Full. On Medium, its light copy shows up to 9 m.
+
+People, animals, the handcart, the police car and the bikes of other riders also have a light copy.
+Least and Light always show it. Medium shows it more than 10 m from the camera, Strong more than
+40 m, and Full never does.
+
+Farther away still, people and animals keep only about half of the triangles of their light copy. The
+game joins the points that lie within about 6 cm. This starts at 11 m on Least and Light, at 22 m on
+Medium and at 70 m on Strong.
+
+The road looks the same from far as from near, up to this distance. Farther away, it has its colours and its
+paint, but no ruts and no holes.
+
+| Level | Ruts and holes of a road up to |
+|---|---|
+| Least and Light | 40 m |
+| Medium | 80 m |
+| Strong | 140 m |
+| Full | 200 m |
 
 Tufts of grass stand around the camera, closer to each other on the higher levels. Least and Light
-show no stones beside the roads.
+show no stones beside the roads. They come and go little by little.
 
 | Level | Tufts up to |
 |---|---|
 | Least | 18 m |
 | Light | 22 m |
-| Medium | 50 m |
-| Strong | 70 m |
-| Full | 90 m |
+| Medium | 22 m |
+| Strong | 48 m |
+| Full | 65 m |
 
-On Least and Light, the parts of the map more than 250 m away show no buildings. Bushes
-show up to 90 m on Least and up to 110 m on Light. A vehicle shows a light copy up to 30 m on Least
-and up to 40 m on Light, and plain boxes farther away.
+On Least and Light, a part of the map shows no buildings when its middle is more than 170 m away. The
+rows of houses hide most of it. Bushes
+show up to 90 m on Least and up to 110 m on Light. A vehicle shows its plain model
+up to 6 m on Least and 6.5 m on Light. Trucks, tankers and buses have too many triangles for that, and
+always show their light copy on these two levels. The light copy goes up to 28 m and 30 m. Farther
+away, a vehicle is plain boxes.
+
+The plain model of a vehicle has 5,000 to 10,500 triangles, and its light copy at most 1,000. Every
+vehicle also has a fine model, with each wheel nut and the bars of its grille: 25,000 to 42,000
+triangles. Strong shows it up to 12 m, and Full up to 30 m. The other levels never load those files.
+The handcart has the same three files. Least and Light always show its light copy, and Strong and Full
+its fine model.
+The other riders sit on the light copy of the player's bike. On Full, the bike of a rider within 14 m
+is the whole one.
+
+On Least and Light, small things stop where nobody makes them out. A football goes at 40 m, a hen at 65 m
+and a speed bump at 120 m. Each kind of thing in a picture is a draw call: `crates/game/src/show/small.rs`.
 
 Up to Medium, the parts of the player's bike that share a material are drawn at once. Each part
-still moves, bends and breaks by itself: `crates/game/src/show/bike_joined.rs`.
+still moves, bends and breaks by itself: `crates/game/src/show/bike_joined.rs`. On Medium, the water shows the
+light copy of the bike, with 6,000 triangles in place of 39,000.
 
 `low` is the tier that must hold 60 frames per second on the lowest device of each platform. No
 phone and no computer with integrated graphics has measured it yet.

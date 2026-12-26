@@ -5,21 +5,25 @@
 
 use avian3d::prelude::{AngularVelocity, LinearVelocity};
 use benskin_sim::{
-    night::{Bed, Risk},
+    night::{Bed, Bill, Risk},
+    region::Region,
     shop::Item,
     wallet::Pays,
 };
 use bevy::{ecs::system::SystemParam, prelude::*};
-use fastrand::Rng;
 
 use super::{KnownPlaces, News, StolenBike, getaway::Ridden};
 use crate::{
     bike::{Bike, Fitted},
     client::Client,
+    daylight::{NIGHT, NIGHT_ENDS},
     ground::Town,
     on_foot::OnFoot,
+    parts::Damage,
     purse::{self, Purse},
     runaway::Prices,
+    seeds::{Behaviour, Seeds, dice_at},
+    tired::WokeUp,
     weather::{Day, DaysBefore},
 };
 
@@ -33,8 +37,10 @@ const BESIDE: f32 = 4.0;
 /// The player ends the day here.
 #[derive(Message, Debug, Clone, Copy, PartialEq, Eq)]
 pub struct EndsTheDay {
-    /// Whether they pay someone to look after the bike all night.
-    pub guarded: bool,
+    /// Whether they pay for [what is for sale here](Offer::sells): a room, or a guard.
+    pub pays: bool,
+    /// What they paid for repairs this evening, in FCFA.
+    pub repaired: i64,
 }
 
 /// The next morning.
@@ -42,9 +48,11 @@ pub struct EndsTheDay {
 pub struct Morning {
     /// Whether the bike was gone, and the owner lent an old one.
     pub robbed: bool,
+    /// What the evening and the night cost.
+    pub bill: Bill,
 }
 
-/// Whether the driver sleeps now. While this is there, no day ends by itself.
+/// Whether the driver sleeps now. While this is there, he may also ride through the whole night.
 #[derive(Resource, Debug, Default)]
 pub struct Night {
     /// The night has passed, and the evening is still to pay.
@@ -65,17 +73,18 @@ pub struct Place {
     pub z: i32,
     /// Around the vertical.
     pub turn: i32,
-}
-
-impl From<&Transform> for Place {
-    fn from(bike: &Transform) -> Self {
-        let Vec3 { x, z, .. } = bike.translation * 100.0;
-        let turn = bike.rotation.to_euler(EulerRot::YXZ).0.to_degrees();
-        Self { x: x.round() as i32, z: z.round() as i32, turn: turn.round() as i32 }
-    }
+    /// The map.
+    pub region: Region,
 }
 
 impl Place {
+    /// Where this bike is on the map of `region`.
+    fn of(bike: &Transform, region: Region) -> Self {
+        let Vec3 { x, z, .. } = bike.translation * 100.0;
+        let turn = bike.rotation.to_euler(EulerRot::YXZ).0.to_degrees();
+        Self { x: x.round() as i32, z: z.round() as i32, turn: turn.round() as i32, region }
+    }
+
     /// On the ground, in metres.
     pub(crate) fn at(self) -> Vec2 {
         Vec2::new(self.x as f32, self.z as f32) / 100.0
@@ -86,20 +95,35 @@ impl Place {
     }
 }
 
-/// What the player learns before they end the day here.
+/// What the player can pay to have repaired this evening, with the money they have.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) struct Offer {
-    /// What may happen to the bike without a guard.
-    pub(crate) risk: Risk,
-    /// Whether a padlock would lower the risk.
-    pub(crate) lacks_a_padlock: bool,
-    /// What a guard wants, in FCFA.
-    pub(crate) guard: i64,
-    /// Whether the driver has as much.
+pub(crate) struct Repair {
+    /// In FCFA: for every part that the money can pay, or for all of them when it can pay none.
+    pub(crate) price: i64,
+    /// Whether the money can pay at least one part.
     pub(crate) can_pay: bool,
 }
 
-type Parked = (&'static Transform, &'static LinearVelocity, &'static Fitted);
+/// What the player learns before they end the day here.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct Offer {
+    /// What may happen to the bike when the driver pays nothing.
+    pub(crate) risk: Risk,
+    /// Whether a padlock would lower the risk.
+    pub(crate) lacks_a_padlock: bool,
+    /// A safe place for money: a room where one is for rent, else a guard. Home needs neither.
+    pub(crate) sells: Option<Bed>,
+    /// What it costs, in FCFA.
+    pub(crate) price: i64,
+    /// Whether the driver has as much.
+    pub(crate) can_pay: bool,
+    /// Whole hours until the next morning.
+    pub(crate) hours: u8,
+    /// Something only while a part is broken.
+    pub(crate) repair: Option<Repair>,
+}
+
+type Parked = (&'static Transform, &'static LinearVelocity, &'static Fitted, &'static Damage);
 
 /// The place where the player is.
 #[derive(SystemParam)]
@@ -116,9 +140,9 @@ pub(crate) struct Here<'w, 's> {
 }
 
 impl Here<'_, '_> {
-    /// Whether the time of this day is over.
+    /// Whether the working hours of this day are over.
     pub(crate) fn is_late(&self) -> bool {
-        self.day.second() >= self.prices.0.time.day
+        self.day.hour() >= NIGHT
     }
 
     /// Whether nothing keeps the driver on the road: no client, and no chase.
@@ -142,14 +166,35 @@ impl Here<'_, '_> {
     }
 
     pub(crate) fn offer(&self) -> Offer {
-        let (risk, kit) = (self.bed().risk(self.bike.2.0), self.bike.2.0);
-        let guard = Bed::Guarded.price(&self.prices.0);
+        let (bed, kit) = (self.bed(), self.bike.2.0);
+        let risk = bed.risk(kit);
+        let Vec3 { x, z, .. } = self.bike.0.translation;
+        let sells = match bed {
+            Bed::Home => None,
+            _ if self.places.0.has_a_room((x, z)) => Some(Bed::Room),
+            _ => Some(Bed::Guarded),
+        };
+        let price = sells.map_or(0, |bed| bed.price(&self.prices.0));
         Offer {
             risk,
             lacks_a_padlock: risk > Risk::None && !kit.has(Item::Padlock),
-            guard,
-            can_pay: self.purse.wallet().holds(Pays::Both) >= guard,
+            sells,
+            price,
+            can_pay: self.purse.wallet().holds(Pays::Both) >= price,
+            hours: (NIGHT_ENDS - self.day.hour()).round() as u8,
+            repair: self.repair(),
         }
+    }
+
+    fn repair(&self) -> Option<Repair> {
+        let (mut broken, mut wallet) = (self.bike.3.0, self.purse.wallet());
+        if broken.is_empty() {
+            return None;
+        }
+        let all = broken.price(&self.prices.0.repairs);
+        let visit = broken.repair(Pays::Both, &mut wallet, &self.prices.0);
+        let price = visit.map_or(all, |visit| visit.repair);
+        Some(Repair { price, can_pay: visit.is_some() })
     }
 }
 
@@ -160,6 +205,8 @@ impl Plugin for NightPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<Night>()
             .init_resource::<Slept>()
+            .init_resource::<WokeUp>()
+            .init_resource::<Seeds>()
             .add_message::<EndsTheDay>()
             .add_message::<Morning>()
             .add_message::<News>()
@@ -169,15 +216,19 @@ impl Plugin for NightPlugin {
 
 /// How the bike spends the night that begins.
 #[derive(Resource, Debug, Clone, Copy)]
-struct Tonight(Bed);
+struct Tonight {
+    bed: Bed,
+    repaired: i64,
+}
 
 fn choose(mut commands: Commands, mut asked: MessageReader<EndsTheDay>, here: Here) {
     let Some(ask) = asked.read().last() else { return };
     // Late in the evening, the bike stays where it is.
     if here.is_free() && (here.is_late() || here.can_stop()) {
-        let bed = here.bed();
-        let guarded = ask.guarded && bed != Bed::Home && here.offer().can_pay;
-        commands.insert_resource(Tonight(if guarded { Bed::Guarded } else { bed }));
+        let offer = here.offer();
+        let paid = offer.sells.filter(|_| ask.pays && offer.can_pay);
+        let bed = paid.unwrap_or_else(|| here.bed());
+        commands.insert_resource(Tonight { bed, repaired: ask.repaired });
     }
 }
 
@@ -186,8 +237,8 @@ type Resting = (&'static Transform, &'static mut LinearVelocity, &'static mut An
 fn sleep(
     mut commands: Commands,
     tonight: Option<Res<Tonight>>,
-    days: Res<DaysBefore>,
-    (mut night, mut slept): (ResMut<Night>, ResMut<Slept>),
+    (days, town, seeds): (Res<DaysBefore>, Res<Town>, Res<Seeds>),
+    (mut night, mut slept, mut woke_up): (ResMut<Night>, ResMut<Slept>, ResMut<WokeUp>),
     bike: Single<Resting, (With<Bike>, Without<StolenBike>)>,
     mut ridden: Ridden,
     mut mornings: MessageWriter<Morning>,
@@ -198,17 +249,26 @@ fn sleep(
     (speed.0, spin.0) = (Vec3::ZERO, Vec3::ZERO);
 
     let tariffs = ridden.prices.0.clone();
-    let bed = tonight.0;
+    let Tonight { bed, repaired } = *tonight;
     // The driver had the money a moment ago, when they asked.
-    ridden.purse.update(|wallet| _ = bed.pay(wallet, &tariffs));
+    let mut is_paid = false;
+    ridden.purse.update(|wallet| is_paid = bed.pay(wallet, &tariffs));
+    woke_up.0 = woke_up.now(&ridden.day).slept(bed, NIGHT_ENDS - ridden.day.hour());
     let own = ridden.own();
-    let mut luck = Rng::with_seed(SEED ^ u64::from(days.0).wrapping_mul(0x9E37_79B9_7F4A_7C15));
+    let mut luck = dice_at(seeds.with(Behaviour::Thefts, SEED), days.0.into());
     let robbed = bed.is_robbed(own.kit, luck.f32());
     if robbed {
         ridden.lose(own, place.translation);
     }
-    slept.0 = Some(place.into());
+    slept.0 = Some(Place::of(place, town.0.region));
     night.sleeps = true;
-    mornings.write(Morning { robbed });
+    let bill = Bill {
+        owner: tariffs.costs.owner_fee,
+        guard: if is_paid && bed != Bed::Room { bed.price(&tariffs) } else { 0 },
+        room: if is_paid && bed == Bed::Room { bed.price(&tariffs) } else { 0 },
+        repairs: repaired,
+        lent_bike: if robbed { tariffs.theft.lent_bike } else { 0 },
+    };
+    mornings.write(Morning { robbed, bill });
     info!("the bike sleeps here: {bed:?}, and is {}", if robbed { "gone" } else { "still there" });
 }

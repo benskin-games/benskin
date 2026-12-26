@@ -107,7 +107,7 @@ fn stop_there(app: &mut App) {
         // The bike comes to rest first.
         frames(app, 60);
         app.world_mut().write_message(ChangeSeat);
-        frames(app, 5);
+        frames(app, 90);
     }
     let world = app.world_mut();
     let mut drivers = world.query_filtered::<(&mut Position, &mut LinearVelocity), With<OnFoot>>();
@@ -225,6 +225,18 @@ fn a_finger_repairs_the_bike_in_cash_and_the_client_stays() {
     assert!(!is_open(&app), "one stop opened the counter twice");
     let world = app.world_mut();
     assert_eq!(world.query::<&Client>().iter(world).count(), 1);
+}
+
+#[test]
+fn cash_repairs_the_bike_of_a_driver_who_owes_money_on_the_phone() {
+    let broken = Broken::default().with(Part::Wheel).with(Part::Engine);
+    let price = broken.price(&tariffs().repairs);
+    let mut app = at_the_counter(Wallet { cash: price + 250, mobile: -7_650 }, broken);
+    press(&mut app, Press::Pay(Pays::Phone));
+    assert_eq!(bike(&mut app).0, broken, "a debt paid for the repair");
+    press(&mut app, Press::Pay(Pays::Cash));
+    assert!(bike(&mut app).0.is_empty());
+    assert_eq!(wallet(&app), Wallet { cash: 250, mobile: -7_650 });
 }
 
 #[test]

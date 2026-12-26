@@ -7,10 +7,10 @@ use benskin_sim::{
     relief::Surface,
 };
 use bevy::prelude::*;
-use fastrand::Rng;
 
 use super::PUFFS;
 use crate::{
+    seeds::{Behaviour, Dice},
     sky::SKY_WATER,
     view::{CHARCOAL, CREAM, SHEET_METAL},
 };
@@ -90,8 +90,11 @@ pub(super) struct Puffs {
     pub(super) alive: Vec<Puff>,
     /// How many may live at once.
     pub(super) most: u16,
-    pub(super) dice: Rng,
+    /// `blow` gives it the seed of the game.
+    pub(super) dice: Dice,
+    pub(super) seed: u64,
     pub(super) splashes: Due,
+    pub(super) mist: Due,
     pub(super) gusts: Due,
     /// Of all wheels together.
     pub(super) thrown: Due,
@@ -103,8 +106,10 @@ impl Default for Puffs {
         Self {
             alive: Vec::new(),
             most: PUFFS,
-            dice: Rng::with_seed(72),
+            dice: Dice::default(),
+            seed: Behaviour::Puffs as u64,
             splashes: Due::default(),
+            mist: Due::default(),
             gusts: Due::default(),
             thrown: Due::default(),
             smoke: Due::default(),
@@ -128,7 +133,7 @@ impl Puffs {
     }
 
     fn between(&mut self, range: Range<f32>) -> f32 {
-        range.start + (range.end - range.start) * self.dice.f32()
+        range.start + (range.end - range.start) * self.dice.of(self.seed).f32()
     }
 
     /// A place on the map that the camera looks towards.
@@ -142,17 +147,35 @@ impl Puffs {
 
     /// A drop that hits the ground.
     pub(super) fn splash(&mut self, at: Vec3) {
-        let up = self.between(0.6..1.3);
+        let up = self.between(0.9..2.1);
+        let side = Vec2::from_angle(self.between(0.0..TAU)) * self.between(0.0..0.5);
         self.add(Puff {
             at,
-            velocity: Vec3::Y * up,
+            velocity: Vec3::new(side.x, up, side.y),
             weight: 1.0,
             age: 0.0,
-            life: 0.2,
-            width: (0.025, 0.07),
+            life: 0.24,
+            width: (0.04, 0.1),
             streak: 0.05,
             color: SKY_WATER,
-            alpha: 0.7,
+            alpha: 0.85,
+        });
+    }
+
+    /// The finest drops of a downpour, which hang low over the ground.
+    pub(super) fn mist(&mut self, ground: Vec3) {
+        let width = self.between(1.6..3.2);
+        let life = self.between(0.9..1.6);
+        self.add(Puff {
+            at: ground + Vec3::Y * width * 0.2,
+            velocity: WIND * 0.5,
+            weight: 0.0,
+            age: 0.0,
+            life,
+            width: (width * 0.6, width),
+            streak: 0.0,
+            color: SKY_WATER,
+            alpha: 0.13,
         });
     }
 
@@ -168,7 +191,7 @@ impl Puffs {
         let up = self.between(0.8..2.2);
         let back = self.behind(ridden);
         let life = self.between(0.25..0.5);
-        let is_mist = self.dice.f32() < 0.3;
+        let is_mist = self.dice.of(self.seed).f32() < 0.3;
         self.add(Puff {
             at: wheel + back,
             velocity: ridden * 0.45 + Vec3::new(side.x, up, side.y),
@@ -185,13 +208,13 @@ impl Puffs {
     /// Water that a wheel pushes out of a puddle, to its left or its right: large drops that fall
     /// back, and some mist.
     pub(super) fn sheet(&mut self, wheel: Vec3, ridden: Vec3, share: f32, muddy: Color) {
-        let side = if self.dice.bool() { 1.0 } else { -1.0 };
+        let side = if self.dice.of(self.seed).bool() { 1.0 } else { -1.0 };
         let across = ridden.cross(Vec3::Y).normalize_or_zero() * side;
         let force = 0.45 + 0.55 * share;
         let out = self.between(0.9..3.4) * force;
         let up = self.between(1.6..4.2) * force;
         let back = self.behind(ridden);
-        let is_mist = self.dice.f32() < 0.2;
+        let is_mist = self.dice.of(self.seed).f32() < 0.2;
         let thick = self.between(0.03..0.075);
         let (width, alpha) = if is_mist { ((0.2, 0.9), 0.16) } else { ((thick, thick), 0.85) };
         self.add(Puff {

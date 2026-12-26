@@ -11,7 +11,7 @@ use super::{
     model::{HEAD_GOES_DOWN, STANDS},
 };
 pub(crate) use crate::bike::looking;
-use crate::hazard::Goat;
+use crate::{floored::Floored, hazard::Goat};
 
 /// How long one movement melts into the next.
 const MELTS: Duration = Duration::from_millis(250);
@@ -52,10 +52,11 @@ pub(crate) struct Rolls {
     pub(crate) radius: f32,
 }
 
-/// The goats have no front for the physics: they only look where they go.
+/// The goats have no front for the physics: they only look where they go. One on the ground slides
+/// without turning.
 pub(super) fn face_ahead(
     time: Res<Time>,
-    goats: Query<&LinearVelocity, With<Goat>>,
+    goats: Query<&LinearVelocity, (With<Goat>, Without<Floored>)>,
     mut models: Query<(Option<&Model>, &ChildOf, &mut Transform), EitherLook>,
 ) {
     let blend = 1.0 - (-TURNING * time.delta_secs()).exp();
@@ -80,22 +81,24 @@ type WhoSteps = (
 
 /// Plays the movement that fits the speed. Those whom nobody sees stand still, after a first movement:
 /// without one, they would come into view with their arms stretched out, as in their file.
+///
+/// Bevy works out every bone of a paused movement too, and most people of the town are hidden. So they
+/// also give their graph back until someone sees them again.
 pub(super) fn step(
+    mut commands: Commands,
     models: Res<Models>,
     bodies: Query<&Going>,
     mut shown: Query<WhoSteps>,
     mut players: Query<(&mut AnimationPlayer, &mut AnimationTransitions)>,
 ) {
     for (model, variant, standing, keeps, body, visible, mut shown) in &mut shown {
-        let Some((mut player, mut transitions)) =
-            shown.player.and_then(|player| players.get_mut(player).ok())
-        else {
-            continue;
-        };
+        let Some(bones) = shown.player else { continue };
+        let Ok((mut player, mut transitions)) = players.get_mut(bones) else { continue };
         let Ok(going) = bodies.get(body.parent()) else { continue };
         if !visible.get() && shown.plays.is_some() {
             if !player.all_paused() {
                 player.pause_all();
+                commands.entity(bones).try_remove::<AnimationGraphHandle>();
             }
             continue;
         }
@@ -104,11 +107,11 @@ pub(super) fn step(
         let Some((name, pace)) = kept.or(stands).or_else(|| model.movement(going.speed)) else {
             continue;
         };
-        let Some(&movement) = models.ready.get(model).and_then(|it| it.movements.get(name)) else {
-            continue;
-        };
+        let Some(ready) = models.ready.get(model) else { continue };
+        let Some(&movement) = ready.movements.get(name) else { continue };
         if player.all_paused() {
             player.resume_all();
+            commands.entity(bones).try_insert(AnimationGraphHandle(ready.graph.clone()));
         }
         if shown.plays != Some(name) {
             let first = shown.plays.is_none();

@@ -1,9 +1,15 @@
 use std::{
     collections::{HashMap, HashSet},
-    sync::LazyLock,
+    sync::{Arc, LazyLock},
     time::{Duration, Instant},
 };
 
+use benskin_sim::{
+    clutter::clutter,
+    map::{BuildingKind, Map},
+    region::Region as Place,
+    relief::Relief,
+};
 use bevy::{
     log::LogPlugin,
     render::{RenderPlugin, settings::WgpuSettings},
@@ -12,15 +18,23 @@ use bevy::{
 
 use super::*;
 use super::{
-    far::{FAR_WHEN_LIGHT, middle_of},
-    making::Made,
+    far::{FAR_WHEN_LIGHT, Region, middle_of},
+    far_groups::Together,
 };
 use crate::{
     coats,
     ground::{Shape, Town},
+    soup::Soup,
     street,
+    town::is_scenery,
 };
 
+mod ahead;
+mod far_boxes;
+mod far_inside;
+mod moving;
+mod pace;
+mod solids;
 mod standing;
 
 /// The most triangles of the town that a rider sees at once on the lowest tier. The ground takes
@@ -28,6 +42,15 @@ mod standing;
 const MOST_TRIANGLES: usize = 21_000;
 /// The most meshes of the town at once: each one is a draw call.
 const MOST_MESHES: usize = 40;
+
+/// What the real models give.
+struct Made {
+    looks: HashMap<Look, [Mesh; 3]>,
+    cloth: HashMap<Look, [Mesh; 2]>,
+    food: HashMap<Look, [Mesh; 2]>,
+    far: Vec<(Region, Mesh)>,
+    from_afar: HashMap<Look, Arc<Soup>>,
+}
 
 /// The meshes of every look, from the real models. They load once for all tests: twice at the same
 /// time took over a minute on a busy machine.
@@ -45,30 +68,48 @@ fn made() -> Made {
     ))
     .init_resource::<Town>()
     .init_resource::<Shape>();
+    app.world_mut().resource_mut::<Loading>().everything = true;
     app.finish();
     app.cleanup();
     let start = Instant::now();
-    while !app.world().contains_resource::<Looks>() {
+    while !app.world().resource::<Loading>().is_done() {
         app.update();
-        assert!(start.elapsed() < Duration::from_secs(60), "the models never load");
+        // They take 23 s on a free machine, and over 60 s on one that is busy with other tests.
+        assert!(start.elapsed() < Duration::from_secs(180), "the models never load");
     }
     let world = app.world_mut();
-    let mut far = world.query::<(&FarTown, &Mesh3d)>();
-    let Looks { meshes: looks, cloth, .. } = world.resource::<Looks>();
+    // The groups show the same houses as their parts, never both at once.
+    let mut far = world.query_filtered::<(&FarTown, &Mesh3d), Without<Together>>();
+    let Looks { meshes: looks, cloth, food, .. } = world.resource::<Looks>();
     let meshes = world.resource::<Assets<Mesh>>();
     let get = |mesh: &Handle<Mesh>| meshes.get(mesh).cloned().unwrap();
     let far = far.iter(world).map(|(far, mesh)| (far.0, get(&mesh.0))).collect();
-    let looks = looks.iter().map(|(&look, details)| (look, details.each_ref().map(get)));
+    let food = food.iter().map(|(&look, (copies, _))| (look, copies.each_ref().map(get)));
+    let food: HashMap<_, _> = food.collect();
+    let looks = looks.iter().map(|(&look, details)| {
+        let [near, middle, far] = details.each_ref().map(get);
+        let near = match food.get(&look) {
+            Some([_, light]) if !light_copies::is_only_food(look) => together(&near, light),
+            Some([_, light]) => light.clone(),
+            None => near,
+        };
+        (look, [near, middle, far])
+    });
     let cloth = cloth.iter().map(|(&look, copies)| (look, copies.each_ref().map(get)));
-    Made {
-        looks: looks.collect(),
-        whole: Vec::new(),
-        patches: HashMap::new(),
-        cloth: cloth.collect(),
-        far,
-        textures: HashMap::new(),
-        rolling: HashMap::new(),
-    }
+    let from_afar = world.resource::<FarTowns>().from_afar.clone();
+    Made { looks: looks.collect(), cloth: cloth.collect(), food, far, from_afar }
+}
+
+/// The shape of a stall and its food, without colours.
+fn together(stall: &Mesh, food: &Mesh) -> Mesh {
+    let [mut both, food] = [stall, food].map(|mesh| {
+        let corners = mesh.attribute(Mesh::ATTRIBUTE_POSITION).unwrap().clone();
+        Mesh::new(mesh.primitive_topology(), mesh.asset_usage)
+            .with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, corners)
+            .with_inserted_indices(mesh.indices().unwrap().clone())
+    });
+    both.merge(&food).unwrap();
+    both
 }
 
 fn triangles(mesh: &Mesh) -> usize {
@@ -84,14 +125,6 @@ fn bounds(mesh: &Mesh) -> (Vec3, Vec3) {
 #[test]
 fn every_model_fits_its_ground_and_the_town_fits_the_lowest_tier() {
     let Made { looks, far, .. } = &*MADE;
-    let far: Vec<_> = far
-        .iter()
-        .map(|(region, mesh)| {
-            let (low, high) = bounds(mesh);
-            let middle = middle_of(*region);
-            (*region, triangles(mesh), (low + middle, high + middle))
-        })
-        .collect();
     for look in Look::all() {
         let details = &looks[&look];
         let [_, middle, far] = details.each_ref().map(triangles);
@@ -103,8 +136,10 @@ fn every_model_fits_its_ground_and_the_town_fits_the_lowest_tier() {
             assert!(triangles(&details[0]) > middle, "{kind:?} has no model");
             let half = look.size() / 2.0;
             for (low, high) in details.each_ref().map(bounds) {
-                let fits = low.x > -half.x - 0.06 && low.z > -half.z - 0.06 && low.y > -0.06;
-                assert!(fits && high.x < half.x + 0.06 && high.z < half.z + 0.06, "{kind:?}");
+                // Its mirrors and its ladder may reach a little over the edge.
+                let edge = half + 0.14;
+                let fits = low.x > -edge.x && low.z > -edge.z && low.y > -0.001;
+                assert!(fits && high.x < edge.x && high.z < edge.z, "{kind:?}: {low} {high}");
             }
         }
         if let Look::Building(kind, _) = look {
@@ -114,11 +149,39 @@ fn every_model_fits_its_ground_and_the_town_fits_the_lowest_tier() {
             // Only parasols and roofs reach over the edge.
             assert!(width < size.x + 0.8 && depth < size.z + 0.8, "{kind:?}: {width} {depth}");
             assert!(width > size.x * 0.8 && depth > size.z * 0.5, "{kind:?}: {width} {depth}");
-            assert!(low.y > -0.2 && low.y < 0.2, "{kind:?} floats");
+            // A house on a hill has a foundation in the ground.
+            let deepest = if kind == BuildingKind::HillHouse { -1.0 } else { -0.2 };
+            assert!(low.y > deepest && low.y < 0.2, "{kind:?} floats");
         }
     }
 
-    let map = street::map();
+    fits_the_lowest_tier(&street::map(), far);
+}
+
+#[test]
+fn the_other_maps_fit_the_lowest_tier() {
+    // The large town has a test of its own. In the forest, trees fill the picture and not houses.
+    let is_open = |place: &Place| !matches!(place, Place::LargeTown | Place::ForestVillage);
+    for place in Place::ALL.into_iter().filter(is_open) {
+        let map = Map::of(place, street::SEED);
+        let shape = Shape(Relief::of(&map));
+        let far = far::joined_at_once(built::all_things(&map, &shape), &MADE.from_afar);
+        println!("{place:?}:");
+        fits_the_lowest_tier(&map, &far);
+    }
+}
+
+/// Looks along every street of a map, both ways. `far` is what stands in for its houses from far.
+fn fits_the_lowest_tier(map: &Map, far: &[(Region, Mesh)]) {
+    let Made { looks, food, .. } = &*MADE;
+    let far: Vec<_> = far
+        .iter()
+        .map(|(region, mesh)| {
+            let (low, high) = bounds(mesh);
+            let middle = middle_of(*region);
+            (*region, triangles(mesh), (low + middle, high + middle))
+        })
+        .collect();
     let buildings = map.buildings().into_iter();
     let buildings =
         buildings.map(|it| (Vec2::from(it.area.middle()), Look::of(it.kind, it.variant)));
@@ -133,8 +196,12 @@ fn every_model_fits_its_ground_and_the_town_fits_the_lowest_tier() {
         let paint = coats::coat_of(it.kind, it.variant).map(std::ptr::from_ref);
         (Vec2::from(it.area.middle()), Look::Vehicle(it.kind), paint)
     });
+    // Of what people keep beside their house, only the water of a washer shows here.
+    let water = clutter(map).into_iter().filter(|it| !is_scenery(it.kind));
+    let water = water.map(|it| (Vec2::from(it.area.middle()), Look::Beside(it.kind)));
     let town: Vec<_> = buildings
         .chain(objects)
+        .chain(water)
         .chain(lamps)
         .map(|(at, look)| (at, look, None))
         .chain(vehicles)
@@ -175,6 +242,9 @@ fn every_model_fits_its_ground_and_the_town_fits_the_lowest_tier() {
                         usize::from(near >= reach.whole) + usize::from(near >= reach.middle);
                     seen += triangles(&looks[&look][detail]);
                     meshes.insert((Some(look), paint, None, detail));
+                    if detail == 0 && food.contains_key(&look) {
+                        meshes.insert((Some(look), None, None, usize::MAX));
+                    }
                 }
                 if seen > worst.0 {
                     worst = (seen, eye);
@@ -194,5 +264,22 @@ fn the_light_through_a_round_parasol_is_round_too() {
     assert!(!cloth.is_empty());
     for (look, [plain, round]) in cloth {
         assert!(triangles(round) > triangles(plain), "{look:?}");
+    }
+}
+
+#[test]
+fn food_has_the_size_that_it_flies_with_and_a_light_copy() {
+    let Made { food, .. } = &*MADE;
+    let stalls = food.keys().filter(|look| matches!(look, Look::Building(..))).count();
+    assert!(stalls >= 9, "only {stalls} stalls have food with a picture");
+    for (&look, [whole, light]) in food {
+        assert!(triangles(light) * 2 < triangles(whole), "{look:?}");
+        if let Look::Ware(name) = look {
+            assert!(triangles(whole) <= 8_500 && triangles(light) <= 1_350, "{name}");
+            for (low, high) in [whole, light].map(bounds) {
+                let off = (high - low - look.size()).abs().max_element();
+                assert!(off < 0.12 && low.y.abs() < 0.02, "{name} is {off} m off");
+            }
+        }
     }
 }

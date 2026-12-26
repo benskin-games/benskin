@@ -24,7 +24,11 @@ use benskin_sim::{
     relief::Relief,
     story::Moment,
 };
-use bevy::{prelude::*, time::TimeUpdateStrategy};
+use bevy::{
+    gltf::{Gltf, GltfMaterial, GltfMesh, GltfNode},
+    prelude::*,
+    time::TimeUpdateStrategy,
+};
 
 const STEPS_PER_SECOND: u32 = 64;
 
@@ -241,6 +245,12 @@ fn has_a_colleague(check: Check) -> bool {
     app.add_plugins((MinimalPlugins, TransformPlugin, AssetPlugin::default(), PoliceViewPlugin))
         .init_asset::<Mesh>()
         .init_asset::<StandardMaterial>()
+        // What lies around a check comes from files.
+        .init_asset::<Image>()
+        .init_asset::<Gltf>()
+        .init_asset::<GltfNode>()
+        .init_asset::<GltfMesh>()
+        .init_asset::<GltfMaterial>()
         .insert_resource(Shape(Relief::flat()));
     app.world_mut().spawn((Bike, Transform::from_xyz(0.0, 0.6, 200.0)));
     app.world_mut().spawn((check, Transform::default(), Visibility::default()));

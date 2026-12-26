@@ -1,12 +1,16 @@
 //! How those who cross the street look. Everyone has a model. Plain boxes in the approved colours
 //! stand in for it until it is loaded. All boxes share one material, and two of the same look share one mesh.
 
+use std::f32::consts::FRAC_PI_2;
+
 use benskin_sim::crossing::Who;
 use bevy::prelude::*;
 
 use crate::{
     crossing::Crosser,
+    floored::Floored,
     pedestrians::Pedestrian,
+    small::Small,
     view::{CHARCOAL, CREAM, RIPE_PLANTAIN, painted},
     walking::{Going, Model, Rolls, StandIn, Variant, ZEBU},
 };
@@ -54,15 +58,6 @@ impl Plugin for CrossingViewPlugin {
 #[derive(Component)]
 struct Figure;
 
-/// How many looks there are.
-fn looks(who: Who) -> u8 {
-    match who {
-        Who::Adult | Who::Zebu | Who::Child => 3,
-        Who::Pupil => 2,
-        _ => 1,
-    }
-}
-
 fn dress(
     mut commands: Commands,
     mut looks_made: ResMut<Looks>,
@@ -71,10 +66,13 @@ fn dress(
     bodies: Query<(Entity, &Crosser), Added<Crosser>>,
 ) {
     for (body, crosser) in &bodies {
-        let look = crosser.number % looks(crosser.who);
+        let look = crosser.number % crosser.who.looks();
         let plain = looks_made.plain((crosser.who, look), &mut meshes, &mut materials);
-        let figure = (Figure, StandIn, plain);
-        commands.entity(body).insert(Going::default()).with_child(figure);
+        let mut figure = commands.spawn((Figure, StandIn, plain, ChildOf(body)));
+        if let Some(small) = Small::of(crosser.who) {
+            figure.insert(small);
+        }
+        commands.entity(body).insert(Going::default());
         for (model, place) in models(crosser.who, look) {
             let variant = Variant { coat: look, number: crosser.number };
             commands.entity(body).with_child((model, variant, place));
@@ -139,18 +137,27 @@ fn rolling(who: Who, look: u8) -> Option<(Model, Rolls)> {
 /// Makes those who walk bob and lean from one foot to the other.
 fn walk(
     time: Res<Time>,
-    crossers: Query<&Crosser>,
+    crossers: Query<(&Crosser, Has<Floored>)>,
     mut figures: Query<(&ChildOf, &mut Transform), With<Figure>>,
 ) {
     for (body, mut figure) in &mut figures {
-        let Ok(crosser) = crossers.get(body.parent()) else { continue };
-        figure.set_if_neq(if crosser.moves {
+        let Ok((crosser, lies)) = crossers.get(body.parent()) else { continue };
+        figure.set_if_neq(if lies {
+            lying(crosser.who)
+        } else if crosser.moves {
             let phase = time.elapsed_secs() * STEPS + f32::from(crosser.number);
             gait(crosser.who, phase)
         } else {
             Transform::IDENTITY
         });
     }
+}
+
+/// On the side, on the ground.
+fn lying(who: Who) -> Transform {
+    let [_, height, width] = who.size();
+    Transform::from_xyz(0.0, (width - height) / 2.0, 0.0)
+        .with_rotation(Quat::from_rotation_z(FRAC_PI_2))
 }
 
 fn gait(who: Who, phase: f32) -> Transform {
@@ -349,7 +356,7 @@ mod tests {
     #[test]
     fn everyone_stands_on_the_ground() {
         for who in EVERYONE {
-            for look in 0..looks(who) {
+            for look in 0..who.looks() {
                 let bottoms =
                     blocks(who, look).into_iter().map(|(size, _, at)| at[1] - size[1] / 2.0);
                 let lowest = bottoms.fold(f32::MAX, f32::min);
@@ -372,6 +379,14 @@ mod tests {
             for side in [-1.0, 1.0] {
                 assert!((ends(side) - length / 2.0).abs() < 0.2, "{who:?}: {}", ends(side));
             }
+        }
+    }
+
+    #[test]
+    fn whoever_has_a_baby_is_the_mother() {
+        for look in 0..Who::Adult.looks() {
+            let is_mother = pedestrian(Who::Adult, look) == Some(Pedestrian::Mother);
+            assert_eq!(Who::Adult.has_a_baby(look), is_mother, "look {look}");
         }
     }
 

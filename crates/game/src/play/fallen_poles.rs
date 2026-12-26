@@ -1,7 +1,11 @@
 //! A pole of the power lines that a bike knocks over. It falls across the road, and its torn cables
-//! close the street until the power company comes. The rule is in `benskin_sim::fallen_pole`.
+//! close the street until the power company comes, or until the player pays. The rule is in `benskin_sim::fallen_pole`.
 //!
 //! A pole that falls touches nobody: it and its cables turn solid once nobody is under them.
+
+mod elsewhere;
+mod memory;
+mod repair;
 
 use avian3d::prelude::*;
 use benskin_sim::{
@@ -9,9 +13,13 @@ use benskin_sim::{
     fallen_pole::{Down, Fall, breaks, tilt},
     map::{Lot, ObjectKind},
     power::End,
+    region::Texts,
 };
 use bevy::prelude::*;
 
+use self::elsewhere::{Elsewhere, change_the_map};
+pub(crate) use self::repair::Hands;
+pub use self::{memory::FallenPolesMemoryPlugin, repair::RaisePole};
 use crate::{
     bike::{self, Motorbike},
     games::OpenGame,
@@ -21,6 +29,7 @@ use crate::{
     parts::Obstructs,
     power::{LowWire, Power},
     town::{Placed, Things},
+    travel::{MapStage, OnEachMap},
     weather::DaysBefore,
 };
 
@@ -62,6 +71,8 @@ pub struct Fallen {
     down: Down,
     /// How long it has been falling, in seconds.
     seconds: f32,
+    /// Since when the crew pulls it up, in seconds, once the player has paid.
+    rises: Option<f32>,
     /// The pole itself, while the player is near it, and how it stood.
     pole: Option<(Entity, Transform)>,
     /// The cables and the stump, once it lies.
@@ -72,7 +83,7 @@ impl Fallen {
     /// A pole that fell before the player came.
     #[must_use]
     pub fn lying(fall: Fall, down: Down) -> Self {
-        Self { fall, down, seconds: f32::MAX, pole: None, rest: Vec::new() }
+        Self { fall, down, seconds: f32::MAX, rises: None, pole: None, rest: Vec::new() }
     }
 
     fn is_at(&self, at: Vec2) -> bool {
@@ -110,7 +121,11 @@ pub struct FallenPolesPlugin;
 
 impl Plugin for FallenPolesPlugin {
     fn build(&self, app: &mut App) {
-        app.init_resource::<FallenPoles>().init_resource::<Today>();
+        app.add_message::<RaisePole>();
+        app.init_resource::<FallenPoles>()
+            .init_resource::<Elsewhere>()
+            .init_resource::<Today>()
+            .on_each_map(MapStage::Before, || change_the_map);
         app.add_systems(OpenGame, open_another_game).add_systems(
             FixedUpdate,
             (
@@ -120,6 +135,8 @@ impl Plugin for FallenPolesPlugin {
                 find_again,
                 fall,
                 close_the_street,
+                repair::pay,
+                repair::rise,
                 loosen_the_low_wires,
                 turn_solid,
             )
@@ -133,11 +150,12 @@ impl Plugin for FallenPolesPlugin {
 /// Another game of the player has its own poles.
 fn open_another_game(
     mut commands: Commands,
-    mut poles: ResMut<FallenPoles>,
+    (mut poles, mut elsewhere): (ResMut<FallenPoles>, ResMut<Elsewhere>),
     mut today: ResMut<Today>,
 ) {
     poles.0.iter_mut().for_each(|fallen| put_up(&mut commands, fallen));
     poles.0.clear();
+    elsewhere.texts = Texts::default();
     today.0 = None;
 }
 
@@ -146,7 +164,7 @@ fn a_new_day(
     mut commands: Commands,
     days: Res<DaysBefore>,
     mut today: ResMut<Today>,
-    mut poles: ResMut<FallenPoles>,
+    (mut poles, mut elsewhere): (ResMut<FallenPoles>, ResMut<Elsewhere>),
 ) {
     // The first day has no night before it.
     let nights = days.0.saturating_sub(today.0.replace(days.0).unwrap_or(days.0));
@@ -161,6 +179,7 @@ fn a_new_day(
         }
         left.is_some()
     });
+    elsewhere.sleep(nights);
 }
 
 /// The pole stands as before, and its cables hang again.
@@ -168,7 +187,8 @@ fn put_up(commands: &mut Commands, fallen: &mut Fallen) {
     if let Some((pole, stood)) = fallen.pole.take()
         && let Ok(mut pole) = commands.get_entity(pole)
     {
-        pole.insert(stood).remove::<(ColliderDisabled, Settles)>();
+        // Someone may stand in its place.
+        pole.insert((stood, ColliderDisabled, Settles));
     }
     fallen.rest.drain(..).for_each(|it| commands.entity(it).try_despawn());
 }
@@ -225,16 +245,13 @@ fn knock_over(
 }
 
 /// A pole that comes back with the player still lies where it fell.
-fn find_again(
-    mut commands: Commands,
-    mut poles: ResMut<FallenPoles>,
-    back: Query<Pole, Added<Placed>>,
-) {
-    if poles.0.is_empty() {
+fn find_again(mut commands: Commands, mut poles: ResMut<FallenPoles>, there: Query<Pole>) {
+    if poles.0.iter().all(|it| it.pole.is_some()) {
         return;
     }
-    for (entity, _, place) in back.iter().filter(|it| it.1.0 == ObjectKind::PowerPole) {
-        let lost = poles.0.iter_mut().find(|it| it.is_at(place.translation.xz()));
+    for (entity, _, place) in there.iter().filter(|it| it.1.0 == ObjectKind::PowerPole) {
+        let lost =
+            poles.0.iter_mut().find(|it| it.pole.is_none() && it.is_at(place.translation.xz()));
         if let Some(fallen) = lost {
             (fallen.pole, fallen.seconds) = (Some((entity, *place)), f32::MAX);
             commands.entity(entity).insert(ColliderDisabled);
@@ -242,11 +259,11 @@ fn find_again(
     }
 }
 
-/// How a pole leans after some seconds: at the end, its top lies on the ground.
-fn leaning(fall: &Fall, stood: &Transform, shape: &Shape, seconds: f32) -> Transform {
+/// How a pole leans at this angle, in radians: at a quarter turn, its top lies on the ground.
+fn leaning(fall: &Fall, stood: &Transform, shape: &Shape, angle: f32) -> Transform {
     let top = shape.0.height(fall.top().0, fall.top().1);
     let slope = ((top - stood.translation.y) / fall.height).clamp(-1.0, 1.0).asin();
-    let angle = tilt(fall.height, seconds).min(std::f32::consts::FRAC_PI_2 - slope);
+    let angle = angle.min(std::f32::consts::FRAC_PI_2 - slope);
     let towards = Vec3::new(fall.towards.0, 0.0, fall.towards.1);
     let turned = Quat::from_axis_angle(Vec3::Y.cross(towards), angle);
     Transform {
@@ -269,7 +286,8 @@ fn fall(
         }
         fallen.seconds += time.delta_secs();
         if let Ok(mut place) = places.get_mut(*pole) {
-            place.set_if_neq(leaning(&fallen.fall, stood, &shape, fallen.seconds));
+            let angle = tilt(fallen.fall.height, fallen.seconds);
+            place.set_if_neq(leaning(&fallen.fall, stood, &shape, angle));
         }
     }
 }

@@ -7,9 +7,12 @@ use super::{
     large::Large,
     paper::{Look, Paper},
     signs::Sign,
+    usual::Shown,
     window::{EDGE, LARGE_ICON, MOST_VISITED, NAME, small_map},
 };
 use crate::{
+    bike::Bike,
+    bike_motion::OnStand,
     dashboard::Dashboard,
     ground::Town,
     on_foot::Player,
@@ -95,6 +98,10 @@ type OfNames = (Without<Sign>, Without<Aim>);
 /// Where the streets meet, once a name needs it.
 type Crossings = Option<Vec<(f32, f32)>>;
 
+/// The bike that waits for a driver on foot. A thief who rides off leaves none: the driver then sits
+/// on another one.
+type Parked<'w, 's> = Option<Single<'w, 's, &'static Transform, (With<Bike>, With<OnStand>)>>;
+
 /// Where a client on the bike goes, and which one it is.
 type Rides = (&'static GoesTo, &'static Seat);
 
@@ -105,16 +112,25 @@ type Waits = (&'static Asks, &'static Transform);
 pub(super) fn draw(
     (page, (town, places), found, dashboard): (Res<Page>, Known, Res<Found>, Res<Dashboard>),
     (large, window): (Res<Large>, Single<&Window, With<PrimaryWindow>>),
-    (player, clients, asking): (Player, Query<Rides>, Query<Waits>),
-    (map, mut papers): (Single<&MaterialNode<Paper>>, ResMut<Assets<Paper>>),
+    (player, parked, clients, asking): (Player, Parked, Query<Rides>, Query<Waits>),
+    (map, mut papers, mut shown): (
+        Single<&MaterialNode<Paper>>,
+        ResMut<Assets<Paper>>,
+        ResMut<Shown>,
+    ),
     mut signs: Query<(&Sign, OnTheMap)>,
     (mut names, mut crossings): (Query<(&StreetName, OnTheMap), OfNames>, Local<Crossings>),
     mut aim: Query<&mut Visibility, (With<Aim>, Without<Sign>)>,
 ) {
+    shown.0 = None;
     let whole = page.shows_map();
+    if town.is_changed() {
+        *crossings = None;
+    }
     if page.is_open() && !page.previews()
         || page.asks_first()
         || page.shows_counter()
+        || page.shows_bar()
         || page.takes_pictures()
         || !(whole || dashboard.map)
     {
@@ -134,6 +150,7 @@ pub(super) fn draw(
         let scale = SMALL_SCALE * size.share();
         (View { at: driver, ahead, scale, half, round: true }, SMALL_ICON * size.share())
     };
+    shown.0 = Some(view);
     if let Some(look) = papers.get(&map.0).map(|paper| paper.look)
         && look != view.look(look)
         && let Some(mut paper) = papers.get_mut(&map.0)
@@ -143,18 +160,21 @@ pub(super) fn draw(
 
     let seen = |yes| if yes { Visibility::Inherited } else { Visibility::Hidden };
     let visited: Vec<Vec2> = found.0.visited().map(Vec2::from).collect();
+    let rooms = places.as_ref().map(|places| places.0.rooms()).unwrap_or_default();
     let nearest = nearest(visited, view.at);
     for (sign, (mut place, mut visibility)) in &mut signs {
         let size = icon * sign.share();
         let at = match *sign {
             Sign::Trade { at, free, .. } => (free * view.scale > size * APART).then_some(at),
             Sign::Visited(number) => nearest.get(number).copied(),
-            Sign::Counter => Some(crate::purse::KIOSK),
+            Sign::Room(number) => rooms.get(number).map(|room| room.middle().into()),
+            Sign::Counter => town.0.kiosk.map(Vec2::from),
             Sign::Home => {
                 let home = places.as_ref().and_then(|places| places.0.home());
                 home.map(|home| Vec2::from(home.middle()))
             }
-            Sign::RepairShop => Some(crate::parts::WORKSHOP),
+            Sign::Washer(at) => Some(at),
+            Sign::RepairShop => town.0.workshop.map(Vec2::from),
             Sign::Destination(turn) => {
                 clients.iter().find(|(_, seat)| seat.turn() == turn).map(|(to, _)| to.0)
             }
@@ -164,6 +184,7 @@ pub(super) fn draw(
                 nearest.map(|(asks, _)| asks.0)
             }
             Sign::Picked => found.0.picked().map(Vec2::from),
+            Sign::Bike => parked.as_ref().map(|bike| bike.translation.xz()),
             Sign::Driver => Some(driver),
         };
         let at = at.filter(|at| sign.waits_at_the_edge() || view.shows(*at, size));

@@ -5,17 +5,19 @@
 use std::collections::BTreeMap;
 
 use benskin_sim::{
+    grove::Groves,
     map::{Area, Map, STRIP},
     quality::Level,
     verge::Verge,
 };
-use bevy::{light::NotShadowCaster, prelude::*};
+use bevy::{camera::visibility::VisibilityRange, light::NotShadowCaster, prelude::*};
 
 use crate::{
     flora::{FloraPlugin, Leafy, PlantPaint, Solid},
     ground::{self, Piece, Shape, Town},
     mirror::{Eye, not_mirrored},
     quality::QualityChoice,
+    travel::{MapStage, OnEachMap},
     view::SeenGround,
     work::Work,
 };
@@ -24,8 +26,23 @@ mod plants;
 
 use plants::Plants;
 
+/// The thickest wild grass, as `ground.wesl` knows it too. What is over it is a lawn.
+const WILD: f32 = 0.8;
 /// A square goes away this much further than where it appears, as a share of its side.
 const LINGERS: f32 = 0.3;
+/// It fades over this way of the camera, as a share of its side.
+const FADES: f32 = 0.75;
+
+/// The grass of the shader: wild grass in the lower part, and a lawn above it. Short grass covers the
+/// ground under the high grass of the groves too, and thins out with it.
+pub(crate) fn planted((verge, groves): (&Verge, &Groves), x: f32, z: f32) -> f32 {
+    let tended = verge.tended(x, z);
+    let wild = verge.grass(x, z);
+    // The question about the high grass is slow.
+    let wild = if tended < WILD && wild < 1.0 { wild.max(groves.high_grass(x, z)) } else { wild };
+    (wild * WILD).max(tended)
+}
+
 /// How many plants a level can pay for.
 #[derive(Debug, Clone, Copy, PartialEq)]
 struct Growth {
@@ -38,6 +55,19 @@ struct Growth {
     /// Flat pictures of a tuft, which cross each other. Each has two triangles.
     pictures: u8,
     kind: Kind,
+}
+
+impl Growth {
+    /// The plants of a square come and go little by little: a square that is there at once catches the
+    /// eye. The camera sees the first of them when the square is as near as `reach`.
+    fn fades(&self) -> VisibilityRange {
+        let gone = self.reach + self.square / 2.0;
+        VisibilityRange {
+            start_margin: 0.0..0.0,
+            end_margin: gone - FADES * self.square..gone,
+            use_aabb: true,
+        }
+    }
 }
 
 /// What grows in a layer.
@@ -62,11 +92,11 @@ fn layers(level: Level) -> Vec<Growth> {
         ]
     };
     match level {
-        Level::Least => plain(20.0, 2.0),
-        Level::Light => plain(24.0, 1.8),
-        Level::Medium => rich((50.0, 0.9), (18.0, 0.3)),
-        Level::Strong => rich((70.0, 0.8), (27.0, 0.28)),
-        Level::Full => rich((90.0, 0.7), (35.0, 0.25)),
+        Level::Least => plain(18.0, 2.3),
+        Level::Light => plain(22.0, 2.1),
+        Level::Medium => rich((22.0, 1.1), (11.0, 0.33)),
+        Level::Strong => rich((48.0, 0.95), (25.0, 0.31)),
+        Level::Full => rich((65.0, 0.83), (33.0, 0.297)),
     }
 }
 
@@ -82,7 +112,7 @@ impl Plugin for WeedsPlugin {
             app.add_plugins(FloraPlugin);
         }
         app.init_resource::<Squares>()
-            .add_systems(PostStartup, prepare)
+            .on_each_map(MapStage::After, || prepare)
             .add_systems(Update, (grow_and_go, show).chain().run_if(resource_exists::<Field>));
     }
 }
@@ -109,14 +139,24 @@ pub struct Weeds;
 
 /// The mesh of a square, while another thread makes it.
 #[derive(Component)]
-struct Growing(Option<Work<Option<Mesh>>>);
+struct Growing {
+    mesh: Option<Work<Option<Mesh>>>,
+    seen: VisibilityRange,
+}
 
 /// Every piece of ground that is not level.
 fn pieces(map: &Map) -> Vec<Piece> {
     ground::stretches(map).into_iter().flat_map(|stretch| stretch.pieces).collect()
 }
 
-fn prepare(mut commands: Commands, town: Res<Town>, solid: Res<Solid>, paint: Res<PlantPaint>) {
+fn prepare(
+    mut commands: Commands,
+    town: Res<Town>,
+    mut squares: ResMut<Squares>,
+    (solid, paint): (Res<Solid>, Res<PlantPaint>),
+) {
+    // Those of the last map left with it.
+    squares.here.clear();
     let (verge, solid, pieces) = (Verge::of(&town.0), solid.clone(), pieces(&town.0));
     commands.insert_resource(Field { verge, solid, pieces, material: paint.0.clone() });
 }
@@ -188,7 +228,7 @@ fn grow_and_go(
                 .spawn((
                     Name::new("Weeds"),
                     Weeds,
-                    Growing(Some(work)),
+                    Growing { mesh: Some(work), seen: growth.fades() },
                     Transform::from_xyz(x, 0.0, z),
                     Visibility::default(),
                 ))
@@ -206,15 +246,22 @@ fn show(
     mut squares: Query<(Entity, &mut Growing)>,
 ) {
     const IN_A_FRAME: usize = 3;
-    let is_ready = |growing: &Growing| growing.0.as_ref().is_some_and(Work::is_ready);
+    let is_ready = |growing: &Growing| growing.mesh.as_ref().is_some_and(Work::is_ready);
     let ready = squares.iter_mut().filter(|(_, growing)| is_ready(growing));
     for (entity, mut growing) in ready.take(IN_A_FRAME) {
-        let Some(work) = growing.0.take() else { continue };
+        let Some(work) = growing.mesh.take() else { continue };
+        let seen = growing.seen.clone();
         let mut square = commands.entity(entity);
         square.remove::<Growing>();
         if let Some(mesh) = work.finish() {
             let material = MeshMaterial3d(field.material.clone());
-            square.insert((Mesh3d(meshes.add(mesh)), material, NotShadowCaster, not_mirrored()));
+            square.insert((
+                Mesh3d(meshes.add(mesh)),
+                material,
+                seen,
+                NotShadowCaster,
+                not_mirrored(),
+            ));
         }
     }
 }

@@ -3,7 +3,10 @@
 
 use bevy::prelude::*;
 
-use crate::walking::{Model, Movement, Shown};
+use crate::{
+    quality::{self, QualityChoice},
+    walking::{Model, Movement, Shown},
+};
 
 /// Someone who crosses the street on foot.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -33,7 +36,7 @@ pub enum Pedestrian {
 /// A thing that someone holds.
 #[derive(Debug, Clone, Copy)]
 struct Held {
-    file: &'static str,
+    model: &'static str,
     /// The bone that carries it.
     bone: &'static str,
     /// Its place on this bone, in metres.
@@ -45,31 +48,31 @@ const LEFT_HAND: &str = "mixamorig:LeftHand";
 const RIGHT_HAND: &str = "mixamorig:RightHand";
 
 const SHOPPING_BAG: Held = Held {
-    file: "models/prop-shopping-bag.glb",
+    model: "prop-shopping-bag",
     bone: LEFT_HAND,
     place: Vec3::new(0.058, 0.532, 0.007),
     turn: Quat::from_xyzw(-0.883, 0.036, 0.467, 0.015),
 };
 const PACKET_BOX: Held = Held {
-    file: "models/prop-packet-box.glb",
+    model: "prop-packet-box",
     bone: LEFT_HAND,
     place: Vec3::new(0.018, 0.025, 0.026),
     turn: Quat::from_xyzw(0.538, 0.766, 0.336, 0.101),
 };
 const UMBRELLA: Held = Held {
-    file: "models/prop-black-umbrella.glb",
+    model: "prop-black-umbrella",
     bone: LEFT_HAND,
     place: Vec3::new(0.083, 0.068, -0.071),
     turn: Quat::from_xyzw(-0.356, 0.738, 0.569, 0.071),
 };
 const HERDER_STICK: Held = Held {
-    file: "models/prop-herder-stick.glb",
+    model: "prop-herder-stick",
     bone: LEFT_HAND,
     place: Vec3::new(-0.086, 0.102, 0.148),
     turn: Quat::from_xyzw(-0.300, -0.813, -0.450, 0.215),
 };
 const HOOP_STICK: Held = Held {
-    file: "models/prop-hoop-stick.glb",
+    model: "prop-hoop-stick",
     bone: RIGHT_HAND,
     place: Vec3::new(-0.039, 0.267, 0.010),
     turn: Quat::from_xyzw(0.687, 0.719, 0.062, 0.086),
@@ -142,6 +145,16 @@ impl Pedestrian {
         }
     }
 
+    /// Whether they hold nothing, and no pose needs their arms.
+    pub(crate) fn has_free_hands(self) -> bool {
+        self.holds().is_none() && self != Self::Schoolgirl
+    }
+
+    /// Whether they can lift their right arm.
+    pub(crate) fn has_a_free_hand(self) -> bool {
+        self != Self::Schoolgirl && self.holds().is_none_or(|held| held.bone != RIGHT_HAND)
+    }
+
     fn holds(self) -> Option<Held> {
         match self {
             Self::Mother => Some(SHOPPING_BAG),
@@ -158,10 +171,12 @@ impl Pedestrian {
 pub(crate) fn hand_over(
     mut commands: Commands,
     assets: Res<AssetServer>,
+    choice: Option<Res<QualityChoice>>,
     shown: Query<(Entity, &Model), Added<Shown>>,
     children: Query<&Children>,
     names: Query<&Name>,
 ) {
+    let light = if quality::now(choice).is_light() { "-light" } else { "" };
     for (entity, model) in &shown {
         let Model::Pedestrian(who) = model else { continue };
         let Some(held) = who.holds() else { continue };
@@ -172,9 +187,10 @@ pub(crate) fn hand_over(
             error!("{} has no bone {}: the hands stay empty", model.name(), held.bone);
             continue;
         };
+        let file = format!("models/{}{light}.glb", held.model);
         commands.entity(hand).with_child((
-            Name::new(held.file),
-            WorldAssetRoot(assets.load(GltfAssetLabel::Scene(0).from_asset(held.file))),
+            Name::new(file.clone()),
+            WorldAssetRoot(assets.load(GltfAssetLabel::Scene(0).from_asset(file))),
             Transform::from_translation(held.place).with_rotation(held.turn.normalize()),
         ));
     }

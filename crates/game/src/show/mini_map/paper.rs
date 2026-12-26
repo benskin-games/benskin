@@ -14,6 +14,8 @@ use bevy::{
     shader::ShaderRef,
 };
 
+use super::waters;
+
 /// How many pixels of the drawing a metre takes.
 const FINE: f32 = 1.5;
 /// The drawing goes on this far past the ground, in metres, so that its edge is never in sight as
@@ -32,11 +34,11 @@ const TRACK_HALF: f32 = 1.6;
 /// A road worse than this is an earth road.
 const EARTH: f32 = 0.35;
 
-type Paint = [u8; 3];
+pub(super) type Paint = [u8; 3];
 // Mixes of the colours in the palette with `charcoal`: dark ones, so that the roads and the signs
 // stand out, and the map never dazzles at night.
 /// `foliage`: bush, where nobody rides.
-const BUSH: Paint = [0x22, 0x2a, 0x20];
+pub(super) const BUSH: Paint = [0x22, 0x2a, 0x20];
 /// `charcoal`, a little lighter.
 const GROUND: Paint = [0x33, 0x2f, 0x2c];
 /// `laterite_dust`.
@@ -96,7 +98,7 @@ pub(super) fn area(map: &Map) -> Area {
 }
 
 /// Pixels in rows, from the corner with the lowest `x` and `z`.
-struct Sheet<const N: usize> {
+pub(super) struct Sheet<const N: usize> {
     pixels: Vec<[u8; N]>,
     width: usize,
     low: (f32, f32),
@@ -105,11 +107,18 @@ struct Sheet<const N: usize> {
 }
 
 impl<const N: usize> Sheet<N> {
-    fn new(area: &Area, fine: f32, paint: [u8; N]) -> Self {
+    pub(super) fn new(area: &Area, fine: f32, paint: [u8; N]) -> Self {
         let (width, height) = area.size();
         let count = |metres: f32| (metres * fine).ceil() as usize;
         let width = count(width);
         Self { pixels: vec![paint; width * count(height)], width, low: area.low, fine }
+    }
+
+    /// The pixel at a place.
+    #[cfg(test)]
+    pub(super) fn at(&self, x: f32, z: f32) -> [u8; N] {
+        let at = |metres: f32, low: f32| ((metres - low) * self.fine) as usize;
+        self.pixels[at(z, self.low.1) * self.width + at(x, self.low.0)]
     }
 
     fn height(&self) -> usize {
@@ -123,7 +132,7 @@ impl<const N: usize> Sheet<N> {
 
     /// The pixels inside, and a part of the paint for those on the edge, so that a slanted line has
     /// no steps.
-    fn fill_lot(&mut self, lot: &Lot, paint: [u8; N]) {
+    pub(super) fn fill_lot(&mut self, lot: &Lot, paint: [u8; N]) {
         let mut area = Area { low: lot.middle(), high: lot.middle() };
         for (x, z) in lot.corners() {
             area.low = (area.low.0.min(x), area.low.1.min(z));
@@ -137,7 +146,12 @@ impl<const N: usize> Sheet<N> {
     }
 
     /// Paints the pixels in this area, each with the share that it gets.
-    fn fill_where(&mut self, area: &Area, share: impl Fn(f32, f32) -> f32, paint: [u8; N]) {
+    pub(super) fn fill_where(
+        &mut self,
+        area: &Area,
+        share: impl Fn(f32, f32) -> f32,
+        paint: [u8; N],
+    ) {
         let pixels = |from: f32, to: f32, low: f32, count: usize| {
             // A negative number becomes 0.
             let at = |metres: f32| (((metres - low) * self.fine).round() as usize).min(count);
@@ -196,6 +210,7 @@ pub(super) fn draw(map: &Map, known: &Known) -> Image {
     for ground in &map.ground {
         sheet.fill(ground, off_road(GROUND));
     }
+    waters::draw(&mut sheet, map, off_road);
     let is_tree = |kind: ObjectKind| {
         use ObjectKind::{BananaPlant, Crop, LargeTree, Palm, SmallTree};
         matches!(kind, LargeTree | SmallTree | Palm | BananaPlant | Crop(_))
@@ -308,90 +323,4 @@ fn with_smaller<const N: usize>(
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    /// On the quiet street, an earth road far from its crossings.
-    const QUIET: (f32, f32) = (-124.0, 4.0);
-
-    /// The largest drawing, and the colour and the road at a place.
-    fn pixel(map: &Map, image: &Image, (x, z): (f32, f32)) -> (Paint, bool) {
-        let low = area(map).low;
-        let (column, row) = (((x - low.0) * FINE) as usize, ((z - low.1) * FINE) as usize);
-        let at = (row * image.width() as usize + column) * 4;
-        let data = image.data.as_deref().unwrap_or_default();
-        let &[red, green, blue, road] = &data[at..at + 4] else { return default() };
-        ([red, green, blue], road > 0)
-    }
-
-    #[test]
-    fn the_main_roads_are_there_and_a_shortcut_comes_once_it_is_found() {
-        let (map, mut known) = (Map::first(1), Known::default());
-        let first = draw(&map, &known);
-        assert_eq!(pixel(&map, &first, (0.0, 30.0)), (MAIN, true));
-        assert_eq!(pixel(&map, &first, (60.0, -150.0)), (AXIS, true));
-        let on_shortcut = |image: &Image| {
-            (0_u8..12).any(|step| pixel(&map, image, (QUIET.0, QUIET.1 + f32::from(step))).1)
-        };
-        assert!(!on_shortcut(&first));
-        known.ride(&map, QUIET.0, QUIET.1);
-        assert!(on_shortcut(&draw(&map, &known)));
-    }
-
-    #[test]
-    fn a_lane_that_bends_is_one_line_without_a_gap() {
-        let (map, mut known) = (Map::first(1), Known::default());
-        for street in &map.streets {
-            for share in [0.2, 0.35, 0.5, 0.65, 0.8] {
-                let (x, z) = street.point(street.length() * share, 0.0);
-                known.ride(&map, x, z);
-            }
-        }
-        let image = draw(&map, &known);
-        for street in map.streets.iter().filter(|street| street.quality >= EARTH) {
-            assert!(known.road(street).is_some(), "{street:?}");
-            let mut along = 0.0;
-            while along < street.length() {
-                let at = street.point(along, 0.0);
-                assert!(pixel(&map, &image, at).1, "{at:?}");
-                along += 1.0;
-            }
-        }
-    }
-
-    #[test]
-    fn every_house_shows_but_the_hut_of_the_police_does_not() {
-        let map = Map::first(1);
-        let image = draw(&map, &Known::default());
-        for building in map.buildings() {
-            let (paint, _) = pixel(&map, &image, building.area.middle());
-            let police = building.kind == BuildingKind::PoliceHut;
-            assert_eq!(paint == GROUND, police, "{building:?}");
-        }
-    }
-
-    #[test]
-    fn the_drawing_has_every_smaller_size_and_fits_a_phone() {
-        let image = draw(&Map::first(1), &Known::default());
-        assert!(image.width().max(image.height()) <= 4096);
-        let (mut width, mut height, mut pixels) = (image.width(), image.height(), 0);
-        for _ in 0..image.texture_descriptor.mip_level_count {
-            pixels += width * height;
-            (width, height) = ((width / 2).max(1), (height / 2).max(1));
-        }
-        assert_eq!(image.data.map(|data| data.len()), Some(pixels as usize * 4));
-    }
-
-    #[test]
-    fn only_a_ridden_road_has_a_colour() {
-        let (map, mut known) = (Map::first(1), Known::default());
-        let coloured = |known: &Known| {
-            let image = ridden(&map, known);
-            let count = (image.width() * image.height()) as usize;
-            image.data.unwrap_or_default()[..count].iter().filter(|pixel| **pixel > 0).count()
-        };
-        assert_eq!(coloured(&known), 0);
-        known.ride(&map, 0.0, 30.0);
-        assert_eq!(coloured(&known), 9, "15 m on each side");
-    }
-}
+mod tests;

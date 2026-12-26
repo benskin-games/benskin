@@ -10,6 +10,10 @@ pub enum Crop {
     Banana,
     /// Low trees with large leaves, whose fruit grows on the trunk.
     Cocoa,
+    /// Tea: two pieces of hedge, cut flat, which go on in the next plant of the row.
+    Tea,
+    /// Coffee: bushes as high as a person, with red fruit along their branches.
+    Coffee,
 }
 
 impl Crop {
@@ -19,6 +23,7 @@ impl Crop {
         match self {
             Self::Banana => ObjectKind::BananaPlant,
             Self::Cocoa => ObjectKind::SmallTree,
+            Self::Tea | Self::Coffee => ObjectKind::Bush,
         }
     }
 }
@@ -139,6 +144,8 @@ impl ObjectKind {
         match self {
             // More of them stand around the one in the middle.
             Self::Crop(Crop::Banana) => 3.6,
+            Self::Crop(Crop::Tea) => 2.0,
+            Self::Crop(Crop::Coffee) => 1.4,
             Self::Crop(crop) => crop.plain().room(),
             Self::LargeTree => 2.8,
             Self::Palm | Self::Billboard => 2.3,
@@ -247,21 +254,21 @@ impl VehicleKind {
     #[must_use]
     pub fn tyres(self) -> [(f32, f32); 4] {
         // Half the distance between the two wheels in front, and how far ahead they are. Then the
-        // same for those behind.
+        // same for those behind. Of two tyres side by side, it is the middle between them.
         let (front, rear) = match self {
-            Self::Taxi => ((0.69, 1.27), (0.69, -1.27)),
-            Self::Car => ((0.71, 1.32), (0.71, -1.31)),
-            Self::Suv => ((0.76, 1.52), (0.76, -1.25)),
-            Self::Minibus => ((0.85, 1.26), (0.85, -1.22)),
-            Self::Truck => ((0.92, 2.2), (0.88, -1.6)),
-            Self::Bus => ((1.38, 3.04), (1.25, -2.27)),
-            Self::Hatchback => ((0.73, 1.13), (0.73, -1.22)),
-            Self::Pickup => ((0.8, 1.52), (0.8, -1.33)),
-            Self::StationWagon => ((0.8, 1.62), (0.77, -1.27)),
+            Self::Taxi => ((0.74, 1.33), (0.74, -1.31)),
+            Self::Car => ((0.74, 1.33), (0.74, -1.31)),
+            Self::Suv => ((0.79, 1.49), (0.79, -1.27)),
+            Self::Minibus => ((0.76, 1.26), (0.76, -1.23)),
+            Self::Truck => ((0.9, 2.22), (0.81, -1.61)),
+            Self::Bus => ((1.09, 3.04), (0.93, -2.28)),
+            Self::Hatchback => ((0.71, 1.14), (0.71, -1.22)),
+            Self::Pickup => ((0.78, 1.51), (0.78, -1.34)),
+            Self::StationWagon => ((0.74, 1.61), (0.74, -1.25)),
             // It has one wheel in front.
-            Self::Tricycle => ((0.0, 1.33), (0.5, -0.85)),
-            Self::DumpTruck => ((1.17, 1.84), (1.06, -1.83)),
-            Self::Tanker => ((1.03, 2.61), (0.97, -1.83)),
+            Self::Tricycle => ((0.0, 1.32), (0.5, -0.85)),
+            Self::DumpTruck => ((1.07, 1.83), (0.93, -1.9)),
+            Self::Tanker => ((1.04, 2.6), (0.92, -1.84)),
         };
         [(-front.0, front.1), front, (-rear.0, rear.1), rear]
     }

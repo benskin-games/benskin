@@ -5,6 +5,7 @@ use std::time::Duration;
 use avian3d::prelude::*;
 use benskin::{
     SimulationPlugin,
+    bargain::Agreed,
     bike::{Bike, Controls},
     client::{Client, Passenger},
     ground::Shape,
@@ -12,8 +13,15 @@ use benskin::{
     riders::{RidersPlugin, Traffic, Waving},
     rides::{GoesTo, Patience, Travels},
     second_client::{Asks, Seat},
+    weather::Day,
 };
-use benskin_sim::{comfort::Mood, relief::Relief, tariffs::Tariffs, wallet::Wallet};
+use benskin_sim::{
+    comfort::Mood,
+    relief::Relief,
+    tariffs::Tariffs,
+    wallet::Wallet,
+    weather::{Sky, Weather},
+};
 use bevy::{prelude::*, time::TimeUpdateStrategy};
 
 const FRAME: Duration = Duration::from_millis(16);
@@ -84,6 +92,8 @@ fn with_two() -> Option<(App, [Entity; 2])> {
     let there = next_to_the_one_who_waves(&mut app)?;
     put_the_bike(&mut app, there);
     hold(&mut app, STAY, LONG_STOP);
+    // The second one needs a moment to sit, and the bike waits.
+    hold(&mut app, STAY, 400);
     let [first, second] = on_board(&mut app)[..] else { return None };
     for (client, to) in [(first.0, Vec2::new(0.0, 60.0)), (second.0, Vec2::new(0.0, -200.0))] {
         app.world_mut().entity_mut(client).insert((GoesTo(to), Travels::default()));
@@ -106,9 +116,16 @@ fn a_second_client_gets_on_after_a_stop_and_not_during_a_short_one() {
     assert_eq!(world.query::<(&GoesTo, &Patience)>().iter(world).count(), 2);
 }
 
+fn price(app: &mut App) -> Option<i64> {
+    let world = app.world_mut();
+    let mut waiting = world.query_filtered::<&Agreed, With<Asks>>();
+    waiting.iter(world).next().map(|agreed| agreed.fare().price)
+}
+
 #[test]
 fn whoever_waves_shows_their_place_first_and_then_goes_there() {
     let mut app = new_app();
+    let first = on_board(&mut app)[0].0;
     let there = next_to_the_one_who_waves(&mut app).unwrap();
     put_the_bike(&mut app, there + Vec2::Y * 100.0);
     hold(&mut app, STAY, 2);
@@ -118,9 +135,40 @@ fn whoever_waves_shows_their_place_first_and_then_goes_there() {
     let wanted = asked(&mut app).unwrap();
     put_the_bike(&mut app, there);
     hold(&mut app, STAY, LONG_STOP);
-    let second = on_board(&mut app)[1].0;
+    // Who has a full bag sits at the back, so the place on the seat does not tell who came last.
+    let clients = on_board(&mut app);
+    let second = clients.iter().map(|client| client.0).find(|client| *client != first).unwrap();
     assert_eq!(app.world().get::<GoesTo>(second), Some(&GoesTo(wanted)));
     assert_eq!(asked(&mut app), None);
+}
+
+#[test]
+fn an_empty_bike_hears_the_price_which_follows_the_weather_until_they_sit() {
+    let mut app = new_app();
+    let there = next_to_the_one_who_waves(&mut app).unwrap();
+    for (client, ..) in on_board(&mut app) {
+        app.world_mut().entity_mut(client).despawn();
+    }
+    // Someone who has time, so that the price has room to rise.
+    let world = app.world_mut();
+    let mut waving = world.query_filtered::<&mut Passenger, With<Waving>>();
+    waving.iter_mut(world).for_each(|mut who| *who = Passenger::Grandfather);
+    app.insert_resource(Day::under(Sky::always(Weather::Dry)));
+    put_the_bike(&mut app, there + Vec2::Y * 30.0);
+    hold(&mut app, STAY, 2);
+    let dry = price(&mut app).unwrap();
+    app.insert_resource(Day::under(Sky::always(Weather::Rain)));
+    hold(&mut app, STAY, 2);
+    let wet = price(&mut app).unwrap();
+    assert!(wet > dry, "{dry} FCFA dry, {wet} FCFA in the rain");
+    put_the_bike(&mut app, there);
+    hold(&mut app, STAY, LONG_STOP);
+    let client = on_board(&mut app)[0].0;
+    let price = |app: &App| app.world().get::<Agreed>(client).unwrap().fare().price;
+    assert_eq!(price(&app), wet);
+    app.insert_resource(Day::under(Sky::always(Weather::Dry)));
+    hold(&mut app, STAY, 2);
+    assert_eq!(price(&app), wet, "nobody bargains again on the way");
 }
 
 /// Stops at the place of one client and then of the other, and returns the money after each stop.
@@ -135,10 +183,15 @@ fn stops_at(places: [f32; 2]) -> Option<[(i64, usize); 2]> {
 
 #[test]
 fn both_clients_pay_whoever_gets_off_first() {
-    let tariffs = Tariffs::shipped().unwrap();
-    let ride = tariffs.income.fare + tariffs.income.tip - tariffs.costs.fuel_per_ride;
-    for places in [[60.0, -200.0], [-200.0, 60.0]] {
-        assert_eq!(stops_at(places), Some([(ride, 1), (2 * ride, 0)]), "{places:?}");
+    let fuel = Tariffs::shipped().unwrap().costs.fuel_per_ride;
+    let (app, clients) = with_two().unwrap();
+    let [first, second] = clients.map(|client| {
+        let fare = app.world().get::<Agreed>(client).unwrap().fare();
+        fare.price + fare.tip - fuel
+    });
+    assert_ne!(first, second, "the test cannot tell them apart");
+    for (places, ride) in [([60.0, -200.0], first), ([-200.0, 60.0], second)] {
+        assert_eq!(stops_at(places), Some([(ride, 1), (first + second, 0)]), "{places:?}");
     }
 }
 
@@ -164,6 +217,25 @@ fn a_full_bag_goes_behind_the_other_client() {
     hold(&mut app, STAY, 3);
     let clients = on_board(&mut app);
     assert_eq!([clients[0].0, clients[1].0], [second, first]);
+}
+
+#[test]
+fn the_bike_waits_until_the_second_client_sits() {
+    let mut app = new_app();
+    let there = next_to_the_one_who_waves(&mut app).unwrap();
+    put_the_bike(&mut app, there);
+    hold(&mut app, STAY, LONG_STOP);
+    assert_eq!(on_board(&mut app).len(), 2);
+    let place = |app: &mut App| {
+        let world = app.world_mut();
+        world.query_filtered::<&Transform, With<Bike>>().single(world).unwrap().translation
+    };
+    let before = place(&mut app);
+    let full = Controls { throttle: 1.0, steer: 0.0 };
+    hold(&mut app, full, 30);
+    assert!(place(&mut app).distance(before) < 0.1, "it rides while someone gets on");
+    hold(&mut app, full, 500);
+    assert!(place(&mut app).distance(before) > 5.0, "it waits for ever");
 }
 
 #[test]
