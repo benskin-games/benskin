@@ -2,9 +2,10 @@
 //! only what the driver has seen of it shows.
 //!
 //! The game draws a map that he has been to when the large map opens, on another thread, and keeps the
-//! drawing until he learns more about that map.
+//! drawing until he learns more about that map. Between the maps, `river.rs` draws the great river.
 
 use benskin_sim::{
+    country::Laid,
     known::{Known, Seen},
     map::{Area, Days, Map},
     region::{Gate, Region, Texts},
@@ -15,6 +16,7 @@ use super::{
     Found, Plate, Store,
     drawing::View,
     paper::{self, Look, Paper},
+    river::River,
     usual::Shown,
     window::{font, in_the_middle},
 };
@@ -29,13 +31,16 @@ use crate::{
 
 /// Pixels of the drawing of another map for each metre. It is seen from farther than the one where
 /// the driver is, and there may be many.
-const COARSE: f32 = 0.5;
+pub(super) const COARSE: f32 = 0.5;
 /// The names of the towns show on a map smaller than this, in pixels for each metre. On a larger one
 /// they would hide the streets.
 const NAMES_UP_TO: f32 = 0.45;
 /// A road that he has not taken yet has its sign this far behind the gate, in metres.
 const BEHIND: f32 = 60.0;
 const NAME: Vec2 = Vec2::new(260.0, 28.0);
+
+/// The country itself, as a map that is not turned.
+const WHOLE: Laid = Laid { at: (0.0, 0.0), turn: 0.0 };
 
 /// Another map, as this driver knows it.
 struct Drawn {
@@ -81,6 +86,8 @@ struct Pictures([Image; 3], Place);
 pub(super) struct Country {
     here: Option<Place>,
     others: Vec<Drawn>,
+    /// The river between the maps.
+    pub(super) river: River,
     /// What still has no drawing.
     waits: Vec<(Region, String, Days)>,
     work: Option<((Region, String, Days), Work<Pictures>)>,
@@ -90,6 +97,20 @@ impl Country {
     /// Whether the driver saw this place on the map where he is.
     pub(super) fn sees(&self, at: Vec2) -> bool {
         self.here.as_ref().is_none_or(|here| here.seen.shows(at.x, at.y))
+    }
+
+    /// Whether another map still has no drawing.
+    pub(super) fn is_drawing(&self) -> bool {
+        self.work.is_some() || !self.waits.is_empty()
+    }
+
+    /// Whether he saw this place of the country, on any map.
+    pub(super) fn saw(&self, at: (f32, f32)) -> bool {
+        let places = self.here.iter().chain(self.others.iter().map(|other| &other.place));
+        places.into_iter().any(|place| {
+            let (x, z) = place.region.laid().back(at);
+            place.seen.shows(x, z)
+        })
     }
 
     /// The part of the country that shows, in the metres of the map where he is.
@@ -103,6 +124,9 @@ impl Country {
                 let corner = laid.back(other.region.laid().out(corner));
                 reach = reach.union_point(corner.into());
             }
+        }
+        for at in self.river.places() {
+            reach = reach.union_point(laid.back(at).into());
         }
         Some(reach)
     }
@@ -144,9 +168,9 @@ pub(super) struct Name {
     is_town: bool,
 }
 
-/// The drawing of this other map.
+/// The drawing of this other map, or `None` for a part of the river between the maps.
 #[derive(Component)]
-pub(super) struct OtherMap(Region);
+pub(super) struct OtherMap(Option<Region>);
 
 /// The drawing of the map where the driver is.
 pub(super) type OfThisMap<'w, 's> = Single<'w, 's, &'static MaterialNode<Paper>, Without<OtherMap>>;
@@ -158,10 +182,11 @@ pub(super) fn north(region: Region) -> Vec2 {
     if turn == 0.0 { Vec2::NEG_Y } else { Vec2::from_angle(turn).rotate(Vec2::NEG_Y) }
 }
 
-/// The same view, in the metres of another map.
-fn view_on(view: &View, here: Region, there: Region) -> View {
-    let at = there.laid().back(here.laid().out(view.at.into()));
-    let turn = Vec2::from_angle(here.laid().turn - there.laid().turn);
+/// The same view, in the metres of another map, or `None` for those of the country.
+fn view_on(view: &View, here: Region, there: impl Into<Option<Region>>) -> View {
+    let there = there.into().map_or(WHOLE, Region::laid);
+    let at = there.back(here.laid().out(view.at.into()));
+    let turn = Vec2::from_angle(here.laid().turn - there.turn);
     View { at: at.into(), ahead: turn.rotate(view.ahead), ..*view }
 }
 
@@ -270,10 +295,13 @@ pub(super) fn build(
         height: percent(100),
         ..default()
     };
-    for other in &country.others {
-        let [sheet, ridden, seen] = other.images.clone();
-        let paper = papers.add(Paper { look: other.look, sheet, ridden, seen });
-        let map = (OtherMap(other.region), MaterialNode(paper), whole.clone(), Visibility::Hidden);
+    let maps = country.others.iter().map(|it| (Some(it.region), it.look, &it.images));
+    // Each one goes under those before it, so the river is under every map.
+    let river = country.river.parts().map(|(look, images)| (None, look, images));
+    for (region, look, images) in maps.chain(river) {
+        let [sheet, ridden, seen] = images.clone();
+        let paper = papers.add(Paper { look, sheet, ridden, seen });
+        let map = (OtherMap(region), MaterialNode(paper), whole.clone(), Visibility::Hidden);
         let map = commands.spawn(map).id();
         commands.entity(plate).insert_children(0, &[map]);
     }
