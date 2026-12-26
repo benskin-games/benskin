@@ -51,8 +51,14 @@ fn a_purchase_is_still_on_the_bike_the_next_day() {
 
     let (evening, next, seed) = (reports[bought], reports[bought + 1], bought as u64 + 1);
     let Driver { kit, .. } = with_an_umbrella();
-    let owner =
-        Driver { kit, wallet: evening.wallet, respect: evening.respect, ..umbrella_buyer() };
+    let owner = Driver {
+        kit,
+        wallet: evening.wallet,
+        broken: evening.broken,
+        respect: evening.respect,
+        closed: evening.closed,
+        ..umbrella_buyer()
+    };
     assert_eq!(next, play(owner, &tariffs, seed), "paid for it again");
 }
 

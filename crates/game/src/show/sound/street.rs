@@ -14,8 +14,9 @@ use bevy::{audio::Volume, prelude::*};
 use super::{Files, Group, Quiet, SILENT, Sound, TUNE_LEVEL, TUNES, Volumes, ease, nearness};
 use crate::{
     bar::AtTheBar,
-    bike::{self, Bike, Controls},
+    bike::{self, Bike, Controls, Fitted},
     ground::Town,
+    on_foot::OnFoot,
     settings_page::Page,
     town::Built,
     weather::Day,
@@ -47,6 +48,8 @@ const AT_REST: f32 = 0.55;
 const EVENING: (f32, f32) = (18.0, 19.5);
 /// The market is heard this far from a street of traders, in metres.
 const MARKET_HEARD: f32 = 40.0;
+/// How much of the rain is heard under the umbrella.
+const UNDER_CLOTH: f32 = 0.5;
 /// Nobody looks for a radio further than this, in metres.
 const RADIO_HEARD: f32 = 60.0;
 /// The next tune loads this far from a bar, so that it is there once the player can hear it.
@@ -65,6 +68,8 @@ struct Scene {
     night: f32,
     market: f32,
     rain: f32,
+    /// Whether the driver and his client sit under an umbrella.
+    sheltered: bool,
     /// The wind before a rain and in its first minute.
     gusts: f32,
 }
@@ -87,6 +92,7 @@ impl Scene {
             market,
             // A light rain is still heard.
             rain: if rainfall > 0.0 { 0.3 + 0.7 * rainfall } else { 0.0 },
+            sheltered: false,
             gusts: day.wind(),
         }
     }
@@ -99,7 +105,7 @@ impl Scene {
             Sound::StreetDay => ((1.0 - self.night) * (1.0 - 0.7 * self.market) * people, 1.0),
             Sound::StreetMarket => (self.market * (1.0 - self.night) * people, 1.0),
             Sound::StreetNight => (self.night * people, 1.0),
-            Sound::Rain => (self.rain, 1.0),
+            Sound::Rain => (self.rain * if self.sheltered { UNDER_CLOTH } else { 1.0 }, 1.0),
             Sound::Wind => {
                 let ride = self.speed.powi(2);
                 (ride.max(0.6 * self.gusts), 0.9 + 0.2 * self.speed)
@@ -167,17 +173,22 @@ fn start(mut commands: Commands, files: Res<Files>, assets: Res<AssetServer>) {
     commands.spawn((Name::new("Radio"), Radio::default()));
 }
 
+type Rides = (&'static Transform, &'static LinearVelocity, &'static Fitted);
+
 fn follow(
     time: Res<Time<Real>>,
     (controls, day, town): (Res<Controls>, Res<Day>, Res<Town>),
     (volumes, quiet): (Res<Volumes>, Res<Quiet>),
-    bike: Option<Single<(&Transform, &LinearVelocity), With<Bike>>>,
+    bike: Option<Single<Rides, With<Bike>>>,
+    walker: Query<(), With<OnFoot>>,
     mut loops: Query<(&mut Loop, Option<&mut AudioSink>)>,
 ) {
-    let Some((place, velocity)) = bike.map(Single::into_inner) else { return };
+    let Some((place, velocity, fitted)) = bike.map(Single::into_inner) else { return };
     let speed = velocity.dot(bike::heading(place));
     let market = market_at(&town.0, place.translation.x, place.translation.z);
+    let sheltered = fitted.0.shelters_from(day.weather()) && walker.is_empty();
     let scene = Scene::of(speed, controls.throttle, day.hour(), &day, market);
+    let scene = Scene { sheltered, ..scene };
     let seconds = time.delta_secs();
     for (mut playing, sink) in &mut loops {
         let sound = playing.sound;
@@ -299,6 +310,14 @@ mod tests {
         assert_eq!(volume(12.0, Weather::Dry, Sound::Rain), 0.0);
         assert_eq!(volume(12.0, Weather::Rain, Sound::Rain), 1.0);
         assert!(volume(12.0, Weather::Rain, Sound::StreetDay) < 1.0);
+    }
+
+    #[test]
+    fn an_umbrella_softens_the_rain() {
+        let bare = scene(0.0, 0.0, 12.0, Weather::Rain);
+        let sheltered = Scene { sheltered: true, ..bare };
+        let (soft, _) = sheltered.tone(Sound::Rain);
+        assert!(soft > 0.0 && soft < bare.tone(Sound::Rain).0);
     }
 
     #[test]
