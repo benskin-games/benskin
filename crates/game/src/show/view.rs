@@ -49,7 +49,7 @@ pub(crate) use ground_mesh::show_slope;
 #[cfg(test)]
 pub(crate) use input::keyboard_controls;
 use input::{WasUsed, read_input};
-pub(crate) use looks::{SHORE, bike_mesh_in, body_mesh, matte, painted, parked_bike_mesh_in};
+pub(crate) use looks::{SHORE, body_mesh, matte, painted};
 use looks::{add_look, dress_clients, dress_puddles, pool};
 pub(crate) use seen_ground::SeenGround;
 

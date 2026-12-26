@@ -21,9 +21,9 @@ use bevy::{prelude::*, time::common_conditions::on_timer};
 use crate::{
     bystanders::{Bystander, BystandersPlugin},
     counter,
+    figure::someone,
     ground::Shape,
     noise::{self, Hears},
-    officers::someone,
     on_foot::Player,
     parts::Workshop,
     purse::Kiosk,

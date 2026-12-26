@@ -94,6 +94,8 @@ The bike of the player has 40 parts and about 40,000 triangles. Least and Light 
 parts and about 6,000 triangles. The game loads only the one that it shows.
 
 On Least and Light, another rider is a plain shape beyond 28 metres, or 18 with a goat.
+`figure.rs` makes these shapes: round people and bikes in one mesh each. With three clients, the clients keep
+their plain shapes up close, on a better bike.
 
 The people, the animals and the handcart that cross the street are plain shapes
 beyond 40 metres. Nearer, light copies with about half the triangles show everyone but the goats and
