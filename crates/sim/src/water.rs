@@ -7,7 +7,7 @@ use crate::map::{Area, Lot, Street};
 
 mod bridge;
 mod cells;
-mod course;
+pub(crate) mod course;
 mod flood;
 mod murmur;
 mod quay;
