@@ -136,7 +136,8 @@ fn crowd(life: Life) -> f32 {
         Life::Axis => 0.9,
         Life::Avenue | Life::OldHomes | Life::Ministries | Life::Students => 0.7,
         Life::Homes | Life::Campus => 0.6,
-        Life::Lowland => 0.4,
+        // The gates are closed, and people come for the stalls beside them.
+        Life::Lowland | Life::Works => 0.4,
         Life::NewHomes | Life::Estate | Life::Hamlet | Life::Port => 0.35,
         Life::Quiet | Life::Quarry => 0.15,
         Life::OpenRoad => 0.04,

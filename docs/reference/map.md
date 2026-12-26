@@ -21,6 +21,7 @@ Other maps lie behind the toll, one of them [a village in the forest](forest-vil
 | Bus station | -7, -1030 | Gravelly red laterite | Many minibuses and taxis |
 | Housing estate | 760, -470 | Red clay, freshly cut | [Paving stones](roads.md) with lamps, between villas |
 | Lowland | -640, 350 | Grey valley clay | Houses on stilts |
+| Factories | 420, -760 | Red clay, freshly cut | Warehouses, factories and parked trucks around a loop for the trucks, and one dark lane in a bad state through the middle |
 
 [The town plan](town-plan.md) lists the other quarters.
 
@@ -37,6 +38,7 @@ quarter has two ways or more to leave it.
 | Housing estate | The water tower |
 | Lowland | The hall of the chief, where the track from the north arrives |
 | University | The faculty, with its arches. Its gate stands beside the avenue, and a bike can ride through it to the lawn |
+| Factories | The power station: its two towers of pipes, 29 metres high, stand on a lane of their own, with a yard of transformers and fuel tanks |
 | Ministries | The tower beside the roundabout, 58 m high |
 | Port | The blue crane on the quay, 38 m high |
 | Stadium | The four masts, 22 m high, and the yellow roof of the stand |
@@ -218,6 +220,7 @@ beside landmarks too. It leaves the shortcuts and the stadium free, and 2.5 m ar
 | Houses on stilts | In the lowland |
 | Lecture halls, boards with notices, round roofs with benches | At the university, far from each other |
 | Student rooms, copy shops | In the east of the university, close to each other |
+| Stores with a loading dock, blue stores, factories of bricks | Between the factories |
 | Washing on a line, pots on a fire | Beside one house in three, and in front of one kitchen in two |
 | Painted signs | Beside the front of what they speak of: the rows of rooms to rent, the scrapyards, one kitchen in two, and one unfinished house in two. An arrow shows where each street of the traders begins. None takes the ground of a police check |
 | Stones that count the way | Beside the open roads, every 60 metres |

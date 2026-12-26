@@ -28,7 +28,7 @@ spot has a file of its own in `crates/sim/src/layout/quarters/`.
 | Hill | -290, -430 | A hill 12 metres high, houses on bases of stones, dark lanes, a mast on the top, a small market |
 | University | -370, -980 | Lecture halls, lawns, students in a hurry |
 | Ministries | 420, -470 | Large buildings, an avenue with a roundabout, guards |
-| Factories | 480, -730 | Warehouses, a brewery, trucks, the power station at 300, -812 |
+| Factories | 420, -760 | Warehouses, a bottling works, a loop for trucks, the power station at 308, -820 |
 | Stadium | 450, 390 | The stadium, bars, a small market |
 | Plantations | -350, 330 | Bananas, cocoa, the cattle market |
 | Fishermen | 540, 670 | A village, boats, the beach |
@@ -71,7 +71,7 @@ lane of your own, use `own` in `edit`. Then write the file again and check it.
 
 ## Large power lines
 
-The power comes from the power station of the factories, at 300, -812. The first lines start on the road 96 m from
+The power comes from the power station of the factories, at 308, -820. The first lines start on the road 86 m from
 it, at 392, -840. `Map::power_lines` has the lines.
 `POWER` in `large_town.py` lists the places that they join, and their poles follow the best roads from one to the
 next. Every other street takes its power from the nearest of these.

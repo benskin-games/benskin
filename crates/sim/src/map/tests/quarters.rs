@@ -7,12 +7,15 @@ use crate::layout::{self, Standing};
 fn each_neighbourhood_around_the_centre_has_its_landmark() {
     let map = map();
     let buildings = map.buildings();
-    use BuildingKind::{ChiefHall, Faculty, HillMast, MarketHall, StationGate, WaterTower};
+    use BuildingKind::{
+        ChiefHall, Faculty, HillMast, MarketHall, PowerStation, StationGate, WaterTower,
+    };
     for (place, landmark) in [
         (PlaceKind::Market, MarketHall),
         (PlaceKind::BusStation, StationGate),
         (PlaceKind::HousingEstate, WaterTower),
         (PlaceKind::Lowland, ChiefHall),
+        (PlaceKind::Factories, PowerStation),
         (PlaceKind::Hill, HillMast),
         (PlaceKind::University, Faculty),
     ] {

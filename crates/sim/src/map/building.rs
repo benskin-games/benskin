@@ -67,6 +67,20 @@ pub enum BuildingKind {
     WaterTower,
     /// The hall of a chief, under a high roof of straw.
     ChiefHall,
+    /// The power station: a hall of engines and two towers of exhaust pipes.
+    PowerStation,
+    /// The fenced yard of transformers, where the power lines of the town start.
+    TransformerYard,
+    /// The fuel of the power station, in three round tanks.
+    FuelTanks,
+    /// A long store with a dock for trucks.
+    Warehouse,
+    /// A store with its gable on the road, and a high door that slides.
+    Depot,
+    /// Where drinks are bottled, below a giant bottle.
+    BottlingWorks,
+    /// A factory of bricks with a chimney.
+    Factory,
     /// A small house on a base of stones, which stays level where the ground falls away.
     HillHouse,
     /// The mast of the telephone networks, in its yard, on top of a hill.

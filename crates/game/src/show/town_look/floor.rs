@@ -218,6 +218,16 @@ impl Look {
             (BuildingKind::Unfinished, 0) => &const { [slab((-5.05, 5.05), (-4.2, 3.9), 0.2)] },
             (BuildingKind::Unfinished, 1) => &const { [slab((-4.7, 3.9), (-3.8, 3.45), 0.3)] },
             (BuildingKind::Unfinished, _) => &const { [slab((-4.7, 3.9), (-3.85, 3.4), 0.3)] },
+            // The factories stand on concrete, a little higher than the ground around them.
+            (BuildingKind::PowerStation, _) => {
+                &const { [slab((-15.0, 15.0), (-10.2, 10.2), 0.14)] }
+            }
+            (BuildingKind::TransformerYard, _) => &const { [slab((-8.4, 8.4), (-6.2, 6.2), 0.14)] },
+            (BuildingKind::FuelTanks, _) => &const { [slab((-9.6, 9.6), (-6.2, 6.2), 0.14)] },
+            (BuildingKind::Warehouse, _) => &const { [slab((-12.4, 12.4), (-7.25, 7.5), 0.14)] },
+            (BuildingKind::Depot, _) => &const { [slab((-8.4, 8.4), (-10.4, 10.4), 0.14)] },
+            (BuildingKind::BottlingWorks, _) => &const { [slab((-13.6, 13.6), (-8.1, 8.1), 0.14)] },
+            (BuildingKind::Factory, _) => &const { [slab((-11.6, 11.6), (-7.6, 7.6), 0.14)] },
             // The steps up to the hall.
             (BuildingKind::Hospital, _) => {
                 &const {

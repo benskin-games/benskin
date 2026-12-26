@@ -122,6 +122,12 @@ impl Look {
             // Its board, its open front and its roof tell a shop from a house.
             Self::Building(BuildingKind::Shop | BuildingKind::Bar, _) => [230, 18],
             Self::Building(BuildingKind::Callbox | BuildingKind::Stall, _) => [110, 16],
+            // Its two towers show from far away.
+            Self::Building(BuildingKind::PowerStation, _) => [500, 90],
+            // Without its posts and its wires, the yard is a plain slab.
+            Self::Building(BuildingKind::TransformerYard, _) => [420, 60],
+            Self::Building(BuildingKind::FuelTanks | BuildingKind::BottlingWorks, _) => [320, 60],
+            Self::Building(BuildingKind::Factory, _) => [260, 50],
             // Openwork, posts and rails are small parts, and they are what one knows each of them by.
             Self::Building(
                 BuildingKind::RailwayStation
@@ -313,7 +319,8 @@ impl Look {
                     | BuildingKind::StadiumGate
                     | BuildingKind::HillHouse
                     | BuildingKind::Stall
-                    | BuildingKind::StationGate,
+                    | BuildingKind::StationGate
+                    | BuildingKind::FuelTanks,
                 _
             )
         );

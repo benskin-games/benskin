@@ -27,6 +27,8 @@ building-banana-shed.glb            cac5652c732bfef490d3449745652446ea3d2c79  CC
 building-bank.glb                 877d26abbda7f30a825ffa502d624c2f44f961e5  CC-BY-4.0  aaff227291a9ec0f92992899d615505355a9847563e05394f7a46144a5af3cca
 building-bar.glb                  628ae19198f1a9992a381cfb6fbf29553c221ffc  CC-BY-4.0  be9133ef9da8bec143d554f7284bb12db65b6951efd94320489237589dd4322e
 building-barbed-wall.glb          877d26abbda7f30a825ffa502d624c2f44f961e5  CC-BY-4.0  9914f425289491ed0beeb96fc11652a94e847125589a4b38a41265668074efd9
+building-bottling-works-light.glb   3a50451206efe78c719a55c555bef015bafd1579  CC-BY-4.0  1fe0b34c66506dbe46c454094678c37bc7ae6388e101a13885b8f7442f65a275
+building-bottling-works.glb         3a50451206efe78c719a55c555bef015bafd1579  CC-BY-4.0  53d65c48ddb3432a87904c91f7b7a7e68bc670f7429b5c026da8753403e4337b
 building-brick-hipped-house-2.glb   e91d5320deab5dc0e6f78f62cd21daf1ae88488b  CC-BY-4.0  004c7dfdffa7af1900082fdea3818907055bd71b569b7249ff437138b181d724
 building-brick-hipped-house.glb     e91d5320deab5dc0e6f78f62cd21daf1ae88488b  CC-BY-4.0  8fedbdb3cfa08fe57720d3fe0823adef0aad1cd3e900803d60ecc0eb5727266c
 building-bridge-path-light.glb      cf989069803f98f25fa7a5a362050fdf94729685  CC-BY-4.0  5047035d1b1e23053613817660cc41fa9cdce481bcfd44d5585ec640f4579b23
@@ -80,6 +82,8 @@ building-docker-bar.glb           5004ceffc131afdcf68baeff36658017a2ee47b3  CC-B
 building-earth-brick-house-2.glb    e91d5320deab5dc0e6f78f62cd21daf1ae88488b  CC-BY-4.0  13d4d2e20657e3e778ac0a6da11c9dbcc2eb565105281bb14329442fd8396d7b
 building-earth-brick-house.glb      e91d5320deab5dc0e6f78f62cd21daf1ae88488b  CC-BY-4.0  44d317850f9b36eb0cd885efed81927cbb70817830e0396e6ba809be678b605a
 building-eatery.glb               628ae19198f1a9992a381cfb6fbf29553c221ffc  CC-BY-4.0  839db91e9830d625f4a202ee1a0ce40bd1c725274c2f0c16f1b954d5f8dc6251
+building-factory-light.glb          3a50451206efe78c719a55c555bef015bafd1579  CC-BY-4.0  bd5fa999e0a8799e98878600141bdb69ad8e56403ef74e5adae290118299e850
+building-factory.glb                3a50451206efe78c719a55c555bef015bafd1579  CC-BY-4.0  358bcab046a3fe3a521be21f61fb6ca3fa455dd97e7d90aec1db8b8d8fbf42f6
 building-faculty-light.glb          341f31eb84082d2fbf45fda5164dd5719f9e394e  CC-BY-4.0  61f013331f567e8aae20750772da2813b1887f068c4e9afe8cdbc4291ed58db0
 building-faculty.glb                341f31eb84082d2fbf45fda5164dd5719f9e394e  CC-BY-4.0  db07a50b2ece72556f3783bd1d6b6608f8d7f3285a6caae436d47d0df5af0977
 building-flats.glb                  91315c775c63570b19370fce6be5e3f692ead085  CC-BY-4.0  3e8ac22f12c7fadb7f2302a9dff98433b2413f8364b7a6a3eeb535dcaccbcf6c
@@ -87,6 +91,8 @@ building-forest-house-2-light.glb   de9c7811638f2b859fc44979062a174f4af1dce5  CC
 building-forest-house-2.glb         de9c7811638f2b859fc44979062a174f4af1dce5  CC-BY-4.0  8b7dc710756b44ae58e7fbddcf0de80911632156994ec39cad3d1b8bffba17ac
 building-forest-house-light.glb     de9c7811638f2b859fc44979062a174f4af1dce5  CC-BY-4.0  aaafbb376605777efec4bb3b8439db6cb04509ffe8af2e87ec1beefd543925b7
 building-forest-house.glb           de9c7811638f2b859fc44979062a174f4af1dce5  CC-BY-4.0  d3879735c4bb4322930753dacf81f25d70b6e3c479c683759980ad1493f623d6
+building-fuel-tanks-light.glb       3a50451206efe78c719a55c555bef015bafd1579  CC-BY-4.0  2ba40ecc5b56527be6d8a0300665ab04b359483d97c6a44e5a6139fba916eea2
+building-fuel-tanks.glb             3a50451206efe78c719a55c555bef015bafd1579  CC-BY-4.0  e95aa4a211746b97fa77e33cb1d5ef2b1187e0e1bdae9a7661c1454898f59324
 building-gate.glb                   253200bc282a95a9c2d6e2fa94ac5508eccce33a  CC-BY-4.0  d6764a807f40faccd8f6c185d02d1de3e859bd91d0fc55e2d716a78a857ad4aa
 building-glass-office.glb         877d26abbda7f30a825ffa502d624c2f44f961e5  CC-BY-4.0  9dcb4f4b3b72ac9269c64bfd36aa5b91cc1b839e5a3421f6cf30a8338da74530
 building-goods-shed-light.glb       2212aeaaec7e52c6b4ef030c992bcf942ef64fd5  CC-BY-4.0  dac6f3e501b3d1401d51e9d8d9f3c7fce19d6845020e345cdb54e997dadf4dc8
@@ -171,6 +177,8 @@ building-port-gate-simple.glb     5004ceffc131afdcf68baeff36658017a2ee47b3  CC-B
 building-port-gate.glb            5004ceffc131afdcf68baeff36658017a2ee47b3  CC-BY-4.0  98dadf908e3dbb6140494f5129727ce91ee1aa1f8e70e5238ab048409749a4f2
 building-port-goods-simple.glb    5004ceffc131afdcf68baeff36658017a2ee47b3  CC-BY-4.0  eb8fb2a60652ce30419d5da30eea92eec749a4fb053341fc8685082a2871ccb9
 building-port-goods.glb           5004ceffc131afdcf68baeff36658017a2ee47b3  CC-BY-4.0  ce2ad7acf4f6faa9a2263b7cefd137e6b9c0fc7e87bd02d80e22307d778115b1
+building-power-station-light.glb    3a50451206efe78c719a55c555bef015bafd1579  CC-BY-4.0  1453ca29900c301cf0d3da259593db354915d9cc94a49858dc7e2cabafb31502
+building-power-station.glb          3a50451206efe78c719a55c555bef015bafd1579  CC-BY-4.0  7a80770633a3dc87b52ea786598481f85451aee9c72978f84898bde3c88c0e65
 building-quarry-breakers-simple.glb  11ded30cf911fbd20bb5da166d81fb47d16bc148  CC-BY-4.0  eae082888268109d3197d37134d5e42f44de5242f9fee1b9a2a3547a4a6839ad
 building-quarry-breakers.glb        11ded30cf911fbd20bb5da166d81fb47d16bc148  CC-BY-4.0  17ec91a20af5469fc9e732596137c770decf20e9270439059349bcfd767c581f
 building-quarry-conveyor-simple.glb  11ded30cf911fbd20bb5da166d81fb47d16bc148  CC-BY-4.0  5437c31a5c91314ff6911239f78cd9b7c913658a3803605e5264c532b7304155
@@ -236,11 +244,17 @@ building-student-rooms.glb          341f31eb84082d2fbf45fda5164dd5719f9e394e  CC
 building-tin-house.glb              91315c775c63570b19370fce6be5e3f692ead085  CC-BY-4.0  e8290011cbbb9fa5c4479a3a9737c6e97980d4ab193eff6474ce4b946b6bbb42
 building-town-hall-light.glb        5ab86729fcad2f9ef0227fd2052c97fd17d40f49  CC-BY-4.0  2e0e18cabd635747d1a32d7ed2ae0c3f1df6295f302e5a90f63295a596cb5fd4
 building-town-hall.glb              5ab86729fcad2f9ef0227fd2052c97fd17d40f49  CC-BY-4.0  e195d70230198e743799f1859b8501a42a621c7177d630cb87d7850638104c22
+building-transformer-yard-light.glb 3a50451206efe78c719a55c555bef015bafd1579  CC-BY-4.0  d21c48421d4fe8c71f74a5d925e7af2c51f47cf2483cdd8c268b0735c9bca287
+building-transformer-yard.glb       3a50451206efe78c719a55c555bef015bafd1579  CC-BY-4.0  794ceb5a2c83eb5ec9bc031a91c0e2847cb15de1f0403ff6f87c1c078b13cf89
 building-two-storey.glb             253200bc282a95a9c2d6e2fa94ac5508eccce33a  CC-BY-4.0  836fa6149df632790599f6472dc224e90864e20668df13f02d36ab300c380df9
 building-unfinished.glb             253200bc282a95a9c2d6e2fa94ac5508eccce33a  CC-BY-4.0  ea549225a20b84d3eab8c8e7730869b7c7fbfad2cda933c6d7f6c3cfa6e883d3
 building-veranda.glb                91315c775c63570b19370fce6be5e3f692ead085  CC-BY-4.0  86acf6444cffa6eff17dc071d9356c8ae02d46e061fdc463ad612ce3cac6ae8c
 building-villa.glb                  253200bc282a95a9c2d6e2fa94ac5508eccce33a  CC-BY-4.0  842681e3ce99411937b97fe3ce479ead7828913fb773de0d0f6660402296d074
 building-wall.glb                   91315c775c63570b19370fce6be5e3f692ead085  CC-BY-4.0  060710d7a44bb6ec0b9bea51dea8a66431c5937450fff50cbb6b725f4e303238
+building-warehouse-2-light.glb      3a50451206efe78c719a55c555bef015bafd1579  CC-BY-4.0  6f5c782b00dceb2fde84a922ef4b118ea3c4a959e07a86e60dc733e1f0fcedcc
+building-warehouse-2.glb            3a50451206efe78c719a55c555bef015bafd1579  CC-BY-4.0  8ec94beecf9e2ff7689b169d08d65817666cdd97348b2e858eef47636edd2625
+building-warehouse-light.glb        3a50451206efe78c719a55c555bef015bafd1579  CC-BY-4.0  45fc4223d9ee95d58b8002adcd677dce48f38ccc6c36d87a7102db6210233b89
+building-warehouse.glb              3a50451206efe78c719a55c555bef015bafd1579  CC-BY-4.0  94dbe107c2192a7b08018492ef944a8304f38a32c6a495020577016678f7f293
 building-water-tower.glb          95198048b0aae45d772115ff8114a6dff43ad2b6  CC-BY-4.0  7219f3fdc9edf5db3029d12fbfbe24fca831545bc070ae7137b2730db54f63df
 building-wreck-stack-simple.glb     29d86b90a71d8e64a5ff997009026da440717e2a  CC-BY-4.0  291f787876a55e1c0d369e7131a34961dd5968da0a73aed280799e6455864c80
 building-wreck-stack.glb            29d86b90a71d8e64a5ff997009026da440717e2a  CC-BY-4.0  c218afba9dc6773b8797732b1b4f423ca212a73519d0914a918a0ed02c9ace3b

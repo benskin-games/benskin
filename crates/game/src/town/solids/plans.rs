@@ -19,6 +19,7 @@ mod scrapyards;
 
 pub(super) use hospital::RAMPS;
 mod village;
+mod works;
 
 /// How high the thin posts of a veranda reach, in metres.
 pub(super) const POST: f32 = 2.6;
@@ -54,7 +55,8 @@ pub(super) fn of(kind: BuildingKind, variant: u8) -> Option<&'static Plan> {
             .or_else(|| port::of(kind))
             .or_else(|| quarry::of(kind))
             .or_else(|| scrapyards::of(kind))
-            .or_else(|| village::of(kind, variant)),
+            .or_else(|| village::of(kind, variant))
+            .or_else(|| works::of(kind)),
     }
 }
 

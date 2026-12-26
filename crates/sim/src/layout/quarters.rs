@@ -9,6 +9,7 @@ use crate::map::{Area, BuildingKind, Crop, Object, ObjectKind};
 mod campus;
 mod hill;
 mod hospital;
+mod industry;
 mod ministries;
 mod moved;
 mod plantation;
@@ -70,6 +71,7 @@ pub(super) fn standing() -> impl Iterator<Item = Standing> {
     let lists = [
         campus::STANDING.as_slice(),
         hill::STANDING.as_slice(),
+        industry::STANDING.as_slice(),
         plantation::STANDING.as_slice(),
         ministries::STANDING.as_slice(),
     ];
