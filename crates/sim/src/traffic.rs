@@ -85,7 +85,7 @@ pub fn gives_way(plea: Plea, roll: f32) -> bool {
 }
 
 /// What a rider carries, or how much of a hurry they are in.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Manner {
     /// Three clients on one bike: slow.
     ThreeClients,
