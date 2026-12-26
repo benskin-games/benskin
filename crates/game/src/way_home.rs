@@ -6,14 +6,15 @@ use benskin_sim::{
     climb::{AROUND, BESIDE, Side},
     floors::Floors,
     lying::Lying,
-    map::Area,
+    map::{Area, Lot},
     slip,
-    way_home::{Door, Walk, Ways},
+    way_home::{Door, Walk, Ways, takes},
 };
-use bevy::prelude::*;
+use bevy::{ecs::system::SystemParam, prelude::*};
 
 use crate::{
     bike::Bike,
+    cars::Car,
     client::{self, Passenger},
     climbing::Climbs,
     drenched::Drenched,
@@ -46,6 +47,11 @@ const FLIES_ON: f32 = 0.4;
 const FASTEST: f32 = 3.5;
 /// How fast they fall to the side where they will stand, in metres per second.
 const ASIDE: f32 = 1.4;
+/// A car slower than this stands: people walk around it. They wait for a faster one, in metres per
+/// second.
+const CAR_STANDS: f32 = 0.3;
+/// Someone looks for another way so many seconds after the last time, at the earliest.
+const LOOKS_AGAIN: f32 = 1.0;
 
 /// A client got off the bike, after they paid or because of the ride.
 #[derive(Message, Debug, Clone, Copy)]
@@ -67,6 +73,10 @@ pub struct WalksHome {
     speed: f32,
     /// Who they were on the bike.
     client: Entity,
+    /// They go to the door nearest to here.
+    near: Vec2,
+    /// For so many seconds, they keep to their way.
+    keeps_on: f32,
 }
 
 impl WalksHome {
@@ -88,6 +98,29 @@ impl WalksHome {
     }
 }
 
+/// The cars that drive in the town now, for someone on foot.
+#[derive(SystemParam)]
+pub(crate) struct Traffic<'w, 's>(
+    Query<'w, 's, (&'static Transform, &'static Car), Without<WalksHome>>,
+);
+
+impl Traffic<'_, '_> {
+    /// The ground that the cars take which stand, and the ground of those that drive.
+    fn stands_and_drives(&self) -> (Vec<Lot>, Vec<Lot>) {
+        let there = self.0.iter().filter(|(_, car)| car.is_here());
+        let (stand, drive): (Vec<_>, Vec<_>) = there.partition(|(_, car)| car.speed() < CAR_STANDS);
+        let lots = |cars: Vec<(&Transform, &Car)>| {
+            let lot = |(place, car): (&Transform, &Car)| {
+                let (at, half) = (place.translation.xz(), car.half());
+                let towards = (place.rotation * Vec3::Z).xz().normalize_or(Vec2::Y);
+                takes(at.into(), (half.y, half.x), towards.into(), car.speed())
+            };
+            cars.into_iter().map(lot).collect()
+        };
+        (lots(stand), lots(drive))
+    }
+}
+
 /// The doors of the town, and the ways to them.
 #[derive(Resource)]
 pub(crate) struct WaysHome(Ways);
@@ -105,10 +138,11 @@ impl WaysHome {
         near: Vec2,
         who: Option<Passenger>,
         client: Entity,
+        vehicles: &[Lot],
     ) -> Option<WalksHome> {
         let from: Vec<_> = from.iter().map(|at| (at.x, at.z)).collect();
-        let walk = self.0.home(&from, near.into())?;
-        Some(WalksHome { walk, speed: walking_speed(who), client })
+        let walk = self.0.home_past(&from, near.into(), vehicles)?;
+        Some(WalksHome { walk, speed: walking_speed(who), client, near, keeps_on: 0.0 })
     }
 }
 
@@ -147,8 +181,7 @@ pub(crate) fn find_the_doors(mut commands: Commands, town: Res<Town>, shape: Res
 
 pub(crate) fn set_down(
     mut commands: Commands,
-    ways: Res<WaysHome>,
-    floor: Floor,
+    (ways, floor, traffic): (Res<WaysHome>, Floor, Traffic),
     bike: Single<(&Transform, &LinearVelocity, Option<&Knocked>), With<Bike>>,
     (seats, bodies, models): (Query<&Seat>, Query<&Children>, Query<(), With<Model>>),
     (soiled, drenched): (Query<&Soiled>, Query<&Drenched>),
@@ -156,6 +189,8 @@ pub(crate) fn set_down(
 ) {
     let (bike, velocity, knocked) = *bike;
     let falls = knocked.filter(|it| it.throws());
+    let (mut cars, drive) = traffic.stands_and_drives();
+    cars.extend(drive);
     for &GotOff { client, who, to } in got_off.read() {
         let behind = seats.get(client).map_or(0.0, |seat| seat.behind());
         let seat = client::seat() + Vec3::Z * behind;
@@ -163,7 +198,7 @@ pub(crate) fn set_down(
         let sides = [Side::Left, Side::Right].map(|side| side.sign() * BESIDE);
         let sides = sides.map(|x| beside(x, seat.z));
         let near = to.unwrap_or(bike.translation.xz());
-        let Some(mut home) = ways.walk(&sides, near, who, client) else {
+        let Some(mut home) = ways.walk(&sides, near, who, client, &cars) else {
             commands.entity(client).try_despawn();
             continue;
         };
@@ -231,12 +266,17 @@ type Walker = (
 
 pub(crate) fn go_home(
     mut commands: Commands,
-    (time, floor, footing): (Res<Time>, Floor, Footing),
+    (time, floor, footing, ways): (Res<Time>, Floor, Footing, Res<WaysHome>),
+    traffic: Traffic,
     bike: Single<&Transform, With<Bike>>,
     eyes: Query<&GlobalTransform, crate::mirror::Eye>,
     mut people: Query<Walker, NotTheBike>,
 ) {
     let ground = footing.now();
+    if people.is_empty() {
+        return;
+    }
+    let (stand, drive) = traffic.stands_and_drives();
     for (entity, mut home, mut place, floored, hears) in &mut people {
         if let Some(mut floored) = floored {
             floored.seconds += time.delta_secs();
@@ -244,6 +284,17 @@ pub(crate) fn go_home(
                 continue;
             }
             commands.entity(entity).remove::<Floored>();
+        }
+        home.keeps_on -= time.delta_secs();
+        if home.walk.meets(&drive) {
+            continue;
+        }
+        if home.keeps_on <= 0.0 && home.walk.meets(&stand) {
+            home.keeps_on = LOOKS_AGAIN;
+            let here = home.walk.place();
+            if let Some(around) = ways.0.home_past(&[here], home.near.into(), &stand) {
+                home.walk = around;
+            }
         }
         // A noise makes them stop, or run.
         let pace = hears.map_or(1.0, |hears| hears.0.pace());

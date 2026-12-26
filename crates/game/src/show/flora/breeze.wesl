@@ -41,6 +41,22 @@ fn shows(code: f32, away: f32) -> i32 {
     return early(i32(round(clamp((away - start) / fade(start), 0.0, 1.0) * 16.0)) - 16);
 }
 
+// In which order the pixels of a square of four by four go.
+const ORDER: array<i32, 16> = array(0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5);
+
+// Whether a pixel belongs to the other one of two pictures that share a place. The first one has a
+// `level` from 0 to 16, and the second one the same below 0. Bevy has a function like this, but not on a
+// chip that cannot fade things.
+fn is_of_the_other(pixel: vec2<f32>, level: i32) -> bool {
+    let place = vec2<u32>(floor(pixel)) % 4u;
+    var order = ORDER;
+    let own = order[place.y * 4u + place.x];
+    if (level < 0) {
+        return (own >= 16 + level);
+    }
+    return (own < level);
+}
+
 // Where the wind moves a place to, that it moves by so many metres.
 fn blown(at: vec3<f32>, when: f32, by: f32) -> vec3<f32> {
     let blows = wind(at.xz, when) * by;
