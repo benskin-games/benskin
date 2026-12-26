@@ -44,7 +44,8 @@ const BANK: [(f32, f32, f32); 5] = [
     (1.8, 0.8, 0.4),
     (4.2, -0.2, 0.2),
 ];
-/// No bank shows this near the end of a road, in metres.
+/// No bank shows this near the middle of a road that goes on behind a gate, in metres. The ground ends
+/// some way after the gate.
 const OPEN: f32 = 24.0;
 
 type Corner = (i32, i32);
@@ -245,16 +246,26 @@ impl<'a> Beyond<'a> {
             land.corners.extend(border.iter().map(|&corner| self.place(corner)));
             land.normals.extend(border.iter().map(|&corner| self.normal(corner)));
         }
-        for line in line::around(map) {
-            for (one, next) in line.iter().zip(line.iter().cycle().skip(1)) {
-                let middle = one.at.midpoint(next.at);
-                if !map.gates.iter().any(|gate| middle.distance(gate.at.into()) < OPEN) {
-                    let part = part(middle.extend(0.0).xzy());
-                    self.bank([one, next], parts.entry(part).or_default());
-                }
-            }
+        for [one, next] in self.banks(map) {
+            let middle = one.at.midpoint(next.at);
+            let part = part(middle.extend(0.0).xzy());
+            self.bank([&one, &next], parts.entry(part).or_default());
         }
         parts.into_values().collect()
+    }
+
+    /// The pieces of the bank that show: none lies across a road that goes on.
+    fn banks(&self, map: &Map) -> Vec<[Post; 2]> {
+        let mut banks = Vec::new();
+        for line in line::around(map) {
+            let next = line.iter().cycle().skip(1);
+            banks.extend(line.iter().zip(next).map(|(one, next)| [*one, *next]));
+        }
+        banks.retain(|[one, next]| {
+            let middle = one.at.midpoint(next.at);
+            !self.roads.iter().any(|road| road.locate(middle).1 < OPEN)
+        });
+        banks
     }
 
     /// The bank of grass between two places of its line.

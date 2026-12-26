@@ -66,3 +66,21 @@ fn the_road_goes_on_from_each_gate_and_the_land_never_covers_it() {
         }
     }
 }
+
+#[test]
+fn no_bank_lies_across_a_road_that_goes_on() {
+    for map in open_maps() {
+        let relief = Relief::of(&map);
+        let beyond = Beyond::of(&map, &relief);
+        let banks = beyond.banks(&map);
+        assert!(banks.len() > 20, "{:?}: {} banks", map.region, banks.len());
+        for [one, next] in banks {
+            for share in [0.0, 0.25, 0.5, 0.75, 1.0] {
+                let at = one.at.lerp(next.at, share);
+                let away = beyond.roads.iter().map(|road| road.locate(at).1);
+                let away = away.fold(f32::MAX, f32::min);
+                assert!(away > HALF_WIDTH + 4.0, "{:?}: {away} m at {at}", map.region);
+            }
+        }
+    }
+}
