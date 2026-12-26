@@ -178,13 +178,13 @@ impl Relief {
         Self { holes, nearby: self.nearby.map(|_| Nearby::default()), ..self }
     }
 
-    /// Height of what one stands on: the ground, or a bridge over it.
+    /// Height of what one stands on: the ground, or a bridge or a quay over it.
     #[must_use]
     pub fn height(&self, x: f32, z: f32) -> f32 {
         if let Some(near) = self.near(x, z) {
             return near.height(x, z);
         }
-        if self.waters.bridge_at(x, z).is_some() {
+        if self.waters.is_built_over(x, z) {
             return Bridge::HEIGHT;
         }
         self.ground(x, z)
@@ -281,6 +281,8 @@ impl Relief {
         }
         // A bridge has the same road from one rail to the other. Under planks there is no tar.
         let bridge = self.waters.bridge_at(x, z).map(|bridge| bridge.kind);
+        // The quay has stones like those of a paved street.
+        let bridge = bridge.or(self.waters.has_a_quay_at(x, z).then_some(BridgeKind::Paving));
         let (beside, away) = KEPT_BESIDE_A_ROAD;
         Cover {
             asphalt: match bridge {

@@ -33,7 +33,7 @@ pub(super) fn come(
             continue;
         }
         let roll = dice_at(!seeds.of(Behaviour::TalkingFish), waving.number_of_turn()).f32();
-        let is_free = *who != Passenger::Fisherman && !who.is_stranger();
+        let is_free = *who != Passenger::Fisherman && !who.is_stranger() && !who.is_urgent();
         if is_free && rivers.bond.sends_a_fisherman(roll) {
             *who = Passenger::Fisherman;
         }

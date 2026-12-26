@@ -1,4 +1,4 @@
-//! Lines spoken by the six passengers, in French and English. Those of officers, bandits,
+//! Lines spoken by the six passengers and by [`ROSINE`], in French and English. Those of officers, bandits,
 //! runaway clients, other riders, the owners of yards and people who move house are in [`strangers`].
 //!
 //! Each joke comes in three versions: the team keeps one or none. French comes
@@ -12,8 +12,11 @@ mod mami_ngo;
 mod mme_eboa;
 mod papa_emile;
 pub mod river;
+mod rosine;
 mod sandra;
 pub mod strangers;
+
+pub use rosine::ROSINE;
 
 /// A language the game speaks.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

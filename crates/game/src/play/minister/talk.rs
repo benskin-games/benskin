@@ -82,14 +82,17 @@ impl Around<'_, '_> {
         near.map(|(angler, place)| (angler, place.translation + Vec3::Y * MOUTH))
     }
 
-    /// Another rider who passes, or a client. Strangers do not chat, and a fisherman has other plans.
+    /// Another rider who passes, or a client. Strangers and someone in pain do not
+    /// chat, and a fisherman has other plans.
     fn someone(&self, rider_first: bool) -> Option<(Voice, &'static [Joke])> {
         let rider = || {
             let near = self.riders.iter().find(|(_, place)| self.hears(place));
             near.map(|(rider, _)| (Voice::Person(rider), river::RIDER))
         };
         let client = || {
-            let chats = |who: Passenger| !who.is_stranger() && who != Passenger::Fisherman;
+            let chats = |who: Passenger| {
+                !who.is_stranger() && !who.is_urgent() && who != Passenger::Fisherman
+            };
             let client = self.clients.iter().find(|(_, who)| chats(**who));
             client.map(|(client, _)| (Voice::Person(client), river::CLIENT))
         };
