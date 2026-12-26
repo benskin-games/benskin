@@ -31,13 +31,33 @@ pub(super) fn leaves_a_way(places: &[Place], at: (f32, f32), room: f32) -> bool 
 /// between two houses. Those of one kind take turns with its looks.
 pub(super) fn raise_the_standing(region: Region, buildings: &mut Vec<Building>) {
     let mut standing: Vec<Building> = Vec::new();
-    for Standing { kind, at, towards } in layout::standing(region) {
-        let variant = standing.iter().filter(|it| it.kind == kind).count() as u8;
+    for (number, Standing { kind, at, towards }) in layout::standing(region).enumerate() {
+        let variant = if kind == BuildingKind::Stall {
+            // Small stands side by side sell different things.
+            u8::from(number % 3 == 1)
+        } else {
+            standing.iter().filter(|it| it.kind == kind).count() as u8
+        };
         standing.push(Building { variant, ..building(kind, at, towards) });
     }
     let around: Vec<_> = standing.iter().map(|it| it.area.grown(PASSAGE)).collect();
     buildings.retain(|it| !around.iter().any(|&area| it.area.overlaps(area)));
     buildings.extend(standing);
+}
+
+/// In the forest, the house nearest to the middle of each group is the open hut where the men sit.
+pub(super) fn open_the_huts(region: Region, buildings: &mut [Building]) {
+    let kind = BuildingKind::OpenHut;
+    let (width, depth, height) = kind.size();
+    for &(x, z) in layout::hamlets(region) {
+        let away = |it: &Building| it.area.distance(x, z);
+        let houses = buildings.iter_mut().filter(|it| it.kind == BuildingKind::EarthHouse);
+        let Some(house) = houses.min_by(|a, b| away(a).total_cmp(&away(b))) else { continue };
+        let (ahead_x, ahead_z) = house.towards;
+        let half = (width / 2.0, depth / 2.0);
+        let area = Lot::around(house.area.middle(), half, (ahead_z, -ahead_x));
+        *house = Building { kind, area, height, variant: 0, ..*house };
+    }
 }
 
 fn building(kind: BuildingKind, middle: (f32, f32), towards: (f32, f32)) -> Building {

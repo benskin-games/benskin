@@ -16,6 +16,7 @@ use crate::{
     bike::Bike,
     client::{self, Passenger},
     climbing::Climbs,
+    drenched::Drenched,
     floor::{Floor, Raised},
     floored::Floored,
     footing::Footing,
@@ -25,6 +26,7 @@ use crate::{
     parts, purse, rides,
     runaway::{self, Runner},
     second_client::Seat,
+    soiled::Soiled,
     standing,
     stir::Wades,
     town_look::Look,
@@ -148,8 +150,8 @@ pub(crate) fn set_down(
     ways: Res<WaysHome>,
     floor: Floor,
     bike: Single<(&Transform, &LinearVelocity, Option<&Knocked>), With<Bike>>,
-    (seats, bodies): (Query<&Seat>, Query<&Children>),
-    models: Query<(), With<Model>>,
+    (seats, bodies, models): (Query<&Seat>, Query<&Children>, Query<(), With<Model>>),
+    (soiled, drenched): (Query<&Soiled>, Query<&Drenched>),
     mut got_off: MessageReader<GotOff>,
 ) {
     let (bike, velocity, knocked) = *bike;
@@ -178,6 +180,11 @@ pub(crate) fn set_down(
         let place = floor.body(home.walk.place());
         let mut person =
             commands.spawn((Name::new("Walks home"), home, place, Visibility::default()));
+        // The mud of the ride stays on their shoes, and the rain in their clothes.
+        person.insert((
+            soiled.get(client).copied().unwrap_or_default(),
+            drenched.get(client).copied().unwrap_or_default(),
+        ));
         if let Some(who) = who {
             person.insert(who);
         }

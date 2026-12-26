@@ -2,6 +2,7 @@
 
 use super::Lot;
 
+mod around;
 mod size;
 
 /// Size along the street and across it of what traders put on the road.
@@ -65,6 +66,12 @@ pub enum BuildingKind {
     WaterTower,
     /// The hall of a chief, under a high roof of straw.
     ChiefHall,
+    /// A small house on a base of stones, which stays level where the ground falls away.
+    HillHouse,
+    /// The mast of the telephone networks, in its yard, on top of a hill.
+    HillMast,
+    /// The smaller roof of a market, on posts, over its tables.
+    HillShed,
     /// The high tower of a ministry, behind blades of concrete. It shows from far away.
     MinistryTower,
     /// A long ministry of six floors, with flags in front of it.
@@ -199,11 +206,35 @@ pub enum BuildingKind {
     ContainerLifter,
     /// A small machine that carries barrels.
     Forklift,
+    /// The landmark of the market town: a painted rider climbs a road with his luggage piled high.
+    RiderMonument,
+    /// One giant drum with three small ones around it, near the market of that town.
+    DrumMonument,
+    /// The statue of a zebu on its high base, in the middle of the cattle market.
+    ZebuStatue,
+    /// A pen with a fence of wooden poles, for the zebus that wait for a buyer.
+    CattlePen,
+    /// Four stalls under one roof, for the pigs and the goats.
+    CattleShed,
+    /// A ramp of earth and logs: the zebus walk up into a truck.
+    CattleRamp,
+    /// Trays of cocoa beans that roll out from under a small roof into the sun.
+    CocoaDryer,
+    /// The open shed where a plantation washes and packs its bananas.
+    BananaShed,
+    /// A house of the forest: walls of earth on poles, under a roof of raffia.
+    EarthHouse,
+    /// The open hut where the men of a forest village sit: a roof of raffia over two benches and a fire.
+    OpenHut,
 }
+
+/// Where the chair on the right of a plastic table stands, seen from the table: along the front, and
+/// towards the wall, in metres. The one on the left stands opposite. Both look at the table.
+pub const CHAIR: (f32, f32) = (0.68, 0.1);
 
 impl BuildingKind {
     /// Every kind.
-    pub const ALL: [Self; 94] = [
+    pub const ALL: [Self; 107] = [
         Self::House,
         Self::Villa,
         Self::Kitchen,
@@ -231,6 +262,9 @@ impl BuildingKind {
         Self::StationGate,
         Self::WaterTower,
         Self::ChiefHall,
+        Self::HillHouse,
+        Self::HillMast,
+        Self::HillShed,
         Self::MinistryTower,
         Self::MinistrySlab,
         Self::MinistryOffice,
@@ -298,50 +332,17 @@ impl BuildingKind {
         Self::PortTruck,
         Self::ContainerLifter,
         Self::Forklift,
+        Self::RiderMonument,
+        Self::DrumMonument,
+        Self::ZebuStatue,
+        Self::CattlePen,
+        Self::CattleShed,
+        Self::CattleRamp,
+        Self::CocoaDryer,
+        Self::BananaShed,
+        Self::EarthHouse,
+        Self::OpenHut,
     ];
-
-    /// How far from it nobody parks, in metres. An ambulance or a crowd of pupils needs the room, on its
-    /// side of the street.
-    pub(super) fn free_around(self) -> f32 {
-        use BuildingKind::{Classrooms, Emergency, Hospital, HospitalGate, Lycee, LyceeGate};
-        match self {
-            Hospital | HospitalGate | Emergency | Lycee | LyceeGate | Classrooms => 12.0,
-            _ => 0.0,
-        }
-    }
-
-    /// Whether it belongs to a quarry. Nobody lives there.
-    #[must_use]
-    pub fn is_of_a_quarry(self) -> bool {
-        use BuildingKind::{
-            Boulders, Conveyor, Digger, GravelHeap, QuarryCorner, QuarryFace, SandHeap,
-            StoneBreakers, StoneCrusher, StoneScreen, Weighbridge, WheelLoader,
-        };
-        matches!(
-            self,
-            QuarryFace
-                | QuarryCorner
-                | StoneCrusher
-                | StoneScreen
-                | Conveyor
-                | Weighbridge
-                | StoneBreakers
-                | GravelHeap
-                | SandHeap
-                | Boulders
-                | Digger
-                | WheelLoader
-        )
-    }
-
-    /// What stands in front of it, on its own ground.
-    pub(super) fn front(self) -> Option<Self> {
-        match self {
-            Self::Bar => Some(Self::Terrace),
-            Self::Shop => Some(Self::Display),
-            _ => None,
-        }
-    }
 }
 
 /// A building, or goods as large as a box.

@@ -208,7 +208,7 @@ fn wanted<'a>(map: &Map, buildings: &'a [Building]) -> Vec<(&'a Building, Clutte
         Machines, Pots, Rubbish, Rubble, Sand, Scaffold, Sewing, Sofas,
     };
     // A kind of building, one in how many of them, and what they keep.
-    let who: [(BuildingKind, usize, &[Clutter]); 14] = [
+    let who: [(BuildingKind, usize, &[Clutter]); 15] = [
         (BuildingKind::Unfinished, 1, &[Sand, Blocks, Concrete, Scaffold, Rubble]),
         // In the order of the painted signs of `signs`: the tailor is the second one.
         (BuildingKind::Rooms, 1, &[Flowers, Sewing, Carpentry]),
@@ -217,6 +217,7 @@ fn wanted<'a>(map: &Map, buildings: &'a [Building]) -> Vec<(&'a Building, Clutte
         (BuildingKind::House, 2, &[Flowers, Rubbish, Fence, Ashes, Machines]),
         (BuildingKind::Villa, 2, &[Bougainvillea]),
         (BuildingKind::StiltHouse, 3, &[Fence]),
+        (BuildingKind::EarthHouse, 2, &[Ashes, Fence]),
         (BuildingKind::Kitchen, 3, &[Ashes]),
         (BuildingKind::TwoStorey, 3, &[Container, Flowers]),
         (BuildingKind::Scrapyard, 1, &[Machines]),
@@ -305,15 +306,18 @@ mod tests {
                 |it: &&Kept| street.area(15.0).contains(it.area.middle().0, it.area.middle().1);
             assert_eq!(kept.iter().find(near), None, "beside {street:?}");
         }
-        let alone = |it: &&Building| {
-            let (x, z) = it.area.middle();
-            let is_near = |street: &&Street| street.area(30.0).contains(x, z);
-            it.kind == BuildingKind::MinistryOffice
-                && map.streets.iter().filter(is_near).all(|it| it.life != Life::Ministries)
+        // The same offices, but no gardener works in their street.
+        let mut map = map;
+        let offices = map.streets.iter().filter(|it| it.life == Life::Ministries);
+        let offices: Vec<_> = offices.copied().collect();
+        for street in map.streets.iter_mut().filter(|it| it.life == Life::Ministries) {
+            street.life = Life::Homes;
+        }
+        let kept = clutter(&map);
+        let has_things = |street: &&Street| {
+            kept.iter().any(|it| street.area(15.0).contains(it.area.middle().0, it.area.middle().1))
         };
-        let buildings = map.buildings();
-        let ministry = buildings.iter().find(alone).expect("a ministry alone");
-        assert!(kept.iter().any(|it| it.area.grown(1.0).overlaps(ministry.area)));
+        assert!(offices.iter().any(|it| has_things(&it)), "nothing beside a ministry alone");
     }
 
     #[test]

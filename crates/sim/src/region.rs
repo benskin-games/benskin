@@ -24,12 +24,23 @@ pub enum Region {
     SecondRoad,
     /// A town with a large weekly market.
     MarketTown,
+    /// Groups of houses in the forest, which only paths join. Its path leaves the first road.
+    ForestVillage,
+    /// A town of black earth, on the slope of the highest mountain of all.
+    SlopeTown,
 }
 
 impl Region {
-    /// Every map, in the order of the road.
-    pub const ALL: [Self; 5] =
-        [Self::LargeTown, Self::FirstRoad, Self::MountainTown, Self::SecondRoad, Self::MarketTown];
+    /// Every map, in the order of the road, then those beside it.
+    pub const ALL: [Self; 7] = [
+        Self::LargeTown,
+        Self::FirstRoad,
+        Self::MountainTown,
+        Self::SecondRoad,
+        Self::MarketTown,
+        Self::ForestVillage,
+        Self::SlopeTown,
+    ];
 
     /// Its name in a text that the game keeps. Players have these texts: another name would lose
     /// where they are.
@@ -41,6 +52,8 @@ impl Region {
             Self::MountainTown => "mountain-town",
             Self::SecondRoad => "second-road",
             Self::MarketTown => "market-town",
+            Self::ForestVillage => "forest-village",
+            Self::SlopeTown => "slope-town",
         }
     }
 
@@ -50,14 +63,16 @@ impl Region {
         Self::ALL.into_iter().find(|it| it.key() == key)
     }
 
-    /// The name of the town, the same in every language. A road has none, and nobody has named the
-    /// large town yet.
+    /// The name of the town, the same in every language. A road has none, and nobody
+    /// has named the village yet. No name is the one of a real place: see `docs/reference/names.md`.
     #[must_use]
     pub fn name(self) -> Option<&'static str> {
         match self {
-            Self::MountainTown => Some("Nkongsamba"),
-            Self::MarketTown => Some("Mbouda"),
-            Self::LargeTown | Self::FirstRoad | Self::SecondRoad => None,
+            Self::LargeTown => Some("Big Wata"),
+            Self::MountainTown => Some("Vieux Kwat"),
+            Self::MarketTown => Some("Grand Tchop"),
+            Self::SlopeTown => Some("Black Ground"),
+            Self::FirstRoad | Self::SecondRoad | Self::ForestVillage => None,
         }
     }
 
@@ -65,8 +80,11 @@ impl Region {
     #[must_use]
     pub fn kind(self) -> RegionKind {
         match self {
-            Self::LargeTown | Self::MountainTown | Self::MarketTown => RegionKind::Town,
+            Self::LargeTown | Self::MountainTown | Self::MarketTown | Self::SlopeTown => {
+                RegionKind::Town
+            }
             Self::FirstRoad | Self::SecondRoad => RegionKind::Road,
+            Self::ForestVillage => RegionKind::Village,
         }
     }
 

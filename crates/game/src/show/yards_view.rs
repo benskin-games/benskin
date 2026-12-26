@@ -8,6 +8,7 @@ use crate::{
     crossing_view::{Block, EARTH, Looks, RED, built},
     lamps::fire,
     pedestrians::Pedestrian,
+    town_view::Alone,
     view::{CREAM, RIPE_PLANTAIN},
     walking::{DrawnNear, Going, Model, StandIn, Variant},
     yards::{Owner, Pot, ROPE, Rope, TALL, WatchDog},
@@ -106,23 +107,15 @@ fn tie(
 #[derive(Component)]
 struct Fire(Entity);
 
-fn cook(
-    mut commands: Commands,
-    assets: Res<AssetServer>,
-    pots: Query<(Entity, &Transform), Added<Pot>>,
-) {
-    let model = |name: &str| {
-        let file = format!("models/{name}.glb");
-        WorldAssetRoot(assets.load(GltfAssetLabel::Scene(0).from_asset(file)))
-    };
+fn cook(mut commands: Commands, pots: Query<(Entity, &Transform), Added<Pot>>) {
     for (pot, place) in &pots {
         commands.entity(pot).with_child((
             Name::new("Cooking pot"),
-            model("prop-cooking-pot"),
+            Alone("prop-cooking-pot"),
             Transform::from_xyz(0.0, ON_THE_STONES, 0.0),
         ));
         commands
-            .spawn((Name::new("Cooking fire"), Fire(pot), model("prop-cooking-fire"), *place))
+            .spawn((Name::new("Cooking fire"), Fire(pot), Alone("prop-cooking-fire"), *place))
             .with_child(fire(Vec3::Y * FLAMES, true));
     }
 }

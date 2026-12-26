@@ -143,14 +143,15 @@ fn a_poor_driver_repairs_what_they_can_and_never_goes_into_debt() {
 fn a_whole_bike_costs_nothing_to_repair() {
     let (mut bike, mut wallet) = (Broken::default(), Wallet { cash: 9_000, mobile: 0 });
     assert_eq!(bike.repair(Pays::Both, &mut wallet, &tariffs()), None);
-    assert_eq!(bike.repair_overnight(&mut wallet, &tariffs()), 0);
     assert_eq!(wallet.total(), 9_000);
 }
 
 #[test]
-fn the_night_repairs_everything_even_on_credit() {
-    let (mut bike, mut wallet) = (Broken::ALL, Wallet::default());
-    let price = bike.repair_overnight(&mut wallet, &tariffs());
-    assert!(price > 0 && bike.is_empty());
-    assert_eq!(wallet.total(), -price);
+fn nobody_repairs_on_credit() {
+    let owes = Wallet { cash: 0, mobile: -6_000 };
+    for pays in [Pays::Cash, Pays::Phone, Pays::Both] {
+        let (mut bike, mut wallet) = (Broken::ALL, owes);
+        assert_eq!(bike.repair(pays, &mut wallet, &tariffs()), None);
+        assert_eq!((bike, wallet), (Broken::ALL, owes));
+    }
 }

@@ -3,6 +3,7 @@ use crate::{checkpoint::Response, comfort::Mood};
 
 mod money;
 mod others;
+mod poles;
 mod second;
 mod shortcuts;
 mod strangers;

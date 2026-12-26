@@ -3,7 +3,8 @@
 use super::*;
 use crate::arena::Arena;
 use crate::destination::has_a_door;
-use crate::layout::{self, Standing};
+use crate::layout;
+use crate::region::RegionKind;
 use crate::scrapyards;
 
 #[test]
@@ -15,7 +16,7 @@ fn buildings_leave_the_streets_and_each_other_free() {
         let goods = building.kind == BuildingKind::Goods;
         for street in map.streets.iter() {
             let free = if goods { 2.5 } else { HALF_WIDTH + 3.0 };
-            assert!(!street.area(free).overlaps(building.area), "{building:?}");
+            assert!(!street.area(free).overlaps(building.area), "{building:?} on {street:?}");
         }
         for other in &buildings[at + 1..] {
             // The last piece of a wall lies partly in the piece before it.
@@ -73,6 +74,76 @@ fn houses_stand_close_in_the_quarters_and_are_rare_on_the_open_roads() {
 }
 
 #[test]
+fn houses_fill_most_of_the_two_sides_of_a_lived_in_street() {
+    for region in Region::ALL.into_iter().filter(|it| it.kind() == RegionKind::Town) {
+        let map = Map::of(region, 21);
+        let buildings = map.buildings();
+        for (life, least) in [(Life::Homes, 0.65), (Life::OldHomes, 0.65), (Life::Trade, 0.6)] {
+            let (mut built, mut free) = (0, 0);
+            for street in map.streets.iter().filter(|it| it.life == life) {
+                let near = |it: &&Building| it.area.overlaps(street.area(20.0));
+                let near: Vec<_> = buildings.iter().filter(near).collect();
+                for step in 0..(street.length() as u16) {
+                    for side in [-1.0, 1.0] {
+                        let at = |across| street.place(side, f32::from(step), across);
+                        let (x, z) = at(street.setback() + 1.5);
+                        let others = map.streets.iter().filter(|it| *it != street);
+                        // What a builder put at one spot, such as the roof of a market, keeps
+                        // houses away.
+                        let keeps_away = |it: &&Building| {
+                            !it.kind.has_neighbours()
+                                && it.kind != BuildingKind::Goods
+                                && it.area.distance(x, z) < 8.0
+                        };
+                        let is_a_lot = map.is_in_a_zone(x, z)
+                            && !near.iter().any(keeps_away)
+                            && !others.map(|it| it.area(it.setback())).any(|it| it.contains(x, z));
+                        if is_a_lot && near.iter().any(|it| it.area.contains(x, z)) {
+                            built += 1;
+                        } else if is_a_lot {
+                            free += 1;
+                        }
+                    }
+                }
+            }
+            let share = built as f32 / (built + free).max(1) as f32;
+            assert!(built + free == 0 || share > least, "{region:?}, {life:?}: {share}");
+        }
+    }
+}
+
+#[test]
+fn no_way_between_two_houses_is_just_too_narrow_for_a_bike() {
+    let map = map();
+    let buildings: Vec<_> = map.buildings();
+    // The builder of a quarter chose the places of the others.
+    let is_in_a_row = |it: &Building| {
+        use BuildingKind::{
+            Bank, Bar, House, Kitchen, Rooms, Shop, TallBuilding, TwoStorey, Villa,
+        };
+        let kinds = [Bank, Bar, House, Kitchen, Rooms, Shop, TallBuilding, TwoStorey, Villa];
+        kinds.contains(&it.kind)
+    };
+    let houses: Vec<_> = buildings.into_iter().filter(is_in_a_row).collect();
+    let mut close = 0;
+    for (at, house) in houses.iter().enumerate() {
+        // Neither a wall that they share nor a passage: a bike would get caught there.
+        let catches = |other: &&Building| {
+            let is_close = house.area.grown(0.7).overlaps(other.area)
+                || other.area.grown(0.7).overlaps(house.area);
+            close += usize::from(is_close);
+            let reach = PASSAGE - 0.1;
+            !is_close
+                && house.area.grown(reach).overlaps(other.area)
+                && other.area.grown(reach).overlaps(house.area)
+        };
+        let caught: Vec<_> = houses[at + 1..].iter().filter(catches).collect();
+        assert!(caught.is_empty(), "{house:?} and {caught:?}");
+    }
+    assert!(close > 100, "{close} pairs of houses stand against each other");
+}
+
+#[test]
 fn lamps_stand_beside_the_roads_and_leave_dark_streets() {
     let map = map();
     let lamps = map.lamps();
@@ -102,8 +173,10 @@ fn packed_streets_are_next_to_almost_empty_ones() {
     let beside = |street: &Street| {
         let area = street.area(18.0);
         let near = buildings.iter().filter(|it| it.area.overlaps(area));
-        let houses = near.filter(|it| it.kind != BuildingKind::Goods).count();
-        houses as f32 / street.length() * 100.0
+        // Neither goods nor the pieces of a wall are buildings.
+        let is_a_part =
+            |it: &Building| matches!(it.kind, BuildingKind::Goods | BuildingKind::YardWall);
+        near.filter(|it| !is_a_part(it)).count() as f32 / street.length() * 100.0
     };
     let long = map.streets.iter().filter(|it| it.length() > 50.0);
     let each: Vec<f32> = long.map(beside).collect();
@@ -136,13 +209,14 @@ fn every_building_looks_at_its_street() {
         assert_eq!(area.size(), (width, depth));
         let (ahead_x, ahead_z) = area.ahead();
         assert!((ahead_x * towards.0 + ahead_z * towards.1).abs() < 1e-5, "{kind:?} is turned");
-        let near = (0..=20u8).any(|step| {
+        let near = (0..=26u8).any(|step| {
             let ahead = f32::from(step);
             let ahead = (x + ahead * towards.0, z + ahead * towards.1);
             map.streets.iter().any(|street| {
                 let place = street.locate(ahead.0, ahead.1);
-                // The last house of a lane reaches a little over its end.
-                place.across.abs() < 1.0 && place.beyond < 7.0
+                // The last house of a lane reaches a little over its end, and its yard further.
+                let beyond = if kind == BuildingKind::YardWall { 14.0 } else { 7.0 };
+                place.across.abs() < 1.0 && place.beyond < beyond
             })
         });
         // What stands inside the stadium looks at the pitch, and its wall looks out.
@@ -168,9 +242,12 @@ fn every_building_looks_at_its_street() {
             assert!(!has_a_door(kind), "{kind:?} at {x}, {z} is behind the gate of the port");
             continue;
         }
-        // A house with a veranda looks at the shortcut that goes through it.
-        let looks_at_a_shortcut = kind == BuildingKind::Veranda
-            && map.shortcuts.iter().any(|it| it.yard().contains(x, z) || it.yard().overlaps(area));
+        // A house with a veranda looks at the shortcut that goes through it, and walls lead to it.
+        let looks_at_a_shortcut = map.shortcuts.iter().any(|it| match kind {
+            BuildingKind::Veranda => it.yard().contains(x, z) || it.yard().overlaps(area),
+            BuildingKind::YardWall => it.way().area(18.0).contains(x, z),
+            _ => false,
+        });
         assert!(near || looks_at_a_shortcut, "{kind:?} at {x}, {z} looks away");
     }
 }
@@ -212,7 +289,7 @@ fn vehicles_stand_beside_the_roads_and_leave_a_way() {
     let (lamps, objects) = (map.lamps(), map.objects());
     let hundreds = map.streets.iter().map(Street::length).sum::<f32>() / 100.0;
     let each = vehicles.len() as f32 / hundreds;
-    assert!((0.5..=1.5).contains(&each), "{each} vehicles on 100 m");
+    assert!((1.5..=3.5).contains(&each), "{each} vehicles on 100 m");
     for (at, vehicle) in vehicles.iter().enumerate() {
         let area = &vehicle.area;
         for street in &map.streets {
@@ -221,7 +298,8 @@ fn vehicles_stand_beside_the_roads_and_leave_a_way() {
         let mut bumps = map.bumps.iter();
         assert!(bumps.all(|it| !area.overlaps(it.area(0.5))), "{vehicle:?} on a speed bump");
         let beside = area.grown(1.1);
-        assert!(buildings.iter().all(|it| !it.area.overlaps(beside)), "{vehicle:?}");
+        let close = buildings.iter().find(|it| it.area.overlaps(beside));
+        assert_eq!(close, None, "beside {vehicle:?}");
         assert!(vehicles[at + 1..].iter().all(|it| !it.area.overlaps(beside)), "{vehicle:?}");
         assert!(lamps.iter().all(|it| !area.contains(it.at.0, it.at.1)), "{vehicle:?}");
         let mut solids = objects.iter().filter_map(Object::solid);
@@ -274,117 +352,4 @@ fn traders_make_only_their_own_streets_narrow() {
             assert!(!goods.iter().any(stands), "{street:?}");
         }
     }
-}
-
-#[test]
-fn each_neighbourhood_around_the_centre_has_its_landmark() {
-    let map = map();
-    let buildings = map.buildings();
-    use BuildingKind::{ChiefHall, MarketHall, StationGate, WaterTower};
-    for (place, landmark) in [
-        (PlaceKind::Market, MarketHall),
-        (PlaceKind::BusStation, StationGate),
-        (PlaceKind::HousingEstate, WaterTower),
-        (PlaceKind::Lowland, ChiefHall),
-    ] {
-        let place = map.places.iter().find(|it| it.kind == place).unwrap();
-        let mut found = buildings.iter().filter(|it| it.kind == landmark);
-        let (at, height) = found.next().map(|it| (it.area.middle(), it.height)).unwrap();
-        assert!(found.next().is_none(), "two of {landmark:?}");
-        assert!(apart(place.at, at) < 35.0 && height > 14.0, "{landmark:?} at {at:?}");
-    }
-}
-
-#[test]
-fn a_quarter_puts_its_own_buildings_and_fields_where_it_wants() {
-    let map = map();
-    let buildings = map.buildings();
-    for Standing { kind, at, .. } in layout::standing(map.region) {
-        assert!(buildings.iter().any(|it| it.kind == kind && it.area.middle() == at), "{kind:?}");
-    }
-    let objects = map.objects();
-    let (grown, planted) = (
-        layout::plants(map.region).filter(|plant| objects.contains(plant)).count(),
-        layout::plants(map.region).count(),
-    );
-    assert!(planted > 0 && grown * 2 > planted, "{grown} of {planted} plants have room");
-}
-
-#[test]
-fn the_belt_of_the_crusher_ends_above_the_tower_that_sorts() {
-    let buildings = map().buildings();
-    // Other tests leave this one pair out, so there is no second one.
-    let find = |kind| {
-        let mut all = buildings.iter().filter(|it| it.kind == kind);
-        let first = all.next().unwrap();
-        assert!(all.next().is_none(), "a second {kind:?}");
-        first
-    };
-    let (crusher, tower) = (find(BuildingKind::StoneCrusher), find(BuildingKind::StoneScreen));
-    assert_eq!(crusher.towards, tower.towards);
-    let ((x, z), (ahead_x, ahead_z)) = (crusher.area.middle(), crusher.towards);
-    let (dx, dz) = (tower.area.middle().0 - x, tower.area.middle().1 - z);
-    let (aside, ahead) = (dx * ahead_z - dz * ahead_x, dx * ahead_x + dz * ahead_z);
-    // Where the two models meet in `benskin-assets`.
-    assert!((aside - 15.1).abs() < 0.05 && (ahead - 11.96).abs() < 0.05, "{aside}, {ahead}");
-}
-
-#[test]
-fn each_map_has_its_own_buildings_and_no_quarter_of_the_large_town() {
-    let quarters: Vec<_> = layout::standing(Region::LargeTown).map(|it| (it.kind, it.at)).collect();
-    for region in Region::ALL.into_iter().filter(|it| *it != Region::LargeTown) {
-        let map = Map::of(region, 21);
-        let buildings = map.buildings();
-        for Standing { kind, at, .. } in layout::standing(region) {
-            let stands = |it: &Building| it.kind == kind && it.area.middle() == at;
-            assert!(buildings.iter().any(stands), "{region:?}: {kind:?}");
-            assert!(!quarters.contains(&(kind, at)), "{region:?}: {kind:?}");
-        }
-        // The round hall belongs to the market of the large town.
-        assert!(buildings.iter().all(|it| it.kind != BuildingKind::MarketHall), "{region:?}");
-    }
-}
-
-#[test]
-fn the_covered_way_of_the_hospital_joins_its_wards_and_the_yard_behind_the_gate_is_free() {
-    let buildings = map().buildings();
-    let of = |kind| buildings.iter().filter(move |it| it.kind == kind);
-    let way = of(BuildingKind::Walkway).next().unwrap().area.grown(0.3);
-    assert_eq!(of(BuildingKind::Ward).filter(|it| it.area.overlaps(way)).count(), 2);
-    let gate = of(BuildingKind::HospitalGate).next().unwrap();
-    let ((x, z), (out_x, out_z)) = (gate.area.middle(), gate.towards);
-    let yard = Lot::around((x - 11.0 * out_x, z - 11.0 * out_z), (9.0, 8.0), (-out_z, out_x));
-    assert!(buildings.iter().all(|it| !it.area.overlaps(yard)));
-}
-
-#[test]
-fn nobody_parks_in_the_way_of_an_ambulance_or_of_the_pupils() {
-    let map = map();
-    use BuildingKind::{Classrooms, Emergency, Hospital, HospitalGate, Lycee, LyceeGate};
-    for kind in [Classrooms, Emergency, Hospital, HospitalGate, Lycee, LyceeGate] {
-        let house = map.buildings().into_iter().find(|it| it.kind == kind);
-        let around = house.unwrap().area.grown(12.0);
-        assert!(map.vehicles().iter().all(|it| !it.area.overlaps(around)), "{kind:?}");
-    }
-}
-
-#[test]
-fn the_port_is_dense_and_a_truck_gets_from_its_gate_through_the_yard() {
-    let map = map();
-    let buildings = map.buildings();
-    let port = map.places.iter().find(|it| it.kind == PlaceKind::Port).unwrap();
-    let kinds = |kind| buildings.iter().filter(|it| it.kind == kind).count();
-    assert!(kinds(BuildingKind::Containers) >= 50, "{}", kinds(BuildingKind::Containers));
-    let near_the_gate = |it: &&Building| apart(port.at, it.area.middle()) < 100.0;
-    let trucks = buildings.iter().filter(|it| it.kind == BuildingKind::PortTruck);
-    assert!(trucks.filter(near_the_gate).count() >= 5);
-    assert!(kinds(BuildingKind::DockerBar) >= 4);
-    // The open lane is on the right of those who look out of the gate.
-    let gate = buildings.iter().find(|it| it.kind == BuildingKind::PortGate).unwrap();
-    let ((x, z), (out_x, out_z)) = (gate.area.middle(), gate.towards);
-    let (right, back) = ((-out_z, out_x), gate.area.size().1 / 2.0 + 40.0);
-    let middle = (x - back * out_x + 4.2 * right.0, z - back * out_z + 4.2 * right.1);
-    let lane = Lot::around(middle, (2.6, 40.0), right);
-    let in_the_way = buildings.iter().find(|it| it.area.overlaps(lane));
-    assert_eq!(in_the_way, None);
 }

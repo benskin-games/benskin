@@ -5,27 +5,32 @@ use std::f32::consts::FRAC_PI_2;
 
 use benskin_sim::{
     clutter::Clutter,
-    map::{BuildingKind, ObjectKind, VehicleKind},
+    map::{BuildingKind, Crop, ObjectKind, VehicleKind},
 };
 use bevy::prelude::*;
 
-use crate::{lamps, ministry_look, parts, vehicle_look, wares};
+use crate::{lamps, ministry_look, parts, vehicle_look, village_look, wares};
 
 mod bridges;
+mod bulbs;
 mod clutter;
 mod dress;
+mod far_boxes;
 mod floor;
+mod hill;
 mod hospital;
 mod light;
 mod models;
+mod objects;
 mod port;
 mod quarry;
 mod scrap;
+mod statues;
 mod trees;
 
 pub use bridges::BridgeLook;
 pub(crate) use dress::dress_of;
-use models::unfinished;
+use far_boxes::{scrapyard, unfinished};
 pub use trees::Tree;
 
 /// Everything that may stand in the town. The number tells apart those of one kind.
@@ -109,11 +114,14 @@ impl Look {
             // Through the gate and the yard.
             (BuildingKind::MinistryOffice, _) => &[(0.0, 10.4)],
             (BuildingKind::CouncilHall, _) => &[(0.0, 6.8)],
+            (BuildingKind::EarthHouse, 0) => &[(-0.5, 2.5)],
+            (BuildingKind::EarthHouse, _) => &[(0.78, 2.5)],
             // Under the arches.
             (BuildingKind::TradingHouse, _) => &[(0.0, 3.8)],
             // Under the canopy, and through the wide doors that stand open.
             (BuildingKind::Hospital, _) => &[(0.0, 9.0)],
             (BuildingKind::Emergency, _) => &[(-0.55, 10.0)],
+            (BuildingKind::HillHouse, _) => hill::door(edition),
             // Through the open gate, past the heap of scrap, into the hut at the back.
             (BuildingKind::Scrapyard, _) => &[(-0.9, 4.7), (-3.3, 5.3), (-3.3, 6.8)],
             (BuildingKind::TownHall, _) => &[(0.0, 4.2)],
@@ -137,6 +145,8 @@ impl Look {
                 | BuildingKind::StationGate
                 | BuildingKind::WaterTower
                 | BuildingKind::ChiefHall
+                | BuildingKind::HillMast
+                | BuildingKind::HillShed
                 | BuildingKind::MinistrySlab
                 | BuildingKind::CarvedPoles
                 | BuildingKind::RailwayStation
@@ -194,7 +204,16 @@ impl Look {
                 | BuildingKind::PortGoods
                 | BuildingKind::PortTruck
                 | BuildingKind::ContainerLifter
-                | BuildingKind::Forklift,
+                | BuildingKind::Forklift
+                | BuildingKind::RiderMonument
+                | BuildingKind::DrumMonument
+                | BuildingKind::ZebuStatue
+                | BuildingKind::CattlePen
+                | BuildingKind::CattleShed
+                | BuildingKind::CattleRamp
+                | BuildingKind::CocoaDryer
+                | BuildingKind::BananaShed
+                | BuildingKind::OpenHut,
                 _,
             ) => &[],
         }
@@ -206,9 +225,10 @@ impl Look {
             BuildingKind::House => 5,
             BuildingKind::Goods => 7,
             BuildingKind::Villa | BuildingKind::Shop | BuildingKind::Display => 4,
-            BuildingKind::TwoStorey | BuildingKind::Unfinished | BuildingKind::StadiumWall => 3,
+            BuildingKind::TwoStorey | BuildingKind::Unfinished => 3,
+            BuildingKind::HillHouse | BuildingKind::StadiumWall => 3,
             BuildingKind::Rooms | BuildingKind::TradingHouse | BuildingKind::StiltHouse => 2,
-            BuildingKind::Terrace | BuildingKind::Stall => 2,
+            BuildingKind::Terrace | BuildingKind::Stall | BuildingKind::EarthHouse => 2,
             BuildingKind::Containers | BuildingKind::PortTruck => 2,
             BuildingKind::MinistrySlab | BuildingKind::MinistryOffice => 2,
             _ => 1,
@@ -228,6 +248,7 @@ impl Look {
             .flat_map(|kind| (0..Self::editions(kind)).map(move |it| Self::Building(kind, it)));
         buildings
             .chain(ObjectKind::ALL.map(Self::Object))
+            .chain([Self::Object(ObjectKind::Crop(Crop::Tea))])
             .chain(Tree::ALL.map(Self::Tree))
             .chain(Clutter::ALL.map(Self::Beside))
             .chain(VehicleKind::ALL.map(Self::Vehicle))
@@ -304,6 +325,7 @@ impl Look {
         matches!(
             self,
             Self::Tree(_)
+                | Self::Object(ObjectKind::Crop(_))
                 | Self::Object(LargeTree | SmallTree | Palm | BananaPlant | Bush)
                 | Self::Beside(Clutter::Bougainvillea)
         )
@@ -327,7 +349,8 @@ impl Look {
                 .or_else(|| hospital::models(kind))
                 .or_else(|| port::models(self))
                 .or_else(|| scrap::models(self))
-                .or_else(|| ministry_look::models(kind, edition)),
+                .or_else(|| ministry_look::models(kind, edition))
+                .or_else(|| village_look::models(kind, edition)),
             _ => None,
         }
     }
@@ -349,15 +372,23 @@ impl Look {
     /// them, for its floors would float without posts. So does a vehicle, whose body is one part.
     pub(crate) fn frame(self) -> Vec<(Vec3, Vec3, Option<Color>)> {
         match self {
-            Self::Building(BuildingKind::Unfinished, 0) => {
-                unfinished().into_iter().map(|(at, size)| (at, size, None)).collect()
-            }
-            Self::Building(BuildingKind::Scrapyard, _) => models::scrapyard(),
+            Self::Building(BuildingKind::Unfinished, 0) => unfinished(),
+            Self::Building(
+                kind @ (BuildingKind::RiderMonument | BuildingKind::DrumMonument),
+                _,
+            ) => statues::boxes(kind),
+            Self::Building(BuildingKind::Scrapyard, _) => scrapyard(),
+            Self::Building(BuildingKind::HillHouse, edition) => hill::house(edition),
+            Self::Building(BuildingKind::HillMast, _) => hill::mast(),
+            Self::Building(BuildingKind::HillShed, _) => hill::market_shed(),
             Self::Vehicle(kind) => vehicle_look::frame(kind),
             Self::Building(kind, _) if kind.is_of_a_quarry() => quarry::frame(kind),
             Self::Building(kind, _) if hospital::models(kind).is_some() => hospital::frame(kind),
             Self::Building(..) if scrap::models(self).is_some() => scrap::frame(self),
             Self::Building(..) if port::models(self).is_some() => port::frame(self),
+            Self::Building(BuildingKind::EarthHouse | BuildingKind::OpenHut, _) => {
+                village_look::frame(self)
+            }
             Self::Building(kind, edition) => ministry_look::frame(kind, edition),
             _ => Vec::new(),
         }

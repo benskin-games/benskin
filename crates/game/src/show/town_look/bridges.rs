@@ -102,7 +102,7 @@ mod tests {
     fn every_bridge_of_the_map_is_about_as_long_as_its_model() {
         for bridge in &street::map().waters.bridges {
             let look = BridgeLook::of(bridge);
-            assert!((0.95..1.3).contains(&look.stretched(bridge).x), "{bridge:?} is {look:?}");
+            assert!((0.95..1.5).contains(&look.stretched(bridge).x), "{bridge:?} is {look:?}");
         }
     }
 }

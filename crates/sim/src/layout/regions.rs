@@ -6,13 +6,15 @@ use crate::{
     map::{Area, Hill, Life, Lot, Map, Place, SpeedBump, Street, Zone},
     region::{Gate, Region, RegionKind},
     shortcut,
-    water::Waters,
+    water::{River, Waters},
 };
 
 mod first_road;
+mod forest_village;
 mod market_town;
 mod mountain_town;
 mod second_road;
+mod slope_town;
 
 /// Everything that one file says about its map.
 pub(super) struct Plan {
@@ -32,6 +34,8 @@ pub(super) struct Plan {
     /// Where they repair the bike: 16 m west of such a street.
     pub(super) workshop: Option<Point>,
     pub(super) hills: Vec<Hill>,
+    /// Its rivers. Roads that cross them get a bridge. No hill reaches one.
+    pub(super) rivers: Vec<River>,
 }
 
 /// The map of this region.
@@ -42,11 +46,18 @@ pub(crate) fn map(region: Region, seed: u32) -> Map {
         Region::MountainTown => mountain_town::plan(),
         Region::SecondRoad => second_road::plan(),
         Region::MarketTown => market_town::plan(),
+        Region::ForestVillage => forest_village::plan(seed),
+        Region::SlopeTown => slope_town::plan(),
     };
-    let ground = plan.zones.iter().map(|zone| zone.area).chain(plan.open).collect();
+    let ground: Vec<Area> = plan.zones.iter().map(|zone| zone.area).chain(plan.open).collect();
     let mut streets = super::numbered(plan.lanes);
     // Everyone who asks for the quality of a road expects the main ones first.
     streets.sort_by_key(|street| !street.main);
+    let waters = match region {
+        Region::ForestVillage => forest_village::waters(&streets),
+        _ => Waters::new(plan.rivers, &[]).with_bridges(&streets, &[]),
+    };
+    let waters = waters.on(ground.iter().flat_map(Area::squares));
     let mut map = Map {
         region,
         seed,
@@ -57,7 +68,7 @@ pub(crate) fn map(region: Region, seed: u32) -> Map {
         lit: plan.lit,
         bumps: plan.bumps,
         shortcuts: Vec::new(),
-        waters: Waters::default(),
+        waters,
         gates: plan.gates,
         kiosk: plan.kiosk,
         workshop: plan.workshop,
@@ -69,32 +80,41 @@ pub(crate) fn map(region: Region, seed: u32) -> Map {
         let squares = map.ground.iter().flat_map(Area::squares);
         map.waters = super::waters(&map.streets).on(squares);
     }
-    // They go where the houses leave room. Nobody lives in rows along the open road.
-    if region.kind() != RegionKind::Road {
+    // They go where the houses leave room. Nobody lives in rows along the open road, and around a
+    // village a rider can go anywhere.
+    if region.kind() == RegionKind::Town {
         map.shortcuts = shortcut::places::find(&map);
     }
     map
 }
 
-/// What the file of this map puts at one spot each. The large town has its quarters for that.
+/// What the file of this map puts at one spot each. The large town has its quarters
+/// for that, and in the forest nothing has such a spot.
 pub(super) fn standing(region: Region) -> &'static [Standing] {
     match region {
-        Region::LargeTown => &[],
+        Region::LargeTown | Region::ForestVillage => &[],
         Region::FirstRoad => &first_road::STANDING,
         Region::MountainTown => &mountain_town::STANDING,
         Region::SecondRoad => &second_road::STANDING,
         Region::MarketTown => &market_town::STANDING,
+        Region::SlopeTown => &slope_town::STANDING,
     }
+}
+
+/// The middle of each group of houses that stands alone in the forest.
+pub(crate) fn hamlets(region: Region) -> &'static [Point] {
+    if region == Region::ForestVillage { &forest_village::HAMLETS } else { &[] }
 }
 
 /// The fields that the file of this map has.
 pub(super) fn fields(region: Region) -> &'static [Field] {
     match region {
-        Region::LargeTown => &[],
+        Region::LargeTown | Region::ForestVillage => &[],
         Region::FirstRoad => &first_road::FIELDS,
         Region::MountainTown => &mountain_town::FIELDS,
         Region::SecondRoad => &second_road::FIELDS,
         Region::MarketTown => &market_town::FIELDS,
+        Region::SlopeTown => &slope_town::FIELDS,
     }
 }
 
@@ -122,9 +142,17 @@ fn ground_beside(lanes: &[Vec<Street>], reach: f32, taken: &[Area]) -> Vec<Area>
             let x = column as f32 * SQUARE + 10.0;
             Area { low: (x, z), high: (x + SQUARE, z + SQUARE) }
         };
-        let is_ground = |it: &Area| {
-            lots.iter().any(|lot| lot.overlaps(it)) && !taken.iter().any(|area| area.overlaps(it))
+        let is_taken = |it: &Area| taken.iter().any(|area| area.overlaps(it));
+        let is_beside = |it: &Area| lots.iter().any(|lot| lot.overlaps(it)) || is_taken(it);
+        // A gap of one square between two others leaves no room for the bank at the edge.
+        let is_gap = |it: &Area| {
+            let next = |x: f32, z: f32| {
+                let moved = |at: Point| (at.0 + x * SQUARE, at.1 + z * SQUARE);
+                is_beside(&Area { low: moved(it.low), high: moved(it.high) })
+            };
+            (next(-1.0, 0.0) && next(1.0, 0.0)) || (next(0.0, -1.0) && next(0.0, 1.0))
         };
+        let is_ground = |it: &Area| !is_taken(it) && (is_beside(it) || is_gap(it));
         let mut parts: Vec<Area> = Vec::new();
         for next in (first..last).map(square).filter(is_ground) {
             match parts.last_mut() {
@@ -144,31 +172,6 @@ fn ground_beside(lanes: &[Vec<Street>], reach: f32, taken: &[Area]) -> Vec<Area>
         }
     }
     areas
-}
-
-/// A road between two towns: a gate at each end of these points.
-fn road_plan(points: &[Point], quality: f32, zone: Zone, ends: (Region, Region)) -> Plan {
-    let road = lane(points, quality, Life::OpenRoad);
-    let gates = match points {
-        [first, second, .., before, last] => {
-            vec![Gate::new(*first, *second, ends.0), Gate::new(*last, *before, ends.1)]
-        }
-        _ => Vec::new(),
-    };
-    let lanes = vec![road];
-    let open = ground_beside(&lanes, BESIDE_A_ROAD, &[zone.area]);
-    Plan {
-        zones: vec![zone],
-        open,
-        places: Vec::new(),
-        lanes,
-        lit: Vec::new(),
-        bumps: Vec::new(),
-        gates,
-        kiosk: None,
-        workshop: None,
-        hills: Vec::new(),
-    }
 }
 
 /// How far the ground goes on both sides of a road between two towns, in metres.

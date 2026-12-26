@@ -116,3 +116,12 @@ fn a_damaged_number_never_closes_a_road_for_longer() {
     let one = Down::default().sleep().unwrap();
     assert_eq!(Down::left(one.nights()), Some(one));
 }
+
+#[test]
+fn paying_costs_money_once_and_the_way_around_only_time() {
+    let tariffs = Tariffs::shipped().unwrap();
+    let [pay, around] = [Answer::Pay, Answer::GoAround].map(|it| resolve(it, &tariffs));
+    assert_eq!((pay.paid, around.paid), (tariffs.poles.repair, 0));
+    assert!(pay.delay < around.delay, "whoever pays is through sooner");
+    assert!(!pay.robbed && !around.robbed);
+}

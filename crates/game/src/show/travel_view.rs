@@ -1,7 +1,10 @@
 //! The picture between two maps: it goes dark, says where the road leads, and comes back. At the start
 //! it is dark too, until the town around the player is there.
 
-use benskin_sim::{region::Region, story::Language};
+use benskin_sim::{
+    region::{Region, RegionKind},
+    story::Language,
+};
 use bevy::prelude::*;
 
 use crate::{
@@ -63,8 +66,9 @@ fn words(from: Region, to: Region, language: Language) -> String {
     let town = to.town_after(from).unwrap_or(to);
     match town.name() {
         Some(name) => in_language(language, "Direction ", "To ").to_owned() + name,
-        None if town == Region::LargeTown => {
-            in_language(language, "Retour en ville", "Back to town").into()
+        // From a town beside the road, it leads two ways.
+        None if from.kind() == RegionKind::Town => {
+            in_language(language, "Vers la route nationale", "To the main road").into()
         }
         None => String::new(),
     }
@@ -104,10 +108,12 @@ mod tests {
 
     #[test]
     fn a_road_is_called_after_the_town_that_it_leads_to() {
-        use Region::{FirstRoad, LargeTown, MountainTown};
+        use Region::{FirstRoad, LargeTown, MountainTown, SlopeTown};
         let french = |from, to| words(from, to, Language::Fr);
-        assert_eq!(french(LargeTown, FirstRoad), "Direction Nkongsamba");
-        assert_eq!(french(FirstRoad, MountainTown), "Direction Nkongsamba");
-        assert_eq!(french(MountainTown, FirstRoad), "Retour en ville");
+        assert_eq!(french(LargeTown, FirstRoad), "Direction Vieux Kwat");
+        assert_eq!(french(FirstRoad, MountainTown), "Direction Vieux Kwat");
+        assert_eq!(french(MountainTown, FirstRoad), "Direction Big Wata");
+        assert_eq!(french(FirstRoad, SlopeTown), "Direction Black Ground");
+        assert_eq!(french(SlopeTown, FirstRoad), "Vers la route nationale");
     }
 }

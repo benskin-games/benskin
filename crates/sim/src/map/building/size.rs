@@ -7,6 +7,19 @@ impl BuildingKind {
     #[must_use]
     pub fn size(self) -> (f32, f32, f32) {
         match self {
+            Self::HillHouse => (8.0, 7.3, 5.7),
+            Self::HillMast => (9.4, 9.2, 38.1),
+            Self::HillShed => (9.8, 6.6, 3.9),
+            Self::RiderMonument => (8.8, 8.8, 5.7),
+            Self::DrumMonument => (9.1, 9.1, 9.3),
+            Self::ZebuStatue => (6.1, 4.7, 8.1),
+            Self::CattlePen => (8.1, 6.6, 1.6),
+            Self::CattleShed => (13.3, 8.0, 4.4),
+            Self::CattleRamp => (5.9, 2.6, 2.6),
+            Self::CocoaDryer => (9.7, 3.3, 3.0),
+            Self::BananaShed => (14.2, 8.7, 5.4),
+            Self::EarthHouse => (8.0, 6.0, 4.1),
+            Self::OpenHut => (7.4, 5.8, 3.8),
             Self::House => (7.8, 7.6, 4.2),
             Self::Villa => (12.7, 12.4, 8.3),
             Self::Kitchen => (4.1, 3.7, 2.8),

@@ -8,7 +8,13 @@ use benskin_sim::{
 use bevy::{ecs::system::RunSystemOnce, time::TimeUpdateStrategy};
 
 use super::*;
-use crate::{SimulationPlugin, bike::Bike, mirror::Eye, view::ViewPlugin};
+use crate::{
+    SimulationPlugin,
+    bike::Bike,
+    groves_view::{Around, GrovesViewPlugin},
+    mirror::Eye,
+    view::ViewPlugin,
+};
 
 const FRAME: Duration = Duration::from_millis(25);
 /// Without optimisation, and with other tests on the same cores, other threads need longer for the same work.
@@ -24,8 +30,7 @@ fn every_look_comes_and_goes_little_by_little() {
     for level in Level::ALL {
         for look in Look::all() {
             for drives in [false, matches!(look, Look::Vehicle(_))] {
-                let shown: Vec<_> = (0..3)
-                    .take(looks_of(look, drives))
+                let shown: Vec<_> = looks_of(look, drives)
                     .map(|detail| range(look, detail, level, drives))
                     .collect();
                 for pair in shown.windows(2) {
@@ -54,6 +59,7 @@ fn town_on(choice: QualityChoice) -> App {
         SimulationPlugin,
         ViewPlugin,
         TownViewPlugin,
+        GrovesViewPlugin,
     ))
     .insert_resource(choice)
     .insert_resource(TimeUpdateStrategy::ManualDuration(FRAME));
@@ -111,6 +117,7 @@ fn nothing_appears_in_front_of_a_fast_bike() {
             app.update();
             std::thread::sleep(FRAME);
         }
+        assert!(app.world().resource::<Around>().is_there(), "no plants when the picture opens");
         println!("{tier:?} on a {platform:?}: the picture opens after {:?}", start.elapsed());
         app.update();
         let step = (WAY.1 - WAY.0).normalize() * turbo::TOP_SPEED * FRAME.as_secs_f32();

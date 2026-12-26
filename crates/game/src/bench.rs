@@ -7,6 +7,7 @@ use bevy::prelude::*;
 use crate::{
     bike::{Bike, Controls},
     ground,
+    parts::Damage,
     town_view::{Loading, Veil},
 };
 
@@ -31,6 +32,13 @@ const REACHED: f32 = 6.0;
 const GRIP: f32 = 2.0;
 /// Throttle in a sharp turn: at full speed the circle is wider than the road.
 const TURNING_THROTTLE: f32 = 0.4;
+
+/// Whoever is slower than this for so many steps stands before something, such as a car that comes the
+/// other way: in metres per second.
+const STANDS: f32 = 1.0;
+const PATIENCE: u16 = 2 * 64;
+/// Then the rider goes back for so many steps, and aims past it.
+const GOES_BACK: u16 = 2 * 64;
 
 /// Rides up and down the street for as long as the app runs.
 pub struct RidePlugin {
@@ -77,6 +85,8 @@ struct Rider {
     /// The far end and the near end of the ride.
     ends: (f32, f32),
     sway: f32,
+    /// For how many steps the bike has stood.
+    stood: u16,
 }
 
 impl Rider {
@@ -87,7 +97,7 @@ impl Rider {
             (0.0, (FAR_END, NEAR_END), SWAY)
         };
         let target = Vec2::Y * start;
-        let mut rider = Self { dice: seed, target, stride: -STRIDE, ends, sway };
+        let mut rider = Self { dice: seed, target, stride: -STRIDE, ends, sway, stood: 0 };
         rider.aim_further();
         rider
     }
@@ -111,7 +121,16 @@ impl Rider {
         f32::from(u16::from_le_bytes([low, high])) / f32::from(u16::MAX) * 2.0 - 1.0
     }
 
-    fn controls(&mut self, bike: &Transform) -> Controls {
+    fn controls(&mut self, bike: &Transform, speed: f32) -> Controls {
+        let goes_back = self.stood >= PATIENCE;
+        self.stood = if goes_back || speed < STANDS { self.stood + 1 } else { 0 };
+        if self.stood == PATIENCE + GOES_BACK {
+            self.stood = 0;
+            // To the other side of the road.
+            self.target.x = -self.sway.copysign(bike.translation.x);
+        } else if goes_back {
+            return Controls { throttle: -1.0, steer: 0.0 };
+        }
         if bike.translation.xz().distance(self.target) < REACHED {
             self.aim_further();
         }
@@ -156,9 +175,13 @@ fn steer(
     mut rider: ResMut<Rider>,
     mut scene: ResMut<Scene>,
     mut controls: ResMut<Controls>,
-    bike: Single<(&Transform, &Position), With<Bike>>,
+    mut bike: Single<(&Transform, &Position, &LinearVelocity, &mut Damage), With<Bike>>,
 ) {
-    let (transform, position) = *bike;
+    let (transform, position, velocity, damage) = &mut *bike;
     scene.passes_through(position.0);
-    *controls = rider.controls(transform);
+    if rider.stood >= PATIENCE {
+        // A broken bike would creep for the rest of the ride.
+        **damage = Damage::default();
+    }
+    *controls = rider.controls(transform, velocity.length());
 }

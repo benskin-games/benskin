@@ -9,7 +9,7 @@ The code is in `crates/game/src/show/town_view`.
 
 | Moment | What happens |
 |---|---|
-| Before the player sees the map | Everything that shows within 700 m comes. The picture is dark and the ride waits, for a minute at most |
+| Before the player sees the map | Everything that shows within 700 m comes, and so do the plants. The picture is dark and the ride waits, for a minute at most |
 | During the ride | A model comes 150 m before anybody can see it. The nearest comes first, and six load at a time |
 | Later | A model goes when the last thing that shows it is 100 m farther than that |
 | Behind a gate | What the new map does not have goes. The picture stays dark until the first models are there |
@@ -34,8 +34,8 @@ little over the last 15% of that distance. So do its nearer looks, and the soft 
 | Street lamps | 110 m | 130 m | 200 m | 380 m |
 | Poles | 90 m | 110 m | 180 m | 250 m |
 | Signs, washing lines and other small things | 35 m | 45 m | 180 m | 250 m |
-| Goods in front of a shop | 40 m | 50 m | 130 m | 250 m |
-| Cones, pots and branches | 50 m | 60 m | 130 m | 250 m |
+| Goods in front of a shop | 25 m | 35 m | 130 m | 250 m |
+| Cones, pots and branches | 25 m | 35 m | 130 m | 250 m |
 | Trees | 250 m | 250 m | 250 m | 250 m |
 | Open gates, fences and wrecks | 220 m | 220 m | 380 m | 380 m |
 | What people keep beside their houses | - | - | 85 m | 130 m |
@@ -50,6 +50,9 @@ come after the start. The haze hides nearly all of them.
 The far houses of each part of the map, 130 m wide, are one mesh. When some of its models are not there
 yet, plain houses of the same size stand in for them. The game joins the part again when they come. A
 house shows its nearer looks only after that, so nobody sees a plain house through a real one.
+
+The graphics chip draws each mesh by itself. So a computer shows four neighbouring parts as one mesh once
+they are more than 300 m away. The mesh is made of the same houses, so the player sees no change.
 
 Other threads make the models, so the ride goes on.
 

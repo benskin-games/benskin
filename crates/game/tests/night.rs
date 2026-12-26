@@ -18,7 +18,13 @@ use benskin::{
     },
     weather::DaysBefore,
 };
-use benskin_sim::{region::Region, relief::Relief, tariffs::Tariffs};
+use benskin_sim::{
+    night::Bill,
+    parts::{Broken, Part},
+    region::Region,
+    relief::Relief,
+    tariffs::Tariffs,
+};
 use bevy::{prelude::*, time::TimeUpdateStrategy};
 
 /// Enough for the owner, a guard and an old bike.
@@ -91,8 +97,13 @@ impl Game {
     }
 
     fn sleep(&mut self, guarded: bool) {
-        self.app.world_mut().write_message(EndsTheDay { guarded });
+        self.app.world_mut().write_message(EndsTheDay { guarded, repaired: 0 });
         self.frames(5);
+    }
+
+    fn broken(&mut self) -> Broken {
+        let world = self.app.world_mut();
+        world.query::<&Damage>().single(world).map_or(Broken::default(), |damage| damage.0)
     }
 
     fn mornings(&self) -> &[Morning] {
@@ -119,8 +130,10 @@ fn the_next_start_begins_where_the_bike_slept() {
     let home = game.home();
     game.put(home);
     game.sleep(false);
-    assert_eq!((game.mornings(), game.days()), (&[Morning { robbed: false }][..], 1));
-    assert_eq!(game.money(), 50_000 - Tariffs::shipped().unwrap().costs.owner_fee);
+    let owner = Tariffs::shipped().unwrap().costs.owner_fee;
+    let night = Morning { robbed: false, bill: Bill { owner, ..Bill::default() } };
+    assert_eq!((game.mornings(), game.days()), (&[night][..], 1));
+    assert_eq!(game.money(), 50_000 - owner);
 
     let mut next = Game::start(game.store.clone());
     assert!(next.bike().distance(home) < 0.3, "{} is far from {home}", next.bike());
@@ -162,6 +175,33 @@ fn a_guard_wants_money_every_night_and_no_bike_disappears() {
 }
 
 #[test]
+fn a_broken_bike_stays_broken_overnight_and_costs_nothing() {
+    let mut game = Game::new("cash 50000\nslept 0 0 0\nbroken wheel\nbroken engine\n");
+    let home = game.home();
+    game.put(home);
+    let broken = Broken::default().with(Part::Wheel).with(Part::Engine);
+    assert_eq!(game.broken(), broken);
+    game.sleep(false);
+    assert_eq!((game.days(), game.broken()), (1, broken));
+    assert_eq!(game.money(), 50_000 - Tariffs::shipped().unwrap().costs.owner_fee);
+}
+
+#[test]
+fn the_bill_is_what_the_night_took() {
+    let mut game = Game::new("cash 900000\nslept 0 0 0\n");
+    for guarded in std::iter::once(true).chain(std::iter::repeat_n(false, 200)) {
+        let before = game.money();
+        game.sleep(guarded);
+        let bill = game.mornings().last().map(|morning| morning.bill);
+        assert_eq!(bill.map(Bill::total), Some(before - game.money()));
+        if game.is_lent() {
+            return;
+        }
+    }
+    unreachable!("no thief came in {} nights", game.days());
+}
+
+#[test]
 fn a_bike_in_the_street_disappears_one_night() {
     let mut game = Game::new("cash 900000\nslept 0 0 0\n");
     for _ in 0..200 {
@@ -184,7 +224,7 @@ fn nobody_ends_the_day_on_the_way() {
     for mut speed in world.query_filtered::<&mut LinearVelocity, With<Bike>>().iter_mut(world) {
         speed.0 = Vec3::NEG_Z * 8.0;
     }
-    game.app.world_mut().write_message(EndsTheDay { guarded: false });
+    game.app.world_mut().write_message(EndsTheDay { guarded: false, repaired: 0 });
     game.frames(2);
     assert!(game.mornings().is_empty(), "the bike still rolls");
 

@@ -2,8 +2,8 @@
 //! bridges.
 //!
 //! The banks lie in square parts of the map. Near the player, each shows the very pieces that the
-//! bike rides on, and further away a level copy with few triangles. A whole group of parts that is
-//! far away is one mesh, because the graphics chip draws each mesh by itself.
+//! bike rides on, and further away a level copy with few triangles. All copies that show are one mesh,
+//! because the graphics chip draws each mesh by itself.
 
 use std::collections::BTreeMap;
 
@@ -25,8 +25,10 @@ use sheet::Sheet;
 
 /// Side of a part, in metres.
 const PART: f32 = 120.0;
-/// So many parts, along each side, are one mesh from far.
-const GROUP: f32 = 5.0;
+/// A copy shows for sure from this much further on, in metres: the camera moves on after this module
+/// has looked. It leaves the joined mesh a little later, so that it does not come and go.
+const FOR_SURE: f32 = 3.0;
+const STAYS: f32 = 1.5;
 /// Further than the camera sees, in metres.
 const OUT_OF_SIGHT: f32 = 4_000.0;
 /// The sea beyond the map shows once the camera is this near to it, in metres.
@@ -38,12 +40,18 @@ struct Part {
     is_far: bool,
 }
 
-/// The far copy of one part or of its whole group, and the ground of this group. Only one of the two
-/// shows at a time.
-#[derive(Component, Clone, Copy)]
+/// The far copy of the ground or of the water in one part, with its corners where they are on the map.
+#[derive(Component)]
 struct Far {
-    group: Area,
-    is_joined: bool,
+    mesh: Mesh,
+    is_water: bool,
+}
+
+/// All far copies of the ground or of the water that show now, in one mesh.
+#[derive(Component)]
+struct Joined {
+    these: Vec<Entity>,
+    is_water: bool,
 }
 
 impl Part {
@@ -106,53 +114,51 @@ fn dress(
 ) {
     let waters = &town.0.waters;
     let level = quality::now(choice);
-    let mut show =
-        |ground: Sheet, water: Sheet, middle: Vec2, part: Option<Part>, far: Option<Far>| {
-            let place = Transform::from_xyz(middle.x, 0.0, middle.y);
-            let mut parent = commands.spawn((Name::new("Banks"), place, Visibility::default()));
-            for (sheet, is_water) in [(ground, false), (water, true)] {
-                let Some(mesh) = sheet.mesh(middle) else { continue };
-                parent.with_children(|parent| {
-                    let mesh = Mesh3d(meshes.add(mesh));
-                    let mut shown =
-                        parent.spawn((BesideWater, mesh, NotShadowCaster, not_mirrored()));
-                    if is_water {
-                        shown.insert(MeshMaterial3d(rivers.0.clone()));
-                    } else {
-                        shown.insert(MeshMaterial3d(earth.0.clone()));
-                    }
-                    if let Some(part) = part {
-                        shown.insert((part, part.range(level)));
-                    }
-                    if let Some(far) = far {
-                        let shows = if far.is_joined { Visibility::Hidden } else { default() };
-                        shown.insert((far, shows));
-                    }
-                });
-            }
-            parent.id()
-        };
+    let mut show = |ground: Sheet, water: Sheet, middle: Vec2, part: Option<Part>| {
+        let place = Transform::from_xyz(middle.x, 0.0, middle.y);
+        let mut parent = commands.spawn((Name::new("Banks"), place, Visibility::default()));
+        for (sheet, is_water) in [(ground, false), (water, true)] {
+            let Some(mesh) = sheet.mesh(middle) else { continue };
+            let far = part.filter(|it| it.is_far).map(|_| {
+                let mesh = mesh.clone().translated_by(place.translation);
+                Far { mesh, is_water }
+            });
+            parent.with_children(|parent| {
+                let mesh = Mesh3d(meshes.add(mesh));
+                let mut shown = parent.spawn((BesideWater, mesh, NotShadowCaster, not_mirrored()));
+                if is_water {
+                    shown.insert(MeshMaterial3d(rivers.0.clone()));
+                } else {
+                    shown.insert(MeshMaterial3d(earth.0.clone()));
+                }
+                if let Some(part) = part {
+                    shown.insert((part, part.range(level)));
+                }
+                if let Some(far) = far {
+                    shown.insert((far, Visibility::default()));
+                }
+            });
+        }
+        parent.id()
+    };
     let around = |middle: Vec2, side: f32| Area::around(middle.into(), (side / 2.0, side / 2.0));
-    let group_side = GROUP * PART;
     for (middle, squares) in parts(waters, PART) {
         let near = waters.within(&around(middle, PART + 40.0));
         let (ground, water) = sheet::near(&near, &squares);
-        show(ground, water, middle, Some(Part { is_far: false }), None);
-        let (ground, water) = sheet::far(&near, &squares);
-        let group = around(((middle / group_side).floor() + 0.5) * group_side, group_side);
-        let far = Far { group, is_joined: false };
-        show(ground, water, middle, Some(Part { is_far: true }), Some(far));
+        show(ground, water, middle, Some(Part { is_far: false }));
+        let (ground, water) = sheet::far(waters, &near, &squares);
+        show(ground, water, middle, Some(Part { is_far: true }));
     }
-    for (middle, squares) in parts(waters, group_side) {
-        let near = waters.within(&around(middle, group_side + 40.0));
-        let (ground, water) = sheet::far(&near, &squares);
-        let far = Far { group: around(middle, group_side), is_joined: true };
-        show(ground, water, middle, None, Some(far));
+    for (squares, area) in sheet::upstream(&town.0) {
+        let middle = area.middle().into();
+        let (ground, water) = sheet::near(waters, &squares);
+        show(ground, water, middle, Some(Part { is_far: false }));
+        let (ground, water) = sheet::far(waters, waters, &squares);
+        show(ground, water, middle, Some(Part { is_far: true }));
     }
-    let (ground, water) = sheet::upstream(&town.0);
-    show(ground, water, Vec2::ZERO, None, None);
-    if let Some((ground, water, starts)) = sheet::beyond_the_coast(&town.0) {
-        let sea = show(ground, water, Vec2::ZERO, None, None);
+    let sea = sheet::beyond_the_coast(&town.0)
+        .map(|(ground, water, starts)| (show(ground, water, Vec2::ZERO, None), starts));
+    if let Some((sea, starts)) = sea {
         commands.entity(sea).insert(OpenSea(starts));
     }
 }
@@ -167,19 +173,57 @@ fn follow_the_level(
     }
 }
 
-/// Shows a group of parts as one mesh once the player is so far from all of it that each part would
-/// show its far copy.
+/// Shows one mesh of the ground and one of the water for all far copies that the camera would see.
+/// They have few triangles, so a new mesh takes no time.
 fn join_what_is_far(
-    choice: Option<Res<QualityChoice>>,
+    mut commands: Commands,
+    mut meshes: ResMut<Assets<Mesh>>,
+    (earth, rivers, choice): (Res<Earth>, Res<Rivers>, Option<Res<QualityChoice>>),
     eye: Query<&Transform, Eye>,
-    mut copies: Query<(&Far, &mut Visibility)>,
+    mut copies: Query<(Entity, &Far, &GlobalTransform, &mut Visibility)>,
+    shown: Query<(Entity, &Joined)>,
 ) {
     let Ok(eye) = eye.single() else { return };
     let (near, last) = Part::ends(quality::now(choice));
-    for (far, mut shown) in &mut copies {
-        let distance = far.group.distance(eye.translation.x, eye.translation.z);
-        let shows = far.is_joined == (distance > near) && distance < last;
-        shown.set_if_neq(if shows { Visibility::Inherited } else { Visibility::Hidden });
+    for is_water in [false, true] {
+        let old = shown.iter().find(|(_, it)| it.is_water == is_water);
+        let before = old.map_or(&[][..], |(_, it)| &it.these);
+        let shows = |copy: Entity, at: &GlobalTransform| {
+            let away = eye.translation.distance(at.translation());
+            let stays = if before.contains(&copy) { STAYS } else { 0.0 };
+            away > near + FOR_SURE - stays && away < last
+        };
+        let these =
+            copies.iter().filter(|(copy, far, at, _)| far.is_water == is_water && shows(*copy, at));
+        let these: Vec<Entity> = these.map(|(copy, ..)| copy).collect();
+        if these == before {
+            continue;
+        }
+        if let Some((old, _)) = old {
+            commands.entity(old).despawn();
+        }
+        let joined = these.iter().filter_map(|&it| Some(copies.get(it).ok()?.1.mesh.clone()));
+        let joined = joined.reduce(|mut all, mesh| {
+            // All of them have the same attributes, so this cannot fail.
+            let _ = all.merge(&mesh);
+            all
+        });
+        for (copy, far, _, mut visibility) in &mut copies {
+            if far.is_water == is_water {
+                let is_alone = !these.contains(&copy);
+                let shows = if is_alone { Visibility::Inherited } else { Visibility::Hidden };
+                visibility.set_if_neq(shows);
+            }
+        }
+        let Some(joined) = joined else { continue };
+        let look = (Mesh3d(meshes.add(joined)), BesideWater, NotShadowCaster, not_mirrored());
+        let mut shown =
+            commands.spawn((Name::new("Banks from far"), Joined { these, is_water }, look));
+        if is_water {
+            shown.insert(MeshMaterial3d(rivers.0.clone()));
+        } else {
+            shown.insert(MeshMaterial3d(earth.0.clone()));
+        }
     }
 }
 
@@ -189,5 +233,45 @@ fn hide_the_sea(eye: Query<&Transform, Eye>, mut sea: Query<(&OpenSea, &mut Visi
     for (sea, mut shown) in &mut sea {
         let is_near = sea.0 - eye.translation.z < SEA_SEEN;
         shown.set_if_neq(if is_near { Visibility::Inherited } else { Visibility::Hidden });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use benskin_sim::quality::{Platform, Quality};
+    use bevy::ecs::system::RunSystemOnce;
+
+    use super::*;
+
+    #[test]
+    fn each_copy_shows_once_wherever_the_player_is() {
+        let mut world = World::new();
+        world.init_resource::<Assets<Mesh>>();
+        world.insert_resource(Earth(Handle::default()));
+        world.insert_resource(Rivers(Handle::default()));
+        world.insert_resource(QualityChoice { tier: Quality::Low, platform: Platform::Phone });
+        let camera = world.spawn((Camera3d::default(), Transform::default())).id();
+        for (part, is_water) in (0..8i16).flat_map(|part| [(part, false), (part, true)]) {
+            let place = GlobalTransform::from_xyz(f32::from(part) * PART, 0.0, 0.0);
+            let far = Far { mesh: Mesh::from(Cuboid::from_length(1.0)), is_water };
+            world.spawn((far, place, Visibility::default()));
+        }
+        let range = Part { is_far: true }.range(Level::Light);
+        for x in (-500..1_300i16).step_by(7).map(f32::from) {
+            world.entity_mut(camera).insert(Transform::from_xyz(x, 4.0, 0.0));
+            world.run_system_once(join_what_is_far).unwrap();
+            let eye = Vec3::new(x, 4.0, 0.0);
+            let mut copies =
+                world.query_filtered::<(Entity, &GlobalTransform, &Visibility), With<Far>>();
+            let mut joined = world.query::<&Joined>();
+            let joined: Vec<Entity> =
+                joined.iter(&world).flat_map(|it| it.these.iter().copied()).collect();
+            for (copy, place, visibility) in copies.iter(&world) {
+                let is_seen = range.is_visible_at_all(eye.distance(place.translation()));
+                let alone = usize::from(is_seen && *visibility != Visibility::Hidden);
+                let together = joined.iter().filter(|it| **it == copy).count();
+                assert_eq!(alone + together, usize::from(is_seen), "from {x}");
+            }
+        }
     }
 }

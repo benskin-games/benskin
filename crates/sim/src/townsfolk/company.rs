@@ -5,13 +5,15 @@ use fastrand::Rng;
 
 use super::{
     Haunt, HauntKind, Haunts, Member, Place,
-    haunts::stand_at,
+    haunts::{before_the_table, stand_at},
     length,
-    manners::{ONE_BY_ONE, Vehicle, may_cross, passes},
+    manners::{Vehicle, may_cross, passes},
     minus,
-    people::together,
+    people::{guests, together},
 };
 use crate::way_home::{End, Stroll, Ways};
+
+mod places;
 
 /// How far they go from one place to the next, at least and at most, in metres.
 const STROLLS: (f32, f32) = (9.0, 42.0);
@@ -27,8 +29,6 @@ const STAYS_ON: f32 = 3.0;
 const BUYS: (f32, f32) = (8.0, 24.0);
 const TALKS: (f32, f32) = (15.0, 60.0);
 const RESTS: (f32, f32) = (4.0, 18.0);
-/// Two who walk side by side are each this far from the middle of their way, in metres.
-const SIDE: f32 = 0.38;
 /// Whoever walks behind someone is this far behind, in metres.
 const BEHIND: f32 = 0.95;
 /// How often they look ahead, in seconds.
@@ -37,6 +37,7 @@ const LOOKS_EVERY: f32 = 0.15;
 const ASIDE: f32 = 0.9;
 /// The others wait for whoever is this far behind, in metres.
 const WAITS_FOR: f32 = 1.3;
+
 /// What a company sees around it.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct Seen<'a> {
@@ -55,6 +56,8 @@ pub enum Does {
     Walks,
     /// They stand there, for this much longer.
     Stands(HauntKind, f32),
+    /// They sit at a table, until something makes them [get up](Company::get_up).
+    Sits,
     /// Behind a door.
     IsHome,
 }
@@ -105,15 +108,19 @@ impl Company {
         // Half of them are about to leave.
         let stays = company.stays();
         let left = if company.dice.bool() { 0.0 } else { stays * company.dice.f32() };
-        company.does = Does::Stands(haunt.kind, left);
+        company.does = match haunt.kind {
+            HauntKind::Table => Does::Sits,
+            kind => Does::Stands(kind, left),
+        };
         for at in 0..company.members.len() {
-            let (there, towards) = company.in_the_circle(at);
+            let (there, towards) = company.wanted(at);
             (company.members[at].at, company.members[at].towards) = (there, towards);
         }
         Some(company)
     }
 
-    /// People who come out of the nearest door, to go to this place.
+    /// People who come out of the nearest door, to go to this place. Nobody goes to a table: its
+    /// guests are there already, or not at all.
     #[must_use]
     pub fn from_a_door(
         (number, seed): (u32, u64),
@@ -122,6 +129,9 @@ impl Company {
         ways: &Ways,
         taken: &[Place],
     ) -> Option<Self> {
+        if haunt.kind == HauntKind::Table {
+            return None;
+        }
         let place = stand_at(haunt, ways, taken)?;
         let door = ways.doors_near(place, DOOR).into_iter().next()?;
         let way = ways.stroll(End::Door(door), End::At(place))?;
@@ -135,11 +145,21 @@ impl Company {
         let mut dice = Rng::with_seed(seed);
         let someone = |who| (who, dice.u8(..));
         let who: Vec<_> = {
-            let people = together(&mut Rng::with_seed(seed ^ 0x4B0), hour);
+            let mut dice = Rng::with_seed(seed ^ 0x4B0);
+            let people = match haunt.kind {
+                HauntKind::Table => guests(&mut dice),
+                _ => together(&mut dice, hour),
+            };
             people.into_iter().map(someone).collect()
         };
-        let member =
-            |(who, number)| Member { who, number, at, towards: haunt.towards, refuge: None };
+        let member = |(who, number)| Member {
+            who,
+            number,
+            at,
+            towards: haunt.towards,
+            refuge: None,
+            is_astray: false,
+        };
         Self {
             number,
             members: who.into_iter().map(member).collect(),
@@ -185,6 +205,29 @@ impl Company {
         self.is_going_home = true;
     }
 
+    /// A bike knocked this one over, and they are here now. While someone else moves them, the others
+    /// wait, and guests get up from their table. `None` once they are back.
+    pub fn strays(&mut self, member: usize, at: Option<Place>) {
+        if at.is_some() {
+            self.get_up();
+        }
+        let member = &mut self.members[member];
+        member.is_astray = at.is_some();
+        let Some(at) = at else { return };
+        let way = minus(at, member.at);
+        let metres = length(way);
+        if metres > 1e-4 {
+            member.towards = (way.0 / metres, way.1 / metres);
+        }
+        (member.at, member.refuge) = (at, None);
+    }
+
+    /// Whether the others wait for someone whom a bike knocked over.
+    #[must_use]
+    pub fn misses_someone(&self) -> bool {
+        self.members.iter().any(|it| it.is_astray)
+    }
+
     /// Whether they shall [`think`](Self::think).
     #[must_use]
     pub fn wants_to_go(&self) -> bool {
@@ -220,7 +263,9 @@ impl Company {
         taken: &[Place],
     ) -> Option<(Haunt, Place)> {
         let (least, most) = STROLLS;
-        let near: Vec<usize> = haunts.around(self.stand.0, least, most).collect();
+        let is_a_table = |number: usize| haunts.all()[number].kind == HauntKind::Table;
+        let near = haunts.around(self.stand.0, least, most);
+        let near: Vec<usize> = near.filter(|it| !is_a_table(*it)).collect();
         let offers: Vec<Haunt> = (0..OFFERS)
             .filter_map(|_| self.dice.choice(&near).map(|&number| haunts.all()[number]))
             .collect();
@@ -239,7 +284,7 @@ impl Company {
         let (least, most) = match self.kind {
             HauntKind::Counter => BUYS,
             HauntKind::Roadside if self.members.len() > 1 => TALKS,
-            HauntKind::Roadside => RESTS,
+            HauntKind::Roadside | HauntKind::Table => RESTS,
         };
         least + (most - least) * self.dice.f32()
     }
@@ -248,7 +293,7 @@ impl Company {
     /// who stand still with fright, more than 1 for those who run.
     pub fn step(&mut self, seconds: f32, hurry: f32, seen: Seen) {
         let stands = self.does != Does::Walks;
-        for member in &mut self.members {
+        for member in self.members.iter_mut().filter(|it| !it.is_astray) {
             member.watch_out(seconds, seen.vehicles, self.way.as_ref(), stands);
         }
         match self.does {
@@ -257,11 +302,25 @@ impl Company {
                 self.does = Does::Stands(kind, left - seconds);
             }
             Does::Stands(..) => self.does = Does::Thinks,
-            Does::Thinks | Does::IsHome => {}
+            // Guests jump up from a bike that comes at them.
+            Does::Sits if self.members.iter().any(|it| it.refuge.is_some()) => self.get_up(),
+            Does::Thinks | Does::Sits | Does::IsHome => {}
         }
         for at in 0..self.members.len() {
+            if self.members[at].is_astray {
+                continue;
+            }
             let (place, towards) = self.wanted(at);
             self.members[at].follow(place, towards, seconds, hurry);
+        }
+    }
+
+    /// Whoever sits gets up, steps in front of the table, and then goes on like everyone else.
+    pub fn get_up(&mut self) {
+        if self.does == Does::Sits {
+            self.stand = before_the_table(self.stand.0, self.stand.1);
+            self.kind = HauntKind::Roadside;
+            self.does = Does::Stands(HauntKind::Roadside, STAYS_ON);
         }
     }
 
@@ -285,7 +344,9 @@ impl Company {
             self.sees = Ahead { looks_in: LOOKS_EVERY, aside, is_wide: self.is_wide(way) };
         }
         self.aside += (self.sees.aside - aside).clamp(-ASIDE * seconds, ASIDE * seconds);
-        let waits = furthest > WAITS_FOR || !may_cross(way, gone, pace, seen.vehicles);
+        let waits = self.misses_someone()
+            || furthest > WAITS_FOR
+            || !may_cross(way, gone, pace, seen.vehicles);
         if !waits {
             self.gone += pace * hurry * seconds;
         }
@@ -297,64 +358,6 @@ impl Company {
                 Does::Stands(self.kind, self.stays())
             };
         }
-    }
-
-    fn goes_into_a_door(&self) -> bool {
-        self.way.as_ref().is_some_and(|way| way.from_a_door(way.length()) <= 0.0)
-    }
-
-    /// Where this member wants to be now, and which way they look there.
-    fn wanted(&self, at: usize) -> (Place, Place) {
-        match (&self.way, self.does) {
-            (Some(way), Does::Walks) => {
-                // In front of a door and between walls they line up.
-                let near_a_door = 1.0 - (way.from_a_door(self.gone) / ONE_BY_ONE).min(1.0);
-                let line =
-                    if self.members.len() > 1 && !self.sees.is_wide { 1.0 } else { near_a_door };
-                let (side, behind) = match (self.members.len(), at) {
-                    (1, _) => (0.0, 0.0),
-                    (_, 0) => (-SIDE, 0.0),
-                    (_, 1) => (SIDE, BEHIND * line),
-                    _ => (0.0, BEHIND * (1.0 + line)),
-                };
-                let (place, (x, z)) = way.at((self.gone - behind).max(0.0));
-                let right = side * (1.0 - line) + self.aside * (1.0 - near_a_door);
-                ((place.0 - z * right, place.1 + x * right), (x, z))
-            }
-            _ => self.in_the_circle(at),
-        }
-    }
-
-    /// Whether two can walk side by side here and right ahead.
-    fn is_wide(&self, way: &Stroll) -> bool {
-        [0.0, SIDE, 2.0 * SIDE].iter().all(|ahead| {
-            let (at, (x, z)) = way.at(self.gone + ahead);
-            [-SIDE, SIDE].iter().all(|side| {
-                let right = side * 1.3 + self.aside;
-                way.is_free((at.0 - z * right, at.1 + x * right))
-            })
-        })
-    }
-
-    /// People who talk stand in a circle and look at each other.
-    fn in_the_circle(&self, at: usize) -> (Place, Place) {
-        let (middle, towards) = self.stand;
-        let count = self.members.len();
-        if count == 1 {
-            return (middle, towards);
-        }
-        let turn = std::f32::consts::TAU * at as f32 / count as f32;
-        let (sin, cos) = turn.sin_cos();
-        // The first two stand across the way that one alone would look, so both face the street.
-        let out = (-towards.1 * cos - towards.0 * sin, towards.0 * cos - towards.1 * sin);
-        let radius = if count == 2 { 0.48 } else { 0.55 };
-        let place = (middle.0 + out.0 * radius, middle.1 + out.1 * radius);
-        let looks = if matches!(self.does, Does::Stands(HauntKind::Counter, _)) {
-            towards
-        } else {
-            (-out.0, -out.1)
-        };
-        (place, looks)
     }
 }
 

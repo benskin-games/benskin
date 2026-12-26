@@ -167,7 +167,18 @@ def simple(pts, fixed, tol):
 LIFE, BIGLIFE = P.C["LIFE"], P.C["BIGLIFE"]
 PAVED = P.C.get("PAVED", ())
 QUALITY = P.C.get("QUALITY", {})
+# The lanes of the hill, by their two ends: all others climb between old houses.
+HILL = {
+    ((-350, -650), (-352, -600)): ("homes", 0.5),
+    ((-440, -520), (-400, -570)): ("quiet", 0.2),
+    ((-352, -600), (-160, -580)): ("trade", 0.3),
+    ((-352, -600), (-170, -265)): ("homes", 0.5),
+}
 out = []
+# the lanes of roads whose name begins with "!!": they come after all others
+last = set()
+# of those, the ones that were there before under a lower number ("!!="): what hangs on them keeps its place
+moved = set()
 npieces = 0
 laid = set()
 for i, (c, pts, name) in enumerate(R):
@@ -181,10 +192,11 @@ for i, (c, pts, name) in enumerate(R):
     def life(q):
         e, k = P.quarter(q)
         if name == "hill":
-            return "old-homes"
+            return HILL.get((pts[0], pts[-1]), ("old-homes", 0))[0]
         if c == 0:
             return None
-        return BIGLIFE.get(k, "avenue" if c == 2 else "homes") if e < 1.05 else "open-road"
+        large = BIGLIFE.get(name, BIGLIFE.get(k, "avenue" if c == 2 else "homes"))
+        return large if e < P.C.get("OUTSIDE", 1.05) else "open-road"
 
     e, k = P.quarter(pts[len(pts) // 2])
     small = rnd.choice(LIFE[k])
@@ -192,8 +204,14 @@ for i, (c, pts, name) in enumerate(R):
     if k in PAVED and c == 0:
         qual = 0.75
     qual = QUALITY.get(name, qual)
+    if name == "hill" and (pts[0], pts[-1]) in HILL:
+        qual = HILL[pts[0], pts[-1]][1]
+    if tuple(round(v, 1) for v in p[0]) in P.C.get("QUIET", ()):
+        small = "quiet"
+    late = stays = False
     if name[:1] == "!":
-        small, qual = name[1:].split()
+        late, stays = name[:2] == "!!", name[:3] == "!!="
+        small, qual = name.lstrip("!=").split()
         qual = float(qual)
         name = ""
     runs = []
@@ -211,7 +229,11 @@ for i, (c, pts, name) in enumerate(R):
         if l is None:
             continue
         npieces += len(q) - 1
-        extra = ", main = true" if name in P.C.get("STRAIGHT", ()) else ""
+        if late:
+            last.add(len(out))
+            if stays:
+                moved.add(len(out))
+        extra = ", main = true" if name in P.C.get("MAIN", P.C.get("STRAIGHT", ())) else ""
         extra += ", paving = true" if (k in PAVED and c == 0) else ""
         nm = name if name not in ("", "x") else ""
         out.append(
@@ -225,15 +247,24 @@ for i, (c, pts, name) in enumerate(R):
                 "  # " + nm if nm and nm != "hill" else "",
             )
         )
-# a stub that nobody can reach leaves
+# a stub that nobody can reach leaves. One that only a late road reaches comes late too
 rows = [tomllib.loads("lanes = [\n" + line + "\n]")["lanes"][0]["points"] for line in out]
-reached = {tuple(rows[0][0])}
-while True:
-    more = {tuple(v) for row in rows if any(tuple(v) in reached for v in row) for v in row} - reached
-    if not more:
-        break
-    reached |= more
-out = [line for line, row in zip(out, rows) if tuple(row[0]) in reached]
+
+
+def reach(rows, reached):
+    while True:
+        more = {tuple(v) for row in rows if any(tuple(v) in reached for v in row) for v in row} - reached
+        if not more:
+            return reached
+        reached |= more
+
+
+first = reach([row for k, row in enumerate(rows) if k not in last or k in moved], {tuple(rows[0][0])})
+reached = reach(rows, set(first))
+is_first = [k not in last and tuple(row[0]) in first for k, row in enumerate(rows)]
+out = [line for line, k in zip(out, is_first) if k] + [
+    line for line, row, k in zip(out, rows, is_first) if not k and tuple(row[0]) in reached
+]
 print("pieces", npieces, "lanes", len(out), file=sys.stderr)
 print(
     "# The streets of a town, lane by lane. x goes east and z goes south, in metres.\n# docs/how-to/draw-a-town.md says how it was drawn. A lane that starts or ends on another one has a corner there.\nlanes = ["

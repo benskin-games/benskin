@@ -2,8 +2,9 @@
 //! several people can build at the same time. `docs/reference/town-plan.md` says who has what.
 
 use super::Point;
-use crate::map::{Area, BuildingKind, Object, ObjectKind};
+use crate::map::{Area, BuildingKind, Crop, Object, ObjectKind};
 
+mod hill;
 mod hospital;
 mod ministries;
 mod moved;
@@ -13,6 +14,8 @@ mod quarry;
 
 #[cfg(test)]
 pub(crate) use port::inside as inside_the_port;
+
+pub(crate) use hill::HILLS;
 
 /// Something that a quarter or another map puts at one spot, wherever its streets are.
 #[derive(Debug, Clone, Copy)]
@@ -27,7 +30,7 @@ pub(crate) struct Standing {
 
 /// Rows of one plant.
 pub(crate) struct Field {
-    pub(super) plant: ObjectKind,
+    pub(super) plant: Crop,
     pub(super) area: Area,
     /// From one plant to the next, in metres.
     pub(super) apart: f32,
@@ -39,13 +42,16 @@ impl Field {
         let steps = |from: f32, to: f32| 0..=((to - from) / self.apart) as u16;
         steps(low.0, high.0).flat_map(move |column| {
             steps(low.1, high.1).map(move |row| {
-                // Nobody plants with a ruler.
-                let aside = |by: u16| f32::from((column * by + row * 5) % 7) * 0.15 - 0.45;
+                // Nobody plants with a ruler, but the rows of tea are cut as one hedge.
+                let aside = |by: u16| match self.plant {
+                    Crop::Tea => 0.0,
+                    _ => f32::from((column * by + row * 5) % 7) * 0.15 - 0.45,
+                };
                 let at = (
                     low.0 + self.apart * f32::from(column) + aside(3),
                     low.1 + self.apart * f32::from(row) + aside(4),
                 );
-                Object { kind: self.plant, at, towards: (0.0, 1.0) }
+                Object { kind: ObjectKind::Crop(self.plant), at, towards: (0.0, 1.0) }
             })
         })
     }
@@ -53,7 +59,12 @@ impl Field {
 
 /// What stands at one spot in each quarter. A quarter adds its list here.
 pub(super) fn standing() -> impl Iterator<Item = Standing> {
-    [plantation::STANDING.as_slice(), ministries::STANDING.as_slice()]
+    let lists = [
+        hill::STANDING.as_slice(),
+        plantation::STANDING.as_slice(),
+        ministries::STANDING.as_slice(),
+    ];
+    lists
         .into_iter()
         .flatten()
         .copied()

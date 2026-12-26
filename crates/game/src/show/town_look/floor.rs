@@ -3,10 +3,10 @@
 
 use benskin_sim::{floors::Slab, map::BuildingKind};
 
-use super::Look;
+use super::{Look, hill};
 
 /// A slab from its left to its right side and from its back to its front, this high.
-const fn slab(sides: (f32, f32), ends: (f32, f32), up: f32) -> Slab {
+pub(super) const fn slab(sides: (f32, f32), ends: (f32, f32), up: f32) -> Slab {
     Slab { sides, ends, up }
 }
 
@@ -96,6 +96,7 @@ impl Look {
                 }
             }
             (BuildingKind::GlassOffice, _) => &const { [slab((-6.95, 6.95), (-5.95, 5.95), 0.25)] },
+            (BuildingKind::HillHouse, _) => hill::floor(edition),
             // The hut at the back.
             (BuildingKind::Scrapyard, _) => &const { [slab((-4.0, -1.65), (-3.2, -1.35), 0.11)] },
             (BuildingKind::MarketHall, _) => &const { market_hall() },
@@ -159,6 +160,8 @@ impl Look {
                 }
             }
             (BuildingKind::ChiefHall, _) => &const { [slab((-5.8, 5.8), (-5.8, 5.8), 0.18)] },
+            (BuildingKind::EarthHouse, 0) => &const { [slab((-3.2, 3.2), (-2.4, 2.5), 0.175)] },
+            (BuildingKind::EarthHouse, _) => &const { [slab((-3.4, 3.4), (-2.3, 2.35), 0.2)] },
             (BuildingKind::Kitchen, _) => &const { [slab((-1.75, 1.8), (-1.45, 1.0), 0.08)] },
             (BuildingKind::Unfinished, 0) => &const { [slab((-5.05, 5.05), (-4.2, 3.9), 0.2)] },
             (BuildingKind::Unfinished, 1) => &const { [slab((-4.7, 3.9), (-3.8, 3.45), 0.3)] },

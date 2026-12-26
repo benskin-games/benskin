@@ -5,13 +5,22 @@
 //! another way. The other way is a detour over worse roads, and a second officer may wait there:
 //! that is its price.
 
-use std::ops::Range;
+use std::ops::{Range, RangeInclusive};
 
 use crate::{
     checkpoint::{WARNED, WATCHED},
-    map::{HALF_WIDTH, Life, Lot, Map, Object, Street},
+    map::{HALF_WIDTH, Lot, Map, Object, Street},
+    passenger::RIDE_LENGTH,
+    region::Region,
     riding::TOP_SPEED,
 };
+
+mod lanes;
+mod ways;
+
+use lanes::{Lane, OnLane};
+use ways::{Choice, Turns, Ways};
+pub(crate) use ways::{careful_speed, legs};
 
 /// From the middle of the road to the end of what stands beside a check, in metres. The houses of
 /// a small street start just after that.
@@ -29,15 +38,18 @@ pub const APPEARS: (f32, f32) = (130.0, 190.0);
 const TO_CHOOSE: f32 = 3.0;
 /// The last crossing before a check is at most this far from the line, in metres. Further, the
 /// warning would come after the crossing.
-const LAST_TURN: f32 = WARNED + SEEN_FROM - TO_CHOOSE * TOP_SPEED;
+const LAST_TURN: f32 = WARNED + SEEN_FROM - TO_SEE;
+/// How far a driver rides in that time, in metres. The road is open to the eye from there.
+const TO_SEE: f32 = TO_CHOOSE * TOP_SPEED;
 /// No crossing is this far before the line, or the officers would watch the drivers who only cross
 /// the street. After the line, 12 metres are enough.
 const TOO_CLOSE: Range<f32> = -12.0..WATCHED + HALF_WIDTH + 6.0;
 /// How close to the colleague the driver has to be to see the warning, in metres.
 pub const SEEN_FROM: f32 = 90.0;
 /// The way around a check adds at least this many seconds. Where blocks are short, as in a new
-/// quarter, everyone would ride around it, so no officer waits there.
-const COSTS_TIME: f32 = 20.0;
+/// quarter, everyone would ride around it, so no officer waits there. With more than the most, the
+/// warning of the colleague would be worth nothing.
+const COSTS_TIME: RangeInclusive<f32> = 20.0..=80.0;
 /// No check is closer than this to a river, in metres.
 const OFF_A_BRIDGE: f32 = 12.0;
 /// From one place that is tried to the next, in metres.
@@ -100,8 +112,28 @@ impl Spot {
 pub struct Places {
     /// Where a check stands that a colleague warns about.
     pub spots: Vec<Spot>,
+    /// For each of them, where its line is on its lane.
+    lines: Vec<OnLane>,
+    lanes: Vec<Lane>,
     /// For each way around, where a second officer can wait.
     around: Vec<Vec<Spot>>,
+    /// After each place where a check could stand, the driver rides this far to the next one, in
+    /// metres.
+    pub apart: f32,
+}
+
+/// How far a driver rides on this map before the next check can appear, in metres. A map where they
+/// have more places needs a longer way, so that a driver meets about 6 checks on 10 km.
+fn apart(region: Region) -> f32 {
+    match region {
+        Region::ForestVillage => RIDE_LENGTH,
+        Region::LargeTown => 300.0,
+        Region::FirstRoad => 430.0,
+        Region::MountainTown => 330.0,
+        Region::SecondRoad => 480.0,
+        Region::MarketTown => 120.0,
+        Region::SlopeTown => 50.0,
+    }
 }
 
 impl Places {
@@ -113,31 +145,33 @@ impl Places {
         solid.extend(map.objects().iter().filter_map(Object::solid));
         let post = |at| Lot::around(at, (0.1, 0.1), (1.0, 0.0));
         solid.extend(map.lamps().iter().map(|lamp| post(lamp.at)));
-        let stands = stands(map, &solid);
         let ways = Ways::of(map);
-        let mut places = Self::default();
-        // For each two crossings, which list of `around` belongs to them. Some have no check.
-        let mut known: Vec<(Turns, Option<usize>)> = Vec::new();
-        // What stands beside the street that the loop is at: the rest is too far away to ask it.
-        let mut beside: (Option<&Street>, Vec<Lot>) = (None, Vec::new());
-        for (street, stand) in &stands {
+        let stands = stands(map, &ways, &solid);
+        let mut places = Self { apart: apart(map.region), ..Self::default() };
+        // For each lane and two crossings, which list of `around` belongs to them. Some have no
+        // check.
+        let mut known: Vec<((usize, Turns), Option<usize>)> = Vec::new();
+        // What stands around the street that the loop is at: the rest is too far away to ask it.
+        let mut beside: (Option<Street>, Vec<Lot>) = (None, Vec::new());
+        for Stand { street, line, spot } in &stands {
             if beside.0 != Some(*street) {
                 let ground = street.area(ROOM).grown(WARNED + COLLEAGUE_ROOM.1);
                 let near = solid.iter().filter(|it| ground.overlaps(**it)).copied();
                 beside = (Some(*street), near.collect());
             }
-            if !has_room_for_the_colleague(stand, &beside.1) {
+            if !has_room_for_the_colleague(&ways.lanes[line.lane], *line, spot, &beside.1) {
                 continue;
             }
-            let around = match ways.choice(street, stand) {
+            let around = match ways.choice(street.life, *line, spot) {
                 None => continue,
                 Some(Choice::OpenLand) => None,
                 Some(Choice::Around(turns)) => {
+                    let turns = (line.lane, turns);
                     let found = known.iter().find(|(it, _)| *it == turns).map(|it| it.1);
                     let around = found.unwrap_or_else(|| {
-                        let way = ways.around(turns).filter(|way| way.costs >= COSTS_TIME);
-                        let list = way.map(|way| {
-                            places.around.push(stands_beside(&way.stops, &stands));
+                        let way = ways.around_lane(turns.0, turns.1);
+                        let list = way.filter(|way| COSTS_TIME.contains(&way.costs)).map(|way| {
+                            places.around.push(stands_beside(&ways.lanes, &way.stops, &stands));
                             places.around.len() - 1
                         });
                         known.push((turns, list));
@@ -149,9 +183,48 @@ impl Places {
                     around
                 }
             };
-            places.spots.push(Spot { around, ..*stand });
+            places.spots.push(Spot { around, ..*spot });
+            places.lines.push(*line);
         }
+        places.lanes = ways.lanes;
         places
+    }
+
+    /// Where a check can appear for a driver at `at` who rides this way: ahead on the same lane,
+    /// also behind a bend.
+    #[must_use]
+    pub fn ahead(&self, at: (f32, f32), way: (f32, f32)) -> Vec<&Spot> {
+        let beside = |part: &Street| {
+            let place = part.locate(at.0, at.1);
+            (place.beyond <= 0.0 && place.across.abs() <= HALF_WIDTH + 4.0).then_some(place)
+        };
+        // Beside a crossing or a bend, the driver is on more than one part.
+        let parts = self.lanes.iter().enumerate();
+        let parts = parts.flat_map(|(lane, it)| it.parts().iter().map(move |part| (lane, part)));
+        let here: Vec<_> = parts.filter_map(|it| Some((it, beside(it.1)?))).collect();
+        let is_ahead = |spot: &Spot, line: &OnLane| {
+            here.iter().filter(|((lane, _), _)| *lane == line.lane).any(|((_, part), place)| {
+                // The same place and the same way on a lane that is as straight as at the check.
+                let ahead = self.lanes[line.lane].at(line.along).1;
+                let turned = |along: f32, across: f32| {
+                    (along * ahead.0 - across * ahead.1, along * ahead.1 + across * ahead.0)
+                };
+                let (x, z) = turned(part.before + place.along - line.along, place.across);
+                let (along, across) = part.ahead();
+                let way = turned(way.0 * along + way.1 * across, way.1 * along - way.0 * across);
+                spot.is_ahead_of((spot.at.0 + x, spot.at.1 + z), way)
+            })
+        };
+        let spots = self.spots.iter().zip(&self.lines);
+        spots.filter(|(spot, line)| is_ahead(spot, line)).map(|(spot, _)| spot).collect()
+    }
+
+    /// Where the colleague stands who warns the driver about this check, and the direction to the
+    /// driver from there. A colleague stands beside the same lane, also behind a bend.
+    #[must_use]
+    pub fn colleague(&self, spot: &Spot) -> Option<((f32, f32), (f32, f32))> {
+        let line = self.lines[self.spots.iter().position(|it| it == spot)?];
+        Some(colleague(&self.lanes[line.lane], line, spot))
     }
 
     /// Where a second officer can wait for the drivers who turn off before this spot. No colleague
@@ -162,165 +235,89 @@ impl Places {
     }
 }
 
+/// A place with enough room for the officers.
+struct Stand {
+    street: Street,
+    line: OnLane,
+    spot: Spot,
+}
+
 /// Every place with enough room for the officers, where they watch no crossing.
-fn stands<'a>(map: &'a Map, solid: &[Lot]) -> Vec<(&'a Street, Spot)> {
-    let crossings = map.crossings();
+fn stands(map: &Map, ways: &Ways, solid: &[Lot]) -> Vec<Stand> {
     let mut stands = Vec::new();
-    for street in &map.streets {
+    let streets = ways.lanes.iter().enumerate();
+    let streets = streets.flat_map(|(at, lane)| lane.parts().iter().map(move |it| (at, lane, it)));
+    // Nobody waits for riders on a path.
+    for (number, lane, street) in streets.filter(|it| it.2.half_width >= HALF_WIDTH) {
         // The walls of the other quarters are too far away to ask them for each place.
         let beside = street.area(ROOM).grown(LENGTH.0);
-        let solid: Vec<_> = solid.iter().filter(|it| beside.overlaps(*it)).collect();
-        let turns: Vec<_> = crossings.iter().filter(|turn| street.passes(**turn)).collect();
+        let solid: Vec<_> = solid.iter().filter(|it| beside.overlaps(**it)).collect();
         let near = map.around(street);
         let (x, z) = street.ahead();
         let steps = (street.length() / STEP) as u16;
         for step in 0..=steps {
-            let at = street.point(f32::from(step) * STEP, 0.0);
+            let along = f32::from(step) * STEP;
+            let at = street.point(along, 0.0);
             // Nobody stops riders on a bridge.
             if near.waters.is_near(at.0, at.1, OFF_A_BRIDGE) {
                 continue;
             }
+            let line = OnLane { lane: number, along: street.before + along };
             let road = near.quality(at.0, at.1);
-            for from in [(x, z), (-x, -z)] {
+            for (from, towards) in [((x, z), 1.0), ((-x, -z), -1.0)] {
+                if ways.before(line, towards).any(|(away, _)| TOO_CLOSE.contains(&away)) {
+                    continue;
+                }
                 let sides = [1.0, -1.0].map(|side| Spot { at, from, side, road, around: None });
+                // Where the lane bends more, the officers would not see who comes.
+                let first_seen = lane.at(line.along + towards * WATCHED).0;
+                if sides[0].seen_from(first_seen.0, first_seen.1).1.abs() > ROOM {
+                    continue;
+                }
                 let is_free = |spot: &Spot| {
                     let needed = spot.ground((-LENGTH.1, LENGTH.0), (-HALF_WIDTH, ROOM));
-                    turns.iter().all(|turn| !TOO_CLOSE.contains(&spot.before(**turn)))
-                        && solid.iter().all(|it| !it.overlaps(needed))
+                    solid.iter().all(|it| !it.overlaps(needed))
                 };
-                stands.extend(sides.into_iter().filter(is_free).map(|spot| (street, spot)));
+                let free = sides.into_iter().filter(is_free);
+                stands.extend(free.map(|spot| Stand { street: *street, line, spot }));
             }
         }
     }
     stands
 }
 
-fn has_room_for_the_colleague(spot: &Spot, solid: &[Lot]) -> bool {
+/// Where the colleague stands who warns about this check, and the direction to the driver.
+fn colleague(lane: &Lane, line: OnLane, spot: &Spot) -> ((f32, f32), (f32, f32)) {
+    let towards = lane.towards(line.along, spot.from);
+    let ((x, z), ahead) = lane.at(line.along + towards * WARNED);
+    let from = (ahead.0 * towards, ahead.1 * towards);
+    let aside = -COLLEAGUE_BESIDE * spot.side;
+    ((x + aside * from.1, z - aside * from.0), from)
+}
+
+fn has_room_for_the_colleague(lane: &Lane, line: OnLane, spot: &Spot, solid: &[Lot]) -> bool {
+    let (at, from) = colleague(lane, line, spot);
     let (wide, long) = COLLEAGUE_ROOM;
-    let needed = spot.ground(
-        (WARNED - long, WARNED + long),
-        (-COLLEAGUE_BESIDE - wide, -COLLEAGUE_BESIDE + wide),
-    );
+    let needed = Lot::around(at, (long, wide), from);
     solid.iter().all(|it| !it.overlaps(needed))
 }
 
-/// The last crossing before a check, and the next one after it.
-type Turns = ((f32, f32), (f32, f32));
-
-/// How a driver avoids a check.
-enum Choice {
-    OpenLand,
-    Around(Turns),
-}
-
-/// A way that avoids a check.
-struct Around {
-    stops: Vec<(f32, f32)>,
-    /// How many seconds longer it takes than the straight one.
-    costs: f32,
-}
-
-/// How fast a careful driver rides on a road of this quality, in metres per second.
-pub(crate) fn careful_speed(road: f32) -> f32 {
-    5.0 + 7.0 * road
-}
-
-/// From one stop to one that follows it, by their numbers in `stops`, and the seconds that a careful
-/// driver takes.
-pub(crate) fn legs(map: &Map, stops: &[(f32, f32)]) -> Vec<(usize, usize, f32)> {
-    let mut legs = Vec::new();
-    for (from, &(x, z)) in stops.iter().enumerate() {
-        for next in map.next_of(stops, (x, z)) {
-            let Some(to) = stops.iter().position(|stop| *stop == next) else { continue };
-            let road = map.quality(f32::midpoint(x, next.0), f32::midpoint(z, next.1));
-            legs.push((from, to, (x - next.0).hypot(z - next.1) / careful_speed(road)));
-        }
-    }
-    legs
-}
-
-/// The crossings of the map, and the ways between them.
-struct Ways {
-    crossings: Vec<(f32, f32)>,
-    stops: Vec<(f32, f32)>,
-    /// From one stop to one that follows it, and the seconds that a careful driver takes.
-    legs: Vec<(usize, usize, f32)>,
-}
-
-impl Ways {
-    fn of(map: &Map) -> Self {
-        let stops = map.stops();
-        let legs = legs(map, &stops);
-        Self { crossings: map.crossings(), legs, stops }
-    }
-
-    /// How a driver who comes to this check can still avoid it, if they can.
-    fn choice(&self, street: &Street, spot: &Spot) -> Option<Choice> {
-        // A check needs a driver who comes from far enough on the same street.
-        if spot.before(street.from).max(spot.before(street.to)) < APPEARS.0 {
-            return None;
-        }
-        let crossings = || {
-            let on_it = self.crossings.iter().filter(|place| street.passes(**place));
-            on_it.map(|&place| (spot.before(place), place))
-        };
-        if crossings().any(|(away, _)| (away - WARNED).abs() < HALF_WIDTH * 2.0) {
-            return None;
-        }
-        // The open land beside such a road is wide enough to ride around the check.
-        if street.life == Life::OpenRoad {
-            return Some(Choice::OpenLand);
-        }
-        let nearest = |one: &(f32, _), other: &(f32, _)| one.0.abs().total_cmp(&other.0.abs());
-        let (away, last) = crossings().filter(|it| it.0 > 0.0).min_by(nearest)?;
-        let (_, next) = crossings().filter(|it| it.0 < 0.0).min_by(nearest)?;
-        (away <= LAST_TURN).then_some(Choice::Around((last, next)))
-    }
-
-    /// The fastest way from the first crossing to the second that is not the straight one.
-    fn around(&self, (last, next): Turns) -> Option<Around> {
-        let number = |place| self.stops.iter().position(|stop| *stop == place);
-        let (start, end) = (number(last)?, number(next)?);
-        let mut best = vec![(f32::MAX, start); self.stops.len()];
-        best[start].0 = 0.0;
-        for _ in 0..self.stops.len() {
-            let mut is_shorter = false;
-            for &(here, there, seconds) in &self.legs {
-                let seconds = best[here].0 + seconds;
-                if (here, there) != (start, end) && seconds < best[there].0 {
-                    best[there] = (seconds, here);
-                    is_shorter = true;
-                }
-            }
-            if !is_shorter {
-                break;
-            }
-        }
-        if best[end].0 == f32::MAX {
-            return None;
-        }
-        let straight = self.legs.iter().find(|leg| (leg.0, leg.1) == (start, end))?.2;
-        let mut stops = vec![next];
-        let mut at = end;
-        while at != start {
-            at = best[at].1;
-            stops.push(self.stops[at]);
-        }
-        stops.reverse();
-        Some(Around { stops, costs: best[end].0 - straight })
-    }
-}
-
 /// The places beside the way through these stops, for those who take it.
-fn stands_beside(way: &[(f32, f32)], stands: &[(&Street, Spot)]) -> Vec<Spot> {
-    let is_met = |leg: &[(f32, f32)], street: &Street, spot: &Spot| {
-        leg.iter().all(|&stop| street.passes(stop))
-            && spot.before(leg[0]) > 0.0
-            && spot.before(leg[1]) < 0.0
+fn stands_beside(lanes: &[Lane], way: &[(f32, f32)], stands: &[Stand]) -> Vec<Spot> {
+    let legs = way.windows(2).flat_map(|leg| {
+        let streets = lanes.iter().flat_map(Lane::parts);
+        let streets = streets.filter(move |it| leg.iter().all(|&stop| it.passes(stop)));
+        streets.map(move |street| (street, leg))
+    });
+    let legs: Vec<_> = legs.collect();
+    let is_met = |stand: &&Stand| {
+        legs.iter().any(|(street, leg)| {
+            **street == stand.street
+                && stand.spot.before(leg[0]) > 0.0
+                && stand.spot.before(leg[1]) < 0.0
+        })
     };
-    let on_a_leg =
-        |(street, spot): &&(&Street, Spot)| way.windows(2).any(|leg| is_met(leg, street, spot));
-    stands.iter().filter(on_a_leg).map(|(_, spot)| *spot).collect()
+    stands.iter().filter(is_met).map(|stand| stand.spot).collect()
 }
 
 #[cfg(test)]

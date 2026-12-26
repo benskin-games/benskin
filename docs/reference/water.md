@@ -13,6 +13,30 @@ Nobody knows where the rivers start. All of them end in the sea, in the south.
 | Brook | 2 m | 0.35 m. One walks or rides through it | Between the hill and the old quarter. It joins the large river at -527, -205 |
 | Narrow | 2 m | 2.2 m, too deep | Down the east of the town, past the stadium |
 
+No river is as wide everywhere, and none has an even edge. `crates/sim/src/water/wild.rs` makes each
+side wider and narrower on its own:
+
+| Part | Size |
+|---|---|
+| Water | From 20% narrower to 36% wider than the width in the table |
+| Bank | Up to 55% wider than the river says, never steeper. On a brook, at least 20% wider, so that a bike gets out |
+| Shallow water beside the bank of a deep river | 0.22 m deep, up to 1.9 m wide |
+
+The shader lays mud on the shallow part, up to 0.24 m high, so the water ends in small bays.
+Grass, bushes and trees grow on the banks, almost down to the water.
+A river that opens before the sea is a `River::with_mouth`.
+
+The shallower a river is, the wilder it is (`River::wild`). `water/stream.rs` says how the water moves:
+
+| Depth | Fastest water | How it looks |
+|---|---|---|
+| 0.4 m or less | 2.1 m per second | Humps over the stones, threads of white water |
+| 3 m or more | 0.5 m per second | Smooth, with some bubbles |
+
+Between these depths, both change evenly. In each river, the water beside a bank has a quarter of the
+full speed, and in a bend the outside is the fastest. Leaves, bubbles and streaks of mud float down.
+The shader has the same two speeds, in `FLOWS`. The current does not push the player yet.
+
 The coast goes along the whole south, about `z` = 700 to 750. Its beach is 9 metres wide, with pale
 sand like the one of Kribi. The sea is as deep as a person about 7 metres out.
 
@@ -21,8 +45,9 @@ for the water needs one height only.
 
 ## The bridges
 
-`Waters::with_bridges` builds a bridge wherever a street crosses a river, so nobody places them by
-hand. The street decides what it is made of:
+A river is narrow near its bridges, as people build them where a river is narrow, so that each bridge
+fits one of the models. `Waters::with_bridges` builds a bridge wherever a street crosses a river, so
+nobody places them by hand. The street decides what it is made of:
 
 | Street | Bridge | Width between the rails |
 |---|---|---|
@@ -43,12 +68,35 @@ bike. A narrow bridge of planks for a path of 1 m has its own models, `building-
 `crates/game/src/play/deep_water.rs` does this.
 Thieves and clients who flee do not look at the water yet: they may walk through a river bed.
 
+## What dirty water does
+
+Wheels throw mud on the bike and on the shoes of everyone on it. It is only seen: it costs nothing and
+bothers no client. Puddles dirty most, then soaked earth, and wet asphalt least. More speed throws
+more. Feet that walk through water get dirty too.
+
+The mud has the colour of [the earth](soils.md) that lies there. It is dark while the street is wet,
+and gets as light as dust when it dries. It goes away in two ways, both free:
+
+- a few metres through a brook or along the edge of the sea rinse it off;
+- the bike and all shoes are clean again in the morning.
+
+A client keeps the mud on the shoes when they get off, and gets more of it on foot. The bikes and shoes of the other riders stay
+clean.
+
+| File | What it does |
+|---|---|
+| `crates/sim/src/dirt.rs` | The rule and its numbers, which are guesses |
+| `crates/game/src/play/soiled.rs` | Who gets dirty, and where |
+| `crates/game/src/show/mud_view.rs` and `muddy.wesl` | The look. It adds no draw call |
+
+`just demo bike muddy` shows a muddy bike, and `just demo weather rain --speed 40` how it gets muddy.
+
 ## How it is drawn
 
 | File in `crates/game/src/` | What it does |
 |---|---|
 | `play/ground/banks.rs` | What the bike touches: the banks, the beds, the roads and rails of bridges |
-| `show/banks_view.rs` | The banks and the water in parts of 120 m, with a simple copy from far |
+| `show/banks_view.rs` | The banks and the water in parts of 120 m, with a simple copy from far. All copies that show are one mesh of ground and one of water |
 | `show/open_water.wesl` | The brown river that flows, the sea, its foam, the wet sand |
 | `show/town_look/bridges.rs` | Which model a bridge has |
 | `show/mini_map/waters.rs` | Water and beach on the small map |
@@ -58,7 +106,8 @@ Banks and water have [their own limit](town-plan.md#limits) of triangles.
 ## To add a river
 
 1. Add its points to `layout/waters.rs`, and a `River::through` to `waters`. Its last point lies in
-   the sea or on another river.
+   the sea or on another river. A river may come from the north, the west or the east: the game draws
+   it for 180 m beyond the edge of the ground.
 2. The map needs ground under it. Where there is none, add an area to `OPEN`. No two areas overlap.
 3. A river that a bike rides through needs a gentle bank: 3.7 m wide for the brook. On a bank of
    2.6 m, the bike did not get out again.

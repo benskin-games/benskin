@@ -22,17 +22,18 @@ pub(super) const GROUND: Area = Area { low: (-770.0, -1160.0), high: (1190.0, 80
 const TOLL: Point = (1185.0, -1010.0);
 
 /// The landmarks: each one shows from far away, so that a rider finds the way without the map.
-pub(super) const LANDMARKS: [Standing; 5] = [
-    standing(BuildingKind::MarketHall, (81.6, 445.2), (-0.9544, 0.2987)),
+pub(super) const LANDMARKS: [Standing; 6] = [
+    standing(BuildingKind::MarketHall, (51.4, 458.6), (0.9565, -0.2918)),
     standing(BuildingKind::StationGate, (2.8, -1033.0), (-0.9641, 0.2655)),
     standing(BuildingKind::WaterTower, (748.2, -483.2), (0.9860, 0.1667)),
-    standing(BuildingKind::ChiefHall, (-627.7, 374.1), (0.9545, -0.2983)),
+    standing(BuildingKind::ChiefHall, (-637.4, 357.6), (-0.3862, -0.9224)),
+    standing(BuildingKind::HillMast, (-283.0, -379.0), (0.3714, -0.9285)),
     standing(BuildingKind::MinistryTower, (441.5, -480.0), (-0.4814, 0.8765)),
 ];
 
 /// The road works, the bus and the signs.
 pub(super) const WARNED: Warned =
-    Warned { works: (280.0, -122.0), bus: (36.0, -830.0), bad_road: (385.9, -455.9) };
+    Warned { works: (194.3, -125.5), bus: (36.0, -830.0), bad_road: (385.9, -455.9) };
 
 const fn standing(kind: BuildingKind, at: Point, towards: Point) -> Standing {
     Standing { kind, at, towards }
@@ -66,9 +67,9 @@ fn places() -> Vec<Place> {
         (Market, (60.0, 430.0)),
         (BusStation, (-6.9, -1030.3)),
         (HousingEstate, (760.0, -470.0)),
-        (Lowland, (-610.0, 380.0)),
+        (Lowland, (-648.6, 345.5)),
         (Hill, (-268.0, -392.0)),
-        (SmallMarket, (-295.0, -485.0)),
+        (SmallMarket, (-270.0, -593.0)),
         (University, (-418.7, -798.3)),
         (Ministries, (420.0, -470.0)),
         (Factories, (392.0, -840.0)),
@@ -112,7 +113,7 @@ fn zones() -> Vec<Zone> {
         zone((190.0, -1160.0), (570.0, -620.0), Layout::Grid, Soil::RedClay),
         zone((190.0, -620.0), (570.0, -240.0), Layout::Grid, Soil::Laterite),
         // The new quarter.
-        zone((190.0, -240.0), (590.0, 240.0), Layout::Grid, Soil::RedClay),
+        zone((190.0, -240.0), (570.0, 240.0), Layout::Grid, Soil::RedClay),
         // The stadium, then the village of the fishermen.
         zone((330.0, 240.0), (710.0, 560.0), Layout::Mixed, Soil::Laterite),
         zone((330.0, 560.0), (710.0, 800.0), Layout::Winding, Soil::ValleyClay),
@@ -121,8 +122,8 @@ fn zones() -> Vec<Zone> {
         zone((570.0, -740.0), (990.0, -340.0), Layout::Grid, Soil::RedClay),
         zone((990.0, -740.0), (1190.0, -340.0), Layout::Winding, Soil::RedClay),
         // The hospital, the mosque and the port.
-        zone((590.0, -340.0), (1190.0, 0.0), Layout::Mixed, Soil::Laterite),
-        zone((590.0, 0.0), (1190.0, 240.0), Layout::Winding, Soil::Laterite),
+        zone((570.0, -340.0), (1190.0, 0.0), Layout::Mixed, Soil::Laterite),
+        zone((570.0, 0.0), (1190.0, 240.0), Layout::Winding, Soil::Laterite),
         zone((710.0, 240.0), (1190.0, 380.0), Layout::Winding, Soil::Laterite),
         zone((710.0, 380.0), (1190.0, 800.0), Layout::Grid, Soil::Laterite),
     ]
@@ -130,7 +131,7 @@ fn zones() -> Vec<Zone> {
 
 /// The speed bumps. Two of them lie on the main street, where the people who live there built them.
 fn bumps() -> Vec<SpeedBump> {
-    // Half way between two corners of a street.
+    // Half way between two places on the same straight part of a street.
     let laid = |from: Point, to: Point| {
         let (x, z) = (to.0 - from.0, to.1 - from.1);
         let long = x.hypot(z);
@@ -141,11 +142,11 @@ fn bumps() -> Vec<SpeedBump> {
         }
     };
     vec![
-        SpeedBump::built(-34.0),
+        SpeedBump::built(-46.0),
         SpeedBump::built(-105.0),
         // On the avenue to the east, before the traders of the centre and after them.
         laid((73.8, -136.3), (130.0, -128.0)),
-        laid((194.3, -125.5), (280.0, -122.0)),
+        laid((194.3, -125.5), (238.2, -124.6)),
         // Before and after the police.
         laid((1.4, -352.5), (4.8, -409.3)),
         laid((17.4, -480.3), (45.0, -580.0)),
@@ -168,10 +169,12 @@ pub(super) fn plan() -> Plan {
             (0.0, -930.0),
         ],
         bumps: bumps(),
-        gates: vec![Gate::new(TOLL, (960.0, -1000.0), Region::FirstRoad)],
+        gates: vec![Gate::new(TOLL, (1138.0, -1007.9), Region::FirstRoad)],
         kiosk: Some(KIOSK),
         workshop: Some(WORKSHOP),
-        hills: Vec::new(),
+        hills: super::HILLS.to_vec(),
+        // They have mouths and a sea: see `layout::waters`.
+        rivers: Vec::new(),
     }
 }
 

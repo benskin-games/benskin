@@ -10,12 +10,15 @@ use bevy::{app::AnimationSystems, prelude::*, transform::TransformSystems};
 use crate::{
     bones::{towards, turn},
     client,
+    floored::Floored,
     mirror::Eye,
     neighbours::Neighbour,
     pedestrians::Pedestrian,
     quality::QualityChoice,
-    startle,
+    sitting, startle,
+    town_view::Alone,
     townsfolk::{Townsfolk, Townsperson},
+    tumble,
     walking::{DrawnNear, Going, Model, Shown, Variant, looking},
 };
 
@@ -53,11 +56,17 @@ impl Plugin for TownsfolkViewPlugin {
                 look,
                 load_up,
                 find_the_arms,
+                sitting::find_the_legs,
             ),
         )
         .add_systems(
             PostUpdate,
-            talk.after(AnimationSystems).before(startle::react).before(TransformSystems::Propagate),
+            (sitting::sit, talk)
+                .chain()
+                .after(AnimationSystems)
+                .before(startle::react)
+                .before(tumble::bend)
+                .before(TransformSystems::Propagate),
         );
     }
 }
@@ -143,18 +152,14 @@ fn model(level: Level, who: Walker, number: u8) -> Model {
 fn load(level: Level, who: Walker, model: Model, number: u8) -> Option<Load> {
     let Model::Neighbour(neighbour) = model else { return None };
     let has_one = neighbour.carries() && (who == Walker::Seller || number.is_multiple_of(3));
-    let light = match level {
-        Level::Least | Level::Light => return None,
-        Level::Medium => "-light",
-        Level::Strong | Level::Full => "",
-    };
-    let name = LOADS[usize::from(number / 3) % LOADS.len()];
-    has_one.then(|| Load(format!("models/{name}{light}.glb")))
+    let is_shown = !matches!(level, Level::Least | Level::Light);
+    let load = LOADS[usize::from(number / 3) % LOADS.len()];
+    (has_one && is_shown).then_some(Load(load))
 }
 
-/// The file of what someone carries on their head.
-#[derive(Component, Debug, Clone, PartialEq)]
-struct Load(String);
+/// The model of what someone carries on their head.
+#[derive(Component, Debug, Clone, Copy, PartialEq)]
+struct Load(&'static str);
 
 fn dress(
     mut commands: Commands,
@@ -171,7 +176,9 @@ fn dress(
         commands.entity(body).insert((Going::default(), DrawnNear(f32::MAX))).with_children(
             |body| {
                 let mut shown = body.spawn((model, Variant { number, ..default() }, feet));
-                if let Some(load) = load(level, who, model, number) {
+                // Nobody sits down with a basket on their head.
+                let load = load(level, who, model, number).filter(|_| person.does != Does::Sits);
+                if let Some(load) = load {
                     shown.insert(load);
                 }
             },
@@ -183,7 +190,7 @@ type OfAPerson = (&'static Model, &'static ChildOf, &'static mut Transform);
 
 fn look(
     time: Res<Time>,
-    people: Query<&Townsperson>,
+    people: Query<&Townsperson, Without<Floored>>,
     mut models: Query<OfAPerson, Without<Townsperson>>,
 ) {
     let share = 1.0 - (-TURNS * time.delta_secs()).exp();
@@ -199,7 +206,6 @@ fn look(
 /// Puts the load on the head of a model that just came. It goes away with the model.
 fn load_up(
     mut commands: Commands,
-    assets: Res<AssetServer>,
     shown: Query<(Entity, &Load), Added<Shown>>,
     children: Query<&Children>,
     names: Query<&Name>,
@@ -212,8 +218,8 @@ fn load_up(
             continue;
         };
         commands.entity(top).with_child((
-            Name::new(load.0.clone()),
-            WorldAssetRoot(assets.load(GltfAssetLabel::Scene(0).from_asset(load.0.clone()))),
+            Name::new(load.0),
+            Alone(load.0),
             Transform::from_xyz(0.0, -SINKS, 0.0),
         ));
     }
@@ -261,7 +267,7 @@ fn find_the_arms(
 fn talks(person: &Townsperson, seconds: f32) -> bool {
     let has_a_word = match person.does {
         Does::Stands(HauntKind::Counter, _) => true,
-        Does::Stands(HauntKind::Roadside, _) => person.has_company,
+        Does::Stands(HauntKind::Roadside, _) | Does::Sits => person.has_company,
         _ => false,
     };
     has_a_word && (seconds * TALKS.0 + f32::from(person.number)).sin() > TALKS.1
@@ -270,7 +276,7 @@ fn talks(person: &Townsperson, seconds: f32) -> bool {
 fn talk(
     time: Res<Time>,
     eyes: Query<&GlobalTransform, Eye>,
-    people: Query<(&Townsperson, &GlobalTransform, &Going)>,
+    people: Query<(&Townsperson, &GlobalTransform, &Going), Without<Floored>>,
     mut hands: Query<(Entity, &ChildOf, &InheritedVisibility, &mut Hand)>,
     parents: Query<&ChildOf>,
     mut places: Query<&mut Transform>,
@@ -316,6 +322,18 @@ mod tests {
         let all = Walker::ALL.iter().flat_map(|who| cast(*who));
         for model in all {
             assert!(matches!(model, Model::Neighbour(_) | Model::Pedestrian(_)), "{model:?}");
+        }
+    }
+
+    #[test]
+    fn nobody_falls_who_looks_as_if_they_expect_a_child_or_carry_one() {
+        let safe =
+            [Model::Neighbour(Neighbour::PregnantWoman), Model::Pedestrian(Pedestrian::Mother)];
+        for (level, who) in Level::ALL.into_iter().flat_map(|it| Walker::ALL.map(|who| (it, who))) {
+            for number in 0..=u8::MAX {
+                let is_safe = safe.contains(&model(level, who, number));
+                assert!(!(is_safe && who.can_fall(number)), "{who:?} {number} on {level:?}");
+            }
         }
     }
 

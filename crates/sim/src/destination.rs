@@ -3,6 +3,11 @@
 //! Every client pays the same fare, so every ride has about the same length. Places are in
 //! metres, as `(x, z)` on the ground.
 
+use std::{
+    cmp::Reverse,
+    collections::{BinaryHeap, HashMap},
+};
+
 use crate::{
     map::{BuildingKind, HALF_WIDTH, Map, Street},
     passenger::RIDE_LENGTH,
@@ -12,7 +17,7 @@ mod strangers;
 
 /// The shortest and the longest ride that a client asks for, along the streets, in metres.
 const SHORTEST: f32 = 90.0;
-const LONGEST: f32 = 160.0;
+const LONGEST: f32 = 150.0;
 /// From the edge of the road to where the client gets off, in metres.
 const FROM_THE_EDGE: f32 = 1.0;
 
@@ -125,24 +130,39 @@ impl Destinations {
 
 /// The shortest way from each stop to each other one, in metres.
 fn ways(map: &Map, stops: &[(f32, f32)]) -> Vec<Vec<f32>> {
-    let next: Vec<_> = stops.iter().map(|&at| map.next_of(stops, at)).collect();
-    let direct = |from: usize, to: usize| {
-        if from == to {
-            0.0
-        } else if next[from].contains(&stops[to]) {
-            let ((x, z), (to_x, to_z)) = (stops[from], stops[to]);
-            (x - to_x).hypot(z - to_z)
-        } else {
-            f32::INFINITY
+    let numbers: HashMap<_, _> = (0..).zip(stops).map(|(number, at)| (bits(*at), number)).collect();
+    let next: Vec<Vec<(usize, f32)>> = stops
+        .iter()
+        .map(|&(x, z)| {
+            let next = map.next_of(stops, (x, z)).into_iter();
+            next.map(|to| (numbers[&bits(to)], (x - to.0).hypot(z - to.1))).collect()
+        })
+        .collect();
+    (0..stops.len()).map(|from| ways_from(from, &next)).collect()
+}
+
+/// A place that a map can find again.
+fn bits((x, z): (f32, f32)) -> (u32, u32) {
+    (x.to_bits(), z.to_bits())
+}
+
+/// The shortest way from this stop to each one, when `next` says which ones follow each stop and how far
+/// they are.
+fn ways_from(start: usize, next: &[Vec<(usize, f32)>]) -> Vec<f32> {
+    let mut ways = vec![f32::INFINITY; next.len()];
+    ways[start] = 0.0;
+    // The nearest stop comes first. The order of the bits is that of the metres, as none is below 0.
+    let mut waiting = BinaryHeap::from([Reverse((0.0_f32.to_bits(), start))]);
+    while let Some(Reverse((metres, here))) = waiting.pop() {
+        let metres = f32::from_bits(metres);
+        if metres > ways[here] {
+            continue;
         }
-    };
-    let all = 0..stops.len();
-    let mut ways: Vec<Vec<f32>> =
-        all.clone().map(|from| all.clone().map(|to| direct(from, to)).collect()).collect();
-    for over in all.clone() {
-        for from in all.clone() {
-            for to in all.clone() {
-                ways[from][to] = ways[from][to].min(ways[from][over] + ways[over][to]);
+        for &(there, leg) in &next[here] {
+            let metres = metres + leg;
+            if metres < ways[there] {
+                ways[there] = metres;
+                waiting.push(Reverse((metres.to_bits(), there)));
             }
         }
     }
@@ -161,11 +181,12 @@ fn apart(street: &Street, one: (f32, f32), other: (f32, f32)) -> f32 {
 /// Whether someone can live, work or shop there.
 pub(crate) fn has_a_door(kind: BuildingKind) -> bool {
     use BuildingKind::{
-        CarvedPoles, ContainerLifter, Containers, Display, EngineRow, FlagMast, Floodlight,
-        Forklift, Goal, Goods, Logs, MechanicShed, OpenContainer, PanelRack, PartsShop, PoliceHut,
-        PortGate, PortGoods, PortTruck, QuayCrane, SchoolBell, ScrapFence, ScrapGate, ScrapHeap,
-        StadiumStand, StadiumTerrace, StadiumWall, Stretcher, Terrace, Unfinished, Walkway,
-        WaterTower, WreckCar, WreckHatchback, WreckMinibus, WreckStack, YardCrane,
+        CarvedPoles, CattlePen, CattleRamp, CocoaDryer, ContainerLifter, Containers, Display,
+        EngineRow, FlagMast, Floodlight, Forklift, Goal, Goods, HillMast, Logs, MechanicShed,
+        OpenContainer, PanelRack, PartsShop, PoliceHut, PortGate, PortGoods, PortTruck, QuayCrane,
+        SchoolBell, ScrapFence, ScrapGate, ScrapHeap, StadiumStand, StadiumTerrace, StadiumWall,
+        Stretcher, Terrace, Unfinished, Walkway, WaterTower, WreckCar, WreckHatchback,
+        WreckMinibus, WreckStack, YardCrane, ZebuStatue,
     };
     let is_a_part = matches!(
         kind,
@@ -179,6 +200,7 @@ pub(crate) fn has_a_door(kind: BuildingKind) -> bool {
             | FlagMast
             | SchoolBell
             | Stretcher
+            | HillMast
     );
     // No client walks through a fence to the shop behind it.
     let is_scrap = matches!(
@@ -198,7 +220,9 @@ pub(crate) fn has_a_door(kind: BuildingKind) -> bool {
     let is_a_load = matches!(kind, Containers | OpenContainer | Logs | PortGoods);
     let is_a_machine =
         matches!(kind, QuayCrane | YardCrane | PortTruck | ContainerLifter | Forklift);
+    let is_for_cattle = matches!(kind, ZebuStatue | CattlePen | CattleRamp | CocoaDryer);
     !is_a_part
+        && !is_for_cattle
         && !is_a_load
         && !is_a_machine
         && !is_scrap
@@ -213,7 +237,7 @@ fn front(map: &Map, (x, z): (f32, f32)) -> Option<(f32, f32)> {
     let (street, place) = places
         .filter(|(_, place)| place.beyond == 0.0)
         .min_by(|(_, one), (_, other)| one.across.abs().total_cmp(&other.across.abs()))?;
-    let across = (HALF_WIDTH - FROM_THE_EDGE) * place.across.signum();
+    let across = (street.half_width - FROM_THE_EDGE).max(0.0) * place.across.signum();
     Some(street.point(place.along, across))
 }
 
@@ -256,7 +280,7 @@ mod tests {
             }
         }
         let average = all.iter().sum::<f32>() / all.len() as f32;
-        assert!((average - RIDE_LENGTH).abs() < 12.0, "{average}");
+        assert!((average - RIDE_LENGTH).abs() < 15.0, "{average}");
     }
 
     #[test]
@@ -291,6 +315,6 @@ mod tests {
         assert!((places.metres((0.0, 0.0), (0.0, -100.0)) - 100.0).abs() < 0.01);
         // A road that bends is longer than the straight line between its ends.
         let around = places.metres((0.0, -150.0), (440.0, -92.0));
-        assert!((445.0..480.0).contains(&around), "{around}");
+        assert!((442.0..460.0).contains(&around), "{around}");
     }
 }

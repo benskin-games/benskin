@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use fastrand::Rng;
 
-use super::{APART, APPEARS, BEFORE_THE_END, LINE};
+use super::{APART, APART_FROM_OPPOSITE, APPEARS, BEFORE_THE_END, FILLS_FROM, LINE};
 use crate::map::{Life, Map, Street};
 
 type Point = (f32, f32);
@@ -221,22 +221,29 @@ pub fn lanes(map: &Map) -> Vec<Lane> {
     roads(map).into_iter().flat_map(both_ways).collect()
 }
 
-/// Where a car appears next: a lane, and the place along it. It is always [`APPEARS`] from the
-/// player and away from the other cars. `None` when no place is good now.
+/// Where a car appears next: a lane, and the place along it. It is away from the other cars. It is
+/// always [`APPEARS`] from the player, or nearer when the street `fills` because the player is
+/// suddenly there. `None` when no place is good now.
 #[must_use]
 pub fn appears(
     lanes: &[Lane],
     player: Point,
     others: &[Point],
+    fills: bool,
     rng: &mut Rng,
 ) -> Option<(usize, f32)> {
+    let far = if fills { FILLS_FROM + (APPEARS - FILLS_FROM) * rng.f32() } else { APPEARS };
     let comes = rng.f32() < COMES;
     let mut places = Vec::new();
     for (number, lane) in lanes.iter().enumerate() {
-        for along in lane.places_at(player, APPEARS).filter(|it| lane.goes_on(*it)) {
+        for along in lane.places_at(player, far).filter(|it| lane.goes_on(*it)) {
             let (at, ahead) = (lane.at(along), lane.ahead(along));
             let nearer = ahead.0 * (player.0 - at.0) + ahead.1 * (player.1 - at.1) > 0.0;
-            if nearer == comes && others.iter().all(|other| away(*other, at) >= APART) {
+            let is_free = others.iter().all(|&other| {
+                let is_opposite = lane.locate(other).1 > LINE;
+                away(other, at) >= if is_opposite { APART_FROM_OPPOSITE } else { APART }
+            });
+            if nearer == comes && is_free {
                 places.push((number, along));
             }
         }
