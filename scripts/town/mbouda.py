@@ -87,7 +87,16 @@ def edit(R,keep):
     for i,(c,q,n) in enumerate(R):
         near=lambda v: math.dist(v,MONUMENT)<30 or (v[0]>0 and math.dist(v,(17.2,163))<17)
         if c==0 and any(near(v) for v in q): print('the monuments take',q,file=sys.stderr);R[i]=(c,[],n)
-    R.append((2,ring+[ring[0]],'le rond-point'));keep.append(set(ring))
+    # the ground of the straight street is laid in pieces of 20 m, so it starts and ends on one
+    for i,(c,q,n) in enumerate(R):
+        if n!='grande rue': continue
+        for z in(-120,180):
+            if (0,z) not in q: q.append((0,z))
+        q.sort(key=lambda v:-v[1]);cut=[q.index((0,180)),q.index((0,-120))]
+        for part in(q[:cut[0]+1],q[cut[1]:]): R.append((c,part,'bout de la grande rue'));keep.append(set(part))
+        R[i]=(c,q[cut[0]:cut[1]+1],n);keep[i]|={(0,180),(0,-120)}
+        break
+    R.append((0,ring+[ring[0]],'!open-road .86'));keep.append(set(ring))
     def own(q,life,quality): R.append((0,q,'!%s %.2f'%(life,quality)));keep.append(set(q))
     # the bus station: a street around its yard
     own([(-208,-359),(-216,-312),(-250,-287),(-292,-296),(-318,-340),(-322,-420)],'station',.35)
