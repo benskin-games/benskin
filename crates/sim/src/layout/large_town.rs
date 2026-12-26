@@ -176,7 +176,7 @@ pub(super) fn plan() -> Plan {
         gates: vec![Gate::new(TOLL, (1138.0, -1007.9), Region::FirstRoad)],
         kiosk: Some(KIOSK),
         workshop: Some(WORKSHOP),
-        hills: super::HILLS.to_vec(),
+        hills: [&super::QUARTER[..], &super::HILLS].concat(),
         // They have mouths and a sea: see `layout::waters`.
         rivers: Vec::new(),
     }

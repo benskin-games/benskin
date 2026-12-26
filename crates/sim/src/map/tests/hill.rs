@@ -6,11 +6,13 @@ use super::*;
 fn only_houses_on_a_base_of_stones_stand_on_the_slopes_of_a_hill() {
     let map = map();
     let buildings = map.buildings();
-    let hill = map.hills[0];
     // The wall around the mast goes into the ground.
     use BuildingKind::{HillHouse, HillMast};
     let is_on_a_slope = |it: &&Building| {
-        let ups = it.area.corners().map(|(x, z)| hill.lifts(x, z));
+        let ups = it
+            .area
+            .corners()
+            .map(|(x, z)| map.hills.iter().map(|hill| hill.lifts(x, z)).sum::<f32>());
         let (low, high) =
             ups.iter().fold((f32::MAX, 0.0f32), |(low, high), &up| (low.min(up), high.max(up)));
         high - low > crate::map::hill::MOST_FALL

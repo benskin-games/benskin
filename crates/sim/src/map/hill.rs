@@ -1,6 +1,6 @@
 //! The hills: the ground rises on them, and the streets climb with it.
 
-use super::{Area, BuildingKind, Lot, Map, Street};
+use super::{Area, BuildingKind, Lot, Map, Street, row::DOORSTEP};
 use crate::region::Region;
 
 /// Where the ground under a house falls more than this, in metres, it needs a base of stones. The
@@ -60,8 +60,13 @@ impl Map {
         from: f32,
     ) -> BuildingKind {
         let (width, depth, _) = kind.size();
-        let lot = street.lot(side, from + width / 2.0, street.setback(), (width, depth));
-        if self.is_steep(&lot) { BuildingKind::HillHouse } else { kind }
+        // With something in front, such as a veranda, it stands further back.
+        let room = kind.front().map_or(0.0, |front| front.size().1 + DOORSTEP);
+        let is_steep = [0.0, room].into_iter().any(|back| {
+            let from_the_street = street.setback() + back;
+            self.is_steep(&street.lot(side, from + width / 2.0, from_the_street, (width, depth)))
+        });
+        if is_steep { BuildingKind::HillHouse } else { kind }
     }
 
     /// Whether a hill is too steep here for a house without a base of stones. The town on the slope of the
