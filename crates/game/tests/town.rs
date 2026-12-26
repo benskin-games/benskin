@@ -15,6 +15,7 @@ use benskin::{
     town::{Beside, Built, Parked},
 };
 use benskin_sim::{
+    clutter::Clutter,
     crash::Obstacle,
     map::{BuildingKind, Life},
     quality::{Platform, Quality},
@@ -305,7 +306,9 @@ fn only_a_level_that_can_pay_for_them_has_clutter_beside_the_houses() {
         app.insert_resource(QualityChoice { tier, platform: Platform::Phone });
         // Only a few things appear in one step.
         (0..60).for_each(|_| app.update());
-        app.world_mut().query::<&Beside>().iter(app.world()).count()
+        let mut beside = app.world_mut().query::<&Beside>();
+        // The player pays at the water of a washer, so that is there on every level.
+        beside.iter(app.world()).filter(|it| it.0 != Clutter::Wash).count()
     };
     assert_eq!(count(Quality::Low), 0);
     assert!(count(Quality::Medium) > 3);

@@ -138,6 +138,7 @@ because it is level again before the edge of the map.
 | Kapok tree | 15, 806 | Where the path to the forest village leaves the road |
 | First pass | 210, 740 | A hill of 9 m, with nobody on it |
 | Second village | 690, 560 | The largest one, where the road turns back |
+| Coffee | -124, 760; 160, 288; -156, 302; -206, -173 | Four fields on both sides of the road, in the shade of banana plants |
 | Third village | -430, 30 | The last one before the mountains |
 | Second pass | 270, -340 | A hill of 9 m, and Nkongsamba behind it |
 
