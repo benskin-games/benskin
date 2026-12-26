@@ -3,7 +3,7 @@
 
 use super::{Field, Point, Standing, drawn, lane};
 use crate::{
-    map::{Area, Days, Hill, Life, Lot, Map, Place, SpeedBump, Street, Zone},
+    map::{Area, Days, Hill, Life, Lot, Map, Place, SpeedBump, Street, Zone, end_in_tracks},
     region::{Gate, Region, RegionKind},
     shortcut,
     water::{River, Waters},
@@ -53,6 +53,7 @@ pub(crate) fn map(region: Region, seed: u32) -> Map {
     let mut streets = super::numbered(plan.lanes);
     // Everyone who asks for the quality of a road expects the main ones first.
     streets.sort_by_key(|street| !street.main);
+    end_in_tracks(&mut streets, &plan.gates);
     let waters = match region {
         Region::ForestVillage => forest_village::waters(&streets),
         _ => Waters::new(plan.rivers, &[]).with_bridges(&streets, &[]),
