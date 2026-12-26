@@ -91,7 +91,7 @@ These limits are for one file. The level decides [which copy shows](quality.md).
 |---|---|---|
 | Person | 6,000 | 2,800 |
 | Large animal, from a goat to a zebu | 4,500 | 1,050 |
-| Cat | 2,100 | 450 |
+| Cat | 2,100 | None: only the levels from Medium up show it |
 | Bird, such as a hen | 1,500 | 450 |
 | House or public building | 12,000 | 3,000 |
 | Vehicle or boat | 12,000 | 1,000 |
