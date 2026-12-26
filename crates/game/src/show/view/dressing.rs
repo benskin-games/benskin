@@ -152,6 +152,9 @@ pub(super) type Part = (i32, i32);
 /// that it does not see.
 const FAR_PART: f32 = 680.0;
 
+/// Stretches, each with a yes or no.
+type Looks = Vec<(Entity, bool)>;
+
 /// Shows the far look of a stretch until something shows its ruts and holes. The mesh is only made again
 /// when that changes: it has few triangles.
 pub(super) fn join_the_far_look(
@@ -161,12 +164,19 @@ pub(super) fn join_the_far_look(
     stretches: Query<(Entity, &Stretch, &FarLook, Option<&Ahead>)>,
     dressed: Query<(), With<Dressed>>,
     ground: Query<(Entity, &FarGround)>,
-    mut before: Local<BTreeMap<Part, Vec<(Entity, bool)>>>,
+    (mut seen, mut before): (Local<Looks>, Local<BTreeMap<Part, Looks>>),
 ) {
     let is_far = |stretch: &Stretch, ahead| !has_its_shape(stretch, ahead, &dressed);
+    // Asking which stretches lie beside each other takes long, so nothing asks while all stay as
+    // they are.
+    let same = stretches.iter().map(|(entity, it, _, ahead)| (entity, is_far(it, ahead)));
+    if same.clone().eq(seen.iter().copied()) {
+        return;
+    }
+    *seen = same.collect();
     let uneven = stretches.iter().filter(|(_, it, _, ahead)| it.is_main() || !is_far(it, *ahead));
     let uneven: Vec<Area> = uneven.map(|(_, it, ..)| it.area().grown(1.0)).collect();
-    let mut now: BTreeMap<Part, Vec<(Entity, bool)>> = BTreeMap::new();
+    let mut now: BTreeMap<Part, Looks> = BTreeMap::new();
     for (entity, stretch, look, ahead) in &stretches {
         let part = now.entry(look.part).or_default();
         if is_far(stretch, ahead) {
