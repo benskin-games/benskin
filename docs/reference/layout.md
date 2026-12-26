@@ -764,17 +764,18 @@ puts the plate over white, the worst street.
 ## The map
 
 The small map is a circle over the street. It turns with the driver and keeps him in its middle. A
-click, a touch or M opens it over the whole screen and stops the ride. There, north is at the top.
+click, a touch or M opens it over the whole screen and stops the ride. There, north is at the top, and the
+map goes on over [the whole country](#the-map-of-the-country).
 
 | What | When it shows |
 |---|---|
-| Houses, trees and the goods of the traders | Always |
+| Houses, trees and the goods of the traders | Always on the small map. On the large one, where the driver has been |
 | The main street and the road out, in yellow, and the heavy axis, in orange | From the first day |
 | Any other street, as a shortcut: white, or brown dashes for an earth road | Once the driver was on it, 15 m from every crossing |
 | A [shortcut through a yard](#shortcuts-through-yards), in brown dashes | Once the driver was in the middle of the yard |
 | The road that the driver already rode, in blue | From then on, in steps of 10 m |
 | A blue tick | At each shop, bar, bank, kiosk or repair shop where he stopped, and where a client got off. The nearest 48 |
-| Shops, bars and banks | Always, as many as have room. A larger map shows more |
+| Shops, bars and banks | As many as have room, where the driver has been. A larger map shows more |
 | The kiosk | Always |
 | The repair shop | Always. When it is far, its sign waits at the edge |
 | Where each client on the bike goes | While they sit there. When it is far, its sign waits at the edge |
@@ -793,7 +794,7 @@ On the large map:
 | A tap or a click | Pick a point. Within 30 m of a known road, the point is on the road. A tap on the flag takes it away |
 | One finger or the mouse, dragged | Move the map |
 | Two fingers, or the mouse wheel | Zoom |
-| The buttons +, – and the arrow | Zoom, and go back to the driver |
+| The buttons +, – and the arrow | Zoom, up to the whole country, and go back to the driver |
 | Arrows or WASD, + and – | Move the map, and zoom |
 | Space | Pick the point under the cross in the middle |
 | Gamepad left stick, triggers and South | Move the map, zoom, and pick the point under the cross |
@@ -805,6 +806,34 @@ touchscreen or for the hints of a gamepad, it is at the top left.
 
 The map is a drawing of the streets and the buildings in `crates/sim/src/map.rs`, in the manner of a
 printed street map. It uses no map data from the real world. `crates/game/src/show/mini_map/paper.rs` draws it at the start, at 2 pixels for each metre.
+
+### The map of the country
+
+All towns, villages and roads lie on one map, each where [the country](town-plan.md#where-a-map-lies-in-the-country)
+has it. It is dark at first, and the driver uncovers it:
+
+| What he does | What it uncovers |
+|---|---|
+| Rides along a road | 110 m on both sides, as far as the small map shows |
+| Brings a client or a house move to its place | 250 m around it |
+| Stops at a shop, a bar, a bank, the kiosk or the repair shop | 250 m around it |
+
+A quest can uncover a place in the same way: it calls `Known::visit`. The rule is in
+`crates/sim/src/known/seen.rs`. It reads the ridden roads and the visited places that the game already keeps, so
+a saved game from before has its map at once.
+
+The name of a town shows once the map is smaller than 0.45 pixels for each metre. Beside it stands the
+share of its streets that the driver saw. A question mark stands behind a gate that he saw but never took. It does not
+say what is there.
+
+The signs that he needs show in the dark too: where his clients go, his picked point and his bike. So do
+his home, the kiosk and the repair shop. On a map smaller than 0.3 pixels for each metre, only these signs
+remain, so that the shape of the towns shows. He picks a point only on the map where he is.
+
+Another thread draws the other maps when the large map opens, at half a pixel for each metre, one after the
+other: `crates/game/src/show/mini_map/country.rs`. `just demo map everything` shows them all.
+
+### What the map keeps to itself
 
 It never shows the police or the bandits: [strangers](#strangers) look like any client on it. A client who plans to flee has a place to go too, so the
 map gives nobody away.
@@ -855,6 +884,29 @@ Then the whole price moves by 20% at most, up or down:
 A calm client adds a tip. The formula has no longest ride, so it also fits a ride between two towns.
 The amounts are in `[income]` of `data/tariffs.toml`, the rule is in `crates/sim/src/fare.rs`, and the normal
 way in `crates/sim/src/destination/normal.rs`. `just ride` prints the price of rides of several lengths.
+
+### What rich quarters add
+
+Clients who wait in three quarters look at the bike and at the name of the driver. They add a share to the
+price, on top of the 20%:
+
+| Quarter | Adds at most | From | To |
+|---|---|---|---|
+| Around the ministries | 60% | 7:00 | 17:00 |
+| Villas | 40% | 6:00 | 21:00 |
+| Beside the banks of a heavy axis | 25% | 8:00 | 16:00 |
+
+| The player decides | The player does not decide |
+|---|---|
+| How clean the bike is. From 40% mud on, the bonus is gone | The hour |
+| How the last clients felt. Each ride counts for a fifth | How busy the quarter is on this day |
+| Where to look for clients | Who waits there |
+
+Nobody pays less than the usual price. The tag over the client shows the bonus, or what is missing: a clean bike or happy
+clients. The price follows until the client sits. A game keeps the name of the driver.
+
+The shares are in `[income.standards]` of `data/tariffs.toml`, the rule is in `crates/sim/src/standards.rs`, and
+`crates/game/src/play/good_name.rs` gives it the bike and the driver.
 
 ## The state of the bike
 

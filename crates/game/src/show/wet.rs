@@ -83,7 +83,8 @@ pub(crate) struct Sheet {
     pub(crate) rain: f32,
     /// How strong the wind is, from 0 to 1.
     pub(crate) wind: f32,
-    pub(crate) unused: f32,
+    /// The share of the sunlight that the shade takes away, from 0 to 1: `sun_map.rs`.
+    pub(crate) shade: f32,
 }
 
 /// The waves and the mirror on any water. `water.rs` sets it.

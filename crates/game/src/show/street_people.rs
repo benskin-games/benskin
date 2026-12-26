@@ -81,6 +81,14 @@ impl Post {
             // Behind the hearth, and behind the counter.
             (BuildingKind::SoyaGrill, _) => Some(Self::new(Worker::GrillCook, -1.2, 0.3)),
             (BuildingKind::Butcher, _) => Some(Self::new(Worker::StallOwner, -0.6, -0.1)),
+            // Behind the counter.
+            (BuildingKind::DockerBar, _) => Some(Self::new(Worker::StallOwner, -0.3, -1.05)),
+            // In the lane that is closed, before the arm.
+            (BuildingKind::PortGate, _) => Some(Self::new(Worker::NightGuard, 3.0, 4.2)),
+            // Before what they load, and beside the cabin of a truck.
+            (BuildingKind::PortGoods, _) => Some(Self::new(Worker::Docker, 0.3, 2.0)),
+            (BuildingKind::OpenContainer, _) => Some(Self::new(Worker::Docker, 1.6, 2.0)),
+            (BuildingKind::PortTruck, _) => Some(Self::new(Worker::Docker, -5.6, 1.9)),
             // In front of the wall, between the gate and the booth.
             (BuildingKind::Villa, 3) => Some(Self::new(Worker::NightGuard, 1.95, 6.55)),
             // In front of the railings, beside the gate.

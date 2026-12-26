@@ -31,6 +31,8 @@ impl Look {
             (BuildingKind::Callbox, _) => const { &[Vec3::new(0.22, 1.86, 0.49)] },
             (BuildingKind::Stall, 0) => const { &[Vec3::new(0.3, 1.86, 0.8)] },
             (BuildingKind::Stall, _) => const { &[Vec3::new(0.3, 1.86, 0.78)] },
+            // Under the roof over its tables.
+            (BuildingKind::DockerBar, _) => const { &[Vec3::new(-0.45, 2.2, 0.75)] },
             (BuildingKind::Kitchen, _) => const { &[Vec3::new(0.2, 1.9, 1.15)] },
             (BuildingKind::SoyaGrill, _) => {
                 const { &[Vec3::new(-1.9, 2.0, 1.2), Vec3::new(0.9, 2.0, 1.1)] }

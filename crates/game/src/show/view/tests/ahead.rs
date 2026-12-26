@@ -15,7 +15,7 @@ use crate::{
     mirror::Eye,
     quality::QualityChoice,
     view::{
-        ahead::{Ahead, Reach, has_its_shape},
+        ahead::{Ahead, LooksAhead, Reach, has_its_shape, is_dressed},
         dressing::Dressed,
         ground_mesh::shaped_mesh,
         joined::{Distant, Outlines},
@@ -144,6 +144,41 @@ fn a_better_level_shows_ruts_and_holes_from_further_away() {
     let reach = Level::ALL.map(|level| Reach::of(level).shape);
     assert!(reach.is_sorted(), "{reach:?}");
     assert!(reach[2] > MIDDLE && reach[4] >= 200.0, "{reach:?}");
+}
+
+/// Other threads can finish the pieces of a road before its mesh.
+#[test]
+fn a_late_road_never_shows_above_its_pieces() {
+    let (mut app, _) = street_on(Quality::Low);
+    let forget = |mut commands: Commands, stretches: Query<(Entity, &Ahead)>| {
+        for (stretch, ahead) in &stretches {
+            if let Ahead::Shaped(look) = ahead {
+                commands.entity(*look).despawn();
+            }
+            commands.entity(stretch).remove::<Ahead>();
+        }
+    };
+    app.world_mut().run_system_once(forget).unwrap();
+    let count = |stretches: Query<(&Stretch, &Ahead)>,
+                 dressed: Query<(), With<Dressed>>,
+                 looks: Query<&Visibility, With<LooksAhead>>| {
+        let late = stretches.iter().filter_map(|(it, ahead)| {
+            let Ahead::Shaped(look) = ahead else { return None };
+            is_dressed(it, &dressed).then(|| looks.get(*look).copied())
+        });
+        let (hidden, shown): (Vec<_>, Vec<_>) = late.partition(|it| *it == Ok(Visibility::Hidden));
+        (hidden.len(), shown.len())
+    };
+    let start = Instant::now();
+    let mut late = 0;
+    while late == 0 || is_shaping(&mut app) {
+        assert!(start.elapsed() < Duration::from_secs(60), "the roads never come");
+        std::thread::sleep(Duration::from_millis(1));
+        app.update();
+        let (hidden, shown) = app.world_mut().run_system_once(count).unwrap();
+        assert_eq!(shown, 0, "a road shows above its pieces");
+        late = hidden;
+    }
 }
 
 /// The meshes with the shape take the place of the far look, and leave it to the pieces.

@@ -103,7 +103,10 @@ impl Map {
             if has_goods {
                 let from = goods_beside(street) - GOODS_SIZE.1 / 2.0;
                 let goods = street.building(BuildingKind::Goods, side, middle, from, variant);
-                if self.is_open(&goods.area, crossings)
+                // Past the end of its street, a heap would lie across the edge of the next road.
+                let ends_before = middle + GOODS_SIZE.0 / 2.0 <= street.length();
+                if ends_before
+                    && self.is_open(&goods.area, crossings)
                     && buildings.iter().all(|it| !it.area.overlaps(goods.area.grown(1.5)))
                 {
                     buildings.push(goods);

@@ -91,8 +91,11 @@ const TRICYCLES: [Coat; 3] = [
     coat("prop-tricycle-green-small", [0x49, 0x7e, 0x40]),
     coat("prop-tricycle-yellow-small", [0xe5, 0xb5, 0x35]),
 ];
+const SAND_TRUCK: Coat = coat("prop-dump-truck-sand-small", [0xeb, 0xdf, 0xc9]);
+/// Half of them carry sand from the river, and the others the red earth of the quarry.
+const DUMP_TRUCKS: [Coat; 3] =
+    [coat("prop-dump-truck-blue-small", [0x3d, 0x67, 0xa4]), SAND_TRUCK, SAND_TRUCK];
 /// Few of these stand on the map, so each has one more paint only.
-const DUMP_TRUCKS: [Coat; 1] = [coat("prop-dump-truck-blue-small", [0x3d, 0x67, 0xa4])];
 const TANKERS: [Coat; 1] = [coat("prop-tanker-blue-small", [0xea, 0xde, 0xc8])];
 
 /// The coat that this number picks. Without one, the vehicle keeps the paint of its model.

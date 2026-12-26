@@ -16,6 +16,7 @@ use crate::{
     client::{self, Client, Passenger},
     climbing::{Climbs, end_the_ride},
     drenched::MindsTheRain,
+    good_name::Driving,
     ground::Town,
     knock::Knocked,
     moving::{Beyond, Brings, Moves},
@@ -99,6 +100,7 @@ pub struct RidesPlugin;
 impl Plugin for RidesPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<Seeds>()
+            .init_resource::<Driving>()
             .add_message::<Taken>()
             .on_each_map(MapStage::Before, || find_the_places)
             .add_systems(PostStartup, send_the_first_client.after(client::seat_first_client))
@@ -164,7 +166,7 @@ type WhoTravels = (
 
 pub(crate) fn arrive(
     mut commands: Commands,
-    prices: Res<Prices>,
+    (prices, mut driving): (Res<Prices>, Option<ResMut<Driving>>),
     bike: Single<(&Transform, &LinearVelocity), With<Bike>>,
     mut clients: Query<WhoTravels, Without<Beyond>>,
     mut purse: ResMut<Purse>,
@@ -184,6 +186,9 @@ pub(crate) fn arrive(
                 wallet.cash += paid;
                 wallet.pay(fuel);
             });
+            if let Some(driving) = &mut driving {
+                driving.ends(client.mood());
+            }
             end_the_ride(&mut commands, entity);
             got_off.write(GotOff { client: entity, who: who.copied(), to: Some(goes_to.0) });
             info!("the client pays {paid} FCFA");

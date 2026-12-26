@@ -106,6 +106,7 @@ pub mod speech_bubble;
 pub mod startle;
 pub mod strays;
 pub mod street_people;
+pub(crate) mod sun_map;
 pub mod textures;
 pub mod theft_view;
 pub mod thrown;
