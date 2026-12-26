@@ -4,8 +4,11 @@
 use super::Point;
 use crate::map::{Area, BuildingKind, Crop, Object, ObjectKind};
 
+mod hill;
 mod ministries;
 mod plantation;
+
+pub(crate) use hill::HILLS;
 
 /// Something that a quarter or another map puts at one spot, wherever its streets are.
 #[derive(Debug, Clone, Copy)]
@@ -45,10 +48,12 @@ impl Field {
 
 /// What stands at one spot in each quarter. A quarter adds its list here.
 pub(super) fn standing() -> impl Iterator<Item = Standing> {
-    [plantation::STANDING.as_slice(), ministries::STANDING.as_slice()]
-        .into_iter()
-        .flatten()
-        .copied()
+    let lists = [
+        hill::STANDING.as_slice(),
+        plantation::STANDING.as_slice(),
+        ministries::STANDING.as_slice(),
+    ];
+    lists.into_iter().flatten().copied()
 }
 
 /// The plants of all fields, row by row. A quarter adds its fields here.

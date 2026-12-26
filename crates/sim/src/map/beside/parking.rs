@@ -42,6 +42,11 @@ const LOOK_FOR_A_ROW: usize = 5;
 /// The way through between two rows, in metres.
 const BETWEEN_ROWS: f32 = 4.0;
 
+/// Tells the numbers of the vehicles from those of the houses.
+const PARKED: u64 = 0x7a11;
+/// The same for the vehicles that fill the sides of the roads.
+const AT_THE_KERB: u64 = 0xCA25;
+
 /// What a place must leave free: houses, lamps and poles, and things.
 type Around<'a> = (&'a [Building], &'a [StreetLamp], &'a [Object]);
 
@@ -53,7 +58,7 @@ impl Map {
         let mut vehicles: Vec<Vehicle> = Vec::new();
         vehicles.extend(self.streets.iter().filter_map(|it| warnings::broken_bus(self.region, it)));
         for street in &self.streets {
-            let mut rng = self.numbers_of(street.from, 0x7a11);
+            let mut rng = self.numbers_of(street.from, PARKED);
             let ground = street.area(0.0).grown(NEAR_A_STREET);
             let map = self.around(street);
             let buildings: Vec<_> =
@@ -87,7 +92,7 @@ impl Map {
         self.fill_the_kerbs(&mut vehicles, (&buildings, &lamps, &objects), &crossings, &relief);
         // The place chooses it, so that no other vehicle changes it.
         for vehicle in &mut vehicles {
-            vehicle.variant = self.numbers_of(vehicle.area.middle(), 0x7a11).u8(..);
+            vehicle.variant = self.numbers_of(vehicle.area.middle(), PARKED).u8(..);
         }
         vehicles
     }
@@ -133,7 +138,7 @@ impl Map {
         // Where the next driver looks on each side, and how many looked. A row goes on around a bend.
         let (mut lane, mut next) = (None, [(0.0, 0); 2]);
         for street in &self.streets {
-            let mut rng = self.numbers_of(street.from, 0xCA25);
+            let mut rng = self.numbers_of(street.from, AT_THE_KERB);
             let share = street.life.fills_its_kerbs();
             let next_row = if street.main { NEXT_ROW_ON_MAIN } else { NEXT_ROW };
             if lane != Some(street.lane) {

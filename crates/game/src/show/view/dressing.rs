@@ -3,12 +3,12 @@
 use std::{collections::BTreeMap, sync::Arc};
 
 use benskin_sim::map::Area;
-use bevy::{light::NotShadowCaster, prelude::*};
+use bevy::{camera::visibility::VisibilityRange, light::NotShadowCaster, prelude::*};
 
 use super::{
     Earth,
     ahead::{Ahead, Detailed, Reach, has_its_shape},
-    ground_mesh::{far_mesh, level_mesh, piece_meshes, yards_mesh},
+    ground_mesh::{OUT_OF_SIGHT, far_mesh, hill_yards, level_mesh, piece_meshes, yards_mesh},
     joined::{FarGround, Outline},
 };
 use crate::{
@@ -17,6 +17,9 @@ use crate::{
     quality::QualityChoice,
     work::Work,
 };
+
+/// From here on, the yards of a hill show with fewer triangles, in metres from its middle.
+pub(super) const HILL_NEAR: f32 = 250.0;
 
 /// The meshes of a piece that another thread makes.
 #[derive(Component)]
@@ -106,6 +109,19 @@ pub(super) fn dress_the_map(
             NotShadowCaster,
             not_mirrored(),
         ));
+        for ((x, z), [near, far]) in hill_yards(&shape.0, &town.0) {
+            for (mesh, from, until) in [(near, 0.0, HILL_NEAR), (far, HILL_NEAR, OUT_OF_SIGHT)] {
+                commands.entity(entity).with_child((
+                    Name::new("Yards on a hill"),
+                    Transform::from_xyz(x, 0.0, z),
+                    VisibilityRange::abrupt(from, until),
+                    Mesh3d(meshes.add(mesh)),
+                    MeshMaterial3d(earth.0.clone()),
+                    NotShadowCaster,
+                    not_mirrored(),
+                ));
+            }
+        }
     }
 }
 

@@ -25,7 +25,7 @@ spot has a file of its own in `crates/sim/src/layout/quarters/`.
 
 | Quarter | Around | What makes it special |
 |---|---|---|
-| Hill | -290, -430 | Small houses close to each other, dark lanes, a small market |
+| Hill | -290, -430 | A hill 12 metres high, houses on bases of stones, dark lanes, a mast on the top, a small market |
 | University | -370, -980 | Lecture halls, lawns, students in a hurry |
 | Ministries | 420, -470 | Large buildings, an avenue with a roundabout, guards |
 | Factories | 480, -730 | Warehouses, a brewery, trucks, the power station at 300, -812 |

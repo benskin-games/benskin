@@ -167,6 +167,13 @@ def simple(pts, fixed, tol):
 LIFE, BIGLIFE = P.C["LIFE"], P.C["BIGLIFE"]
 PAVED = P.C.get("PAVED", ())
 QUALITY = P.C.get("QUALITY", {})
+# The lanes of the hill, by their two ends: all others climb between old houses.
+HILL = {
+    ((-350, -650), (-352, -600)): ("homes", 0.5),
+    ((-440, -520), (-400, -570)): ("quiet", 0.2),
+    ((-352, -600), (-160, -580)): ("trade", 0.3),
+    ((-352, -600), (-170, -265)): ("homes", 0.5),
+}
 out = []
 npieces = 0
 laid = set()
@@ -181,7 +188,7 @@ for i, (c, pts, name) in enumerate(R):
     def life(q):
         e, k = P.quarter(q)
         if name == "hill":
-            return "old-homes"
+            return HILL.get((pts[0], pts[-1]), ("old-homes", 0))[0]
         if c == 0:
             return None
         return BIGLIFE.get(k, "avenue" if c == 2 else "homes") if e < 1.05 else "open-road"
@@ -192,6 +199,8 @@ for i, (c, pts, name) in enumerate(R):
     if k in PAVED and c == 0:
         qual = 0.75
     qual = QUALITY.get(name, qual)
+    if name == "hill" and (pts[0], pts[-1]) in HILL:
+        qual = HILL[pts[0], pts[-1]][1]
     if name[:1] == "!":
         small, qual = name[1:].split()
         qual = float(qual)

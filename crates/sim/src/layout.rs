@@ -13,7 +13,7 @@ mod quarters;
 pub(crate) mod regions;
 mod waters;
 
-pub(crate) use quarters::{Field, Standing};
+pub(crate) use quarters::{Field, HILLS, Standing};
 pub(crate) use regions::hamlets;
 pub(crate) use waters::{BEACH, waters};
 

@@ -1,7 +1,5 @@
 //! What stands beside the streets of a map.
 
-use fastrand::Rng;
-
 use super::{
     AROUND_A_STOP, Area, Building, BuildingKind, HALF_WIDTH, Lot, MAIN_SETBACK, Map, Object,
     ObjectKind, Street, StreetLamp, building::GOODS_SIZE, holds, landmark, street::apart,
@@ -85,12 +83,6 @@ impl Map {
         landmark::open_the_huts(self.region, &mut buildings);
         buildings.extend(self.shortcuts.iter().flat_map(Shortcut::buildings));
         buildings
-    }
-
-    /// Random numbers that belong to one place, for what this salt says.
-    pub(super) fn numbers_of(&self, place: (f32, f32), salt: u64) -> Rng {
-        let own = u64::from(place.0.to_bits()) << 32 | u64::from(place.1.to_bits());
-        Rng::with_seed(own ^ u64::from(self.seed) ^ salt)
     }
 
     /// Finds a place for each of [`Map::objects`].
