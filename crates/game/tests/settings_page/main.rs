@@ -213,17 +213,17 @@ fn camera_from_bike(app: &mut App) -> Vec3 {
 /// The words that the player sees, in the order of the alphabet.
 fn words(app: &mut App) -> Vec<String> {
     let world = app.world_mut();
-    // The button of the overview and the bar of the speed have their own, and show during the ride.
+    // The button of the overview and the speed have their own, and show during the ride.
     let mut parts = world.query::<(Entity, &Name)>();
-    let bar = parts.iter(world).find(|(_, name)| name.as_str() == "Speed and turbo");
-    let bar = bar.map(|(bar, _)| bar);
+    let speed = parts.iter(world).find(|(_, name)| name.as_str() == "Speed in words");
+    let speed = speed.map(|(speed, _)| speed);
     let mut inside = world.query::<&Children>();
     let inside = inside.query(world);
-    let of_the_bar: Vec<Entity> =
-        bar.into_iter().flat_map(|bar| inside.iter_descendants(bar)).collect();
+    let of_the_speed: Vec<Entity> =
+        speed.into_iter().flat_map(|speed| inside.iter_descendants(speed)).collect();
     let mut texts = world.query::<(Entity, &Text, &InheritedVisibility)>();
     let seen =
-        texts.iter(world).filter(|(at, _, visible)| visible.get() && !of_the_bar.contains(at));
+        texts.iter(world).filter(|(at, _, visible)| visible.get() && !of_the_speed.contains(at));
     let seen = seen.map(|(_, text, _)| text.0.clone()).filter(|text| text != "?");
     let mut words: Vec<_> = seen.collect();
     words.sort();

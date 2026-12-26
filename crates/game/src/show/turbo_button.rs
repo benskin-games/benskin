@@ -111,6 +111,7 @@ fn build(mut commands: Commands, assets: Res<AssetServer>) {
         children![
             (
                 speed,
+                Name::new("Speed in words"),
                 children![(number, children![(Number, words("0", BODY))]), words("km/h", SMALL),]
             ),
             (
