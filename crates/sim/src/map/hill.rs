@@ -1,6 +1,11 @@
 //! The hills: the ground rises on them, and the streets climb with it.
 
-use super::Area;
+use super::{Area, BuildingKind, Lot, Map, Street};
+use crate::region::Region;
+
+/// Where the ground under a house falls more than this, in metres, it needs a base of stones. The
+/// door of any other house would be under the ground.
+pub(super) const MOST_FALL: f32 = 0.1;
 
 /// A round hill. It is steepest half way up, and level at its top and at its foot.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -44,6 +49,34 @@ impl Hill {
     }
 }
 
+impl Map {
+    /// What stands beside the street from here on, in place of this kind: a house on a base of
+    /// stones where the hill is steep.
+    pub(super) fn kind_on_a_slope(
+        &self,
+        kind: BuildingKind,
+        street: &Street,
+        side: f32,
+        from: f32,
+    ) -> BuildingKind {
+        let (width, depth, _) = kind.size();
+        let lot = street.lot(side, from + width / 2.0, street.setback(), (width, depth));
+        if self.is_steep(&lot) { BuildingKind::HillHouse } else { kind }
+    }
+
+    /// Whether a hill is too steep here for a house without a base of stones. The town on the slope of the
+    /// mountain has a base of lava under each house, so it is never too steep there.
+    pub(super) fn is_steep(&self, lot: &Lot) -> bool {
+        if self.hills.is_empty() || self.region != Region::LargeTown {
+            return false;
+        }
+        let up = |(x, z): (f32, f32)| self.hills.iter().map(|hill| hill.lifts(x, z)).sum::<f32>();
+        let ups = lot.corners().map(up);
+        ups.into_iter().fold(f32::MIN, f32::max) - ups.into_iter().fold(f32::MAX, f32::min)
+            > MOST_FALL
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -70,5 +103,18 @@ mod tests {
     fn a_hill_touches_only_the_ground_that_it_lifts() {
         assert!(HILL.touches(&Area::around((100.0, 30.0), (10.0, 10.0))));
         assert!(!HILL.touches(&Area::around((140.0, 30.0), (10.0, 10.0))));
+    }
+
+    #[test]
+    fn no_hill_lifts_the_ground_beside_a_river() {
+        let map = Map::first(1);
+        for hill in &map.hills {
+            let steps = || (-40_i16..=40).map(|step| f32::from(step) / 40.0 * hill.radius);
+            let places = steps().flat_map(|x| steps().map(move |z| (x, z)));
+            let mut places = places.map(|(x, z)| (hill.middle.0 + x, hill.middle.1 + z));
+            let wet =
+                places.find(|&(x, z)| hill.lifts(x, z) > 0.05 && map.waters.is_near(x, z, 6.0));
+            assert_eq!(wet, None);
+        }
     }
 }
