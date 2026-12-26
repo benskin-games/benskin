@@ -32,7 +32,7 @@ pub(super) const LANDMARKS: [Standing; 5] = [
 
 /// The road works, the bus and the signs.
 pub(super) const WARNED: Warned =
-    Warned { works: (280.0, -122.0), bus: (36.0, -830.0), bad_road: (385.9, -455.9) };
+    Warned { works: (194.3, -125.5), bus: (36.0, -830.0), bad_road: (385.9, -455.9) };
 
 const fn standing(kind: BuildingKind, at: Point, towards: Point) -> Standing {
     Standing { kind, at, towards }
