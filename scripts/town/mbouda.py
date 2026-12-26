@@ -24,7 +24,7 @@ ART={
 'piste du nord-est':(1,[(640,-152),(690,-300),(655,-450),(550,-575),(400,-605),(240,-600)]),
 }
 STRAIGHT=('grande rue',)
-FILLS=3;STEP=18;MOST=640
+FILLS=3;STEP=18;MOST=540
 Q=dict(
 centre=('',(20,-10),(150,190),56,64,.08,'tall'),
 march=('',(170,240),(260,170),52,58,.14,'dense'),
@@ -70,7 +70,7 @@ def draw_big(d,T,rect,oval,rnd):
     a=BIG['gare'][3];rect(at('gare',0,-.25),46,16,a,(150,120,100));[rect(at('gare',-.36+i*.144,.2),5,14,a,rnd.choice(cols)) for i in range(6)]
 
 # Who lives along the small streets of each quarter, and along its large roads: the names of `Life`.
-LIFE=dict(centre=['homes','homes','trade'],march=['trade','old-homes','old-homes','homes'],vieux=['old-homes']*6+['trade'],haut=['old-homes','homes'],gare=['homes','old-homes','trade'],galim=['homes','old-homes'],nord=['homes','old-homes','quiet'],nordo=['homes','quiet'],norde=['homes','quiet'],est=['old-homes','old-homes','homes'],lot=['new-homes','new-homes','homes'],sud=['old-homes']*4+['trade'],sudo=['old-homes']*4+['lowland'],bas=['homes','old-homes'],sude=['homes','old-homes'],ouest=['homes','quiet'],souest=['lowland','homes'],nest=['homes','old-homes'],vallee=['quiet'])
+LIFE=dict(centre=['homes','homes','trade'],march=['trade','old-homes','old-homes','homes'],vieux=['old-homes']*5+['trade']*2,haut=['old-homes','homes'],gare=['homes','old-homes','trade'],galim=['homes','old-homes'],nord=['homes','old-homes','quiet'],nordo=['homes','quiet'],norde=['homes','quiet'],est=['trade','old-homes','homes'],lot=['new-homes','new-homes','homes'],sud=['old-homes']*2+['trade']*3,sudo=['old-homes']*2+['trade']*2+['lowland'],bas=['homes','old-homes'],sude=['homes','old-homes'],ouest=['homes','quiet'],souest=['lowland','homes'],nest=['homes','old-homes'],vallee=['quiet'])
 BIGLIFE=dict(centre='axis',march='trade',gare='avenue',vieux='homes',haut='homes',vallee='open-road')
 QUALITY={'route de Bafoussam':.88,'rue du marche':.45}
 LANES=(63,113,163,213) # the lanes of the market, between two streets across
