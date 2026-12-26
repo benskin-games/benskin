@@ -33,6 +33,8 @@ const FOOT_OF_THE_BANK: (f32, f32) = (0.4, -0.3);
 /// The bed is level up to this share of half the width of a deep river, and of one that a bike can
 /// ride through: it must climb out again.
 const LEVEL_BED: (f32, f32) = (0.45, 0.1);
+/// The bed of a lake climbs over so many metres before its bank, and is level everywhere else.
+const LAKE_CLIMBS: f32 = 18.0;
 /// Beside its banks, a deep river is only this deep, in metres: mud that one sees through the water.
 const SHELF: f32 = 0.22;
 /// Heights of the beach and of the ground under the sea, by how far out they are from the line where
@@ -96,7 +98,7 @@ impl River {
             let [left, right] = [0, 1].map(|side| {
                 let edge = wild::Edge::at(side, at, (half_width, bank), is_shallow);
                 let mut away = vec![
-                    level_bed * edge.water,
+                    (level_bed * edge.water).max(edge.water - LAKE_CLIMBS),
                     edge.water,
                     edge.water + foot * edge.bank,
                     edge.water + edge.bank,

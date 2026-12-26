@@ -10,6 +10,9 @@ const SEED: u32 = 0x71_4e;
 const BAYS: [(f32, f32); 2] = [(31.0, 0.62), (9.0, 0.38)];
 /// The water is this much narrower or wider than half the width of the river, as a share of it.
 const WATER: (f32, f32) = (-0.2, 0.36);
+/// From this half width on, the edge gets smoother again, the wider the water is. The shore of a lake would
+/// have notches of 15 m otherwise.
+const SMOOTHER: f32 = 23.5;
 /// The bank is so much wider than the river says, at least and at most: never steeper.
 const BANK: (f32, f32) = (0.0, 0.55);
 /// The same for a brook. It is never narrower than its river says, so that a bike gets out of it.
@@ -65,7 +68,8 @@ impl Edge {
             (parts.iter().sum::<f32>() * 0.85 + 0.5).clamp(0.0, 1.0)
         };
         let from = |(low, high): (f32, f32), share: f32| low + (high - low) * share;
-        let water = half_width * (1.0 + from(waters, wild(1)));
+        let uneven = half_width.min(SMOOTHER * SMOOTHER / half_width);
+        let water = half_width + uneven * from(waters, wild(1));
         let shelf = (water * from((SHELF.0, SHELF.1), wild(2))).min(SHELF.2);
         Self { water, bank: bank * (1.0 + from(banks, wild(3))), shelf }
     }

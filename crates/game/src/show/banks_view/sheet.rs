@@ -261,9 +261,9 @@ pub(super) fn far(all: &Waters, near: &Waters, squares: &[Area]) -> (Sheet, Shee
     sheets
 }
 
-/// The squares around each river a little further than the ground of the map goes, on both sides of it, and
-/// the area of them: the player does not see the water end. A square is in one list only.
-pub(super) fn beyond_the_ground(map: &Map) -> Vec<(Vec<Area>, Area)> {
+/// The squares around each river a little further than the ground of the map goes, on both sides of it: the
+/// player does not see the water end. No square is there twice.
+pub(super) fn beyond_the_ground(map: &Map) -> Vec<Area> {
     let waters = &map.waters;
     let Some(first) = waters.squares().first() else { return default() };
     let (side, _) = first.size();
@@ -294,9 +294,7 @@ pub(super) fn beyond_the_ground(map: &Map) -> Vec<(Vec<Area>, Area)> {
             let (x, z) = square.middle();
             (!map.has_ground(x, z) && beyond.insert((row, column))).then_some(square)
         });
-        let squares: Vec<_> = squares.collect();
-        let area = squares.iter().copied().reduce(Area::with)?;
-        Some((squares, area))
+        squares.collect::<Vec<_>>()
     };
-    waters.rivers.iter().filter_map(around).collect()
+    waters.rivers.iter().flat_map(around).collect()
 }

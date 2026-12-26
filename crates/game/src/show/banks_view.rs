@@ -7,7 +7,7 @@
 
 use std::collections::BTreeMap;
 
-use benskin_sim::{map::Area, quality::Level, water::Waters};
+use benskin_sim::{map::Area, quality::Level};
 use bevy::{camera::visibility::VisibilityRange, light::NotShadowCaster, prelude::*};
 
 use crate::{
@@ -24,8 +24,9 @@ mod sheet;
 
 use sheet::Sheet;
 
-/// Side of a part, in metres.
-const PART: f32 = 120.0;
+/// Side of a part, in metres. The smaller it is, the fewer triangles far away belong to a part that is
+/// near, but on the high levels each part is a mesh of its own.
+const PART: f32 = 80.0;
 /// A copy shows for sure from this much further on, in metres: the camera moves on after this module
 /// has looked. It leaves the joined mesh a little later, so that it does not come and go.
 const FOR_SURE: f32 = 3.0;
@@ -59,8 +60,9 @@ struct Joined {
 impl Part {
     /// Up to how far the pieces show that the bike rides on, and up to how far the copies do.
     fn ends(level: Level) -> (f32, f32) {
+        // They reach to the middle of a part, so its near corner is up to 57 m closer.
         // A river is a thin line from there, and on the light levels the town ends sooner.
-        if level.is_light() { (170.0, 420.0) } else { (240.0, OUT_OF_SIGHT) }
+        if level.is_light() { (142.0, 420.0) } else { (212.0, OUT_OF_SIGHT) }
     }
 
     /// From how far the middle of the part shows like this, and up to how far.
@@ -95,11 +97,10 @@ impl Plugin for BanksViewPlugin {
     }
 }
 
-/// The squares of the water in each part of the map with sides of this length, and the middle of that
-/// part.
-fn parts(waters: &Waters, side: f32) -> Vec<(Vec2, Vec<Area>)> {
+/// These squares in each part of the map with sides of this length, and the middle of that part.
+fn parts(squares: &[Area], side: f32) -> Vec<(Vec2, Vec<Area>)> {
     let mut parts: BTreeMap<(i32, i32), Vec<Area>> = BTreeMap::new();
-    for square in waters.squares() {
+    for square in squares {
         let part = (Vec2::from(square.middle()) / side).floor().as_ivec2();
         parts.entry(part.into()).or_default().push(*square);
     }
@@ -135,13 +136,12 @@ impl OfAMap for Banks {
         let around =
             |middle: Vec2, side: f32| Area::around(middle.into(), (side / 2.0, side / 2.0));
         let mut all = Vec::new();
-        for (middle, squares) in parts(waters, PART) {
+        for (middle, squares) in parts(waters.squares(), PART) {
             let these = waters.within(&around(middle, PART + 40.0));
             all.push(Made::new(sheet::near(&these, &squares), middle, near));
             all.push(Made::new(sheet::far(waters, &these, &squares), middle, far));
         }
-        for (squares, area) in sheet::beyond_the_ground(town.0.shown()) {
-            let middle = area.middle().into();
+        for (middle, squares) in parts(&sheet::beyond_the_ground(town.0.shown()), PART) {
             all.push(Made::new(sheet::near(waters, &squares), middle, near));
             all.push(Made::new(sheet::far(waters, waters, &squares), middle, far));
         }

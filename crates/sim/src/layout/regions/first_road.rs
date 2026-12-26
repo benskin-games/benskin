@@ -7,7 +7,7 @@ use super::{
     lane,
 };
 use crate::{
-    country::{Laid, great_river},
+    country::{Laid, Reach, great_river},
     map::{BuildingKind, Crop, Hill, Layout},
     region::Gate,
     soil::Soil,
@@ -152,6 +152,9 @@ const WATER: Area = Area { low: (-1_045.0, 400.0), high: (200.0, 1_160.0) };
 /// Half its width, its depth and the width of each bank, but for the lake: as in the large town.
 const RIVER_IS: (f32, f32, f32) = (5.0, 3.2, 3.2);
 
+/// From this half width on, the river is a lake.
+const WIDE: f32 = 12.0;
+
 /// The great river, and the brook of the large town that leaves it. The river fills a lake south of the
 /// road, and goes under the road near the large town.
 fn rivers() -> Vec<River> {
@@ -160,7 +163,10 @@ fn rivers() -> Vec<River> {
         let (x, z) = laid.back(at);
         WATER.contains(x, z)
     };
-    let river = great_river().into_iter().filter(|it| is_here(it.at));
+    // The shore of the lake has large bays, so every second point is enough there.
+    let is_needed = |(number, it): &(usize, Reach)| number % 2 == 0 || it.half_width < WIDE;
+    let river = great_river().into_iter().enumerate().filter(is_needed).map(|(_, it)| it);
+    let river = river.filter(|it| is_here(it.at));
     let river = River::along(river.map(|it| (it.at, it.half_width)), RIVER_IS);
     // They are as wide here as on the next map, because both draw them in the metres of the country.
     [river, waters::brook()].map(|it| it.laid(Laid::COUNTRY.seen_from(laid))).to_vec()
