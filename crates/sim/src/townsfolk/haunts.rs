@@ -5,7 +5,11 @@ use crate::{
     way_home::Ways,
 };
 
-use super::{Place, length, minus, mixed, people::share_outside, share_of};
+use super::{
+    Place, length, minus, mixed,
+    people::{is_school_way, share_outside},
+    share_of,
+};
 
 /// One place for each of these metres of a side of a street.
 const APART: f32 = 3.5;
@@ -17,6 +21,10 @@ const ROOM: f32 = 0.55;
 const BEFORE_THE_FRONT: [f32; 9] = [0.8, 1.1, 1.4, 1.7, 2.0, 2.3, 2.6, 2.9, 3.2];
 /// How many of the tables of a bar have guests, at least, from 0 to 1.
 const AT_A_BAR: f32 = 0.8;
+/// Whoever stands this near to a school is there because of it, in metres.
+const BY_A_SCHOOL: f32 = 32.0;
+/// A street in front of a school fills before all others while pupils are on their way.
+const SCHOOL_IS_OUT: f32 = 2.0;
 /// Nobody lingers this near to a police check, in metres.
 const FREE_CHECK: f32 = 25.0;
 
@@ -64,6 +72,8 @@ pub struct Haunt {
     pub towards: Place,
     /// How many people its street has, from 0 to 1.
     pub crowd: f32,
+    /// Whether it is in front of a school, where pupils meet.
+    pub is_by_a_school: bool,
     /// Whether it still has people when the shops are closed.
     pub is_late: bool,
     /// Its place in the order in which the street fills, from 0 to 1.
@@ -83,6 +93,13 @@ impl Haunts {
         let checks: Vec<Place> = checks.map(|it| it.at).collect();
         let is_free = |at: Place| checks.iter().all(|it| length(minus(at, *it)) > FREE_CHECK);
         let buildings = map.buildings();
+        let schools: Vec<Place> =
+            buildings.iter().filter(|it| is_a_school(it.kind)).map(|it| it.area.middle()).collect();
+        let by_a_school = |mut it: Haunt| {
+            let near = |school: &Place| length(minus(it.at, *school)) < BY_A_SCHOOL;
+            it.is_by_a_school = schools.iter().any(near);
+            it
+        };
         let counters = buildings.iter().filter_map(|it| counter(it, &map.streets));
         let tables: Vec<_> = buildings.iter().flat_map(|it| tables(it, &map.streets)).collect();
         let fronts: Vec<Place> =
@@ -93,7 +110,7 @@ impl Haunts {
         let beside = map.streets.iter().flat_map(beside).filter(is_apart);
         let objects = map.objects();
         let fields = objects.iter().filter_map(between_the_rows);
-        let all = beside.chain(counters).chain(tables).chain(fields);
+        let all = beside.chain(counters).map(by_a_school).chain(tables).chain(fields);
         Self(all.filter(|it| is_free(it.at)).collect())
     }
 
@@ -115,18 +132,34 @@ impl Haunt {
     fn new(kind: HauntKind, at: Place, towards: Place, life: Life) -> Self {
         let seed = mixed(u64::from(at.0.to_bits()) << 32 | u64::from(at.1.to_bits()));
         let is_late = matches!(life, Life::Trade | Life::Axis | Life::Station);
-        Self { kind, at, towards, crowd: crowd(life), is_late, turn: share_of(seed) }
+        Self {
+            kind,
+            at,
+            towards,
+            crowd: crowd(life),
+            is_late,
+            is_by_a_school: false,
+            turn: share_of(seed),
+        }
     }
 
-    /// The share of its people who are there at this hour, from 0 to 1.
+    /// The share of its people who are there at this hour, from 0 to 1. It is more than 1 in front of a
+    /// school at noon, whose pupils do not care how quiet the street is.
     #[must_use]
     pub fn share(&self, hour: f32, rains: bool) -> f32 {
         let (begins, ends) = WORKS;
         if self.kind == HauntKind::Field && !(begins..ends).contains(&hour) {
             return 0.0;
         }
-        share_outside(hour, rains, self.is_late)
+        let share = share_outside(hour, rains, self.is_late);
+        let is_full = self.is_by_a_school && is_school_way(hour);
+        if is_full { share * SCHOOL_IS_OUT / self.crowd } else { share }
     }
+}
+
+/// The buildings that pupils come out of: the way in counts, not the houses in the yard.
+fn is_a_school(kind: BuildingKind) -> bool {
+    matches!(kind, BuildingKind::LyceeGate | BuildingKind::Lycee)
 }
 
 /// How many people a street like this has, from 0 to 1.
