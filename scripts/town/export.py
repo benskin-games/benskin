@@ -1,6 +1,6 @@
 """Writes the streets of a drawn town for the game: TOWN=large_town python3 export.py > large-town.toml"""
 
-import math, random, sys, contextlib, io
+import heapq, math, random, sys, tomllib
 import plan as P
 
 rnd = random.Random(5)
@@ -225,9 +225,53 @@ for i, (c, pts, name) in enumerate(R):
                 "  # " + nm if nm and nm != "hill" else "",
             )
         )
+# a stub that nobody can reach leaves
+rows = [tomllib.loads("lanes = [\n" + line + "\n]")["lanes"][0]["points"] for line in out]
+reached = {tuple(rows[0][0])}
+while True:
+    more = {tuple(v) for row in rows if any(tuple(v) in reached for v in row) for v in row} - reached
+    if not more:
+        break
+    reached |= more
+out = [line for line, row in zip(out, rows) if tuple(row[0]) in reached]
 print("pieces", npieces, "lanes", len(out), file=sys.stderr)
 print(
     "# The streets of a town, lane by lane. x goes east and z goes south, in metres.\n# docs/how-to/draw-a-town.md says how it was drawn. A lane that starts or ends on another one has a corner there.\nlanes = ["
 )
 print("\n".join(out))
 print("]")
+# the large power lines follow the best roads from one place of POWER to the next
+ways = {}
+for line in out:
+    row = tomllib.loads("lanes = [\n" + line + "\n]")["lanes"][0]
+    for a, b in zip(row["points"], row["points"][1:]):
+        a, b = tuple(a), tuple(b)
+        ways.setdefault(a, []).append((b, math.dist(a, b) / (0.1 + row["quality"])))
+        ways.setdefault(b, []).append((a, math.dist(a, b) / (0.1 + row["quality"])))
+
+
+def follow(start, end):
+    best = {start: (0, None)}
+    todo = [(0, start)]
+    while todo:
+        cost, here = heapq.heappop(todo)
+        for there, more in ways[here]:
+            if there not in best or cost + more < best[there][0]:
+                best[there] = (cost + more, here)
+                heapq.heappush(todo, (cost + more, there))
+    way = [end]
+    while best[way[-1]][1]:
+        way.append(best[way[-1]][1])
+    return way[::-1]
+
+
+if P.C.get("POWER"):
+    print("\n# The large power lines. The first one starts at the power station, each other one at a line before it.\npower = [")
+    for stops in P.C["POWER"]:
+        # each stop is the corner that is nearest to it
+        stops = [min(ways, key=lambda v: math.dist(v, s)) for s in stops]
+        line = stops[:1]
+        for a, b in zip(stops, stops[1:]):
+            line += follow(a, b)[1:]
+        print("  [%s]," % ", ".join("[%.1f, %.1f]" % v for v in line))
+    print("]")

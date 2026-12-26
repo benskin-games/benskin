@@ -93,7 +93,7 @@ pub(super) fn plan() -> Plan {
     lanes.extend(south());
     let zones = zones();
     let [first, second, .., before, last] = NATIONAL_ROAD;
-    let bump = |x| SpeedBump { kind: BumpKind::Laid, at: (x, LELE.1), is_across: true };
+    let bump = |x| SpeedBump { kind: BumpKind::Laid, at: (x, LELE.1), ahead: (1.0, 0.0) };
     Plan {
         open: ground_beside(&lanes, 30.0, &zones.map(|zone| zone.area)),
         zones: zones.to_vec(),

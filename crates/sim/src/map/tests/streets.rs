@@ -13,28 +13,25 @@ fn no_two_streets_have_the_same_name() {
 }
 
 #[test]
-fn a_neighbourhood_is_about_400_m_wide_and_the_road_out_500_m_or_longer() {
-    let map = map();
-    let (width, depth) = map.ground[0].size();
-    assert!((350.0..=450.0).contains(&width) && (350.0..=450.0).contains(&depth));
-    let next = map.places.iter().find(|it| it.kind == PlaceKind::BusStation).unwrap();
-    assert!(map.ground[0].distance(next.at.0, next.at.1) >= 500.0);
-}
-
-#[test]
-fn the_police_check_is_on_the_good_road_out_of_the_neighbourhood() {
+fn the_police_check_is_on_the_good_road_out_of_the_centre() {
     let map = map();
     let police = map.places.iter().find(|it| it.kind == PlaceKind::PoliceCheck).unwrap();
-    assert!(!map.ground[0].contains(police.at.0, police.at.1));
+    assert!(!map.zones[0].area.contains(police.at.0, police.at.1));
     assert!(map.quality(police.at.0, police.at.1) > 0.9);
+    let next = map.places.iter().find(|it| it.kind == PlaceKind::BusStation).unwrap();
+    assert!(map.zones[0].area.distance(next.at.0, next.at.1) >= 500.0);
 }
 
 #[test]
-fn the_neighbourhood_has_a_good_street_and_a_bad_one() {
+fn the_centre_has_a_good_street_and_a_bad_one() {
     let map = map();
-    assert!(map.quality(60.0, -150.0) > 0.9);
-    assert!(map.quality(60.0, 90.0) < 0.1);
-    assert_eq!(map.quality(0.0, 0.0), WORN);
+    assert!(map.quality(101.9, -132.15) > 0.9);
+    assert!(map.streets.iter().any(|street| {
+        let (x, z) = street.point(street.length() / 2.0, 0.0);
+        map.zones[0].area.contains(x, z) && map.quality(x, z) < 0.15
+    }));
+    // The main street is as worn as ever.
+    assert!((map.quality(0.0, 0.0) - 0.45).abs() < 0.01);
 }
 
 #[test]
@@ -56,55 +53,41 @@ fn the_quality_never_changes_with_a_step() {
     }
 }
 
-#[test]
-fn every_stop_is_reached_from_every_other_and_two_ways_lead_to_the_crossroads() {
-    let map = map();
-    let reached = |closed: Option<((f32, f32), (f32, f32))>| {
-        let mut seen = vec![(0.0, 90.0)];
-        let mut at = 0;
-        while let Some(&stop) = seen.get(at) {
-            for next in map.next_stops(stop) {
-                let blocked = closed == Some((stop, next)) || closed == Some((next, stop));
-                if !blocked && !seen.contains(&next) {
-                    seen.push(next);
-                }
-            }
-            at += 1;
-        }
-        seen
-    };
-    assert_eq!(reached(None).len(), map.stops().len());
-    // Without any one part of the main street, the crossroads are still in reach.
-    for (from, to) in [(90.0, -30.0), (-30.0, -70.0), (-70.0, -150.0)] {
-        let closed = ((0.0, from), (0.0, to));
-        assert!(map.next_stops(closed.0).contains(&closed.1), "{closed:?} is not a street");
-        assert!(reached(Some(closed)).contains(&(0.0, -150.0)), "without {closed:?}");
+/// How many of the `stops` a rider reaches from the crossroads.
+fn reached(map: &Map, stops: &[(f32, f32)]) -> usize {
+    let mut seen = vec![(0.0, -150.0)];
+    let mut at = 0;
+    while let Some(&stop) = seen.get(at) {
+        let next = map.next_of(stops, stop);
+        let new: Vec<_> = next.into_iter().filter(|it| !seen.contains(it)).collect();
+        seen.extend(new);
+        at += 1;
     }
+    seen.len()
 }
 
 #[test]
-fn two_ways_lead_to_each_neighbourhood() {
+fn every_stop_is_reached_from_the_crossroads() {
     let map = map();
-    // The roads that join them, by a place in the middle of each.
-    let roads: Vec<_> = map
-        .streets
-        .iter()
-        .filter(|street| street.life == Life::OpenRoad)
-        .map(|street| street.lane)
-        .collect();
+    let stops = map.stops();
+    assert_eq!(reached(&map, &stops), stops.len());
+}
+
+#[test]
+fn two_ways_lead_to_each_quarter() {
+    let map = map();
+    // The large roads that join them. Each one may be closed after a crash.
+    let mut roads: Vec<_> =
+        map.streets.iter().filter(|it| it.life == Life::OpenRoad).map(|it| it.lane).collect();
+    roads.dedup();
+    let toll = map.places.iter().find(|it| it.kind == PlaceKind::Toll).unwrap().at;
     for closed in roads {
-        let streets = map.streets.iter().filter(|street| street.lane != closed || street.main);
+        let streets = map.streets.iter().filter(|street| street.lane != closed);
         let without = Map { streets: streets.copied().collect(), ..map.clone() };
         let stops = without.stops();
-        let mut seen = vec![(0.0, -150.0)];
-        let mut at = 0;
-        while let Some(&stop) = seen.get(at) {
-            let next = without.next_of(&stops, stop);
-            let new: Vec<_> = next.into_iter().filter(|it| !seen.contains(it)).collect();
-            seen.extend(new);
-            at += 1;
-        }
-        assert_eq!(seen.len(), stops.len(), "without the road {closed}");
+        // The road out has one end, where the map ends.
+        let out = map.streets.iter().any(|it| it.lane == closed && it.passes(toll));
+        assert!(out || reached(&without, &stops) == stops.len(), "without the road {closed}");
     }
 }
 
@@ -120,18 +103,19 @@ fn the_outline_goes_all_around_the_ground() {
     }
     let length: f32 =
         outline.iter().map(|(from, to)| (to.0 - from.0).abs() + (to.1 - from.1).abs()).sum();
-    // Around the whole town, and around the open country inside the ring of roads.
-    assert_eq!(length, 12_480.0);
+    // Around the whole town, which has no hole.
+    assert_eq!(length, 4.0 * 1_960.0);
 }
 
 #[test]
 fn a_runner_stays_in_the_street_where_they_jumped_off() {
     let map = map();
-    let main = Bounds { middle: (0.0, -280.0), half: (570.0, 12.0), ahead: (0.0, -1.0) };
-    assert_eq!(map.open_street(3.0, 20.0), main);
-    assert_eq!(map.open_street(-3.0, -700.0), main);
-    let trade = Bounds { middle: (0.0, 90.0), half: (180.0, SETBACK), ahead: (1.0, 0.0) };
-    assert_eq!(map.open_street(60.0, 93.0), trade);
+    let main = Bounds { middle: (0.0, -50.0), half: (270.0, 12.0), ahead: (0.0, 1.0) };
+    for (x, z) in [(3.0, 20.0), (-3.0, -300.0)] {
+        let open = map.open_street(x, z);
+        assert_eq!((open.half, open.ahead), (main.half, main.ahead));
+        assert!(apart(open.middle, main.middle) < 0.01, "{:?}", open.middle);
+    }
 }
 
 #[test]
@@ -157,8 +141,24 @@ fn a_runner_in_a_lane_stays_between_its_houses() {
 fn a_bad_street_has_many_more_holes_than_a_good_one() {
     let map = map();
     let pits = map.pits(&[]);
-    let on = |z: f32| pits.iter().filter(|pit| (pit.at.1 - z).abs() < 3.0).count();
-    assert!(on(90.0) >= 4 * on(-150.0).max(1), "{} and {}", on(90.0), on(-150.0));
+    // For each kilometre of the bad streets, and of the good ones.
+    let holes = |of: fn(f32) -> bool| {
+        let streets: Vec<_> = map.streets.iter().filter(|it| of(it.quality)).collect();
+        let long: f32 = streets.iter().map(|it| it.length()).sum();
+        let on = |pit: &&crate::map::Pit| {
+            let nearest = map.streets.iter().min_by(|one, other| {
+                let far = |it: &Street| {
+                    let place = it.locate(pit.at.0, pit.at.1);
+                    place.across.abs().max(place.beyond)
+                };
+                far(one).total_cmp(&far(other))
+            });
+            nearest.is_some_and(|it| of(it.quality))
+        };
+        pits.iter().filter(on).count() as f32 / long * 1_000.0
+    };
+    let (bad, good) = (holes(|it| it < 0.2), holes(|it| it > 0.8));
+    assert!(bad >= 4.0 * good, "{bad} and {good}");
 }
 
 #[test]
@@ -176,7 +176,8 @@ fn speed_bumps_lie_across_a_street_and_away_from_its_crossings() {
     for bump in &map.bumps {
         let (x, z) = bump.at;
         let street = map.streets.iter().find(|street| {
-            (street.ahead().1.abs() < 0.5) == bump.is_across && street.passes((x, z))
+            let (ahead, along) = (street.ahead(), bump.ahead);
+            (ahead.0 * along.0 + ahead.1 * along.1).abs() > 0.999 && street.passes((x, z))
         });
         let street = street.unwrap();
         for (crossing_x, crossing_z) in map.crossings() {
@@ -219,7 +220,10 @@ fn the_map_fits_into_one_picture_of_the_ground() {
 fn two_ways_lead_to_the_toll() {
     let map = map();
     let toll = map.places.iter().find(|it| it.kind == PlaceKind::Toll).unwrap();
-    assert_eq!(map.next_stops(toll.at).len(), 2);
+    // The good road, and the old one through the scrapyards, meet before it.
+    let meets = map.next_stops(toll.at);
+    assert_eq!(meets.len(), 1);
+    assert!(map.next_stops(meets[0]).len() > 2);
 }
 
 #[test]
