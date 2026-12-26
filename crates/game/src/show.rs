@@ -2,6 +2,7 @@
 
 pub mod air_wave;
 pub(crate) mod banks_view;
+pub mod bar_view;
 pub(crate) mod beams;
 pub mod beyond;
 pub(crate) mod bike_in_water;

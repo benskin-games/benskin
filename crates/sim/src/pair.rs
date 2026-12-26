@@ -199,7 +199,7 @@ mod tests {
     fn an_honest_officer_fines_two_clients_on_one_bike_but_bad_papers_come_first() {
         let tariffs = Tariffs::shipped().unwrap().checkpoint;
         let paid = |papers_valid, clients| {
-            let fault = Fault::found(papers_valid, clients, false);
+            let fault = Fault::found(papers_valid, clients, false, crate::drink::Drunk::SOBER);
             resolve(Officer::Honest, Response::Stop, fault, false, &tariffs).paid
         };
         assert_eq!((paid(true, 1), paid(true, 2)), (0, tariffs.crowd_fine));
