@@ -11,8 +11,11 @@ use bevy::{
     winit::WinitPlugin,
 };
 
-use super::far::{FAR_WHEN_LIGHT, Region, middle_of};
 use super::*;
+use super::{
+    far::{FAR_WHEN_LIGHT, Region, middle_of},
+    far_groups::Together,
+};
 use crate::{
     coats,
     ground::{Shape, Town},
@@ -66,7 +69,8 @@ fn made() -> Made {
         assert!(start.elapsed() < Duration::from_secs(60), "the models never load");
     }
     let world = app.world_mut();
-    let mut far = world.query::<(&FarTown, &Mesh3d)>();
+    // The groups show the same houses as their parts, never both at once.
+    let mut far = world.query_filtered::<(&FarTown, &Mesh3d), Without<Together>>();
     let Looks { meshes: looks, cloth, .. } = world.resource::<Looks>();
     let meshes = world.resource::<Assets<Mesh>>();
     let get = |mesh: &Handle<Mesh>| meshes.get(mesh).cloned().unwrap();
@@ -123,7 +127,9 @@ fn every_model_fits_its_ground_and_the_town_fits_the_lowest_tier() {
 
 #[test]
 fn the_other_maps_fit_the_lowest_tier() {
-    for place in Place::ALL.into_iter().filter(|&place| place != Place::LargeTown) {
+    // The large town has a test of its own. In the forest, trees fill the picture and not houses.
+    let is_open = |place: &Place| !matches!(place, Place::LargeTown | Place::ForestVillage);
+    for place in Place::ALL.into_iter().filter(is_open) {
         let map = Map::of(place, street::SEED);
         let shape = Shape(Relief::of(&map));
         let far = far::joined_at_once(built::all_things(&map, &shape), &MADE.from_afar);

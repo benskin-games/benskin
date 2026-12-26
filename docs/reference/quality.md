@@ -129,8 +129,8 @@ The level says from how far each one shows:
 | Level | Whole building | Main parts of a building | Whole goods, tree or pole | Main parts of them |
 |---|---|---|---|---|
 | Least | up to 20 m | up to 65 m | up to 8 m | up to 25 m |
-| Light | up to 22 m | up to 78 m | up to 10 m | up to 35 m |
-| Medium | up to 50 m | up to 180 m | up to 40 m | up to 110 m |
+| Light | up to 22 m | up to 65 m | up to 10 m | up to 35 m |
+| Medium | up to 42 m | up to 130 m | up to 30 m | up to 85 m |
 | Strong | up to 140 m | up to 440 m | up to 80 m | up to 250 m |
 | Full | up to 280 m | up to 880 m | up to 160 m | up to 500 m |
 
@@ -171,9 +171,10 @@ show no stones beside the roads. They come and go little by little.
 | Strong | 48 m |
 | Full | 65 m |
 
-On Least and Light, the parts of the map more than 250 m away show no buildings. Bushes
+On Least and Light, a part of the map shows no buildings when its middle is more than 170 m away. The
+rows of houses hide most of it. Bushes
 show up to 90 m on Least and up to 110 m on Light. A vehicle shows its plain model
-up to 5 m on Least and 5.8 m on Light. Trucks, tankers and buses have too many triangles for that, and
+up to 6 m on Least and 6.5 m on Light. Trucks, tankers and buses have too many triangles for that, and
 always show their light copy on these two levels. The light copy goes up to 30 m and 40 m. Farther
 away, a vehicle is plain boxes.
 
