@@ -37,9 +37,9 @@ use crate::{
 
 /// How long the picture takes to go dark before a gate, and to come back after it, in seconds.
 const FADES: f32 = 0.7;
-/// The work on the next map starts this far from the gate, in metres: 21 seconds on
-/// a full turbo. A computer needs 3 of them for a town, and a slow phone about 12.
-const PREPARED: f32 = 400.0;
+/// The work on the next map starts this far from the gate, in metres: 13 seconds of
+/// the fastest ride. A computer needs 3 of them for a town, and a slow phone about 12.
+const PREPARED: f32 = 600.0;
 
 /// When a system builds its part of a map. The parts of one follow each other, in the order of the
 /// schedules that start the game.

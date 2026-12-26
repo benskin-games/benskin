@@ -43,10 +43,11 @@ const HALF_PIECE: f32 = PIECE_LENGTH / 2.0;
 const HERE: Band = Band { enter: 100.0, leave: 130.0 };
 /// The same for the other streets, where no other rider goes: further than the player sees holes.
 const HERE_BESIDE: Band = Band { enter: 40.0, leave: 70.0 };
-/// The work on a stretch starts this much before it exists, in metres: 2 seconds at the top speed.
-const PREPARED: f32 = 30.0;
-/// The same for the other streets: many of them can be near at once, and riders are slower there.
-const PREPARED_BESIDE: f32 = 15.0;
+/// The work on a stretch starts this much before it exists, in metres: 2 seconds at the fastest
+/// ride.
+const PREPARED: f32 = 90.0;
+/// The same for the other streets: many of them can be near at once.
+const PREPARED_BESIDE: f32 = 45.0;
 
 /// A rider who comes in is this near to the gate, in metres.
 const COMES_IN: f32 = 40.0;
