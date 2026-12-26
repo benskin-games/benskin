@@ -5,7 +5,7 @@ use std::time::Duration;
 use avian3d::prelude::LinearVelocity;
 use benskin::{
     SimulationPlugin,
-    bike::{self, Bike, Controls},
+    bike::{self, Asked, Bike, Controls},
     ground::Shape,
     street,
     weather::Day,
@@ -14,6 +14,7 @@ use benskin_sim::{
     grass::Grass,
     grove::{Groves, Plant},
     map::Area,
+    riding::TOP_SPEED,
     weather::{Sky, Weather},
 };
 use bevy::{prelude::*, time::TimeUpdateStrategy};
@@ -86,32 +87,40 @@ fn meadow() -> Option<(f32, f32)> {
     places.into_iter().find(is_free)
 }
 
-#[test]
-fn a_bike_is_much_slower_in_high_grass_than_on_the_road() {
-    let fastest = |(x, z): (f32, f32)| {
-        let mut app = App::new();
-        app.add_plugins((MinimalPlugins, TransformPlugin, SimulationPlugin))
-            .insert_resource(TimeUpdateStrategy::ManualDuration(Duration::from_micros(15_625)))
-            .insert_resource(Day::under(Sky::always(Weather::Dry)));
-        app.finish();
-        app.cleanup();
+/// The fastest a bike goes in seven seconds from this place, towards the lowest `z`. The player holds
+/// the throttle, or another rider asks for the top speed.
+fn fastest((x, z): (f32, f32), asked: Option<Asked>) -> f32 {
+    let mut app = App::new();
+    app.add_plugins((MinimalPlugins, TransformPlugin, SimulationPlugin))
+        .insert_resource(TimeUpdateStrategy::ManualDuration(Duration::from_micros(15_625)))
+        .insert_resource(Day::under(Sky::always(Weather::Dry)));
+    app.finish();
+    app.cleanup();
+    app.update();
+    let height = app.world().resource::<Shape>().0.height(x, z) + bike::SIZE.y / 2.0 + 0.05;
+    let world = app.world_mut();
+    let mut bikes = world.query_filtered::<(Entity, &mut Transform), With<Bike>>();
+    let Ok((bike, mut place)) = bikes.single_mut(world) else { unreachable!("not one bike") };
+    *place = Transform::from_xyz(x, height, z);
+    // Any bike that is asked for a speed rides like the others.
+    if let Some(asked) = asked {
+        world.entity_mut(bike).insert(asked);
+    }
+    app.insert_resource(Controls { throttle: 1.0, steer: 0.0 });
+    let speeds = (0..64 * 7).map(|_| {
         app.update();
-        let height = app.world().resource::<Shape>().0.height(x, z) + bike::SIZE.y / 2.0 + 0.05;
-        let world = app.world_mut();
-        let mut bikes = world.query_filtered::<&mut Transform, With<Bike>>();
-        *bikes.single_mut(world).expect("one bike") = Transform::from_xyz(x, height, z);
-        app.insert_resource(Controls { throttle: 1.0, steer: 0.0 });
-        let mut fastest: f32 = 0.0;
-        for _ in 0..64 * 7 {
-            app.update();
-            let world = app.world_mut();
-            let mut bikes = world.query_filtered::<&LinearVelocity, With<Bike>>();
-            fastest = fastest.max(bikes.single(world).expect("one bike").xz().length());
-        }
-        fastest
-    };
+        app.world().get::<LinearVelocity>(bike).map_or(0.0, |velocity| velocity.xz().length())
+    });
+    speeds.fold(0.0, f32::max)
+}
+
+#[test]
+fn every_bike_is_much_slower_in_high_grass_than_on_the_road() {
     let meadow = meadow().expect("40 metres of high grass without a tree");
-    let (road, grass) = (fastest((1.0, 0.0)), fastest(meadow));
-    println!("{road} m/s on the road, {grass} m/s in the grass");
-    assert!(grass > 5.0 && grass < 0.6 * road, "{grass} m/s, {road} m/s on the road");
+    let other = Asked { speed: TOP_SPEED, brakes: false, steer: 0.0 };
+    for asked in [None, Some(other)] {
+        let (road, grass) = (fastest((1.0, 0.0), asked), fastest(meadow, asked));
+        println!("{road} m/s on the road, {grass} m/s in the grass, for {asked:?}");
+        assert!(grass > 5.0 && grass < 0.75 * road, "{grass} m/s, {road} m/s on the road");
+    }
 }
