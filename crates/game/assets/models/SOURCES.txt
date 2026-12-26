@@ -91,6 +91,8 @@ building-lele-monument.glb          dfdad7fcde1d730ea92af94a8d4d1f8c899abc0a  CC
 building-market-gate-light.glb      2212aeaaec7e52c6b4ef030c992bcf942ef64fd5  CC-BY-4.0  f6fc25bce36cc83cf906b4a96e8e464fa7b0cffe0db949f39f3ec557b7ebda15
 building-market-gate.glb            2212aeaaec7e52c6b4ef030c992bcf942ef64fd5  CC-BY-4.0  4d753f513807739c79d8b428b32e3d2ded3ad1bc79cdf5cabbabc93d8e1e161c
 building-market-hall.glb          91315c775c63570b19370fce6be5e3f692ead085  CC-BY-4.0  90f6c1f6fd9f084d86e4f9dbb9f2e6c66bc94d3a0ac9bcca3579ba55ab4dfb38
+building-market-shed-simple.glb     d6c6f601490ee9fe717d186cc4b1b301bf20df5c  CC-BY-4.0  ab702c45448ed0500346ee280dde30502f2a57ad070f1ddf20369801a6cc023b
+building-market-shed.glb            d6c6f601490ee9fe717d186cc4b1b301bf20df5c  CC-BY-4.0  b48ed6a262d922228cacf9510fc458841b2c1b14274ad2300a574c2179489022
 building-market-shed-2-light.glb    250989be82905505d606bc0abc3cf4b075f9664c  CC-BY-4.0  e8b2658e0f73f14c07e3c84cc6bf5a48724d2f360e4fd3b751dd075948c6282a
 building-market-shed-2.glb          222cfee8e3645f48d5c75a558f46d0ba5690b27f  CC-BY-4.0  f00121f2147ee790624a3f4e84cd178531f1009f476e3736bc9e9c0a762176ec
 building-market-shed-simple.glb     d6c6f601490ee9fe717d186cc4b1b301bf20df5c  CC-BY-4.0  ab702c45448ed0500346ee280dde30502f2a57ad070f1ddf20369801a6cc023b
