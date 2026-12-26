@@ -9,7 +9,7 @@ use bevy::{
 };
 use fastrand::Rng;
 
-use super::sheet::Cell;
+use super::{sheet::Cell, span::Span};
 
 /// How far a tip moves in the wind, in metres, for each metre that a leaf stands away from its stem.
 const LEAF_BENDS: f32 = 0.10;
@@ -66,6 +66,15 @@ impl Plant {
         self.places.extend(&other.places);
         self.sway.extend(&other.sway);
         self.order.extend(other.order.iter().map(|corner| first + corner));
+    }
+
+    pub(super) fn corners(&self) -> usize {
+        self.corners.len()
+    }
+
+    /// Says between which distances everything from this corner on shows.
+    pub(super) fn shows(&mut self, first: usize, span: Span) {
+        self.colors[first..].iter_mut().for_each(|color| color[3] = span.code());
     }
 
     pub(super) fn triangles(&self) -> usize {

@@ -27,7 +27,7 @@ Paste them without the `**` marks, which only show the headers.
 
 ### Full description, fr (4000)
 
-> Le benskin, c'est la moto-taxi du Cameroun. Des clients vous font signe. La route est pleine de trous, et la journée est courte.
+> Un benskin, c'est une moto-taxi. Le jeu est inspiré du Cameroun, dans des villes inventées. Des clients vous font signe. La route est pleine de trous, et la journée est courte.
 >
 > **Transportez des gens, pas des colis.**
 >
@@ -55,7 +55,7 @@ Paste them without the `**` marks, which only show the headers.
 
 ### Full description, en (4000)
 
-> A benskin is a moto-taxi in Cameroon. Clients wave at you, the road is full of holes, and the day is short.
+> A benskin is a moto-taxi. The game is inspired by Cameroon, in invented towns. Clients wave at you, the road is full of holes, and the day is short.
 >
 > **Carry people, not parcels.**
 >
