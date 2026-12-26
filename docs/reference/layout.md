@@ -243,12 +243,16 @@ The rule and its numbers are in `crates/sim/src/watering.rs`.
 | Two egrets | In the grass beside streets of houses, new quarters and quiet streets |
 | Donkey | In the grass beside quiet streets and in the old quarter |
 | Camel | In the grass beside the road out, 100 m from a police check. There is only one |
+| Zebu, goat | In the pens of a cattle market, three zebus or six goats in each. Six more zebus are tied under its shed |
 
 An animal stands, then strolls to another place of its own ground. It runs there when a bike comes
 closer than 7 m. A cat or a duck also runs from the driver on foot at 3 m, and an egret at 8 m. A donkey and
 the camel are used to people. It never goes on a road, and nobody rides over it. So these animals change nothing in
 a ride, and only show from the Medium level up. The player sees a small one from 45 m and a large one
 from 90 m.
+
+The zebus and goats of a market are for sale. They do not run from a bike, and never leave their pen. They
+show on every level: from 160 m, and from 45 m on Low.
 
 The rule and its numbers are in `crates/sim/src/strays.rs` and its folder.
 
