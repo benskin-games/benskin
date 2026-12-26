@@ -125,8 +125,9 @@ picture and the same material. From the Medium level up, a second layer of thick
 around the camera. It reaches 11 m on Medium, 25 m on Strong and 33 m on Full.
 
 `groves_view.rs` draws [the groves](map.md#groves). Each draw costs a phone more than the triangles in
-it. So all trees around the camera are one mesh on a phone, and up to nine on a computer. While the
-camera moves, another thread makes the next ones. `flora/copse.rs` copies the same
+it. So all trees around the camera are only up to nine meshes. On a phone they are nine squares, and on a
+computer slices around the camera (`groves_view/cut.rs`). A mesh outside the picture costs nothing. On Least and
+Light, the table counts all nine squares. While the camera moves, another thread makes the next ones. `flora/copse.rs` copies the same
 plants into them, and a tree far away is only a few flat
 pictures, or one that looks at the camera.
 
