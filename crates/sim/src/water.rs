@@ -250,7 +250,7 @@ impl Waters {
     /// Whether a bank, a bed or a beach is within this many metres of a place.
     #[must_use]
     pub fn is_near(&self, x: f32, z: f32, metres: f32) -> bool {
-        self.courses().any(|course| course.distance(x, z) < metres)
+        self.courses().any(|course| course.is_near(x, z, metres))
     }
 
     /// The same, without the sea.

@@ -258,6 +258,14 @@ impl Course {
         (between(last.map(|_| 0)), if self.has_an_end() { between(last) } else { f32::MAX })
     }
 
+    /// Whether ground that is not level is less than this many metres away. Most places are far from
+    /// all of it, and that is quick to say.
+    pub(super) fn is_near(&self, x: f32, z: f32, metres: f32) -> bool {
+        let far = self.reach() + metres;
+        let is_far = |area: &Area| area.distance(x, z) >= far;
+        !(self.has_an_end() && self.around.iter().all(is_far)) && self.distance(x, z) < metres
+    }
+
     /// Distance to the ground that is not level: 0 on it.
     pub(super) fn distance(&self, x: f32, z: f32) -> f32 {
         let Some((at, aside, away)) = self.nearest(x, z) else { return f32::MAX };
@@ -319,5 +327,26 @@ impl Course {
             Self::with_rights(points.to_vec(), self.heights.clone(), aways.to_vec(), rights)
         };
         lines.into_iter().map(part).collect()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_quick_answer_for_far_places_is_the_same_as_the_distance() {
+        let line = bent(&[(0.0, 0.0), (120.0, 30.0), (150.0, 160.0)]);
+        for sea in [0.0, -3.0] {
+            let course = Course::even(line.clone(), &[(-9.0, 0.0), (-4.0, -2.0), (9.0, sea)]);
+            for place in 0..900_u16 {
+                let (row, column) = (f32::from(place / 30), f32::from(place % 30));
+                let (x, z) = (column * 10.0 - 70.0, row * 10.0 - 70.0);
+                for metres in [1.0, 6.0, 25.0] {
+                    let is_near = course.distance(x, z) < metres;
+                    assert_eq!(course.is_near(x, z, metres), is_near, "{metres} m from {x}, {z}");
+                }
+            }
+        }
     }
 }
