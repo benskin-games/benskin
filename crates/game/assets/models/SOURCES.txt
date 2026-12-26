@@ -18,6 +18,8 @@ bike-owner-light.glb                507f6dea86fd6a1aae857f26f735a875ee32c892  CC
 bike-owner-small.png                507f6dea86fd6a1aae857f26f735a875ee32c892  CC-BY-4.0  7318980b8d4f30abee3787802f1333a92e4881b9f80ae441f0706e8079258e6d
 bike-owner.glb                      507f6dea86fd6a1aae857f26f735a875ee32c892  CC-BY-4.0  175e2721b3f663b6afb1228437197c401d96861874482a7536ceaccf9d02215c
 bike-umbrella.glb                   8b1d0345f1fa88724aca708f1cf62316d4deb430  CC-BY-4.0  d54301fb0bfb1ac5a0fa507d55d1887c7437ef189a6f3798f10b4a239093b256
+building-abaa-light.glb             de9c7811638f2b859fc44979062a174f4af1dce5  CC-BY-4.0  e55ccb4c7b535ffdd7ab603c47e707345b566206ba43cf9b9f0168ad274e8102
+building-abaa.glb                   de9c7811638f2b859fc44979062a174f4af1dce5  CC-BY-4.0  e2c147a091a9d3f54846360712a21a84f1e2f3444e0d77774297febcbd141791
 building-balcony-house-2.glb        e91d5320deab5dc0e6f78f62cd21daf1ae88488b  CC-BY-4.0  f808f701a4b80677f79930fc03ccf1650ac2baefdf34e894225d1234846dcc91
 building-balcony-house.glb          e91d5320deab5dc0e6f78f62cd21daf1ae88488b  CC-BY-4.0  1bfff7a5487990f43a48df9337911d83c182cead7b83975a85973011857f67e1
 building-bank.glb                 877d26abbda7f30a825ffa502d624c2f44f961e5  CC-BY-4.0  aaff227291a9ec0f92992899d615505355a9847563e05394f7a46144a5af3cca
@@ -55,6 +57,10 @@ building-earth-brick-house-2.glb    e91d5320deab5dc0e6f78f62cd21daf1ae88488b  CC
 building-earth-brick-house.glb      e91d5320deab5dc0e6f78f62cd21daf1ae88488b  CC-BY-4.0  44d317850f9b36eb0cd885efed81927cbb70817830e0396e6ba809be678b605a
 building-eatery.glb               628ae19198f1a9992a381cfb6fbf29553c221ffc  CC-BY-4.0  839db91e9830d625f4a202ee1a0ce40bd1c725274c2f0c16f1b954d5f8dc6251
 building-flats.glb                  91315c775c63570b19370fce6be5e3f692ead085  CC-BY-4.0  3e8ac22f12c7fadb7f2302a9dff98433b2413f8364b7a6a3eeb535dcaccbcf6c
+building-forest-house-2-light.glb   de9c7811638f2b859fc44979062a174f4af1dce5  CC-BY-4.0  9ad73e4914b5a4b4a9112c112ade58eba0a30ce4742e23f29267825787e8389e
+building-forest-house-2.glb         de9c7811638f2b859fc44979062a174f4af1dce5  CC-BY-4.0  8b7dc710756b44ae58e7fbddcf0de80911632156994ec39cad3d1b8bffba17ac
+building-forest-house-light.glb     de9c7811638f2b859fc44979062a174f4af1dce5  CC-BY-4.0  aaafbb376605777efec4bb3b8439db6cb04509ffe8af2e87ec1beefd543925b7
+building-forest-house.glb           de9c7811638f2b859fc44979062a174f4af1dce5  CC-BY-4.0  d3879735c4bb4322930753dacf81f25d70b6e3c479c683759980ad1493f623d6
 building-gate.glb                   253200bc282a95a9c2d6e2fa94ac5508eccce33a  CC-BY-4.0  d6764a807f40faccd8f6c185d02d1de3e859bd91d0fc55e2d716a78a857ad4aa
 building-glass-office.glb         877d26abbda7f30a825ffa502d624c2f44f961e5  CC-BY-4.0  9dcb4f4b3b72ac9269c64bfd36aa5b91cc1b839e5a3421f6cf30a8338da74530
 building-goods-shed-light.glb       2212aeaaec7e52c6b4ef030c992bcf942ef64fd5  CC-BY-4.0  dac6f3e501b3d1401d51e9d8d9f3c7fce19d6845020e345cdb54e997dadf4dc8
@@ -64,8 +70,8 @@ building-half-finished-home-2.glb   e91d5320deab5dc0e6f78f62cd21daf1ae88488b  CC
 building-half-finished-home.glb     e91d5320deab5dc0e6f78f62cd21daf1ae88488b  CC-BY-4.0  2cc896c0a1f46a050843d61f9136e0ace178df398898562b65c52f2f59164ba2
 building-kiosk.glb                  253200bc282a95a9c2d6e2fa94ac5508eccce33a  CC-BY-4.0  cec35023a05a53c7b1fee6b3a3c2e79fc7b8390552e21f289edb5458115b7888
 building-kitchen.glb                253200bc282a95a9c2d6e2fa94ac5508eccce33a  CC-BY-4.0  d99e947759ee0420f8e7ea736c53769eb784ce92b55aadf2a560db21f071057d
-building-lele-monument-light.glb    2212aeaaec7e52c6b4ef030c992bcf942ef64fd5  CC-BY-4.0  79e4d30d7b6b7e754cf88f45d002f2e5f2c085092c4738ebfca63a3a93adbd95
-building-lele-monument.glb          2212aeaaec7e52c6b4ef030c992bcf942ef64fd5  CC-BY-4.0  c3cc56ae01b13f91274895ef2516895939f1f2f0d907b655eaa07b99e67d3d91
+building-lele-monument-light.glb    dfdad7fcde1d730ea92af94a8d4d1f8c899abc0a  CC-BY-4.0  b44a99212893779f1a73e80a4deb7aa232d1587a74dea206eacee09e7f641689
+building-lele-monument.glb          dfdad7fcde1d730ea92af94a8d4d1f8c899abc0a  CC-BY-4.0  9cb23d077e28e6673f67eecd7896dfd9855247b9ca37c751aca58d88a2d379f0
 building-market-gate-light.glb      2212aeaaec7e52c6b4ef030c992bcf942ef64fd5  CC-BY-4.0  f6fc25bce36cc83cf906b4a96e8e464fa7b0cffe0db949f39f3ec557b7ebda15
 building-market-gate.glb            2212aeaaec7e52c6b4ef030c992bcf942ef64fd5  CC-BY-4.0  4d753f513807739c79d8b428b32e3d2ded3ad1bc79cdf5cabbabc93d8e1e161c
 building-market-hall.glb          91315c775c63570b19370fce6be5e3f692ead085  CC-BY-4.0  90f6c1f6fd9f084d86e4f9dbb9f2e6c66bc94d3a0ac9bcca3579ba55ab4dfb38
@@ -86,8 +92,8 @@ building-ministry-tower.glb         bd6359477ff56a8d344b66485dc17d3d0dcec890  CC
 building-monument.glb               b3c83dc26e312979e00387294f0dffb6228f9af2  CC-BY-4.0  f62f2f49dcd9db267bc7123b48e46b9125e6b6d4be3daa7b454941099afd1d98
 building-old-wagon-light.glb        2212aeaaec7e52c6b4ef030c992bcf942ef64fd5  CC-BY-4.0  51042334c88654458251e112f65bb67c1d81d9c88b17da42e356e8b03f0a93e5
 building-old-wagon.glb              2212aeaaec7e52c6b4ef030c992bcf942ef64fd5  CC-BY-4.0  e5f3ca9f1cb93eac1ba02291a06fe6cefefb74fa46f17c10630355ce0112158d
-building-parade-stand-light.glb     2212aeaaec7e52c6b4ef030c992bcf942ef64fd5  CC-BY-4.0  cc425445b044519e65f55d93140d6c61c72a1d370ebb8934ac29dbad00b7379f
-building-parade-stand.glb           2212aeaaec7e52c6b4ef030c992bcf942ef64fd5  CC-BY-4.0  1434c8ecadbaf0a492ce4e79a0755745b6613da0de82157615eaef654a2eebc7
+building-parade-stand-light.glb     dfdad7fcde1d730ea92af94a8d4d1f8c899abc0a  CC-BY-4.0  a96adbc12ef6d7bb2d591d57352984439ad926f092182c4f997785b97326ffdc
+building-parade-stand.glb           dfdad7fcde1d730ea92af94a8d4d1f8c899abc0a  CC-BY-4.0  9110dede24eed3ccfdebe03da6b78a17611c84b0f3f0abd8fe2848fb1ca7dc54
 building-plank-house-2.glb          e91d5320deab5dc0e6f78f62cd21daf1ae88488b  CC-BY-4.0  89ad200defa55c8032e2b40b24fcab8f67c8daf6d78acb73eb18b88efc6f12e0
 building-plank-house.glb            e91d5320deab5dc0e6f78f62cd21daf1ae88488b  CC-BY-4.0  5753e24aaa18f16306af4d0e02edb513549c3bc24e573147e4829b4e7abf2efd
 building-police-hut.glb             7975c1e9daf8ca5c5af8c8dcbec98850fd011ffd  CC-BY-4.0  17c9afe677068f9e7d0ee0f97bf8a661eeacecaa19fc31cd1c8278a46754735d
@@ -117,8 +123,8 @@ building-stadium-wall.glb           222cfee8e3645f48d5c75a558f46d0ba5690b27f  CC
 building-stall-cloth.glb          628ae19198f1a9992a381cfb6fbf29553c221ffc  CC-BY-4.0  218c3c4da5a03da40379c1164b284c9e10741cc2b3b7dc6c8519ca4ff2751036
 building-stall-food.glb           628ae19198f1a9992a381cfb6fbf29553c221ffc  CC-BY-4.0  9d319a6c1d2fdb9ea4c86e2da0fc646687d02da89b9f21f6fa400bfcd9be5204
 building-station-gate.glb         95198048b0aae45d772115ff8114a6dff43ad2b6  CC-BY-4.0  bdc38ac0c7873d6b2896871787e158fb5084f3f024dbed7fd052bd445a2dcad9
-building-station-light.glb          2212aeaaec7e52c6b4ef030c992bcf942ef64fd5  CC-BY-4.0  6037ec50f6b1414de717e29cbd78e8e795ded8f4ef63de70fc30d4fe232ee467
-building-station.glb                2212aeaaec7e52c6b4ef030c992bcf942ef64fd5  CC-BY-4.0  d8e85969ca161d16ac5a1e067ae7fc6127022c9284a97eb772ead61c0fdb0ea4
+building-station-light.glb          dfdad7fcde1d730ea92af94a8d4d1f8c899abc0a  CC-BY-4.0  1186995ef1753872bc38b07dcfb0e08e37ec79232417a87a922f17e1d5bb12db
+building-station.glb                dfdad7fcde1d730ea92af94a8d4d1f8c899abc0a  CC-BY-4.0  dc209efc27fc08610f343c5f5562549ab53bc3c5a3d8cc207b53e5bea13c6f14
 building-stilt-house-2.glb        e91d5320deab5dc0e6f78f62cd21daf1ae88488b  CC-BY-4.0  8db1f961717a0765a00099c3bc4d4da9a19289029324498c7c86c1f31f9a0834
 building-stilt-house.glb          e91d5320deab5dc0e6f78f62cd21daf1ae88488b  CC-BY-4.0  cb4137d8cedc69f47a5f93cf5bf639d752024c9108a7fbdbad95f4521048a828
 building-tin-house.glb              91315c775c63570b19370fce6be5e3f692ead085  CC-BY-4.0  e8290011cbbb9fa5c4479a3a9737c6e97980d4ab193eff6474ce4b946b6bbb42

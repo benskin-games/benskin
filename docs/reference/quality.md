@@ -15,11 +15,11 @@ A browser on a computer counts as a browser. The code asks for the level, never 
 
 | Level | Anti-aliasing | Shadows | Shadow map | Cascades | Shadows reach | Street lamps lit at once | Bulbs of shops and stalls lit at once | Lamps of vehicles that light the road at once | Drops in each block of rain | Splashes and puffs of dust at once | Steps through the clouds |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| Least | off | off | 1024 | 1 | - | 1 | 1 | 1 | 30 | 48 | 4 |
-| Light | off | off | 1024 | 1 | - | 2 | 2 | 2 | 50 | 96 | 4 |
-| Medium | 2 samples | under a strong sun, and in the evening | 2048 | 2 | 25 m | 4 | 6 | 5 | 80 | 160 | 8 |
-| Strong | 4 samples | under a strong sun, and in the evening | 4096 | 4 | 50 m | 6 | 10 | 7 | 120 | 256 | 14 |
-| Full | 8 samples | under a strong sun, and in the evening | 4096 | 4 | 150 m | 10 | 16 | 8 | 180 | 384 | 24 |
+| Least | off | off | 1024 | 1 | - | 1 | 1 | 1 | 60 | 80 | 4 |
+| Light | off | off | 1024 | 1 | - | 2 | 2 | 2 | 100 | 150 | 4 |
+| Medium | 2 samples | under a strong sun, and in the evening | 2048 | 2 | 25 m | 4 | 6 | 5 | 170 | 250 | 8 |
+| Strong | 4 samples | under a strong sun, and in the evening | 4096 | 4 | 50 m | 6 | 10 | 7 | 260 | 400 | 14 |
+| Full | 8 samples | under a strong sun, and in the evening | 4096 | 4 | 150 m | 10 | 16 | 8 | 380 | 600 | 24 |
 
 Some graphics chips do not offer 2 samples: Medium then turns
 anti-aliasing off. Where a chip does not offer 8, Full takes 4.
@@ -47,8 +47,12 @@ nothing. The headlamp of the player always comes first among the lamps that ligh
 Every level shows the same water: muddy puddles, water in the ruts of a wet street, and rings of rain.
 The wheels of bikes and cars, hooves and the feet of everyone who walks push it, and their waves run out and meet each other. At a
 shore they turn back, so a wave only reaches another puddle through water. Before the rain and in its first
-half minute, gusts of wind run over the water and wrinkle it. The rules of the weather
-are the same on all of them.
+half minute, gusts of wind run over the water and wrinkle it.
+
+About half of all rains are torrential, by chance. The others are lighter: fewer drops fall, one sees
+further, and the drops leave single rings. In a downpour, drops hit the water everywhere: it boils, turns
+brown and mirrors little. From Medium up, drops of four sizes hit it, and two on the levels below. Water
+never stands on a speed bump. The rules of the weather are the same on all levels, and in every rain.
 
 | Level | Moving water around the player | What the water mirrors |
 |---|---|---|
@@ -125,8 +129,8 @@ The level says from how far each one shows:
 | Level | Whole building | Main parts of a building | Whole goods, tree or pole | Main parts of them |
 |---|---|---|---|---|
 | Least | up to 20 m | up to 65 m | up to 8 m | up to 25 m |
-| Light | up to 22 m | up to 78 m | up to 10 m | up to 35 m |
-| Medium | up to 50 m | up to 180 m | up to 40 m | up to 110 m |
+| Light | up to 22 m | up to 65 m | up to 10 m | up to 35 m |
+| Medium | up to 42 m | up to 130 m | up to 30 m | up to 85 m |
 | Strong | up to 140 m | up to 440 m | up to 80 m | up to 250 m |
 | Full | up to 280 m | up to 880 m | up to 160 m | up to 500 m |
 
@@ -167,9 +171,10 @@ show no stones beside the roads. They come and go little by little.
 | Strong | 48 m |
 | Full | 65 m |
 
-On Least and Light, the parts of the map more than 250 m away show no buildings. Bushes
+On Least and Light, a part of the map shows no buildings when its middle is more than 170 m away. The
+rows of houses hide most of it. Bushes
 show up to 90 m on Least and up to 110 m on Light. A vehicle shows its plain model
-up to 8 m on Least and 8.5 m on Light. Its light copy follows, up to 30 m and 40 m. Farther away it
+up to 6 m on Least and 6.5 m on Light. Its light copy follows, up to 30 m and 40 m. Farther away it
 is plain boxes.
 
 The plain model of a vehicle has 5,000 to 10,500 triangles, and its light copy at most 1,000. Every

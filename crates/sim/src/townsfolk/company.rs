@@ -138,8 +138,14 @@ impl Company {
             let people = together(&mut Rng::with_seed(seed ^ 0x4B0), hour);
             people.into_iter().map(someone).collect()
         };
-        let member =
-            |(who, number)| Member { who, number, at, towards: haunt.towards, refuge: None };
+        let member = |(who, number)| Member {
+            who,
+            number,
+            at,
+            towards: haunt.towards,
+            refuge: None,
+            is_astray: false,
+        };
         Self {
             number,
             members: who.into_iter().map(member).collect(),
@@ -183,6 +189,26 @@ impl Company {
     /// They go into the next door instead of anywhere else.
     pub fn go_home(&mut self) {
         self.is_going_home = true;
+    }
+
+    /// A bike knocked this one over, and they are here now. While someone else moves them, the others
+    /// wait. `None` once they are back.
+    pub fn strays(&mut self, member: usize, at: Option<Place>) {
+        let member = &mut self.members[member];
+        member.is_astray = at.is_some();
+        let Some(at) = at else { return };
+        let way = minus(at, member.at);
+        let metres = length(way);
+        if metres > 1e-4 {
+            member.towards = (way.0 / metres, way.1 / metres);
+        }
+        (member.at, member.refuge) = (at, None);
+    }
+
+    /// Whether the others wait for someone whom a bike knocked over.
+    #[must_use]
+    pub fn misses_someone(&self) -> bool {
+        self.members.iter().any(|it| it.is_astray)
     }
 
     /// Whether they shall [`think`](Self::think).
@@ -248,7 +274,7 @@ impl Company {
     /// who stand still with fright, more than 1 for those who run.
     pub fn step(&mut self, seconds: f32, hurry: f32, seen: Seen) {
         let stands = self.does != Does::Walks;
-        for member in &mut self.members {
+        for member in self.members.iter_mut().filter(|it| !it.is_astray) {
             member.watch_out(seconds, seen.vehicles, self.way.as_ref(), stands);
         }
         match self.does {
@@ -260,6 +286,9 @@ impl Company {
             Does::Thinks | Does::IsHome => {}
         }
         for at in 0..self.members.len() {
+            if self.members[at].is_astray {
+                continue;
+            }
             let (place, towards) = self.wanted(at);
             self.members[at].follow(place, towards, seconds, hurry);
         }
@@ -285,7 +314,9 @@ impl Company {
             self.sees = Ahead { looks_in: LOOKS_EVERY, aside, is_wide: self.is_wide(way) };
         }
         self.aside += (self.sees.aside - aside).clamp(-ASIDE * seconds, ASIDE * seconds);
-        let waits = furthest > WAITS_FOR || !may_cross(way, gone, pace, seen.vehicles);
+        let waits = self.misses_someone()
+            || furthest > WAITS_FOR
+            || !may_cross(way, gone, pace, seen.vehicles);
         if !waits {
             self.gone += pace * hurry * seconds;
         }
