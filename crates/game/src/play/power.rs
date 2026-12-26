@@ -9,7 +9,7 @@ use benskin_sim::{
     crash::Obstacle,
     power::{
         Cable, CableKind, End, IN_THE_WAY, Network, POINTS, hang,
-        high::{FEET, HighVoltage, WIRES},
+        high::{FEET, HighVoltage},
     },
 };
 use bevy::prelude::*;
@@ -115,17 +115,15 @@ impl Power {
     }
 }
 
-/// The points of each wire of the high voltage, for the spans that start or end this close to a place.
+/// The points of each wire of the high voltage, for those that start or end this close to a place.
 pub(crate) fn high_wires(
     high: &HighVoltage,
     at: Vec2,
     reach: f32,
 ) -> impl Iterator<Item = [Vec3; POINTS]> {
-    let is_near = move |it: (f32, f32)| Vec2::from(it).distance(at) < reach;
-    high.spans
-        .iter()
-        .filter(move |span| span.iter().any(|it| is_near(it.at)))
-        .flat_map(|span| WIRES.map(|wire| HighVoltage::wire(span, wire).map(Vec3::from)))
+    let is_near = move |it: &[f32; 3]| Vec3::from(*it).xz().distance(at) < reach;
+    let near = high.wires.iter().filter(move |ends| ends.iter().any(is_near));
+    near.map(|ends| HighVoltage::hanging(*ends).map(Vec3::from))
 }
 
 /// Hangs the cables of the town.

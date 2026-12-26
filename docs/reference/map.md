@@ -322,11 +322,14 @@ draw call. It follows the poles when they move, and hangs red and white rags on 
 ### High voltage
 
 A line of lattice pylons, 32 m high, brings the power from far away to the large town. It comes in beside the
-road to the other towns, passes the factories, follows the boulevard and leaves in the west. `WAY` in
+road to the other towns, passes north of the factories and leaves in the west. `WAY` in
 `crates/sim/src/power/high.rs` has its bends.
 
+A branch of two pylons leaves the line at the factories. Three wires come down from its last pylon to the
+steel frame of the transformer yard, beside the power station. `crates/sim/src/power/branch.rs` has its places.
+
 Each pylon looks for the nearest free place by itself, 135 m from the last one at most. It keeps off
-roads, houses, trees, shortcuts and parked vehicles. The lowest wire hangs over every roof and tree. A
+roads, houses, trees, shortcuts and parked vehicles. The wires hang over every roof, tree and street pole. A
 test checks this, so a tall new building under the line makes it fail. On a hill the pylons and their wires
 stand higher. `crates/game/src/show/pylons.rs` draws them.
 
