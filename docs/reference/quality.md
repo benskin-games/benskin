@@ -28,9 +28,9 @@ anti-aliasing off. Where a chip does not offer 8, Full takes 4.
 
 A far house has about 30 triangles, on every level. It still shows its doors, its windows, its goods and
 its rust, for it wears pictures of its own model. When a model loads, another thread paints its four
-walls and its roof from it: `show/soup/facade.rs`. All pictures share one sheet of 2,048 by 4,096
-texels: `show/town_view/facades.rs`. The look at half distance wears the same pictures, so the house
-keeps its face when the player comes. When the sheet is full, the next models keep plain colours.
+walls and its roof from it: `show/soup/facade.rs`. All pictures share one sheet: two layers
+of 2,048 by 2,048 texels, in `show/town_view/facades.rs`. The look at half distance wears the same
+pictures, so the house keeps its face when the player comes. When the sheet is full, the next models keep plain colours.
 
 ## The shade of the sun
 

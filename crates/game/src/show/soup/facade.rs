@@ -42,7 +42,7 @@ impl Picture {
     }
 }
 
-/// Where a side has its picture on the common sheet, from 0 to 1.
+/// Where a side has its picture on the common sheet, from 0 to 1. The whole part of `y` is the layer.
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct Spot {
     pub(crate) start: Vec2,

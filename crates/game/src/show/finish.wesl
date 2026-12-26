@@ -27,8 +27,8 @@ struct Finish {
 // and down. `wall_photos.rs` loads them.
 @group(constants::MATERIAL_BIND_GROUP) @binding(101) var photos: texture_2d_array<f32>;
 @group(constants::MATERIAL_BIND_GROUP) @binding(102) var photo_sampler: sampler;
-// The sides of whole models: the colour, and how much of it is glass.
-@group(constants::MATERIAL_BIND_GROUP) @binding(103) var facades: texture_2d<f32>;
+// The sides of whole models: the colour, and how much of it is glass. The whole part of `y` is the layer.
+@group(constants::MATERIAL_BIND_GROUP) @binding(103) var facades: texture_2d_array<f32>;
 
 const SHEET: i32 = 1;
 const WOOD: i32 = 2;
@@ -334,7 +334,7 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     var plain = pbr_input.material.base_color.rgb;
     var pane = 0.0;
 @if(VERTEX_UVS_B) {
-    let shown = textureSample(facades, photo_sampler, in.uv_b);
+    let shown = textureSample(facades, photo_sampler, vec2(in.uv_b.x, fract(in.uv_b.y)), i32(in.uv_b.y));
     if in.uv_b.x >= 0.0 {
         plain *= shown.rgb;
         pane = shown.a;

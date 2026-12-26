@@ -23,8 +23,11 @@ use crate::{
     work,
 };
 
-/// The width and the height of the sheet, in texels.
-const SHEET: UVec2 = UVec2::new(2_048, 4_096);
+/// The width and the height of a layer of the sheet, in texels: an old phone allows no more.
+const LAYER: u32 = 2_048;
+const LAYERS: u32 = 2;
+/// The whole sheet: its layers under each other.
+const SHEET: UVec2 = UVec2::new(LAYER, LAYERS * LAYER);
 /// The sheet has so many smaller copies, itself counted, each one half as wide.
 const COPIES: u32 = 4;
 /// Each picture starts at a multiple of this, so that it does on every copy.
@@ -134,8 +137,11 @@ impl Facades {
             shelf.used += size.x;
             return Some(at);
         }
-        let top = self.shelves.last().map_or(0, |it| it.top + it.high);
-        if top + size.y > SHEET.y || size.x > SHEET.x {
+        let mut top = self.shelves.last().map_or(0, |it| it.top + it.high);
+        if top % LAYER + size.y > LAYER {
+            top = top.next_multiple_of(LAYER);
+        }
+        if size.y > LAYER || top + size.y > SHEET.y || size.x > SHEET.x {
             return None;
         }
         self.shelves.push(Shelf { top, high: size.y, used: size.x });
@@ -152,8 +158,9 @@ impl Facades {
             };
             patch.at = at;
             *spot = Some(Spot {
-                start: (at + EDGE).as_vec2() / SHEET.as_vec2(),
-                size: patch.inner.as_vec2() / SHEET.as_vec2(),
+                // The whole part of `y` is the layer.
+                start: (at + EDGE).as_vec2() / LAYER as f32,
+                size: patch.inner.as_vec2() / LAYER as f32,
             });
             self.new.push(patch);
         }
@@ -170,7 +177,7 @@ fn make_the_sheet(
     paint: Res<TownPaint>,
     mut paints: ResMut<Assets<Finished>>,
 ) {
-    let size = Extent3d { width: SHEET.x, height: SHEET.y, depth_or_array_layers: 1 };
+    let size = Extent3d { width: LAYER, height: LAYER, depth_or_array_layers: LAYERS };
     let mut sheet = Image::new_uninit(
         size,
         TextureDimension::D2,
@@ -209,12 +216,13 @@ fn put(mut arrived: ResMut<Arrived>, images: Res<RenderAssets<GpuImage>>, queue:
     let Some(sheet) = arrived.sheet.and_then(|sheet| images.get(sheet)) else { return };
     for patch in arrived.patches.drain(..) {
         for (copy, texels) in (0..).zip(&patch.copies) {
-            let (at, size) = (patch.at >> copy, patch.size >> copy);
+            let place = UVec2::new(patch.at.x, patch.at.y % LAYER);
+            let (at, size) = (place >> copy, patch.size >> copy);
             queue.write_texture(
                 TexelCopyTextureInfo {
                     texture: &sheet.texture,
                     mip_level: copy,
-                    origin: Origin3d { x: at.x, y: at.y, z: 0 },
+                    origin: Origin3d { x: at.x, y: at.y, z: patch.at.y / LAYER },
                     aspect: TextureAspect::All,
                 },
                 texels,
@@ -259,8 +267,19 @@ mod tests {
     #[test]
     fn a_full_sheet_leaves_the_next_look_plain() {
         let mut facades = Facades::default();
-        assert!(facades.room(SHEET).is_some());
+        for layer in 0..LAYERS {
+            assert_eq!(facades.room(UVec2::splat(LAYER)), Some(UVec2::new(0, layer * LAYER)));
+        }
         assert!(facades.room(UVec2::splat(8)).is_none());
+    }
+
+    #[test]
+    fn no_picture_lies_on_two_layers() {
+        let mut facades = Facades::default();
+        for high in [1_500, 1_000, 900] {
+            let at = facades.room(UVec2::new(LAYER, high)).unwrap();
+            assert!(at.y % LAYER + high <= LAYER, "{high} at {at}");
+        }
     }
 
     #[test]

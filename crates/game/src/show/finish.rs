@@ -106,7 +106,7 @@ pub(crate) struct Finish {
     #[sampler(102)]
     pub(crate) photos: Option<Handle<Image>>,
     /// The sides of the models that show from afar: `town_view/facades.rs`.
-    #[texture(103)]
+    #[texture(103, dimension = "2d_array")]
     pub(crate) facades: Option<Handle<Image>>,
 }
 
