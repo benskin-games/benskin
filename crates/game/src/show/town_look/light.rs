@@ -289,6 +289,10 @@ impl Look {
                 const { &[Vec3::new(-0.6, 2.1, 0.6), Vec3::new(1.4, 2.1, 0.6)] }
             }
             (BuildingKind::Embroiderer, _) => const { &[Vec3::new(-0.2, 1.95, 0.6)] },
+            // The globe beside the door.
+            (BuildingKind::LaneHouse, _) => const { &[Vec3::new(1.15, 2.0, 3.2)] },
+            (BuildingKind::PassageHouse, _) => const { &[Vec3::new(-0.6, 2.2, 3.1)] },
+            (BuildingKind::BalconyHouse, _) => const { &[Vec3::new(0.85, 2.2, 2.6)] },
             // On the pole of the parasol, but for the stand of cloth, which has its own.
             (BuildingKind::Goods, 0) => const { &[Vec3::new(-1.2, 1.7, 0.2)] },
             (BuildingKind::Goods, 1) => const { &[Vec3::new(-1.0, 1.86, 0.78)] },

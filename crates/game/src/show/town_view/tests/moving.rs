@@ -42,7 +42,7 @@ fn the_wheels_of_every_car_stay_on_the_road_while_it_drives() {
         for along in places.filter(|&it| lane.goes_on(it)) {
             let road = |at: (f32, f32)| cars::road(&shape, &town, at);
             let kind = DRIVES[(along / STEP).abs() as usize % DRIVES.len()];
-            let car = standing::on_its_tyres(kind, lane.at(along), lane.ahead(), road);
+            let car = standing::on_its_tyres(kind, lane.at(along), lane.ahead(along), road);
             for (aside, ahead) in kind.tyres() {
                 let axle = Vec3::new(aside, RADIUS, ahead);
                 let up = sprung(&car, axle, road);

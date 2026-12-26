@@ -19,6 +19,8 @@ mod light;
 mod models;
 mod trees;
 
+pub(crate) use floor::slab;
+
 pub use bridges::BridgeLook;
 pub(crate) use dress::dress_of;
 use models::unfinished;
