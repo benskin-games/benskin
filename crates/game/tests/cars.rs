@@ -59,7 +59,7 @@ fn run(app: &mut App, seconds: u32) {
 /// The lane of the main street towards `+z` or `-z`.
 fn main_street(app: &App, towards: f32) -> Option<Lane> {
     let lanes = lanes(&app.world().resource::<Town>().0);
-    lanes.into_iter().find(|it| it.towards == towards)
+    lanes.into_iter().find(|it| !it.is_across && it.towards == towards)
 }
 
 /// Puts the only car on the main street.
