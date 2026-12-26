@@ -207,6 +207,7 @@ impl Look {
     pub(crate) fn stands_alone(self) -> bool {
         self.is_plant()
             || self.is_spread_goods()
+            || matches!(self, Self::Building(BuildingKind::RepairShop, _))
             || scrap::models(self).is_some()
             || port::stands_alone(self)
             || village::stands_alone(self)

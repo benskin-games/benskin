@@ -8,7 +8,8 @@ use benskin::{
     bargain::Agreed,
     bike::{Bike, Controls},
     client::{Client, RideLost},
-    ground::Shape,
+    counter::AtTheCounter,
+    ground::{Shape, Town},
     on_foot::{ChangeSeat, HEIGHT, OnFoot},
     purse::{KIOSK, Purse},
     riders::{RidersPlugin, Traffic, Waving},
@@ -17,8 +18,8 @@ use benskin::{
     weather::Day,
 };
 use benskin_sim::{
-    comfort::Mood, passenger::RunawayOutcome, relief::Relief, runaway::End, tariffs::Tariffs,
-    wallet::Wallet,
+    comfort::Mood, map::BuildingKind, passenger::RunawayOutcome, relief::Relief, runaway::End,
+    tariffs::Tariffs, wallet::Wallet,
 };
 use bevy::{prelude::*, time::TimeUpdateStrategy};
 
@@ -200,10 +201,38 @@ fn nobody_deposits_from_the_road() {
 fn stand_at(app: &mut App, x: f32, z: f32) {
     app.world_mut().write_message(ChangeSeat);
     hold(app, STAY, 90);
+    put_the_driver(app, x, z);
+}
+
+fn put_the_driver(app: &mut App, x: f32, z: f32) {
     let world = app.world_mut();
     let mut drivers = world.query_filtered::<&mut Position, With<OnFoot>>();
     let there = Vec3::new(x, HEIGHT / 2.0, z);
     drivers.iter_mut(world).for_each(|mut place| place.0 = there);
+}
+
+#[test]
+fn every_repair_shop_of_the_town_serves_the_driver_once_at_its_counter() {
+    let mut app = new_app(0, Tariffs::shipped().unwrap());
+    let mut buildings = app.world().resource::<Town>().0.buildings();
+    buildings.retain(|it| it.kind == BuildingKind::RepairShop);
+    assert!(buildings.len() >= 10, "{}", buildings.len());
+    stand_at(&mut app, 0.0, 0.0);
+    for shop in buildings {
+        // Under the edge of its roof.
+        let at = Vec2::from(shop.area.middle()) + Vec2::from(shop.towards) * 2.4;
+        app.world_mut().resource_mut::<Messages<AtTheCounter>>().clear();
+        put_the_driver(&mut app, at.x, at.y);
+        let mut served = 0;
+        for _ in 0..150 {
+            app.update();
+            served += app.world_mut().resource_mut::<Messages<AtTheCounter>>().drain().count();
+        }
+        assert_eq!(served, 1, "at the counter near {at}");
+        // The next shop only serves who left this one.
+        put_the_driver(&mut app, 0.0, 0.0);
+        hold(&mut app, STAY, 5);
+    }
 }
 
 #[test]
