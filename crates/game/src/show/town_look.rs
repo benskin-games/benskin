@@ -9,7 +9,7 @@ use benskin_sim::{
 };
 use bevy::prelude::*;
 
-use crate::{lamps, ministry_look, parts, vehicle_look, wares};
+use crate::{lamps, ministry_look, parts, vehicle_look, village_look, wares};
 
 mod bridges;
 mod clutter;
@@ -101,6 +101,8 @@ impl Look {
             // Through the gate and the yard.
             (BuildingKind::MinistryOffice, _) => &[(0.0, 10.4)],
             (BuildingKind::CouncilHall, _) => &[(0.0, 6.8)],
+            (BuildingKind::EarthHouse, 0) => &[(-0.5, 2.5)],
+            (BuildingKind::EarthHouse, _) => &[(0.78, 2.5)],
             // Under the arches.
             (BuildingKind::TradingHouse, _) => &[(0.0, 3.8)],
             // Through the open gate, past the heap of scrap, into the hut at the back.
@@ -140,7 +142,8 @@ impl Look {
                 | BuildingKind::StadiumWall
                 | BuildingKind::Floodlight
                 | BuildingKind::Goal
-                | BuildingKind::MarketShed,
+                | BuildingKind::MarketShed
+                | BuildingKind::OpenHut,
                 _,
             ) => &[],
         }
@@ -154,7 +157,7 @@ impl Look {
             BuildingKind::Villa | BuildingKind::Shop | BuildingKind::Display => 4,
             BuildingKind::TwoStorey | BuildingKind::Unfinished | BuildingKind::StadiumWall => 3,
             BuildingKind::Rooms | BuildingKind::TradingHouse | BuildingKind::StiltHouse => 2,
-            BuildingKind::Terrace | BuildingKind::Stall => 2,
+            BuildingKind::Terrace | BuildingKind::Stall | BuildingKind::EarthHouse => 2,
             BuildingKind::MinistrySlab | BuildingKind::MinistryOffice => 2,
             _ => 1,
         }
@@ -262,7 +265,9 @@ impl Look {
             Self::Building(BuildingKind::Scrapyard, _) => {
                 Some(["building-scrapyard", "building-scrapyard-simple"])
             }
-            Self::Building(kind, edition) => ministry_look::models(kind, edition),
+            Self::Building(kind, edition) => {
+                ministry_look::models(kind, edition).or_else(|| village_look::models(kind, edition))
+            }
             _ => None,
         }
     }
@@ -289,6 +294,9 @@ impl Look {
             }
             Self::Building(BuildingKind::Scrapyard, _) => models::scrapyard(),
             Self::Vehicle(kind) => vehicle_look::frame(kind),
+            Self::Building(BuildingKind::EarthHouse | BuildingKind::OpenHut, _) => {
+                village_look::frame(self)
+            }
             Self::Building(kind, edition) => ministry_look::frame(kind, edition),
             _ => Vec::new(),
         }

@@ -15,7 +15,7 @@ pub const AROUND: f32 = 1.6;
 /// Someone this far to a side is past the bike, in metres.
 const PAST: f32 = 0.45;
 /// How long the driver needs, in seconds.
-const DRIVER: f32 = 1.1;
+const DRIVER: f32 = 1.3;
 
 /// A side of the bike.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -67,9 +67,9 @@ pub struct Climb {
 fn lasts(hurry: Option<Hurry>) -> f32 {
     match hurry {
         None => DRIVER,
-        Some(Hurry::Rushed) => 1.0,
-        Some(Hurry::Busy | Hurry::Ordinary) => 1.2,
-        Some(Hurry::Unhurried) => 1.6,
+        Some(Hurry::Rushed) => 1.3,
+        Some(Hurry::Busy | Hurry::Ordinary) => 1.7,
+        Some(Hurry::Unhurried) => 2.2,
     }
 }
 

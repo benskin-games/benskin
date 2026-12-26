@@ -9,6 +9,9 @@ pub(super) const RUT_DEPTH: f32 = 0.045;
 /// How far the ruts wander sideways.
 const RUT_WANDER: f32 = 0.5;
 const RUT_WANDER_LENGTH: f32 = 17.0;
+/// From the middle of the groove of a path to its edge, and how far it wanders sideways.
+const GROOVE: f32 = 0.55;
+const GROOVE_WANDER: f32 = 0.12;
 /// Size of the patches of asphalt, and of the areas of dust and red earth.
 const PATCH_LENGTH: f32 = 6.0;
 /// Noise over which the broken edge of the asphalt climbs to its full height.
@@ -34,6 +37,12 @@ pub(super) fn ruts(seed: u32, x: f32, z: f32) -> f32 {
     let middle = RUT_WANDER * noise(seed ^ 0x2b, 0.5, z / RUT_WANDER_LENGTH);
     let from_rut = ((x - middle).abs() - RUT_OFFSET).abs();
     RUT_DEPTH * (1.0 - smooth(0.0, RUT_HALF_WIDTH, from_rut))
+}
+
+/// Depth of the one groove of a path, where everyone goes in single file.
+pub(super) fn groove(seed: u32, x: f32, z: f32) -> f32 {
+    let middle = GROOVE_WANDER * noise(seed ^ 0x2b, 0.5, z / RUT_WANDER_LENGTH);
+    RUT_DEPTH * (1.0 - smooth(0.1, GROOVE, (x - middle).abs()))
 }
 
 /// How much of the old asphalt remains: 0 for none, 1 for its full height.
