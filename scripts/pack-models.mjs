@@ -47,7 +47,10 @@ const ONLY_LIGHT = [
   "prop-wreck-car", "prop-wreck-hatchback", "prop-wreck-minibus",
 ];
 
-/** The fine copies of people. Those of vehicles are not here: a phone on its highest level shows them. */
+/**
+ * The fine copies of whoever walks: people, and the animals of `crossing-`. Only a computer shows them.
+ * Those of vehicles are not here: a phone on its highest level shows them.
+ */
 const FINE_PEOPLE =
   /^models\/(bandit|bike-owner|crossing|driver|grill-cook|handcart-pusher|mechanic|night-guard|passenger|rider|stall-owner|street|uniform)(-[a-z-]+)?-fine\.glb$/;
 

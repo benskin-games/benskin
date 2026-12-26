@@ -45,9 +45,10 @@ const KEEPS: f32 = 1.15;
 
 /// The middle of the clip [`STEER`], where the handlebar is straight, in seconds.
 pub(crate) const STRAIGHT: f32 = 0.5;
-/// Who sits behind a rider with three clients, and how far behind the middle of the bike, in metres.
+/// Who sits behind a rider with three clients, and how far their origin is behind the middle of
+/// the bike, in metres. The first one sits right behind the rider.
 const CLIENTS: [(Passenger, f32); 3] =
-    [(Passenger::LateStudent, 0.46), (Passenger::Grandfather, 0.74), (Passenger::GoatOwner, 1.0)];
+    [(Passenger::LateStudent, 0.57), (Passenger::Grandfather, 0.85), (Passenger::GoatOwner, 1.11)];
 /// Height of the feet of a goat on a lap, above the ground, in metres.
 const LAP: f32 = 0.72;
 
