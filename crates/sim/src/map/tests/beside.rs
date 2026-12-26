@@ -141,9 +141,12 @@ fn every_building_looks_at_its_street() {
         if arena.grown(1.0).contains(x, z) && kind != BuildingKind::StadiumGate {
             continue;
         }
-        // A house with a veranda looks at the shortcut that goes through it, and so do its walls.
-        let looks_at_a_shortcut = matches!(kind, BuildingKind::Veranda | BuildingKind::YardWall)
-            && map.shortcuts.iter().any(|it| it.yard().contains(x, z) || it.yard().overlaps(area));
+        // A house with a veranda looks at the shortcut that goes through it, and walls lead to it.
+        let looks_at_a_shortcut = map.shortcuts.iter().any(|it| match kind {
+            BuildingKind::Veranda => it.yard().contains(x, z) || it.yard().overlaps(area),
+            BuildingKind::YardWall => it.way().area(18.0).contains(x, z),
+            _ => false,
+        });
         assert!(near || looks_at_a_shortcut, "{kind:?} at {x}, {z} looks away");
     }
 }
