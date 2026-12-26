@@ -47,12 +47,18 @@ const ONLY_LIGHT = [
   "prop-wreck-car", "prop-wreck-hatchback", "prop-wreck-minibus",
 ];
 
+/** The fine copies of people. Those of vehicles are not here: a phone on its highest level shows them. */
+const FINE_PEOPLE =
+  /^models\/(bandit|bike-owner|crossing|driver|grill-cook|handcart-pusher|mechanic|night-guard|passenger|rider|stall-owner|street|uniform)(-[a-z-]+)?-fine\.glb$/;
+
 /** The files that the game never opens on a phone, below the folder of the assets. */
 const NEVER_OPENED = [
   // `add-textures.mjs` brings the textures of a phone. Those of a computer may lie here.
   /^textures$/,
   // `side` in `show/photos.rs` gives a phone the photos of 512 px.
   /^(ground|walls)\/[^/]+-1024\.png$/,
+  // `has_a_fine_copy` in `show/walking/far.rs`.
+  FINE_PEOPLE,
   new RegExp(`^models/(${ONLY_LIGHT.join("|")})\\.glb$`),
 ];
 

@@ -41,8 +41,9 @@ pub(crate) use clips::{
     WAIT, WALLOW,
 };
 use coats::wear_coats;
+pub(crate) use far::Body;
 pub(crate) use far::is_far;
-use far::{Body, LightCopies, thin_out_the_far};
+use far::{Copies, wear_the_right_copy};
 pub(crate) use files::Models;
 pub use model::Model;
 pub(crate) use model::{Movement, ZEBU};
@@ -112,7 +113,7 @@ pub struct WalkingPlugin;
 impl Plugin for WalkingPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<Models>()
-            .init_resource::<LightCopies>()
+            .init_resource::<Copies>()
             .init_resource::<chase_view::Looks>()
             .init_resource::<crossing_view::Looks>()
             .add_systems(
@@ -141,7 +142,7 @@ impl Plugin for WalkingPlugin {
                     come_and_go,
                     show,
                     choose_the_look,
-                    thin_out_the_far,
+                    wear_the_right_copy,
                     wear_coats,
                     in_water::show,
                     in_water::keep_the_coat,
@@ -160,7 +161,7 @@ impl Plugin for WalkingPlugin {
 fn load(
     assets: Res<AssetServer>,
     tier: Option<Res<QualityChoice>>,
-    (mut models, mut copies): (ResMut<Models>, ResMut<LightCopies>),
+    (mut models, mut copies): (ResMut<Models>, ResMut<Copies>),
     new: Query<&Model, Added<Model>>,
 ) {
     let level = tier.as_ref().map(|tier| tier.level());
@@ -323,7 +324,7 @@ fn bring_to_life(
         }
         let shape = shape.filter(|_| !has_bones).map(|it| it.0.clone());
         if let Some(mesh) = mesh.filter(|_| has_bones || shape.is_some()) {
-            let body = Body { model: *model, part: shape, whole: mesh.0.clone() };
+            let body = Body::new(*model, shape, mesh.0.clone());
             commands.entity(part).insert(body);
         }
     }

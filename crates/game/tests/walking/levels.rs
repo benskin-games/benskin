@@ -140,3 +140,17 @@ fn is_painted(app: &mut App, model: Model) -> bool {
         && parts
             .all(|it| it.base_color_texture.is_some() && it.metallic_roughness_texture.is_some())
 }
+
+/// The cart comes with the man who pushes it.
+#[test]
+fn a_strong_computer_shows_people_near_the_camera_with_twice_the_triangles() {
+    let mut app = loaded_from_the_start(at_the_best());
+    let start = Instant::now();
+    while triangles(&mut app, Who::Handcart).iter().any(|&it| it < 24_000) {
+        assert!(start.elapsed() < LONGEST_LOAD, "the fine man never came");
+        app.update();
+    }
+    app.insert_resource(on_a_phone(Quality::Low));
+    settle(&mut app);
+    assert!(triangles(&mut app, Who::Handcart).iter().all(|&it| it < 24_000));
+}
