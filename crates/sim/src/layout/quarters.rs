@@ -10,7 +10,7 @@ mod hill;
 mod ministries;
 mod plantation;
 
-pub(crate) use hill::HILLS;
+pub(crate) use hill::HILLS as QUARTER;
 
 /// Something that a quarter or another map puts at one spot, wherever its streets are.
 #[derive(Debug, Clone, Copy)]

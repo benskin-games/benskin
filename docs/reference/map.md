@@ -313,7 +313,16 @@ makes both, and `crates/game/src/show/bumps_view.rs` draws them.
 
 A `Hill` in `Map::hills` is round, with a middle, a radius and a height. It lifts the streets with
 their bumps and holes, the land between them, and whoever stands or rides there.
-The one of the large town is 12 metres high, in `crates/sim/src/layout/quarters/hill.rs`.
+The large town has six:
+
+| Middle, `x`, `z` | Radius | Height | Where |
+|---|---|---|---|
+| -281, -386 | 165 m | 12 m | The hill quarter, in `crates/sim/src/layout/quarters/hill.rs` |
+| 60, -580 | 130 m | 7 m | The boulevard to the bus station. This one and those below are in `crates/sim/src/layout/hills.rs` |
+| 740, -640 | 125 m | 6.5 m | The housing estate |
+| -640, 0 | 95 m | 4 m | In the west, beyond the old quarter |
+| 590, 300 | 95 m | 4 m | East of the stadium |
+| 180, 560 | 95 m | 4 m | South of the market |
 
 - It is steepest half way up: 1.5 times its height divided by its radius. No hill is steeper than
   `Hill::STEEPEST`, which is 12%.
@@ -324,6 +333,10 @@ The one of the large town is 12 metres high, in `crates/sim/src/layout/quarters/
   of the ground: its bank is level.
 - A building on a hill stands as high as the ground at its front, so its door is free. A base of stones
   fills what is open under its lower side, and the hill covers the foot of its upper side.
+- No hill of the large town is rounder than the one of the hill quarter, so the pieces of its roads
+  still meet within 3 cm. A high hill has to be a wide one, and the ground of a phone has few triangles
+  left for its area.
+- Nobody lays goods beside the road where a hill is steep.
 - Where the ground of the large town falls more than 10 cm under a house, only a `HillHouse` stands. Its
   model has a base and stairs of its own, and stands by the first step of those.
 

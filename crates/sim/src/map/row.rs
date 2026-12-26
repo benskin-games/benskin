@@ -101,7 +101,9 @@ impl Map {
             if has_goods {
                 let from = goods_beside(street) - GOODS_SIZE.1 / 2.0;
                 let goods = street.building(BuildingKind::Goods, side, middle, from, variant);
-                if self.is_open(&goods.area, crossings)
+                // They would roll down a slope.
+                if !self.is_steep(&goods.area)
+                    && self.is_open(&goods.area, crossings)
                     && buildings.iter().all(|it| !it.area.overlaps(goods.area.grown(1.5)))
                 {
                     buildings.push(goods);
