@@ -72,10 +72,6 @@ const PARTS_SEED: u64 = 0xB0C4_E17A_5EED_0069;
 const YARDS_SEED: u64 = 0x5AFE_C0DE_4A2D_0199;
 /// Keeps second clients apart as well.
 const PAIR_SEED: u64 = 0x2C11_E475_5EED_0198;
-/// Keeps people who move house apart as well.
-const MOVING_SEED: u64 = 0x3B0F_11E5_5EED_0225;
-/// And where the clients go.
-const WAYS_SEED: u64 = 0xD157_A9CE_5EED_0083;
 /// Chance that the driver crashes on a usual ride, into any obstacle, at half of the top speed or more.
 const CRASH_CHANCE: f32 = 0.02;
 /// Share of the day after which it is dark: about 18:30, on a day from 7:00 to 22:00.
@@ -95,7 +91,7 @@ pub struct Driver {
     /// The parts that are broken in the morning.
     pub broken: Broken,
     /// Whether they repair the bike as soon as they have the money. The others wait for the
-    /// evening.
+    /// evening. Nobody repairs on credit.
     pub repairs_at_once: bool,
     /// How they look after the parked bike.
     pub habit: Habit,
@@ -156,6 +152,8 @@ pub struct DayReport {
     pub net: i64,
     /// What is on the bike in the evening.
     pub kit: Kit,
+    /// The parts that are still broken, because the money was not enough.
+    pub broken: Broken,
     /// The money in the evening. It is a debt when the driver could not pay everything.
     pub wallet: Wallet,
     /// Which bike the driver has in the evening.
@@ -227,8 +225,8 @@ pub fn play_under(sky: &Sky, driver: impl Into<Driver>, tariffs: &Tariffs, seed:
     let mut strangers = Rng::with_seed(seed ^ STRANGER_SEED);
     let mut yards = Rng::with_seed(seed ^ YARDS_SEED);
     let mut waves = Rng::with_seed(seed ^ PAIR_SEED);
-    let mut movers = Rng::with_seed(seed ^ MOVING_SEED);
-    let mut wishes = Rng::with_seed(seed ^ WAYS_SEED);
+    let mut movers = moving::dice(seed);
+    let mut wishes = ways::dice(seed);
     let mut elapsed = 0;
     let mut rides = 0;
 
@@ -375,7 +373,7 @@ pub fn play_under(sky: &Sky, driver: impl Into<Driver>, tariffs: &Tariffs, seed:
         }
     }
 
-    broken.repair_overnight(&mut wallet, tariffs);
+    broken.repair(Pays::Both, &mut wallet, tariffs);
     wallet.end_the_day(tariffs);
     parking.buy_back_in_the_evening(&mut kit, &mut wallet, tariffs);
     if let Some(sleeps) = driver.sleeps {
@@ -384,7 +382,8 @@ pub fn play_under(sky: &Sky, driver: impl Into<Driver>, tariffs: &Tariffs, seed:
     let Parking { loan, stolen, .. } = parking;
     owners.iter_mut().for_each(Temper::sleep);
     let respect = others.respect;
-    DayReport { rides, net: wallet.total() - morning, kit, wallet, respect, loan, stolen, owners }
+    let net = wallet.total() - morning;
+    DayReport { rides, net, kit, broken, wallet, respect, loan, stolen, owners }
 }
 
 /// What a crash with this many clients on board breaks.

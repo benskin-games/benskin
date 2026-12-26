@@ -11,6 +11,14 @@ use crate::{
     weather::Weather,
 };
 
+/// Keeps where the clients go apart from the other luck of a day.
+const WAYS_SEED: u64 = 0xD157_A9CE_5EED_0083;
+
+/// Where the clients of this day go.
+pub(super) fn dice(seed: u64) -> Rng {
+    Rng::with_seed(seed ^ WAYS_SEED)
+}
+
 /// How long the driver is busy with a ride on which the chances of a day are the usual ones, in
 /// seconds: a check, or a crash.
 const USUAL_RIDE: f32 = 80.0;

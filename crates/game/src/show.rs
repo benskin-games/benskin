@@ -83,6 +83,7 @@ pub mod shake;
 pub(crate) mod shore;
 pub mod showers;
 pub mod sign;
+pub mod sitting;
 pub mod sky;
 pub(crate) mod smooth;
 pub(crate) mod soil_look;

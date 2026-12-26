@@ -1,6 +1,7 @@
 use super::*;
 use crate::{
     destination::Destinations, map::Object, region::Region, spots::Places, waiting::WaitingPlaces,
+    water::LEVEL,
 };
 
 /// The part of the map around a street.
@@ -196,7 +197,8 @@ fn no_plant_stands_in_the_water_or_on_a_beach() {
     assert!(trees.iter().filter(beside).count() > 100, "the rivers lost their trees");
     for plant in trees.iter().chain(&low).filter(beside) {
         let (x, z) = plant.at;
-        assert!(map.waters.bed(x, z) > -0.01, "{plant:?}");
+        assert!(map.waters.bed(x, z) > LEVEL + 0.3, "{plant:?}");
+        assert!(map.waters.out_at_sea(x, z) < -9.0, "{plant:?}");
         assert!(map.waters.bridge_at(x, z).is_none(), "{plant:?} on a bridge");
     }
     let groves = Groves::of(&map);
