@@ -31,6 +31,8 @@ The moon and the lamps cast none. The browser draws one cascade at most.
 The level also sets how many cars drive around the player. It is 3 on Least, 4 on Light,
 8 on Medium, 12 on Strong and 16 on Full. Every level has the same parked vehicles.
 
+On Least and Light, a crash throws at most 4 fragments of the bike at a time. The levels above throw all of them.
+
 Everything also has a soft dark patch under it. It fades out with the distance: on Strong and Full
 twice as far away as on the levels below.
 
