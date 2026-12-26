@@ -1,7 +1,8 @@
-use benskin_sim::{map::Map, region::Region};
+use benskin_sim::{map::Map, region::Region, relief::Relief};
 use bevy::ecs::system::RunSystemOnce;
 
 use super::*;
+use crate::flora::Thicket;
 
 /// The most triangles of the forest all around a camera, on the lowest level. A phone sees about
 /// a third of them at once.
@@ -13,17 +14,19 @@ fn all_around(level: Level, at: (f32, f32)) -> usize {
     let (x, z) = net.out(at.into()).into();
     let forest = Forest::of(&map).expect("the village stands in a forest");
     let relief = Relief::of(&map);
-    let stands: Vec<_> = details(level).iter().map(|it| (it.1, Stand::grown(it.1))).collect();
+    let stand = Stand::grown(details(level).iter().map(|it| it.1));
     let (column, row) = ((x / SQUARE).round() as i32, (z / SQUARE).round() as i32);
     let squares = (-10..=10).flat_map(|dx| (-10..=10).map(move |dz| (column + dx, row + dz)));
     let counts = squares.filter_map(|square| {
         let area = area_of(square);
-        let detail = detail_at(level, area.distance(x, z), None)?;
-        let stand = &stands.iter().find(|it| it.0 == detail)?.1;
+        detail_at(level, area.distance(x, z), None)?;
         let near = relief.within(&net.part(&area).grown(SQUARE));
-        Some(grown(&forest, &near, &[], (net, square), stand, detail).triangles())
+        let from = (level, Vec2::new(x, z));
+        Some(grown(&forest, &near, &[], (net, square), &stand, from).triangles())
     });
-    counts.sum()
+    let near: usize = counts.sum();
+    let pictures = afar::pictures(&forest, &relief, level, (net, Vec2::new(x, z)));
+    near + pictures.iter().map(Thicket::triangles).sum::<usize>()
 }
 
 #[test]
@@ -59,4 +62,31 @@ fn the_forest_leaves_with_its_map() {
     world.insert_resource(Town(Map::of(Region::FirstRoad, 21)));
     world.run_system_once(prepare).unwrap();
     assert!(!world.contains_resource::<Wood>() && world.resource::<Squares>().here.is_empty());
+}
+
+/// Nobody sees a plant change its model: until the next mesh of its square starts, and a little
+/// later, the last one holds every step that may show.
+#[test]
+fn a_square_holds_every_step_that_shows() {
+    let mut rng = fastrand::Rng::with_seed(5);
+    let area = area_of((0, 0));
+    let mut place = |wide: f32| Vec2::new(rng.f32() - 0.5, rng.f32() - 0.5) * wide;
+    let mut right = 0;
+    for level in Level::ALL {
+        for _ in 0..4_000 {
+            let grew = place(300.0);
+            let (now, plant) = (grew + place(50.0), place(SQUARE));
+            if is_outdated(level, &area, grew, now) {
+                continue;
+            }
+            right += 1;
+            let holds: Vec<_> = steps_at(level, plant.distance(grew)).map(|it| it.1).collect();
+            let away = plant.distance(now);
+            let shows = steps(level).filter(|(span, _)| span.shown(away) > 0.0);
+            for (span, detail) in shows {
+                assert!(holds.contains(&detail), "{level:?} {detail:?} {span:?} at {away} m");
+            }
+        }
+    }
+    assert!(right > 1_000, "only {right} squares were right");
 }

@@ -25,9 +25,19 @@ impl Span {
         1.0 + 0.1 * at
     }
 
+    /// Where a copy must begin to go so that nothing of it shows from `end` on, in metres.
+    pub(crate) fn before(end: f32) -> f32 {
+        ((end - 1.0) / 1.1).floor()
+    }
+
     /// Nothing of the copy shows from here on, in metres.
     pub(crate) fn end(self) -> f32 {
         self.until + Self::fade(self.until)
+    }
+
+    /// Where it begins to go, in metres.
+    pub(crate) fn until(self) -> f32 {
+        self.until
     }
 
     /// Whether some of the copy shows at a distance that differs by `margin` at most from this one.

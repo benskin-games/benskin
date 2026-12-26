@@ -4,10 +4,11 @@
 
 use std::{collections::HashMap, f32::consts::PI, sync::LazyLock};
 
+use benskin_sim::forest::TreeKind;
 use bevy::{math::Rect, prelude::*};
 
 use super::{
-    Detail, grown, has_portrait,
+    Detail, forest, grown, has_portrait,
     plant::Plant,
     sheet::{CUT, Canvas, Sheet, image_of},
 };
@@ -21,6 +22,8 @@ const ALBUM: usize = 2048;
 /// The highest and the lowest picture, in texels. A tree of this many metres or more gets the highest.
 const HIGHEST: (usize, f32) = (256, 6.0);
 const LOWEST: f32 = 96.0;
+/// The highest one of a tree of the forest, which nobody sees alone.
+const WILD: usize = 176;
 /// Smaller copies of the album. The sides of each picture are a multiple of what the smallest needs.
 const COPIES: u32 = 5;
 const STEP: usize = 1 << (COPIES - 1);
@@ -53,8 +56,16 @@ impl Frame {
     }
 }
 
+/// Who sits for a portrait.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub(super) enum Sitter {
+    Planted(Look),
+    /// A tree of the forest: its kind and its edition.
+    Wild(TreeKind, u8),
+}
+
 struct Frames {
-    all: HashMap<Look, Frame>,
+    all: HashMap<Sitter, Frame>,
     /// The height of the album, in texels.
     high: usize,
 }
@@ -64,18 +75,28 @@ static FRAMES: LazyLock<Frames> = LazyLock::new(Frames::find);
 
 /// The frame of this plant, if it has pictures.
 pub(crate) fn frame(look: Look) -> Option<Frame> {
-    FRAMES.all.get(&look).copied()
+    FRAMES.all.get(&Sitter::Planted(look)).copied()
+}
+
+/// The frame of a tree of the forest.
+pub(super) fn frame_of_wild(kind: TreeKind, edition: u8) -> Option<Frame> {
+    FRAMES.all.get(&Sitter::Wild(kind, edition)).copied()
 }
 
 /// What a picture shows of a plant.
-fn plant_of(look: Look) -> Option<Plant> {
-    grown(look, Detail::Some)
+fn plant_of(sitter: Sitter) -> Option<Plant> {
+    match sitter {
+        Sitter::Planted(look) => grown(look, Detail::Some),
+        Sitter::Wild(kind, edition) => Some(forest::wild(kind, edition, Detail::Some)),
+    }
 }
 
 impl Frames {
     fn find() -> Self {
-        let looks = Look::all().filter(|look| has_portrait(*look));
-        let mut frames: Vec<(Look, Frame)> = looks
+        let planted = Look::all().filter(|look| has_portrait(*look)).map(Sitter::Planted);
+        let wild = forest::editions().map(|(kind, edition)| Sitter::Wild(kind, edition));
+        let mut frames: Vec<(Sitter, Frame)> = planted
+            .chain(wild)
             .filter_map(|look| {
                 let corners: Vec<Vec3> = plant_of(look)?.faces().into_iter().flatten().collect();
                 let wide = corners.iter().map(|it| it.xz().length()).fold(0.0, f32::max);
@@ -85,7 +106,8 @@ impl Frames {
                 let share = ((high - low) / HIGHEST.1).min(1.0);
                 // The plant leaves the edges free. A wide one gets a lower picture, so that a row holds it.
                 let widest = (ALBUM / VIEWS / STEP * STEP) as f32 - 2.0 * FREE - 0.5;
-                let tall = (HIGHEST.0 as f32 * share).max(LOWEST) - 2.0 * FREE;
+                let highest = if matches!(look, Sitter::Wild(..)) { WILD } else { HIGHEST.0 };
+                let tall = (highest as f32 * share).max(LOWEST) - 2.0 * FREE;
                 let metre = (tall / (high - low)).min(widest / (2.0 * wide));
                 let tall = whole((high - low) * metre + 2.0 * FREE);
                 let across = whole(2.0 * (wide * metre + FREE));
@@ -130,7 +152,7 @@ fn halvings(largest: u32) -> u32 {
 /// this many texels along a side.
 pub(super) fn album(sheet: &Sheet, largest: u32) -> Image {
     let smaller = halvings(largest);
-    let frames: Vec<(Look, Frame)> =
+    let frames: Vec<(Sitter, Frame)> =
         FRAMES.all.iter().map(|(look, frame)| (*look, *frame)).collect();
     let pictures = work::on_all_cores(&frames, |&(look, frame)| {
         let plant = plant_of(look).unwrap_or_default();
@@ -214,7 +236,7 @@ fn portrait(plant: &Plant, frame: Frame, view: usize, sheet: &Sheet) -> Canvas {
 mod tests {
     use super::*;
 
-    fn album_of_plants() -> &'static HashMap<Look, Frame> {
+    fn album_of_plants() -> &'static HashMap<Sitter, Frame> {
         &FRAMES.all
     }
 
@@ -222,6 +244,8 @@ mod tests {
     fn no_picture_lies_over_another_one() {
         let frames: Vec<_> = album_of_plants().iter().collect();
         println!("{} plants, {ALBUM} x {} texels", frames.len(), FRAMES.high);
+        // Some phones take no larger picture.
+        assert!(FRAMES.high <= 4096);
         let area = |frame: &Frame| {
             let long = UVec2::new(frame.size.x * VIEWS as u32, frame.size.y);
             URect::from_corners(frame.corner, frame.corner + long)

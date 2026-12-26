@@ -78,12 +78,14 @@ pub(super) fn bamboo(plant: &mut Plant, detail: Detail, rng: &mut Rng) {
 
 /// A small field.
 pub(super) fn maize(plant: &mut Plant, detail: Detail, rng: &mut Rng) {
-    let (rows, blades) = match detail {
-        Detail::Best => (4u8, 8u8),
-        Detail::Good => (4, 7),
-        Detail::Some => (4, 4),
+    const BLADES: u8 = 8;
+    // Those that show from further away are the same ones.
+    let (rows, every) = match detail {
+        Detail::Best | Detail::Good => (4u8, 1),
+        Detail::Some => (4, 2),
         Detail::Far => (2, 3),
     };
+    let seed = rng.u64(..);
     let apart = 1.9 / f32::from(rows);
     for number in 0..rows * rows {
         let place =
@@ -93,11 +95,13 @@ pub(super) fn maize(plant: &mut Plant, detail: Detail, rng: &mut Rng) {
         let stalk = paint(Cell::Stem, 0.95, 1.05, 0.8);
         plant.stem(&[(foot - Vec3::Y * 0.05, 0.02), (foot + Vec3::Y * high, 0.009)], 3, stalk);
         let first = rng.f32() * TAU;
-        for blade in 0..blades {
-            let up = (f32::from(blade) + 0.7) / f32::from(blades);
+        for blade in (0..BLADES).step_by(every) {
+            let rng = &mut Rng::with_seed(seed ^ u64::from(number) << 20 ^ u64::from(blade) << 8);
+            rng.u64(..);
+            let up = (f32::from(blade) + 0.7) / f32::from(BLADES);
             let arch = Arch { long: 0.85 - 0.25 * up, steep: 1.0, falls: 1.9 };
-            // They leave the stalk on two sides, in turns.
-            let turn = first + f32::from(blade) * PI + 0.7 * (rng.f32() - 0.5);
+            // They leave the stalk on two sides, two and two.
+            let turn = first + f32::from(blade / 2) * PI + 0.7 * (rng.f32() - 0.5);
             let color = Vec3::new(1.08, 1.12, 0.85) * (0.68 + 0.36 * up);
             let strip =
                 Strip { paint: Paint { cell: Cell::Blade, color }, wide: 0.1, fold: Some(0.4) };
@@ -157,18 +161,28 @@ pub(super) fn cocoyam(plant: &mut Plant, detail: Detail, rng: &mut Rng) {
 
 /// Two rows of tea, cut flat at the height of a hand. The next plant of the field goes on with them.
 pub(super) fn tea(plant: &mut Plant, detail: Detail, rng: &mut Rng) {
-    let (sides, twigs, larger) = match detail {
-        Detail::Best => (12u8, 150u8, 0.8),
-        Detail::Good => (10, 80, 1.0),
-        Detail::Some => (4, 6, 1.7),
-        Detail::Far => (3, 0, 1.0),
+    /// The first twigs show at every distance but the furthest one, and they are larger.
+    const OUTLINE: u8 = 10;
+    let (sides, twigs) = match detail {
+        Detail::Best => (12u8, 150u8),
+        Detail::Good => (10, 80),
+        Detail::Some => (6, OUTLINE),
+        Detail::Far => (0, 0),
     };
-    for row in [-1.05, 1.05] {
+    let seed = rng.u64(..);
+    for row in [-1.05_f32, 1.05] {
         let inside = Paint { cell: Cell::Mass, color: Vec3::new(0.95, 1.12, 0.6) };
         // It goes below the ground, because a field lies on a slope.
         let middle = Vec3::new(0.0, 0.2, row);
-        plant.ball(middle, Vec3::new(2.35, 0.62, 0.72), sides, inside, [0.4, 1.0]);
-        for _ in 0..twigs {
+        if detail == Detail::Far {
+            plant.hedge(Vec3::new(0.0, -0.3, row), Vec3::new(2.35, 1.14, 0.72), inside, [0.4, 1.0]);
+        } else {
+            plant.ball(middle, Vec3::new(2.35, 0.62, 0.72), sides, inside, [0.4, 1.0]);
+        }
+        // Another row does not depend on how many twigs this one has.
+        let rng = &mut Rng::with_seed(seed ^ u64::from(row > 0.0));
+        for number in 0..twigs {
+            let larger = if number < OUTLINE { 1.7 } else { 0.9 };
             let (along, across) = (rng.f32() * 2.0 - 1.0, rng.f32() * 2.0 - 1.0);
             // Young leaves stand up on the flat top. Those of the sides look outwards.
             let high = 0.86 - 0.42 * across.abs().powi(4);

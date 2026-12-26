@@ -7,7 +7,7 @@ use fastrand::Rng;
 
 use super::{
     Detail,
-    crown::{Cloud, Crown},
+    crown::{Cloud, Crown, OUTLINE},
     plant::{Paint, Plant},
     sheet::Cell,
 };
@@ -297,39 +297,50 @@ pub(super) fn coffee(plant: &mut Plant, detail: Detail, rng: &mut Rng) {
     let mut clouds = ring(4, 0.52, 0.72, half, 0.1, rng);
     clouds.extend(ring(3, 0.34, 1.35, half * 0.92, 0.1, rng));
     clouds.push((Vec3::new(0.0, 1.82, 0.0), Vec3::new(0.4, 0.36, 0.4)));
-    let shown = match detail {
-        Detail::Best | Detail::Good => clouds.as_slice(),
-        // From far, a few large ones hide the others.
-        Detail::Some => &[
-            (Vec3::new(0.0, 0.75, 0.0), Vec3::new(1.0, 0.5, 1.0)),
-            (Vec3::new(0.0, 1.5, 0.0), Vec3::new(0.72, 0.55, 0.72)),
-        ],
-        Detail::Far => &[(Vec3::new(0.0, 1.1, 0.0), Vec3::new(0.95, 0.95, 0.95))],
-    };
+    // Its leaves hide all of them. They are the same ones at every distance, and so is its outline.
+    let shown = [
+        (Vec3::new(0.0, 0.75, 0.0), Vec3::new(1.0, 0.5, 1.0)),
+        (Vec3::new(0.0, 1.5, 0.0), Vec3::new(0.72, 0.55, 0.72)),
+    ];
     let crown = Crown {
         trunk: &trunk,
         bark: paint(Cell::PaleBark, [0.8, 0.74, 0.66]),
         branches_from: 0,
-        clouds: shown,
+        clouds: &shown,
         leaves: paint(Cell::Long, [0.72, 0.92, 0.66]),
-        // On the light levels, a picture shows its fruit.
-        flowers: (detail == Detail::Some)
-            .then_some((paint(Cell::Blossom, [0.62, 0.5, 0.42]), 0.12)),
+        flowers: None,
         twig: 0.52,
-        thick: 4.2,
+        thick: 5.6,
         hangs: 0.4,
     };
-    crown.grow(plant, detail, rng);
+    let (share, larger) = OUTLINE;
+    match detail {
+        Detail::Far => crown.grow(plant, detail, rng),
+        _ => crown.grow_with((share * 0.7, larger), plant, detail, rng),
+    }
+    // The fruit of a branch, as far as its first and its last one.
+    let fruit = |branch: usize, number: f32, aside: f32, up: f32| {
+        let (cloud, half) = clouds[branch % 7];
+        let turn = Vec2::from_angle(branch as f32 * 2.4 + aside);
+        let out = 0.78 + 0.07 * number;
+        cloud + Vec3::new(turn.x * out, 0.45 - 0.5 * out + up, turn.y * out) * half
+    };
+    if detail == Detail::Some {
+        // One picture stands for all fruit of a branch.
+        let ripe = paint(Cell::Blossom, [0.55, 0.3, 0.26]);
+        for branch in 0..15 {
+            let ends = [-0.5, 5.5].map(|number| fruit(branch, number, 0.25, 0.08));
+            let aside = (ends[1] - ends[0]).cross(Vec3::Y);
+            plant.twig(ends.into(), aside, [Vec3::Y; 2], ripe, [0.8, 1.0], rng);
+        }
+    }
     if matches!(detail, Detail::Best | Detail::Good) {
         let ripe = [[0.85, 0.13, 0.09], [0.7, 0.08, 0.08], [0.9, 0.42, 0.12], [0.5, 0.6, 0.2]];
         let sides = if detail == Detail::Best { 6 } else { 4 };
         for number in 0..90usize {
             // They sit close together along a branch.
-            let (cloud, half) = clouds[number / 6 % 7];
-            let turn = Vec2::from_angle((number / 6) as f32 * 2.4 + rng.f32() * 0.5);
-            let out = 0.78 + 0.07 * (number % 6) as f32;
-            let up = 0.45 - 0.5 * out + 0.16 * rng.f32();
-            let at = cloud + Vec3::new(turn.x * out, up, turn.y * out) * half;
+            let (aside, up) = (rng.f32() * 0.5, 0.16 * rng.f32());
+            let at = fruit(number / 6, (number % 6) as f32, aside, up);
             let color = Vec3::from(ripe[[0, 1, 0, 2, 1, 3][number % 6]]) * 1.2;
             let skin = Paint { cell: Cell::PaleBark, color };
             plant.ball(at, Vec3::splat(0.04), sides, skin, [0.75, 1.0]);
@@ -356,7 +367,8 @@ pub(super) fn bougainvillea(plant: &mut Plant, detail: Detail, rng: &mut Rng) {
         thick: 5.0,
         hangs: 0.25,
     };
-    crown.grow(plant, detail, rng);
+    // It never turns to the camera, so no picture of it takes over from far.
+    crown.grow_with(OUTLINE, plant, detail, rng);
 }
 
 /// Leaves down to the ground.

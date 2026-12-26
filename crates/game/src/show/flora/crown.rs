@@ -53,7 +53,10 @@ fn branch(from: Vec3, to: Vec3, radius: f32, steps: u8) -> Vec<(Vec3, f32)> {
 
 /// How many of the twigs of a crown every step of detail shows, and how large they are. They make its
 /// outline, so it stays the same from any distance.
-const OUTLINE: (f32, f32) = (0.36, 1.42);
+pub(super) const OUTLINE: (f32, f32) = (0.36, 1.42);
+/// The same, for a crown that only throws a shadow. Fewer twigs are larger, so that it hides as much of
+/// the sky.
+const SHADOW: (f32, f32) = (0.085, 2.15);
 /// How large the twigs are that fill the crown up close.
 const INSIDE: f32 = 0.92;
 
@@ -72,6 +75,18 @@ impl Crown<'_> {
     /// Each step of detail has the branches and the twigs of the step below it, at the same places, and
     /// more twigs between them.
     pub(super) fn grow(&self, plant: &mut Plant, detail: Detail, rng: &mut Rng) {
+        let outline = if detail == Detail::Far { SHADOW } else { OUTLINE };
+        self.grow_with(outline, plant, detail, rng);
+    }
+
+    /// The same, with this share of its twigs as its outline, this much larger.
+    pub(super) fn grow_with(
+        &self,
+        (outline, larger): (f32, f32),
+        plant: &mut Plant,
+        detail: Detail,
+        rng: &mut Rng,
+    ) {
         let (sides, steps) = match detail {
             Detail::Best => (14, 6),
             Detail::Good => (10, 5),
@@ -99,12 +114,10 @@ impl Crown<'_> {
                 }
             }
         }
-        // From far, fewer twigs are larger, so that the crown hides as much of the sky.
-        let (outline, larger, all) = match detail {
-            Detail::Best => (OUTLINE.0, OUTLINE.1, 2.1),
-            Detail::Good => (OUTLINE.0, OUTLINE.1, 1.5),
-            Detail::Some => (OUTLINE.0, OUTLINE.1, 0.0),
-            Detail::Far => (0.085, 2.15, 0.0),
+        let all = match detail {
+            Detail::Best => 2.1,
+            Detail::Good => 1.5,
+            Detail::Some | Detail::Far => 0.0,
         };
         if self.thick > 0.0 && detail != Detail::Far {
             for &(cloud, size) in self.clouds {
