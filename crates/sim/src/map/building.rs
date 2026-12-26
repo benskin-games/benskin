@@ -109,6 +109,10 @@ pub enum BuildingKind {
     OpenHut,
 }
 
+/// Where the chair on the right of a plastic table stands, seen from the table: along the front, and
+/// towards the wall, in metres. The one on the left stands opposite. Both look at the table.
+pub const CHAIR: (f32, f32) = (0.68, 0.1);
+
 impl BuildingKind {
     /// Every kind.
     pub const ALL: [Self; 49] = [
@@ -162,6 +166,17 @@ impl BuildingKind {
         Self::EarthHouse,
         Self::OpenHut,
     ];
+
+    /// Where the plastic tables of a bar stand, along its front, in metres from the middle. This is
+    /// for one of the two looks of a [`Terrace`](Self::Terrace). Other kinds have none.
+    #[must_use]
+    pub fn tables(self, look: u8) -> &'static [f32] {
+        match (self, look % 2) {
+            (Self::Terrace, 0) => &[-1.95, 0.25],
+            (Self::Terrace, _) => &[1.95, -0.25],
+            _ => &[],
+        }
+    }
 
     /// Its size along the street, across it, and its height, in metres: that of its model.
     #[must_use]

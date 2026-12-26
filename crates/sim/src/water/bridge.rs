@@ -8,6 +8,8 @@ use crate::map::{Lot, Street};
 
 /// Each end lies at least this far on level ground, in metres.
 const RESTS_ON: f32 = 0.4;
+/// The river is at most as wide under a bridge as so close to it, in metres.
+const WIDE_NEAR: f32 = 14.0;
 /// A bridge at one of the places with paving stones is this close to it, in metres.
 const NEAR_THE_PLACE: f32 = 30.0;
 
@@ -75,6 +77,23 @@ pub struct Bridge {
     pub kind: BridgeKind,
 }
 
+/// Where a street crosses a river, and where the river flows there.
+pub(super) fn crossing(river: &River, street: &Street) -> Option<(Point, Point)> {
+    let way = (street.to.0 - street.from.0, street.to.1 - street.from.1);
+    river.points().windows(2).find_map(|ends| {
+        let flow = (ends[1].0 - ends[0].0, ends[1].1 - ends[0].1);
+        let turn = way.0 * flow.1 - way.1 * flow.0;
+        if turn == 0.0 {
+            return None;
+        }
+        let gap = (ends[0].0 - street.from.0, ends[0].1 - street.from.1);
+        let on_the_way = (gap.0 * flow.1 - gap.1 * flow.0) / turn;
+        let on_the_river = (gap.0 * way.1 - gap.1 * way.0) / turn;
+        let both = (0.0..=1.0).contains(&on_the_way) && (0.0..1.0).contains(&on_the_river);
+        both.then_some((street.point(street.length() * on_the_way, 0.0), flow))
+    })
+}
+
 impl Bridge {
     /// How high it lies over the ground at both ends.
     pub const HEIGHT: f32 = 0.03;
@@ -85,19 +104,7 @@ impl Bridge {
 
     /// The bridge of a street over a river, where the two cross.
     pub(super) fn over(river: &River, street: &Street, paved: &[Point]) -> Option<Self> {
-        let way = (street.to.0 - street.from.0, street.to.1 - street.from.1);
-        let (at, flow) = river.points().windows(2).find_map(|ends| {
-            let flow = (ends[1].0 - ends[0].0, ends[1].1 - ends[0].1);
-            let turn = way.0 * flow.1 - way.1 * flow.0;
-            if turn == 0.0 {
-                return None;
-            }
-            let gap = (ends[0].0 - street.from.0, ends[0].1 - street.from.1);
-            let on_the_way = (gap.0 * flow.1 - gap.1 * flow.0) / turn;
-            let on_the_river = (gap.0 * way.1 - gap.1 * way.0) / turn;
-            let both = (0.0..=1.0).contains(&on_the_way) && (0.0..1.0).contains(&on_the_river);
-            both.then_some((street.point(street.length() * on_the_way, 0.0), flow))
-        })?;
+        let (at, flow) = crossing(river, street)?;
         let has_stones = paved.iter().any(|place| length(*place, at) < NEAR_THE_PLACE);
         let (kind, half_width) = if street.is_path() {
             (BridgeKind::Wood, ON_A_PATH)
@@ -110,7 +117,9 @@ impl Bridge {
         let long = flow.0.hypot(flow.1);
         let straight = (ahead.0 * flow.1 - ahead.1 * flow.0).abs() / long;
         let slant = (ahead.0 * flow.0 + ahead.1 * flow.1).abs() / long;
-        let needed = (river.reach() + (half_width + Self::RAIL) * slant) / straight + RESTS_ON;
+        let needed = (river.reach_near(at, WIDE_NEAR) + (half_width + Self::RAIL) * slant)
+            / straight
+            + RESTS_ON;
         let half_length = Self::HALF_LENGTHS.into_iter().find(|it| *it >= needed).unwrap_or(needed);
         Some(Self { at, ahead, half_length, half_width, kind })
     }
