@@ -8,7 +8,7 @@ use bevy::prelude::*;
 
 use super::{
     AfterTheScene, Stage, Unit,
-    place::{Start, on_the_street},
+    place::{Start, at_the_lycee, on_the_street},
     ready::is_ready,
     scene::Scene,
     unit,
@@ -84,6 +84,10 @@ pub(super) const TRAFFIC: &[Unit] = &[
 
 pub(super) const PEOPLE: &[Unit] = &[
     unit("morning", "They walk, shop and talk", |app, scene| live(app, scene, 10.0)),
+    unit("noon", "Pupils come out of the lycée", |app, scene| {
+        live(app, scene, 12.5);
+        scene.start = at_the_lycee(scene.region);
+    }),
     unit("evening", "On the way home", |app, scene| live(app, scene, 17.5)),
     unit("night", "Only the bars are open", |app, scene| live(app, scene, 21.5)),
 ];

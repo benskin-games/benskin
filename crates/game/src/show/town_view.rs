@@ -57,6 +57,7 @@ mod missing;
 mod near;
 mod parts;
 mod pictures;
+mod quays;
 mod ranges;
 mod veil;
 
@@ -107,7 +108,7 @@ impl Plugin for TownViewPlugin {
                         .chain(),
                     (pictures::load, mipmaps::shrink, mipmaps::show)
                         .run_if(resource_exists::<Assets<Image>>),
-                    (name_the_looks, bridges::build),
+                    (name_the_looks, bridges::build, quays::build),
                     undress.run_if(resource_changed::<Looks>.or_else(quality_changed)),
                     (dress, food::serve, alone::show).chain(),
                     veil::open,

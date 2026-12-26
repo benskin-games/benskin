@@ -51,7 +51,7 @@ pub(super) const UNITS: &[Unit] = &[
         scene.start = before(scene.region, |_| Some((1005.0, -271.4)));
     }),
     unit("lycee", "The lycée and its yard", |_, scene| {
-        scene.start = before(scene.region, |_| Some((892.0, -71.9)));
+        scene.start = at_the_lycee(scene.region);
     }),
     unit("scrapyard", "A yard with an open gate, to ride into", |_, scene| {
         scene.start = at_the_gate(scene.region, BuildingKind::Scrapyard);
@@ -138,6 +138,11 @@ fn before_a_bar(region: Region) -> Start {
     })
 }
 
+/// On the avenue before the gate of the lycée.
+pub(super) fn at_the_lycee(region: Region) -> Start {
+    before(region, |_| Some((892.0, -71.9)))
+}
+
 /// In front of the first building of this kind with the first look, with its door ahead.
 fn at_the_gate(region: Region, kind: BuildingKind) -> Start {
     /// How far from its front, in metres.
@@ -151,7 +156,7 @@ fn at_the_gate(region: Region, kind: BuildingKind) -> Start {
     })
 }
 
-fn before(region: Region, place: fn(&Map) -> Option<(f32, f32)>) -> Start {
+pub(super) fn before(region: Region, place: fn(&Map) -> Option<(f32, f32)>) -> Start {
     let map = Map::of(region, street::SEED);
     place(&map).map_or_else(Start::default, |at| on_the_street(&map, at.into()))
 }
