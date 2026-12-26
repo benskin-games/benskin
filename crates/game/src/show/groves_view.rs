@@ -2,7 +2,7 @@
 //! triangles in it, so all trees around are a few large meshes, and each tree in them has the detail
 //! that its distance needs. Another thread makes the next ones while the camera moves.
 
-use std::{f32::consts::TAU, sync::Arc};
+use std::sync::Arc;
 
 use benskin_sim::{grove, map::Area, quality::Level, relief::Relief};
 use bevy::{camera::visibility::VisibilityRange, light::NotShadowCaster, prelude::*};
@@ -18,9 +18,11 @@ use crate::{
     work::Work,
 };
 
+mod cut;
 mod middle;
 mod reach;
 
+use cut::in_view;
 use middle::Lead;
 use reach::{Blades, CLOSER, CLOSEST, ROOM, Reach, copies, end, reach, shadow_copy};
 
@@ -223,11 +225,11 @@ fn copses(
     from: (Level, &Nursery),
     before: Option<f32>,
 ) -> (Vec<Copse>, f32) {
-    let most = reach(from.0).most;
+    let Reach { most, cut, .. } = reach(from.0);
     let mut share = before.unwrap_or(1.0);
     loop {
         let copses = up_to(share, groves, relief, pieces, at, from);
-        let seen = in_view(from.0, &copses);
+        let seen = in_view(from.0, cut, &copses);
         if seen > most && share * CLOSER >= CLOSEST {
             share *= CLOSER;
             // The next plants that come use it.
@@ -241,19 +243,6 @@ fn copses(
     }
 }
 
-/// The triangles to draw for a camera that looks in the direction with most of them: the part with a
-/// shadow, once more for each step of the shadows, and half of the others at most, with the parts that
-/// the edge of the picture cuts.
-fn in_view(level: Level, copses: &[Copse]) -> usize {
-    let each: Vec<usize> = copses.iter().map(Copse::triangles).collect();
-    let Some((near, far)) = each.split_first() else { return 0 };
-    let half = (far.len().div_ceil(2) + 1).min(far.len());
-    let seen = |first| (0..half).map(|it| far[(first + it) % far.len()]).sum();
-    let settings = level.settings();
-    let shadows = if settings.shadows { settings.cascades } else { 0 };
-    near * (1 + shadows) + (0..far.len()).map(seen).fold(0, usize::max)
-}
-
 fn up_to(
     share: f32,
     groves: &grove::Groves,
@@ -265,7 +254,7 @@ fn up_to(
     let reach = reach(level);
     let scale = (share, reach.lead);
     let mut copses: Vec<Copse> = Vec::new();
-    copses.resize_with(1 + usize::from(reach.parts), Copse::default);
+    copses.resize_with(1 + reach.cut.count(), Copse::default);
     for area in squares(at, end(reach.trees, scale)) {
         let away = area.distance(at.x, at.y);
         let exact = (away < EXACT_GROUND).then(|| {
@@ -282,10 +271,7 @@ fn up_to(
                 .map_or_else(|| ground.lifted(x, z) + ground.bed(x, z), |it| it.height(x, z));
             Vec3::new(away.x, height, away.y)
         };
-        let part_of = |away: Vec2| {
-            let turn = away.to_angle() / TAU + 0.5;
-            1 + (turn * f32::from(reach.parts)) as usize % usize::from(reach.parts)
-        };
+        let part_of = |away: Vec2| 1 + reach.cut.part_of(away);
         if away < end(reach.grass, scale) {
             let part = groves.within(&area);
             for tuft in tufts(&area, at, (reach.grass, scale)) {
@@ -334,7 +320,7 @@ fn dithered() -> VisibilityRange {
     VisibilityRange { start_margin: 0.0..0.0, end_margin: 1e6..2e6, use_aabb: false }
 }
 
-/// Hands one mesh in each frame to the graphics chip. Once all are there, they take the place of the
+/// Hands one mesh in each frame to the graphics chip, or all the small ones of a phone. Once all are there, they take the place of the
 /// ones before.
 fn show(
     mut commands: Commands,
@@ -356,22 +342,26 @@ fn show(
         }
         return;
     }
-    if let (Some(part), Some(middle)) = (around.ready.pop(), around.middle) {
-        let material: MeshMaterial3d<Leafy> = MeshMaterial3d(paint.0.clone());
-        let mut trees = commands.spawn((
-            Name::new("Groves"),
-            Trees,
-            Mesh3d(meshes.add(part.mesh)),
-            material,
-            Transform::from_xyz(middle.x, 0.0, middle.y),
-            Visibility::Hidden,
-            not_mirrored(),
-            dithered(),
-        ));
-        if !part.has_shadow {
-            trees.insert(NotShadowCaster);
+    if let Some(middle) = around.middle.filter(|_| !around.ready.is_empty()) {
+        let at_once = around.level.map_or(1, |level| reach(level).cut.at_once());
+        let left = around.ready.len().saturating_sub(at_once);
+        for part in around.ready.drain(left..) {
+            let material: MeshMaterial3d<Leafy> = MeshMaterial3d(paint.0.clone());
+            let mut trees = commands.spawn((
+                Name::new("Groves"),
+                Trees,
+                Mesh3d(meshes.add(part.mesh)),
+                material,
+                Transform::from_xyz(middle.x, 0.0, middle.y),
+                Visibility::Hidden,
+                not_mirrored(),
+                dithered(),
+            ));
+            if !part.has_shadow {
+                trees.insert(NotShadowCaster);
+            }
+            around.waiting.push(trees.id());
         }
-        around.waiting.push(trees.id());
     } else if !around.waiting.is_empty() {
         // They may be made for a place that the camera has not reached yet.
         let away = |middle: Option<Vec2>| middle.map_or(f32::MAX, |it| it.distance(around.camera));

@@ -2,7 +2,7 @@
 
 use benskin_sim::quality::Level;
 
-use super::middle::Lead;
+use super::{cut::Cut, middle::Lead};
 use crate::flora::{Detail, Seen, Span};
 
 /// Where too much grows, every distance is this many times as long as before, until it fits. It never
@@ -23,8 +23,8 @@ pub(super) struct Reach {
     pub(super) grass: &'static [Blades],
     /// Up to here, the trees throw a shadow.
     pub(super) shadows: f32,
-    /// How many meshes share the plants further away. The ones behind the camera cost nothing.
-    pub(super) parts: u8,
+    /// How the plants further away share their meshes. The ones behind the camera cost nothing.
+    pub(super) cut: Cut,
     /// How far ahead of the camera they grow.
     pub(super) lead: Lead,
     /// The triangles that the camera may see at once, with those of the shadows. Where more grows,
@@ -50,7 +50,7 @@ pub(super) fn reach(level: Level) -> Reach {
             bushes: &[(12.0, FAR), (40.0, AFAR)],
             grass: &[(9.0, (2, 3)), (18.0, (2, 1)), (45.0, (4, 1))],
             shadows: 0.0,
-            parts: 1,
+            cut: Cut::Squares(8.0),
             lead: Lead::SHORT,
             most: 15_500,
         },
@@ -59,7 +59,7 @@ pub(super) fn reach(level: Level) -> Reach {
             bushes: &[(14.0, FAR), (45.0, AFAR)],
             grass: &[(10.0, (2, 3)), (20.0, (2, 1)), (55.0, (4, 1))],
             shadows: 0.0,
-            parts: 1,
+            cut: Cut::Squares(8.0),
             lead: Lead::SHORT,
             most: 20_000,
         },
@@ -68,7 +68,7 @@ pub(super) fn reach(level: Level) -> Reach {
             bushes: &[(5.0, GOOD), (13.0, SOME), (26.0, FAR), (62.0, AFAR)],
             grass: &[(5.0, (1, 5)), (13.0, (1, 3)), (36.0, (2, 1)), (76.0, (4, 1))],
             shadows: 32.0,
-            parts: 6,
+            cut: Cut::Slices(6),
             lead: Lead::SHORT,
             most: 60_000,
         },
@@ -77,7 +77,7 @@ pub(super) fn reach(level: Level) -> Reach {
             bushes: &[(18.0, GOOD), (45.0, SOME), (90.0, FAR), (180.0, AFAR)],
             grass: &[(12.0, (1, 6)), (32.0, (1, 3)), (80.0, (2, 1)), (180.0, (4, 1))],
             shadows: 70.0,
-            parts: 6,
+            cut: Cut::Slices(6),
             lead: Lead::MIDDLE,
             most: 360_000,
         },
@@ -93,7 +93,7 @@ pub(super) fn reach(level: Level) -> Reach {
             bushes: &[(10.0, BEST), (28.0, GOOD), (70.0, SOME), (140.0, FAR), (280.0, AFAR)],
             grass: &[(15.0, (1, 7)), (42.0, (1, 3)), (100.0, (2, 1)), (280.0, (4, 1))],
             shadows: 165.0,
-            parts: 8,
+            cut: Cut::Slices(8),
             lead: Lead::LONG,
             most: 1_100_000,
         },

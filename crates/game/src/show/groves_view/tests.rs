@@ -8,7 +8,7 @@ fn count(level: Level) -> (usize, f32) {
     let map = Map::first(21);
     let groves = grove::Groves::of(&map);
     let relief = Relief::of(&map);
-    let Reach { trees, bushes, .. } = reach(level);
+    let Reach { trees, bushes, cut, .. } = reach(level);
     let nursery = Nursery::of(level, trees.iter().chain(bushes).map(|it| it.1));
     let places = map
         .streets
@@ -17,7 +17,7 @@ fn count(level: Level) -> (usize, f32) {
         .map(|it| Vec2::from(it.point(it.length() / 2.0, 0.0)));
     let all = places.map(|at| {
         let (copses, share) = copses(&groves, &relief, &[], at, (level, &nursery), None);
-        (in_view(level, &copses), share)
+        (in_view(level, cut, &copses), share)
     });
     all.fold((0, 1.0), |most, it| (most.0.max(it.0), most.1.min(it.1)))
 }
