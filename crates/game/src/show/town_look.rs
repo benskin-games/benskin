@@ -14,6 +14,7 @@ use crate::{lamps, ministry_look, parts, vehicle_look, village_look, wares};
 mod bridges;
 mod clutter;
 mod dress;
+mod floor;
 mod light;
 mod models;
 mod trees;
@@ -80,10 +81,11 @@ impl Look {
             (BuildingKind::House, _) => &[(-1.95, 2.5)],
             // Through the gate and the yard, into the house.
             (BuildingKind::Villa, _) => &[(0.0, 6.5)],
-            (BuildingKind::Shop, 0) => &[(1.8, 2.5)],
-            (BuildingKind::Shop, 1) => &[(1.4, 2.5)],
-            (BuildingKind::Shop, 3) => &[(-1.0, 3.2)],
-            (BuildingKind::Bar, _) => &[(0.35, 4.2)],
+            // Around the crate of fruit. The other shops sell over a counter, or a bench stands in
+            // front of their door.
+            (BuildingKind::Shop, 0) => &[(1.15, 1.08), (1.8, 1.08), (1.8, 2.5)],
+            // Between the counter and the fridge.
+            (BuildingKind::Bar, _) => &[(0.4, 4.2)],
             (BuildingKind::TwoStorey, 0) => &[(1.0, 2.5)],
             (BuildingKind::TwoStorey, 1) => &[(-0.85, 2.5)],
             (BuildingKind::TwoStorey, _) => &[(-1.6, 2.5)],
@@ -260,6 +262,9 @@ impl Look {
     pub(crate) fn textured(self) -> Option<[&'static str; 2]> {
         match self {
             Self::Vehicle(kind) => Some(vehicle_look::models(kind)),
+            Self::Building(BuildingKind::Scrapyard, _) => {
+                Some(["building-scrapyard", "building-scrapyard-simple"])
+            }
             Self::Building(kind, edition) => {
                 ministry_look::models(kind, edition).or_else(|| village_look::models(kind, edition))
             }
@@ -287,6 +292,7 @@ impl Look {
             Self::Building(BuildingKind::Unfinished, 0) => {
                 unfinished().into_iter().map(|(at, size)| (at, size, None)).collect()
             }
+            Self::Building(BuildingKind::Scrapyard, _) => models::scrapyard(),
             Self::Vehicle(kind) => vehicle_look::frame(kind),
             Self::Building(BuildingKind::EarthHouse | BuildingKind::OpenHut, _) => {
                 village_look::frame(self)

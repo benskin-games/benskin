@@ -4,13 +4,16 @@
 //! metres, as `(x, z)` on the ground.
 
 mod squares;
+mod strolls;
 mod visits;
 
 use squares::Squares;
+pub use strolls::{End, Stroll};
 
 use crate::{
     clutter::clutter,
     map::{Area, Building, BuildingKind, Lot, Map, Object},
+    water::{Bridge, Waters},
 };
 
 /// Half the width of a person, in metres.
@@ -70,6 +73,7 @@ pub struct Ways {
     roads: Vec<Lot>,
     goods: Vec<Lot>,
     walls: Vec<Lot>,
+    waters: Waters,
 }
 
 impl Ways {
@@ -88,13 +92,15 @@ impl Ways {
         let vehicles = map.vehicles().into_iter().map(|it| it.area);
         let straight = poles.chain(lamps).chain(others.iter().copied().map(Lot::from));
         let kept = clutter(map).into_iter().filter(|it| it.kind.is_solid()).map(|it| it.area);
-        let alone = straight.chain(vehicles).chain(kept).map(grown);
+        let rails = map.waters.bridges.iter().flat_map(Bridge::rails);
+        let alone = straight.chain(vehicles).chain(kept).chain(rails).map(grown);
         Self {
             doors,
             ground: map.ground.iter().map(Lot::from).collect(),
             roads: map.streets.iter().map(|street| street.area(street.half_width)).collect(),
             goods: areas(true).collect(),
             walls: areas(false).chain(alone).collect(),
+            waters: map.waters.clone(),
         }
     }
 

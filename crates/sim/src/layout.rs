@@ -13,6 +13,7 @@ use crate::{
     soil::Soil,
 };
 
+mod drawn;
 mod outskirts;
 mod quarters;
 pub(crate) mod regions;
