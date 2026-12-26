@@ -111,6 +111,23 @@ pub(crate) struct Bikes {
     pub(super) glowing: Handle<StandardMaterial>,
 }
 
+#[cfg(test)]
+impl Bikes {
+    /// Only this look, for the tests.
+    pub(super) fn with_one_look(paint: Paint, look: [Handle<Mesh>; 2]) -> Self {
+        Self {
+            looks: HashMap::from([(paint, look)]),
+            with_clients: Vec::new(),
+            wheel: Handle::default(),
+            axles: [Vec3::ZERO; 2],
+            glass: Handle::default(),
+            headlamp: Vec3::ZERO,
+            painted: Handle::default(),
+            glowing: Handle::default(),
+        }
+    }
+}
+
 pub(super) fn load(mut commands: Commands, assets: Res<AssetServer>) {
     commands.insert_resource(Files { bike: assets.load(BIKE), mattress: assets.load(MATTRESS) });
 }
@@ -156,6 +173,16 @@ impl Shapes<'_> {
             parts.push(Piece { name: node.name.clone(), soup, at: place.translation });
         }
         parts
+    }
+
+    /// The light copy of a model with one part. It has no picture of its own, so it takes its colours
+    /// from the one of the whole model.
+    pub(crate) fn light_copy(&self, light: &Handle<Gltf>, whole: &Handle<Gltf>) -> Option<Soup> {
+        let shape =
+            |file| self.shapes.get(self.files.get(file)?.meshes.first()?)?.primitives.first();
+        let picture = self.materials.get(shape(whole)?.material.as_ref()?)?;
+        let image = self.images.get(picture.base_color_texture.as_ref()?)?;
+        Soup::read(self.meshes.get(&shape(light)?.mesh)?, |at| texel(image, at))
     }
 
     fn read(&self, shape: &GltfPrimitive, paint: impl Fn([f32; 4]) -> [f32; 4]) -> Option<Soup> {
