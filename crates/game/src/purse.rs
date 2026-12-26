@@ -113,6 +113,9 @@ pub struct Kiosk;
 pub struct Evening {
     /// In FCFA.
     pub fee: i64,
+    /// Whether the driver slept. Only sleep makes him rested and sober: who works all night pays the
+    /// owner in the morning all the same.
+    pub slept: bool,
 }
 
 /// Counts the money, and lets the player deposit it.
@@ -214,7 +217,7 @@ pub(crate) fn end_the_day(
     }
     let mut fee = 0;
     purse.update(|wallet| fee = wallet.end_the_day(tariffs));
-    evening.write(Evening { fee });
+    evening.write(Evening { fee, slept: rested });
     info!("the day is over, and the owner takes {fee} FCFA");
     days.0 = days.0.saturating_add(1);
     *day = weather::morning_after(days.0, &seeds, tariffs);

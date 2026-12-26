@@ -10,7 +10,7 @@ use benskin::{
     ground::{Shape, Town},
     parts::Damage,
     ports::TextStore,
-    purse::Purse,
+    purse::{Evening, Purse},
     savings::SavingsPlugin,
     theft::{
         KnownPlaces, Lent, TheftPlugin,
@@ -35,8 +35,16 @@ const RICH: &str = "cash 50000\nslept 0 0 0\n";
 #[derive(Resource, Default)]
 struct Mornings(Vec<Morning>);
 
+/// Whether the driver slept after each day.
+#[derive(Resource, Default)]
+struct Slept(Vec<bool>);
+
 fn wake(mut mornings: MessageReader<Morning>, mut all: ResMut<Mornings>) {
     all.0.extend(mornings.read());
+}
+
+fn end(mut evenings: MessageReader<Evening>, mut slept: ResMut<Slept>) {
+    slept.0.extend(evenings.read().map(|evening| evening.slept));
 }
 
 struct Game {
@@ -58,7 +66,8 @@ impl Game {
             .insert_resource(TimeUpdateStrategy::ManualDuration(Duration::from_micros(15_625)))
             .insert_resource(Shape(Relief::flat()))
             .init_resource::<Mornings>()
-            .add_systems(Last, wake);
+            .init_resource::<Slept>()
+            .add_systems(Last, (wake, end));
         app.finish();
         app.cleanup();
         let mut game = Self { app, store };
@@ -122,6 +131,10 @@ impl Game {
 
     fn mornings(&self) -> &[Morning] {
         &self.app.world().resource::<Mornings>().0
+    }
+
+    fn slept(&self) -> &[bool] {
+        &self.app.world().resource::<Slept>().0
     }
 
     fn money(&self) -> i64 {
@@ -259,6 +272,7 @@ fn a_rented_room_costs_money_and_the_driver_wakes_up_fresh() {
     let bill =
         Bill { owner: tariffs.costs.owner_fee, room: tariffs.theft.night_room, ..Bill::default() };
     assert_eq!(game.mornings(), [Morning { robbed: false, bill }]);
+    assert_eq!(game.slept(), [true]);
     assert!(game.fatigue() < Fatigue::default().after(0.1), "{:?}", game.fatigue());
 }
 
@@ -283,6 +297,7 @@ fn who_works_all_night_pays_the_owner_in_the_morning_and_gets_more_and_more_tire
     let fee = Tariffs::shipped().unwrap().costs.owner_fee;
     assert_eq!((game.days(), game.money()), (1, 50_000 - fee));
     assert!(game.mornings().is_empty(), "he did not sleep");
+    assert_eq!(game.slept(), [false], "whoever listens must know it");
     assert_eq!(game.broken(), Broken::default().with(Part::Seat), "nobody repaired the bike");
     game.wait_until(12.0);
     assert_eq!(game.fatigue().feels(), Feels::Exhausted);
