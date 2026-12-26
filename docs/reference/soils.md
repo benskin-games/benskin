@@ -94,8 +94,25 @@ One map has four kinds at most. Outside the zones, the ground of the nearest zon
 
 The town of the game uses the grounds of Yaoundé.
 
+## Stones, moss and lawn
+
+[The level Full](quality.md#the-finest-ground) shows these. The first colour is the most common one.
+
+| Kind | Stones |
+|---|---|
+| `Laterite` | Rust, ochre, grey, quartz, basalt |
+| `RedClay` | Grey, rust, quartz, ochre, basalt |
+| `ValleyClay` | Grey, ochre, rust, quartz, basalt |
+| `CoastSand`, `PaleSand` | Shells, ochre, quartz, grey, basalt |
+| `Volcanic` | Basalt, dark grey, rust, grey, quartz |
+| `BlackEarth` | Basalt, grey, dark grey, rust, quartz |
+| `CrackedClay` | Quartz, grey, ochre, rust, basalt |
+
+The share of pebbles and that of large stones in `look` say how many lie there. Wheels throw them aside, so
+few lie on the road. Moss and short lawn like clay and hardly grow on sand. The colours are a guess.
+
 ## Add a kind
 
-Add it to `Soil` in `crates/sim/src/soil.rs`, and its four colours to `look` in
-`crates/game/src/show/soil_look.rs`. The last number of each colour is a share from 0 to 1: pebbles,
+Add it to `Soil` in `crates/sim/src/soil.rs`, its four colours to `look` in
+`crates/game/src/show/soil_look.rs`, and its stones to `colors` in `crates/game/src/show/pebbles/heap.rs`. The last number of each colour is a share from 0 to 1: pebbles,
 large stones, cracks and softness. `ground.wesl` draws the rest.

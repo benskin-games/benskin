@@ -97,6 +97,10 @@ pub struct RenderSettings {
     pub puffs: u16,
     /// In how many steps the light goes through the clouds. More steps give them more volume.
     pub cloud_steps: u8,
+    /// Whether the sun casts sharp shadows on every dry day, and not only when it is strong.
+    pub sharp_every_day: bool,
+    /// Whether the folds of the picture get a soft shade, which only a graphics card can pay for.
+    pub folds: bool,
 }
 
 /// The tier a start begins with: the saved one, or the first-start default.
@@ -191,6 +195,8 @@ impl Level {
                 rain: 60,
                 puffs: 80,
                 cloud_steps: 4,
+                folds: false,
+                sharp_every_day: false,
             },
             Self::Light => RenderSettings {
                 street_lamps: 2,
@@ -212,6 +218,8 @@ impl Level {
                 rain: 170,
                 puffs: 250,
                 cloud_steps: 8,
+                folds: false,
+                sharp_every_day: false,
             },
             Self::Strong => RenderSettings {
                 msaa_samples: 4,
@@ -225,6 +233,8 @@ impl Level {
                 rain: 260,
                 puffs: 400,
                 cloud_steps: 14,
+                folds: false,
+                sharp_every_day: false,
             },
             Self::Full => RenderSettings {
                 msaa_samples: 8,
@@ -235,6 +245,8 @@ impl Level {
                 rain: 380,
                 puffs: 600,
                 cloud_steps: 24,
+                folds: true,
+                sharp_every_day: true,
                 ..Self::Strong.settings()
             },
         }

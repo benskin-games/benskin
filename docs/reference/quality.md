@@ -19,7 +19,7 @@ A browser on a computer counts as a browser. The code asks for the level, never 
 | Light | off | off | 1024 | 1 | - | 2 | 2 | 2 | 100 | 150 | 4 |
 | Medium | 2 samples | under a strong sun, and in the evening | 2048 | 2 | 25 m | 4 | 6 | 5 | 170 | 250 | 8 |
 | Strong | 4 samples | under a strong sun, and in the evening | 4096 | 4 | 50 m | 6 | 10 | 7 | 260 | 400 | 14 |
-| Full | 8 samples | under a strong sun, and in the evening | 4096 | 4 | 150 m | 10 | 16 | 8 | 380 | 600 | 24 |
+| Full | 8 samples | on every dry day | 4096 | 4 | 150 m | 10 | 16 | 8 | 380 | 600 | 24 |
 
 Some graphics chips do not offer 2 samples: Medium then turns
 anti-aliasing off. Where a chip does not offer 8, Full takes 4.
@@ -40,7 +40,25 @@ player went 40 m.
 It holds what stands still. People, vehicles that drive and the bike cast no shade in it, and take none.
 White clouds make the shade paler, and the clouds of the rain leave none.
 
-The column "Shadows" above is about the sharp shadows of the engine, near the player.
+The column "Shadows" above is about the sharp shadows of the engine, near the player. On Full they fall on
+every dry day, also from people, vehicles and cables. The soft shade steps back for them near the player,
+and takes over again between 35 and 60 m.
+
+## The soft shade where things meet
+
+Little light reaches the ground under a table, the corner of two walls, or the earth around a foot. Full
+darkens such places: `show/folds.rs`. It reads how far away each pixel is, so it draws nothing a second
+time and costs the processor nothing. No other level has it.
+
+## The finest ground
+
+On Full, the ground has more than on the other levels. [The kind of earth](soils.md#stones-moss-and-lawn) decides
+what lies on it.
+
+- Small stones of several colours lie around the player, up to 30 m away: `show/pebbles.rs`.
+- Moss and short lawn grow where nobody rides.
+- The grains of the photos throw a shade on each other, away from the sun.
+- Large stains are paler, so that the grain shows.
 
 The evening casts these shadows from 16:00 until the sun sets at 18:30. When the weather or the hour
 changes, all shadows get darker or paler together, and they always reach equally far.

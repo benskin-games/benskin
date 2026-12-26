@@ -4,6 +4,7 @@
 
 import bevy_pbr::render::{
     mesh_view_bindings::{lights, view},
+    mesh_view_types::DIRECTIONAL_LIGHT_FLAGS_SHADOWS_ENABLED_BIT,
     pbr_bindings::{emissive_texture, emissive_sampler},
     pbr_types::PbrInput,
 };
@@ -19,6 +20,11 @@ const OFF_THE_GROUND: f32 = 0.3;
 const SKY_TINT: vec3<f32> = vec3(0.93, 0.99, 1.13);
 // How much of the light of the sky a narrow passage loses.
 const CLOSED_IN: f32 = 0.42;
+// Where the sharp shadows of the engine reach further than this, they do the work near the player, and
+// this shade takes over between the two distances below. All in metres.
+const FAR_REACHING: f32 = 100.0;
+const SHARP_UNTIL: f32 = 35.0;
+const SOFT_FROM: f32 = 60.0;
 
 fn hash(at: vec2<f32>) -> f32 {
     var p = fract(vec3<f32>(at.xyx) * vec3<f32>(0.1031, 0.1030, 0.0973));
@@ -57,6 +63,18 @@ fn shades(place: vec3<f32>, normal: vec3<f32>, to_sun: vec3<f32>) -> vec3<f32> {
     return vec3(dot(houses, vec2(0.5)), leaves, closed) * (1.0 - smoothstep(0.28, 0.37, away));
 }
 
+// The share of the shade that is not left to the sharp shadows of the engine.
+fn left_to_do(place: vec3<f32>) -> f32 {
+    for (var number = 0u; number < lights.n_directional_lights; number++) {
+        let light = &lights.directional_lights[number];
+        if ((*light).flags & DIRECTIONAL_LIGHT_FLAGS_SHADOWS_ENABLED_BIT) != 0u
+            && (*light).cascades[(*light).num_cascades - 1u].far_bound > FAR_REACHING {
+            return smoothstep(SHARP_UNTIL, SOFT_FROM, distance(place, view.world_position));
+        }
+    }
+    return 1.0;
+}
+
 // Takes the light of the sun from what lies in the shade. `strength` is the share that it takes.
 fn under_the_sun(color: vec4<f32>, it: PbrInput, strength: f32) -> vec4<f32> {
     if strength <= 0.0 {
@@ -64,7 +82,7 @@ fn under_the_sun(color: vec4<f32>, it: PbrInput, strength: f32) -> vec4<f32> {
     }
     let to_sun = lights.directional_lights[0].direction_to_light;
     let found = shades(it.world_position.xyz, it.world_normal, to_sun);
-    let shade = max(found.x, found.y) * strength;
+    let shade = max(found.x, found.y) * strength * left_to_do(it.world_position.xyz);
     var sun = vec3(0.0);
     for (var number = 0u; number < lights.n_directional_lights; number++) {
         let light = lights.directional_lights[number];

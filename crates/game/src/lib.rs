@@ -56,7 +56,9 @@ pub(crate) use play::{footing, river_level, standing, work};
 pub use show::bar_view;
 pub(crate) use show::bike_in_water;
 pub use show::floored_view;
+pub(crate) use show::folds;
 pub use show::kick_view;
+pub use show::pebbles;
 pub use show::price_tag;
 pub use show::sitting;
 pub use show::{
@@ -198,6 +200,7 @@ pub fn add_game_plugins(app: &mut App, store: impl ports::TextStore) {
             town_view::TownViewPlugin,
             (cars::CarsPlugin, cars_view::CarsViewPlugin, coats::CoatsPlugin),
             (
+                pebbles::PebblesPlugin,
                 (weeds::WeedsPlugin, forest_view::ForestViewPlugin, groves_view::GrovesViewPlugin),
                 (cables::CablesPlugin, pitch_view::PitchPlugin),
             ),

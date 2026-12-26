@@ -196,10 +196,12 @@ pub(crate) fn light_the_street(
     sky_light.color = hour.glow.into();
     sky_light.brightness = hour.sky_brightness() * air.sky_light;
 
-    // Only a strong sun and the evening cast shadows, and only on a tier that can pay for a second
-    // drawing of the street.
+    // Only a strong sun and the evening cast sharp shadows, and only on a tier that can pay for a
+    // second drawing of the street. The highest one casts them whenever there is a shade at all.
     let tier = tier.map(|choice| choice.level().settings());
-    let strength = air.shadow_strength(&hour);
+    let every_day = tier.as_ref().is_some_and(|tier| tier.sharp_every_day);
+    let usual = if every_day { air.shade(&hour) } else { 0.0 };
+    let strength = air.shadow_strength(&hour).max(usual);
     let has_shadows = strength > PALEST_SHADOWS && tier.is_none_or(|tier| tier.shadows);
     for (mut light, mut place, mut visibility, is_scattered) in &mut suns {
         let hard = if has_shadows { strength } else { 1.0 };

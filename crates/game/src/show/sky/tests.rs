@@ -253,6 +253,16 @@ fn only_a_strong_sun_on_a_tier_with_shadows_casts_shadows() {
 }
 
 #[test]
+fn the_sun_of_every_dry_day_casts_shadows_on_the_highest_level() {
+    for (key, expected) in [(KeyCode::Digit2, false), (KeyCode::Digit3, true)] {
+        let mut app = street_with_tiers(Weather::Dry, Platform::Computer);
+        app.world_mut().resource_mut::<ButtonInput<KeyCode>>().press(key);
+        app.world_mut().run_schedule(Update);
+        assert_eq!(casts_shadows(&mut app), expected, "{key:?}");
+    }
+}
+
+#[test]
 fn shadows_stay_near_the_player_and_reach_further_on_a_strong_computer() {
     for (platform, key, cascades, furthest) in [
         (Platform::Phone, KeyCode::Digit2, 2, SHADOW_DISTANCE),

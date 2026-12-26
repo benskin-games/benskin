@@ -96,7 +96,8 @@ pub(crate) struct Gloss {
     pub(crate) mirrors: f32,
     /// The height of the water that the picture is right for.
     pub(crate) level: f32,
-    pub(crate) unused: f32,
+    /// 1 for the finest ground, which only a graphics card can pay for, else 0.
+    pub(crate) rich: f32,
 }
 
 impl MaterialExtension for Water {
@@ -142,6 +143,8 @@ impl Plugin for WetPlugin {
             if app.world().contains_resource::<Assets<Shader>>() {
                 load_shader_library!(app, "street_water.wesl");
                 load_shader_library!(app, "beams.wesl");
+                load_shader_library!(app, "ground_parts.wesl");
+                load_shader_library!(app, "ground_stones.wesl");
                 load_shader_library!(app, "ground.wesl");
                 load_shader_library!(app, "runoff.wesl");
             }

@@ -216,6 +216,7 @@ const SMALLEST_CHANGE: f32 = 0.004;
 /// rivers.
 fn show(
     air: Res<Air>,
+    tier: Option<Res<QualityChoice>>,
     (basin, mirror, riders): (Option<Res<Basin>>, Res<Mirror>, Res<Riders>),
     (pools, earth, rivers): (Res<Pools>, Res<Earth>, Res<Rivers>),
     mut puddles: ResMut<Assets<Pool>>,
@@ -227,7 +228,7 @@ fn show(
         span: basin.as_ref().map_or(0.0, |basin| basin.waves.span()),
         mirrors: f32::from(u8::from(mirror.level.is_some())),
         level: mirror.level.unwrap_or_default(),
-        unused: 0.0,
+        rich: f32::from(u8::from(tier.is_some_and(|tier| tier.level() == Level::Full))),
     };
     let waves = basin.map(|basin| basin.picture.clone());
     let mut surface = Surface {
