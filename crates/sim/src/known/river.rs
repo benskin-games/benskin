@@ -24,7 +24,8 @@ pub fn guessed(river: &[Reach], saw: impl Fn((f32, f32)) -> bool) -> Vec<Vec<Rea
             (along, saw(reach.at))
         })
         .collect();
-    let mut parts = Vec::new();
+    // Where each part starts and ends.
+    let mut parts: Vec<(f32, f32)> = Vec::new();
     let mut end = 0;
     for hidden in places.chunk_by(|one, next| one.1 == next.1) {
         let start = end;
@@ -34,9 +35,10 @@ pub fn guessed(river: &[Reach], saw: impl Fn((f32, f32)) -> bool) -> Vec<Vec<Rea
         }
         let before = start.checked_sub(1).map(|at| places[at].0);
         let after = places.get(end).map(|place| place.0);
-        let mut add = |from: f32, to: f32| {
-            let inside = |(_, place): &(_, &(f32, bool))| (from..=to).contains(&place.0);
-            parts.push(river.iter().zip(&places).filter(inside).map(|(reach, _)| *reach).collect());
+        let mut add = |from: f32, to: f32| match parts.last_mut() {
+            // He saw only a little between the two: they are one part.
+            Some(last) if from <= last.1 => last.1 = to.max(last.1),
+            _ => parts.push((from, to)),
         };
         match (before, after) {
             (Some(before), Some(after)) if after - before < JOINS => {
@@ -52,7 +54,11 @@ pub fn guessed(river: &[Reach], saw: impl Fn((f32, f32)) -> bool) -> Vec<Vec<Rea
             }
         }
     }
-    parts
+    let part = |(from, to): (f32, f32)| {
+        let inside = |(_, place): &(_, &(f32, bool))| (from..=to).contains(&place.0);
+        river.iter().zip(&places).filter(inside).map(|(reach, _)| *reach).collect()
+    };
+    parts.into_iter().map(part).collect()
 }
 
 #[cfg(test)]
@@ -92,6 +98,13 @@ mod tests {
         let saw = |to: f32| move |(x, _): (f32, f32)| x <= 1_000.0 || x >= to;
         assert_eq!(ends(&guessed(&straight(), saw(3_000.0))), [(940.0, 3_060.0)]);
         assert_eq!(ends(&guessed(&straight(), saw(4_000.0))).len(), 2);
+    }
+
+    #[test]
+    fn two_parts_with_little_between_them_are_one() {
+        let saw =
+            |(x, _): (f32, f32)| x <= 1_000.0 || (2_000.0..=2_080.0).contains(&x) || x >= 3_000.0;
+        assert_eq!(ends(&guessed(&straight(), saw)), [(940.0, 3_060.0)]);
     }
 
     /// What someone saw who rode every street of these maps.

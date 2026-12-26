@@ -4,6 +4,7 @@ use benskin_sim::{
     country::Reach,
     map::{Area, Lot, Map},
 };
+use bevy::math::Vec2;
 
 use super::paper::{Paint, Sheet};
 
@@ -28,8 +29,14 @@ pub(super) fn draw<const N: usize>(
     for river in &waters.rivers {
         let edges = river.edges();
         for (ends, wide) in river.points().windows(2).zip(edges.windows(2)) {
-            let half = (wide[0].0 + wide[0].1 + wide[1].0 + wide[1].1) / 4.0;
-            part(sheet, (ends[0], ends[1]), half, paint(WATER));
+            let half = ((wide[0].0 + wide[0].1 + wide[1].0 + wide[1].1) / 4.0).max(THINNEST);
+            let ((x, z), (to_x, to_z)) = (ends[0], ends[1]);
+            let long = (to_x - x).hypot(to_z - z).max(f32::MIN_POSITIVE);
+            let ahead = ((to_x - x) / long, (to_z - z) / long);
+            let middle = (f32::midpoint(x, to_x), f32::midpoint(z, to_z));
+            // A little longer, so that a bend has no gap.
+            let part = Lot::around(middle, (long / 2.0 + half / 3.0, half), ahead);
+            sheet.fill_lot(&part, paint(WATER));
         }
     }
     let starts = waters.shore().iter().map(|point| point.1).fold(f32::MAX, f32::min);
@@ -40,31 +47,27 @@ pub(super) fn draw<const N: usize>(
     }
 }
 
-/// Paints a part of the river of the country.
+/// Paints a part of the river of the country. Each place joins the next one with a round end, so that a
+/// lake has smooth shores, also in a bend.
 pub(super) fn draw_river<const N: usize>(
     sheet: &mut Sheet<N>,
     river: &[Reach],
     paint: impl Fn(Paint) -> [u8; N],
 ) {
+    /// The edge of the water is this soft, in metres.
+    const SOFT: f32 = 2.0;
     for ends in river.windows(2) {
+        let [from, to] = [ends[0].at, ends[1].at].map(Vec2::from);
         let half = f32::midpoint(ends[0].half_width, ends[1].half_width).max(THINNEST_FAR);
-        part(sheet, (ends[0].at, ends[1].at), half, paint(WATER));
+        let around = |at| Area::around(at, (half + SOFT, half + SOFT));
+        let way = to - from;
+        let inside = |x, z| {
+            let at = Vec2::new(x, z) - from;
+            let along = at.dot(way) / way.length_squared().max(f32::MIN_POSITIVE);
+            (half - at.distance(way * along.clamp(0.0, 1.0))) / SOFT + 0.5
+        };
+        sheet.fill_where(&around(ends[0].at).with(around(ends[1].at)), inside, paint(WATER));
     }
-}
-
-/// The water between two places of a river.
-fn part<const N: usize>(
-    sheet: &mut Sheet<N>,
-    ((x, z), (to_x, to_z)): ((f32, f32), (f32, f32)),
-    half: f32,
-    paint: [u8; N],
-) {
-    let half = half.max(THINNEST);
-    let long = (to_x - x).hypot(to_z - z).max(f32::MIN_POSITIVE);
-    let ahead = ((to_x - x) / long, (to_z - z) / long);
-    let middle = (f32::midpoint(x, to_x), f32::midpoint(z, to_z));
-    // A little longer, so that a bend has no gap.
-    sheet.fill_lot(&Lot::around(middle, (long / 2.0 + half / 3.0, half), ahead), paint);
 }
 
 #[cfg(test)]
@@ -83,5 +86,23 @@ mod tests {
         let mut in_the_picture = rivers.filter(|point| area.contains(point.0, point.1));
         let mouth = in_the_picture.next().copied().unwrap_or_default();
         assert_eq!(sheet.at(mouth.0, mouth.1), WATER, "a river");
+    }
+
+    #[test]
+    fn a_lake_on_the_river_has_water_from_shore_to_shore() {
+        let widths = [5.0, 40.0, 70.0, 70.0, 40.0, 5.0];
+        // It bends in the middle.
+        let bends = [0.0, 0.0, 0.0, 6.0, 12.0, 18.0];
+        let place = |step: usize| (100.0 + step as f32 * 10.0, 100.0 + bends[step]);
+        let river: Vec<_> =
+            (0..6).map(|step| Reach { at: place(step), half_width: widths[step] }).collect();
+        let area = Area { low: (0.0, 0.0), high: (250.0, 250.0) };
+        let mut sheet = Sheet::new(&area, 0.5, [0; 3]);
+        draw_river(&mut sheet, &river, |paint| paint);
+        for off in -34..=34_i8 {
+            let z = 103.0 + f32::from(off) * 2.0;
+            assert_eq!(sheet.at(125.0, z), WATER, "{z}");
+        }
+        assert_eq!(sheet.at(125.0, 185.0), [0; 3], "land");
     }
 }

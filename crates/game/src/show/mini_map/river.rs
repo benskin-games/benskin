@@ -14,7 +14,7 @@ use super::{
 };
 use crate::work::Work;
 
-/// The drawing goes on this far beside the river, in metres: past the banks that show.
+/// The drawing goes on this far beside the water, in metres: past the banks that show.
 const BESIDE: f32 = 80.0;
 
 /// Which ground a drawing shows, and its three pictures.
@@ -41,7 +41,10 @@ impl River {
 
 /// `None` for a part without any place.
 fn draw(part: &[Reach]) -> Option<Drawing<Image>> {
-    let around = |reach: &Reach| Area::around(reach.at, (BESIDE, BESIDE));
+    let around = |reach: &Reach| {
+        let far = reach.half_width + BESIDE;
+        Area::around(reach.at, (far, far))
+    };
     let area = part.iter().map(around).reduce(Area::with)?;
     let [sheet, ridden] = paper::draw_river(COARSE, &area, part);
     let look = Look { low: area.low.into(), size: area.size().into(), ..default() };
@@ -73,9 +76,9 @@ mod tests {
     fn a_drawing_lies_where_its_part_of_the_river_runs() {
         let part = [100.0, 300.0].map(|x| Reach { at: (x, -50.0), half_width: 5.0 });
         let (look, [sheet, _, seen]) = draw(&part).unwrap();
-        assert_eq!((look.low, look.size), (Vec2::new(20.0, -130.0), Vec2::new(360.0, 160.0)));
-        assert_eq!((sheet.width(), sheet.height()), (180, 80));
-        assert_eq!((seen.width(), seen.height()), (18, 8));
+        assert_eq!((look.low, look.size), (Vec2::new(15.0, -135.0), Vec2::new(370.0, 170.0)));
+        assert_eq!((sheet.width(), sheet.height()), (185, 85));
+        assert_eq!((seen.width(), seen.height()), (19, 9));
         assert!(draw(&[]).is_none());
     }
 }
