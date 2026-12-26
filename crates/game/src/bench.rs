@@ -2,12 +2,14 @@
 
 use avian3d::prelude::*;
 use benskin_bench::{Scene, StillLoading};
+use benskin_sim::map::{Map, PlaceKind, Street};
 use bevy::prelude::*;
 
 use crate::{
-    bike::{Bike, Controls},
-    ground::{self, Town},
+    bike::{self, Bike, Controls},
+    ground::{self, Shape, Town},
     parts::Damage,
+    street,
     town_view::{Loading, Veil},
 };
 
@@ -20,8 +22,8 @@ const FAR_END: f32 = -275.0;
 const NEAR_END: f32 = -25.0;
 /// How far before the end of a shorter main street, in metres.
 const BEFORE_THE_END: f32 = 15.0;
-/// The same in the street of the large market, where the ride starts at the near end.
-const MARKET: (f32, f32) = (310.0, 420.0);
+/// How far the ride in the large market goes to each side of its middle, along its lane, in metres.
+const AROUND_THE_MARKET: f32 = 60.0;
 /// How far a target is from the one before it, along the street, in metres.
 const STRIDE: f32 = 25.0;
 /// How far a target may be from the middle of the street, in metres.
@@ -60,19 +62,28 @@ impl Default for RidePlugin {
 
 impl Plugin for RidePlugin {
     fn build(&self, app: &mut App) {
-        if self.in_the_market {
+        let town = app.world().get_resource::<Town>();
+        let first = || Map::first(street::SEED);
+        let market = self.in_the_market.then(|| {
+            Rider::in_the_market(self.seed, &town.map_or_else(first, |Town(map)| map.clone()))
+        });
+        let market = market.flatten();
+        let in_the_market = market.is_some();
+        if in_the_market {
             app.add_systems(PostStartup, go_to_the_market.before(ground::load_around_the_bike));
+        } else if self.in_the_market {
+            warn!("this map has no large market: the ride is on its main street");
         }
-        let mut rider = Rider::new(self.seed, self.in_the_market);
+        let mut rider = market.unwrap_or_else(|| Rider::new(self.seed));
         // In another town, the main street may be shorter.
-        if let Some(Town(map)) = app.world().get_resource().filter(|_| !self.in_the_market) {
+        if let Some(Town(map)) = app.world().get_resource().filter(|_| !in_the_market) {
             let main = map.streets.iter().filter(|it| it.main);
             let end = main.map(|it| it.from.1.min(it.to.1)).fold(0.0, f32::min);
             rider.ends.0 = rider.ends.0.max(end + BEFORE_THE_END);
         }
         app.insert_resource(rider)
             .insert_resource(Scene {
-                name: if self.in_the_market { "market" } else { "street" }.into(),
+                name: if in_the_market { "market" } else { "street" }.into(),
                 notes: vec![
                     "no chase: the bike never stops, so no client flees, and the rider is alone"
                         .into(),
@@ -90,7 +101,10 @@ impl Plugin for RidePlugin {
 #[derive(Resource)]
 struct Rider {
     dice: u64,
+    /// How far from the middle of the street, then how far along it. On the main street, these are `x` and `z`.
     target: Vec2,
+    /// The parts of the lane that it rides on, or none on the main street.
+    lane: Vec<Street>,
     /// Down the street is negative, as in the scene.
     stride: f32,
     /// The far end and the near end of the ride.
@@ -101,16 +115,38 @@ struct Rider {
 }
 
 impl Rider {
-    fn new(seed: u64, in_the_market: bool) -> Self {
-        let (start, ends, sway) = if in_the_market {
-            (MARKET.1, MARKET, SWAY_IN_THE_MARKET)
-        } else {
-            (0.0, (FAR_END, NEAR_END), SWAY)
-        };
+    fn new(seed: u64) -> Self {
+        Self::on(Vec::new(), seed, 0.0, (FAR_END, NEAR_END), SWAY)
+    }
+
+    /// On the lane of the large market, wherever the map puts it.
+    fn in_the_market(seed: u64, map: &Map) -> Option<Self> {
+        let market = map.places.iter().find(|it| it.kind == PlaceKind::Market);
+        let at = market?.at;
+        // The lane with the best road, where the goods stand.
+        let here = map.streets.iter().filter(|it| it.passes(at));
+        let best = here.max_by(|one, other| one.quality.total_cmp(&other.quality))?;
+        let middle = best.before + best.locate(at.0, at.1).along;
+        let mut lane: Vec<_> =
+            map.streets.iter().filter(|it| it.lane == best.lane).cloned().collect();
+        lane.sort_by(|one, other| one.before.total_cmp(&other.before));
+        let long = lane.last().map_or(0.0, |it| it.before + it.length());
+        let ends = ((middle - AROUND_THE_MARKET).max(0.0), (middle + AROUND_THE_MARKET).min(long));
+        Some(Self::on(lane, seed, ends.1, ends, SWAY_IN_THE_MARKET))
+    }
+
+    fn on(lane: Vec<Street>, seed: u64, start: f32, ends: (f32, f32), sway: f32) -> Self {
         let target = Vec2::Y * start;
-        let mut rider = Self { dice: seed, target, stride: -STRIDE, ends, sway, stood: 0 };
+        let mut rider = Self { dice: seed, target, lane, stride: -STRIDE, ends, sway, stood: 0 };
         rider.aim_further();
         rider
+    }
+
+    /// Where a target is on the map, as `x` and `z`.
+    fn place(&self, target: Vec2) -> Vec2 {
+        let part = self.lane.iter().rev().find(|it| it.before <= target.y);
+        part.or(self.lane.first())
+            .map_or(target, |it| it.point(target.y - it.before, target.x).into())
     }
 
     fn aim_further(&mut self) {
@@ -142,10 +178,10 @@ impl Rider {
         } else if goes_back {
             return Controls { throttle: -1.0, steer: 0.0 };
         }
-        if bike.translation.xz().distance(self.target) < REACHED {
+        if bike.translation.xz().distance(self.place(self.target)) < REACHED {
             self.aim_further();
         }
-        let wanted = self.target - bike.translation.xz();
+        let wanted = self.place(self.target) - bike.translation.xz();
         // `angle_to` is positive to the right here, because Z points at the camera.
         let turn = -bike.forward().xz().angle_to(wanted);
         let steer = (turn * GRIP).clamp(-1.0, 1.0);
@@ -154,10 +190,15 @@ impl Rider {
     }
 }
 
-fn go_to_the_market(mut bike: Single<(&mut Transform, &mut Position), With<Bike>>) {
-    let (place, position) = &mut *bike;
-    place.translation.z = MARKET.1;
-    position.z = MARKET.1;
+fn go_to_the_market(
+    (rider, shape): (Res<Rider>, Res<Shape>),
+    mut bike: Single<(&mut Transform, &mut Position, &mut Rotation), With<Bike>>,
+) {
+    let start = rider.place(Vec2::Y * rider.ends.1);
+    let ahead = (rider.place(rider.target) - start).normalize();
+    let (place, position, rotation) = &mut *bike;
+    **place = bike::standing(&shape, start.x, start.y).with_rotation(bike::looking(ahead));
+    (position.0, **rotation) = (place.translation, place.rotation.into());
 }
 
 /// Without this, a model could appear during the measured ride. A model that cannot load does not

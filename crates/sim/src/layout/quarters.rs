@@ -21,7 +21,7 @@ mod quarry;
 #[cfg(test)]
 pub(crate) use port::inside as inside_the_port;
 
-pub(crate) use hill::HILLS;
+pub(crate) use hill::HILLS as QUARTER;
 
 /// Something that a quarter or another map puts at one spot, wherever its streets are.
 #[derive(Debug, Clone, Copy)]
