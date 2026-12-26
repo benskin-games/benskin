@@ -24,6 +24,14 @@ A browser on a computer counts as a browser. The code asks for the level, never 
 Some graphics chips do not offer 2 samples: Medium then turns
 anti-aliasing off. Where a chip does not offer 8, Full takes 4.
 
+## The sides of the far houses
+
+A far house has about 30 triangles, on every level. It still shows its doors, its windows, its goods and
+its rust, for it wears pictures of its own model. When a model loads, another thread paints its four
+walls and its roof from it: `show/soup/facade.rs`. All pictures share one sheet: two layers
+of 2,048 by 2,048 texels, in `show/town_view/facades.rs`. The look at half distance wears the same
+pictures, so the house keeps its face when the player comes. When the sheet is full, the next models keep plain colours.
+
 ## The shade of the sun
 
 By day, everything that people built and every tree casts a shade on every level, also on Light. No

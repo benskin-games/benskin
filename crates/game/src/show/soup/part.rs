@@ -34,6 +34,10 @@ pub(super) struct Triangle {
     pub(super) along: Vec3,
     /// Whether the game made it, and so knows its light and what it is made of.
     pub(super) is_known: bool,
+    /// Where each corner is on the common sheet of `facades.rs`, if it shows a picture of a whole model.
+    pub(super) face: Option<[Vec2; 3]>,
+    /// Where the model has its origin. Its places on the surface count from there.
+    pub(super) origin: Vec3,
 }
 
 impl Triangle {
@@ -46,6 +50,8 @@ impl Triangle {
             stuff: Stuff::Plain,
             along: Vec3::Y,
             is_known: false,
+            face: None,
+            origin: Vec3::ZERO,
         }
     }
 

@@ -71,6 +71,22 @@ fn light_passes_below_the_crown_of_a_tree() {
 }
 
 #[test]
+fn houses_change_below_the_trees_that_stay() {
+    let crown = Crown { at: Vec2::new(12.0, 0.0), reach: 2.0, low: 3.0, high: 7.0 };
+    let mut both = field(0.0);
+    both.grow(&crown);
+    let without = both.clone();
+    roof(&mut both, 9.0);
+    both.clear();
+    assert!(both.solid == without.solid && both.crowns == without.crowns);
+    roof(&mut both, 4.0);
+    let mut new = field(0.0);
+    roof(&mut new, 4.0);
+    new.grow(&crown);
+    assert!(both.solid == new.solid && both.crowns == new.crowns);
+}
+
+#[test]
 fn a_hill_in_the_sun_has_no_shade_of_its_own() {
     let heights = Heights::of_the_ground(Vec2::ZERO, SIDE, |x, _| x * 0.2);
     let picture = shade(&heights, east());

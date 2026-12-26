@@ -234,7 +234,7 @@ fn add_panes(new: &mut Pieces, it: &Opening, panes: Panes) {
 /// Bars from the top to the bottom, and two across.
 fn add_grille(new: &mut Pieces, it: &Opening) {
     const THIN: f32 = 0.014;
-    let iron = Paint::new(IRON, Stuff::Plain);
+    let iron = Paint::new(IRON, Stuff::Iron);
     let bars = (2.0 * it.half.x / BARS).round().max(2.0) as u16;
     for bar in 0..=bars {
         let right = it.half.x * (2.0 * f32::from(bar) / f32::from(bars) - 1.0);

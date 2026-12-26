@@ -10,6 +10,7 @@ use super::{
     Looks, New,
     beyond::{self, Beyond},
     built::{BuiltThing, all_things},
+    facades::Facades,
     far::FarTowns,
     files::{Files, Shelf, are_settled, open},
     food,
@@ -232,7 +233,7 @@ pub(super) fn take(
     time: Res<Time<Real>>,
     (mut loading, mut veil): (ResMut<Loading>, ResMut<Veil>),
     mut looks: ResMut<Looks>,
-    (mut better, mut far): (ResMut<Better>, ResMut<FarTowns>),
+    (mut better, mut far, mut facades): (ResMut<Better>, ResMut<FarTowns>, ResMut<Facades>),
     (mut meshes, mut materials): (ResMut<Assets<Mesh>>, ResMut<Assets<StandardMaterial>>),
     mut shrinking: ResMut<Shrinking>,
 ) {
@@ -242,6 +243,16 @@ pub(super) fn take(
     for (look, mut made) in done {
         if let Some(source) = made.source.take() {
             better.know(look, source);
+        }
+        if let Some(facade) = made.facade.take() {
+            let spots = facades.hang(facade.patches);
+            let shapes = [made.middle.as_mut(), Some(&mut made.far)];
+            for (mesh, shape) in made.meshes[1..].iter_mut().zip(shapes) {
+                if let Some(shape) = shape {
+                    shape.wear(&facade.sides, &spots);
+                    *mesh = shape.mesh_with_faces();
+                }
+            }
         }
         if look.shows_from_afar() && !look.stands_alone() {
             loading.far_is_done = false;

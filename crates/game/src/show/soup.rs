@@ -9,7 +9,7 @@ use bevy::{
     prelude::*,
 };
 
-use crate::finish::PLACE;
+use crate::finish::{PLACE, Stuff};
 
 mod part;
 
@@ -18,12 +18,14 @@ use part::{Part, Triangle, rows};
 use inner::{DEPTH, Place, go_in, steps_in};
 
 mod dress;
+mod facade;
 mod finish;
 mod inner;
 mod soft;
 mod stuff;
 
 pub(crate) use dress::{Dress, Panes};
+pub(crate) use facade::{Picture, SIDES, Sides, Spot, textured_sides};
 
 mod lathe;
 pub(crate) use lathe::{Ring, Skin, ring};
@@ -112,6 +114,27 @@ impl Soup {
             along: place.rotation * it.along,
             ..*it
         }));
+    }
+
+    /// The same for a whole model that stands at `place`: rust and dirt stay where its own mesh has them.
+    pub(crate) fn stand(&mut self, model: &Self, place: Transform) {
+        let old = self.len();
+        self.add(model, place);
+        for triangle in &mut self.0[old..] {
+            triangle.origin = place.translation;
+        }
+    }
+
+    /// The same shape, whose parts in one of these paints are of iron. Its cloth, tyres and boards stay
+    /// what they are.
+    pub(crate) fn of_iron(&self, paints: &[Srgba]) -> Self {
+        let is_iron =
+            |it: &Triangle| paints.iter().any(|paint| stuff::is_paint(it.color, (*paint).into()));
+        let triangles = self.0.iter().map(|it| {
+            let stuff = if is_iron(it) { Stuff::Iron } else { it.stuff };
+            Triangle { stuff, ..*it }
+        });
+        Self(triangles.collect())
     }
 
     /// The colour of its first part.
@@ -243,16 +266,23 @@ impl Soup {
     /// and the texture coordinates are its place on the surface: `finish.wesl` reads both. Its corners
     /// leave RAM once the graphics chip has them.
     pub(crate) fn mesh(&self) -> Mesh {
-        type Corner = ([u32; 3], [u32; 3], [u32; 4], [u32; 2]);
+        self.mesh_with_faces().with_removed_attribute(Mesh::ATTRIBUTE_UV_1)
+    }
+
+    /// The same mesh, with the place of each corner on the sheet of `facades.rs`, or -1 for none.
+    pub(crate) fn mesh_with_faces(&self) -> Mesh {
+        type Corner = ([u32; 3], [u32; 3], [u32; 4], [u32; 2], [u32; 2]);
         let mut known: HashMap<Corner, u32> = HashMap::new();
-        let (mut corners, mut normals, mut colors, mut places, mut order) =
-            (Vec::new(), Vec::new(), Vec::new(), Vec::new(), Vec::new());
+        let (mut corners, mut normals, mut colors, mut places, mut faces, mut order) =
+            (Vec::new(), Vec::new(), Vec::new(), Vec::new(), Vec::new(), Vec::new());
         for triangle in &self.0 {
             let across = triangle.along.cross(triangle.cross().normalize_or_zero());
-            for ((corner, normal), light) in
-                triangle.corners.iter().zip(&triangle.normals).zip(triangle.light)
+            let face = triangle.face.unwrap_or([Vec2::NEG_ONE; 3]).map(|it| it.to_array());
+            for (((corner, normal), light), face) in
+                triangle.corners.iter().zip(&triangle.normals).zip(triangle.light).zip(face)
             {
-                let place = Vec2::new(corner.dot(across), corner.dot(triangle.along)).to_array();
+                let inside = corner - triangle.origin;
+                let place = Vec2::new(inside.dot(across), inside.dot(triangle.along)).to_array();
                 let shade = 1.0 - DARKEST * (1.0 - light);
                 let [red, green, blue, _] = triangle.color.map(|it| it * shade);
                 let color = [red, green, blue, f32::from(triangle.stuff as u8)];
@@ -262,12 +292,14 @@ impl Soup {
                     normal.map(f32::to_bits),
                     color.map(f32::to_bits),
                     place.map(f32::to_bits),
+                    face.map(f32::to_bits),
                 );
                 order.push(*known.entry(key).or_insert_with(|| {
                     corners.push(corner);
                     normals.push(normal);
                     colors.push(color);
                     places.push(place);
+                    faces.push(face);
                     corners.len() as u32 - 1
                 }));
             }
@@ -278,6 +310,7 @@ impl Soup {
             .with_inserted_attribute(Mesh::ATTRIBUTE_NORMAL, normals)
             .with_inserted_attribute(Mesh::ATTRIBUTE_COLOR, colors)
             .with_inserted_attribute(PLACE, places)
+            .with_inserted_attribute(Mesh::ATTRIBUTE_UV_1, faces)
     }
 }
 

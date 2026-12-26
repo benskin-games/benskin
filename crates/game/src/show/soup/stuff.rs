@@ -32,6 +32,25 @@ pub(super) struct Of {
     pub(super) is_a_roof: bool,
 }
 
+/// Whether this is the blue grey of every pane in the files. A blue wall has much more blue.
+fn is_pane(Srgba { red, green, blue, .. }: Srgba) -> bool {
+    (0.45..0.8).contains(&blue)
+        && (1.3..1.6).contains(&(blue / red))
+        && (1.15..1.35).contains(&(green / red))
+}
+
+/// Whether this linear colour is a lighter or a darker shade of the paint: the files hold the shade in
+/// the corners of a model as shades of its paints. Black is no shade of a colour.
+pub(super) fn is_paint(color: [f32; 4], paint: LinearRgba) -> bool {
+    const NEAR: f32 = 0.12;
+    const BLACK: f32 = 0.04;
+    let color = Vec3::from_slice(&color[..3]);
+    let paint = paint.to_vec3();
+    let hue = |it: Vec3| it / it.max_element().max(1e-6);
+    (color.max_element() > BLACK) == (paint.max_element() > BLACK)
+        && (hue(color) - hue(paint)).abs().max_element() < NEAR
+}
+
 /// What a triangle of this colour, which looks this way, is made of.
 pub(super) fn stuff_of(color: [f32; 4], normal: Vec3, of: Of) -> Stuff {
     let color = Srgba::from(LinearRgba::from_f32_array(color));
@@ -45,11 +64,7 @@ pub(super) fn stuff_of(color: [f32; 4], normal: Vec3, of: Of) -> Stuff {
     let is_a_wall = is_upright && sides.iter().zip(WALL).all(|(side, least)| *side > least);
     // Red earth, burnt or not. Dark wood has the same hue and less light.
     let is_earth = red > 0.5 && red > 1.55 * green && green > 1.2 * blue && green > 0.4 * red;
-    // The blue grey of every pane in the files. A blue wall has much more blue.
-    let is_glass = (0.45..0.8).contains(&blue)
-        && (1.3..1.6).contains(&(blue / red))
-        && (1.15..1.35).contains(&(green / red));
-    if is_glass {
+    if is_pane(color) {
         Stuff::Glass
     } else if grey < 0.16 && blue >= red && (0.45..0.95).contains(&most) {
         // The upright edge of a roof is a board or a gutter.

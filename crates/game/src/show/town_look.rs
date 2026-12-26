@@ -36,7 +36,7 @@ mod village;
 mod worn;
 
 pub use bridges::BridgeLook;
-pub(crate) use dress::dress_of;
+pub(crate) use dress::{dress_of, iron_of};
 pub(crate) use floor::slab;
 pub use quays::QuayLook;
 pub use trees::Tree;
