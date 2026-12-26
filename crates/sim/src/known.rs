@@ -88,8 +88,7 @@ impl Known {
             // Nobody gets that far from both ends of a short block.
             let longest = lane().map(Street::length).fold(0.0, f32::max);
             let far = FOUND_AFTER.min(longest * 0.4);
-            let mut crossings = map.crossings().into_iter().filter(|at| street.passes(*at));
-            if crossings.all(|at| (at.0 - x).hypot(at.1 - z) > far) {
+            if !map.has_a_crossing_near(street, (x, z), far) {
                 // Whoever rides a part of a lane that bends knows where the rest goes.
                 self.found.extend(lane().map(|part| (part.from, part.to)));
             }

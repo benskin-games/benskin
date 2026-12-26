@@ -71,8 +71,8 @@ pub use show::{
 };
 pub(crate) use show::{
     banks_view, bounce, dome, eddies, figure, flora, glow, ground_look, ground_photos, horizon,
-    mirror, mirror_copies, open_water, patch, photos, round, shade, shore, small, smooth,
-    soil_look, soup, tumble, ui, vehicle_look, wall_photos, water, waves, wet,
+    mirror, mirror_copies, mosque_look, open_water, patch, photos, round, shade, shore, small,
+    smooth, soil_look, soup, tumble, ui, vehicle_look, wall_photos, water, waves, wet,
 };
 pub use show::{bike_mirrors, bike_plate, pitch_view};
 
@@ -186,7 +186,7 @@ pub fn add_game_plugins(app: &mut App, store: impl ports::TextStore) {
         // One call takes 15 plugins at most.
         (
             (runaway_view::RunawayViewPlugin, cut::CutPlugin),
-            (purse_view::PurseViewPlugin, price_tag::PriceTagPlugin),
+            (purse_view::PurseViewPlugin, price_tag::PriceTagPlugin, show::asleep::AsleepPlugin),
             parts_view::PartsViewPlugin,
             police::PolicePlugin,
             police_view::PoliceViewPlugin,

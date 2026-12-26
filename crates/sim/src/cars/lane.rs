@@ -4,8 +4,14 @@ use std::sync::Arc;
 
 use fastrand::Rng;
 
-use super::{APART, APART_FROM_OPPOSITE, APPEARS, BEFORE_THE_END, FILLS_FROM, LINE};
-use crate::map::{Life, Map, Street};
+use super::{
+    APART, APART_FROM_OPPOSITE, APPEARS, APPEARS_IN_VIEW, BEFORE_THE_END, FILLS_FROM, LINE,
+};
+use crate::map::{HALF_WIDTH, Life, Map, Street};
+
+mod turn;
+
+pub use turn::turns;
 
 type Point = (f32, f32);
 
@@ -30,8 +36,10 @@ pub struct Lane {
     points: Arc<[(Point, f32)]>,
     /// The lowest and the highest place along it where cars drive.
     ends: (f32, f32),
-    /// The part of it that is the main street.
-    main: Option<(f32, f32)>,
+    /// The parts of it that are the main street.
+    main: Arc<[(f32, f32)]>,
+    /// The bend where a car turns into another road, if this is the way through one.
+    pub(super) bend: Option<(f32, f32)>,
 }
 
 impl Lane {
@@ -51,7 +59,8 @@ impl Lane {
             points.iter_mut().for_each(|(_, along)| *along += by);
         }
         let ends = (points.first()?.1 + BEFORE_THE_END, points.last()?.1 - BEFORE_THE_END);
-        Some(Self { towards, points: points.into(), ends, main })
+        let main = main.into_iter().collect();
+        Some(Self { towards, points: points.into(), ends, main, bend: None })
     }
 
     /// The straight part of the lane at this place. The first and the last one go on for ever.
@@ -104,7 +113,7 @@ impl Lane {
     /// Whether this place is on the main street.
     #[must_use]
     pub fn is_on_the_main_street(&self, along: f32) -> bool {
-        self.main.is_some_and(|(low, high)| (low..=high).contains(&along))
+        self.main.iter().any(|&(low, high)| (low..=high).contains(&along))
     }
 
     /// The places along the lane that are this far from a point.
@@ -155,37 +164,71 @@ fn is_driven(street: &Street) -> bool {
     street.main || matches!(street.life, Life::Axis | Life::Avenue)
 }
 
-/// The large roads. Where one goes on as another one, both are one road.
-fn roads(map: &Map) -> Vec<Vec<Point>> {
-    let mut left: Vec<Vec<Point>> = Vec::new();
+/// The streets that `takes` wants, as roads: one for each row of streets that follow each other.
+fn rows(map: &Map, takes: impl Fn(&Street) -> bool) -> Vec<Vec<Point>> {
+    let mut rows: Vec<Vec<Point>> = Vec::new();
     let mut last = None;
     // The main street comes first, so each road that goes on from it is the same one.
-    for street in map.streets.iter().filter(|it| is_driven(it)) {
-        match left.last_mut() {
+    for street in map.streets.iter().filter(|it| takes(it)) {
+        match rows.last_mut() {
             Some(road) if last == Some(street.lane) && road.last() == Some(&street.from) => {
                 road.push(street.to);
             }
-            _ => left.push(vec![street.from, street.to]),
+            _ => rows.push(vec![street.from, street.to]),
         }
         last = Some(street.lane);
     }
+    rows
+}
+
+/// The large roads. Where one goes on as another one, both are one road.
+fn roads(map: &Map) -> Vec<Vec<Point>> {
+    let mut left = rows(map, is_driven);
+    if left.is_empty() {
+        return left;
+    }
+    // Between two quarters, a large road is an open road. It never starts there.
+    let mut open = rows(map, |it| !is_driven(it) && it.life == Life::OpenRoad);
+    // Through a quarter, it can be a street like the others there, as wide as itself.
+    let mut wide =
+        rows(map, |it| !is_driven(it) && it.life != Life::OpenRoad && it.half_width >= HALF_WIDTH);
     let mut roads = Vec::new();
     while !left.is_empty() {
         let mut road = left.remove(0);
         // First on from its end, then on from its start.
         for _ in 0..2 {
-            while let Some(next) = goes_on_as(&road, &left) {
-                let mut next = left.remove(next);
-                if road.last().is_some_and(|end| away(next[0], *end) > SAME) {
-                    next.reverse();
+            loop {
+                if let Some(next) = goes_on_as(&road, &left) {
+                    join(&mut road, left.remove(next));
+                } else if let Some(next) = goes_on_as(&road, &open) {
+                    join(&mut road, open.remove(next));
+                } else if let Some(next) = goes_on_as(&road, &wide) {
+                    let mut through = road.clone();
+                    join(&mut through, wide[next].clone());
+                    let is_over =
+                        [&left, &open].iter().all(|it| goes_on_as(&through, it).is_none());
+                    if is_over {
+                        break;
+                    }
+                    wide.remove(next);
+                    road = through;
+                } else {
+                    break;
                 }
-                road.extend(next.into_iter().skip(1));
             }
             road.reverse();
         }
         roads.push(road);
     }
     roads
+}
+
+/// Goes on from the end of a road as another one, which starts or ends there.
+fn join(road: &mut Vec<Point>, mut next: Vec<Point>) {
+    if road.last().is_some_and(|end| away(next[0], *end) > SAME) {
+        next.reverse();
+    }
+    road.extend(next.into_iter().skip(1));
 }
 
 /// Which of the other roads starts or ends where this one ends, and is the straightest way on.
@@ -233,6 +276,28 @@ pub fn appears(
     rng: &mut Rng,
 ) -> Option<(usize, f32)> {
     let far = if fills { FILLS_FROM + (APPEARS - FILLS_FROM) * rng.f32() } else { APPEARS };
+    place(lanes, player, others, far, rng)
+}
+
+/// The same for a car that the player could see: so far away that it does not show yet.
+#[must_use]
+pub fn appears_in_view(
+    lanes: &[Lane],
+    player: Point,
+    others: &[Point],
+    rng: &mut Rng,
+) -> Option<(usize, f32)> {
+    place(lanes, player, others, APPEARS_IN_VIEW, rng)
+}
+
+/// A good place this far from the player.
+fn place(
+    lanes: &[Lane],
+    player: Point,
+    others: &[Point],
+    far: f32,
+    rng: &mut Rng,
+) -> Option<(usize, f32)> {
     let comes = rng.f32() < COMES;
     let mut places = Vec::new();
     for (number, lane) in lanes.iter().enumerate() {

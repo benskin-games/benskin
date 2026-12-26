@@ -6,10 +6,10 @@
 
 use std::sync::Arc;
 
-use self::{large::Large, paper::Paper, signs::Sign};
+use self::{large::Large, nearby::Trades, paper::Paper};
 use avian3d::prelude::LinearVelocity;
-use benskin_sim::{known::Known, region::Texts};
-use bevy::{asset::embedded_asset, prelude::*};
+use benskin_sim::{known::Known, quality::Platform, region::Texts};
+use bevy::{asset::embedded_asset, prelude::*, render::renderer::RenderDevice};
 
 use crate::{
     bike::Bike,
@@ -17,6 +17,7 @@ use crate::{
     ground::Town,
     on_foot::Player,
     ports::TextStore,
+    quality::QualityChoice,
     rides::GoesTo,
     settings::Spoken,
     settings_page::in_language,
@@ -33,12 +34,15 @@ pub use self::large::Tool;
 use country::OfThisMap;
 use drawing::{draw, write};
 #[cfg(test)]
+use signs::Sign;
+#[cfg(test)]
 pub(crate) use window::small_map;
 use window::{LARGE_ICON, build, build_over, fit};
 pub(crate) use window::{corner, fitting};
 
 mod large;
 
+mod nearby;
 mod paper;
 
 mod signs;
@@ -50,12 +54,17 @@ mod usual;
 
 pub(crate) use usual::price;
 
+/// The longest side of the drawing on a phone, in pixels. Older phones hold no larger picture, and
+/// the drawing of a large town would fill 36 MB on the others.
+const MOST_ON_A_PHONE: u32 = 2048;
 /// A driver who stops this near a shop, a bar or a bank was there, in metres.
 const AT_THE_DOOR: f32 = 12.0;
 /// A client who gets off within this distance is where he wanted to go, in metres.
 const WITH_CLIENT: f32 = 16.0;
 /// A bike slower than this stops, in metres per second. The client gets off a little later.
 const STOPS: f32 = 1.0;
+/// The driver learns the road under him after this many metres.
+const LEARNS_EVERY: f32 = 2.0;
 /// The game writes the ridden roads no more often than this, in seconds.
 const SAVES_EVERY: f32 = 3.0;
 
@@ -173,7 +182,7 @@ impl Plugin for MiniMapPlugin {
                 (
                     (learn, country::open, large::steer, draw_again, (fit, draw)).chain(),
                     (country::draw_next, country::build, country::place).chain().after(draw),
-                    (usual::draw_line, usual::draw_prices).after(draw),
+                    (usual::draw_line, usual::draw_prices, nearby::come_and_go).after(draw),
                     save,
                     write,
                 ),
@@ -192,25 +201,25 @@ fn learn(
     town: Res<Town>,
     (player, speed): (Player, Single<&LinearVelocity, With<Bike>>),
     clients: Query<&GoesTo>,
-    signs: Query<&Sign>,
+    trades: Query<&Trades>,
     mut found: ResMut<Found>,
-    mut stopped: Local<bool>,
+    (mut stopped, mut learned): (Local<bool>, Local<Option<Vec2>>),
 ) {
     let at = player.place().translation.xz();
+    // This asks every street of the town, so it waits until he is somewhere else.
+    let elsewhere = learned.is_none_or(|last| last.distance(at) > LEARNS_EVERY);
+    let asks = elsewhere || town.is_changed() || found.is_changed();
     let known = &mut found.bypass_change_detection().0;
-    let mut new = known.ride(&town.0, at.x, at.y);
+    let mut new = false;
+    if asks {
+        *learned = Some(at);
+        new = known.ride(&town.0, at.x, at.y);
+    }
     let stops = speed.length() < STOPS;
     if stops && !std::mem::replace(&mut *stopped, stops) {
         let client = clients.iter().map(|to| to.0).find(|to| to.distance(at) < WITH_CLIENT);
-        let doors: Vec<_> = signs
-            .iter()
-            .filter_map(|sign| match sign {
-                Sign::Trade { at, .. } => Some(*at),
-                _ => None,
-            })
-            .collect();
         let counters = town.0.kiosk.into_iter().chain(town.0.workshop).map(Vec2::from);
-        let doors: Vec<_> = doors.into_iter().chain(counters).collect();
+        let doors: Vec<_> = trades.iter().flat_map(Trades::places).chain(counters).collect();
         if let Some(place) = client.or_else(|| signs::visited(&doors, at, AT_THE_DOOR)) {
             new |= known.visit(place.into());
         }
@@ -250,11 +259,18 @@ fn save(
     }
 }
 
+/// The longest side that the drawing may have here, in pixels.
+fn most(platform: Platform, chip: Option<u32>) -> u32 {
+    let most = if platform == Platform::Phone { MOST_ON_A_PHONE } else { u32::MAX };
+    most.min(chip.unwrap_or(u32::MAX))
+}
+
 /// Draws the ridden roads again, and the whole map when it is a new one or has one more shortcut. The whole map takes
 /// longer than a frame, so another thread draws it.
 fn draw_again(
     (town, found): (Res<Town>, Res<Found>),
     map: OfThisMap,
+    (choice, chip): (Option<Res<QualityChoice>>, Option<Res<RenderDevice>>),
     mut papers: ResMut<Assets<Paper>>,
     mut images: ResMut<Assets<Image>>,
     mut drawn: Local<Option<(usize, usize)>>,
@@ -269,7 +285,11 @@ fn draw_again(
     let before = drawn.replace(now);
     if town.is_changed() || before.is_none_or(|before| before.0 != now.0) {
         let (town, found) = (town.0.clone(), found.0.clone());
-        *sheet = Some(Work::start(move || paper::draw(&town, &found)));
+        let platform = choice.map_or_else(Platform::of_this_build, |choice| choice.platform);
+        let most = most(platform, chip.map(|chip| chip.limits().max_texture_dimension_2d));
+        *sheet = Some(Work::start(move || {
+            paper::draw_at(paper::fine_within(most, &town), &town, &found)
+        }));
     }
     if before.is_none_or(|before| before == now) {
         return;

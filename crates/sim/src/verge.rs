@@ -50,13 +50,16 @@ const THICKENS_OVER: f32 = 0.45;
 /// How often grass grows beside a street, from 0 to 1.
 fn wildness(life: Life) -> f32 {
     match life {
-        Life::Trade | Life::Station | Life::Port => 0.15,
-        Life::Axis | Life::Avenue | Life::OldHomes | Life::Quarry => 0.3,
+        Life::Trade | Life::Station | Life::Crafts | Life::Port => 0.15,
+        Life::Axis | Life::Avenue | Life::OldHomes | Life::Quarry | Life::Works => 0.3,
+        // Many feet, and nets on the ground beside the sea.
+        Life::Students | Life::Fishers => 0.4,
         Life::Hamlet => 0.5,
         Life::Estate | Life::Ministries => 0.55,
         Life::Homes | Life::NewHomes => 0.8,
         Life::Quiet | Life::Lowland | Life::OpenRoad => 0.85,
         Life::Forest => 1.0,
+        Life::Campus => 0.7,
     }
 }
 
@@ -176,6 +179,9 @@ impl Verge {
 
     /// The grass that nobody planted.
     fn wild(&self, x: f32, z: f32) -> f32 {
+        if self.waters.is_worked_on(x, z) {
+            return 0.0;
+        }
         let (mut wild, mut free): (f32, f32) = (self.wild, 1.0);
         for street in &self.streets {
             let place = street.locate(x, z);

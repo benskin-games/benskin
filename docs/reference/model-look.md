@@ -107,15 +107,22 @@ few numbers. The code is in `flora.rs` and `crates/game/src/show/flora`.
 | Trees and bushes with a crown | `trees.rs`, `crown.rs` | The trunk, the clouds of twigs, their thickness and their colour |
 | Palms and plants with long leaves | `palms.rs` | The number of leaves, their length, and how they bend |
 | The material | `leafy.rs`, `leafy.wesl` | One for all plants and for the grass. It moves them in the wind |
+| Whole plants from far | `portrait.rs`, `portrait.wesl` | One picture that holds each plant from six sides, and the material that turns it to the camera |
 
-Each plant grows in four steps of detail. A light level never shows the first two.
+Each plant grows in four steps of detail. A light level never shows the first two. `Best` and `Good` hold
+the branches and the outer leaves of `Some`, at the same places, and more leaves between them. So a tree
+gains no branch and keeps its outline when the player comes near.
 
 | Detail | Shows |
 |---|---|
 | `Best` | Up close, from the Strong level up |
 | `Good` | Up close, on the Medium level |
 | `Some` | From some way off, and up close on the light levels |
-| `Far` | From far |
+| `Far` | From far, only for tea, coffee, maize and a plant along a wall |
+
+From far, any other plant is a picture of its own `Some` step: a portrait. Another thread paints the
+portraits at the start, from the same branches and leaves. A portrait shows the side that the camera sees,
+and has four triangles. To show them, call `flora::portrait` and `PlantPaint::put_on`.
 
 To add a plant, write how it grows and name it in `way_to_grow`. A test checks its size, that it
 stands on the ground, and its triangles at each step.
@@ -127,21 +134,22 @@ around the camera. It reaches 11 m on Medium, 25 m on Strong and 33 m on Full.
 `groves_view.rs` draws [the groves](map.md#groves). Each draw costs a phone more than the triangles in
 it, so all plants around the camera are a few large meshes. While the camera moves, another thread
 makes the next ones (`groves_view/grown.rs`). `flora/copse.rs` copies the same plants into them. A
-tree far away is only a few flat pictures, or one that looks at the camera.
+plant far away is its portrait. The portraits have meshes of their own, because they have another material.
 
-A mesh outside the picture costs nothing. So the plants are cut into nine squares around the camera on
-Least, Light and Medium, and into slices on Strong and Full (`groves_view/cut.rs`). The
-table counts all nine squares, but only half of the slices.
+On Least and Light, the plants are one mesh. A mesh outside the picture costs nothing. So
+Medium cuts the plants into nine squares around the camera, and Strong and Full cut them into slices
+(`groves_view/cut.rs`). The table counts all nine squares, but only half of the slices.
 
 The slices also lie in rings: two on Strong, three on Full. What is far away changes slowly, so the
-outer rings come again less often. About 5 MiB at most go to the graphics chip in one frame, because
-each makes that frame longer. A test stops at 7 MiB. More slices make each mesh smaller.
+outer rings come again less often. Small slices go to the graphics chip together, up to 2 MiB in one frame,
+because each makes that frame longer. A larger one goes alone, and a test stops at 7 MiB. More slices make
+each mesh smaller. A device with fewer frames sends more in each, or the plants would come too late.
 
 | Level | Trees reach | Bushes reach | High grass reaches | Triangles in view with their shadows, most |
 |---|---|---|---|---|
-| Least | 150 m | 45 m | 51 m | 15,500 |
-| Light | 174 m | 51 m | 62 m | 20,000 |
-| Medium | 276 m | 69 m | 85 m | 74,000 |
+| Least | 150 m | 51 m | 51 m | 15,500 |
+| Light | 174 m | 62 m | 62 m | 22,500 |
+| Medium | 276 m | 78 m | 85 m | 74,000 |
 | Strong | 441 m | 199 m | 199 m | 360,000 |
 | Full | 793 m | 309 m | 309 m | 1,250,000 |
 
@@ -151,7 +159,8 @@ triangles: `weeds::planted` tells the ground where short grass grows, and that i
 
 Nothing appears at once. The mesh holds a copy of each plant for each step of detail, and each copy says
 between which distances it shows. The shader brings it in and out little by little, as the camera
-moves. The next copy shows in exactly the pixels that the last one leaves. The next plants grow ahead of
+moves. All of the next copy is there before the last one begins to go, or the sky would shine through
+both. The next plants grow ahead of
 the camera (`groves_view/middle.rs`), so they are there before anybody sees them.
 
 Only trees throw a shadow, because each step of the shadows draws its plants once more. The simple

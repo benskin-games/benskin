@@ -17,6 +17,10 @@ const BEFORE_A_BAR: (f32, f32) = (3.0, 4.0);
 /// How far from the middle of the road a rider keeps to the right, in metres.
 const KEEPS_RIGHT: f32 = 1.6;
 
+/// On the street whose view the large mosque closes, and in the lanes behind it.
+const MOSQUE: (f32, f32) = (815.0, 142.2);
+const TAILORS: (f32, f32) = (935.0, 213.9);
+
 pub(super) const UNITS: &[Unit] = &[
     unit("start", "Where a normal game starts", |_, _| {}),
     unit("kiosk", "The counter for mobile money", |_, scene| {
@@ -51,7 +55,7 @@ pub(super) const UNITS: &[Unit] = &[
         scene.start = before(scene.region, |_| Some((1005.0, -271.4)));
     }),
     unit("lycee", "The lycée and its yard", |_, scene| {
-        scene.start = before(scene.region, |_| Some((892.0, -71.9)));
+        scene.start = at_the_lycee(scene.region);
     }),
     unit("scrapyard", "A yard with an open gate, to ride into", |_, scene| {
         scene.start = at_the_gate(scene.region, BuildingKind::Scrapyard);
@@ -61,6 +65,15 @@ pub(super) const UNITS: &[Unit] = &[
     }),
     unit("lowland", "Houses on posts", |_, scene| {
         scene.start = named(scene.region, PlaceKind::Lowland);
+    }),
+    unit("cattle-market", "Pens and a statue, between the fields", |_, scene| {
+        scene.start = named(scene.region, PlaceKind::CattleMarket);
+    }),
+    unit("mosque", "The large mosque, from the road to the port", |_, scene| {
+        scene.start = before(scene.region, |_| Some(MOSQUE));
+    }),
+    unit("tailors", "The lanes behind the mosque: tailors and grilled meat", |_, scene| {
+        scene.start = before(scene.region, |_| Some(TAILORS));
     }),
     unit("quarry", "The track between the rock and the machines", |_, scene| {
         scene.start = before(scene.region, |_| Some(PIT));
@@ -138,6 +151,11 @@ fn before_a_bar(region: Region) -> Start {
     })
 }
 
+/// On the avenue before the gate of the lycée.
+pub(super) fn at_the_lycee(region: Region) -> Start {
+    before(region, |_| Some((892.0, -71.9)))
+}
+
 /// In front of the first building of this kind with the first look, with its door ahead.
 fn at_the_gate(region: Region, kind: BuildingKind) -> Start {
     /// How far from its front, in metres.
@@ -151,7 +169,7 @@ fn at_the_gate(region: Region, kind: BuildingKind) -> Start {
     })
 }
 
-fn before(region: Region, place: fn(&Map) -> Option<(f32, f32)>) -> Start {
+pub(super) fn before(region: Region, place: fn(&Map) -> Option<(f32, f32)>) -> Start {
     let map = Map::of(region, street::SEED);
     place(&map).map_or_else(Start::default, |at| on_the_street(&map, at.into()))
 }

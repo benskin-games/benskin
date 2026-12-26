@@ -3,10 +3,15 @@
 //! Houses stand upright on their level lots. Whatever is wide and low leans with the ground: a
 //! vehicle stands on its tyres, and a table on its legs.
 
-use benskin_sim::map::{Building, BuildingKind, Lot, Object, ObjectKind, Vehicle, VehicleKind};
+use benskin_sim::{
+    clutter::Kept,
+    map::{Building, BuildingKind, Lot, Object, ObjectKind, Vehicle, VehicleKind},
+};
 use bevy::prelude::*;
 
 use crate::ground::Shape;
+
+pub(crate) mod boats;
 
 /// A building lower than this leans with the ground, in metres: it is a table, or goods.
 const LEANS_BELOW: f32 = 2.0;
@@ -39,6 +44,10 @@ pub(crate) fn building(it: &Building, shape: &Shape) -> Transform {
         return low(&it.area, it.towards, shape);
     }
     let (x, z) = it.area.middle();
+    // The arm of this one is over the sea, and its legs are near its middle.
+    if it.kind == BuildingKind::QuayCrane {
+        return upright((x, z), it.towards, shape);
+    }
     let corners = it.area.corners().into_iter().map(|(x, z)| shape.0.height(x, z));
     let level = corners.fold(shape.0.height(x, z), f32::min);
     let height = on_a_base(it, shape).map_or(level, |base| base.max(level));
@@ -50,9 +59,9 @@ pub(crate) fn leans(it: &Building) -> bool {
     it.height < LEANS_BELOW || it.kind == BuildingKind::PoliceHut
 }
 
-/// Whether its model goes on under its floor, so that it needs no base of stones.
+/// Whether its model goes on under its floor, or stands on a quay, so that it needs no base of stones.
 pub(crate) fn has_its_own_base(it: &Building) -> bool {
-    matches!(it.kind, BuildingKind::HillHouse | BuildingKind::HillMast)
+    matches!(it.kind, BuildingKind::HillHouse | BuildingKind::HillMast | BuildingKind::QuayCrane)
 }
 
 /// How far to the right of the middle of the front its door or the start of its stairs is, in metres.
@@ -159,6 +168,14 @@ pub(crate) fn low(area: &Lot, towards: (f32, f32), shape: &Shape) -> Transform {
     leaning(area.middle(), towards, &feet, |at| shape.0.height(at.0, at.1))
 }
 
+/// Where something stands that people keep beside their house, or where their boat lies.
+pub(crate) fn kept(it: &Kept, shape: &Shape) -> Transform {
+    if it.kind.floats() {
+        return boats::moored(&it.area, it.towards, it.kind.size().1, shape);
+    }
+    low(&it.area, it.towards, shape)
+}
+
 /// Where something of the street stands.
 pub(crate) fn object(it: &Object, shape: &Shape) -> Transform {
     if let Some(half) = rests_on(it.kind) {
@@ -230,6 +247,6 @@ fn leaning(
 }
 
 /// The turn after which the front, at `+z`, looks this way.
-fn facing((x, z): (f32, f32)) -> Quat {
+pub(crate) fn facing((x, z): (f32, f32)) -> Quat {
     Quat::from_rotation_y(f32::atan2(x, z))
 }

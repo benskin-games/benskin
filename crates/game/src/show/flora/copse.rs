@@ -10,6 +10,7 @@ use fastrand::Rng;
 use super::{
     Detail, grown,
     plant::{Paint, Plant},
+    portrait::frame,
     sheet::Cell,
     span::Span,
 };
@@ -27,11 +28,8 @@ const BENDS_FROM: u8 = 6;
 pub(crate) enum Seen {
     /// Its stems and leaves.
     Near(Detail),
-    /// A few flat pictures that cross each other.
-    Afar,
-    /// One flat picture that looks at the middle of the plants. Only for a tree so far away that it
-    /// makes no difference where near the middle the camera is.
-    Flat,
+    /// A picture of it, which turns to the camera. It has a material of its own.
+    Portrait,
 }
 
 /// What grows wild, and how often. Trees that people plant in rows, or for their flowers, are rare.
@@ -86,12 +84,8 @@ impl Nursery {
         let looks = kinds.into_iter().flat_map(wild).map(|(look, _)| look.on(level));
         let plants = looks.flat_map(|look| all.clone().map(move |seen| (look, seen)));
         let grow = |(look, seen): (Look, Seen)| {
-            let plant = match seen {
-                Seen::Near(detail) => grown(look, detail),
-                Seen::Afar => Some(from_afar(look, false)),
-                Seen::Flat => Some(from_afar(look, true)),
-            };
-            Some(((look, seen), plant?))
+            let Seen::Near(detail) = seen else { return None };
+            Some(((look, seen), grown(look, detail)?))
         };
         Self { level, plants: plants.filter_map(grow).collect() }
     }
@@ -109,15 +103,15 @@ impl Copse {
         (span, seen): (Span, Seen),
         from: &Nursery,
     ) {
-        let look = look_of(plant, from.level);
-        let Some(grown) = look.and_then(|look| from.plants.get(&(look, seen))) else { return };
-        let turn = match seen {
-            Seen::Flat => foot.x.atan2(foot.z),
-            Seen::Near(_) | Seen::Afar => plant.turn * TAU,
-        };
-        let turn = Quat::from_rotation_y(turn);
-        let first = self.0.corners();
-        self.0.copy(grown, foot + Vec3::Y * FOOT, turn, plant.size);
+        let Some(look) = look_of(plant, from.level) else { return };
+        let turn = Quat::from_rotation_y(plant.turn * TAU);
+        let (first, foot) = (self.0.corners(), foot + Vec3::Y * FOOT);
+        if seen == Seen::Portrait {
+            let Some(frame) = frame(look) else { return };
+            self.0.portrait(frame, foot, turn, plant.size);
+        } else if let Some(grown) = from.plants.get(&(look, seen)) {
+            self.0.copy(grown, foot, turn, plant.size);
+        }
         self.0.shows(first, span);
     }
 
@@ -174,7 +168,6 @@ impl Copse {
     }
 
     /// What its mesh takes, in bytes.
-    #[cfg(test)]
     pub(crate) fn bytes(&self) -> usize {
         // Place, normal, colour, picture and wind of each corner, then the triangles.
         self.0.corners() * 56 + self.triangles() * 12
@@ -190,83 +183,4 @@ impl Copse {
     pub(crate) fn mesh(self) -> Option<Mesh> {
         (!self.0.is_empty()).then(|| self.0.mesh())
     }
-}
-
-/// A tree of which only the outline and the colour are left. A flat one stands across the way from the
-/// middle of the plants, along `x`.
-fn from_afar(look: Look, is_flat: bool) -> Plant {
-    let mut plant = Plant::default();
-    let mut rng = Rng::with_seed(5);
-    let leaves =
-        |cell, [red, green, blue]: [f32; 3]| Paint { cell, color: Vec3::new(red, green, blue) };
-    // Its leaves, their lowest and highest place, and how wide the crown is.
-    let (paint, [low, high, wide]) = match look {
-        Look::Tree(Tree::Mango) => (leaves(Cell::Long, [0.8, 0.9, 0.8]), [1.3, 5.6, 5.8]),
-        Look::Tree(Tree::Almond) => (leaves(Cell::Round, [1.0, 1.05, 0.9]), [1.7, 6.8, 4.8]),
-        Look::Tree(Tree::Flamboyant) => (leaves(Cell::Blossom, [1.3, 0.95, 0.85]), [2.4, 5.0, 7.4]),
-        Look::Tree(Tree::Eucalyptus) => (leaves(Cell::Narrow, [0.95, 1.05, 1.1]), [3.8, 9.4, 3.4]),
-        Look::Tree(Tree::Papaya) => (leaves(Cell::Hand, [1.0, 1.1, 0.9]), [2.2, 3.9, 2.4]),
-        Look::Object(ObjectKind::SmallTree) => {
-            (leaves(Cell::Small, [1.0, 1.05, 0.85]), [1.6, 3.9, 2.4])
-        }
-        Look::Object(ObjectKind::Palm) | Look::Tree(Tree::Coconut) => {
-            (leaves(Cell::Palm, [0.95, 1.05, 0.85]), [4.2, 5.4, 2.6])
-        }
-        Look::Object(ObjectKind::BananaPlant) | Look::Tree(Tree::Raffia | Tree::Bamboo) => {
-            (leaves(Cell::Banana, [0.95, 1.05, 0.85]), [0.3, 2.9, 1.7])
-        }
-        Look::Object(ObjectKind::Bush) | Look::Tree(Tree::Cocoyam) => {
-            (leaves(Cell::Small, [0.95, 1.0, 0.82]), [0.0, 1.1, 1.8])
-        }
-        _ => (leaves(Cell::Small, [0.88, 0.94, 0.8]), [1.6, 6.2, 5.2]),
-    };
-    let is_open = matches!(paint.cell, Cell::Palm | Cell::Banana);
-    if low > 1.0 {
-        let bark = leaves(Cell::Bark, [0.8, 0.75, 0.7]);
-        let path = [(Vec3::Y * -0.1, 0.14), (Vec3::Y * f32::midpoint(low, high), 0.1)];
-        if is_flat {
-            let trunk = (path[0].0, path[1].0);
-            let wide = 0.24 / (trunk.1.y - trunk.0.y) * Cell::Bark.height();
-            plant.broad_twig(trunk, Vec3::X * wide, [Vec3::Y; 2], bark, [0.7, 0.8], &mut rng);
-        } else {
-            plant.stem(&path, 2, bark);
-        }
-    }
-    if is_open {
-        let is_high = low > 1.0;
-        let foot = Vec3::Y * if is_high { high - 0.5 } else { low };
-        let rise = if is_high { 0.3 } else { high - low };
-        // The leaves of a flat one lie in its picture: two on each side, one over the other.
-        let ways = if is_flat { 4 } else { 5u8 };
-        for leaf in 0..ways {
-            let (out, up) = if is_flat {
-                let side = if leaf % 2 == 0 { 1.0 } else { -1.0 };
-                (Vec3::X * side, if leaf < 2 { 0.0 } else { wide * 0.4 })
-            } else {
-                let turn = Vec2::from_angle(f32::from(leaf) * TAU / f32::from(ways));
-                (Vec3::new(turn.x, 0.0, turn.y), 0.0)
-            };
-            let tip = foot + out * wide * 0.9 + Vec3::Y * (rise + up);
-            let aside = if is_flat { Vec3::Y } else { out.cross(Vec3::Y) };
-            let normals = [Vec3::Y + out * 0.4; 2];
-            plant.twig((foot, tip), aside, normals, paint, [0.6, 1.0], &mut rng);
-        }
-        return plant;
-    }
-    for picture in 0..if is_flat { 1 } else { 3u8 } {
-        let turn = Vec2::from_angle(f32::from(picture) * TAU / 6.0);
-        let aside = Vec3::new(turn.x, 0.0, turn.y);
-        // The picture leaves its edges empty.
-        let (foot, tip) = (Vec3::Y * (low - 0.3), Vec3::Y * (high + 0.3));
-        let share = 1.12 * wide / (tip.y - foot.y) * paint.cell.height();
-        plant.broad_twig(
-            (foot, tip),
-            aside * share,
-            [Vec3::Y * 0.5 + aside.cross(Vec3::Y) * 0.3, Vec3::Y],
-            paint,
-            [0.5, 0.95],
-            &mut rng,
-        );
-    }
-    plant
 }

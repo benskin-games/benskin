@@ -4,7 +4,7 @@ use benskin_sim::{
 };
 use bevy::prelude::*;
 
-use super::{AfterTheScene, Scene, Stage, Unit, ready::is_ready, unit};
+use super::{AfterTheScene, Scene, Stage, Unit, place::before, ready::is_ready, unit};
 use crate::{
     bike::Bike,
     client::{self, Client, Passenger},
@@ -18,6 +18,8 @@ use crate::{
 
 /// Where someone waits beside the main street, as `x` and `z`, in metres.
 const WAITS: (f32, f32) = (4.6, -20.0);
+/// On the avenue before the lycée, a short ride from the hospital, as `x` and `z`.
+const NEAR_THE_HOSPITAL: (f32, f32) = (892.0, -71.9);
 /// How long the client still sits there, in seconds.
 const LOOKS_AROUND: f32 = 2.0;
 /// Where a client who flees says they go. They get nervous 45 m before it.
@@ -31,6 +33,16 @@ pub(super) const UNITS: &[Unit] = &[
     unit("groom", "He is on his way to his wedding", |_, scene| sits(scene, Passenger::Groom)),
     unit("goat-owner", "He comes from the country", |_, scene| {
         sits(scene, Passenger::GoatOwner);
+    }),
+    unit("mother", "She is about to have a baby", |_, scene| {
+        sits(scene, Passenger::ExpectantMother);
+    }),
+    unit("urgent", "She waits, and has to get to the hospital at once", |app, scene| {
+        scene.client = None;
+        scene.start = before(scene.region, |_| Some(NEAR_THE_HOSPITAL));
+        let ahead = scene.start.towards;
+        let at = scene.start.at + ahead * 20.0 + ahead.perp() * 3.0;
+        waits_at(app, Passenger::ExpectantMother, at.into());
     }),
     unit("waits", "Someone waits, and the seat is free", |app, scene| {
         scene.client = None;
@@ -63,10 +75,13 @@ fn sits(scene: &mut Scene, who: Passenger) {
 }
 
 pub(super) fn waits(app: &mut App, passenger: Passenger) {
+    waits_at(app, passenger, WAITS);
+}
+
+fn waits_at(app: &mut App, passenger: Passenger, (x, z): (f32, f32)) {
     let stand =
         move |shape: Res<Shape>,
               mut waiting: Query<(&mut Transform, &mut Passenger), With<Waving>>| {
-            let (x, z) = WAITS;
             for (mut place, mut who) in &mut waiting {
                 place.translation = Vec3::new(x, shape.0.height(x, z) + client::SIZE.y / 2.0, z);
                 *who = passenger;

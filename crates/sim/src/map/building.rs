@@ -1,9 +1,11 @@
 //! The buildings.
 
-use super::Lot;
-
+mod all;
 mod around;
+mod built;
 mod size;
+
+pub use built::Building;
 
 /// Size along the street and across it of what traders put on the road.
 pub(super) const GOODS_SIZE: (f32, f32) = (6.0, 1.6);
@@ -66,12 +68,52 @@ pub enum BuildingKind {
     WaterTower,
     /// The hall of a chief, under a high roof of straw.
     ChiefHall,
+    /// The power station: a hall of engines and two towers of exhaust pipes.
+    PowerStation,
+    /// The fenced yard of transformers, where the power lines of the town start.
+    TransformerYard,
+    /// The fuel of the power station, in three round tanks.
+    FuelTanks,
+    /// A long store with a dock for trucks.
+    Warehouse,
+    /// A store with its gable on the road, and a high door that slides.
+    Depot,
+    /// Where drinks are bottled, below a giant bottle.
+    BottlingWorks,
+    /// A factory of bricks with a chimney.
+    Factory,
     /// A small house on a base of stones, which stays level where the ground falls away.
     HillHouse,
     /// The mast of the telephone networks, in its yard, on top of a hill.
     HillMast,
     /// The smaller roof of a market, on posts, over its tables.
     HillShed,
+    /// The home of a fisherman, of old boards under rusty sheets.
+    BoardHouse,
+    /// The home of a fisherman, of old cement walls with openwork blocks.
+    BlockHouse,
+    /// The bar on the beach.
+    FishersBar,
+    /// The shelter where the boats sell their fish.
+    FishShelter,
+    /// A small shed where fish is smoked over drums.
+    Smokehouse,
+    /// The lighthouse of the fishing village.
+    Lighthouse,
+    /// The faculty of the university, with its red tower and its clock.
+    Faculty,
+    /// A lecture hall, between lawns.
+    LectureHall,
+    /// The board in front of a lecture hall, with the marks and the rooms.
+    NoticeBoard,
+    /// Rooms to rent for students, on three floors.
+    StudentRooms,
+    /// A hut where students pay for copies.
+    CopyShop,
+    /// Round concrete roofs on one foot, where students sit in the shade.
+    MushroomRoofs,
+    /// The gate of the university, wide enough for two cars.
+    CampusGate,
     /// The high tower of a ministry, behind blades of concrete. It shows from far away.
     MinistryTower,
     /// A long ministry of six floors, with flags in front of it.
@@ -204,6 +246,8 @@ pub enum BuildingKind {
     PortGoods,
     /// A container that became a bar for the dockers.
     DockerBar,
+    /// A bar on the beach: a roof of palm leaves, and tables in the sand.
+    BeachTerrace,
     /// A long truck with containers. It stands along the street and looks to its right.
     PortTruck,
     /// The machine that carries a container in front of it.
@@ -246,146 +290,30 @@ pub enum BuildingKind {
     EarthHouse,
     /// The open hut where the men of a forest village sit: a roof of raffia over two benches and a fire.
     OpenHut,
+    /// The large mosque, with its green dome and two minarets. It shows from far away.
+    Mosque,
+    /// The gate of its court: one arch for bikes and people, between two barred ones.
+    MosqueGate,
+    /// The place to wash before prayer: taps around a basin, under a roof on arches.
+    MosqueWash,
+    /// The small old mosque among the houses, with one square minaret.
+    OldMosque,
+    /// The hearth of the men who grill soya, under a roof on posts, with two tables.
+    SoyaGrill,
+    /// A butcher who sells beef from the hook.
+    Butcher,
+    /// The open workshop of a tailor, with robes along its front.
+    Tailor,
+    /// A narrow shop of planks where people embroider caps and robes.
+    Embroiderer,
+    /// A small old brick house in a narrow lane.
+    LaneHouse,
+    /// Two homes under one roof, with a passage between them that a bike can take.
+    PassageHouse,
+    /// A narrow house of two floors, with a balcony over the lane.
+    BalconyHouse,
 }
 
 /// Where the chair on the right of a plastic table stands, seen from the table: along the front, and
 /// towards the wall, in metres. The one on the left stands opposite. Both look at the table.
 pub const CHAIR: (f32, f32) = (0.68, 0.1);
-
-impl BuildingKind {
-    /// Every kind.
-    pub const ALL: [Self; 117] = [
-        Self::House,
-        Self::Villa,
-        Self::Kitchen,
-        Self::Shop,
-        Self::Bar,
-        Self::Callbox,
-        Self::Stall,
-        Self::Bank,
-        Self::TwoStorey,
-        Self::TallBuilding,
-        Self::Unfinished,
-        Self::Rooms,
-        Self::TradingHouse,
-        Self::GlassOffice,
-        Self::Scrapyard,
-        Self::Goods,
-        Self::Terrace,
-        Self::Display,
-        Self::PoliceHut,
-        Self::Monument,
-        Self::Veranda,
-        Self::YardWall,
-        Self::StiltHouse,
-        Self::MarketHall,
-        Self::StationGate,
-        Self::WaterTower,
-        Self::ChiefHall,
-        Self::HillHouse,
-        Self::HillMast,
-        Self::HillShed,
-        Self::MinistryTower,
-        Self::MinistrySlab,
-        Self::MinistryOffice,
-        Self::CouncilHall,
-        Self::CarvedPoles,
-        Self::RailwayStation,
-        Self::GoodsShed,
-        Self::MarketGate,
-        Self::CoveredMarket,
-        Self::LeleMonument,
-        Self::TownHall,
-        Self::Cathedral,
-        Self::RoundChurch,
-        Self::ParadeStand,
-        Self::OldWagon,
-        Self::StadiumStand,
-        Self::StadiumTerrace,
-        Self::StadiumGate,
-        Self::StadiumWall,
-        Self::Floodlight,
-        Self::Goal,
-        Self::MarketShed,
-        Self::QuarryFace,
-        Self::QuarryCorner,
-        Self::StoneCrusher,
-        Self::StoneScreen,
-        Self::Conveyor,
-        Self::Weighbridge,
-        Self::StoneBreakers,
-        Self::GravelHeap,
-        Self::SandHeap,
-        Self::Boulders,
-        Self::Digger,
-        Self::WheelLoader,
-        Self::Hospital,
-        Self::Emergency,
-        Self::Ward,
-        Self::Walkway,
-        Self::HospitalGate,
-        Self::Pharmacy,
-        Self::Lycee,
-        Self::Classrooms,
-        Self::LyceeGate,
-        Self::FlagMast,
-        Self::SchoolBell,
-        Self::Stretcher,
-        Self::WreckCar,
-        Self::WreckHatchback,
-        Self::WreckMinibus,
-        Self::WreckStack,
-        Self::EngineRow,
-        Self::PanelRack,
-        Self::ScrapHeap,
-        Self::ScrapFence,
-        Self::ScrapGate,
-        Self::PartsShop,
-        Self::MechanicShed,
-        Self::QuayCrane,
-        Self::YardCrane,
-        Self::Containers,
-        Self::OpenContainer,
-        Self::Logs,
-        Self::CustomsHouse,
-        Self::PortGate,
-        Self::PortGoods,
-        Self::DockerBar,
-        Self::PortTruck,
-        Self::ContainerLifter,
-        Self::Forklift,
-        Self::RiderMonument,
-        Self::DrumMonument,
-        Self::ZebuStatue,
-        Self::CattlePen,
-        Self::CattleShed,
-        Self::CattleRamp,
-        Self::CocoaDryer,
-        Self::BananaShed,
-        Self::FisherStatue,
-        Self::RailwayStatue,
-        Self::TraderStatue,
-        Self::RunnerStatue,
-        Self::OldBaobab,
-        Self::KapokTree,
-        Self::CocoaTree,
-        Self::BananaTree,
-        Self::EarthHouse,
-        Self::OpenHut,
-    ];
-}
-
-/// A building, or goods as large as a box.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct Building {
-    /// What it is.
-    pub kind: BuildingKind,
-    /// The ground it takes. Its first side follows the street.
-    pub area: Lot,
-    /// Its height.
-    pub height: f32,
-    /// Which way its front looks: towards its street.
-    pub towards: (f32, f32),
-    /// Tells it apart from the others of its kind, so that they need not all look the same.
-    pub variant: u8,
-}
