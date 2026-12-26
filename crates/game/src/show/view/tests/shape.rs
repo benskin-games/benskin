@@ -1,6 +1,8 @@
 //! The shape and the triangles of the ground.
 
-use super::*;
+use bevy::ecs::system::RunSystemOnce;
+
+use super::{super::joined::Outlines, *};
 
 #[test]
 fn the_player_sees_the_ground_that_the_bike_rides_on() {
@@ -42,7 +44,7 @@ fn the_street_stays_inside_the_triangle_budget() {
     let mut worst = 0;
     for (x, z) in PLACES {
         go_to(&mut app, x, z);
-        let everything = drawn(&mut app, false);
+        let everything = drawn(&mut app, Which::All);
         assert!(everything.iter().any(|(_, range, _)| range.is_none()), "only the ground");
         let most = cameras_around(x, z).map(|camera| {
             let shown = everything.iter().filter(|look| is_shown(look, camera));
@@ -72,20 +74,19 @@ fn cameras_around(x: f32, z: f32) -> impl Iterator<Item = Vec3> {
 }
 
 /// Where the camera is when the bike stands at `x`, `z` and heads along the street.
-fn camera_behind(x: f32, z: f32) -> Vec3 {
+pub(super) fn camera_behind(x: f32, z: f32) -> Vec3 {
     Vec3::new(x, 0.0, z) + CAMERA_OFFSET
 }
 
-#[test]
-fn the_ground_takes_a_third_of_the_triangle_budget() {
-    const LIMIT: usize = 20_000;
+/// The most triangles around any of the places, and where the camera is.
+fn most_around(which: Which) -> (usize, Vec3) {
     let mut app = dressed_street();
     let mut worst = (0, 0, Vec3::ZERO);
     for (x, z) in PLACES {
         go_to(&mut app, x, z);
-        let ground = drawn_ground(&mut app);
+        let looks = drawn(&mut app, which);
         for camera in cameras_around(x, z) {
-            let shown = ground.iter().filter(|look| is_shown(look, camera));
+            let shown = looks.iter().filter(|look| is_shown(look, camera));
             let (most, meshes) =
                 shown.fold((0, 0), |(all, meshes), (.., mesh)| (all + mesh.len(), meshes + 1));
             if most > worst.0 {
@@ -94,7 +95,21 @@ fn the_ground_takes_a_third_of_the_triangle_budget() {
         }
     }
     let (most, meshes, camera) = worst;
-    println!("ground alone: {most} triangles all around, in {meshes} meshes, at {camera}");
+    println!("{which:?} alone: {most} triangles all around, in {meshes} meshes, at {camera}");
+    (most, camera)
+}
+
+#[test]
+fn the_ground_takes_a_third_of_the_triangle_budget() {
+    const LIMIT: usize = 20_000;
+    let (most, camera) = most_around(Which::Ground);
+    assert!((1..=LIMIT).contains(&most), "{most} triangles at {camera}");
+}
+
+#[test]
+fn rivers_and_sea_stay_inside_their_triangle_budget() {
+    const LIMIT: usize = 10_000;
+    let (most, camera) = most_around(Which::BanksAndWater);
     assert!((1..=LIMIT).contains(&most), "{most} triangles at {camera}");
 }
 
@@ -121,10 +136,10 @@ fn every_camera_sees_the_whole_street_once() {
     let from_above = |mesh: &[Triangle3d]| -> f32 {
         mesh.iter().map(|it| it.area() * it.normal().unwrap().y.max(0.0)).sum()
     };
-    let ground = &app.world().resource::<Town>().0.ground;
-    let whole: f32 = ground.iter().map(|it| it.size().0 * it.size().1).sum();
-    // The main street is also in the area of the centre.
-    let whole = whole - 60.0 * 400.0;
+    let map = &app.world().resource::<Town>().0;
+    let size = |areas: &[Area]| -> f32 { areas.iter().map(|it| it.size().0 * it.size().1).sum() };
+    // The main street is also in the area of the centre, and the banks have a look of their own.
+    let whole = size(&map.ground) - 60.0 * 400.0 - size(map.waters.squares());
     for (x, z) in PLACES {
         go_to(&mut app, x, z);
         let ground: Vec<_> = drawn_ground(&mut app)
@@ -192,6 +207,7 @@ fn the_ground_around_the_bike_looks_as_high_as_it_is() {
     let mut widest: f32 = 0.0;
     for (x, z) in PLACES {
         go_to(&mut app, x, z);
+        app.world_mut().run_system_once(take_the_outlines_apart).unwrap();
         let ground = drawn_ground(&mut app);
         let world = app.world_mut();
         let mut pieces =
@@ -228,7 +244,9 @@ fn the_ground_around_the_bike_looks_as_high_as_it_is() {
             for spot in 0..25i16 {
                 let aside = Vec2::new(f32::from(spot % 5 - 2), f32::from(spot / 5 - 2)) * 0.49;
                 let at = Vec3::new(x + aside.x * AROUND, 0.0, z + aside.y * AROUND);
-                if !map.has_ground(at.x, at.z) {
+                // The banks show the very triangles that the bike rides on: see `banks_view`.
+                let is_bank = map.waters.squares().iter().any(|it| it.contains(at.x, at.z));
+                if is_bank || !map.has_ground(at.x, at.z) {
                     continue;
                 }
                 let seen = around.iter().find_map(|corners| height_in(corners, at.xz())).unwrap();
@@ -241,6 +259,16 @@ fn the_ground_around_the_bike_looks_as_high_as_it_is() {
         }
     }
     println!("around the bike, the drawn ground is off by up to {widest} m");
+}
+
+/// This test looks from other places than the camera, and there other pieces are far away.
+fn take_the_outlines_apart(
+    mut commands: Commands,
+    joined: Query<Entity, With<Outlines>>,
+    mut pieces: Query<&mut Visibility, With<Ground>>,
+) {
+    joined.iter().for_each(|it| commands.entity(it).despawn());
+    pieces.iter_mut().for_each(|mut it| *it = Visibility::Inherited);
 }
 
 /// Height of this triangle at `at`, if it lies above or below it.

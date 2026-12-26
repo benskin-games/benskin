@@ -10,6 +10,7 @@ use super::{
     AfterTheScene, Stage, Unit,
     place::{Start, on_the_street},
     ready::is_ready,
+    scene::Scene,
     unit,
 };
 use crate::{
@@ -21,6 +22,7 @@ use crate::{
     on_foot::ChangeSeat,
     riders::Traffic,
     street,
+    townsfolk::Townsfolk,
 };
 
 /// Where they are on the main street, along `z`, in metres.
@@ -80,6 +82,17 @@ pub(super) const TRAFFIC: &[Unit] = &[
     }),
 ];
 
+pub(super) const PEOPLE: &[Unit] = &[
+    unit("morning", "They walk, shop and talk", |app, scene| live(app, scene, 10.0)),
+    unit("evening", "On the way home", |app, scene| live(app, scene, 17.5)),
+    unit("night", "Only the bars are open", |app, scene| live(app, scene, 21.5)),
+];
+
+fn live(app: &mut App, scene: &mut Scene, hour: f32) {
+    scene.hour = hour;
+    app.insert_resource(Townsfolk::default());
+}
+
 fn animal(app: &mut App, beast: Beast, nature: Nature) {
     lives(app, Home { beast, at: (BESIDE, AHEAD), towards: (-1.0, 0.0), nature });
 }
@@ -115,8 +128,12 @@ fn beside_an_owner() -> Option<Start> {
 }
 
 fn crosses(app: &mut App, kind: Kind) {
+    crosses_at(app, kind, AHEAD);
+}
+
+pub(super) fn crosses_at(app: &mut App, kind: Kind, z: f32) {
     let waits = move |mut commands: Commands, shape: Res<Shape>| {
-        add_party(&mut commands, &shape, kind, SEED, AHEAD);
+        add_party(&mut commands, &shape, kind, SEED, z);
     };
     app.add_systems(Stage, waits.in_set(AfterTheScene));
 }

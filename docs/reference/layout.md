@@ -2,8 +2,8 @@
 
 | Path | Holds | Depends on |
 |---|---|---|
-| `crates/sim` | Rules of encounters, [the maps](town-plan.md#other-towns) and the gates between them, the map with its streets, buildings and [kinds of earth](soils.md), the shape of the ground, how a bike rides, other moto-taxis and what their riders think of the driver, how fast the driver walks and runs, cars on the main roads, a touch between two bikes, what weight does in a [crash](crashes.md), what a hit does to a bench, people and animals who cross, animals at the puddles, potholes, puddles, goats, weather, client comfort, money, clients who flee, thieves who steal a parked bike, purchases, simulated days, the lines of the passengers, officers, bandits, runaway clients and other riders | No engine |
-| `crates/game` | App, bike, clients who get on, pay or flee, the purse and the kiosk, broken parts, thieves who steal a parked bike and the chase after them, the counter of the repair shop, what the game keeps between two starts, police checks, other moto-taxis, cars that drive, people who work beside the street, people and animals who cross, models of animals, passengers and pedestrians that walk, wait, wave, ride and run, with the things they hold, models of the houses, stalls and trees, uneven ground, the asphalt, earth, cracks and paint that it shows, tufts of grass and stones beside the roads, the ground and the town around the bike, speed bumps of asphalt and of rubber, street with potholes, puddles and goats, the bank at the edge of the ground, wooden bench that breaks, stalls, tables and goods that fly apart, street lamps, power poles and pylons with their cables and the low wires that stop a bike, switch of the headlamp, bulbs of shops and stalls, the glow around them, model of the bike and how it moves, model of the driver on it, the driver who gets off and walks, or whom a crash throws off, light of each hour, light that the ground sends back, sky with a pale horizon, rain, splashes, spray and dust, the water that shines on a wet street and on puddles, cameras, picture mode, input, settings and their page, marks and hints for the thumbs, signs above the clients, texture limits of each tier, frame log | Bevy, Avian, `crates/sim`, `crates/streaming` |
+| `crates/sim` | Rules of encounters, [the maps](town-plan.md#other-towns) and the gates between them, the map with its streets, buildings and [kinds of earth](soils.md), the shape of the ground, the [forest](forest-village.md#the-forest), how a bike rides, other moto-taxis and what their riders think of the driver, how fast the driver walks and runs, cars on the main roads, a touch between two bikes, what weight does in a [crash](crashes.md), what a hit does to a bench, people and animals who cross, animals at the puddles, potholes, puddles, goats, weather, client comfort, money, clients who flee, thieves who steal a parked bike, purchases, simulated days, the lines of the passengers, officers, bandits, runaway clients and other riders | No engine |
+| `crates/game` | App, bike, clients who get on, pay or flee, the purse and the kiosk, broken parts, thieves who steal a parked bike and the chase after them, the counter of the repair shop, what the game keeps between two starts, police checks, other moto-taxis, cars that drive, people who work beside the street, people and animals who cross, models of animals, passengers and pedestrians that walk, wait, wave, ride and run, with the things they hold, models of the houses, stalls and trees, uneven ground, the asphalt, earth, cracks and paint that it shows, tufts of grass and stones beside the roads, the ground and the town around the bike, speed bumps of asphalt and of rubber, street with potholes, puddles and goats, the bank at the edge of the ground, wooden bench that breaks, stalls, tables and goods that fly apart, street lamps, power poles and pylons with their cables and the low wires that stop a bike, switch of the headlamp, bulbs of shops and stalls, the glow around them, model of the bike and how it moves, model of the driver on it, the driver who gets off and walks, or whom a crash throws off, light of each hour, light that the ground sends back, sky with a pale horizon, rain, splashes, spray and dust, the water that shines on a wet street and on puddles, cameras, picture mode, input, settings and their page, marks and hints for the thumbs, signs above the clients, texture limits of each tier, frame log, the count of [what takes the memory](../how-to/track-memory.md) | Bevy, Avian, `crates/sim`, `crates/streaming` |
 | `crates/game/assets` | The clean models with the other coats of the zebu, and `SOURCES.txt`: where each one comes from. `just` adds [the font](#the-settings-page) | `benskin-assets` |
 | `crates/streaming` | [Texture streaming](texture-streaming.md), and what is near the viewer. Knows nothing about Benskin | Bevy |
 | `crates/bake` | The tool that turns each texture into every size, with BC7 and ETC2 encoders | Bevy, for PNG and KTX2 |
@@ -108,6 +108,7 @@ table that says which key or button does what is `crates/game/src/play/bindings.
 | Gamepad right stick | Look around |
 | Gamepad right stick, pressed | Look back behind the bike |
 | E, or the upper button of a gamepad | Get off the bike once it has stopped, and get back on beside it |
+| X, or the upper right button of a gamepad, or the button with a kicking man | [Kick an animal away](#a-kick), on foot or from the bike |
 | R, or the left button of a gamepad | On foot beside the bike, [mend a small part](#repairs-at-the-roadside) |
 | G, or the right button of a gamepad | On foot beside the bike, [pay someone to look after it](#a-parked-bike-can-be-stolen) |
 | B, or the upper left button of a gamepad | At rest without a client: [end the day here](#the-end-of-the-day) |
@@ -164,6 +165,8 @@ the friend: he meets it again.
 | Goat | The same | 27 km/h | The same |
 | Hen | People on foot, also the driver off his bike | 15 km/h | Run, or get back on the bike |
 
+[A kick](#a-kick) ends the attack of each of them.
+
 A cross dog or goat first looks at the bike, and runs once it has passed. A bite makes the bike wobble and
 slow down a little, and the animal takes a scrap of trousers home. It breaks nothing, but every client on the
 bike gets angry at once: they shout, show it above their heads and give no tip. A client who was already angry
@@ -175,6 +178,29 @@ while he pays or mends.
 
 The rule and its numbers are in `crates/sim/src/chase.rs` and its folder. The animals live beside the streets
 of the neighbourhood, never on the open road. `just demo animal` shows each nature.
+
+## A kick
+
+The driver can kick an animal away, on foot and from the bike while it rides.
+
+| Where he is | Whom he reaches |
+|---|---|
+| On foot | An animal about 1.5 m away. He turns to one that attacks him, also behind him. He leaves a calm one behind him alone |
+| On the bike | An animal beside the bike, on both sides. The bike wobbles a little |
+
+One that attacks comes first, then the nearest. The button is on the screen while a kick would hit.
+
+| Animal | What it does |
+|---|---|
+| Dog, goat, hen, duck, cat, egret | Lets go, rolls over once, lies on its side for 4 to 7 seconds, gets up, and runs away |
+| Pig, zebu, donkey, camel | Stays on its feet, and runs away or moves on faster |
+
+An animal that attacked runs for 4 seconds, goes home, and rests there for 25. Nobody can kick an animal
+that lies on the ground, or the same animal again within 2 seconds. No animal is hurt, and a kick earns
+nothing and costs nothing. The driver never kicks people or chicks.
+
+The rule is in `crates/sim/src/kick.rs`. An animal feels a kick as the worst of all noises, so it flees as
+[the noises](noise.md) say.
 
 ## Shortcuts through yards
 
@@ -276,6 +302,15 @@ The bar on the button shows what is left. It is yellow when the turbo can start,
 yellow edge while it pushes. The turbo costs no money. A faster bike turns wider, brakes longer, hits
 harder and shakes the client more. Only the player has one, and the numbers are in `crates/sim/src/turbo.rs`.
 
+## A slow driver
+
+A tired or a drunk driver answers late. The bike then does what the player asked a moment ago: the
+handlebar, the throttle and the brake alike. His hands also turn the handlebar more slowly.
+
+Each cause sets its own `Reaction` in the resource `Reactions`, and the bike drives with all of them
+together. The delays add up to half a second at most. Nothing makes a driver faster than a rested and
+sober one. The rule is in `crates/sim/src/reaction.rs`, and `play/reaction.rs` applies it.
+
 ## The foot on the ground
 
 | Who | When the bike stands still |
@@ -285,6 +320,26 @@ harder and shakes the client more. Only the player has one, and the numbers are 
 
 The foot goes down below 0.5 m/s, and back to its peg above 1 m/s. It follows the ground beside the bike. It is
 only a look: the ride does not change.
+
+## Getting on and off
+
+| Who | How |
+|---|---|
+| The driver | Holds the handlebar, bends forward and brings one leg over the seat. With a client behind him, the leg goes over in front |
+| A client | Walks to the bike, steps on the footrest, holds the shoulder of the driver and rises. Then the other leg goes over the seat, with a bent knee |
+| The market trader and the businesswoman | Turn around and sit down sideways, always on the left. From the other side, they walk around the back |
+
+To get off, they do the same backwards. It takes the driver 1.3 seconds, and a client 1.3 to 2.2 seconds, by their
+hurry. A client who waits a few metres away first has to walk. The bike stands still meanwhile, and the client blames nobody
+for that time. Someone who jumps off a moving bike, or is thrown off, does none of this.
+
+The times are in `crates/sim/src/climb.rs`. No clip shows the movement.
+`show/climbing_view/` bends the bones between the pose on foot and the one on the seat. A new person needs no
+new clip.
+The leg that goes over is given by the angles of its hip and its knee, in `moves.rs`. A test fails when a
+hip or a knee goes further than in a healthy adult.
+
+To see it: `just demo bike gets-off`, `just demo client waits` and `just demo client gets-off`.
 
 ## The headlamp
 
@@ -304,7 +359,8 @@ down when the lamp is broken. The lamp behind the bike shines brighter while the
 | Light | Where its place comes from | What draws it |
 |---|---|---|
 | Lamps of the player's bike | The parts `headlamp_glass` and `tail_lamp` of the model, or a usual place without them | `lamps/vehicles.rs` |
-| Lamps of other riders and cars | `BIKE_LAMPS` in `lamps/vehicles.rs`, and `cars_view.rs` | `lamps/vehicles.rs` |
+| Lamps of other riders | `BIKE_LAMPS` in `lamps/vehicles.rs` | `lamps/vehicles.rs` |
+| Lamps of cars that drive | The parts `headlamp_glass` and `tail_lamp` of the model, which also shine by themselves | `cars_view.rs` |
 | Light of all these on the road, and its streaks on a wet one | The same glass | `beams.rs` and `beams.wesl` |
 | Bulbs of shops, and fires of cooks | `Look::bulbs` and `Look::fires` | `lamps.rs` and `lamps/fires.rs` |
 | Street lamps | `GLASS` in `lamp_post.rs`, which makes the pole, the arm and the glass | `lamps.rs` |
@@ -460,7 +516,7 @@ games never look alike. `crates/sim/src/seeds.rs` lists the behaviours.
 | Kind | Behaviours | When the player comes back to the game |
 |---|---|---|
 | Lasting | The weather of each day, who crosses the main street and where, the homes of the animals, the animals of each puddle, the looks of the riders, when a thief comes | The same |
-| Passing | The clients, where they go and who flees, the bandits, how riders and cars drive, the police, which parts break, what each animal does, dust and sounds | Drawn again |
+| Passing | The clients, where they go and who flees, the bandits, how riders and cars drive, the police, which parts break, what each animal does, dust and sounds, who shops at a market | Drawn again |
 
 The map is the same in every game, so that players learn the town.
 
@@ -653,7 +709,7 @@ past has to come back.
 
 The signs `map-*.png` in `crates/game/assets/icons` are `icons/map-*.svg` of `benskin-assets`, drawn at 96
 by 96 pixels.
-`get-off.png` and `get-on.png` are the icons of the same names, at the same size.
+`get-off.png`, `get-on.png` and `kick.png` are the icons of the same names, at the same size.
 `money.png` is `icons/money.svg`, drawn at 64 by 64 pixels.
 `bike-parts.png` holds eleven drawings of `icons/bike*.svg` side by side, each 128 by 128 pixels, in white
 instead of `wall_cream`, because the game gives the colour.

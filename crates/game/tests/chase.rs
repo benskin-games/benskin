@@ -162,7 +162,7 @@ fn driver_and(beast: Beast, gets_off: bool) -> App {
     run(&mut app, 1);
     if gets_off {
         app.world_mut().write_message(ChangeSeat);
-        run(&mut app, 1);
+        run(&mut app, 2);
         assert!(driver(&mut app).is_some());
     }
     let at = driver(&mut app).unwrap_or_else(|| place_of::<Bike>(&mut app).unwrap_or_default());
@@ -252,7 +252,7 @@ fn meets_the_driver(nature: Nature) -> (App, f32) {
     let mut app = new_app(Beasts::EMPTY, Crossings::EMPTY);
     run(&mut app, 1);
     app.world_mut().write_message(ChangeSeat);
-    run(&mut app, 1);
+    run(&mut app, 2);
     let him = driver(&mut app).unwrap_or_default();
     put_with(&mut app, Beast::Dog, nature, him - Vec3::Z * 2.5);
     run(&mut app, 5);
