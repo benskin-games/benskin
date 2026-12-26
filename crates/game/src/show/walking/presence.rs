@@ -45,6 +45,7 @@ type Who = (
     Option<&'static DrawnNear>,
     Option<&'static Visibility>,
 );
+type MayLoseThem = (With<Going>, Without<Goat>, Without<Passenger>);
 type ItsScene = (Has<Away>, Has<Shown>, Has<WorldAssetRoot>);
 
 /// Sends the models of far bodies away, and calls those of near ones. A body without a plain shape only
@@ -55,7 +56,7 @@ pub(super) fn come_and_go(
     mut commands: Commands,
     tier: Option<Res<QualityChoice>>,
     eye: Option<Single<&GlobalTransform, Eye>>,
-    bodies: Query<Who, (With<Going>, Without<Goat>, Without<Passenger>)>,
+    bodies: Query<Who, MayLoseThem>,
     models: Query<ItsScene, With<Model>>,
     stand_ins: Query<(), With<StandIn>>,
     (children, scenes): (Query<&Children>, Query<(), With<WorldAssetRoot>>),
