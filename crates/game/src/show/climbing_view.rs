@@ -5,6 +5,7 @@
 //! exactly as the others look, for every person, with no change to a model.
 
 mod body;
+mod leg;
 mod moves;
 
 use bevy::{

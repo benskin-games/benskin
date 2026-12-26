@@ -208,7 +208,7 @@ fn wanted<'a>(map: &Map, buildings: &'a [Building]) -> Vec<(&'a Building, Clutte
         Machines, Pots, Rubbish, Rubble, Sand, Scaffold, Sewing, Sofas,
     };
     // A kind of building, one in how many of them, and what they keep.
-    let who: [(BuildingKind, usize, &[Clutter]); 14] = [
+    let who: [(BuildingKind, usize, &[Clutter]); 15] = [
         (BuildingKind::Unfinished, 1, &[Sand, Blocks, Concrete, Scaffold, Rubble]),
         // In the order of the painted signs of `signs`: the tailor is the second one.
         (BuildingKind::Rooms, 1, &[Flowers, Sewing, Carpentry]),
@@ -217,6 +217,7 @@ fn wanted<'a>(map: &Map, buildings: &'a [Building]) -> Vec<(&'a Building, Clutte
         (BuildingKind::House, 2, &[Flowers, Rubbish, Fence, Ashes, Machines]),
         (BuildingKind::Villa, 2, &[Bougainvillea]),
         (BuildingKind::StiltHouse, 3, &[Fence]),
+        (BuildingKind::EarthHouse, 2, &[Ashes, Fence]),
         (BuildingKind::Kitchen, 3, &[Ashes]),
         (BuildingKind::TwoStorey, 3, &[Container, Flowers]),
         (BuildingKind::Scrapyard, 1, &[Machines]),

@@ -10,6 +10,7 @@ use bevy::{app::AnimationSystems, prelude::*, transform::TransformSystems};
 use crate::{
     bones::{towards, turn},
     client,
+    floored::Floored,
     mirror::Eye,
     neighbours::Neighbour,
     pedestrians::Pedestrian,
@@ -183,7 +184,7 @@ type OfAPerson = (&'static Model, &'static ChildOf, &'static mut Transform);
 
 fn look(
     time: Res<Time>,
-    people: Query<&Townsperson>,
+    people: Query<&Townsperson, Without<Floored>>,
     mut models: Query<OfAPerson, Without<Townsperson>>,
 ) {
     let share = 1.0 - (-TURNS * time.delta_secs()).exp();
@@ -270,7 +271,7 @@ fn talks(person: &Townsperson, seconds: f32) -> bool {
 fn talk(
     time: Res<Time>,
     eyes: Query<&GlobalTransform, Eye>,
-    people: Query<(&Townsperson, &GlobalTransform, &Going)>,
+    people: Query<(&Townsperson, &GlobalTransform, &Going), Without<Floored>>,
     mut hands: Query<(Entity, &ChildOf, &InheritedVisibility, &mut Hand)>,
     parents: Query<&ChildOf>,
     mut places: Query<&mut Transform>,
@@ -316,6 +317,18 @@ mod tests {
         let all = Walker::ALL.iter().flat_map(|who| cast(*who));
         for model in all {
             assert!(matches!(model, Model::Neighbour(_) | Model::Pedestrian(_)), "{model:?}");
+        }
+    }
+
+    #[test]
+    fn nobody_falls_who_looks_as_if_they_expect_a_child_or_carry_one() {
+        let safe =
+            [Model::Neighbour(Neighbour::PregnantWoman), Model::Pedestrian(Pedestrian::Mother)];
+        for (level, who) in Level::ALL.into_iter().flat_map(|it| Walker::ALL.map(|who| (it, who))) {
+            for number in 0..=u8::MAX {
+                let is_safe = safe.contains(&model(level, who, number));
+                assert!(!(is_safe && who.can_fall(number)), "{who:?} {number} on {level:?}");
+            }
         }
     }
 

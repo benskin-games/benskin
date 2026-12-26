@@ -97,7 +97,7 @@ fn wanted(
     };
     match kind {
         Kind::Cat => fronts(&[BuildingKind::Kitchen, BuildingKind::Stall, BuildingKind::Bar]),
-        Kind::Duck => fronts(&[BuildingKind::House, BuildingKind::Rooms]),
+        Kind::Duck => fronts(&[BuildingKind::House, BuildingKind::EarthHouse, BuildingKind::Rooms]),
         Kind::Egret => in_the_grass(&[Life::Homes, Life::NewHomes, Life::Quiet]),
         Kind::Donkey => in_the_grass(&[Life::Quiet, Life::OldHomes]),
         Kind::Camel => in_the_grass(&[Life::OpenRoad]),
