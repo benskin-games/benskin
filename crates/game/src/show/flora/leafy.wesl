@@ -28,14 +28,15 @@ struct Wind {
 }
 @group(constants::MATERIAL_BIND_GROUP) @binding(100) var<uniform> wind: Wind;
 
-// Where a place of a plant is, when the player goes through it: away from the wheel, and lower.
+// Where a place of a plant is, when the player goes through it: along with the wheel, away from its
+// way to both sides, and lower.
 fn touched(at: vec3<f32>) -> vec3<f32> {
     let beside = wind.around.w;
     if (distance(at.xz, wind.around.xy) >= wind.around.z) {
         return at;
     }
     var most = 0.0;
-    var aside = vec2(0.0);
+    var push = vec2(0.0);
     var ground = 0.0;
     for (var number = 0; number < 7; number++) {
         let front = wind.trail[number];
@@ -44,16 +45,20 @@ fn touched(at: vec3<f32>) -> vec3<f32> {
         let along = clamp(dot(at.xz - front.xz, way) / max(dot(way, way), 0.0001), 0.0, 1.0);
         let here = mix(front, back, along);
         let away = at.xz - here.xz;
-        let press = here.w * (1.0 - smoothstep(0.2 * beside, beside, length(away)));
+        let press = here.w * (1.0 - smoothstep(0.1 * beside, beside, length(away)));
         if (press > most) {
             most = press;
-            aside = away / max(length(away), 0.05);
+            // In the middle of the way, it changes sides little by little. Else a blade there breaks.
+            push = 0.7 * away / max(length(away), 0.5 * beside) - 0.55 * way / max(length(way), 0.3);
             ground = here.y;
         }
     }
     // The foot of a plant stays where it is, and so does what is higher than a rider.
-    let high = clamp(at.y - ground, 0.0, 1.8) * (1.0 - smoothstep(1.7, 2.4, at.y - ground));
-    return at + vec3(aside.x * 0.75, -0.6, aside.y * 0.75) * high * most;
+    let high = clamp(at.y - ground, 0.0, 1.8);
+    let low = 1.0 - smoothstep(1.7, 2.4, at.y - ground);
+    // A blade bends as a bow, mostly near its tip. A straight one breaks where only its middle is near.
+    let bends = high * clamp(high, 0.25, 1.0) * low;
+    return at + vec3(push.x, -0.72, push.y) * bends * most;
 }
 
 @vertex
