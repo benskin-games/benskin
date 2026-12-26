@@ -232,6 +232,16 @@ free, is in the large town only.
 
 To look at a map, start the game on it with its key: `BENSKIN_MAP=mountain-town just play`.
 
+### Where a map lies in the country
+
+`Region::laid` in `crates/sim/src/country/laid.rs` holds one table: where the zero of each map is, and how far
+the map is turned. It is in metres from the middle of the large town, with `x` to the east and `z` to
+the south. `out` goes from a place on a map to the country, and `back` the other way.
+
+At each gate, both ends of the road are one point of the country, and the road goes straight on. So whoever
+moves a gate changes the table too. The failing test says which numbers fit. A second test keeps the maps
+off each other. It lists the pairs that still overlap: take a pair out once its roads are repaired.
+
 ### Rules for a map
 
 The tests of `region.rs` check each of these for every map:
