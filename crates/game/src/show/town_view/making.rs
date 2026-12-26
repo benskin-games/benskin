@@ -43,7 +43,9 @@ pub(super) struct Made {
     pub(super) meshes: [Mesh; 3],
     /// The far look again, for the mesh of its part of the map.
     pub(super) far: Soup,
-    /// What its sides look like, for the far look.
+    /// The look before that, which wears the same pictures.
+    pub(super) middle: Option<Soup>,
+    /// What its sides look like, for both.
     pub(super) facade: Option<Facade>,
     /// What better copies come from. The first of `meshes` may be a light copy.
     pub(super) source: Option<Source>,
@@ -118,6 +120,7 @@ pub(super) async fn make(look: Look, raw: Raw) -> Made {
     Made {
         meshes: [&near, &middle, &far].map(Soup::mesh),
         far,
+        middle: Some(middle),
         facade,
         source: (!is_only_food(look)).then(|| full.unwrap_or(Source::Finished(near))),
         patch,
@@ -137,6 +140,7 @@ async fn grown(look: Look) -> Made {
     Made {
         meshes: [near.clone(), near, far],
         far: Soup::default(),
+        middle: None,
         facade: None,
         source: Some(Source::Grown),
         patch: flora::patch(look).await,
@@ -162,6 +166,7 @@ async fn with_its_texture(raw: Option<RawTextured>, far: Soup) -> Made {
     let mut made = Made {
         meshes: [boxes.clone(), boxes.clone(), boxes],
         far,
+        middle: None,
         facade: None,
         source: None,
         patch: None,

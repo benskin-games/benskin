@@ -231,13 +231,19 @@ pub(super) fn take(
         if let Some(source) = made.source.take() {
             better.know(look, source);
         }
+        if let Some(facade) = made.facade.take() {
+            let spots = facades.hang(facade.patches);
+            let shapes = [made.middle.as_mut(), Some(&mut made.far)];
+            for (mesh, shape) in made.meshes[1..].iter_mut().zip(shapes) {
+                if let Some(shape) = shape {
+                    shape.wear(&facade.sides, &spots);
+                    *mesh = shape.mesh_with_faces();
+                }
+            }
+        }
         if look.shows_from_afar() && !look.is_plant() {
             loading.far_is_done = false;
-            let mut shape = std::mem::take(&mut made.far);
-            if let Some(facade) = made.facade.take() {
-                facades.dress(&mut shape, facade);
-            }
-            far.know(look, shape, time.elapsed_secs());
+            far.know(look, std::mem::take(&mut made.far), time.elapsed_secs());
         }
         looks.know(look, made, (&mut meshes, &mut materials), &mut shrinking);
     }

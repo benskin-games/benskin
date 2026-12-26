@@ -23,8 +23,8 @@ use crate::{
     work,
 };
 
-/// Texels along each side of the sheet.
-const SHEET: u32 = 2_048;
+/// The width and the height of the sheet, in texels.
+const SHEET: UVec2 = UVec2::new(2_048, 4_096);
 /// The sheet has so many smaller copies, itself counted, each one half as wide.
 const COPIES: u32 = 4;
 /// Each picture starts at a multiple of this, so that it does on every copy.
@@ -44,8 +44,8 @@ pub(super) struct Patch {
 
 /// The sides of one look.
 pub(super) struct Facade {
-    sides: Sides,
-    patches: Vec<Patch>,
+    pub(super) sides: Sides,
+    pub(super) patches: Vec<Patch>,
 }
 
 /// A row of pictures of about the same height.
@@ -127,7 +127,7 @@ impl Facades {
     /// A free place of this size, if the sheet still has one.
     fn room(&mut self, size: UVec2) -> Option<UVec2> {
         let fits = |it: &&mut Shelf| {
-            size.y <= it.high && size.y * 3 >= it.high * 2 && it.used + size.x <= SHEET
+            size.y <= it.high && size.y * 3 >= it.high * 2 && it.used + size.x <= SHEET.x
         };
         if let Some(shelf) = self.shelves.iter_mut().find(fits) {
             let at = UVec2::new(shelf.used, shelf.top);
@@ -135,38 +135,42 @@ impl Facades {
             return Some(at);
         }
         let top = self.shelves.last().map_or(0, |it| it.top + it.high);
-        if top + size.y > SHEET || size.x > SHEET {
+        if top + size.y > SHEET.y || size.x > SHEET.x {
             return None;
         }
         self.shelves.push(Shelf { top, high: size.y, used: size.x });
         Some(UVec2::new(0, top))
     }
 
-    /// Puts the sides of a look on the sheet, and lets its far look wear them. What finds no room
-    /// keeps its plain colours.
-    pub(super) fn dress(&mut self, far: &mut Soup, facade: Facade) {
+    /// Puts the sides of a look on the sheet, and says where. What finds no room keeps its plain colours.
+    pub(super) fn hang(&mut self, patches: Vec<Patch>) -> [Option<Spot>; SIDES] {
         let mut spots = [None; SIDES];
-        for (spot, mut patch) in spots.iter_mut().zip(facade.patches) {
-            let Some(at) = self.room(patch.size) else { continue };
+        for (spot, mut patch) in spots.iter_mut().zip(patches) {
+            let Some(at) = self.room(patch.size) else {
+                debug!("no room for a side of {}", patch.size);
+                continue;
+            };
             patch.at = at;
             *spot = Some(Spot {
-                start: (at + EDGE).as_vec2() / SHEET as f32,
-                size: patch.inner.as_vec2() / SHEET as f32,
+                start: (at + EDGE).as_vec2() / SHEET.as_vec2(),
+                size: patch.inner.as_vec2() / SHEET.as_vec2(),
             });
             self.new.push(patch);
         }
-        far.wear(&facade.sides, &spots);
+        let end = self.shelves.last().map_or(0, |it| it.top + it.high);
+        debug!("the sheet of the facades is used up to {end} of {}", SHEET.y);
+        spots
     }
 }
 
 /// Makes the sheet, and lets the material of the town show it.
-fn hang(
+fn make_the_sheet(
     mut facades: ResMut<Facades>,
     mut images: ResMut<Assets<Image>>,
     paint: Res<TownPaint>,
     mut paints: ResMut<Assets<Finished>>,
 ) {
-    let size = Extent3d { width: SHEET, height: SHEET, depth_or_array_layers: 1 };
+    let size = Extent3d { width: SHEET.x, height: SHEET.y, depth_or_array_layers: 1 };
     let mut sheet = Image::new_uninit(
         size,
         TextureDimension::D2,
@@ -227,7 +231,7 @@ fn put(mut arrived: ResMut<Arrived>, images: Res<RenderAssets<GpuImage>>, queue:
 
 pub(super) fn add_to(app: &mut App) {
     app.init_resource::<Facades>();
-    app.add_systems(Startup, hang.run_if(resource_exists::<Assets<Image>>));
+    app.add_systems(Startup, make_the_sheet.run_if(resource_exists::<Assets<Image>>));
     let Some(render) = app.get_sub_app_mut(RenderApp) else { return };
     render
         .init_resource::<Arrived>()
@@ -255,14 +259,15 @@ mod tests {
     #[test]
     fn a_full_sheet_leaves_the_next_look_plain() {
         let mut facades = Facades::default();
-        assert!(facades.room(UVec2::splat(SHEET)).is_some());
+        assert!(facades.room(SHEET).is_some());
         assert!(facades.room(UVec2::splat(8)).is_none());
     }
 
     #[test]
     fn the_edge_of_a_picture_goes_on() {
         let red = Vec4::new(1.0, 0.0, 0.0, 0.0);
-        let picture = Picture { size: UVec2::new(5, 3), texels: vec![red; 15] };
+        let picture =
+            Picture { size: UVec2::new(5, 3), texels: vec![red; 15], near: vec![0.0; 15] };
         let patch = Patch::new(&picture);
         assert_eq!(patch.size, UVec2::new(16, 16));
         assert_eq!(patch.copies.len(), COPIES as usize);

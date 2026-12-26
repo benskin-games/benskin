@@ -3,11 +3,11 @@
 
 use bevy::{mesh::VertexAttributeValues, prelude::*};
 
-use super::{DARKEST, Soup};
+use super::{DARKEST, Soup, Triangle};
 use crate::{finish::Stuff, town_view::texel, work};
 
 /// So many texels show one metre of a model.
-const TEXELS: f32 = 14.0;
+const TEXELS: f32 = 16.0;
 /// No side of a picture has more texels than this. A larger model gets fewer for each metre.
 const MOST: f32 = 224.0;
 /// Each texel is the mean of so many places along each side.
@@ -15,6 +15,10 @@ const FINE: u32 = 2;
 /// The sides of a model that a rider sees: to the east, to the west, to the south, to the north, and
 /// from above.
 pub(crate) const SIDES: usize = 5;
+const FROM_ABOVE: usize = 4;
+/// A face so far below what the picture from above shows keeps its plain colour, in metres: a floor does
+/// not wear the roof over it.
+const BEHIND: f32 = 0.5;
 /// A face that looks down more than this has no picture: 1 is straight down.
 const DOWN: f32 = 0.5;
 
@@ -23,6 +27,17 @@ pub(crate) struct Picture {
     pub(crate) size: UVec2,
     /// Row by row from the top: linear red, green and blue, then how much of it is glass.
     pub(crate) texels: Vec<Vec4>,
+    /// How near to the eye each texel is, in metres, or minus infinity in a gap.
+    pub(crate) near: Vec<f32>,
+}
+
+impl Picture {
+    /// How near the model is at this place, from 0 to 1.
+    fn near_at(&self, place: Vec2) -> f32 {
+        let at = (place.clamp(Vec2::ZERO, Vec2::ONE) * self.size.as_vec2()).as_uvec2();
+        let at = at.min(self.size - 1);
+        self.near[(at.y * self.size.x + at.x) as usize]
+    }
 }
 
 /// Where a side has its picture on the common sheet, from 0 to 1.
@@ -96,7 +111,7 @@ fn side_of(normal: Vec3) -> Option<usize> {
     if normal.y < -DOWN || normal == Vec3::ZERO {
         None
     } else if normal.y > size.x.max(size.z) {
-        Some(4)
+        Some(FROM_ABOVE)
     } else if size.x > size.z {
         Some(usize::from(normal.x < 0.0))
     } else {
@@ -149,7 +164,11 @@ async fn picture(model: &(impl Shown + Sync), side: usize, (start, wide): (Vec2,
         paint(corners, |shares| model.color(number, shares), fine, &mut nearest);
     }
     work::pause().await;
-    Picture { size, texels: with_all_filled(size, &nearest) }
+    let near = (0..size.element_product()).map(|at| {
+        let (x, y) = (FINE * (at % size.x), FINE * (at / size.x));
+        nearest[(y * fine.x + x) as usize].0
+    });
+    Picture { size, near: near.collect(), texels: with_all_filled(size, &nearest) }
 }
 
 /// The sides of a model with a picture of its own, when that is in RAM.
@@ -180,12 +199,38 @@ impl Soup {
             triangle.face = side.and_then(|side| {
                 let spot = spots[side]?;
                 let (start, wide) = frame(side, sides.low, sides.high);
+                let [a, b, c] = triangle.corners;
+                let middle = (a + b + c) / 3.0;
+                let is_behind = |at: &Vec3| {
+                    let seen = seen_from(side, at.lerp(middle, 0.3));
+                    let place = (seen.xy() - start) / wide;
+                    sides.pictures[side].near_at(place) > seen.z + BEHIND
+                };
+                let hidden = [a, b, c, middle].iter().filter(|it| is_behind(it)).count();
+                if side == FROM_ABOVE && hidden > 2 {
+                    return None;
+                }
                 Some(triangle.corners.map(|corner| {
                     let place = (seen_from(side, corner).xy() - start) / wide;
                     spot.start + place.clamp(Vec2::ZERO, Vec2::ONE) * spot.size
                 }))
             });
+            if triangle.face.is_some() {
+                // The picture has the colours and the light.
+                (triangle.color, triangle.light) = ([1.0; 4], [1.0; 3]);
+            }
         }
+    }
+
+    /// The same shape in another coat. `before` and `after` are the plain boxes of the old coat and of
+    /// the new one, with the same triangles.
+    pub(crate) fn in_a_coat(&self, before: &Self, after: &Self) -> Self {
+        let coats = before.0.iter().zip(&after.0);
+        let triangles = self.0.iter().zip(coats).map(|(it, (old, new))| {
+            let tint = std::array::from_fn(|at| new.color[at] / old.color[at].max(0.02));
+            Triangle { color: if it.face.is_some() { tint } else { new.color }, ..*it }
+        });
+        Self(triangles.collect())
     }
 }
 
@@ -305,9 +350,22 @@ mod tests {
     }
 
     #[test]
+    fn a_floor_does_not_wear_the_roof_over_it() {
+        let slab = |up: f32| Soup::boxed(Vec3::Y * up, Vec3::new(4.0, 0.1, 4.0), WALL);
+        let mut shed = slab(0.1);
+        shed.add(&slab(3.0), Transform::IDENTITY);
+        let sides = work::now(shed.sides()).unwrap();
+        let whole = Spot { start: Vec2::ZERO, size: Vec2::ONE };
+        shed.wear(&sides, &[Some(whole); SIDES]);
+        let tops = shed.0.iter().filter(|it| it.normals[0] == Vec3::Y);
+        assert!(tops.clone().count() == 4);
+        assert!(tops.into_iter().all(|it| it.face.is_some() == (it.corners[0].y > 1.0)));
+    }
+
+    #[test]
     fn an_underside_stays_plain() {
-        let sides = work::now(house().sides()).unwrap();
-        let mut far = house();
+        let mut far = Soup::boxed(Vec3::Y * 1.5, Vec3::splat(3.0), WALL);
+        let sides = work::now(far.sides()).unwrap();
         let whole = Spot { start: Vec2::ZERO, size: Vec2::ONE };
         far.wear(&sides, &[Some(whole); SIDES]);
         assert!(far.0.iter().all(|it| it.face.is_none() == (it.normals[0] == Vec3::NEG_Y)));

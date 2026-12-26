@@ -336,7 +336,7 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
 @if(VERTEX_UVS_B) {
     let shown = textureSample(facades, photo_sampler, in.uv_b);
     if in.uv_b.x >= 0.0 {
-        plain = shown.rgb;
+        plain *= shown.rgb;
         pane = shown.a;
     }
 }

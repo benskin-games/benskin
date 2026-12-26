@@ -261,10 +261,15 @@ async fn joined(things: Arc<Vec<BuiltThing>>, known: HashMap<Look, Arc<Soup>>) -
         work::pause().await;
         let place = place.with_translation(place.translation - middle_of(*region));
         let painted = coat.filter(|_| known.contains_key(look)).map(|coat| {
+            let shape = |boxes: &[(Vec3, Vec3, Option<Color>)]| {
+                boxed(boxes, PLAIN.to_linear().to_f32_array())
+                    .simpler_inside(look.most_from_afar()[1], FAR)
+            };
             let mut boxes = look.frame();
+            let before = shape(&boxes);
             coat.paint(&mut boxes);
-            boxed(&boxes, PLAIN.to_linear().to_f32_array())
-                .simpler_inside(look.most_from_afar()[1], FAR)
+            let after = shape(&boxes);
+            known.get(look).map_or_else(|| after.clone(), |it| it.in_a_coat(&before, &after))
         });
         let far = match (&painted, known.get(look)) {
             (Some(painted), _) => painted,
