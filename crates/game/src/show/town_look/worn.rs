@@ -2,11 +2,11 @@
 
 use std::f32::consts::FRAC_PI_2;
 
-use benskin_sim::{map::BuildingKind, quality::Platform};
+use benskin_sim::{clutter::Clutter, map::BuildingKind, quality::Platform};
 use bevy::prelude::*;
 
-use super::{Look, Part, hospital, port, quarry, scrap};
-use crate::{goods_look, landmark_look, ministry_look, vehicle_look, village_look};
+use super::{Look, Part, hospital, port, quarry, scrap, village};
+use crate::{goods_look, landmark_look, ministry_look, mosque_look, vehicle_look, village_look};
 
 /// A model that wears a texture, and where it stands in its look.
 pub(crate) struct Worn {
@@ -31,8 +31,10 @@ impl Look {
                 .or_else(|| scrap::models(self))
                 .or_else(|| ministry_look::models(kind, edition))
                 .or_else(|| village_look::models(kind, edition))
-                .or_else(|| landmark_look::models(kind)),
-            _ => None,
+                .or_else(|| landmark_look::models(kind))
+                .or_else(|| mosque_look::models(kind))
+                .or_else(|| village::models(self)),
+            _ => village::models(self),
         };
         let mut worn: Vec<Worn> =
             files.into_iter().map(|files| Worn { files, place: self.turned() }).collect();
@@ -57,11 +59,14 @@ impl Look {
         !self.textured().is_empty()
     }
 
-    /// Where the files of `textured` stand, seen from the middle of its ground. The front of a vehicle is
-    /// at `-x` in its file, and that of anything else at `+z`.
+    /// Where the files of `textured` stand, seen from the middle of its ground. The front of a vehicle
+    /// or a boat is at `-x` in its file, and that of anything else at `+z`.
     pub(crate) fn turned(self) -> Transform {
         match self {
-            Self::Vehicle(_) => Transform::from_rotation(Quat::from_rotation_y(FRAC_PI_2)),
+            Self::Vehicle(_)
+            | Self::Beside(Clutter::Boat | Clutter::BlueBoat | Clutter::OldBoat) => {
+                Transform::from_rotation(Quat::from_rotation_y(FRAC_PI_2))
+            }
             Self::Building(kind, edition) => {
                 Transform::from_xyz(0.0, 0.0, ministry_look::ahead(kind, edition))
             }

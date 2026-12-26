@@ -47,7 +47,10 @@ pub(crate) struct PhotoLightPlugin;
 
 impl Plugin for PhotoLightPlugin {
     fn build(&self, app: &mut App) {
-        app.init_resource::<PhotoLight>().add_systems(Update, (follow_the_level, develop).chain());
+        // Before the shade: `sun_map.rs` reads it in the same frame.
+        app.init_resource::<PhotoLight>()
+            .add_systems(PreUpdate, follow_the_level)
+            .add_systems(Update, develop);
     }
 }
 

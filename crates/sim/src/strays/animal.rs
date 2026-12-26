@@ -48,7 +48,8 @@ impl Animal {
         let turn = std::f32::consts::TAU * rng.f32();
         let at = home.places.first().copied().unwrap_or_default();
         let does = Does::Stands(STANDS.1 * rng.f32());
-        Self { home, at, facing: (turn.sin(), turn.cos()), does, footing: 1.0, rng }
+        let facing = home.towards.unwrap_or((turn.sin(), turn.cos()));
+        Self { home, at, facing, does, footing: 1.0, rng }
     }
 
     /// Which animal it is.
@@ -63,6 +64,12 @@ impl Animal {
         self.at
     }
 
+    /// How high it stands above the ground.
+    #[must_use]
+    pub fn floor(&self) -> f32 {
+        self.home.floor
+    }
+
     /// Where it looks. The length is 1.
     #[must_use]
     pub fn facing(&self) -> Place {
@@ -75,8 +82,11 @@ impl Animal {
     }
 
     /// It heard a noise `from` there, and reacts for so many `seconds`: it stops and looks, or runs to
-    /// the place of its home that is farthest from it.
+    /// the place of its home that is farthest from it. One that is tied has no room to turn.
     pub fn hears(&mut self, reaction: Reaction, from: Place, seconds: f32) {
+        if self.home.places.len() < 2 {
+            return;
+        }
         let runs = self.kind().runs();
         let far = self.farthest_from(from).filter(|_| reaction == Reaction::Flees);
         self.does = far.map_or(Does::Stands(seconds), |to| Does::Goes(to, runs));
@@ -103,6 +113,8 @@ impl Animal {
             }
             Does::Goes(to, speed) => {
                 if self.go(to, speed * self.footing * seconds) {
+                    // A bike pushed it aside, and it is back where it is tied.
+                    self.facing = self.home.towards.unwrap_or(self.facing);
                     Does::Stands(STANDS.0 + (STANDS.1 - STANDS.0) * self.rng.f32())
                 } else {
                     Does::Goes(to, speed)
@@ -127,7 +139,10 @@ impl Animal {
 
     fn is_scared_of(&self, bike: &Passing) -> bool {
         let to_it = minus(self.at, bike.at);
-        length(bike.velocity) > SLOW && length(to_it) < SCARES && dot(to_it, bike.velocity) > 0.0
+        !self.kind().is_for_sale()
+            && length(bike.velocity) > SLOW
+            && length(to_it) < SCARES
+            && dot(to_it, bike.velocity) > 0.0
     }
 
     /// Its place that is the farthest from there. Nothing when it is at it.

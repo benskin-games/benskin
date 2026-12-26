@@ -119,6 +119,12 @@ the real street, so that the game never draws the street three times. The code i
 To make something stir the water, send `Stirs`, or give it `Wades` when it walks. Both are in
 `crates/game/src/play/stir.rs`.
 
+Water and mud stick to a tyre. The wheel lifts them at its back and throws them up and backwards, for about
+10 metres after a puddle. On a wet earth road it also throws lumps of mud. On a dry one, bikes and
+cars leave a cloud of dust that hangs in the air until the wind takes it. All of it is one mesh, and each level limits how many
+drops and clouds live at once. The code is in `crates/game/src/show/puffs/wheels.rs`. Try it with
+`just demo weather mud --speed 40` and `just demo weather dust --speed 40`.
+
 The bike of the player has 40 parts and about 40,000 triangles. Least and Light show a copy with the same
 parts and about 6,000 triangles. The game loads only the one that it shows.
 
@@ -179,6 +185,19 @@ whole model:
 
 The pitches of a market stand side by side. There the whole food shows up to 4 m on Medium, 12 m on
 Strong and 20 m on Full. On Medium, its light copy shows up to 9 m.
+
+The buildings of the university also have a light copy, which Least and Light show as their whole model.
+
+The buildings of the quarter of the mosque have a picture of their own, and a light copy that shows the
+same picture. The small ones have 900 triangles in that copy, and the large ones 3,000:
+
+| Level | Whole small building | Its light copy | Whole mosque or gate | Its light copy |
+|---|---|---|---|---|
+| Least | never | up to 28 m | never | up to 80 m |
+| Light | never | up to 38 m | never | up to 95 m |
+| Medium | up to 22 m | up to 110 m | up to 45 m | up to 220 m |
+| Strong | up to 50 m | up to 250 m | up to 90 m | up to 440 m |
+| Full | up to 90 m | up to 500 m | up to 160 m | up to 880 m |
 
 People, animals, the handcart, the police car and the bikes of other riders also have a light copy.
 Least and Light always show it. Medium shows it more than 10 m from the camera, Strong more than

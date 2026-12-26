@@ -31,7 +31,7 @@ use crate::{
     standing,
     stir::Wades,
     town_look::Look,
-    travel::{MapStage, OnEachMap},
+    travel::{MakesAhead, MapStage, OfAMap, OnEachMap, ThisMap},
     walking::Model,
 };
 
@@ -156,7 +156,8 @@ pub struct WayHomePlugin;
 
 impl Plugin for WayHomePlugin {
     fn build(&self, app: &mut App) {
-        app.add_message::<GotOff>().on_each_map(MapStage::Before, || find_the_doors).add_systems(
+        app.makes_ahead::<Doors>().on_each_map(MapStage::Before, || find_the_doors);
+        app.add_message::<GotOff>().add_systems(
             FixedUpdate,
             (set_down, go_home)
                 .chain()
@@ -167,16 +168,30 @@ impl Plugin for WayHomePlugin {
     }
 }
 
-pub(crate) fn find_the_doors(mut commands: Commands, town: Res<Town>, shape: Res<Shape>) {
-    let doors = town.0.buildings().into_iter().filter_map(|building| {
+/// The doors of a town, the ways to them, and what is raised in front of them.
+struct Doors(WaysHome, Raised);
+
+impl OfAMap for Doors {
+    fn of(town: &Town, shape: &Shape) -> Self {
+        Self(ways(town), raised(town, shape))
+    }
+}
+
+pub(crate) fn find_the_doors(mut commands: Commands, map: ThisMap) {
+    let Doors(ways, raised) = map.part();
+    commands.insert_resource(ways);
+    commands.insert_resource(raised);
+}
+
+fn ways(town: &Town) -> WaysHome {
+    let doors = town.0.shown().buildings().into_iter().filter_map(|building| {
         Door::of(&building, Look::of(building.kind, building.variant).door())
     });
     let around = |at, size: Vec3| Area::around(at, (size.x / 2.0, size.z / 2.0));
     let kiosk = town.0.kiosk.map(|at| around(at, purse::KIOSK_SIZE));
     let workshop = town.0.workshop.map(|at| around(at, parts::WORKSHOP_SIZE));
     let others: Vec<_> = kiosk.into_iter().chain(workshop).collect();
-    commands.insert_resource(WaysHome(Ways::of(&town.0, doors.collect(), &others)));
-    commands.insert_resource(raised(&town, &shape));
+    WaysHome(Ways::of(town.0.shown(), doors.collect(), &others))
 }
 
 pub(crate) fn set_down(

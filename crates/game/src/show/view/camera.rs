@@ -16,7 +16,7 @@ use crate::{
     show::photo_light::developed,
     textures,
     thrown::Thrown,
-    travel::Stays,
+    travel::{Over, Stays},
 };
 
 use super::jolt::Jolt;
@@ -123,6 +123,13 @@ pub(crate) struct Orbit {
 }
 
 impl Orbit {
+    /// Keeps its place behind the bike on the metres of the next map.
+    fn ride_over(&mut self, over: &Over) {
+        self.bike = over.place(self.bike);
+        let ahead = over.turn() * Quat::from_rotation_y(self.heading) * Vec3::NEG_Z;
+        self.heading = (-ahead.x).atan2(-ahead.z);
+    }
+
     /// Follows a bike at `bike` for `seconds`.
     pub(super) fn follow(
         &mut self,
@@ -171,7 +178,7 @@ impl CameraClock<'_> {
 }
 
 pub(crate) fn follow(
-    (clock, crash): (CameraClock, Crash),
+    (clock, crash, over): (CameraClock, Crash, Option<Res<Over>>),
     (look, mode, page): (Res<CameraLook>, Res<CameraMode>, Option<Res<Page>>),
     bike: BikePlace,
     walker: Option<Single<Walker, Without<Camera3d>>>,
@@ -203,6 +210,9 @@ pub(crate) fn follow(
         let bike = camera.translation - shot.target() - shot.arm(heading, look);
         Orbit { bike, heading, look, looks_back: false, reach: 1.0, shot, aside: 0.0 }
     });
+    if let Some(over) = over.filter(DetectChanges::is_changed) {
+        orbit.ride_over(&over);
+    }
     let seconds = clock.seconds();
     let own = walker.map(|walker| walker.0).into_iter().chain([bike_entity]);
     let filter = SpatialQueryFilter::default().with_excluded_entities(own);

@@ -8,8 +8,11 @@ use benskin_sim::{
 };
 use bevy::prelude::*;
 
-use super::Town;
-use crate::parts::Obstructs;
+use super::{Shape, Town};
+use crate::{
+    parts::Obstructs,
+    travel::{OfAMap, ThisMap},
+};
 
 /// How far a bridge goes down under its road, in metres.
 const THICK: f32 = 0.4;
@@ -69,18 +72,30 @@ pub(crate) fn triangles<'a>(cells: impl Iterator<Item = &'a Cell>) -> (Vec<Vec3>
     (corners, triangles)
 }
 
-pub(super) fn spawn(mut commands: Commands, town: Res<Town>) -> Result {
-    let waters = &town.0.waters;
-    let cells: Vec<Cell> =
-        waters.squares().iter().flat_map(|square| waters.cells(square)).collect();
-    if !cells.is_empty() {
-        let (corners, triangles) = triangles(cells.iter());
-        let flags = TrimeshFlags::MERGE_DUPLICATE_VERTICES | TrimeshFlags::FIX_INTERNAL_EDGES;
+/// What is solid beside and under the water, if a map has any.
+pub(super) struct Shores(Option<Result<Collider>>);
+
+impl OfAMap for Shores {
+    fn of(town: &Town, _: &Shape) -> Self {
+        let waters = &town.0.waters;
+        let cells: Vec<Cell> =
+            waters.squares().iter().flat_map(|square| waters.cells(square)).collect();
+        Self((!cells.is_empty()).then(|| {
+            let (corners, triangles) = triangles(cells.iter());
+            let flags = TrimeshFlags::MERGE_DUPLICATE_VERTICES | TrimeshFlags::FIX_INTERNAL_EDGES;
+            Ok(Collider::try_trimesh_with_config(corners, triangles, flags)?)
+        }))
+    }
+}
+
+pub(super) fn spawn(mut commands: Commands, map: ThisMap) -> Result {
+    let waters = &map.town.0.waters;
+    if let Shores(Some(solid)) = map.part() {
         commands.spawn((
             Name::new("Banks"),
             Banks,
             RigidBody::Static,
-            Collider::try_trimesh_with_config(corners, triangles, flags)?,
+            solid?,
             Transform::default(),
         ));
     }

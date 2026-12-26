@@ -15,8 +15,8 @@ use bevy::{
 
 use crate::{
     ground::{Shape, Town},
-    play::groves::Groves,
     soil_look,
+    travel::{OfAMap, ThisMap},
     view::Earth,
     wet::{Land, Wet},
     work,
@@ -92,25 +92,40 @@ pub(crate) fn marks(relief: &Relief, x: f32, z: f32) -> [f32; 2] {
 /// In place of how wet the earth is, where someone painted the asphalt.
 pub(crate) const PAINTED: f32 = -1.0;
 
+/// The pictures of a map, where the first texel of its cover lies and how many it has.
+pub(crate) struct Covers {
+    cover: Image,
+    soils: Image,
+    from: Vec2,
+    size: Vec2,
+}
+
+impl OfAMap for Covers {
+    fn of(town: &Town, shape: &Shape) -> Self {
+        let (cover, from, size) =
+            cover(&shape.0, town.0.shown(), &grove::Groves::of(town.0.shown()));
+        Self { cover, soils: soil_look::spread(&town.0.shown().soils(), from, size), from, size }
+    }
+}
+
 /// Makes the pictures and gives them to the ground.
 pub(crate) fn cover_the_ground(
-    shape: Res<Shape>,
-    town: Res<Town>,
-    (earth, mut groves): (Res<Earth>, ResMut<Groves>),
+    map: ThisMap,
+    earth: Res<Earth>,
     images: Option<ResMut<Assets<Image>>>,
     mut materials: ResMut<Assets<Wet>>,
 ) {
     // A test has nothing to draw with.
     let Some(mut images) = images else { return };
     let Some(mut ground) = materials.get_mut(&earth.0) else { return };
-    let (cover, from, size) = cover(&shape.0, &town.0, groves.get());
-    let soils = town.0.soils();
+    let Covers { cover, soils, from, size } = map.part();
     let water = &mut ground.extension;
     (water.land.from, water.land.size) = (from, size);
-    water.land.soils = soil_look::looks(&soils);
-    water.soils = Some(images.add(soil_look::spread(&soils, from, size)));
+    water.land.soils = soil_look::looks(&map.town.0.shown().soils());
+    water.soils = Some(images.add(soils));
     water.cover = Some(images.add(cover));
-    water.grain = Some(images.add(grain()));
+    // It is the same on every map.
+    water.grain.get_or_insert_with(|| images.add(grain()));
 }
 
 /// A number from 0 to 1 as a byte.

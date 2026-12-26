@@ -24,7 +24,7 @@ const TRADERS_TRODDEN: (f32, f32) = (1.8, 2.6);
 fn trodden(street: &Street) -> (f32, f32) {
     match street.life {
         _ if street.main => MAIN_TRODDEN,
-        Life::Trade => TRADERS_TRODDEN,
+        Life::Trade | Life::Crafts => TRADERS_TRODDEN,
         _ => TRODDEN,
     }
 }

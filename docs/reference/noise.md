@@ -103,6 +103,7 @@ A weaker noise only makes them look. Animals do not ask what a noise means. Only
 | Dog, goat or hen beside a street | A dog barks | Gives up what it does and runs away |
 | Animal that drinks | Stops and leaves | Leaves |
 | Cat, duck, egret, donkey, camel | Stops and looks | Runs to its furthest place |
+| Zebu or goat in a pen of a market | Stops and looks | Runs to the other side of its pen |
 | Goat on the road | Stands still for 0.7 s | Runs from the noise |
 
 - A louder noise makes the reaction longer. Two people never react at the same moment.
