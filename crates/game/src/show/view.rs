@@ -24,6 +24,7 @@ use crate::{
     riders::TaxiLook,
     runaway::Runner,
     settings_page::{self, PageInput},
+    show::hard_edges::HardEdgesPlugin,
     sky::SkyPlugin,
     textures::TextureTier,
     travel::{MapStage, OnEachMap},
@@ -114,7 +115,7 @@ impl Plugin for ViewPlugin {
             .init_resource::<Bindings>()
             .init_resource::<Captured>()
             .init_resource::<WasUsed>()
-            .add_plugins((SkyPlugin, GroundPhotosPlugin))
+            .add_plugins((SkyPlugin, GroundPhotosPlugin, HardEdgesPlugin))
             .init_resource::<jolt::Jolt>()
             .add_systems(Startup, spawn_camera)
             .add_systems(
