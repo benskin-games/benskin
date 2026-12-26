@@ -2,6 +2,7 @@
 //! power poles and the holes of the roads. Only what is around the driver exists. `town_view.rs` shows it.
 
 mod arena;
+mod campus;
 mod quarry;
 
 use avian3d::prelude::*;
@@ -71,9 +72,9 @@ pub struct Parked(pub VehicleKind);
 pub struct Beside(pub Clutter);
 
 /// Whether this is only there for the eye. The player pays at the water of a washer, so that stands
-/// there on every level.
+/// there on every level. So does a boat, which is as large as a house.
 pub(crate) fn is_scenery(kind: Clutter) -> bool {
-    kind != Clutter::Wash
+    kind != Clutter::Wash && !kind.is_boat()
 }
 
 /// Something that may stand on the map.
@@ -93,7 +94,7 @@ impl Thing {
     fn band(&self) -> Band {
         match self {
             Self::Hole(_) => HOLES_HERE,
-            Self::Kept(it) if !it.kind.gives_way() => KEPT_HERE,
+            Self::Kept(it) if !it.kind.gives_way() && !it.kind.is_boat() => KEPT_HERE,
             Self::Kept(_) | Self::Object(_) | Self::Pole(..) | Self::Vehicle(_) => SMALL_HERE,
             Self::Building(it) if it.height < 2.0 => SMALL_HERE,
             Self::Building(_) | Self::Lamp(_) => HERE,
@@ -347,9 +348,10 @@ fn spawn(
                 ))
                 .id()
         }
-        Thing::Kept(Kept { kind, area, towards }) => {
+        Thing::Kept(it) => {
+            let kind = &it.kind;
             let (width, depth, height) = kind.size();
-            let place = standing::low(area, *towards, shape);
+            let place = standing::kept(it, shape);
             let mut kept = commands.spawn((Name::new("Clutter"), Beside(*kind), Streamed, place));
             if kind.gives_way() {
                 // For `wares`. The physics asks for it as soon as the collider is there.
