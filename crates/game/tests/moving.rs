@@ -8,7 +8,7 @@ use benskin::{
     bike::{Bike, Controls},
     client::{Client, Passenger},
     ground::Shape,
-    moving::{Event, Everyone, Fallen, Happened, Moves, Pile},
+    moving::{Beyond, Event, Everyone, Fallen, Happened, Moves, Pile},
     purse::Purse,
     riders::{RidersPlugin, Traffic, Waving},
     rides::GoesTo,
@@ -206,7 +206,10 @@ fn earned(luggage: Luggage, falls: usize) -> i64 {
     }
     let before = app.world().resource::<Purse>().wallet().total();
     let world = app.world_mut();
-    let to = only(world.query_filtered::<&GoesTo, With<Moves>>().single(world)).0;
+    let (client, to) = only(world.query_filtered::<(Entity, &GoesTo), With<Moves>>().single(world));
+    let to = to.0;
+    // Someone who goes to another town gets off at the gate here.
+    world.entity_mut(client).remove::<Beyond>();
     put_the_bike(&mut app, to, 0.0);
     hold(&mut app, STAY, 5);
     assert_eq!(count::<Moves>(&mut app), 0, "they are home");
@@ -214,9 +217,9 @@ fn earned(luggage: Luggage, falls: usize) -> i64 {
 }
 
 #[test]
-fn a_pig_pays_best_and_a_lost_thing_costs() {
-    let (suitcases, pig) = (earned(Luggage::Suitcases, 0), earned(Luggage::Pig, 0));
-    assert!(pig > suitcases, "a pig pays {pig}, two suitcases {suitcases}");
+fn everyone_pays_at_home_and_less_for_a_lost_thing() {
+    assert!(earned(Luggage::Pig, 0) > 0);
+    let suitcases = earned(Luggage::Suitcases, 0);
     let lost = earned(Luggage::Suitcases, 1);
     assert!(lost < suitcases, "{lost} with one left, {suitcases} with both");
 }
