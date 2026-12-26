@@ -24,6 +24,7 @@ pub mod cut;
 pub mod dashboard;
 pub(crate) mod dome;
 pub mod driver_view;
+pub(crate) mod eddies;
 pub(crate) mod figure;
 pub mod finish;
 pub mod first_start;
