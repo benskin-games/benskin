@@ -6,12 +6,16 @@ use benskin_sim::{
 use super::*;
 use super::{
     drawing::mesh_of,
-    pool::{Due, HALF_VIEW, SLOWEST},
+    pool::{Due, HALF_VIEW, SLOWEST, dust_of},
 };
 use crate::view::CREAM;
 
 fn puffs(most: u16) -> Puffs {
     Puffs { most, ..Puffs::default() }
+}
+
+fn rolls(speed: f32) -> Rolls {
+    Rolls { tyre: OF_A_BIKE[1], ground: Vec3::ZERO, ridden: Vec3::NEG_Z * speed, deep: 0.0 }
 }
 
 #[test]
@@ -20,7 +24,7 @@ fn no_more_puffs_live_than_the_level_can_pay_for() {
         let most = level.settings().puffs;
         let mut puffs = puffs(most);
         for _ in 0..2 * most {
-            puffs.dust(Vec3::ZERO, Vec3::NEG_Z * 10.0, 0.5, CREAM);
+            puffs.dust(rolls(10.0), 0.5, CREAM);
         }
         assert_eq!(puffs.alive.len(), usize::from(most), "{level:?}");
     }
@@ -31,7 +35,7 @@ fn every_puff_goes_away() {
     let mut puffs = puffs(PUFFS);
     puffs.splash(Vec3::ZERO);
     puffs.spray(Vec3::ZERO, Vec3::NEG_Z, Color::WHITE);
-    puffs.dust(Vec3::ZERO, Vec3::NEG_Z, 0.5, CREAM);
+    puffs.dust(rolls(1.0), 0.5, CREAM);
     puffs.gust(Vec3::ZERO, 1.0, CREAM);
     puffs.smoke(Vec3::ZERO, Vec3::NEG_Z);
     assert_eq!(puffs.alive.len(), 5);
@@ -118,4 +122,15 @@ fn a_puff_is_a_square_that_faces_the_camera() {
     for corner in corners {
         assert!(Vec3::from_array(*corner).dot(*camera.forward()).abs() < 1e-5);
     }
+}
+
+#[test]
+fn a_cloud_never_covers_the_camera_and_a_small_drop_still_shows() {
+    let camera = Transform::default();
+    let mut puffs = puffs(PUFFS);
+    // A cloud stands on its ground, so its middle is about at the camera.
+    puffs.gust(Vec3::NEG_Y, 1.0, CREAM);
+    assert_eq!(mesh_of(&puffs.alive, &camera, Vec3::ONE).indices().unwrap().len(), 0);
+    puffs.splash(Vec3::NEG_Z * 0.5);
+    assert_eq!(mesh_of(&puffs.alive, &camera, Vec3::ONE).indices().unwrap().len(), 6);
 }
