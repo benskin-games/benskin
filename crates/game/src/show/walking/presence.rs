@@ -8,6 +8,7 @@ use bevy::prelude::*;
 
 use super::{Going, Model, NEAR_WHEN_LIGHT, Shown, StandIn};
 use crate::{
+    client::Passenger,
     hazard::Goat,
     mirror::Eye,
     quality::{self, QualityChoice},
@@ -49,12 +50,12 @@ type ItsScene = (Has<Away>, Has<Shown>, Has<WorldAssetRoot>);
 /// Sends the models of far bodies away, and calls those of near ones. A body without a plain shape only
 /// loses its models while all of it is hidden: nothing would stand in for them.
 ///
-/// The few goats that block the road keep theirs everywhere: a map has three of them.
+/// The few goats that block the road and the few clients keep theirs everywhere.
 pub(super) fn come_and_go(
     mut commands: Commands,
     tier: Option<Res<QualityChoice>>,
     eye: Option<Single<&GlobalTransform, Eye>>,
-    bodies: Query<Who, (With<Going>, Without<Goat>)>,
+    bodies: Query<Who, (With<Going>, Without<Goat>, Without<Passenger>)>,
     models: Query<ItsScene, With<Model>>,
     stand_ins: Query<(), With<StandIn>>,
     (children, scenes): (Query<&Children>, Query<(), With<WorldAssetRoot>>),
