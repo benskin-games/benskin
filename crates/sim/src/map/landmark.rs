@@ -5,26 +5,44 @@ use crate::{
     arena::Arena,
     layout::{self, Standing},
     region::Region,
+    scrapyards,
 };
 
 use super::{Building, BuildingKind, Lot, Map, PASSAGE, Place, PlaceKind, Street};
 
-/// Builds the stadium, on a map that has one. It has many parts.
+/// Builds the stadium and the scrapyards, on a map that has them. They have many parts.
 pub(super) fn raise(places: &[Place], buildings: &mut Vec<Building>) {
     if let Some(arena) = Arena::of(places) {
         arena.raise(buildings);
     }
+    for yard in scrapyards::yards(places) {
+        yard.raise(buildings);
+    }
 }
 
-/// Puts what the quarters have at one spot each.
+/// Whether something here that needs this much room leaves the stadium, the scrapyards and the ways to
+/// them free.
+pub(super) fn leaves_a_way(places: &[Place], at: (f32, f32), room: f32) -> bool {
+    Arena::of(places).is_none_or(|it| it.leaves_a_way(at, room))
+        && scrapyards::yards(places).iter().all(|it| it.leaves_a_way(at, room))
+}
+
+/// Puts what the quarters have at one spot each. These may stand wall to wall, as a covered way does
+/// between two houses. Those of one kind take turns with its looks.
 pub(super) fn raise_the_standing(region: Region, buildings: &mut Vec<Building>) {
+    let mut standing: Vec<Building> = Vec::new();
     for (number, Standing { kind, at, towards }) in layout::standing(region).enumerate() {
-        put(kind, at, towards, buildings);
-        // Small stands side by side sell different things.
-        if let Some(new) = buildings.last_mut().filter(|it| it.kind == BuildingKind::Stall) {
-            new.variant = u8::from(number % 3 == 1);
-        }
+        let variant = if kind == BuildingKind::Stall {
+            // Small stands side by side sell different things.
+            u8::from(number % 3 == 1)
+        } else {
+            standing.iter().filter(|it| it.kind == kind).count() as u8
+        };
+        standing.push(Building { variant, ..building(kind, at, towards) });
     }
+    let around: Vec<_> = standing.iter().map(|it| it.area.grown(PASSAGE)).collect();
+    buildings.retain(|it| !around.iter().any(|&area| it.area.overlaps(area)));
+    buildings.extend(standing);
 }
 
 /// How far the open place before a church goes, in metres.
@@ -57,12 +75,10 @@ pub(super) fn open_the_huts(region: Region, buildings: &mut [Building]) {
     }
 }
 
-fn put(kind: BuildingKind, middle: (f32, f32), towards: (f32, f32), buildings: &mut Vec<Building>) {
+fn building(kind: BuildingKind, middle: (f32, f32), towards: (f32, f32)) -> Building {
     let (width, depth, height) = kind.size();
     let area = Lot::around(middle, (width / 2.0, depth / 2.0), (towards.1, -towards.0));
-    let around = area.grown(PASSAGE);
-    buildings.retain(|it| !it.area.overlaps(around));
-    buildings.push(Building { kind, area, height, towards, variant: 0 });
+    Building { kind, area, height, towards, variant: 0 }
 }
 
 impl Map {
