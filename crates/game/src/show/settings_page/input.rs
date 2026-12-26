@@ -64,6 +64,8 @@ pub enum Press {
     Mend,
     /// Pays someone to look after the parked bike.
     Guard,
+    /// Pays the crew for the fallen pole beside the player.
+    RaisePole,
     /// Goes back to the ride.
     Close,
     /// Goes to the next value of a row, or to the one before it.
@@ -223,9 +225,9 @@ pub(super) fn drive(
             }
             // The other thumb rides on.
             Ask::Press(Press::Kick) if !page.covers_the_ride() => beside_the_bike.ask(Press::Kick),
-            Ask::Press(press @ (Press::ChangeSeat | Press::Mend | Press::Guard))
-                if !page.covers_the_ride() =>
-            {
+            Ask::Press(
+                press @ (Press::ChangeSeat | Press::Mend | Press::Guard | Press::RaisePole),
+            ) if !page.covers_the_ride() => {
                 beside_the_bike.ask(press);
                 // The finger on the button neither rides nor walks.
                 page.held = !resting;

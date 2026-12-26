@@ -2,6 +2,7 @@
 //! and never what draws.
 
 pub mod bar;
+pub mod bargain;
 pub mod bike;
 pub mod bindings;
 pub mod bumps;
@@ -28,6 +29,7 @@ pub mod headlamp;
 pub mod kick;
 pub mod knock;
 pub mod look;
+pub mod moving;
 pub mod noise;
 pub mod on_foot;
 pub(crate) mod one_thread;

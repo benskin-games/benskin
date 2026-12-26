@@ -177,13 +177,13 @@ impl Runaway {
         }
     }
 
-    /// What the runner left the driver with, once the chase is over.
+    /// What the runner, who owes this price, left the driver with once the chase is over.
     #[must_use]
-    pub fn outcome(&self, end: End, tariffs: &Tariffs) -> RunawayOutcome {
+    pub fn outcome(&self, end: End, price: i64, tariffs: &Tariffs) -> RunawayOutcome {
         let response =
             if self.chased > 0.0 { RunawayResponse::Chase } else { RunawayResponse::LetGo };
         // Someone else on the bike already lost patience, second by second.
-        let outcome = resolve_runaway(response, end == End::Caught, false, tariffs);
+        let outcome = resolve_runaway(response, end == End::Caught, false, price, tariffs);
         RunawayOutcome { delay: self.chased.ceil() as u32, ..outcome }
     }
 

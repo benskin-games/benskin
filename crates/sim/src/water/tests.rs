@@ -43,6 +43,49 @@ fn a_river_opens_before_the_sea() {
 }
 
 #[test]
+fn a_river_is_fast_in_the_middle_and_on_the_outside_of_a_bend() {
+    // It turns to the left, so its outside is on the right.
+    let line = [(0.0, 0.0), (0.0, 80.0), (40.0, 150.0), (120.0, 170.0)];
+    let waters = Waters::new(vec![River::through(&line, 5.0, 3.0, 3.0)], &[]);
+    let speeds = |x: f32, z: f32| {
+        let reach = waters.reach_at(x, z).expect("a river");
+        let ahead = reach.at(x, z).ahead;
+        [-3.0, 0.0, 3.0].map(|aside| reach.at(x - ahead.1 * aside, z + ahead.0 * aside).speed())
+    };
+    let [left, middle, right] = speeds(0.0, 20.0);
+    assert!(middle > 0.95 && left < 0.9 && right < 0.9, "{left}, {middle}, {right}");
+    let points = waters.rivers[0].points();
+    let (x, z) = points[points.len() / 2];
+    let [left, _, right] = speeds(x, z);
+    assert!(right > left + 0.1, "{left}, {right}");
+}
+
+#[test]
+fn a_shallow_river_is_wild_and_a_deep_one_is_calm() {
+    let mut rivers = town().waters.rivers;
+    rivers.sort_by(|one, other| one.depth.total_cmp(&other.depth));
+    let wild: Vec<f32> = rivers.iter().map(River::wild).collect();
+    assert!(wild.is_sorted_by(|one, next| one > next), "{wild:?}");
+    assert!(wild[0] > 0.9 && wild[wild.len() - 1] < 0.1, "{wild:?}");
+}
+
+#[test]
+fn what_floats_does_not_jump_between_two_parts_of_a_river() {
+    for river in town().waters.rivers {
+        let points = river.points().to_vec();
+        let waters = Waters::new(vec![river], &[]);
+        for ends in points.windows(2) {
+            let (x, z) = ends[1];
+            let along = |share: f32| {
+                let (x, z) = (x + (x - ends[0].0) * share, z + (z - ends[0].1) * share);
+                waters.reach_at(x, z).map_or(0.0, |it| it.at(x, z).along)
+            };
+            assert!((along(0.01) - along(-0.01)).abs() < 0.5, "a jump at {x}, {z}");
+        }
+    }
+}
+
+#[test]
 fn a_map_without_water_is_dry() {
     let waters = Waters::default();
     assert!(waters.is_empty());

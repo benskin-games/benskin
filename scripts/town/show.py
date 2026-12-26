@@ -1,6 +1,6 @@
 """Draws a town as a picture: TOWN=large_town python3 show.py"""
 
-import math, glob, random, os
+import math, glob, random
 from PIL import Image, ImageDraw, ImageFont
 import plan as P
 
@@ -15,7 +15,8 @@ def T(p):
 
 
 VEG = (142, 160, 104)
-LAND = (205, 197, 162)
+LAND = P.C.get("LAND", (205, 197, 162))
+ROADS = P.C.get("ROADS", {2: (58, 60, 68), 1: (104, 74, 60), 0: (132, 92, 62)})
 
 
 def base():
@@ -38,8 +39,8 @@ def sea(d):
 
 
 def road(d, p, c):
-    col, w = {2: ((58, 60, 68), 10), 1: ((104, 74, 60), 7), 0: ((132, 92, 62), 4.2)}[c]
-    d.line([T(q) for q in p], fill=col, width=int(w * S * A), joint="curve")
+    w = {2: 10, 1: 7, 0: 4.2}[c]
+    d.line([T(q) for q in p], fill=ROADS[c], width=int(w * S * A), joint="curve")
 
 
 def crossings(roads):
@@ -98,6 +99,8 @@ def new():
     )
     I.paste(LAND, mask=k)
     rnd = random.Random(4)
+    if "draw_land" in P.C:
+        P.C["draw_land"](d, T, rnd, lambda p, m: P.R.dist(p, 60)[0] > m)
     # fields of the farmers, along the road and never a rectangle
     for cx, cz in P.C.get("FIELDS", []):
         a = rnd.uniform(-0.5, 0.5)
@@ -176,4 +179,4 @@ def new():
 
 
 if __name__ == "__main__":
-    new().save(os.environ.get("TOWN", "large_town") + ".png")
+    new().save(P.TOWN + ".png")

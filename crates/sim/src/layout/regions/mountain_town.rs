@@ -110,6 +110,7 @@ pub(super) fn plan() -> Plan {
         kiosk: Some((16.0, 80.0)),
         workshop: Some((-16.0, -60.0)),
         hills: HILLS.to_vec(),
+        rivers: Vec::new(),
     }
 }
 

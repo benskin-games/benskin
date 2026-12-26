@@ -1,7 +1,8 @@
 use super::*;
 use crate::{
     destination::Destinations,
-    map::{Hill, Place, PlaceKind},
+    map::{Hill, Place, PlaceKind, Street},
+    spots::careful_speed,
     waiting::WaitingPlaces,
 };
 
@@ -151,6 +152,34 @@ fn a_tired_engine_climbs_every_hill() {
 }
 
 #[test]
+fn no_two_hills_overlap_or_the_road_would_be_steeper_than_each_of_them_says() {
+    for (region, map) in others() {
+        for (at, hill) in map.hills.iter().enumerate() {
+            let apart = |it: &Hill| far(it.middle, hill.middle) >= it.radius + hill.radius;
+            assert!(map.hills[..at].iter().all(apart), "{region:?}: {hill:?}");
+        }
+    }
+}
+
+#[test]
+fn the_old_tracks_of_the_second_road_are_short_but_slower_for_a_careful_driver() {
+    let map = Map::of(Region::SecondRoad, SEED);
+    let places = Destinations::of(&map);
+    let road = map.streets[0];
+    let before = |at| {
+        let is_there = |it: &&Street| it.lane == road.lane && it.from == at;
+        map.streets.iter().find(is_there).unwrap().before
+    };
+    for (from, to) in [((260.0, -670.0), (380.0, -190.0)), ((-220.0, -200.0), (-220.0, 310.0))] {
+        let (track, around) = (places.metres(from, to), before(to) - before(from));
+        assert!(around - track > 250.0, "{track} m, and {around} m around");
+        let middle = map.streets.iter().find(|it| it.from == from && it.lane != road.lane).unwrap();
+        let seconds = |metres: f32, quality| metres / careful_speed(quality);
+        assert!(seconds(track, middle.quality) > 1.1 * seconds(around, road.quality));
+    }
+}
+
+#[test]
 fn the_main_street_of_a_town_lies_where_the_other_riders_look_for_it() {
     for (region, map) in others() {
         let main: Vec<_> = map.streets.iter().filter(|street| street.main).collect();
@@ -166,7 +195,7 @@ fn a_town_has_clients_work_for_a_driver_and_a_market() {
         assert!(map.kiosk.is_some() && map.workshop.is_some(), "{region:?}");
         assert!(map.markets().count() > 0, "{region:?}");
         let places = Destinations::of(&map);
-        assert!(places.choose((0.0, 0.0), 0.5).is_some(), "{region:?}");
+        assert!(places.choose((0.0, 0.0), [0.5, 0.5]).is_some(), "{region:?}");
         assert_ne!(WaitingPlaces::of(&map), WaitingPlaces::of(&Map { streets: Vec::new(), ..map }));
     }
 }

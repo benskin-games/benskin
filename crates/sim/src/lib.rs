@@ -2,6 +2,8 @@
 
 pub mod night;
 
+pub mod grass;
+
 pub mod arena;
 pub mod bandit;
 pub mod breakage;
@@ -23,9 +25,11 @@ pub mod destination;
 pub mod dirt;
 pub mod drink;
 pub mod fallen_pole;
+pub mod fare;
 pub mod fatigue;
 pub mod floors;
 pub mod focus;
+pub mod fog;
 pub mod forest;
 pub mod grove;
 pub mod hazard;
@@ -37,6 +41,7 @@ pub mod lying;
 pub mod map;
 pub mod market;
 pub mod market_day;
+pub mod moving;
 pub mod noise;
 pub mod on_foot;
 pub mod onlookers;

@@ -5,7 +5,7 @@ use std::f32::consts::FRAC_PI_2;
 
 use benskin_sim::{
     clutter::Clutter,
-    map::{BuildingKind, ObjectKind, VehicleKind},
+    map::{BuildingKind, Crop, ObjectKind, VehicleKind},
 };
 use bevy::prelude::*;
 
@@ -17,6 +17,7 @@ mod dress;
 mod floor;
 mod light;
 mod models;
+mod statues;
 mod trees;
 
 pub use bridges::BridgeLook;
@@ -143,6 +144,14 @@ impl Look {
                 | BuildingKind::Floodlight
                 | BuildingKind::Goal
                 | BuildingKind::MarketShed
+                | BuildingKind::RiderMonument
+                | BuildingKind::DrumMonument
+                | BuildingKind::ZebuStatue
+                | BuildingKind::CattlePen
+                | BuildingKind::CattleShed
+                | BuildingKind::CattleRamp
+                | BuildingKind::CocoaDryer
+                | BuildingKind::BananaShed
                 | BuildingKind::OpenHut,
                 _,
             ) => &[],
@@ -176,6 +185,7 @@ impl Look {
             .flat_map(|kind| (0..Self::editions(kind)).map(move |it| Self::Building(kind, it)));
         buildings
             .chain(ObjectKind::ALL.map(Self::Object))
+            .chain([Self::Object(ObjectKind::Crop(Crop::Tea))])
             .chain(Tree::ALL.map(Self::Tree))
             .chain(Clutter::ALL.map(Self::Beside))
             .chain(VehicleKind::ALL.map(Self::Vehicle))
@@ -252,6 +262,7 @@ impl Look {
         matches!(
             self,
             Self::Tree(_)
+                | Self::Object(ObjectKind::Crop(_))
                 | Self::Object(LargeTree | SmallTree | Palm | BananaPlant | Bush)
                 | Self::Beside(Clutter::Bougainvillea)
         )
@@ -292,6 +303,10 @@ impl Look {
             Self::Building(BuildingKind::Unfinished, 0) => {
                 unfinished().into_iter().map(|(at, size)| (at, size, None)).collect()
             }
+            Self::Building(
+                kind @ (BuildingKind::RiderMonument | BuildingKind::DrumMonument),
+                _,
+            ) => statues::boxes(kind),
             Self::Building(BuildingKind::Scrapyard, _) => models::scrapyard(),
             Self::Vehicle(kind) => vehicle_look::frame(kind),
             Self::Building(BuildingKind::EarthHouse | BuildingKind::OpenHut, _) => {

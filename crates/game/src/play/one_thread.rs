@@ -1,6 +1,6 @@
-//! The fixed step runs on one thread. It holds hundreds of very small systems, and giving each of them
-//! to another core costs more than it saves: on a Pixel 10, a frame took 43 ms that way and takes
-//! 23 ms on one thread.
+//! The fixed step runs on one thread, and on a phone the work before each picture too. Both hold
+//! hundreds of very small systems, and giving each of them to another core costs more than it saves:
+//! on a Pixel 10, a frame took 43 ms that way and takes 23 ms with the fixed step on one thread.
 //!
 //! The physics already runs its own step like this. A query that asks for `par_iter` still uses every
 //! core.
@@ -18,6 +18,22 @@ pub(crate) fn run_fixed_step_on_one_thread(app: &mut App) {
     keep_on_one_thread(app, FixedUpdate);
     keep_on_one_thread(app, FixedPostUpdate);
     keep_on_one_thread(app, FixedLast);
+}
+
+/// Keeps the work before each picture on one thread too, on a phone.
+///
+/// On a Pixel 10, a frame on the low level took 60 ms with every core and takes 40 ms this way. A
+/// computer has not been measured, so it keeps every core.
+pub(crate) fn run_frames_on_one_thread_on_phones(app: &mut App) {
+    if cfg!(any(target_os = "android", target_os = "ios")) {
+        run_frames_on_one_thread(app);
+    }
+}
+
+fn run_frames_on_one_thread(app: &mut App) {
+    keep_on_one_thread(app, PreUpdate);
+    keep_on_one_thread(app, Update);
+    keep_on_one_thread(app, PostUpdate);
 }
 
 fn keep_on_one_thread(app: &mut App, step: impl ScheduleLabel) {
@@ -63,5 +79,18 @@ mod tests {
         assert_eq!(threads_of(FixedUpdate), here, "FixedUpdate");
         assert_eq!(threads_of(FixedPostUpdate), here, "FixedPostUpdate");
         assert_eq!(threads_of(FixedLast), here, "FixedLast");
+    }
+
+    #[test]
+    fn the_work_before_a_picture_can_stay_on_one_thread() {
+        let four = || (small::<0>, small::<1>, small::<2>, small::<3>);
+        let mut app = App::new();
+        app.init_resource::<Ran>();
+        run_frames_on_one_thread(&mut app);
+        app.add_systems(PreUpdate, four())
+            .add_systems(Update, four())
+            .add_systems(PostUpdate, four());
+        app.update();
+        assert_eq!(app.world().resource::<Ran>().0, vec![thread::current().id(); 12]);
     }
 }

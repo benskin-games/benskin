@@ -26,17 +26,20 @@ pub enum Region {
     MarketTown,
     /// Groups of houses in the forest, which only paths join. Its path leaves the first road.
     ForestVillage,
+    /// A town of black earth, on the slope of the highest mountain of all.
+    SlopeTown,
 }
 
 impl Region {
-    /// Every map, in the order of the road, then the villages beside it.
-    pub const ALL: [Self; 6] = [
+    /// Every map, in the order of the road, then those beside it.
+    pub const ALL: [Self; 7] = [
         Self::LargeTown,
         Self::FirstRoad,
         Self::MountainTown,
         Self::SecondRoad,
         Self::MarketTown,
         Self::ForestVillage,
+        Self::SlopeTown,
     ];
 
     /// Its name in a text that the game keeps. Players have these texts: another name would lose
@@ -50,6 +53,7 @@ impl Region {
             Self::SecondRoad => "second-road",
             Self::MarketTown => "market-town",
             Self::ForestVillage => "forest-village",
+            Self::SlopeTown => "slope-town",
         }
     }
 
@@ -67,6 +71,7 @@ impl Region {
             Self::LargeTown => Some("Big Wata"),
             Self::MountainTown => Some("Vieux Kwat"),
             Self::MarketTown => Some("Grand Tchop"),
+            Self::SlopeTown => Some("Black Ground"),
             Self::FirstRoad | Self::SecondRoad | Self::ForestVillage => None,
         }
     }
@@ -75,7 +80,9 @@ impl Region {
     #[must_use]
     pub fn kind(self) -> RegionKind {
         match self {
-            Self::LargeTown | Self::MountainTown | Self::MarketTown => RegionKind::Town,
+            Self::LargeTown | Self::MountainTown | Self::MarketTown | Self::SlopeTown => {
+                RegionKind::Town
+            }
             Self::FirstRoad | Self::SecondRoad => RegionKind::Road,
             Self::ForestVillage => RegionKind::Village,
         }
