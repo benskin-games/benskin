@@ -3,6 +3,8 @@
 //!
 //! [`trunk`] holds the large roads that join them. A quarter starts at places on those roads.
 
+use std::f32::consts::FRAC_PI_8;
+
 use fastrand::Rng;
 
 use super::{Point, lane, winding};
@@ -75,7 +77,12 @@ impl Field {
                     low.0 + self.apart * f32::from(column) + aside(3),
                     low.1 + self.apart * f32::from(row) + aside(4),
                 );
-                Object { kind: ObjectKind::Crop(self.plant), at, towards: (0.0, 1.0) }
+                // Bushes of one shape look different when each one is turned.
+                let towards = match self.plant {
+                    Crop::Coffee => (f32::from((column * 5 + row * 3) % 16) * FRAC_PI_8).sin_cos(),
+                    _ => (0.0, 1.0),
+                };
+                Object { kind: ObjectKind::Crop(self.plant), at, towards }
             })
         })
     }
