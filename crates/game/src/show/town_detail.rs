@@ -15,6 +15,7 @@ use crate::{
     flora,
     mirror::Eye,
     quality::{self, QualityChoice},
+    roof_garden::has_an_old_roof,
     soup::Soup,
     town_look::Look,
     town_view::{Detail, Veil},
@@ -64,15 +65,16 @@ pub(crate) enum Source {
 
 impl Source {
     async fn copy(&self, look: Look, grade: Grade) -> Mesh {
-        match self {
-            Self::Finished(plain) => copy_of(plain, grade).await.mesh(),
+        let soup = match self {
+            Self::Finished(plain) => copy_of(plain, grade).await,
             Self::Raw(soup) => match grade {
-                Grade::Plain => soup.finishing().await.mesh(),
+                Grade::Plain => soup.finishing().await,
                 // The better copies find the shade of their own corners.
-                Grade::Fine | Grade::Round => copy_of(&soup.unlit().await, grade).await.mesh(),
+                Grade::Fine | Grade::Round => copy_of(&soup.unlit().await, grade).await,
             },
-            Self::Grown => flora::mesh(look, detail_of(grade)),
-        }
+            Self::Grown => return flora::mesh(look, detail_of(grade)),
+        };
+        if has_an_old_roof(look) { soup.weathered().mesh() } else { soup.mesh() }
     }
 }
 

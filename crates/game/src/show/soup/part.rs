@@ -34,6 +34,10 @@ pub(super) struct Triangle {
     pub(super) along: Vec3,
     /// Whether the game made it, and so knows its light and what it is made of.
     pub(super) is_known: bool,
+    /// Whether it is a part of a roof where moss may grow.
+    pub(super) is_roof: bool,
+    /// Where each corner is on the common sheet of `facades.rs`, if it shows a picture of a whole model.
+    pub(super) face: Option<[Vec2; 3]>,
 }
 
 impl Triangle {
@@ -46,6 +50,8 @@ impl Triangle {
             stuff: Stuff::Plain,
             along: Vec3::Y,
             is_known: false,
+            is_roof: false,
+            face: None,
         }
     }
 

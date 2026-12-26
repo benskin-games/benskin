@@ -14,7 +14,7 @@ use bevy::{
         mesh::allocator::MeshAllocatorSettings,
         render_resource::{AsBindGroup, ShaderType},
     },
-    shader::ShaderRef,
+    shader::{ShaderRef, load_shader_library},
 };
 
 use crate::{
@@ -105,6 +105,9 @@ pub(crate) struct Finish {
     #[texture(101, dimension = "2d_array")]
     #[sampler(102)]
     pub(crate) photos: Option<Handle<Image>>,
+    /// The sides of the models that show from afar: `town_view/facades.rs`.
+    #[texture(103, dimension = "2d_array")]
+    pub(crate) facades: Option<Handle<Image>>,
 }
 
 /// The browser needs the size of a uniform to be a multiple of 16 bytes: here, four numbers.
@@ -149,6 +152,7 @@ impl Plugin for FinishPlugin {
     fn build(&self, app: &mut App) {
         // A test has nothing to draw with.
         if app.world().contains_resource::<AssetServer>() {
+            load_shader_library!(app, "moss.wesl");
             embedded_asset!(app, "finish.wesl");
             app.add_plugins(MaterialPlugin::<Finished>::default());
         } else {

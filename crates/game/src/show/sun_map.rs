@@ -59,7 +59,7 @@ impl Plugin for SunMapPlugin {
             Update,
             (cast, darken)
                 .chain()
-                .run_if(resource_exists::<Assets<Image>>)
+                .run_if(resource_exists::<Assets<Image>>.and_then(resource_exists::<Day>))
                 .run_if(resource_exists::<Town>.and_then(resource_exists::<Shape>)),
         );
     }

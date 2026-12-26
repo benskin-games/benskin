@@ -10,6 +10,7 @@ use super::{
     Looks, New,
     beyond::{self, Beyond},
     built::{BuiltThing, all_things},
+    facades::Facades,
     far::FarTowns,
     files::{Files, Shelf, are_settled, open},
     food,
@@ -23,6 +24,7 @@ use crate::{
     ground::{Shape, Town},
     mirror::Eye,
     quality::{self, QualityChoice},
+    roof_garden::Roofs,
     town_detail::Better,
     town_look::Look,
     travel::{OfAMap, ThisMap},
@@ -112,7 +114,7 @@ pub(super) fn list(mut loading: ResMut<Loading>, map: ThisMap, mut far: ResMut<F
 pub(super) fn ask(
     (time, assets): (Res<Time<Real>>, Res<AssetServer>),
     mut loading: ResMut<Loading>,
-    (mut looks, mut better): (ResMut<Looks>, ResMut<Better>),
+    (mut looks, mut better, mut roofs): (ResMut<Looks>, ResMut<Better>, ResMut<Roofs>),
     (choice, veil): (Option<Res<QualityChoice>>, Res<Veil>),
     camera: Query<&GlobalTransform, Eye>,
     waiting: Query<&Look, New<super::Dressed>>,
@@ -148,6 +150,7 @@ pub(super) fn ask(
         for look in left {
             looks.forget(look);
             better.forget(look);
+            roofs.forget(look);
         }
         loading.needs = needs;
     }
@@ -226,8 +229,8 @@ async fn make_all(raw: Vec<(Look, super::files::Raw)>) -> Vec<(Look, Made)> {
 pub(super) fn take(
     time: Res<Time<Real>>,
     (mut loading, mut veil): (ResMut<Loading>, ResMut<Veil>),
-    mut looks: ResMut<Looks>,
-    (mut better, mut far): (ResMut<Better>, ResMut<FarTowns>),
+    (mut looks, mut roofs): (ResMut<Looks>, ResMut<Roofs>),
+    (mut better, mut far, mut facades): (ResMut<Better>, ResMut<FarTowns>, ResMut<Facades>),
     (mut meshes, mut materials): (ResMut<Assets<Mesh>>, ResMut<Assets<StandardMaterial>>),
     mut shrinking: ResMut<Shrinking>,
 ) {
@@ -235,8 +238,19 @@ pub(super) fn take(
     let Some(done) = veil.go_on(steps) else { return };
     loading.making = None;
     for (look, mut made) in done {
+        roofs.know(look, std::mem::take(&mut made.tops));
         if let Some(source) = made.source.take() {
             better.know(look, source);
+        }
+        if let Some(facade) = made.facade.take() {
+            let spots = facades.hang(facade.patches);
+            let shapes = [made.middle.as_mut(), Some(&mut made.far)];
+            for (mesh, shape) in made.meshes[1..].iter_mut().zip(shapes) {
+                if let Some(shape) = shape {
+                    shape.wear(&facade.sides, &spots);
+                    *mesh = shape.mesh_with_faces();
+                }
+            }
         }
         if look.shows_from_afar() && !look.stands_alone() {
             loading.far_is_done = false;

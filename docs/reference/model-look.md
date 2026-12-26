@@ -15,6 +15,8 @@ The [level](quality.md) decides which details show.
 | Shade in corners, under roofs and at the foot of walls | Every level. Finer from Medium up | Buildings, stalls, poles |
 | A dark patch on the ground under it | Every level | All that stand on the street |
 | Relief: rust on sheets, grain in wood, joints between bricks, blocks and tiles, stains and lost plaster on walls | Light and up | Buildings, stalls, poles |
+| Moss on some roofs: see [Moss on the roofs](#moss-on-the-roofs) | Light and up | Homes, shops, sheds |
+| Ferns, mushrooms and grass in that moss | Medium and up | Homes, shops, sheds |
 | Glass that shows the sky or the street | Every level | Buildings |
 | Houses up close: see below | Medium and up | Buildings |
 | Rounder shapes: more triangles, on round parts only | Strong and up | All |
@@ -49,6 +51,27 @@ From Strong up, `Soup::softer` also turns the sharp edges of each box into curve
 
 `dress_of` in `town_look/dress.rs` says what each house gets: the kind of glass, bars, a curtain, a
 meter, pipes, coolers, a dish. A house that it does not name gets only the detail of its roof.
+
+## Moss on the roofs
+
+Some roofs are damp, and moss grows on them. Where it grows depends only on the place in the world, so a
+roof looks the same from near and from far. `moss.wesl` paints it with numbers, without a picture.
+`roof_garden/moss.rs` has the same rule, and a test compares the two.
+
+`has_an_old_roof` in `roof_garden.rs` says which buildings may have moss. `Soup::weathered` marks their
+roofs: faces that look up, higher than 1.9 m, with the sky above them. Where plain boxes stand in for a
+house from far, `Soup::weathered_like` marks the boxes that lie at the real roof.
+
+Where the moss is thick, `roof_garden.rs` plants ferns, mushrooms and grass (`flora/roof.rs`). All plants
+in a square of 48 m are one mesh, so a street costs few more draw calls. Another thread makes each mesh
+45 m before its first plant shows. The shader then brings the plants in little by little.
+
+| Level | Ferns and grass reach | Mushrooms reach |
+|---|---|---|
+| Least, Light | none | none |
+| Medium | 34 m | 15 m |
+| Strong | 90 m | 40 m |
+| Full | 150 m | 67 m |
 
 ## Street lamps
 

@@ -18,12 +18,16 @@ use part::{Part, Triangle, rows};
 use inner::{DEPTH, Place, go_in, steps_in};
 
 mod dress;
+mod facade;
 mod finish;
 mod inner;
+mod roof;
 mod soft;
 mod stuff;
 
 pub(crate) use dress::{Dress, Panes};
+pub(crate) use facade::{Picture, SIDES, Sides, Spot, textured_sides};
+pub(crate) use roof::Top;
 
 mod lathe;
 pub(crate) use lathe::{Ring, Skin, ring};
@@ -38,6 +42,8 @@ const INSIDE: f32 = 0.02;
 const UNDER: f32 = 0.002;
 /// How much of its light a corner loses that sees nothing of the sky.
 const DARKEST: f32 = 0.7;
+/// What a triangle of a roof adds to the number of its stuff. `finish.wesl` paints moss there.
+const ROOF: u8 = 64;
 
 /// What nobody misses in a simpler look.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -243,31 +249,40 @@ impl Soup {
     /// and the texture coordinates are its place on the surface: `finish.wesl` reads both. Its corners
     /// leave RAM once the graphics chip has them.
     pub(crate) fn mesh(&self) -> Mesh {
-        type Corner = ([u32; 3], [u32; 3], [u32; 4], [u32; 2]);
+        self.mesh_with_faces().with_removed_attribute(Mesh::ATTRIBUTE_UV_1)
+    }
+
+    /// The same mesh, with the place of each corner on the sheet of `facades.rs`, or -1 for none.
+    pub(crate) fn mesh_with_faces(&self) -> Mesh {
+        type Corner = ([u32; 3], [u32; 3], [u32; 4], [u32; 2], [u32; 2]);
         let mut known: HashMap<Corner, u32> = HashMap::new();
-        let (mut corners, mut normals, mut colors, mut places, mut order) =
-            (Vec::new(), Vec::new(), Vec::new(), Vec::new(), Vec::new());
+        let (mut corners, mut normals, mut colors, mut places, mut faces, mut order) =
+            (Vec::new(), Vec::new(), Vec::new(), Vec::new(), Vec::new(), Vec::new());
         for triangle in &self.0 {
+            let made_of = f32::from(triangle.stuff as u8 + if triangle.is_roof { ROOF } else { 0 });
             let across = triangle.along.cross(triangle.cross().normalize_or_zero());
-            for ((corner, normal), light) in
-                triangle.corners.iter().zip(&triangle.normals).zip(triangle.light)
+            let face = triangle.face.unwrap_or([Vec2::NEG_ONE; 3]).map(|it| it.to_array());
+            for (((corner, normal), light), face) in
+                triangle.corners.iter().zip(&triangle.normals).zip(triangle.light).zip(face)
             {
                 let place = Vec2::new(corner.dot(across), corner.dot(triangle.along)).to_array();
                 let shade = 1.0 - DARKEST * (1.0 - light);
                 let [red, green, blue, _] = triangle.color.map(|it| it * shade);
-                let color = [red, green, blue, f32::from(triangle.stuff as u8)];
+                let color = [red, green, blue, made_of];
                 let (corner, normal) = (corner.to_array(), normal.to_array());
                 let key = (
                     corner.map(f32::to_bits),
                     normal.map(f32::to_bits),
                     color.map(f32::to_bits),
                     place.map(f32::to_bits),
+                    face.map(f32::to_bits),
                 );
                 order.push(*known.entry(key).or_insert_with(|| {
                     corners.push(corner);
                     normals.push(normal);
                     colors.push(color);
                     places.push(place);
+                    faces.push(face);
                     corners.len() as u32 - 1
                 }));
             }
@@ -278,6 +293,7 @@ impl Soup {
             .with_inserted_attribute(Mesh::ATTRIBUTE_NORMAL, normals)
             .with_inserted_attribute(Mesh::ATTRIBUTE_COLOR, colors)
             .with_inserted_attribute(PLACE, places)
+            .with_inserted_attribute(Mesh::ATTRIBUTE_UV_1, faces)
     }
 }
 

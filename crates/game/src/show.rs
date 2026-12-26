@@ -88,6 +88,7 @@ pub mod rider_models;
 pub mod riders_fall;
 pub mod riders_view;
 pub mod rocks;
+pub(crate) mod roof_garden;
 pub(crate) mod round;
 pub mod runaway_view;
 pub mod settings;

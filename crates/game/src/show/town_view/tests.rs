@@ -32,6 +32,7 @@ use crate::{
 mod ahead;
 mod far_boxes;
 mod far_inside;
+mod moss;
 mod moving;
 mod solids;
 mod standing;
