@@ -78,6 +78,22 @@ impl View {
         }
     }
 
+    /// How large the signs are.
+    fn icon(&self) -> f32 {
+        // A larger small map shows the same places, larger.
+        if self.round { SMALL_ICON * self.scale / SMALL_SCALE } else { LARGE_ICON }
+    }
+
+    /// Whether a sign that takes this share of an icon has room in so many metres.
+    pub(super) fn has_room(&self, free: f32, share: f32) -> bool {
+        (self.round || self.scale > SIGNS_FROM) && free * self.scale > self.icon() * share * APART
+    }
+
+    /// Whether streets have names: a small map has no room for them, nor has a road seen from far.
+    pub(super) fn names(&self) -> bool {
+        !self.round && self.scale > NAMES_FROM
+    }
+
     /// The part of the drawing that shows.
     pub(super) fn look(&self, drawing: Look) -> Look {
         let metres = 2.0 * self.half / self.scale;
@@ -142,18 +158,17 @@ pub(super) fn draw(
     }
     let ahead = player.ahead();
     let driver = player.place().translation.xz();
-    let (view, icon) = if whole {
+    let view = if whole {
         let half = window.size() / 2.0;
-        let ahead = north(town.0.region);
-        let view = View { at: large.at, ahead, scale: large.scale, half, round: false };
-        (view, LARGE_ICON)
+        View { at: large.at, ahead: north(town.0.region), scale: large.scale, half, round: false }
     } else {
         // A larger map shows the same places, larger.
         let size = dashboard.map_size;
         let half = small_map(window.size(), None, size).size() / 2.0 - EDGE;
         let scale = SMALL_SCALE * size.share();
-        (View { at: driver, ahead, scale, half, round: true }, SMALL_ICON * size.share())
+        View { at: driver, ahead, scale, half, round: true }
     };
+    let icon = view.icon();
     shown.0 = Some(view);
     if let Some(look) = papers.get(&map.0).map(|paper| paper.look)
         && look != view.look(look)
@@ -174,7 +189,7 @@ pub(super) fn draw(
         let size = icon * sign.share();
         let at = match *sign {
             Sign::Trade { at, free, .. } => {
-                (free * view.scale > size * APART && saw(at)).then_some(at)
+                Some(at).filter(|at| view.has_room(free, sign.share()) && saw(*at))
             }
             Sign::Visited(number) => nearest.get(number).copied().filter(|at| saw(*at)),
             Sign::Room(number) => {
@@ -219,10 +234,8 @@ pub(super) fn draw(
         });
     }
     for (StreetName(number), (mut place, mut visibility)) in &mut names {
-        let street = town.0.streets.get(*number).filter(|street| {
-            // A small map has no room for names, nor has a road seen from far.
-            whole && view.scale > NAMES_FROM && found.0.road(street).is_some()
-        });
+        let street = town.0.streets.get(*number);
+        let street = street.filter(|street| view.names() && found.0.road(street).is_some());
         let at = street.and_then(|street| {
             let ends = [street.from, street.to].map(|end| view.place(Vec2::from(end)));
             let crossings = crossings.get_or_insert_with(|| town.0.crossings()).iter();

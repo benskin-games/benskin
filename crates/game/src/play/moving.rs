@@ -213,7 +213,7 @@ fn bring(
         let at = (place.translation.x, place.translation.z);
         let roll = dice_at(seeds.of(Behaviour::Luggage), turn).f32();
         let usual = Luggage::of(roll, moving::is_beside_a_market(&town.0, at));
-        let luggage = everyone.0.or(usual).filter(|_| !who.is_stranger());
+        let luggage = everyone.0.or(usual).filter(|_| !who.is_stranger() && !who.is_urgent());
         for (pile, _) in piles.iter().filter(|(_, of)| of.parent() == entity) {
             commands.entity(pile).despawn();
         }

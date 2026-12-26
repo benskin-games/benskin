@@ -144,7 +144,11 @@ fn cast(who: Walker) -> &'static [Model] {
             Model::Neighbour(Porter),
             Model::Neighbour(Fishmonger),
         ],
-        Walker::Pupil => &[Model::Pedestrian(Pedestrian::Schoolboy)],
+        Walker::Pupil => &[
+            Model::Pedestrian(Pedestrian::Schoolboy),
+            Model::Pedestrian(Pedestrian::Schoolgirl),
+            Model::Pedestrian(Pedestrian::PrimaryPupil),
+        ],
         Walker::Child => {
             &[Model::Pedestrian(Pedestrian::DressGirl), Model::Pedestrian(Pedestrian::PrimaryPupil)]
         }
@@ -297,13 +301,13 @@ fn talk(
     time: Res<Time>,
     eyes: Query<&GlobalTransform, Eye>,
     people: Query<(&Townsperson, &GlobalTransform, &Going), Without<Floored>>,
-    mut hands: Query<(Entity, &ChildOf, &InheritedVisibility, &mut Hand)>,
+    mut hands: Query<(Entity, &ChildOf, &InheritedVisibility, &Shown, &mut Hand)>,
     parents: Query<&ChildOf>,
     mut places: Query<&mut Transform>,
 ) {
     let share = 1.0 - (-LIFTS * time.delta_secs()).exp();
     let seconds = time.elapsed_secs();
-    for (model, body, visible, mut hand) in &mut hands {
+    for (model, body, visible, shown, mut hand) in &mut hands {
         let Ok((person, at, going)) = people.get(body.parent()) else { continue };
         let wanted = if going.speed < 0.3 && talks(person, seconds) { 1.0 } else { 0.0 };
         if wanted == 0.0 && hand.up < 0.01 {
@@ -312,7 +316,7 @@ fn talk(
         hand.up += (wanted - hand.up) * share;
         let is_near =
             |eye: &GlobalTransform| eye.translation().distance(at.translation()) < SEES_HANDS;
-        if !visible.get() || !eyes.iter().any(is_near) {
+        if !visible.get() || shown.rests || !eyes.iter().any(is_near) {
             continue;
         }
         let beat = (seconds * BEATS + f32::from(person.number)).sin();
