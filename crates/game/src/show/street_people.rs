@@ -34,6 +34,7 @@ use crate::{
     quality::QualityChoice,
     town::{Beside, Built, Edition},
     town_look::Look,
+    town_view::Alone,
     walking::{DrawnNear, Going, Model, SIT, StandIn, Standing, Variant},
     weather::Day,
 };
@@ -148,17 +149,15 @@ impl Plugin for StreetPeoplePlugin {
     }
 }
 
-/// What stands in for everyone until their model is there, and the chair of the guard.
+/// What stands in for everyone until their model is there.
 #[derive(Resource)]
 struct Looks {
     plain: [Handle<Mesh>; Worker::ALL.len()],
     paint: Handle<StandardMaterial>,
-    chair: Handle<WorldAsset>,
 }
 
 fn prepare(
     mut commands: Commands,
-    assets: Res<AssetServer>,
     mut meshes: ResMut<Assets<Mesh>>,
     mut materials: ResMut<Assets<StandardMaterial>>,
 ) {
@@ -168,7 +167,6 @@ fn prepare(
             meshes.add(someone(up, who.color()))
         }),
         paint: materials.add(Color::WHITE),
-        chair: assets.load(GltfAssetLabel::Scene(0).from_asset("models/prop-chair-white.glb")),
     });
 }
 
@@ -287,7 +285,7 @@ fn come_and_go(
             body.with_child((model, Standing(SIT)));
             body.with_child((
                 Name::new("Chair of the guard"),
-                WorldAssetRoot(looks.chair.clone()),
+                Alone("prop-chair-white"),
                 Transform::default(),
             ));
         } else {

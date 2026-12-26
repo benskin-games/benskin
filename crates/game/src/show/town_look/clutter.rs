@@ -137,7 +137,7 @@ fn pitch_of(pitch: Pitch) -> Vec<Part> {
             at("prop-food-beignet-fire", -1.7, 0.35, 0.0),
             at("prop-food-beignet-stool", -0.85, 0.35, 0.0),
             at("prop-parasol-red", -0.3, -0.35, 0.0),
-            at("prop-food-pot", 0.0, 0.32, 0.0),
+            at("prop-food-pot", 0.0, 0.28, 0.0),
             at("prop-food-breakfast", 0.98, 0.4, 0.0),
             at("prop-chair-blue", 1.0, -0.4, 0.0),
             at("prop-chair-red", 1.7, -0.35, 0.0),
