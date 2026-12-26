@@ -118,9 +118,14 @@ impl Journey {
 /// The ground of a map, and its shape.
 type Land = (Map, Relief);
 
-/// The next map, on this day of the game, while another thread makes it.
-#[derive(Resource, Default)]
-struct Next(Option<(Region, Days, Work<Land>)>);
+/// A map on one day of the game, while another thread makes it.
+#[derive(Default)]
+struct Making(Option<(Region, Days, Work<Land>)>);
+
+/// The map behind the gate that the player comes near to. The town of the next morning has
+/// [a place of its own](nights), so that a night near a gate ends too.
+#[derive(Resource, Default, Deref, DerefMut)]
+struct Next(Making);
 
 /// The smaller maps that the game has made.
 static LANDS: Mutex<Vec<(Region, Land)>> = Mutex::new(Vec::new());

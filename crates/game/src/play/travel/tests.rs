@@ -226,6 +226,22 @@ fn the_player_wakes_up_at_the_same_place_in_a_town_that_changed() {
 }
 
 #[test]
+fn a_night_near_a_gate_ends_too() {
+    let mut app = game();
+    let gate = app.world().resource::<Town>().0.gates[0];
+    let before = Vec2::from(gate.at) + Vec2::from(gate.inwards) * 60.0;
+    let mut bikes = app.world_mut().query_filtered::<&mut Transform, With<Bike>>();
+    let mut bike = bikes.single_mut(app.world_mut()).unwrap();
+    (bike.translation.x, bike.translation.z) = before.into();
+    (0..5).for_each(|_| app.update());
+    sleep(&mut app);
+    assert_eq!(app.world().resource::<Town>().0.days.nights, 1);
+    ride_through_the_gate(&mut app, gate.to);
+    let town = &app.world().resource::<Town>().0;
+    assert_eq!((town.region, town.days.nights), (gate.to, 1));
+}
+
+#[test]
 fn a_bike_that_slept_where_a_house_grew_stands_on_the_street() {
     let map = street::map().after(Days { nights: 30, seed: 3 });
     let shape = Shape(street::relief());

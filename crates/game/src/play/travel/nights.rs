@@ -7,7 +7,7 @@ use benskin_sim::{
 };
 use bevy::{ecs::system::SystemParam, prelude::*};
 
-use super::{Arrives, FADES, Journey, Land, Next, go_to, land_after};
+use super::{Arrives, FADES, Journey, Land, Making, go_to, land_after};
 use crate::{
     bike::{self, Bike},
     ground::{Shape, Town},
@@ -25,6 +25,10 @@ const PREPARED: u32 = 120;
 const FREE: f32 = 1.0;
 /// From the bike to a driver who stands beside it, in metres.
 const BESIDE: f32 = 0.9;
+
+/// The town of the next morning, while another thread makes it.
+#[derive(Resource, Default, Deref, DerefMut)]
+struct Tomorrow(Making);
 
 /// The nights that this game has seen, and its luck.
 fn days(nights: Option<&DaysBefore>, seeds: Option<&Seeds>) -> Days {
@@ -57,7 +61,7 @@ pub(crate) fn saved(nights: u32, seeds: Option<&Seeds>) -> Days {
     days(Some(&DaysBefore(nights)), seeds)
 }
 
-impl Next {
+impl Making {
     /// Starts to make this map, if nobody did.
     pub(super) fn make(&mut self, region: Region, days: Days) {
         if self.0.as_ref().is_none_or(|it| (it.0, it.1) != (region, days)) {
@@ -79,7 +83,8 @@ impl Next {
 
 pub(super) fn plugin(app: &mut App) {
     // Without nights, as in the measurements, a town stays as it is.
-    app.add_systems(PreUpdate, wake_up.run_if(is_ready))
+    app.init_resource::<Tomorrow>()
+        .add_systems(PreUpdate, wake_up.run_if(is_ready))
         .add_systems(FixedUpdate, (prepare, sleep).chain().run_if(resource_exists::<Night>));
 }
 
@@ -87,20 +92,25 @@ pub(super) fn plugin(app: &mut App) {
 fn prepare(
     (town, today): (Res<Town>, Today),
     (day, prices): (Res<Day>, Res<Prices>),
-    mut next: ResMut<Next>,
+    mut tomorrow: ResMut<Tomorrow>,
 ) {
     let days = today.days();
-    if next.0.is_none() && town.0.days == days && day.second() + PREPARED > prices.0.time.day {
-        let mut tomorrow = Days { nights: days.nights + 1, ..days };
+    if town.0.days == days && day.second() + PREPARED > prices.0.time.day {
+        let mut after = Days { nights: days.nights + 1, ..days };
         if let Some(seeds) = &today.seeds {
-            tomorrow.seed = seeds.of(Behaviour::Town);
+            after.seed = seeds.of(Behaviour::Town);
         }
-        next.make(town.0.region, tomorrow);
+        tomorrow.make(town.0.region, after);
     }
 }
 
 /// The night begins when the days have gone on and the town has not.
-fn sleep(town: Res<Town>, today: Today, mut next: ResMut<Next>, mut journey: ResMut<Journey>) {
+fn sleep(
+    town: Res<Town>,
+    today: Today,
+    mut tomorrow: ResMut<Tomorrow>,
+    mut journey: ResMut<Journey>,
+) {
     let days = today.days();
     if town.0.days == days {
         return;
@@ -109,18 +119,18 @@ fn sleep(town: Res<Town>, today: Today, mut next: ResMut<Next>, mut journey: Res
         *journey = Journey::Sleeps(0.0);
     }
     if matches!(*journey, Journey::Sleeps(_)) {
-        next.make(town.0.region, days);
+        tomorrow.make(town.0.region, days);
     }
 }
 
-fn is_ready(journey: Res<Journey>, next: Res<Next>, town: Res<Town>, today: Today) -> bool {
+fn is_ready(journey: Res<Journey>, tomorrow: Res<Tomorrow>, town: Res<Town>, today: Today) -> bool {
     matches!(*journey, Journey::Sleeps(since) if since >= FADES)
-        && next.has(town.0.region, today.days())
+        && tomorrow.has(town.0.region, today.days())
 }
 
 fn wake_up(world: &mut World) {
     let (region, days) = (world.resource::<Town>().0.region, today(world));
-    let land = world.resource_mut::<Next>().finish(region, days);
+    let land = world.resource_mut::<Tomorrow>().finish(region, days);
     go_to(world, land, Arrives::There);
     world.insert_resource(Journey::ComesIn(0.0));
 }

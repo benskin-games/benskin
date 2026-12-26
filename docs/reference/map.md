@@ -135,7 +135,7 @@ Every lane gets a turn of 10 nights, and the lanes do not change in step:
 | It gets worse | The quality goes down by 0.025 to 0.045 each night | 5% take a step up, 35% a step down |
 
 A road that is better than it was drawn is more likely to get worse, and the other way round. So a town never
-becomes all mud or all asphalt. Paths, paving stones, the ministries, the hamlet and the forest keep their
+becomes all mud or all asphalt. After 365 nights it stays as it is. Paths, paving stones, the ministries, the hamlet and the forest keep their
 roads.
 
 A building takes one step on one of these ladders:

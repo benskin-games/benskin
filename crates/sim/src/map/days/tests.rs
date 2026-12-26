@@ -109,3 +109,9 @@ fn every_map_can_change() {
         assert!(!now.buildings().is_empty() || map.buildings().is_empty(), "{region:?}");
     }
 }
+
+#[test]
+fn a_damaged_number_of_nights_takes_no_longer_than_a_year() {
+    let (year, now) = (after(MOST_NIGHTS, 3), after(u32::MAX, 3));
+    assert_eq!((&now.streets, now.buildings()), (&year.streets, year.buildings()));
+}

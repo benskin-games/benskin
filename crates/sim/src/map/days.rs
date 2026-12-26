@@ -25,6 +25,10 @@ const CHANGES: (f32, f32) = (0.35, 0.05);
 /// The same, for the better and for the worse, where the lane stays as it is.
 const CHANGES_ANYWAY: f32 = 0.1;
 
+/// After this many nights, a town stays as it is. A damaged saved game may claim billions of them, and
+/// each one takes time.
+const MOST_NIGHTS: u32 = 365;
+
 /// How many nights a game has seen, and its luck.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct Days {
@@ -84,6 +88,11 @@ impl Street {
 }
 
 impl Days {
+    /// The nights that change something.
+    fn counted(self) -> u32 {
+        self.nights.min(MOST_NIGHTS)
+    }
+
     /// The turns of the lane of this street, and how much its road has changed after them. A road that is
     /// much better than it was is more likely to get worse, and the other way round: the town never
     /// becomes all mud or all asphalt.
@@ -96,7 +105,7 @@ impl Days {
         let (mut turns, mut by) = (Vec::new(), 0.0_f32);
         for turn in 0.. {
             let from = (turn * TURN).saturating_sub(first);
-            if from >= self.nights {
+            if from >= self.counted() {
                 break;
             }
             let mut rng = own(turn);
@@ -110,7 +119,7 @@ impl Days {
                 None
             };
             let until = ((turn + 1) * TURN).saturating_sub(first);
-            let nights = until.min(self.nights) - from;
+            let nights = until.min(self.counted()) - from;
             let wear = between(WEAR, rng.f32());
             let (works, comes) = (between(WORKS, rng.f32()), rng.u32(0..until - from));
             by = is
@@ -199,7 +208,7 @@ impl Days {
             } else {
                 return None;
             };
-            (night <= self.nights).then_some(Change { night, building: number, way })
+            (night <= self.counted()).then_some(Change { night, building: number, way })
         };
         turns.iter().filter_map(change).collect()
     }
