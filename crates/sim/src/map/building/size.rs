@@ -141,6 +141,7 @@ impl BuildingKind {
             Self::PortGate => (26.4, 11.5, 8.1),
             Self::PortGoods => (5.9, 3.2, 1.7),
             Self::DockerBar => (7.2, 5.5, 3.1),
+            Self::BeachTerrace => (10.1, 10.8, 3.6),
             Self::PortTruck => (14.2, 2.9, 3.9),
             Self::ContainerLifter => (10.8, 6.1, 7.3),
             Self::Forklift => (3.6, 1.4, 2.3),

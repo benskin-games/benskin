@@ -246,6 +246,8 @@ pub enum BuildingKind {
     PortGoods,
     /// A container that became a bar for the dockers.
     DockerBar,
+    /// A bar on the beach: a roof of palm leaves, and tables in the sand.
+    BeachTerrace,
     /// A long truck with containers. It stands along the street and looks to its right.
     PortTruck,
     /// The machine that carries a container in front of it.

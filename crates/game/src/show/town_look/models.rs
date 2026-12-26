@@ -56,7 +56,7 @@ impl Look {
             Self::Tree(_) => Vec::new(),
             Self::Beside(kind) => clutter::parts(kind),
             // `textured` names its model.
-            Self::Vehicle(_) => Vec::new(),
+            Self::Vehicle(_) | Self::Quay(_) => Vec::new(),
             Self::Ware(part) => vec![model(part)],
             Self::Bridge(bridge) => vec![bridge.part()],
             // `lamp_post.rs` makes it.
@@ -281,6 +281,7 @@ fn building(kind: BuildingKind, edition: u8) -> Vec<Part> {
             | BuildingKind::PortGate
             | BuildingKind::PortGoods
             | BuildingKind::DockerBar
+            | BuildingKind::BeachTerrace
             | BuildingKind::PortTruck
             | BuildingKind::ContainerLifter
             | BuildingKind::Forklift,

@@ -23,7 +23,7 @@ const ONLY_LIGHT = [
   "building-lighthouse", "building-smokehouse", "prop-fishing-boat", "prop-fishing-boat-2",
   "prop-fishing-boat-upturned", "prop-net-heap",
   "building-scrapyard", "building-statue-fisherman", "building-statue-market-mother", "building-statue-railway",
-  "building-statue-runner",
+  "building-statue-runner", "building-beach-terrace", "building-cargo-ship", "building-quay-wall",
   "prop-plant-banana", "prop-tea-basket", "prop-tree-cocoa", "prop-tree-kapok-foot", "prop-tree-old-baobab",
   "prop-goods-cassava-sticks", "prop-goods-cocoa", "prop-goods-coffee", "prop-goods-crayfish",
   "prop-goods-ginger", "prop-goods-herbs", "prop-goods-kola", "prop-goods-medicine", "prop-goods-ndole",

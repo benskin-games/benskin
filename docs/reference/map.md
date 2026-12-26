@@ -104,15 +104,15 @@ for the dockers and heaps of goods between them.
 
 | Way | Quality | What stands there |
 |---|---|---|
-| Road of the trucks, `z` = 440, then `x` = 1130 | 0.6 and 0.5 | The queue of trucks, the gate and the customs house |
-| Along the quay, `z` = 640 | 0.5 | Containers, and the high crane behind them |
-| Street of the dockers, `x` = 860 | 0.45 | Bars and food stands between the containers |
-| Between the containers, from 860, 440 to 1130, 640 | 0.05 | Shorter, dark, and full of holes |
+| Coast road, from 908, 638 to 1185, 655 | 0.33 | The queue of trucks, the gate and the customs house, containers, bars and food stands |
+| Way to the west side of the quay, from 908, 638 to 897, 691 | 0.21 | Containers and trucks |
+| Way behind the yard, from 1104, 654 to 1118, 539 | 0.31 | Containers, and heaps of goods |
 
 A bike rides through the open lane of the gate, into the yard. It also gets under both cranes. The list
 `STANDING` in `crates/sim/src/layout/quarters/port.rs` says what stands in the yard and on the quay.
 
-The ship, the quay wall and the bar on the beach have models, but do not stand in the game yet.
+The high crane stands on [the quay](water.md#the-quay), at 956, 746. Its arm reaches over the ship. Two bars stand on
+the beach beside it, at 1058 and 1090, 714. No client asks for a ride to them.
 
 ## The ministries
 

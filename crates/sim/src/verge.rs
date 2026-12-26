@@ -179,6 +179,9 @@ impl Verge {
 
     /// The grass that nobody planted.
     fn wild(&self, x: f32, z: f32) -> f32 {
+        if self.waters.is_worked_on(x, z) {
+            return 0.0;
+        }
         let (mut wild, mut free): (f32, f32) = (self.wild, 1.0);
         for street in &self.streets {
             let place = street.locate(x, z);

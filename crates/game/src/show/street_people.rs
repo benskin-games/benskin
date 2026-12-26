@@ -83,6 +83,7 @@ impl Post {
             (BuildingKind::Butcher, _) => Some(Self::new(Worker::StallOwner, -0.6, -0.1)),
             // Behind the counter.
             (BuildingKind::DockerBar, _) => Some(Self::new(Worker::StallOwner, -0.3, -1.05)),
+            (BuildingKind::BeachTerrace, _) => Some(Self::new(Worker::StallOwner, -0.5, -4.55)),
             // In the lane that is closed, before the arm.
             (BuildingKind::PortGate, _) => Some(Self::new(Worker::NightGuard, 3.0, 4.2)),
             // Before what they load, and beside the cabin of a truck.

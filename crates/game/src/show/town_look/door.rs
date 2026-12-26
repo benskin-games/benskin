@@ -164,6 +164,7 @@ impl Look {
                 | BuildingKind::Logs
                 | BuildingKind::PortGate
                 | BuildingKind::PortGoods
+                | BuildingKind::BeachTerrace
                 | BuildingKind::PortTruck
                 | BuildingKind::ContainerLifter
                 | BuildingKind::Forklift

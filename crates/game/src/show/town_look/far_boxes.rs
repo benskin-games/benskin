@@ -32,7 +32,7 @@ impl Look {
             Self::Building(kind, _) if kind.is_of_a_quarry() => quarry::frame(kind),
             Self::Building(kind, _) if hospital::models(kind).is_some() => hospital::frame(kind),
             Self::Building(..) if scrap::models(self).is_some() => scrap::frame(self),
-            Self::Building(..) if port::models(self).is_some() => port::frame(self),
+            Self::Building(..) | Self::Quay(_) if port::models(self).is_some() => port::frame(self),
             Self::Building(BuildingKind::EarthHouse | BuildingKind::OpenHut, _) => {
                 village_look::frame(self)
             }

@@ -215,10 +215,10 @@ fn apart(street: &Street, one: (f32, f32), other: (f32, f32)) -> f32 {
 /// Whether someone can live, work or shop there.
 pub(crate) fn has_a_door(kind: BuildingKind) -> bool {
     use BuildingKind::{
-        BananaTree, CampusGate, CarvedPoles, CattlePen, CattleRamp, CocoaDryer, CocoaTree,
-        ContainerLifter, Containers, Display, EngineRow, FishShelter, FisherStatue, FlagMast,
-        Floodlight, Forklift, FuelTanks, Goal, Goods, HillMast, KapokTree, Lighthouse, Logs,
-        MechanicShed, Mosque, MosqueWash, NoticeBoard, OldBaobab, OpenContainer, PanelRack,
+        BananaTree, BeachTerrace, CampusGate, CarvedPoles, CattlePen, CattleRamp, CocoaDryer,
+        CocoaTree, ContainerLifter, Containers, Display, EngineRow, FishShelter, FisherStatue,
+        FlagMast, Floodlight, Forklift, FuelTanks, Goal, Goods, HillMast, KapokTree, Lighthouse,
+        Logs, MechanicShed, Mosque, MosqueWash, NoticeBoard, OldBaobab, OpenContainer, PanelRack,
         PartsShop, PoliceHut, PortGate, PortGoods, PortTruck, QuayCrane, RailwayStatue,
         RunnerStatue, SchoolBell, ScrapFence, ScrapGate, ScrapHeap, Smokehouse, StadiumStand,
         StadiumTerrace, StadiumWall, Stretcher, Terrace, TraderStatue, TransformerYard, Unfinished,
@@ -277,8 +277,9 @@ pub(crate) fn has_a_door(kind: BuildingKind) -> bool {
         && !is_a_machine
         && !is_scrap
         && !kind.is_of_a_quarry()
-        // The door at the gate of the port is that of the customs beside it.
-        && !matches!(kind, PortGate | Goods | Terrace | Display | PoliceHut | Unfinished | WaterTower)
+        // The bars on the beach stand far from any road, and the door at the gate of the port is that
+        // of the customs beside it.
+        && !matches!(kind, BeachTerrace | PortGate | Goods | Terrace | Display | PoliceHut | Unfinished | WaterTower)
 }
 
 /// The side of the road in front of a building.

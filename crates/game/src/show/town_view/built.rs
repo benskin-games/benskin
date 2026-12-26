@@ -40,10 +40,12 @@ pub(super) fn all_things(map: &Map, shape: &Shape) -> Vec<BuiltThing> {
         let look = BridgeLook::of(&it);
         (Look::Bridge(look), Span(it).place().with_scale(look.stretched(&it)))
     });
+    let quays = map.waters.quays.iter().flat_map(super::quays::parts);
     let all = buildings
         .chain(objects)
         .chain(lamps)
         .chain(bridges)
+        .chain(quays)
         .map(|(look, place)| (look, place, None))
         .chain(vehicles);
     all.map(|(look, place, coat)| {
