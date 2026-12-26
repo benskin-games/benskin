@@ -53,9 +53,9 @@ The mud has the colour of [the earth](soils.md) that lies there. It is dark whil
 and gets as light as dust when it dries. It goes away in two ways, both free:
 
 - a few metres through a brook or along the edge of the sea rinse it off;
-- the driver washes the bike and the shoes at night.
+- the bike and all shoes are clean again in the morning.
 
-A client keeps the mud on the shoes when they get off. The bikes and shoes of the other riders stay
+A client keeps the mud on the shoes when they get off, and gets more of it on foot. The bikes and shoes of the other riders stay
 clean.
 
 | File | What it does |

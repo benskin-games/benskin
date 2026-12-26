@@ -87,6 +87,12 @@ impl Runner {
     pub fn end(&self) -> Option<End> {
         self.end
     }
+
+    /// Someone who runs in a test.
+    #[cfg(test)]
+    pub(crate) fn who_runs() -> Self {
+        Self { rule: Runaway::from((10.0, 0.0), (1.0, 0.0)), end: None, since: 0.0 }
+    }
 }
 
 /// The player caught the runner, or lost them.
@@ -244,10 +250,7 @@ mod tests {
         world.insert_resource(Prices(Tariffs::shipped().unwrap()));
         world.init_resource::<Messages<ChaseOver>>();
         world.spawn((Bike, Transform::default(), LinearVelocity(velocity)));
-        world.spawn((
-            Runner { rule: Runaway::from((10.0, 0.0), (1.0, 0.0)), end: None, since: 0.0 },
-            Transform::default(),
-        ));
+        world.spawn((Runner::who_runs(), Transform::default()));
         let other = world.spawn(Client::default()).id();
         for _ in 0..8 {
             world.run_system_once(run).unwrap();
