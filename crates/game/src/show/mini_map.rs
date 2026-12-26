@@ -31,7 +31,7 @@ pub use self::large::Tool;
 use drawing::{draw, write};
 #[cfg(test)]
 pub(crate) use window::small_map;
-use window::{LARGE_ICON, build, build_over, fit};
+use window::{LARGE_ICON, build, build_over, fit, name_the_streets};
 pub(crate) use window::{corner, fitting};
 
 mod large;
@@ -166,6 +166,7 @@ impl Plugin for MiniMapPlugin {
                 Update,
                 (
                     (learn, large::steer, draw_again, (fit, draw)).chain(),
+                    name_the_streets.before(draw),
                     (usual::draw_line, usual::draw_prices).after(draw),
                     save,
                     write,

@@ -14,6 +14,8 @@ pub mod counter;
 pub mod demo;
 pub mod frame_log;
 pub mod fullscreen;
+#[cfg(feature = "bench")]
+pub mod gates;
 pub mod graphics;
 pub mod horn;
 pub mod memory_parts;

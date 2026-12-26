@@ -16,7 +16,7 @@ use crate::{
     client::{self, Client, Passenger},
     climbing::{Climbs, end_the_ride},
     drenched::MindsTheRain,
-    ground::Town,
+    ground::{Shape, Town},
     knock::Knocked,
     moving::{Beyond, Brings, Moves},
     purse::Purse,
@@ -27,7 +27,7 @@ use crate::{
     seeds::{Behaviour, Seeds, dice_at},
     strangers::{Meeting, OnBoard},
     theft::StolenBike,
-    travel::{MapStage, OnEachMap},
+    travel::{MakesAhead, MapStage, OfAMap, OnEachMap, ThisMap},
     way_home::GotOff,
     weather::Day,
 };
@@ -100,6 +100,7 @@ impl Plugin for RidesPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<Seeds>()
             .add_message::<Taken>()
+            .makes_ahead::<Places>()
             .on_each_map(MapStage::Before, || find_the_places)
             .add_systems(PostStartup, send_the_first_client.after(client::seat_first_client))
             .add_systems(
@@ -115,8 +116,14 @@ impl Plugin for RidesPlugin {
     }
 }
 
-fn find_the_places(mut commands: Commands, town: Res<Town>) {
-    commands.insert_resource(Places(Destinations::of(&town.0)));
+impl OfAMap for Places {
+    fn of(town: &Town, _: &Shape) -> Self {
+        Self(Destinations::of(&town.0))
+    }
+}
+
+fn find_the_places(mut commands: Commands, map: ThisMap) {
+    commands.insert_resource(map.part::<Places>());
 }
 
 /// The first client sits there from the start, and goes straight on.

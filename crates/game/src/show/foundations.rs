@@ -19,7 +19,7 @@ use crate::{
     mirror::not_mirrored,
     standing,
     town_view::with_smaller_copies,
-    travel::{MapStage, OnEachMap},
+    travel::{MakesAhead, MapStage, OfAMap, OnEachMap, ThisMap},
     work::now,
 };
 
@@ -43,7 +43,7 @@ pub struct FoundationsPlugin;
 
 impl Plugin for FoundationsPlugin {
     fn build(&self, app: &mut App) {
-        app.on_each_map(MapStage::After, || spawn);
+        app.makes_ahead::<Walls>().on_each_map(MapStage::After, || spawn);
     }
 }
 
@@ -154,27 +154,43 @@ fn middle((x, z): (i32, i32)) -> Vec2 {
     (Vec2::new(x as f32, z as f32) + 0.5) * PART
 }
 
+/// The meshes of all bases of a town, by the square that they stand in, and what they are made of.
+struct Walls {
+    parts: Vec<((i32, i32), Mesh)>,
+    stones: Option<Image>,
+}
+
+impl OfAMap for Walls {
+    fn of(town: &Town, shape: &Shape) -> Self {
+        let parts = parts(town, shape).into_iter().map(|(part, bases)| (part, bases.mesh()));
+        let parts: Vec<_> = parts.collect();
+        let stones = (!parts.is_empty()).then(stones);
+        Self { parts, stones }
+    }
+}
+
 fn spawn(
     mut commands: Commands,
-    (town, shape): (Res<Town>, Res<Shape>),
+    map: ThisMap,
     mut meshes: ResMut<Assets<Mesh>>,
     mut materials: ResMut<Assets<StandardMaterial>>,
     images: Option<ResMut<Assets<Image>>>,
 ) {
-    let parts = parts(&town, &shape);
+    let Walls { parts, stones } = map.part();
     if parts.is_empty() {
         return;
     }
+    let stones = images.zip(stones).map(|(mut images, stones)| images.add(stones));
     let paint = materials.add(StandardMaterial {
-        base_color_texture: images.map(|mut images| images.add(stones())),
+        base_color_texture: stones,
         perceptual_roughness: 0.95,
         reflectance: 0.2,
         ..default()
     });
-    for (part, bases) in parts {
+    for (part, mesh) in parts {
         commands.spawn((
             Name::new("Foundations"),
-            Mesh3d(meshes.add(bases.mesh())),
+            Mesh3d(meshes.add(mesh)),
             MeshMaterial3d(paint.clone()),
             Transform::from_translation(middle(part).extend(0.0).xzy()),
             VisibilityRange::abrupt(0.0, OUT_OF_SIGHT),

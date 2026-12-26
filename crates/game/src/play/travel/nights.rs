@@ -7,7 +7,9 @@ use benskin_sim::{
 };
 use bevy::{ecs::system::SystemParam, prelude::*};
 
-use super::{Arrives, FADES, Journey, Land, Making, go_to, land_after, start_after};
+use super::{
+    Arrives, FADES, Journey, Kinds, Land, Making, Prepared, Ready, go_to, land_after, start_after,
+};
 use crate::{
     bike::{self, Bike},
     ground::{Shape, Town},
@@ -72,21 +74,28 @@ pub(crate) fn go_on(app: &mut App, region: Region, nights: u32) {
 
 impl Making {
     /// Starts to make this map, if nobody did.
-    pub(super) fn make(&mut self, region: Region, days: Days) {
+    pub(super) fn make(&mut self, region: Region, days: Days, kinds: &Kinds) {
         if self.0.as_ref().is_none_or(|it| (it.0, it.1) != (region, days)) {
-            self.0 = Some((region, days, Work::start(move || land_after(region, days))));
+            let kinds = kinds.clone();
+            let work = Work::aside(move || {
+                let (map, relief) = land_after(region, days);
+                let (town, shape) = (Town(map), Shape(relief));
+                let ready = kinds.make(&town, &shape);
+                ((town.0, shape.0), ready)
+            });
+            self.0 = Some((region, days, work));
         }
     }
 
     /// Whether this map is ready.
-    fn has(&self, region: Region, days: Days) -> bool {
+    pub(super) fn has(&self, region: Region, days: Days) -> bool {
         self.0.as_ref().is_some_and(|it| (it.0, it.1) == (region, days) && it.2.is_ready())
     }
 
     /// This map. It takes a while when it is not ready.
-    pub(super) fn finish(&mut self, region: Region, days: Days) -> Land {
+    pub(super) fn finish(&mut self, region: Region, days: Days) -> Prepared {
         let ready = self.0.take().filter(|it| (it.0, it.1) == (region, days));
-        ready.map_or_else(|| land_after(region, days), |it| it.2.finish())
+        ready.map_or_else(|| (land_after(region, days), Ready::default()), |it| it.2.finish())
     }
 }
 
@@ -102,7 +111,7 @@ pub(super) fn plugin(app: &mut App) {
 fn prepare(
     (town, today): (Res<Town>, Today),
     (day, prices): (Res<Day>, Res<Prices>),
-    mut tomorrow: ResMut<Tomorrow>,
+    (kinds, mut tomorrow): (Res<Kinds>, ResMut<Tomorrow>),
 ) {
     let days = today.days();
     if day.second() + PREPARED > prices.0.time.day {
@@ -110,7 +119,7 @@ fn prepare(
         if let Some(seeds) = &today.seeds {
             after.seed = seeds.of(Behaviour::Town);
         }
-        tomorrow.make(town.0.region, after);
+        tomorrow.make(town.0.region, after, &kinds);
     }
 }
 
@@ -120,7 +129,7 @@ fn sleep(
     (town, today): (Res<Town>, Today),
     mut evenings: MessageReader<Evening>,
     mut slept: Local<bool>,
-    mut tomorrow: ResMut<Tomorrow>,
+    (kinds, mut tomorrow): (Res<Kinds>, ResMut<Tomorrow>),
     mut journey: ResMut<Journey>,
 ) {
     *slept |= evenings.read().any(|evening| evening.slept);
@@ -134,7 +143,7 @@ fn sleep(
         *journey = Journey::Sleeps(0.0);
     }
     if matches!(*journey, Journey::Sleeps(_)) {
-        tomorrow.make(town.0.region, days);
+        tomorrow.make(town.0.region, days, &kinds);
     }
 }
 

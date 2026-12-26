@@ -5,7 +5,7 @@
 use avian3d::prelude::{LinearVelocity, TransformInterpolation};
 use benskin_sim::{
     map::Area,
-    strays::{Animal, Kind, homes},
+    strays::{Animal, Home, Kind, homes},
     watering::Passing,
 };
 use benskin_streaming::domain::near::Band;
@@ -25,12 +25,15 @@ use crate::{
     seeds::{Behaviour, Seeds},
     stir::Wades,
     walking::{Going, Model, Variant},
+    work::Work,
 };
 
 /// Distance to the player under which a small animal and a large one are there and act, and distance
 /// over which nobody sees them, in metres.
 const SMALL: Band = Band { enter: 45.0, leave: 52.0 };
 const LARGE: Band = Band { enter: 90.0, leave: 100.0 };
+/// So many come to a new map in one frame.
+const AT_ONCE: usize = 2;
 /// How fast an animal turns, per second.
 const TURNING: f32 = 5.0;
 /// Half the ground that an animal with a temper keeps for itself, in metres.
@@ -43,12 +46,16 @@ impl Plugin for StraysPlugin {
     fn build(&self, app: &mut App) {
         app.add_systems(
             Update,
-            // They leave with their map, and the next one has its own.
-            follow_the_tier.run_if(
-                resource_exists_and_changed::<QualityChoice>
-                    .or_else(resource_exists::<QualityChoice>.and_then(resource_changed::<Town>)),
-            ),
+            (
+                // They leave with their map, and the next one has its own.
+                look_for_homes.run_if(resource_changed::<Town>),
+                follow_the_tier.run_if(resource_exists_and_changed::<QualityChoice>),
+                move_in,
+            )
+                .chain()
+                .run_if(resource_exists::<QualityChoice>),
         )
+        .init_resource::<MovesIn>()
         .init_resource::<Seeds>()
         // The homes keep away from those who cross and from the animals with a temper.
         .add_systems(
@@ -113,14 +120,66 @@ fn clear(mut commands: Commands, here: Query<Entity, With<Stray>>) {
 }
 
 /// Brings the animals on a level that can pay for them, and takes them away on the others.
+/// Who lives on the ground of a map already.
+type Neighbours<'w, 's> =
+    (Query<'w, 's, &'static Crossing>, Query<'w, 's, &'static Transform, With<Chaser>>);
+
+/// The ground that these take.
+fn ground_of((crossings, chasers): &Neighbours) -> Vec<Area> {
+    let parties = crossings.iter().map(|party| party.kind().ground(party.along()));
+    let room = (ROOM_OF_A_CHASER, ROOM_OF_A_CHASER);
+    let others = chasers.iter().map(|it| Area::around((it.translation.x, it.translation.z), room));
+    parties.chain(others).collect()
+}
+
+/// The animals of a map that the player just came to. Another thread looks for their homes, and then
+/// they come a few at a time, so that no frame is late.
+#[derive(Resource, Default)]
+struct MovesIn {
+    homes: Option<Work<Vec<Home>>>,
+    left: Vec<(u16, Home)>,
+}
+
+fn look_for_homes(
+    (town, seeds): (Res<Town>, Res<Seeds>),
+    neighbours: Neighbours,
+    mut moves_in: ResMut<MovesIn>,
+) {
+    let (map, seed) = (town.0.clone(), seeds.of(Behaviour::HomesOfStrays));
+    let others = ground_of(&neighbours);
+    *moves_in =
+        MovesIn { homes: Some(Work::aside(move || homes(&map, seed, others))), left: vec![] };
+}
+
+fn move_in(
+    mut commands: Commands,
+    tier: Res<QualityChoice>,
+    (shape, seeds): (Res<Shape>, Res<Seeds>),
+    here: Query<(), With<Stray>>,
+    mut moves_in: ResMut<MovesIn>,
+) {
+    if moves_in.homes.as_ref().is_some_and(Work::is_ready)
+        && let Some(homes) = moves_in.homes.take()
+    {
+        // Another quality may have brought them all already.
+        let is_wanted = here.is_empty() && !tier.level().is_light();
+        moves_in.left = (0..).zip(homes.finish()).filter(|_| is_wanted).collect();
+    }
+    let rest = moves_in.left.len().saturating_sub(AT_ONCE);
+    for (number, home) in moves_in.left.drain(rest..) {
+        bring(&mut commands, &shape, &seeds, number, home);
+    }
+}
+
 fn follow_the_tier(
     mut commands: Commands,
     tier: Res<QualityChoice>,
     (town, shape, seeds): (Res<Town>, Res<Shape>, Res<Seeds>),
-    crossings: Query<&Crossing>,
-    chasers: Query<&Transform, With<Chaser>>,
+    neighbours: Neighbours,
     here: Query<Entity, With<Stray>>,
+    mut moves_in: ResMut<MovesIn>,
 ) {
+    *moves_in = MovesIn::default();
     if tier.level().is_light() {
         here.iter().for_each(|stray| commands.entity(stray).despawn());
         return;
@@ -128,30 +187,31 @@ fn follow_the_tier(
     if !here.is_empty() {
         return;
     }
-    let parties = crossings.iter().map(|party| party.kind().ground(party.along()));
-    let room = (ROOM_OF_A_CHASER, ROOM_OF_A_CHASER);
-    let others = chasers.iter().map(|it| Area::around((it.translation.x, it.translation.z), room));
-    let homes = homes(&town.0, seeds.of(Behaviour::HomesOfStrays), parties.chain(others));
-    for (number, home) in (0_u16..).zip(homes) {
-        let animal = Animal::new(home, seeds.of(Behaviour::Strays) ^ u64::from(number));
-        let model = model(animal.kind());
-        let [variant, _] = number.to_le_bytes();
-        commands
-            .spawn((
-                Name::new(format!("{:?}", animal.kind())),
-                place(&shape, &animal),
-                Hears::new(animal.kind(), number.into()),
-                wades(animal.kind()),
-                Stray { animal, near: false },
-                Going::default(),
-                Visibility::Hidden,
-            ))
-            .with_child((
-                model,
-                Variant { number: variant, ..default() },
-                Transform::from_rotation(model.ahead()),
-            ));
+    let homes = homes(&town.0, seeds.of(Behaviour::HomesOfStrays), ground_of(&neighbours));
+    for (number, home) in (0..).zip(homes) {
+        bring(&mut commands, &shape, &seeds, number, home);
     }
+}
+
+fn bring(commands: &mut Commands, shape: &Shape, seeds: &Seeds, number: u16, home: Home) {
+    let animal = Animal::new(home, seeds.of(Behaviour::Strays) ^ u64::from(number));
+    let model = model(animal.kind());
+    let [variant, _] = number.to_le_bytes();
+    commands
+        .spawn((
+            Name::new(format!("{:?}", animal.kind())),
+            place(shape, &animal),
+            Hears::new(animal.kind(), number.into()),
+            wades(animal.kind()),
+            Stray { animal, near: false },
+            Going::default(),
+            Visibility::Hidden,
+        ))
+        .with_child((
+            model,
+            Variant { number: variant, ..default() },
+            Transform::from_rotation(model.ahead()),
+        ));
 }
 
 /// Where an animal stands and looks.
@@ -219,6 +279,7 @@ mod tests {
         let mut app = App::new();
         app.add_systems(Update, follow_the_tier)
             .init_resource::<Seeds>()
+            .init_resource::<MovesIn>()
             .insert_resource(Town(Map::first(21)))
             .insert_resource(Shape(Relief::flat()));
         let mut count = |tier| {
@@ -252,6 +313,12 @@ mod tests {
         assert_eq!(world.query::<&Stray>().iter(world).count(), 0, "nothing changed");
         world.insert_resource(Town(Map::first(21)));
         app.update();
+        // They come a few at a time.
+        let end = std::time::Instant::now() + std::time::Duration::from_secs(60);
+        let is_done = |it: &MovesIn| it.homes.is_none() && it.left.is_empty();
+        while !is_done(app.world().resource()) && std::time::Instant::now() < end {
+            app.update();
+        }
         let world = app.world_mut();
         assert_eq!(world.query::<&Stray>().iter(world).count(), animals.len());
         assert!(animals.len() > 50);

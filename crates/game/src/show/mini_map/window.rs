@@ -72,6 +72,11 @@ fn bush() -> Image {
     Image::new_fill(default(), TextureDimension::D2, &[red, green, blue, 0], format, usage)
 }
 
+/// So many names of streets come in one frame.
+const NAMES_AT_ONCE: usize = 4;
+/// The drawing and the line of the usual way lie under the names.
+const UNDER_THE_NAMES: usize = 2;
+
 /// Builds the drawing of this map, in place of the one of the last map.
 pub(super) fn build(
     mut commands: Commands,
@@ -105,25 +110,6 @@ pub(super) fn build(
             let whole = Node { width: percent(100), height: percent(100), ..default() };
             plate.spawn((MaterialNode(paper), whole));
             usual::build_line(plate);
-            for (number, street) in town.0.streets.iter().enumerate() {
-                let Some(name) = street.name else { continue };
-                let text = (Text::new(name), font(&assets, false), TextColor(CREAM));
-                let around = Node {
-                    padding: UiRect::axes(px(5), px(0)),
-                    border_radius: BorderRadius::all(px(4)),
-                    ..default()
-                };
-                plate.spawn((
-                    StreetName(number),
-                    in_the_middle(NAME),
-                    Visibility::Hidden,
-                    children![(
-                        around,
-                        BackgroundColor(CHARCOAL.with_alpha(0.8)),
-                        children![(text, TextLayout::no_wrap())]
-                    )],
-                ));
-            }
             let signs = signs::trades(&town.0)
                 .into_iter()
                 .chain(signs::washers(&town.0).into_iter().map(|at| Sign::Washer(at.into())))
@@ -149,6 +135,45 @@ fn draw(sign: Sign, assets: &AssetServer, width: f32, mut place: EntityCommands)
         None => {
             place.with_child(crate::wash_button::drop_of_water(width));
         }
+    }
+}
+
+/// Writes the names of the streets on a new drawing, a few in each frame: a town has more than a
+/// frame can write.
+pub(super) fn name_the_streets(
+    mut commands: Commands,
+    assets: Res<AssetServer>,
+    town: Res<Town>,
+    plate: Single<Entity, With<Plate>>,
+    mut named: Local<(Option<Entity>, usize)>,
+) {
+    if named.0 != Some(*plate) {
+        *named = (Some(*plate), 0);
+    }
+    let left =
+        town.0.streets.iter().enumerate().skip(named.1).filter_map(|(at, it)| Some((at, it.name?)));
+    for (number, name) in left.take(NAMES_AT_ONCE) {
+        named.1 = number + 1;
+        let text = (Text::new(name), font(&assets, false), TextColor(CREAM));
+        let around = Node {
+            padding: UiRect::axes(px(5), px(0)),
+            border_radius: BorderRadius::all(px(4)),
+            ..default()
+        };
+        let street = commands
+            .spawn((
+                StreetName(number),
+                in_the_middle(NAME),
+                Visibility::Hidden,
+                children![(
+                    around,
+                    BackgroundColor(CHARCOAL.with_alpha(0.8)),
+                    children![(text, TextLayout::no_wrap())]
+                )],
+            ))
+            .id();
+        // Over the drawing and its line, and under every sign.
+        commands.entity(*plate).insert_children(UNDER_THE_NAMES, &[street]);
     }
 }
 
