@@ -18,6 +18,8 @@ bike-owner-light.glb                507f6dea86fd6a1aae857f26f735a875ee32c892  CC
 bike-owner-small.png                507f6dea86fd6a1aae857f26f735a875ee32c892  CC-BY-4.0  7318980b8d4f30abee3787802f1333a92e4881b9f80ae441f0706e8079258e6d
 bike-owner.glb                      507f6dea86fd6a1aae857f26f735a875ee32c892  CC-BY-4.0  175e2721b3f663b6afb1228437197c401d96861874482a7536ceaccf9d02215c
 bike-umbrella.glb                   8b1d0345f1fa88724aca708f1cf62316d4deb430  CC-BY-4.0  d54301fb0bfb1ac5a0fa507d55d1887c7437ef189a6f3798f10b4a239093b256
+building-abaa-light.glb             de9c7811638f2b859fc44979062a174f4af1dce5  CC-BY-4.0  e55ccb4c7b535ffdd7ab603c47e707345b566206ba43cf9b9f0168ad274e8102
+building-abaa.glb                   de9c7811638f2b859fc44979062a174f4af1dce5  CC-BY-4.0  e2c147a091a9d3f54846360712a21a84f1e2f3444e0d77774297febcbd141791
 building-balcony-house-2.glb        e91d5320deab5dc0e6f78f62cd21daf1ae88488b  CC-BY-4.0  f808f701a4b80677f79930fc03ccf1650ac2baefdf34e894225d1234846dcc91
 building-balcony-house.glb          e91d5320deab5dc0e6f78f62cd21daf1ae88488b  CC-BY-4.0  1bfff7a5487990f43a48df9337911d83c182cead7b83975a85973011857f67e1
 building-bank.glb                 877d26abbda7f30a825ffa502d624c2f44f961e5  CC-BY-4.0  aaff227291a9ec0f92992899d615505355a9847563e05394f7a46144a5af3cca
@@ -53,6 +55,10 @@ building-earth-brick-house-2.glb    e91d5320deab5dc0e6f78f62cd21daf1ae88488b  CC
 building-earth-brick-house.glb      e91d5320deab5dc0e6f78f62cd21daf1ae88488b  CC-BY-4.0  44d317850f9b36eb0cd885efed81927cbb70817830e0396e6ba809be678b605a
 building-eatery.glb               628ae19198f1a9992a381cfb6fbf29553c221ffc  CC-BY-4.0  839db91e9830d625f4a202ee1a0ce40bd1c725274c2f0c16f1b954d5f8dc6251
 building-flats.glb                  91315c775c63570b19370fce6be5e3f692ead085  CC-BY-4.0  3e8ac22f12c7fadb7f2302a9dff98433b2413f8364b7a6a3eeb535dcaccbcf6c
+building-forest-house-2-light.glb   de9c7811638f2b859fc44979062a174f4af1dce5  CC-BY-4.0  9ad73e4914b5a4b4a9112c112ade58eba0a30ce4742e23f29267825787e8389e
+building-forest-house-2.glb         de9c7811638f2b859fc44979062a174f4af1dce5  CC-BY-4.0  8b7dc710756b44ae58e7fbddcf0de80911632156994ec39cad3d1b8bffba17ac
+building-forest-house-light.glb     de9c7811638f2b859fc44979062a174f4af1dce5  CC-BY-4.0  aaafbb376605777efec4bb3b8439db6cb04509ffe8af2e87ec1beefd543925b7
+building-forest-house.glb           de9c7811638f2b859fc44979062a174f4af1dce5  CC-BY-4.0  d3879735c4bb4322930753dacf81f25d70b6e3c479c683759980ad1493f623d6
 building-gate.glb                   253200bc282a95a9c2d6e2fa94ac5508eccce33a  CC-BY-4.0  d6764a807f40faccd8f6c185d02d1de3e859bd91d0fc55e2d716a78a857ad4aa
 building-glass-office.glb         877d26abbda7f30a825ffa502d624c2f44f961e5  CC-BY-4.0  9dcb4f4b3b72ac9269c64bfd36aa5b91cc1b839e5a3421f6cf30a8338da74530
 building-goods-shed-light.glb       2212aeaaec7e52c6b4ef030c992bcf942ef64fd5  CC-BY-4.0  dac6f3e501b3d1401d51e9d8d9f3c7fce19d6845020e345cdb54e997dadf4dc8

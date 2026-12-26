@@ -101,14 +101,9 @@ impl Map {
         landmark::raise(self.region, &self.places, &mut buildings);
         landmark::raise_the_standing(self.region, &mut buildings);
         buildings.retain(|it| self.waters.leaves(&it.area));
+        landmark::open_the_huts(self.region, &mut buildings);
         buildings.extend(self.shortcuts.iter().flat_map(Shortcut::buildings));
         buildings
-    }
-
-    /// Random numbers that belong to one place, so that nothing new elsewhere changes them.
-    pub(super) fn numbers_of(&self, place: (f32, f32), what: u64) -> Rng {
-        let own = u64::from(place.0.to_bits()) << 32 | u64::from(place.1.to_bits());
-        Rng::with_seed(own ^ u64::from(self.seed) ^ what)
     }
 
     /// The buildings along these streets, side by side.

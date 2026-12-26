@@ -213,7 +213,9 @@ fn building(kind: BuildingKind, edition: u8) -> Vec<Part> {
             | BuildingKind::MinistrySlab
             | BuildingKind::MinistryOffice
             | BuildingKind::CouncilHall
-            | BuildingKind::CarvedPoles,
+            | BuildingKind::CarvedPoles
+            | BuildingKind::EarthHouse
+            | BuildingKind::OpenHut,
             _,
         ) => Vec::new(),
         (BuildingKind::RailwayStation, _) => vec![model("building-station")],
