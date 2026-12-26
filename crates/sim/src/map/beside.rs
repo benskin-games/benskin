@@ -73,6 +73,10 @@ impl Map {
     pub(super) fn place_buildings(&self) -> Vec<Building> {
         let mut buildings = self.houses();
         buildings.extend(self.fillings(&buildings));
+        // The broken bus came first.
+        let buses = self.streets.iter().filter_map(|it| warnings::broken_bus(self.region, it));
+        let ground: Vec<_> = buses.map(|it| it.area.grown(BESIDE_A_VEHICLE.0)).collect();
+        buildings.retain(|it| ground.iter().all(|bus| !it.area.overlaps(*bus)));
         buildings
     }
 

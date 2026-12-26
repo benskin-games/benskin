@@ -228,8 +228,13 @@ impl Look {
         }
         let is_tall = matches!(self, Self::Building(BuildingKind::TwoStorey, _));
         // A roof on many posts has up to 3,000 triangles, and trucks stand beside the market.
-        let is_open =
-            matches!(self, Self::Building(BuildingKind::Unfinished | BuildingKind::MarketShed, _));
+        let is_open = matches!(
+            self,
+            Self::Building(
+                BuildingKind::Unfinished | BuildingKind::MarketShed | BuildingKind::StadiumGate,
+                _
+            )
+        );
         match (level, self.is_small()) {
             // Two of them can face each other across a street, with 2,000 triangles each, and two
             // cars with 6,000 each can stand in front.

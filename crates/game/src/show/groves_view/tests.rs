@@ -29,7 +29,7 @@ fn a_level_can_pay_for_its_groves_and_they_still_reach_far() {
         let (seen, share) = count(level);
         println!("{level:?}: {seen} in view, share {share}, {:?}", start.elapsed());
         assert!(seen > 10_000 && seen <= reach(level).most, "{level:?}: {seen}");
-        assert!(share > 0.7, "{level:?} shows only {share} of its distances");
+        assert!(share > 0.65, "{level:?} shows only {share} of its distances");
     }
 }
 

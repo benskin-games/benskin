@@ -31,12 +31,16 @@ pub(super) const NEAR_ROAD: f32 = 3.0;
 // Where the corners of the drawn ground are: distances from the middle of the street, in metres.
 const NEAR_SIDES: [f32; 9] = [NEAR_ROAD, 3.5, 4.0, 5.0, 6.0, 8.0, 11.5, 19.0, 30.0];
 /// The near sides, where another street leaves the main one.
-const NEAR_STREET: [f32; 14] =
-    [NEAR_ROAD, 3.5, 4.0, 5.0, 6.0, 7.0, 8.0, 11.5, 15.0, 16.5, 19.0, 24.0, 27.5, 30.0];
+const NEAR_STREET: [f32; 18] = [
+    NEAR_ROAD, 3.5, 4.0, 5.0, 6.0, 7.0, 8.0, 9.75, 11.5, 13.25, 15.0, 16.5, 19.0, 21.5, 24.0, 25.75,
+    27.5, 30.0,
+];
 const MIDDLE_COLUMNS: [f32; 14] =
     [0.0, 0.5, 1.0, 1.5, 2.0, 2.5, 3.0, 4.0, 5.0, 6.0, 8.0, 11.5, 19.0, 30.0];
-const MIDDLE_STREET: [f32; 16] =
-    [0.0, 0.5, 1.0, 1.5, 2.0, 2.5, 3.0, 4.0, 5.0, 6.0, 8.0, 11.5, 15.0, 19.0, 24.0, 30.0];
+const MIDDLE_STREET: [f32; 19] = [
+    0.0, 0.5, 1.0, 1.5, 2.0, 2.5, 3.0, 4.0, 5.0, 6.0, 8.0, 11.5, 13.25, 15.0, 16.5, 19.0, 21.5,
+    24.0, 30.0,
+];
 // The same across the other streets.
 const NEAR_OTHER: [f32; 15] =
     [0.0, 0.5, 1.0, 1.5, 2.0, 2.5, 3.0, 3.5, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0];

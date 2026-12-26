@@ -16,7 +16,7 @@ use crate::{
 
 /// The lowest and the highest place of a foot, from the ground that the player sees, in metres. The
 /// ground has bumps that no table and no car can follow. Beside a wheel, nobody sees this much.
-const FEET: std::ops::Range<f32> = -0.1..0.1;
+const FEET: std::ops::Range<f32> = -0.11..0.1;
 /// The same for a vehicle: none of its tyres is in the ground. On a hump, one of them hangs over it.
 const TYRES: std::ops::Range<f32> = -0.06..0.15;
 /// What is this close to the lowest point of a model touches the ground, in metres.

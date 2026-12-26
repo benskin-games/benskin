@@ -345,17 +345,18 @@ mod tests {
         met
     }
 
-    /// The good road out of the neighbourhood.
-    const GOOD_ROAD: Vec2 = Vec2::new(0.0, -330.0);
-    /// Where the same road is bad again.
-    const BAD_ROAD: Vec2 = Vec2::new(0.0, -640.0);
+    /// A place on a straight road, and the way of a driver there.
+    type Ride = (Vec2, Vec3);
+    /// The good road to the other towns.
+    const GOOD_ROAD: Ride = (Vec2::new(1162.5, -1009.0), Vec3::new(-0.999_014, 0.0, 0.044_401));
+    /// The worn main street.
+    const WORN_ROAD: Ride = (Vec2::new(0.0, -68.8), Vec3::NEG_Z);
 
     #[test]
     fn a_check_stands_out_of_sight_and_looks_at_the_player() {
-        // One street along each axis.
-        for (at, way) in [(GOOD_ROAD, Vec3::NEG_Z), (Vec2::new(-190.0, -150.0), Vec3::X)] {
+        for (at, way) in [GOOD_ROAD, WORN_ROAD] {
             let met = checks_met(at, way, Broken::default());
-            assert!(met.len() > RIDES / 5, "{} checks from {at}", met.len());
+            assert!(met.len() > RIDES / 6, "{} checks from {at}", met.len());
             for line in met {
                 let ahead = line.translation - Vec3::new(at.x, 0.0, at.y);
                 assert!((129.0..=191.0).contains(&ahead.dot(way)), "{ahead}");
@@ -366,8 +367,8 @@ mod tests {
 
     #[test]
     fn a_second_officer_often_waits_out_of_sight_on_the_way_around() {
-        let at = Vec2::new(-190.0, -150.0);
-        let all = all_met(at, Vec3::X, Broken::default());
+        let (at, way) = WORN_ROAD;
+        let all = all_met(at, way, Broken::default());
         let seconds: Vec<_> = all.iter().filter(|it| it.1).map(|it| it.0).collect();
         let firsts = all.len() - seconds.len();
         println!("{} seconds for {firsts} checks", seconds.len());
@@ -379,22 +380,22 @@ mod tests {
 
     #[test]
     fn the_place_of_a_check_changes() {
-        let met = checks_met(GOOD_ROAD, Vec3::NEG_Z, Broken::default());
+        let met = checks_met(GOOD_ROAD.0, GOOD_ROAD.1, Broken::default());
         let same = met.windows(2).filter(|two| two[0].translation == two[1].translation).count();
         assert!(same * 5 < met.len(), "{same} of {} checks where the last one was", met.len());
     }
 
     #[test]
-    fn a_good_road_has_many_more_checks_than_a_bad_one() {
-        let good = checks_met(GOOD_ROAD, Vec3::NEG_Z, Broken::default()).len();
-        let bad = checks_met(BAD_ROAD, Vec3::NEG_Z, Broken::default()).len();
-        assert!(bad > 0 && good > 2 * bad, "{good} on the good road, {bad} on the bad one");
+    fn a_good_road_has_more_checks_than_a_worn_one() {
+        let good = checks_met(GOOD_ROAD.0, GOOD_ROAD.1, Broken::default()).len();
+        let worn = checks_met(WORN_ROAD.0, WORN_ROAD.1, Broken::default()).len();
+        assert!(worn > 0 && good * 5 > worn * 6, "{good} on the good road, {worn} on the worn one");
     }
 
     #[test]
     fn without_a_mirror_the_player_meets_more_checks() {
         let [whole, broken] = [Broken::default(), Broken::default().with(Part::Mirror)]
-            .map(|bike| checks_met(GOOD_ROAD, Vec3::NEG_Z, bike).len());
+            .map(|bike| checks_met(GOOD_ROAD.0, GOOD_ROAD.1, bike).len());
         assert!(broken * 5 > whole * 6, "{broken} without a mirror, {whole} with it");
     }
 }

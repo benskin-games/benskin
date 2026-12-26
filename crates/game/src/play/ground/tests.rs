@@ -22,7 +22,7 @@ fn little_ground_is_made_at_once() {
         let made = |stretch: &&Stretch| stretch.area.distance(x, z) < stretch.prepared_at();
         let made: usize = stretches.iter().filter(made).map(|stretch| stretch.pieces.len()).sum();
         println!("{made} pieces at {x}, {z}");
-        assert!(made <= 44, "{made} pieces at {x}, {z}");
+        assert!(made <= 52, "{made} pieces at {x}, {z}");
     }
 }
 

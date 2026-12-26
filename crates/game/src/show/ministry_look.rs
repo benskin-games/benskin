@@ -45,8 +45,8 @@ pub(crate) fn ahead(kind: BuildingKind, edition: u8) -> f32 {
 /// pixels wide, and never shows the whole model.
 pub(crate) fn reach(level: Level) -> Reach {
     match level {
-        Level::Least => Reach { whole: 0.1, middle: 80.0 },
-        Level::Light => Reach { whole: 0.2, middle: 95.0 },
+        Level::Least => Reach { whole: 0.1, middle: 70.0 },
+        Level::Light => Reach { whole: 0.2, middle: 76.0 },
         Level::Medium => Reach { whole: 45.0, middle: 220.0 },
         Level::Strong => Reach { whole: 90.0, middle: 440.0 },
         Level::Full => Reach { whole: 160.0, middle: 880.0 },
