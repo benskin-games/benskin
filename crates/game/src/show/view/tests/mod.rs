@@ -124,6 +124,9 @@ const PLACES: [(f32, f32); 40] = [
     (890.0, -900.0),
 ];
 
+/// For so many frames in a row, no ground is still to come: the camera stands still by then.
+const SETTLED: u16 = 60;
+
 /// Puts the bike there, and waits until the ground around it shows itself.
 fn go_to(app: &mut App, x: f32, z: f32) {
     app.update();
@@ -139,13 +142,11 @@ fn go_to(app: &mut App, x: f32, z: f32) {
     }
     let world = app.world_mut();
     let mut waiting = world.query::<&Dressing>();
-    let mut is_dressed = false;
+    // The camera follows the bike for some frames, and more ground can appear in each of them.
+    let mut quiet = 0;
     for _ in 0..5_000 {
-        // The bike can settle right at the limit where more ground appears, so one look is not enough:
-        // that ground may come in the frame after it.
-        let was_dressed = is_dressed;
-        is_dressed = waiting.iter(app.world()).count() == 0;
-        if was_dressed && is_dressed {
+        quiet = if waiting.iter(app.world()).count() == 0 { quiet + 1 } else { 0 };
+        if quiet > SETTLED {
             return;
         }
         std::thread::sleep(Duration::from_millis(1));
