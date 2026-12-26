@@ -37,7 +37,8 @@ pub(super) fn range(look: Look, detail: u8, level: Level, drives: bool) -> Visib
 /// How many looks something has of its own.
 pub(super) fn looks_of(look: Look, drives: bool) -> usize {
     // The kiosk and the workshop are not on the list of what stands on the map.
-    let is_joined = !drives && !look.is_plant() && !matches!(look, Look::Kiosk | Look::Workshop);
+    let shows_alone = drives || look.is_plant() || look.is_spread_goods();
+    let is_joined = !shows_alone && !matches!(look, Look::Kiosk | Look::Workshop);
     if is_joined { 2 } else { 3 }
 }
 

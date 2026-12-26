@@ -4,7 +4,7 @@
 
 use super::{Area, Field, Life, Plan, Point, Region, Standing, Street, Zone, ground_beside, lane};
 use crate::{
-    map::{Hill, Layout},
+    map::{BuildingKind, Hill, Layout},
     region::Gate,
     soil::Soil,
 };
@@ -99,7 +99,9 @@ const HILLS: [Hill; 5] = [
 const PATH: (Point, Point) = ((0.0, 790.0), (0.0, 850.0));
 
 /// What people built at a spot of its own.
-pub(super) const STANDING: [Standing; 0] = [];
+pub(super) const STANDING: [Standing; 1] =
+    // It shows from far where the path to the village in the forest leaves the road.
+    [Standing { kind: BuildingKind::KapokTree, at: (15.0, 806.0), towards: (-1.0, 0.0) }];
 
 /// Plants in rows.
 pub(super) const FIELDS: [Field; 0] = [];

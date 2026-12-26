@@ -15,7 +15,7 @@ use super::{
     parts::{BEFORE, Models},
     pictures::Pictures,
 };
-use crate::town_look::{Look, Part};
+use crate::town_look::{Look, Part, Worn};
 
 /// The files of one look, on their way.
 pub(super) type Files = Vec<(&'static str, Handle<Gltf>)>;
@@ -37,10 +37,27 @@ pub(super) struct RawTextured {
     pub(super) rolling: Option<Rolling<Mesh>>,
 }
 
+impl RawTextured {
+    fn moved(self, place: Transform) -> Self {
+        let [whole, light] = [self.whole, self.light].map(|mesh| mesh.transformed_by(place));
+        Self { whole, light, ..self }
+    }
+
+    /// Adds another model with the same texture.
+    fn add(&mut self, other: &Self) {
+        for (mesh, more) in [(&mut self.whole, &other.whole), (&mut self.light, &other.light)] {
+            if let Err(problem) = mesh.merge(more) {
+                error!("cannot join two models with the same texture: {problem}");
+            }
+        }
+    }
+}
+
 /// The files of the models that `look` is made of, without a texture of its own.
 fn painted(look: Look) -> impl Iterator<Item = &'static str> {
-    // The game grows a plant by itself.
-    let parts = if look.is_plant() { Vec::new() } else { look.parts() };
+    // The game grows a plant by itself, and `textured` names the goods with a picture.
+    let has_no_parts = look.is_plant() || look.is_spread_goods();
+    let parts = if has_no_parts { Vec::new() } else { look.parts() };
     parts.into_iter().filter_map(|part| match part {
         Part::Model(name, _) => Some(name),
         Part::Plain(..) => None,
@@ -62,9 +79,11 @@ pub(super) fn open(look: Look, assets: &AssetServer) -> Files {
     };
     let painted = painted(look).flat_map(|name| [Some(name), light_copy(name)]).flatten();
     let painted = painted.map(|name| open(name, RenderAssetUsages::MAIN_WORLD));
-    let textured = look.textured().into_iter().flatten();
+    let mut textured: Vec<_> = look.textured().into_iter().flat_map(|it| it.files).collect();
+    textured.sort_unstable();
+    textured.dedup();
     // `mipmaps.rs` reads these pictures.
-    let textured = textured.map(|name| open(name, RenderAssetUsages::default()));
+    let textured = textured.into_iter().map(|name| open(name, RenderAssetUsages::default()));
     painted.chain(textured).collect()
 }
 
@@ -89,10 +108,15 @@ impl Shelf<'_> {
     pub(super) fn read(&mut self, look: Look, files: &Files) -> Raw {
         let file = |name: &str| files.iter().find(|it| it.0 == name).map(|it| &it.1);
         let mut raw = Raw::default();
-        if let Some([whole, light]) = look.textured() {
-            raw.textured = file(whole).zip(file(light)).and_then(|it| self.textured(it.0, it.1));
-            if raw.textured.is_none() {
+        for Worn { files: [whole, light], place } in look.textured() {
+            let new = file(whole).zip(file(light)).and_then(|it| self.textured(it.0, it.1));
+            let Some(new) = new.map(|it| it.moved(place)) else {
                 missing(whole);
+                continue;
+            };
+            match &mut raw.textured {
+                Some(all) => all.add(&new),
+                None => raw.textured = Some(new),
             }
         }
         for name in painted(look) {

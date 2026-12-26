@@ -16,6 +16,7 @@ use bevy::prelude::*;
 use crate::{
     bike::{self, Bike, Driven, Motorbike},
     breakage::{GROUND_LAYER, HitAt, PIECE_LAYER, closing_speed},
+    goods_look,
     noise::Clash,
     parts::Smashed,
     patch::Lying,
@@ -28,7 +29,7 @@ use crate::{
 pub(crate) const CONE: &str = "prop-traffic-cone";
 
 /// Every part of what flies apart or flies off, by the name of its model.
-pub(crate) const PARTS: [&str; 46] = [
+pub(crate) const PARTS: [&str; 63] = [
     "building-stall-cloth",
     "building-stall-food",
     "prop-barrier",
@@ -55,15 +56,31 @@ pub(crate) const PARTS: [&str; 46] = [
     "prop-food-water",
     "prop-fuel-bottles",
     "prop-goods-avocados",
+    "prop-goods-cassava-sticks",
     "prop-goods-charcoal",
+    "prop-goods-cocoa",
+    "prop-goods-coffee",
+    "prop-goods-crayfish",
     "prop-goods-fish",
+    "prop-goods-ginger",
     "prop-goods-greens",
+    "prop-goods-herbs",
+    "prop-goods-kola",
+    "prop-goods-medicine",
+    "prop-goods-ndole",
+    "prop-goods-okra",
     "prop-goods-onions",
+    "prop-goods-palm-nuts",
+    "prop-goods-papaya-soursop",
     "prop-goods-peanuts",
     "prop-goods-pineapples",
     "prop-goods-plantains",
     "prop-goods-potatoes",
     "prop-goods-roots",
+    "prop-goods-safou",
+    "prop-goods-smoked-fish",
+    "prop-goods-smoked-meat",
+    "prop-goods-sugar-cane",
     "prop-goods-tomatoes",
     "prop-goods-watermelons",
     "prop-grill",
@@ -73,6 +90,7 @@ pub(crate) const PARTS: [&str; 46] = [
     "prop-parasol-red",
     "prop-parasol-yellow",
     "prop-plastic-table",
+    "prop-tea-basket",
     "prop-tomato-table",
     CONE,
 ];
@@ -117,6 +135,9 @@ impl Plugin for WaresViewPlugin {
 
 /// How large a part is along `x`, up and along `z`, in metres.
 pub(crate) fn size_of(part: &str) -> Vec3 {
+    if let Some(goods) = goods_look::of(part) {
+        return goods.size;
+    }
     match part {
         "building-stall-cloth" => Vec3::new(3.2, 2.33, 2.16),
         "building-stall-food" => Vec3::new(3.38, 2.45, 2.3),
@@ -161,6 +182,9 @@ pub(crate) fn size_of(part: &str) -> Vec3 {
 
 /// How heavy a part is, in kilograms: an estimate for a full crate, an empty drum and a dry sack.
 fn weight_of(part: &str) -> f32 {
+    if let Some(goods) = goods_look::of(part) {
+        return goods.weight;
+    }
     match part {
         "building-stall-cloth" | "building-stall-food" => 70.0,
         "prop-barrier" | "prop-grill" | "prop-goods-potatoes" | "prop-goods-watermelons" => 45.0,

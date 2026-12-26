@@ -8,8 +8,8 @@ use benskin_sim::{
 };
 use bevy::prelude::*;
 
-use super::{Look, Part, Reach};
-use crate::{ministry_look, vehicle_look, village_look};
+use super::{Look, Part, Reach, Tree};
+use crate::{goods_look, landmark_look, ministry_look, vehicle_look, village_look};
 
 impl Look {
     /// Whether anybody would miss it from far. The goods in front of a shop are too small, and the
@@ -45,10 +45,15 @@ impl Look {
             }
             // Its light copy is a file. From far, its fence, its hut, its gate and its sign are boxes.
             Self::Building(BuildingKind::Scrapyard, _) => [2_950, 132],
-            Self::Building(..) if self.textured().is_some() => ministry_look::MOST_FROM_AFAR,
+            Self::Building(kind, _) if landmark_look::models(kind).is_some() => {
+                landmark_look::MOST_FROM_AFAR
+            }
+            Self::Building(..) if self.is_textured() => ministry_look::MOST_FROM_AFAR,
+            Self::Tree(Tree::Kapok) => [1_400, 240],
             // No light level shows it.
             Self::Tree(_) => [900, 240],
             Self::Beside(Clutter::Bougainvillea) => [210, 48],
+            Self::Beside(_) if self.is_spread_goods() => goods_look::MOST_FROM_AFAR[1],
             Self::Beside(_) => [400, 16],
             // Without most of its leaves, a palm is a post.
             Self::Object(ObjectKind::Palm) => [480, 150],
@@ -118,6 +123,7 @@ impl Look {
             // Its rails tell it from the road.
             Self::Bridge(_) => [500, 60],
             // With fewer, a house loses its doors and its windows.
+            Self::Ware(_) if self.is_spread_goods() => goods_look::MOST_FROM_AFAR[0],
             _ => [220, 18],
         }
     }
@@ -130,6 +136,8 @@ impl Look {
         match self {
             // Without its goods, a street of traders looks deserted from here.
             Self::Beside(Clutter::Market(_)) => by_level([50.0, 60.0, 200.0, 200.0, 200.0]),
+            // It lies on the ground.
+            Self::Ware(_) if self.is_spread_goods() => by_level([30.0, 40.0, 60.0, 90.0, 120.0]),
             Self::Beside(_) => by_level([40.0, 50.0, 85.0, 130.0, 130.0]),
             Self::Lamp => by_level([110.0, 130.0, 200.0, 380.0, 380.0]),
             // From here, a bush is about 5 pixels high.
@@ -139,6 +147,8 @@ impl Look {
             }
             // Its goods have many triangles, and they are as small as a cone.
             Self::Building(BuildingKind::Display, _) => by_level([25.0, 35.0, 130.0, 250.0, 250.0]),
+            // The trunk under it shows as far as a building.
+            Self::Tree(Tree::Kapok) => None,
             _ if self.is_plant() => Some(250.0),
             Self::Object(PowerPole) => by_level([90.0, 110.0, 180.0, 250.0, 250.0]),
             // Each kind of sign in a view is a draw call, and a full street has many.
@@ -152,7 +162,9 @@ impl Look {
         let reach = self.reach_from_afar(level);
         match self.last_seen(level) {
             // No farther look takes over.
-            Some(middle) if !self.is_plant() => Reach { middle, ..reach },
+            Some(middle) if !self.is_plant() && !self.is_spread_goods() => {
+                Reach { middle, ..reach }
+            }
             Some(last) => Reach { middle: reach.middle.min(last * 0.8), ..reach },
             None => reach,
         }
@@ -166,6 +178,9 @@ impl Look {
             // much for a light level. Only somebody on foot comes this near.
             let (whole, middle) = if level == Level::Least { (3.0, 28.0) } else { (3.5, 30.0) };
             return Reach { whole, middle };
+        }
+        if self.is_spread_goods() {
+            return goods_look::reach(level);
         }
         let is_yard = matches!(self, Self::Building(BuildingKind::Scrapyard, _));
         if is_yard || matches!(self, Self::Vehicle(_)) {
@@ -184,7 +199,12 @@ impl Look {
         if matches!(self, Self::Building(BuildingKind::EarthHouse | BuildingKind::OpenHut, _)) {
             return village_look::reach(level);
         }
-        if matches!(self, Self::Building(..)) && self.textured().is_some() {
+        if let Self::Building(kind, _) = self
+            && landmark_look::models(kind).is_some()
+        {
+            return landmark_look::reach(level);
+        }
+        if matches!(self, Self::Building(..)) && self.is_textured() {
             return ministry_look::reach(level);
         }
         if matches!(self, Self::Building(BuildingKind::Villa, 2..)) {
@@ -346,6 +366,8 @@ fn bulb_of(pitch: Pitch) -> &'static [Vec3] {
         Pitch::Fish => const { &[Vec3::new(-0.85, 1.7, 0.02)] },
         Pitch::Pots => const { &[Vec3::new(-0.15, 1.7, 0.1)] },
         Pitch::Food => const { &[Vec3::new(-0.25, 1.7, 0.1)] },
-        Pitch::Sacks | Pitch::Plantains | Pitch::Tomatoes => &[],
+        Pitch::Sacks | Pitch::Plantains | Pitch::Tomatoes | Pitch::Cane | Pitch::Harvest => &[],
+        // They have no parasol.
+        Pitch::Leaves | Pitch::Smoked | Pitch::Medicine | Pitch::Orchard => &[],
     }
 }

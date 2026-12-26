@@ -66,7 +66,8 @@ The maintainer set these limits on 2026-12-24. 1 MB is 1,000,000 bytes.
 
 The package of a phone holds copies of the models that pack smaller: `scripts/pack-models.mjs` rounds each
 corner by less than a tenth of a millimetre. It leaves out the files that a phone never opens, such as
-the photos of ground and walls in 1024 px.
+the photos of ground and walls in 1024 px. It also leaves out a whole model where a phone shows only its
+light copy.
 
 A phone may load more after the first download, but it asks the player before a big one. Mobile data
 is expensive.

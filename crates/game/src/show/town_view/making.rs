@@ -7,6 +7,7 @@ use bevy::prelude::*;
 use super::{
     Rolling,
     built::boxed,
+    coarse,
     copies::{Copy, has_more, soup_of, stand_ins_of},
     files::{Raw, RawTextured},
 };
@@ -65,8 +66,16 @@ pub(super) async fn make(look: Look, raw: Raw) -> Made {
     work::pause().await;
     let [most, most_far] = look.most_from_afar();
     let mut far = boxed(&look.frame(), whole.color());
-    if look.textured().is_some() {
-        return with_its_texture(look, raw.textured, far.simpler_inside(most_far, FAR)).await;
+    if look.is_spread_goods() {
+        let coarse = raw.textured.as_ref().map(|it| coarse::coarser(&it.light, most_far));
+        let mut made = with_its_texture(raw.textured, far).await;
+        if let Some(coarse) = coarse {
+            made.meshes[2] = coarse;
+        }
+        return made;
+    }
+    if look.is_textured() {
+        return with_its_texture(raw.textured, far.simpler_inside(most_far, FAR)).await;
     }
     // A bridge hangs over the water, and its patch would lie on its road.
     let patch = if matches!(look, Look::Bridge(_)) { None } else { patch::patch_under(&tree) };
@@ -127,8 +136,8 @@ async fn cloth_of(look: Look, models: &HashMap<&'static str, Soup>) -> Option<[M
     Some([parasol, round].map(|copy| copy.shining(bulb, CLOTH)))
 }
 
-/// The meshes of a look with a texture. Its boxes stand in for all of them when its files are missing.
-async fn with_its_texture(look: Look, raw: Option<RawTextured>, far: Soup) -> Made {
+/// The meshes of a look with a texture. What shows from far stands in for all of them when its files are missing.
+async fn with_its_texture(raw: Option<RawTextured>, far: Soup) -> Made {
     let boxes = far.mesh();
     let mut made = Made {
         meshes: [boxes.clone(), boxes.clone(), boxes],
@@ -141,7 +150,7 @@ async fn with_its_texture(look: Look, raw: Option<RawTextured>, far: Soup) -> Ma
     };
     let Some(RawTextured { whole, light, paint, rolling }) = raw else { return made };
     work::pause().await;
-    let [mut near, mut light] = [whole, light].map(|mesh| mesh.transformed_by(look.turned()));
+    let (mut near, mut light) = (whole, light);
     if let Ok(triangles) = near.triangles() {
         let tree = Tree::grow(triangles.map(|it| it.vertices).collect()).await;
         made.patch = patch::patch_under(&tree).map(patch::under_a_vehicle);

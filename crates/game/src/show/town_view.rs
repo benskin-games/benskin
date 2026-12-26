@@ -21,12 +21,12 @@ use crate::{
     finish::{FinishPlugin, ModelDetail},
     flora::{FloraPlugin, Shapes, Solid, as_it_grew},
     ground::{Streamed, Town},
-    lamps::{self, StreetLamp},
+    lamps::StreetLamp,
     parts::Workshop,
     patch::{self, Lying, PatchPlugin},
     purse::{self, Kiosk},
     quality::{self, QualityChoice},
-    sky::{self, StreetLight},
+    sky,
     town::{Beside, Built, Edition, Parked, Placed},
     town_detail::{Better, Grade, improve},
     town_look::Look,
@@ -36,7 +36,10 @@ use crate::{
 mod beyond;
 mod bridges;
 mod built;
+mod cloth;
+mod coarse;
 mod copies;
+mod crowns;
 mod far;
 mod far_groups;
 mod files;
@@ -65,11 +68,6 @@ pub use veil::Veil;
 
 /// Farther than the camera sees, in metres.
 const OUT_OF_SIGHT: f32 = 2_000.0;
-/// How much light comes through the cloth of a parasol, right above its bulb.
-const THROUGH_THE_CLOTH: f32 = 2.6;
-/// Farther than this, only the glow of its bulb shows, in metres. Each cloth is a draw call.
-const CLOTH_SHINES_UP_TO: f32 = 120.0;
-
 /// Shows the buildings, the goods, the trees, the poles, the kiosk and the workshop.
 pub struct TownViewPlugin;
 
@@ -105,10 +103,11 @@ impl Plugin for TownViewPlugin {
                     dress,
                     veil::open,
                     gone::hide_the_broken,
-                    light_the_cloth.after(sky::light_the_street),
+                    cloth::light.after(sky::light_the_street),
                     follow_the_tier
                         .run_if(quality_changed.or_else(resource_changed::<ModelDetail>))
                         .after(dress),
+                    crowns::follow_the_tier.run_if(quality_changed),
                     improve,
                     (
                         fine::open.run_if(not(resource_exists::<fine::FineVehicles>)),
@@ -151,10 +150,6 @@ impl Rolling<Mesh> {
         Rolling { frame: keep(frame), wheel: keep(wheel), at, glass: keep(glass), lamps }
     }
 }
-
-/// The light that comes through a parasol at night.
-#[derive(Component)]
-struct LitCloth;
 
 /// One of the three looks of something: 0 is the whole model.
 #[derive(Component)]
@@ -218,6 +213,9 @@ fn dress(
     for (entity, look, foot, drives) in &waiting {
         let look = look.on(level);
         let Some(meshes) = looks.meshes.get(&look) else { continue };
+        if !crowns::is_ready(look, &looks) {
+            continue;
+        }
         let at = wholes.place_of(entity).unwrap_or(foot.translation);
         if !drives && !far.makes_room(look, region(&town.0, at)) {
             continue;
@@ -239,13 +237,14 @@ fn dress(
                     range(look, detail, level, drives),
                     place,
                 ));
-                // The far look has plain colours in its corners.
-                match textured.filter(|_| detail < 2) {
+                // The far look has plain colours in its corners, except that of goods on the ground.
+                match textured.filter(|_| detail < 2 || look.is_spread_goods()) {
                     Some(paint) => thing.insert(MeshMaterial3d(paint.clone())),
                     None if look.is_plant() => thing.insert(MeshMaterial3d(looks.leaves.clone())),
                     None => thing.insert(MeshMaterial3d(looks.paint.clone())),
                 };
             }
+            crowns::put(look, &looks, level, thing);
             if let Some(mesh) = looks.patches.get(&look) {
                 thing.spawn((
                     Lying { mesh: mesh.clone(), reach: patch_reach(look, level), moves: false },
@@ -283,52 +282,8 @@ fn dress(
                     Visibility::Hidden,
                 ));
             }
-            // `light_the_cloth` gives it the shape of the copy that shows.
-            if let Some([cloth, _]) = looks.cloth.get(&look) {
-                thing.spawn((
-                    LitCloth,
-                    VisibilityRange {
-                        start_margin: 0.0..0.0,
-                        end_margin: fade(CLOTH_SHINES_UP_TO),
-                        use_aabb: false,
-                    },
-                    Mesh3d(cloth.clone()),
-                    MeshMaterial3d(looks.shine.clone()),
-                    NotShadowCaster,
-                    place_of(look),
-                    Visibility::Hidden,
-                ));
-            }
+            cloth::put(look, &looks, thing);
         });
-    }
-}
-
-fn light_the_cloth(
-    light: Option<Res<StreetLight>>,
-    made: Option<(Res<Looks>, Res<Better>)>,
-    (choice, asked): (Option<Res<QualityChoice>>, Res<ModelDetail>),
-    mut materials: ResMut<Assets<StandardMaterial>>,
-    things: Query<&Look>,
-    mut cloths: Query<(&ChildOf, &mut Mesh3d, &mut Visibility), With<LitCloth>>,
-) {
-    let (Some(light), Some((looks, better))) = (light, made) else { return };
-    let grade = Grade::of(quality::now(choice), *asked);
-    let shown = if light.lamps > 0.0 { Visibility::Inherited } else { Visibility::Hidden };
-    for (thing, mut mesh, mut visibility) in &mut cloths {
-        visibility.set_if_neq(shown);
-        let Ok(look) = things.get(thing.parent()) else { continue };
-        let Some([plain, round]) = looks.cloth.get(look) else { continue };
-        // Any other light would lie partly under the cloth.
-        let is_round = grade == Grade::Round && better.copy(*look, grade).is_some();
-        let right = if is_round { round } else { plain };
-        if mesh.0 != *right {
-            mesh.0 = right.clone();
-        }
-    }
-    if (light.is_changed() || looks.is_added())
-        && let Some(mut shine) = materials.get_mut(&looks.shine)
-    {
-        shine.base_color = (lamps::on_the_ground() * (THROUGH_THE_CLOTH * light.lamps)).into();
     }
 }
 
