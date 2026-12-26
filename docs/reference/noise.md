@@ -55,6 +55,16 @@ reacts to them.
 
 A heavy crash sounds deeper than a light one.
 
+The file that plays follows from the kind and from what was hit:
+
+| What was hit | Scrape | Knock | Crunch | Smash |
+|---|---|---|---|---|
+| Metal or a wall | `crash-scrape` | `hit-light` | `crash-crunch` | `crash-smash` with `hit-hard` |
+| Wood: a stall, a bench, a handcart | `crash-scrape` | `crash-wood` | `crash-wood` | `crash-wood` |
+| A person or an animal | `crash-thud` | `crash-thud` | `crash-thud` | `crash-thud` |
+
+A crash of 129 dB plays at full strength: a car, at the speed of the turbo. Each 12 dB less plays half as strong.
+
 ## What everyone does
 
 A noise must be 8 dB louder than the street. The street has 62 dB by day, 45 dB at night and 66 dB in
@@ -114,6 +124,13 @@ A weaker noise only makes them look. Animals do not ask what a noise means. Only
   8 s to forget one. Nobody gets used to a crash.
 - Riders answer a horn in their own way.
 
+## Who cries out
+
+- A goat, a hen, a duck, a zebu or a pig cries as it starts to run. The player hears the nearest one of each
+  kind, once in 3.5 s at most.
+- People gasp together, when at least two of them react to a crunch or a smash.
+- Nobody reacts to these cries.
+
 ## Who comes out to see
 
 People run out of the nearest doors, within 34 m. The rule is in `crates/sim/src/onlookers.rs`.
@@ -144,7 +161,7 @@ People run out of the nearest doors, within 34 m. The rule is in `crates/sim/src
 | Whistle of the police | Not measured | Look, and riders stop |
 | Megaphone, or music that starts | Not measured | Look, and some come |
 | Generator that starts | Not measured | Look once |
-| Goat, hen or zebu that cries out | Not measured | Look |
+| Goat, hen or zebu that cries out: the player hears it, the street does not | Not measured | Look |
 | Burst tyre | Not measured | Start, as for a shot |
 
 ## Where the numbers come from

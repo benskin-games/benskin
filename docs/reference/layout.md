@@ -1060,7 +1060,10 @@ The files are in `crates/game/assets/sounds`, where `SOURCES.txt` says where eac
 | Horn | The player sounds it. Riders who hear it give way more often |
 | Skid | The player brakes above 22 km/h |
 | Splash | The bike enters a puddle |
-| Light hit, hard hit | A jolt from the road, or from something in the way |
+| Light hit | A jolt from the road |
+| Crash | The bike or a vehicle hits something. It follows from [what was hit, and how fast](noise.md#a-crash) |
+| Goat, hens, zebu or pig that cries | It runs from a noise, a kick or a bike. Each kind cries once in 3.5 seconds |
+| People who gasp | Two people or more react to a hard crash |
 | A part that breaks | The headlamp, the mirror, the mudguard or the seat breaks |
 | Theft warning | A client jumps off with the fare, or a bandit takes the cash |
 | Man or woman who shouts | A client starts to complain. Also the man, when two bikes touch |
