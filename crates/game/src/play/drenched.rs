@@ -121,21 +121,15 @@ pub(crate) fn think(
 
 type NotYet = (Without<Drenched>, Or<(With<Bike>, With<Client>, With<OnFoot>)>);
 
-/// The driver keeps his wet clothes when he gets off, and so does a client who walks home.
+/// The driver keeps his wet clothes when he gets off. `way_home` gives a client who walks home theirs.
 fn wet_who_came(
     mut commands: Commands,
     new: Query<(Entity, Has<OnFoot>), NotYet>,
-    walkers: Query<(Entity, &WalksHome), Without<Drenched>>,
-    known: Query<&Drenched>,
     bike: Query<&Drenched, With<Bike>>,
 ) {
     for (who, is_the_driver) in &new {
         let driver = bike.iter().next().filter(|_| is_the_driver);
         commands.entity(who).insert(driver.copied().unwrap_or_default());
-    }
-    for (walker, home) in &walkers {
-        let before = known.get(home.client()).copied().unwrap_or_default();
-        commands.entity(walker).insert(before);
     }
 }
 

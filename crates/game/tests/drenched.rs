@@ -11,9 +11,11 @@ use benskin::{
     drenched::{Drenched, MindsAsMuch, MindsTheRain},
     ground::Shape,
     riders::{RidersPlugin, Traffic, Waving},
+    way_home::{GotOff, WalksHome},
     weather::Day,
 };
 use benskin_sim::{
+    drench::Drench,
     relief::Relief,
     shop::{Item, Kit},
     weather::{Sky, Weather},
@@ -163,4 +165,25 @@ fn a_light_rain_wets_the_driver_less_and_keeps_fewer_people_away() {
     });
     assert!(0.0 < light.0 && light.0 < heavy.0, "{light:?} and {heavy:?}");
     assert_eq!((light.1, heavy.1), (1, 0));
+}
+
+/// Nobody takes their time on a bike that rolls: the client is gone in the same step. The sudden speed
+/// shakes them off too, so two of them can walk here.
+#[test]
+fn who_gets_off_a_bike_that_rolls_walks_home_in_wet_clothes() {
+    let mut app = beside_someone(Weather::Dry, None, false).unwrap();
+    stay(&mut app, LONG_STOP);
+    let world = app.world_mut();
+    let client = world.query_filtered::<Entity, With<Client>>().single(world).unwrap();
+    let soaked = Drenched(Drench::default().plunged());
+    world.entity_mut(client).insert(soaked);
+    let mut speeds = world.query_filtered::<&mut LinearVelocity, With<Bike>>();
+    speeds.single_mut(world).unwrap().0 = Vec3::NEG_Z * 5.0;
+    world.write_message(GotOff { client, who: None, to: None });
+    stay(&mut app, 2);
+    let world = app.world_mut();
+    assert!(world.get_entity(client).is_err(), "the client takes their time");
+    let mut walkers = world.query::<(&WalksHome, &Drenched)>();
+    let walks: Vec<_> = walkers.iter(world).map(|(home, wet)| (home.client(), wet.wet())).collect();
+    assert!(walks.iter().any(|(who, wet)| *who == client && *wet > 0.9), "{walks:?}");
 }

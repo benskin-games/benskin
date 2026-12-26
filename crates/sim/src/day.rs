@@ -16,6 +16,7 @@ use crate::{
     colleagues::Respect,
     comfort::Comfort,
     crash::{Crash, Obstacle},
+    drench::refuses,
     pair,
     parts::{Broken, Part},
     passenger::{self, RunawayResponse},
@@ -228,7 +229,7 @@ pub fn play_under(sky: &Sky, driver: impl Into<Driver>, tariffs: &Tariffs, seed:
         if elapsed + ride > works {
             break;
         }
-        if weather.refuses(sheltered, refusals.f32()) {
+        if refuses(weather, sky.rainfall(elapsed), sheltered, refusals.f32()) {
             elapsed += tariffs.time.refusal;
             continue;
         }

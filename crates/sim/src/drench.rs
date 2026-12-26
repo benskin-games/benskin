@@ -24,17 +24,28 @@ pub enum Answer {
     Refuses,
 }
 
+/// Whether someone with this `roll` between 0 and 1 refuses the bike in this weather. `heavy` is the
+/// share of the heaviest rain that falls: a light rain keeps fewer people away. The game and the
+/// simulated days both ask here.
+#[must_use]
+pub fn refuses(weather: Weather, heavy: f32, sheltered: bool, roll: f32) -> bool {
+    match weather {
+        Weather::Rain if heavy <= 0.0 => false,
+        Weather::Rain => weather.refuses(sheltered, roll / heavy.min(1.0)),
+        Weather::Dry | Weather::StrongSun => weather.refuses(sheltered, roll),
+    }
+}
+
 /// What someone with this `roll` between 0 and 1 says in this weather. The lower the roll, the less
 /// they like to be wet.
 ///
-/// `heavy` is the share of the heaviest rain that falls. In the heaviest, as many refuse as in the
-/// simulated days, where [`Weather::refuses`] decides it. A light rain keeps fewer people away.
+/// `heavy` is the share of the heaviest rain that falls, and [`refuses`] says who stays away.
 #[must_use]
 pub fn answer(weather: Weather, heavy: f32, sheltered: bool, roll: f32) -> Answer {
     let heavy = heavy.clamp(0.0, 1.0);
     if weather != Weather::Rain || sheltered || heavy <= 0.0 {
         Answer::GetsOn
-    } else if weather.refuses(sheltered, roll / heavy) {
+    } else if refuses(weather, heavy, sheltered, roll) {
         Answer::Refuses
     } else {
         Answer::Hesitates(THINKS * heavy * (1.0 - roll).clamp(0.0, 1.0))
@@ -121,6 +132,15 @@ mod tests {
             rolls().filter(says).count()
         };
         assert!(refuse(0.0) == 0 && 0 < refuse(0.4) && refuse(0.4) < refuse(1.0) / 2);
+    }
+
+    #[test]
+    fn a_strong_sun_keeps_as_many_away_as_before_and_no_rain_keeps_nobody() {
+        for roll in rolls() {
+            let sun = Weather::StrongSun;
+            assert_eq!(refuses(sun, 0.0, false, roll), sun.refuses(false, roll));
+            assert!(!refuses(Weather::Rain, 0.0, false, roll));
+        }
     }
 
     #[test]
