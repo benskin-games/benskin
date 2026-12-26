@@ -51,8 +51,14 @@ fn a_purchase_is_still_on_the_bike_the_next_day() {
 
     let (evening, next, seed) = (reports[bought], reports[bought + 1], bought as u64 + 1);
     let Driver { kit, .. } = with_an_umbrella();
-    let owner =
-        Driver { kit, wallet: evening.wallet, respect: evening.respect, ..umbrella_buyer() };
+    let owner = Driver {
+        kit,
+        wallet: evening.wallet,
+        broken: evening.broken,
+        respect: evening.respect,
+        closed: evening.closed,
+        ..umbrella_buyer()
+    };
     assert_eq!(next, play(owner, &tariffs, seed), "paid for it again");
 }
 
@@ -106,11 +112,17 @@ fn a_driver_with_a_debt_and_a_wreck_earns_his_way_out() {
     for repairs_at_once in [true, false] {
         let driver =
             Driver { wallet, broken: Broken::ALL, repairs_at_once, ..Rider::ReadsClues.into() };
-        for run in 0..100 {
-            let days = play_in_a_row(driver, &tariffs, run * 1_000, 60);
-            let out = days.iter().position(|day| day.wallet.total() >= 0 && day.broken.is_empty());
-            assert!(out.is_some(), "run {run}, repairs at once: {repairs_at_once}");
-        }
+        // One driver in a thousand has two months of bad luck, so the long end has its own limit.
+        let mut out: Vec<_> = (0..400)
+            .map(|run| {
+                let days = play_in_a_row(driver, &tariffs, run * 1_000, 120);
+                days.iter()
+                    .position(|day| day.wallet.total() >= 0 && day.broken.is_empty())
+                    .unwrap_or_else(|| panic!("run {run}, repairs at once: {repairs_at_once}"))
+            })
+            .collect();
+        out.sort_unstable();
+        assert!(out[200] < 20 && out[395] < 45, "{out:?}, repairs at once: {repairs_at_once}");
     }
 }
 

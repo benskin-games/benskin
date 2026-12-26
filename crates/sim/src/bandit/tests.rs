@@ -1,4 +1,5 @@
 use super::*;
+use crate::{destination::Way, fare::Conditions, hurry::Hurry, weather::Weather};
 
 fn tariffs() -> Tariffs {
     Tariffs::shipped().unwrap()
@@ -21,18 +22,33 @@ fn among(with: impl Fn(Clues) -> bool) -> (f32, f32) {
     (bandits, honest)
 }
 
+/// How long the average ride of a day takes, in seconds.
+const USUAL_SECONDS: f32 = 59.0;
+
+fn usual_price(tariffs: &Tariffs) -> i64 {
+    let usual = Conditions {
+        weather: Weather::Dry,
+        is_dark: false,
+        hour: 10.0,
+        hurry: Hurry::Ordinary,
+        gives_in: 0.5,
+    };
+    tariffs.income.fare(&Way::usual(USUAL_SECONDS), &usual).price
+}
+
 /// What each answer to someone with these clues costs on average, in FCFA: the money, the fare that
 /// is lost, and the time at what a usual ride earns.
 fn average_cost(with: Clues, answer: Answer, lights: Lights) -> f32 {
     let tariffs = tariffs();
-    let (income, usual) = (&tariffs.income, tariffs.income.fare + tariffs.income.tip);
-    let second = usual as f32 / tariffs.time.ride as f32;
+    let price = usual_price(&tariffs);
+    let usual = price + tariffs.income.tip;
+    let second = usual as f32 / (tariffs.time.ride as f32 + USUAL_SECONDS);
     let cash = 2 * usual;
     let cost = |is_bandit| {
         let (outcome, payment) = resolve(is_bandit, answer, lights, &tariffs);
         let paid = match payment {
             Payment::Nothing => 0,
-            Payment::FareOnly => income.fare,
+            Payment::FareOnly => price,
             Payment::ByMood => usual,
         };
         // Whoever refuses keeps the time and the fuel of the ride.

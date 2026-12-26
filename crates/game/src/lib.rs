@@ -28,6 +28,7 @@ pub mod wares;
 pub mod way_home;
 pub mod yards;
 
+pub use play::bargain;
 pub(crate) use play::floor;
 
 pub use play::climbing;
@@ -38,29 +39,33 @@ pub use play::soiled;
 pub use show::{duck, lens_drops, rain_sign, wet_clothes};
 
 // The modules that moved keep their names here.
+pub use play::bar;
 pub use play::bystanders;
+pub use play::drunk;
 pub use play::floored;
 pub use play::kick;
 pub use play::{
     bike, bindings, bumps, busy, cars, chase, client, crossing, daylight, deep_water, edge,
-    fallen_poles, ground, hazard, headlamp, knock, look, noise, on_foot, onlookers, parts, pieces,
-    police, power, reaction, rides, rivals, runaway, second_client, soak, speech, stir, strangers,
-    street, theft, touch, travel, trunks, watering, weather,
+    fallen_poles, ground, hazard, headlamp, knock, look, moving, noise, on_foot, onlookers, parts,
+    pieces, police, power, reaction, rides, rivals, runaway, second_client, soak, speech, stir,
+    strangers, street, theft, touch, travel, trunks, watering, weather,
 };
 pub(crate) use play::{footing, river_level, standing, work};
+pub use show::bar_view;
 pub(crate) use show::bike_in_water;
 pub use show::floored_view;
 pub use show::kick_view;
+pub use show::price_tag;
 pub use show::sitting;
 pub use show::{
     air_wave, beyond, bike_joined, bike_view, bumps_view, cables, camera, cars_view, chase_view,
     coats, counter_page, crossing_view, cut, dashboard, driver_view, finish, first_start,
-    foot_down, forest_view, hud, kit_view, lamp_button, lamps, mini_map, money_plate, officers,
-    on_foot_view, onlookers_view, parts_view, passenger_view, pedestrians, photo, poles_view,
-    police_view, props, puffs, purse_view, quality, rider_models, riders_fall, riders_view, rocks,
-    runaway_view, settings, settings_page, shake, showers, sign, sky, sound, speech_bubble,
-    startle, strays, street_people, textures, theft_view, thrown, town_detail, town_look,
-    town_view, travel_view, view, walking, watering_view, weeds, yards_view,
+    foot_down, forest_view, hud, kit_view, lamp_button, lamps, mini_map, money_plate, moving_view,
+    officers, on_foot_view, onlookers_view, parts_view, passenger_view, pedestrians, photo,
+    poles_view, police_view, props, puffs, purse_view, quality, rider_models, riders_fall,
+    riders_view, rocks, runaway_view, settings, settings_page, shake, showers, sign, sky, sound,
+    speech_bubble, startle, strays, street_people, textures, theft_view, thrown, town_detail,
+    town_look, town_view, travel_view, view, walking, watering_view, weeds, yards_view,
 };
 pub(crate) use show::{
     banks_view, bounce, dome, eddies, figure, flora, glow, ground_look, ground_photos, horizon,
@@ -134,7 +139,9 @@ impl Plugin for SimulationPlugin {
             on_foot::OnFootPlugin,
             trunks::TrunksPlugin,
             (busy::BusyPlugin, deep_water::DeepWaterPlugin),
+            (drunk::DrunkPlugin, bar::BarPlugin),
             strangers::StrangersPlugin,
+            moving::MovingPlugin,
             fallen_poles::FallenPolesPlugin,
             turbo::TurboPlugin,
             play::groves::GrovesPlugin,
@@ -163,12 +170,17 @@ pub fn add_game_plugins(app: &mut App, store: impl ports::TextStore) {
             rocks::RocksPlugin,
         ),
         textures::ModelTexturesPlugin,
-        (on_foot_view::OnFootViewPlugin, thrown::ThrownPlugin, floored_view::FlooredViewPlugin),
+        (
+            on_foot_view::OnFootViewPlugin,
+            bar_view::BarViewPlugin,
+            thrown::ThrownPlugin,
+            floored_view::FlooredViewPlugin,
+        ),
         kick_view::KickViewPlugin,
         // One call takes 15 plugins at most.
         (
             (runaway_view::RunawayViewPlugin, cut::CutPlugin),
-            purse_view::PurseViewPlugin,
+            (purse_view::PurseViewPlugin, price_tag::PriceTagPlugin),
             parts_view::PartsViewPlugin,
             police::PolicePlugin,
             police_view::PoliceViewPlugin,
@@ -191,6 +203,7 @@ pub fn add_game_plugins(app: &mut App, store: impl ports::TextStore) {
             (theft::TheftPlugin, theft_view::TheftViewPlugin),
             street_people::StreetPeoplePlugin,
             (yards::YardsPlugin, yards_view::YardsViewPlugin, poles_view::PolesViewPlugin),
+            moving_view::MovingViewPlugin,
             beyond::BeyondPlugin,
             foundations::FoundationsPlugin,
             strays::StraysPlugin,

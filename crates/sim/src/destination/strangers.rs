@@ -1,13 +1,11 @@
 //! Where strangers want to go: "over there, and then a bit further", or somewhere dark.
 
-use super::{Beside, Destinations, LONGEST};
+use super::{Beside, Destinations};
 
 /// How far it is from the first place that someone vague names to the next one, in metres.
 const FURTHER: (f32, f32) = (35.0, 130.0);
 /// And at least this much further from where they got on, in metres: nobody is sent back.
 const NOT_BACK: f32 = 30.0;
-/// How far a bandit goes at most, in metres.
-const TO_THE_DARK: (f32, f32) = (60.0, 1.5 * LONGEST);
 /// A bandit stays this far from every lit crossroads, in metres.
 const FROM_THE_LIGHTS: f32 = 50.0;
 
@@ -22,14 +20,16 @@ impl Destinations {
         roll: f32,
     ) -> Option<(f32, f32)> {
         let is_further = self.is_further(start, first);
-        self.picked(first, roll, FURTHER, |_, to, _| is_further(to))
+        self.next_place(first, roll, FURTHER, |_, to, _| is_further(to))
     }
 
     /// Where a bandit takes the driver: a street without lamps, and no lit crossroads on the way.
+    /// It is as far as any client goes, for the same two rolls as in [`Self::choose`].
     /// `None` when there is no such place.
     #[must_use]
-    pub fn in_the_dark(&self, from: (f32, f32), roll: f32) -> Option<(f32, f32)> {
-        self.picked(from, roll, TO_THE_DARK, |from, to, metres| self.stays_dark(from, to, metres))
+    pub fn in_the_dark(&self, from: (f32, f32), rolls: [f32; 2]) -> Option<(f32, f32)> {
+        let from = self.beside(from);
+        self.picked(&from, rolls, |to, _| self.stays_dark(&from, to, self.by_road(&from, to)))
     }
 
     /// The next place that a vague bandit names. It is dark too.
@@ -41,7 +41,7 @@ impl Destinations {
         roll: f32,
     ) -> Option<(f32, f32)> {
         let is_further = self.is_further(start, first);
-        self.picked(first, roll, FURTHER, |first, to, metres| {
+        self.next_place(first, roll, FURTHER, |first, to, metres| {
             is_further(to) && self.stays_dark(first, to, metres)
         })
     }
@@ -61,7 +61,7 @@ impl Destinations {
             })
     }
 
-    fn picked(
+    fn next_place(
         &self,
         from: (f32, f32),
         roll: f32,
@@ -100,7 +100,7 @@ mod tests {
         let places = Destinations::of(&map);
         let mut found = 0;
         for from in pickups(&map) {
-            let Some(first) = places.choose(from, 0.5) else { continue };
+            let Some(first) = places.choose(from, [0.5; 2]) else { continue };
             for to in ROLLS.into_iter().filter_map(|roll| places.further_on(from, first, roll)) {
                 found += 1;
                 assert!((35.0..=130.0).contains(&places.metres(first, to)), "{first:?}, {to:?}");
@@ -115,7 +115,8 @@ mod tests {
         let map = Map::first(1);
         let places = Destinations::of(&map);
         let pickups = pickups(&map);
-        let dark = pickups.iter().filter(|&&from| places.in_the_dark(from, 0.5).is_some()).count();
+        let dark =
+            pickups.iter().filter(|&&from| places.in_the_dark(from, [0.5; 2]).is_some()).count();
         assert!(dark * 10 > pickups.len() * 7, "{dark} of {}", pickups.len());
     }
 
@@ -125,7 +126,7 @@ mod tests {
         let places = Destinations::of(&map);
         let (mut found, mut all) = (0, 0);
         for from in pickups(&map) {
-            for first in ROLLS.into_iter().filter_map(|roll| places.in_the_dark(from, roll)) {
+            for first in ROLLS.into_iter().filter_map(|roll| places.in_the_dark(from, [roll; 2])) {
                 all += 1;
                 found += u32::from(places.further_into_the_dark(from, first, 0.5).is_some());
             }
@@ -138,7 +139,7 @@ mod tests {
         let map = Map::first(1);
         let places = Destinations::of(&map);
         for from in pickups(&map) {
-            for to in ROLLS.into_iter().filter_map(|roll| places.in_the_dark(from, roll)) {
+            for to in ROLLS.into_iter().filter_map(|roll| places.in_the_dark(from, [roll; 2])) {
                 let metres = places.metres(from, to);
                 for &lit in &map.lit {
                     let over = places.metres(from, lit) + places.metres(lit, to);

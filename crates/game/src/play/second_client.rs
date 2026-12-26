@@ -1,20 +1,23 @@
 //! A second client on the bike. Their rule is in `benskin_sim::pair`.
 //!
 //! No button asks for a choice: the player stands still next to someone who waves, or rides on.
-//! The map shows where they want to go before the player gets there.
+//! The map shows where they want to go before the player gets there, and a plate what they pay. An
+//! empty bike hears the same, so the player always chooses the client.
 
 use benskin_sim::pair::has_a_free_seat;
 use bevy::prelude::*;
 
 use crate::{
+    bargain::{Agreed, Bargain},
     bike::Bike,
     client::{self, Client, Passenger},
     drenched::MindsTheRain,
+    moving::{Brings, Moves},
     riders::Waving,
-    rides::{self, Places},
-    runaway,
+    rides, runaway,
     seeds::{Behaviour, Seeds, dice_at},
     strangers::OnBoard,
+    weather::Day,
 };
 
 /// Someone who waves shows where they go once the bike is this near, in metres.
@@ -101,34 +104,49 @@ type WhoAsks = (
     &'static Waving,
     &'static Passenger,
     &'static Transform,
-    Option<&'static Asks>,
+    Has<Asks>,
+    Option<&'static mut Agreed>,
+    Option<&'static Brings>,
     Option<&'static MindsTheRain>,
 );
 
-/// While a client is on board and a seat is free, whoever waves shows where they want to go.
-/// A stranger rides alone, so none asks, and nobody asks beside one.
+type RidesAlone = Or<(With<OnBoard>, With<Moves>)>;
+
+/// While a seat is free, whoever waves shows where they want to go and what they pay. The price
+/// follows the day until they sit.
+/// A stranger rides alone, so none asks, and nobody asks beside one. Someone who moves house rides
+/// alone too, and asks only an empty bike.
 pub(crate) fn ask(
     mut commands: Commands,
-    (places, seeds): (Res<Places>, Res<Seeds>),
+    (bargain, day): (Bargain, Res<Day>),
+    seeds: Res<Seeds>,
     bike: Single<&Transform, With<Bike>>,
-    (seated, strangers): (Query<(), With<Client>>, Query<(), With<OnBoard>>),
-    waving: Query<WhoAsks, Without<Bike>>,
+    (seated, alone): (Query<(), With<Client>>, Query<(), RidesAlone>),
+    mut waving: Query<WhoAsks, Without<Bike>>,
     mut asked: Local<u64>,
 ) {
     let clients = seated.iter().count();
-    let listens = clients > 0 && has_a_free_seat(clients) && strangers.is_empty();
-    for (entity, waving, who, place, asks, minds) in &waving {
-        let refuses = minds.is_some_and(MindsTheRain::refuses);
-        let listens = listens && !who.is_stranger() && !refuses;
+    let listens = has_a_free_seat(clients) && alone.is_empty();
+    for (entity, waving, who, place, asks, agreed, brings, minds) in &mut waving {
+        let luggage = brings.and_then(Brings::luggage);
+        let refuses = who.is_stranger() || minds.is_some_and(MindsTheRain::refuses);
+        let listens = listens && !refuses && (clients == 0 || luggage.is_none());
         let away = place.translation.distance(bike.translation);
-        if asks.is_some() && (!listens || !waving.waits() || away > GIVES_UP) {
-            commands.entity(entity).remove::<Asks>();
-        } else if asks.is_none() && listens && waving.waits() && away < ASKS_FROM {
+        if asks && (!listens || !waving.waits() || away > GIVES_UP) {
+            commands.entity(entity).remove::<(Asks, Agreed)>();
+        } else if let Some(mut agreed) = agreed {
+            let fare = bargain.again(&agreed, *who, &day);
+            if agreed.fare() != fare {
+                agreed.costs(fare);
+            }
+        } else if listens && waving.waits() && away < ASKS_FROM {
             *asked += 1;
-            let roll = dice_at(seeds.of(Behaviour::SecondClients), *asked).f32();
-            let from = (place.translation.x, place.translation.z);
-            if let Some(to) = places.0.choose(from, roll) {
-                commands.entity(entity).insert(Asks(to.into()));
+            let mut rng = dice_at(seeds.of(Behaviour::SecondClients), *asked);
+            let (rolls, gives_in) = ([rng.f32(), rng.f32()], rng.f32());
+            let from = place.translation.xz();
+            let wish = bargain.wish(*who, luggage, from, (rolls, gives_in), &day);
+            if let Some((to, agreed)) = wish {
+                commands.entity(entity).insert((Asks(to), agreed));
             }
         }
     }

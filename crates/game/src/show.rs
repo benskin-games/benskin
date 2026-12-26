@@ -2,6 +2,7 @@
 
 pub mod air_wave;
 pub(crate) mod banks_view;
+pub mod bar_view;
 pub(crate) mod beams;
 pub mod beyond;
 pub(crate) mod bike_in_water;
@@ -53,6 +54,7 @@ pub(crate) mod ministry_look;
 pub(crate) mod mirror;
 pub(crate) mod mirror_copies;
 pub mod money_plate;
+pub mod moving_view;
 pub mod mud_view;
 pub mod neighbours;
 pub mod officers;
@@ -68,6 +70,7 @@ pub(crate) mod photos;
 pub mod pitch_view;
 pub mod poles_view;
 pub mod police_view;
+pub mod price_tag;
 pub mod props;
 pub mod puffs;
 pub mod purse_view;
