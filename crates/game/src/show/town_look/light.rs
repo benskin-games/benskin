@@ -1,14 +1,12 @@
-//! How far each thing in the town is seen, and where its light is.
+//! How far each thing in the town is seen.
 
 use benskin_sim::{
     clutter::Clutter,
     map::{BuildingKind, Crop, ObjectKind, VehicleKind},
-    market::Pitch,
     quality::Level,
 };
-use bevy::prelude::*;
 
-use super::{Look, Part, Reach, Tree};
+use super::{Look, Reach, Tree};
 use crate::{goods_look, landmark_look, ministry_look, vehicle_look, village_look};
 
 impl Look {
@@ -73,6 +71,11 @@ impl Look {
             }
             // Its posts and its rail tell it from a plain house.
             Self::Building(BuildingKind::Veranda, _) => [240, 30],
+            Self::Building(BuildingKind::HillHouse, _) => [240, 36],
+            // Without its posts, its roof floats.
+            Self::Building(BuildingKind::HillShed, _) => [500, 84],
+            // There is one, and each leg and brace of its lattice shows against the sky.
+            Self::Building(BuildingKind::HillMast, _) => [1_600, 84],
             // Many pieces stand side by side, and each one is a plain slab.
             Self::Building(BuildingKind::YardWall, _) => [24, 12],
             Self::Building(BuildingKind::StadiumWall, 0..2) => [60, 12],
@@ -141,7 +144,6 @@ impl Look {
             }
             // Without its goods, a street of traders looks deserted from here.
             Self::Beside(Clutter::Market(_)) => by_level([50.0, 60.0, 200.0, 200.0, 200.0]),
-            // It lies on the ground.
             Self::Ware(_) if self.is_spread_goods() => by_level([30.0, 40.0, 60.0, 90.0, 120.0]),
             Self::Beside(_) => by_level([40.0, 50.0, 85.0, 130.0, 130.0]),
             Self::Lamp => by_level([110.0, 130.0, 200.0, 380.0, 380.0]),
@@ -221,18 +223,17 @@ impl Look {
             }
         }
         if self.is_goods() || matches!(self, Self::Building(BuildingKind::Display, _)) {
-            // Each fruit in a crate or a basket has 80 triangles, so one place has up to 10,000. A
-            // light level shows the light copies.
+            // Its food has up to 30,000 triangles, so its light copy takes over earlier: see
+            // `whole_food`.
             return match level {
                 Level::Least => Reach { whole: 4.0, middle: 25.0 },
                 Level::Light => Reach { whole: 5.0, middle: 35.0 },
-                // Pitches stand side by side.
                 Level::Medium if matches!(self, Self::Beside(_)) => {
                     Reach { whole: 9.0, middle: 110.0 }
                 }
                 Level::Medium => Reach { whole: 12.0, middle: 110.0 },
-                Level::Strong => Reach { whole: 20.0, middle: 250.0 },
-                Level::Full => Reach { whole: 30.0, middle: 500.0 },
+                Level::Strong => Reach { whole: 40.0, middle: 250.0 },
+                Level::Full => Reach { whole: 60.0, middle: 500.0 },
             };
         }
         if matches!(self, Self::Lamp) && !level.is_light() {
@@ -249,7 +250,7 @@ impl Look {
             return match level {
                 Level::Least => Reach { whole: 4.0, middle: 25.0 },
                 Level::Light => Reach { whole: 5.0, middle: 35.0 },
-                Level::Medium => Reach { whole: 20.0, middle: 70.0 },
+                Level::Medium => Reach { whole: 10.0, middle: 70.0 },
                 Level::Strong => Reach { whole: 40.0, middle: 90.0 },
                 Level::Full => Reach { whole: 80.0, middle: 100.0 },
             };
@@ -263,15 +264,22 @@ impl Look {
             }
         }
         let is_tall = matches!(self, Self::Building(BuildingKind::TwoStorey, _));
-        // A roof on many posts has up to 3,000 triangles, and trucks stand beside the market.
-        // Rows of cars wait at the gate of the station.
+        // A roof on many posts has up to 3,000 triangles, and trucks stand beside the stalls and the
+        // market. The bars, the stones and the stairs of a house on the hill have as many. Rows of
+        // cars wait at the gate of the station.
         let is_open = matches!(
             self,
             Self::Building(
-                BuildingKind::Unfinished | BuildingKind::MarketShed | BuildingKind::StationGate,
+                BuildingKind::Unfinished
+                    | BuildingKind::MarketShed
+                    | BuildingKind::HillHouse
+                    | BuildingKind::Stall
+                    | BuildingKind::StationGate,
                 _
             )
         );
+        let is_stall = matches!(self, Self::Building(BuildingKind::Stall, _));
+        let is_pole = matches!(self, Self::Object(ObjectKind::PowerPole | ObjectKind::BrokenLamp));
         match (level, self.is_small()) {
             // Two of them can face each other across a street, with 2,000 triangles each, and two
             // cars with 6,000 each can stand in front.
@@ -286,7 +294,10 @@ impl Look {
             (Level::Light, true) => Reach { whole: 10.0, middle: 35.0 },
             (Level::Light, false) if self.sells() => Reach { whole: 14.0, middle: 65.0 },
             (Level::Light, false) => Reach { whole: 22.0, middle: 65.0 },
-            (Level::Medium, true) => Reach { whole: 30.0, middle: 85.0 },
+            (Level::Medium, true) if is_pole => Reach { whole: 30.0, middle: 85.0 },
+            // Many of them stand close together, with up to 4,500 triangles each.
+            (Level::Medium, true) => Reach { whole: 20.0, middle: 85.0 },
+            (Level::Medium, false) if is_stall => Reach { whole: 20.0, middle: 130.0 },
             // Close by, a house has 12,000 triangles.
             (Level::Medium, false) => Reach { whole: 42.0, middle: 130.0 },
             (Level::Strong, true) => Reach { whole: 80.0, middle: 250.0 },
@@ -296,83 +307,19 @@ impl Look {
         }
     }
 
-    /// The middle of each bulb that lights what it sells, in the space of its `parts`, in metres:
-    /// up from the ground, and in front of the wall. `lamps.rs` makes the light.
-    pub(crate) fn bulbs(self) -> &'static [Vec3] {
-        let (kind, edition) = match self {
-            Self::Building(kind, edition) => (kind, edition),
-            Self::Kiosk => return const { &[Vec3::new(0.0, 1.95, 1.4)] },
-            Self::Workshop => return const { &[Vec3::new(0.0, 2.3, 1.4)] },
-            Self::Beside(Clutter::Market(pitch)) => return bulb_of(pitch),
-            _ => return &[],
-        };
-        // Each model of a shop has a bulb on a wire here.
-        match (kind, edition) {
-            // Under the roof of its porch.
-            (BuildingKind::PoliceHut, _) => const { &[Vec3::new(0.0, 2.1, 1.3)] },
-            (BuildingKind::Shop, 0) => const { &[Vec3::new(-0.75, 2.18, 1.93)] },
-            (BuildingKind::Shop, 1) => const { &[Vec3::new(-0.55, 2.02, 2.49)] },
-            (BuildingKind::Shop, 2) => const { &[Vec3::new(0.0, 2.2, 2.21)] },
-            (BuildingKind::Shop, _) => const { &[Vec3::new(-1.55, 2.2, 1.93)] },
-            (BuildingKind::Bar, _) => {
-                const { &[Vec3::new(-1.1, 2.2, 1.76), Vec3::new(1.9, 2.08, 2.36)] }
-            }
-            (BuildingKind::Callbox, _) => const { &[Vec3::new(0.22, 1.86, 0.49)] },
-            (BuildingKind::Stall, 0) => const { &[Vec3::new(0.3, 1.86, 0.8)] },
-            (BuildingKind::Stall, _) => const { &[Vec3::new(0.3, 1.86, 0.78)] },
-            (BuildingKind::Kitchen, _) => const { &[Vec3::new(0.2, 1.9, 1.15)] },
-            // On the pole of the parasol, but for the stand of cloth, which has its own.
-            (BuildingKind::Goods, 0) => const { &[Vec3::new(-1.2, 1.7, 0.2)] },
-            (BuildingKind::Goods, 1) => const { &[Vec3::new(-1.0, 1.86, 0.78)] },
-            (BuildingKind::Goods, 2) => const { &[Vec3::new(-1.7, 1.7, 0.1)] },
-            (BuildingKind::Goods, 3) => const { &[Vec3::new(-0.6, 1.7, 0.2)] },
-            (BuildingKind::Goods, 4) => const { &[Vec3::new(-0.7, 1.7, 0.2)] },
-            (BuildingKind::Goods, 5) => const { &[Vec3::new(-1.1, 1.7, 0.2)] },
-            (BuildingKind::Goods, _) => const { &[Vec3::new(1.1, 1.7, 0.2)] },
-            _ => &[],
+    /// Up to where the food of a stall shows its whole model, in metres. A light level shows the light
+    /// copy from the start.
+    pub(crate) fn whole_food(self, level: Level) -> f32 {
+        // The pitches of a market stand side by side.
+        let is_pitch = matches!(self, Self::Beside(_));
+        match level {
+            Level::Least | Level::Light => 0.0,
+            Level::Medium if is_pitch => 4.0,
+            Level::Strong if is_pitch => 12.0,
+            Level::Full if is_pitch => 20.0,
+            Level::Medium => 5.0,
+            Level::Strong => 20.0,
+            Level::Full => 30.0,
         }
-    }
-
-    /// The middle of each fire that this place cooks on after dark, in the space of its `parts`.
-    pub(crate) fn fires(self) -> Vec<Vec3> {
-        let flame = |part: Part| {
-            let Part::Model(name, place) = part else { return None };
-            // The height of its coals or of its flames, in metres.
-            let height = match name {
-                "prop-grill" => 0.86,
-                "prop-food-soya" => 0.64,
-                "prop-food-braise" => 0.32,
-                "prop-food-beignet-fire" | "prop-cooking-fire" => 0.12,
-                _ => return None,
-            };
-            Some(place * (Vec3::Y * height))
-        };
-        self.parts().into_iter().filter_map(flame).collect()
-    }
-
-    /// The parasol that a bulb hangs under. Its cloth lets the light through.
-    pub(crate) fn lit_cloth(self) -> Option<(Vec3, Part)> {
-        let &bulb = self.bulbs().first()?;
-        // A parasol further away than its pole has no bulb.
-        let is_over_it = |part: &Part| {
-            matches!(part, Part::Model(name, place) if name.starts_with("prop-parasol")
-                && place.translation.xz().distance(bulb.xz()) < 0.5)
-        };
-        Some((bulb, self.parts().into_iter().find(is_over_it)?))
-    }
-}
-
-/// The bulb on the pole of the parasol of this pitch. The small ones get light from their neighbours.
-fn bulb_of(pitch: Pitch) -> &'static [Vec3] {
-    match pitch {
-        Pitch::Vegetables => const { &[Vec3::new(0.35, 1.7, 0.1)] },
-        Pitch::Fruit => const { &[Vec3::new(-0.35, 1.7, 0.15)] },
-        Pitch::Roots => const { &[Vec3::new(0.75, 1.7, 0.1)] },
-        Pitch::Fish => const { &[Vec3::new(-0.85, 1.7, 0.02)] },
-        Pitch::Pots => const { &[Vec3::new(-0.15, 1.7, 0.1)] },
-        Pitch::Food => const { &[Vec3::new(-0.25, 1.7, 0.1)] },
-        Pitch::Sacks | Pitch::Plantains | Pitch::Tomatoes | Pitch::Cane | Pitch::Harvest => &[],
-        // They have no parasol.
-        Pitch::Leaves | Pitch::Smoked | Pitch::Medicine | Pitch::Orchard => &[],
     }
 }

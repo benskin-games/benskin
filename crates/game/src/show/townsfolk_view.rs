@@ -16,6 +16,7 @@ use crate::{
     pedestrians::Pedestrian,
     quality::QualityChoice,
     sitting, startle,
+    town_view::Alone,
     townsfolk::{Townsfolk, Townsperson},
     tumble,
     walking::{DrawnNear, Going, Model, Shown, Variant, looking},
@@ -169,18 +170,14 @@ fn model(level: Level, who: Walker, number: u8) -> Model {
 fn load(level: Level, who: Walker, model: Model, number: u8) -> Option<Load> {
     let Model::Neighbour(neighbour) = model else { return None };
     let has_one = neighbour.carries() && (who == Walker::Seller || number.is_multiple_of(3));
-    let light = match level {
-        Level::Least | Level::Light => return None,
-        Level::Medium => "-light",
-        Level::Strong | Level::Full => "",
-    };
-    let name = LOADS[usize::from(number / 3) % LOADS.len()];
-    has_one.then(|| Load(format!("models/{name}{light}.glb")))
+    let is_shown = !matches!(level, Level::Least | Level::Light);
+    let load = LOADS[usize::from(number / 3) % LOADS.len()];
+    (has_one && is_shown).then_some(Load(load))
 }
 
-/// The file of what someone carries on their head.
-#[derive(Component, Debug, Clone, PartialEq)]
-struct Load(String);
+/// The model of what someone carries on their head.
+#[derive(Component, Debug, Clone, Copy, PartialEq)]
+struct Load(&'static str);
 
 fn dress(
     mut commands: Commands,
@@ -227,7 +224,6 @@ fn look(
 /// Puts the load on the head of a model that just came. It goes away with the model.
 fn load_up(
     mut commands: Commands,
-    assets: Res<AssetServer>,
     shown: Query<(Entity, &Load), Added<Shown>>,
     children: Query<&Children>,
     names: Query<&Name>,
@@ -240,8 +236,8 @@ fn load_up(
             continue;
         };
         commands.entity(top).with_child((
-            Name::new(load.0.clone()),
-            WorldAssetRoot(assets.load(GltfAssetLabel::Scene(0).from_asset(load.0.clone()))),
+            Name::new(load.0),
+            Alone(load.0),
             Transform::from_xyz(0.0, -SINKS, 0.0),
         ));
     }

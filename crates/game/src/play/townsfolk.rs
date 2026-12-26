@@ -272,7 +272,9 @@ fn come(
             continue;
         }
         life.number = life.number.wrapping_add(1);
-        let place = number as u64 ^ u64::from(count) << 32;
+        // By where it is and not by its number, so a new quarter changes nobody elsewhere.
+        let place = u64::from(haunt.at.0.to_bits()) << 32 | u64::from(haunt.at.1.to_bits());
+        let place = place ^ u64::from(count) << 32;
         let id = (life.number, seed ^ place.wrapping_mul(0x9E37_79B9_7F4A_7C15));
         // Nobody walks to a table or into a field: its people come when nobody looks.
         if haunt.kind.is_apart() && !jumped && !is_unseen {

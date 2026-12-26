@@ -19,8 +19,11 @@ mod bridges;
 mod clutter;
 mod dress;
 mod floor;
+mod glow;
+mod hill;
 mod light;
 mod models;
+mod objects;
 mod statues;
 mod trees;
 
@@ -117,6 +120,7 @@ impl Look {
             (BuildingKind::EarthHouse, _) => &[(0.78, 2.5)],
             // Under the arches.
             (BuildingKind::TradingHouse, _) => &[(0.0, 3.8)],
+            (BuildingKind::HillHouse, _) => hill::door(edition),
             // Through the open gate, past the heap of scrap, into the hut at the back.
             (BuildingKind::Scrapyard, _) => &[(-0.9, 4.7), (-3.3, 5.3), (-3.3, 6.8)],
             (BuildingKind::TownHall, _) => &[(0.0, 4.2)],
@@ -140,6 +144,8 @@ impl Look {
                 | BuildingKind::StationGate
                 | BuildingKind::WaterTower
                 | BuildingKind::ChiefHall
+                | BuildingKind::HillMast
+                | BuildingKind::HillShed
                 | BuildingKind::MinistrySlab
                 | BuildingKind::CarvedPoles
                 | BuildingKind::RailwayStation
@@ -183,7 +189,8 @@ impl Look {
             BuildingKind::House => 5,
             BuildingKind::Goods => 7,
             BuildingKind::Villa | BuildingKind::Shop | BuildingKind::Display => 4,
-            BuildingKind::TwoStorey | BuildingKind::Unfinished | BuildingKind::StadiumWall => 3,
+            BuildingKind::TwoStorey | BuildingKind::Unfinished => 3,
+            BuildingKind::HillHouse | BuildingKind::StadiumWall => 3,
             BuildingKind::Rooms | BuildingKind::TradingHouse | BuildingKind::StiltHouse => 2,
             BuildingKind::Terrace | BuildingKind::Stall | BuildingKind::EarthHouse => 2,
             BuildingKind::MinistrySlab | BuildingKind::MinistryOffice => 2,
@@ -364,6 +371,9 @@ impl Look {
                 landmark_look::frame(kind)
             }
             _ if self.is_spread_goods() => goods_look::frame(&self.parts()),
+            Self::Building(BuildingKind::HillHouse, edition) => hill::house(edition),
+            Self::Building(BuildingKind::HillMast, _) => hill::mast(),
+            Self::Building(BuildingKind::HillShed, _) => hill::market_shed(),
             Self::Vehicle(kind) => vehicle_look::frame(kind),
             Self::Building(BuildingKind::EarthHouse | BuildingKind::OpenHut, _) => {
                 village_look::frame(self)

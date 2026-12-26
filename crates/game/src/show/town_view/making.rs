@@ -10,6 +10,9 @@ use super::{
     coarse,
     copies::{Copy, has_more, soup_of, stand_ins_of},
     files::{Raw, RawTextured},
+    food,
+    light_copies::is_only_food,
+    pictures::texel,
 };
 use crate::{
     finish::ROUND,
@@ -48,6 +51,8 @@ pub(super) struct Made {
     /// The material of a look with a texture.
     pub(super) paint: Option<StandardMaterial>,
     pub(super) rolling: Option<Rolling<Mesh>>,
+    /// The food on it, whole and light, and what it wears. The nearest of `meshes` is without it.
+    pub(super) food: Option<([Mesh; 2], StandardMaterial)>,
 }
 
 /// Makes the meshes of `look`, with pauses.
@@ -55,6 +60,7 @@ pub(super) async fn make(look: Look, raw: Raw) -> Made {
     if look.is_plant() {
         return grown(look).await;
     }
+    let food = food::of(look, &raw.models).zip(raw.skin);
     let mut models: HashMap<&'static str, Soup> = HashMap::new();
     for (name, (mesh, image)) in raw.models {
         work::pause().await;
@@ -97,16 +103,24 @@ pub(super) async fn make(look: Look, raw: Raw) -> Made {
         far = whole.simpler_inside(most_far, FAR);
     }
     work::pause().await;
+    let near = match &food {
+        // `food.rs` shows it from near, so this copy never does.
+        Some(_) if is_only_food(look) => middle.clone(),
+        Some(_) => soup_of(look, &models, Copy::LightWithoutFood).finishing().await,
+        None => whole,
+    };
+    work::pause().await;
     let full = has_more(look).then(|| Source::Raw(soup_of(look, &models, Copy::Whole)));
     let cloth = cloth_of(look, &models).await;
     Made {
-        meshes: [&whole, &middle, &far].map(Soup::mesh),
+        meshes: [&near, &middle, &far].map(Soup::mesh),
         far,
-        source: Some(full.unwrap_or(Source::Finished(whole))),
+        source: (!is_only_food(look)).then(|| full.unwrap_or(Source::Finished(near))),
         patch,
         cloth,
         paint: None,
         rolling: None,
+        food,
     }
 }
 
@@ -124,6 +138,7 @@ async fn grown(look: Look) -> Made {
         cloth: None,
         paint: None,
         rolling: None,
+        food: None,
     }
 }
 
@@ -147,6 +162,7 @@ async fn with_its_texture(raw: Option<RawTextured>, far: Soup) -> Made {
         cloth: None,
         paint: None,
         rolling: None,
+        food: None,
     };
     let Some(RawTextured { whole, light, paint, rolling }) = raw else { return made };
     work::pause().await;
@@ -169,12 +185,4 @@ async fn with_its_texture(raw: Option<RawTextured>, far: Soup) -> Made {
         made.rolling = Some(rolling);
     }
     made
-}
-
-/// The colour of the texture there, linear.
-pub(crate) fn texel(image: &Image, at: Vec2) -> [f32; 4] {
-    let size = image.size();
-    let last = size.max(UVec2::ONE) - UVec2::ONE;
-    let at = (at * size.as_vec2()).as_uvec2().min(last);
-    image.get_color_at(at.x, at.y).unwrap_or(PLAIN).to_linear().to_f32_array()
 }

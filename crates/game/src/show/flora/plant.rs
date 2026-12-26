@@ -285,7 +285,7 @@ impl Plant {
     }
 
     pub(super) fn mesh(self) -> Mesh {
-        Mesh::new(PrimitiveTopology::TriangleList, RenderAssetUsages::default())
+        Mesh::new(PrimitiveTopology::TriangleList, RenderAssetUsages::RENDER_WORLD)
             .with_inserted_indices(Indices::U32(self.order))
             .with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, self.corners)
             .with_inserted_attribute(Mesh::ATTRIBUTE_NORMAL, self.normals)
