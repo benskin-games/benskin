@@ -35,6 +35,7 @@ use crate::{
 };
 
 mod ahead;
+mod blocks;
 mod camera;
 mod dressing;
 mod ground_mesh;
