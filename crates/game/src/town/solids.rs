@@ -11,6 +11,7 @@ use super::{FOOT, arena};
 use crate::parts::{WORKSHOP_BEHIND, WORKSHOP_SIZE};
 
 mod plans;
+mod roots;
 
 /// A solid part, seen from the origin of its building.
 pub(crate) type Solid = (Vec3, Quat, Collider);
@@ -56,17 +57,8 @@ pub(crate) fn of(kind: BuildingKind, variant: u8, height: f32) -> Vec<Solid> {
         // The wave under the boat, and the foot of the statue at the market.
         BuildingKind::FisherStatue => vec![round(Vec2::new(-0.6, 0.0), 1.7, height)],
         BuildingKind::TraderStatue => vec![round(Vec2::ZERO, 1.07, height)],
-        // A rider passes under the branches, but not over the roots, which come down like stairs.
-        BuildingKind::OldBaobab => {
-            [(4.95, 0.7), (4.35, 1.0), (3.87, 1.3), (3.47, 1.7), (2.8, height)]
-                .map(|(far, top)| round(Vec2::new(0.4, -0.1), far, top))
-                .to_vec()
-        }
-        BuildingKind::KapokTree => {
-            [(4.1, 0.7), (3.78, 1.0), (3.4, 1.3), (3.05, 1.7), (1.8, height)]
-                .map(|(far, top)| round(Vec2::ZERO, far, top))
-                .to_vec()
-        }
+        BuildingKind::OldBaobab => roots::baobab(height),
+        BuildingKind::KapokTree => roots::kapok(height),
         // Their leaves give way.
         BuildingKind::CocoaTree => vec![round(Vec2::ZERO, 0.2, height)],
         BuildingKind::BananaTree => vec![round(Vec2::new(-0.13, 0.0), 0.25, height)],
