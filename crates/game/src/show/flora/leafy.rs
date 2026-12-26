@@ -13,6 +13,7 @@ use super::{
     portrait,
     room::{Shapes, Solid, measure},
     sheet::{self, Sheet},
+    touch::{PLACES, TouchPlugin},
 };
 use crate::{
     town_look::Look,
@@ -24,12 +25,18 @@ use benskin_sim::quality::Platform;
 /// Leaves, grass and bark.
 pub(crate) type Leafy = ExtendedMaterial<StandardMaterial, Wind>;
 
-/// Moves the corners of a plant, and darkens what lies in the shade. `leafy.wesl` does it.
+/// Moves the corners of a plant in the wind and where somebody touches it, and darkens what lies in the shade. `leafy.wesl` does it.
 #[derive(Asset, AsBindGroup, TypePath, Debug, Clone, Default)]
 pub(crate) struct Wind {
     /// The share of the sunlight that the shade takes away, from 0 to 1, then nothing.
     #[uniform(100)]
     pub(crate) shade: Vec4,
+    /// The middle of what the player bends, how far it reaches, and how far a plant is that still bends.
+    #[uniform(100)]
+    pub(super) around: Vec4,
+    /// Where the player was, and how far a plant is bent there: `touch.rs`.
+    #[uniform(100)]
+    pub(super) trail: [Vec4; PLACES],
 }
 
 impl MaterialExtension for Wind {
@@ -92,6 +99,7 @@ impl Plugin for FloraPlugin {
             app.init_resource::<Assets<Leafy>>().init_resource::<Assets<Portrait>>();
         }
         app.init_resource::<PlantPaint>()
+            .add_plugins(TouchPlugin)
             .init_resource::<Shapes>()
             .init_resource::<Solid>()
             .add_systems(PreUpdate, hang_pictures.run_if(|it: Res<Album>| !it.is_painted()))

@@ -30,6 +30,7 @@ mod portrait;
 mod room;
 mod sheet;
 mod span;
+mod touch;
 mod trees;
 
 pub(crate) use copse::{Copse, Nursery, Seen};

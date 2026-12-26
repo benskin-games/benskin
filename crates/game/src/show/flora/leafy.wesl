@@ -19,8 +19,42 @@ import bevy_pbr::render::{
 @if(VISIBILITY_RANGE_DITHER)
 import bevy_pbr::render::pbr_functions::visibility_range_dither;
 
-// The share of the sunlight that the shade takes away, from 0 to 1, then nothing.
-@group(constants::MATERIAL_BIND_GROUP) @binding(100) var<uniform> shade: vec4<f32>;
+// As `Wind` in `flora/leafy.rs` says.
+struct Wind {
+    // The share of the sunlight that the shade takes away, from 0 to 1, then nothing.
+    shade: vec4<f32>,
+    around: vec4<f32>,
+    trail: array<vec4<f32>, 8>,
+}
+@group(constants::MATERIAL_BIND_GROUP) @binding(100) var<uniform> wind: Wind;
+
+// Where a place of a plant is, when the player goes through it: away from the wheel, and lower.
+fn touched(at: vec3<f32>) -> vec3<f32> {
+    let beside = wind.around.w;
+    if (distance(at.xz, wind.around.xy) >= wind.around.z) {
+        return at;
+    }
+    var most = 0.0;
+    var aside = vec2(0.0);
+    var ground = 0.0;
+    for (var number = 0; number < 7; number++) {
+        let front = wind.trail[number];
+        let back = wind.trail[number + 1];
+        let way = back.xz - front.xz;
+        let along = clamp(dot(at.xz - front.xz, way) / max(dot(way, way), 0.0001), 0.0, 1.0);
+        let here = mix(front, back, along);
+        let away = at.xz - here.xz;
+        let press = here.w * (1.0 - smoothstep(0.2 * beside, beside, length(away)));
+        if (press > most) {
+            most = press;
+            aside = away / max(length(away), 0.05);
+            ground = here.y;
+        }
+    }
+    // The foot of a plant stays where it is, and so does what is higher than a rider.
+    let high = clamp(at.y - ground, 0.0, 1.8) * (1.0 - smoothstep(1.7, 2.4, at.y - ground));
+    return at + vec3(aside.x * 0.75, -0.6, aside.y * 0.75) * high * most;
+}
 
 @vertex
 fn vertex(packed: Vertex) -> VertexOutput {
@@ -28,7 +62,7 @@ fn vertex(packed: Vertex) -> VertexOutput {
     let vertex = decompress_vertex(packed, packed.instance_index);
     let world_from_local = mesh_functions::get_world_from_local(packed.instance_index);
     let still = mesh_functions::mesh_position_local_to_world(world_from_local, vec4(vertex.position, 1.0));
-    let moved = blown(still.xyz, vertex.uv_b.y, vertex.uv_b.x);
+    let moved = touched(blown(still.xyz, vertex.uv_b.y, vertex.uv_b.x));
     out.world_position = vec4(moved, 1.0);
     out.position = position_world_to_clip(moved);
     out.world_normal = mesh_functions::mesh_normal_local_to_world(vertex.normal, packed.instance_index);
@@ -58,7 +92,7 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     pbr_input.material.base_color = alpha_discard(
         pbr_input.material.flags, pbr_input.material.alpha_cutoff, pbr_input.material.base_color);
     var out: FragmentOutput;
-    out.color = under_the_sun(apply_pbr_lighting(pbr_input), pbr_input, shade.x);
+    out.color = under_the_sun(apply_pbr_lighting(pbr_input), pbr_input, wind.shade.x);
     out.color = main_pass_post_lighting_processing(pbr_input, out.color);
     return out;
 }
