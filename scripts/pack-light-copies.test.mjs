@@ -33,3 +33,12 @@ test("a phone gets the light copies of those who live in the town, and no whole 
     }
   }
 });
+
+test("a phone keeps the plain model of a building, and gets no detailed one", () => {
+  const list = readFileSync(join(game, "src/show/town_look/detailed.rs"), "utf8");
+  const names = [...list.matchAll(/"(building-[a-z0-9-]+)"/g)].map(([, name]) => name);
+  assert.ok(names.length > 30);
+  for (const name of names) {
+    assert.equal(isForAPhone(`models/${name}.glb`), !/-fine(-light)?$/.test(name), name);
+  }
+});
