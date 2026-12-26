@@ -17,7 +17,7 @@ use crate::{
     ground::{self, Piece, Shape, Town},
     mirror::{Eye, not_mirrored},
     quality::QualityChoice,
-    travel::{MapStage, OnEachMap},
+    travel::{MakesAhead, MapStage, OfAMap, OnEachMap, ThisMap},
     view::SeenGround,
     work::Work,
 };
@@ -112,6 +112,7 @@ impl Plugin for WeedsPlugin {
             app.add_plugins(FloraPlugin);
         }
         app.init_resource::<Squares>()
+            .makes_ahead::<Verges>()
             .on_each_map(MapStage::After, || prepare)
             .add_systems(Update, (grow_and_go, show).chain().run_if(resource_exists::<Field>));
     }
@@ -149,16 +150,30 @@ fn pieces(map: &Map) -> Vec<Piece> {
     ground::stretches(map).into_iter().flat_map(|stretch| stretch.pieces).collect()
 }
 
+/// The verges of a map, and its pieces.
+struct Verges(Verge, Vec<Piece>);
+
+impl OfAMap for Verges {
+    fn of(town: &Town, _: &Shape) -> Self {
+        Self(Verge::of(&town.0), pieces(&town.0))
+    }
+}
+
 fn prepare(
     mut commands: Commands,
-    town: Res<Town>,
+    map: ThisMap,
     mut squares: ResMut<Squares>,
     (solid, paint): (Res<Solid>, Res<PlantPaint>),
 ) {
     // Those of the last map left with it.
     squares.here.clear();
-    let (verge, solid, pieces) = (Verge::of(&town.0), solid.clone(), pieces(&town.0));
-    commands.insert_resource(Field { verge, solid, pieces, material: paint.leaves.clone() });
+    let Verges(verge, pieces) = map.part();
+    commands.insert_resource(Field {
+        verge,
+        solid: solid.clone(),
+        pieces,
+        material: paint.leaves.clone(),
+    });
 }
 
 fn area_of(growth: Growth, (_, column, row): Square) -> Area {

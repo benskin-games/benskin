@@ -18,7 +18,7 @@ use crate::{
     ground::{Shape, Town},
     parts::Obstructs,
     standing,
-    travel::{MapStage, OnEachMap},
+    travel::{MakesAhead, MapStage, OfAMap, OnEachMap, ThisMap},
 };
 
 /// Only the bike of the player is on this layer.
@@ -133,7 +133,8 @@ pub(crate) struct PowerPlugin;
 
 impl Plugin for PowerPlugin {
     fn build(&self, app: &mut App) {
-        app.on_each_map(MapStage::Now, || build.in_set(crate::Builds::Power));
+        app.makes_ahead::<Lines>()
+            .on_each_map(MapStage::Now, || build.in_set(crate::Builds::Power));
     }
 }
 
@@ -141,25 +142,35 @@ impl Plugin for PowerPlugin {
 #[derive(Component)]
 pub struct LowWire(pub usize);
 
-fn build(mut commands: Commands, town: Res<Town>, shape: Res<Shape>) {
-    let power = Power::new(Network::of(&town.0), &town, &shape);
-    for (number, cable) in power.network.cables.iter().enumerate() {
-        if cable.kind != CableKind::Low {
-            continue;
-        }
-        let points = power.points(number, 0.0, |pole| power.standing(pole));
-        let middle = points[POINTS / 2];
-        let solids: Vec<_> =
-            points.windows(2).filter_map(|two| solid(two[0], two[1], middle, &shape)).collect();
-        if solids.is_empty() {
-            continue;
-        }
+/// The network of a town, and the solid part of each low wire: its number, its middle and its shape.
+struct Lines(Power, Vec<(usize, Vec3, Collider)>);
+
+impl OfAMap for Lines {
+    fn of(town: &Town, shape: &Shape) -> Self {
+        let power = Power::new(Network::of(&town.0), town, shape);
+        let cables = power.network.cables.iter().enumerate();
+        let low = cables.filter(|(_, cable)| cable.kind == CableKind::Low);
+        let solids = low.filter_map(|(number, _)| {
+            let points = power.points(number, 0.0, |pole| power.standing(pole));
+            let middle = points[POINTS / 2];
+            let solids: Vec<_> =
+                points.windows(2).filter_map(|two| solid(two[0], two[1], middle, shape)).collect();
+            (!solids.is_empty()).then(|| (number, middle, Collider::compound(solids)))
+        });
+        let solids = solids.collect();
+        Self(power, solids)
+    }
+}
+
+fn build(mut commands: Commands, map: ThisMap, shape: Res<Shape>) {
+    let Lines(power, solids) = map.part();
+    for (number, middle, solid) in solids {
         commands.spawn((
             Name::new("Low wire"),
             LowWire(number),
             Obstructs(Obstacle::Wood),
             RigidBody::Static,
-            Collider::compound(solids),
+            solid,
             CollisionLayers::new(WIRE_LAYER, PLAYER_LAYER),
             Transform::from_translation(middle),
         ));
