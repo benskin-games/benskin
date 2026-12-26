@@ -125,7 +125,7 @@ impl FarTowns {
     pub(super) fn list(&mut self, things: Vec<BuiltThing>) {
         let mut parts: BTreeMap<Region, Vec<BuiltThing>> = BTreeMap::new();
         for thing in things {
-            if thing.look.shows_from_afar() && !thing.look.is_plant() {
+            if thing.look.shows_from_afar() && !thing.look.stands_alone() {
                 parts.entry(thing.region).or_default().push(thing);
             }
         }

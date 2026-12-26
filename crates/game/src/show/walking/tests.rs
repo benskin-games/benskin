@@ -49,3 +49,18 @@ fn the_bones_of_the_hidden_rest_after_a_first_movement_until_someone_sees_them()
     assert!(moves_when(true));
     assert!(!moves_when(false));
 }
+
+#[test]
+fn whoever_was_not_in_the_last_picture_rests_but_a_copy_in_the_water_moves_them() {
+    let mut world = World::new();
+    let skin = world.spawn(ViewVisibility::HIDDEN).id();
+    let is_shown = |world: &mut World| {
+        let mut state = bevy::ecs::system::SystemState::<stepping::Pictures>::new(world);
+        state.get(world).unwrap().show(&[skin])
+    };
+    assert!(is_shown(&mut world), "nobody looks yet");
+    world.spawn(Camera3d::default());
+    assert!(!is_shown(&mut world));
+    world.spawn((ViewVisibility::VISIBLE, ChildOf(skin)));
+    assert!(is_shown(&mut world));
+}

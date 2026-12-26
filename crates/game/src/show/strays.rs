@@ -24,7 +24,7 @@ use crate::{
     quality::QualityChoice,
     seeds::{Behaviour, Seeds},
     stir::Wades,
-    walking::{Going, Model, Variant},
+    walking::{DrawnNear, Going, Model, Variant},
 };
 
 /// Distance to the player under which a small animal and a large one are there and act, and distance
@@ -142,6 +142,7 @@ fn follow_the_tier(
                 place(&shape, &animal),
                 Hears::new(animal.kind(), number.into()),
                 wades(animal.kind()),
+                DrawnNear(band(animal.kind()).leave),
                 Stray { animal, near: false },
                 Going::default(),
                 Visibility::Hidden,
