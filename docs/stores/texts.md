@@ -27,7 +27,7 @@ Paste them without the `**` marks, which only show the headers.
 
 ### Full description, fr (4000)
 
-> Le benskin, c'est la moto-taxi du Cameroun. Des clients vous font signe. La route est pleine de trous, et la journée est courte.
+> Un benskin, c'est une moto-taxi. Le jeu est inspiré du Cameroun, dans des villes inventées. Des clients vous font signe. La route est pleine de trous, et la journée est courte.
 >
 > **Transportez des gens, pas des colis.**
 >
@@ -47,7 +47,7 @@ Paste them without the `**` marks, which only show the headers.
 >
 > **Partagez la rue.**
 >
-> Des zébus, des chèvres, des poules, des élèves et un porte-tout traversent. D'autres motos-taxis prennent vos clients. La pluie fait des flaques, et la nuit cache les trous. Personne n'est jamais blessé.
+> Des zébus, des chèvres, des poules, des élèves et un porte-tout traversent. D'autres motos-taxis prennent vos clients. La pluie fait des flaques, et la nuit cache les trous. On tombe, on râle, on se relève.
 >
 > Le jeu est gratuit, sans publicité, sans achat et sans compte. Il marche sans connexion et ne collecte aucune donnée.
 >
@@ -55,7 +55,7 @@ Paste them without the `**` marks, which only show the headers.
 
 ### Full description, en (4000)
 
-> A benskin is a moto-taxi in Cameroon. Clients wave at you, the road is full of holes, and the day is short.
+> A benskin is a moto-taxi. The game is inspired by Cameroon, in invented towns. Clients wave at you, the road is full of holes, and the day is short.
 >
 > **Carry people, not parcels.**
 >
@@ -75,7 +75,7 @@ Paste them without the `**` marks, which only show the headers.
 >
 > **Share the street.**
 >
-> Zebus, goats, hens, pupils and a handcart cross in front of you. Other moto-taxis take your clients. Rain leaves puddles, and the night hides the holes. Nobody ever gets hurt.
+> Zebus, goats, hens, pupils and a handcart cross in front of you. Other moto-taxis take your clients. Rain leaves puddles, and the night hides the holes. People fall, grumble and get up again.
 >
 > The game is free, with no ads, no purchases and no account. It plays without a connection and collects no data.
 >

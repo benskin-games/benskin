@@ -39,7 +39,7 @@ fn the_plants_stay_inside_the_budget_of_each_level() {
     for (level, limit) in [
         (Level::Least, 3_000),
         (Level::Light, 3_750),
-        (Level::Medium, 90_000),
+        (Level::Medium, 55_000),
         (Level::Strong, 195_000),
         (Level::Full, 360_000),
     ] {
