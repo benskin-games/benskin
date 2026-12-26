@@ -19,7 +19,7 @@ use crate::{
 };
 
 /// From here on, the yards of a hill show with fewer triangles, in metres from its middle.
-const HILL_NEAR: f32 = 250.0;
+pub(super) const HILL_NEAR: f32 = 250.0;
 
 /// The meshes of a piece that another thread makes.
 #[derive(Component)]

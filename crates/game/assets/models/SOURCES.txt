@@ -76,8 +76,8 @@ building-hill-mast-simple.glb       d6c6f601490ee9fe717d186cc4b1b301bf20df5c  CC
 building-hill-mast.glb              d6c6f601490ee9fe717d186cc4b1b301bf20df5c  CC-BY-4.0  5b6029dd3cc4d1b024bf0d4b46639b70f73439d8b168a57aa74ddac3b777b239
 building-kiosk.glb                  253200bc282a95a9c2d6e2fa94ac5508eccce33a  CC-BY-4.0  cec35023a05a53c7b1fee6b3a3c2e79fc7b8390552e21f289edb5458115b7888
 building-kitchen.glb                253200bc282a95a9c2d6e2fa94ac5508eccce33a  CC-BY-4.0  d99e947759ee0420f8e7ea736c53769eb784ce92b55aadf2a560db21f071057d
-building-lele-monument-light.glb    2212aeaaec7e52c6b4ef030c992bcf942ef64fd5  CC-BY-4.0  79e4d30d7b6b7e754cf88f45d002f2e5f2c085092c4738ebfca63a3a93adbd95
-building-lele-monument.glb          2212aeaaec7e52c6b4ef030c992bcf942ef64fd5  CC-BY-4.0  c3cc56ae01b13f91274895ef2516895939f1f2f0d907b655eaa07b99e67d3d91
+building-lele-monument-light.glb    dfdad7fcde1d730ea92af94a8d4d1f8c899abc0a  CC-BY-4.0  b44a99212893779f1a73e80a4deb7aa232d1587a74dea206eacee09e7f641689
+building-lele-monument.glb          dfdad7fcde1d730ea92af94a8d4d1f8c899abc0a  CC-BY-4.0  9cb23d077e28e6673f67eecd7896dfd9855247b9ca37c751aca58d88a2d379f0
 building-market-gate-light.glb      2212aeaaec7e52c6b4ef030c992bcf942ef64fd5  CC-BY-4.0  f6fc25bce36cc83cf906b4a96e8e464fa7b0cffe0db949f39f3ec557b7ebda15
 building-market-gate.glb            2212aeaaec7e52c6b4ef030c992bcf942ef64fd5  CC-BY-4.0  4d753f513807739c79d8b428b32e3d2ded3ad1bc79cdf5cabbabc93d8e1e161c
 building-market-hall.glb          91315c775c63570b19370fce6be5e3f692ead085  CC-BY-4.0  90f6c1f6fd9f084d86e4f9dbb9f2e6c66bc94d3a0ac9bcca3579ba55ab4dfb38
@@ -100,8 +100,8 @@ building-ministry-tower.glb         bd6359477ff56a8d344b66485dc17d3d0dcec890  CC
 building-monument.glb               b3c83dc26e312979e00387294f0dffb6228f9af2  CC-BY-4.0  f62f2f49dcd9db267bc7123b48e46b9125e6b6d4be3daa7b454941099afd1d98
 building-old-wagon-light.glb        2212aeaaec7e52c6b4ef030c992bcf942ef64fd5  CC-BY-4.0  51042334c88654458251e112f65bb67c1d81d9c88b17da42e356e8b03f0a93e5
 building-old-wagon.glb              2212aeaaec7e52c6b4ef030c992bcf942ef64fd5  CC-BY-4.0  e5f3ca9f1cb93eac1ba02291a06fe6cefefb74fa46f17c10630355ce0112158d
-building-parade-stand-light.glb     2212aeaaec7e52c6b4ef030c992bcf942ef64fd5  CC-BY-4.0  cc425445b044519e65f55d93140d6c61c72a1d370ebb8934ac29dbad00b7379f
-building-parade-stand.glb           2212aeaaec7e52c6b4ef030c992bcf942ef64fd5  CC-BY-4.0  1434c8ecadbaf0a492ce4e79a0755745b6613da0de82157615eaef654a2eebc7
+building-parade-stand-light.glb     dfdad7fcde1d730ea92af94a8d4d1f8c899abc0a  CC-BY-4.0  a96adbc12ef6d7bb2d591d57352984439ad926f092182c4f997785b97326ffdc
+building-parade-stand.glb           dfdad7fcde1d730ea92af94a8d4d1f8c899abc0a  CC-BY-4.0  9110dede24eed3ccfdebe03da6b78a17611c84b0f3f0abd8fe2848fb1ca7dc54
 building-plank-house-2.glb          e91d5320deab5dc0e6f78f62cd21daf1ae88488b  CC-BY-4.0  89ad200defa55c8032e2b40b24fcab8f67c8daf6d78acb73eb18b88efc6f12e0
 building-plank-house.glb            e91d5320deab5dc0e6f78f62cd21daf1ae88488b  CC-BY-4.0  5753e24aaa18f16306af4d0e02edb513549c3bc24e573147e4829b4e7abf2efd
 building-police-hut.glb             7975c1e9daf8ca5c5af8c8dcbec98850fd011ffd  CC-BY-4.0  17c9afe677068f9e7d0ee0f97bf8a661eeacecaa19fc31cd1c8278a46754735d
@@ -129,8 +129,8 @@ building-stadium-wall.glb           222cfee8e3645f48d5c75a558f46d0ba5690b27f  CC
 building-stall-cloth.glb          628ae19198f1a9992a381cfb6fbf29553c221ffc  CC-BY-4.0  218c3c4da5a03da40379c1164b284c9e10741cc2b3b7dc6c8519ca4ff2751036
 building-stall-food.glb           628ae19198f1a9992a381cfb6fbf29553c221ffc  CC-BY-4.0  9d319a6c1d2fdb9ea4c86e2da0fc646687d02da89b9f21f6fa400bfcd9be5204
 building-station-gate.glb         95198048b0aae45d772115ff8114a6dff43ad2b6  CC-BY-4.0  bdc38ac0c7873d6b2896871787e158fb5084f3f024dbed7fd052bd445a2dcad9
-building-station-light.glb          2212aeaaec7e52c6b4ef030c992bcf942ef64fd5  CC-BY-4.0  6037ec50f6b1414de717e29cbd78e8e795ded8f4ef63de70fc30d4fe232ee467
-building-station.glb                2212aeaaec7e52c6b4ef030c992bcf942ef64fd5  CC-BY-4.0  d8e85969ca161d16ac5a1e067ae7fc6127022c9284a97eb772ead61c0fdb0ea4
+building-station-light.glb          dfdad7fcde1d730ea92af94a8d4d1f8c899abc0a  CC-BY-4.0  1186995ef1753872bc38b07dcfb0e08e37ec79232417a87a922f17e1d5bb12db
+building-station.glb                dfdad7fcde1d730ea92af94a8d4d1f8c899abc0a  CC-BY-4.0  dc209efc27fc08610f343c5f5562549ab53bc3c5a3d8cc207b53e5bea13c6f14
 building-stilt-house-2.glb        e91d5320deab5dc0e6f78f62cd21daf1ae88488b  CC-BY-4.0  8db1f961717a0765a00099c3bc4d4da9a19289029324498c7c86c1f31f9a0834
 building-stilt-house.glb          e91d5320deab5dc0e6f78f62cd21daf1ae88488b  CC-BY-4.0  cb4137d8cedc69f47a5f93cf5bf639d752024c9108a7fbdbad95f4521048a828
 building-tin-house.glb              91315c775c63570b19370fce6be5e3f692ead085  CC-BY-4.0  e8290011cbbb9fa5c4479a3a9737c6e97980d4ab193eff6474ce4b946b6bbb42
@@ -447,8 +447,6 @@ prop-station-wagon-green-small.png  8ab1239f24702be9b88f399994e0dce4a5e640f9  CC
 prop-station-wagon-light.glb        8ab1239f24702be9b88f399994e0dce4a5e640f9  CC-BY-4.0  26131f764524545b0df1de0fdd8058d936c3109ca2f7dca0aa251214bb7bbfb5
 prop-station-wagon-yellow-small.png 8ab1239f24702be9b88f399994e0dce4a5e640f9  CC-BY-4.0  aa0795a69cb4375578a1e598593e383ca0b885a416d06e0a4b08222a60c6498b
 prop-station-wagon.glb              8ab1239f24702be9b88f399994e0dce4a5e640f9  CC-BY-4.0  f1d1fa67402460383047cf6e77ba5fffe62d310151821234cffb4406f868fce4
-prop-street-lamp-broken.glb         253200bc282a95a9c2d6e2fa94ac5508eccce33a  CC-BY-4.0  55460a7d0e35a9de6c35c4b1827d1586e85e396f9b7aaecf32a7fbf7d5acaa68
-prop-street-lamp.glb                253200bc282a95a9c2d6e2fa94ac5508eccce33a  CC-BY-4.0  a40a1bc5fd3e613ea2eb2d81d93a5ef6e7d20e83204fb5aa8faa98fd02fa2ca8
 prop-suv-cream-small.png            8ab1239f24702be9b88f399994e0dce4a5e640f9  CC-BY-4.0  5644fbd9555d5e43b0ae87a0b23984fbb8dce1b99560234d4a03f02aa3e7640d
 prop-suv-fine.glb                   8ab1239f24702be9b88f399994e0dce4a5e640f9  CC-BY-4.0  6ea4d22f443b55d0538a4b8b60f8ba7f4226f1347672e809132352f7702b9db9
 prop-suv-green-small.png            8ab1239f24702be9b88f399994e0dce4a5e640f9  CC-BY-4.0  301f78bb93da2d2b7784820dad1c0d2309e578f9784e4eb91a101c46ba1c93a3

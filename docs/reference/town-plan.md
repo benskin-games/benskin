@@ -59,7 +59,7 @@ the old quarter and for the hill. The others go behind the market and into the b
 ## Rules for every town and zone
 
 - Take the mood of real places, never a copy of one. No monument or building repeats a real one, and
-  none carries a real name or sign.
+  none carries a real name or sign. [The names of places](names.md) lists the invented ones.
 - Houses of a town stand close together along its streets. Leave a gap only for a yard, a passage, a
   field or a view that you want. The roads in the open country and the forest village stay loose.
 - Fill every other gap between two buildings with a stall, a callbox or a shop, and the rest with

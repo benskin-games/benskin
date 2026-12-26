@@ -64,7 +64,7 @@ impl Map {
     }
 
     /// Whether a hill is too steep here for a house without a base of stones.
-    fn is_steep(&self, lot: &Lot) -> bool {
+    pub(super) fn is_steep(&self, lot: &Lot) -> bool {
         if self.hills.is_empty() {
             return false;
         }

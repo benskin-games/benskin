@@ -170,11 +170,24 @@ fn bystanders(app: &mut App, can_fall: bool) -> Vec<(Entity, Transform)> {
 
 /// The bike comes at this person from the middle of the street, 8 m away.
 fn ride_at(app: &mut App, who: Transform, speed: f32, each: &mut impl FnMut(&mut App)) {
+    ride_until(app, who, speed, &mut |app| {
+        each(app);
+        false
+    });
+}
+
+/// The same, but the bike goes back as soon as `ends` says so. Whether it did.
+fn ride_until(
+    app: &mut App,
+    who: Transform,
+    speed: f32,
+    ends: &mut impl FnMut(&mut App) -> bool,
+) -> bool {
     let at = who.translation.xz();
     let start = at + (who.rotation * Vec3::new(-7.5, 0.0, -2.4)).xz();
     let way = (at - start).normalize() * speed;
     put_the_bike(app, start);
-    for _ in 0..(12.0 / speed * 64.0) as u32 {
+    let has_ended = (0..(12.0 / speed * 64.0) as u32).any(|_| {
         let world = app.world_mut();
         let mut bikes = world.query_filtered::<(&mut Transform, &mut LinearVelocity), With<Bike>>();
         for (mut place, mut velocity) in bikes.iter_mut(world) {
@@ -183,9 +196,10 @@ fn ride_at(app: &mut App, who: Transform, speed: f32, each: &mut impl FnMut(&mut
             place.look_to(velocity.0, Vec3::Y);
         }
         app.update();
-        each(app);
-    }
+        ends(app)
+    });
     put_the_bike(app, start);
+    has_ended
 }
 
 #[test]
@@ -252,15 +266,20 @@ fn a_child_jumps_clear_of_a_fast_bike() {
 fn nobody_goes_back_into_a_bike_that_stands_in_their_place() {
     let mut app = town(11.0, Vec2::new(-60.0, 90.0));
     wait(&mut app, 1.0);
-    let (who, place) = bystanders(&mut app, true)[0];
-    ride_at(&mut app, place, 5.0, &mut |_| {});
+    // A stall can stand in the way of the bike to some of them.
+    let mut people = bystanders(&mut app, true).into_iter();
+    let left = people.find(|(who, place)| {
+        ride_until(&mut app, *place, 5.0, &mut |app| {
+            let now = app.world().get::<Transform>(*who);
+            now.is_some_and(|now| now.translation.distance(place.translation) > 0.9)
+        })
+    });
+    let (who, place) = left.expect("the bike reaches someone");
     let home = place.translation.xz();
-    put_the_bike(&mut app, home + (place.rotation * Vec3::new(0.0, 0.0, -0.3)).xz());
-    let mut away = |seconds| {
-        wait(&mut app, seconds);
-        app.world().get::<Transform>(who).unwrap().translation.xz().distance(home)
-    };
-    let beside = away(5.0);
+    let bike = home + (place.rotation * Vec3::new(0.0, 0.0, -0.3)).xz();
+    put_the_bike(&mut app, bike);
+    wait(&mut app, 5.0);
+    let beside = app.world().get::<Transform>(who).unwrap().translation.xz().distance(bike);
     assert!(beside > 0.4, "they stand {beside} m from the middle of the bike");
     put_the_bike(&mut app, home + Vec2::new(8.0, 2.4));
     wait(&mut app, 6.0);

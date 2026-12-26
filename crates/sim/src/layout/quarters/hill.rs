@@ -75,7 +75,7 @@ pub(super) fn quarter(rng: &mut Rng) -> Quarter {
             Life::Quiet,
         ),
         // The market, at the foot of the hill.
-        lane(&[(-352.0, -600.0), (-270.0, -593.0), (-180.0, -590.0)], 0.3, Life::Trade),
+        lane(&[(-180.0, -590.0), (-270.0, -593.0), (-352.0, -600.0)], 0.3, Life::Trade),
         // The good road around the hill.
         lane(
             &[

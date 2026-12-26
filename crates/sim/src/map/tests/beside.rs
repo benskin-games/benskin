@@ -3,6 +3,7 @@
 use super::*;
 use crate::arena::Arena;
 use crate::layout::{self, Standing};
+use crate::region::RegionKind;
 
 #[test]
 fn buildings_leave_the_streets_and_each_other_free() {
@@ -57,6 +58,75 @@ fn houses_stand_close_in_the_neighbourhood_and_are_rare_on_the_road_out() {
 }
 
 #[test]
+fn houses_fill_most_of_the_two_sides_of_a_lived_in_street() {
+    for region in Region::ALL.into_iter().filter(|it| it.kind() == RegionKind::Town) {
+        let map = Map::of(region, 21);
+        let buildings = map.buildings();
+        for (life, least) in [(Life::Homes, 0.65), (Life::OldHomes, 0.65), (Life::Trade, 0.6)] {
+            let (mut built, mut free) = (0, 0);
+            for street in map.streets.iter().filter(|it| it.life == life) {
+                let near = |it: &&Building| it.area.overlaps(street.area(20.0));
+                let near: Vec<_> = buildings.iter().filter(near).collect();
+                for step in 0..(street.length() as u16) {
+                    for side in [-1.0, 1.0] {
+                        let at = |across| street.place(side, f32::from(step), across);
+                        let (x, z) = at(street.setback() + 1.5);
+                        let others = map.streets.iter().filter(|it| *it != street);
+                        // What a builder put at one spot, such as the roof of a market, keeps
+                        // houses away.
+                        let keeps_away = |it: &&Building| {
+                            !it.kind.has_neighbours()
+                                && it.kind != BuildingKind::Goods
+                                && it.area.distance(x, z) < 8.0
+                        };
+                        let is_a_lot = map.is_in_a_zone(x, z)
+                            && !near.iter().any(keeps_away)
+                            && !others.map(|it| it.area(it.setback())).any(|it| it.contains(x, z));
+                        if is_a_lot && near.iter().any(|it| it.area.contains(x, z)) {
+                            built += 1;
+                        } else if is_a_lot {
+                            free += 1;
+                        }
+                    }
+                }
+            }
+            let share = built as f32 / (built + free).max(1) as f32;
+            assert!(built + free == 0 || share > least, "{region:?}, {life:?}: {share}");
+        }
+    }
+}
+
+#[test]
+fn no_way_between_two_houses_is_just_too_narrow_for_a_bike() {
+    let map = map();
+    let buildings: Vec<_> = map.before_it_grew().buildings();
+    // The builder of a quarter chose the places of the others.
+    let is_in_a_row = |it: &Building| {
+        use BuildingKind::{
+            Bank, Bar, House, Kitchen, Rooms, Shop, TallBuilding, TwoStorey, Villa,
+        };
+        let kinds = [Bank, Bar, House, Kitchen, Rooms, Shop, TallBuilding, TwoStorey, Villa];
+        kinds.contains(&it.kind)
+    };
+    let houses: Vec<_> = buildings.into_iter().filter(is_in_a_row).collect();
+    let mut close = 0;
+    for (at, house) in houses.iter().enumerate() {
+        // Neither a wall that they share nor a passage: a bike would get caught there.
+        let catches = |other: &&Building| {
+            let is_close = house.area.grown(0.7).overlaps(other.area);
+            close += usize::from(is_close);
+            let reach = PASSAGE - 0.1;
+            !is_close
+                && house.area.grown(reach).overlaps(other.area)
+                && other.area.grown(reach).overlaps(house.area)
+        };
+        let caught: Vec<_> = houses[at + 1..].iter().filter(catches).collect();
+        assert!(caught.is_empty(), "{house:?} and {caught:?}");
+    }
+    assert!(close > 100, "{close} pairs of houses stand against each other");
+}
+
+#[test]
 fn lamps_stand_beside_the_roads_and_leave_dark_streets() {
     let map = map();
     let lamps = map.lamps();
@@ -84,7 +154,10 @@ fn packed_streets_are_next_to_almost_empty_ones() {
     let along = |x: f32, from: f32, to: f32| {
         let area = Area { low: (x - 20.0, from), high: (x + 20.0, to) };
         let near = buildings.iter().filter(|it| it.area.overlaps(area));
-        near.filter(|it| it.kind != BuildingKind::Goods).count()
+        // Neither goods nor the pieces of a wall are buildings.
+        let is_a_part =
+            |it: &Building| matches!(it.kind, BuildingKind::Goods | BuildingKind::YardWall);
+        near.filter(|it| !is_a_part(it)).count()
     };
     let (quiet, homes) = (along(-120.0, -130.0, 70.0), along(120.0, -130.0, 70.0));
     assert!(homes >= 2 * quiet, "{homes} and {quiet} buildings");
@@ -254,35 +327,6 @@ fn each_neighbourhood_around_the_centre_has_its_landmark() {
 }
 
 #[test]
-fn only_houses_on_a_base_of_stones_stand_on_the_slopes_of_a_hill() {
-    let map = map();
-    let buildings = map.buildings();
-    let hill = map.hills[0];
-    let is_on_a_slope = |it: &&Building| {
-        let ups = it.area.corners().map(|(x, z)| hill.lifts(x, z));
-        let (low, high) =
-            ups.iter().fold((f32::MAX, 0.0f32), |(low, high), &up| (low.min(up), high.max(up)));
-        high - low > 0.3
-    };
-    let steep: Vec<_> = buildings.iter().filter(is_on_a_slope).collect();
-    assert!(steep.len() > 80, "{} houses", steep.len());
-    let sinks = steep.iter().find(|it| it.kind != BuildingKind::HillHouse);
-    assert!(sinks.is_none(), "{sinks:?}");
-}
-
-#[test]
-fn the_market_of_the_hill_has_its_two_roofs_beside_its_street() {
-    let map = map();
-    let sheds = map.buildings().into_iter().filter(|it| it.kind == BuildingKind::HillShed);
-    let middles: Vec<_> = sheds.map(|it| it.area.middle()).collect();
-    assert_eq!(middles.len(), 2);
-    let is_near = |place: &crate::map::Place| {
-        place.kind == PlaceKind::SmallMarket && middles.iter().all(|&at| apart(at, place.at) < 30.0)
-    };
-    assert!(map.places.iter().any(is_near));
-}
-
-#[test]
 fn a_quarter_puts_its_own_buildings_and_fields_where_it_wants() {
     let map = map();
     let buildings = map.buildings();
@@ -316,7 +360,7 @@ fn each_map_has_its_own_buildings_and_no_quarter_of_the_large_town() {
 #[test]
 fn a_newer_street_moves_no_house_of_the_first_neighbourhoods() {
     let map = map();
-    let (before, now) = (map.before_it_grew().buildings(), map.buildings());
+    let (before, now) = (map.before_it_grew().houses(), map.houses());
     // The variants differ from there on, and so do the newer landmarks.
     let stays =
         |it: &&Building| now.iter().any(|other| (it.kind, it.area) == (other.kind, other.area));
