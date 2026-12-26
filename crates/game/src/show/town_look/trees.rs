@@ -98,7 +98,7 @@ impl Look {
             Self::Tree(tree) if matches!(level, Level::Least | Level::Light) => {
                 Self::Object(tree.kind())
             }
-            _ => self,
+            _ => self.detailed_on(level),
         }
     }
 }

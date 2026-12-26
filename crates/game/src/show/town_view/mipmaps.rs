@@ -5,12 +5,15 @@ use std::sync::LazyLock;
 
 use bevy::{
     asset::RenderAssetUsages,
-    image::{ImageFilterMode, ImageSampler, ImageSamplerDescriptor},
+    image::{
+        CompressedImageFormatSupport, CompressedImageFormats, ImageFilterMode, ImageSampler,
+        ImageSamplerDescriptor,
+    },
     prelude::*,
     render::render_resource::TextureFormat,
 };
 
-use super::veil::Veil;
+use super::{squeeze, veil::Veil};
 use crate::work::{Steps, pause};
 
 /// Bytes of one texel.
@@ -45,20 +48,32 @@ impl Shrinking {
 }
 
 /// Another thread makes the copies of each picture that is loaded.
-pub(super) fn shrink(mut shrinking: ResMut<Shrinking>, mut images: ResMut<Assets<Image>>) {
+pub(super) fn shrink(
+    mut shrinking: ResMut<Shrinking>,
+    mut images: ResMut<Assets<Image>>,
+    formats: Option<Res<CompressedImageFormatSupport>>,
+) {
     if shrinking.waiting.is_empty() {
         return;
     }
+    let squeezes = formats.is_some_and(|it| it.0.contains(CompressedImageFormats::BC));
     let Shrinking { waiting, working } = &mut *shrinking;
     waiting.retain(|(loaded, shown)| {
         let Some(image) = images.get(loaded) else { return true };
         // The material keeps the loaded picture until its copies are ready.
         let image = if loaded == shown { Some(image.clone()) } else { images.remove(loaded) };
         if let Some(image) = image {
-            working.push((shown.clone(), Steps::start(with_smaller_copies(image))));
+            working.push((shown.clone(), Steps::start(ready(image, squeezes))));
         }
         false
     });
+}
+
+/// The picture with its smaller copies, squeezed when it is a large one and the graphics chip can read that.
+async fn ready(image: Image, squeezes: bool) -> Image {
+    let is_large = image.width() >= squeeze::LARGE;
+    let image = with_smaller_copies(image).await;
+    if squeezes && is_large { squeeze::squeezed(image).await } else { image }
 }
 
 /// Puts each finished picture in the place of the one without copies.
