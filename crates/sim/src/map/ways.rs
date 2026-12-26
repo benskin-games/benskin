@@ -3,8 +3,16 @@
 use fastrand::Rng;
 
 use super::{Map, ON_IT, apart};
+use crate::region::Region;
 
 impl Map {
+    /// Whether the street of this number has random numbers of its own for its holes and its parked
+    /// vehicles. Only the large town grows by whole quarters, so the streets of the other maps share
+    /// theirs.
+    pub(super) fn has_own_numbers(&self, number: usize) -> bool {
+        self.region == Region::LargeTown && number >= self.older_streets
+    }
+
     /// Random numbers that belong to one place, so that nothing new elsewhere changes them.
     pub(super) fn numbers_of(&self, place: (f32, f32), what: u64) -> Rng {
         let own = u64::from(place.0.to_bits()) << 32 | u64::from(place.1.to_bits());

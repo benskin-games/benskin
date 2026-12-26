@@ -8,6 +8,7 @@ use crate::{
         AROUND_A_STOP, Area, Building, BuildingKind, HALF_WIDTH, Lot, Map, Object, PASSAGE,
         StreetLamp, Vehicle,
     },
+    region::Region,
     relief::Relief,
     warnings,
 };
@@ -58,7 +59,7 @@ impl Map {
         let mut vehicles: Vec<Vehicle> = Vec::new();
         vehicles.extend(self.streets.iter().filter_map(warnings::broken_bus));
         for (number, street) in self.streets.iter().enumerate() {
-            if number >= self.older_streets {
+            if self.has_own_numbers(number) {
                 rng = self.numbers_of(street.from, PARKED);
             }
             let ground = street.area(0.0).grown(NEAR_A_STREET);
@@ -91,7 +92,10 @@ impl Map {
         self.fill_the_kerbs(&mut vehicles, (&buildings, &lamps, &objects), &crossings, &relief);
         // Chosen last, so that no choice moves a vehicle.
         for vehicle in &mut vehicles {
-            vehicle.variant = self.numbers_of(vehicle.area.middle(), PARKED).u8(..);
+            if self.region == Region::LargeTown {
+                rng = self.numbers_of(vehicle.area.middle(), PARKED);
+            }
+            vehicle.variant = rng.u8(..);
         }
         vehicles
     }
@@ -136,7 +140,7 @@ impl Map {
     ) {
         let mut rng = Rng::with_seed(u64::from(self.seed) ^ AT_THE_KERB);
         for (number, street) in self.streets.iter().enumerate() {
-            if number >= self.older_streets {
+            if self.has_own_numbers(number) {
                 rng = self.numbers_of(street.to, AT_THE_KERB);
             }
             let share = street.life.fills_its_kerbs();
