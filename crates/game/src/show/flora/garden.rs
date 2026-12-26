@@ -101,7 +101,7 @@ pub(super) fn maize(plant: &mut Plant, detail: Detail, rng: &mut Rng) {
             let up = (f32::from(blade) + 0.7) / f32::from(BLADES);
             let arch = Arch { long: 0.85 - 0.25 * up, steep: 1.0, falls: 1.9 };
             // They leave the stalk on two sides, two and two.
-            let turn = first + f32::from(blade.div_ceil(2)) * PI + 0.7 * (rng.f32() - 0.5);
+            let turn = first + f32::from(blade / 2) * PI + 0.7 * (rng.f32() - 0.5);
             let color = Vec3::new(1.08, 1.12, 0.85) * (0.68 + 0.36 * up);
             let strip =
                 Strip { paint: Paint { cell: Cell::Blade, color }, wide: 0.1, fold: Some(0.4) };
