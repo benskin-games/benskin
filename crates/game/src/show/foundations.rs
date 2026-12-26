@@ -257,6 +257,23 @@ mod tests {
     }
 
     #[test]
+    fn nobody_climbs_to_a_door_on_a_hill() {
+        // The highest step up to the middle of a front, in metres.
+        const STEP: f32 = 0.36;
+        for region in Region::ALL {
+            let (town, shape) = on(region);
+            for building in town.0.buildings().iter().filter(|it| !standing::leans(it)) {
+                let (x, z) = building.area.middle();
+                let ahead = building.area.size().1 / 2.0;
+                let door = (x + ahead * building.towards.0, z + ahead * building.towards.1);
+                let foot = standing::building(building, &shape).translation.y;
+                let step = foot - shape.0.height(door.0, door.1);
+                assert!(step < STEP, "{region:?}: {step} m up to the door of {building:?}");
+            }
+        }
+    }
+
+    #[test]
     fn a_level_town_has_no_bases() {
         let (town, shape) = on(Region::LargeTown);
         assert!(parts(&town, &shape).is_empty());

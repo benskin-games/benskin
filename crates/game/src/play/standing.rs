@@ -16,6 +16,9 @@ const MOST_FALL: f32 = 0.1;
 /// How deep the ground may cover the higher end of the front of such a building, in metres. A door in the
 /// middle of it stays free.
 const FRONT_COVERED: f32 = 0.3;
+/// The highest step from the ground up to that door, in metres: more needs a stair. A wide front rather
+/// goes deeper into the hill at its higher end.
+const DOOR_STEP: f32 = 0.35;
 
 /// Where a building stands: no corner of it hangs in the air. On a hill, it is as high as the ground
 /// in front of it, and `foundations.rs` puts a base of stones under its lower side.
@@ -50,7 +53,7 @@ fn on_a_base(it: &Building, shape: &Shape) -> Option<f32> {
         shape.0.height(x + ahead * ahead_x + aside * ahead_z, z + ahead * ahead_z - aside * ahead_x)
     });
     let (low, high) = ends(front);
-    Some(high - FRONT_COVERED.min(high - low))
+    Some((high - FRONT_COVERED.min(high - low)).min(front[1] + DOOR_STEP))
 }
 
 /// The lowest and the highest of these.
