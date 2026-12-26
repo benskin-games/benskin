@@ -66,6 +66,8 @@ const NEVER_OPENED = [
   // `has_a_fine_copy` in `show/walking/far.rs`.
   FINE_PEOPLE,
   new RegExp(`^models/(${ONLY_LIGHT.join("|")})\\.glb$`),
+  // The detailed buildings show on a computer only: `detailed_on` in `show/town_look/detailed.rs`.
+  /^models\/building-.+-fine(-light)?\.glb$/,
 ];
 
 /** Whether a phone needs this file or folder, given from the folder of the assets on. */
