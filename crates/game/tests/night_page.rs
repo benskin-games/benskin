@@ -22,6 +22,7 @@ use benskin::{
         night::{Morning, NightPlugin},
     },
     view::ViewPlugin,
+    weather::Day,
 };
 use benskin_sim::{
     night::Bill, parts::Broken, relief::Relief, story::Language, tariffs::Tariffs, wallet::Wallet,
@@ -132,6 +133,10 @@ fn a_key_repairs_the_bike_once_before_the_night_and_the_morning_shows_it() {
     assert!(broken(&mut app).is_empty());
     assert_eq!(wallet(&app), Wallet { cash: 200, mobile: -7_650 });
     assert!(!shows(&mut app, "stays broken"));
+    // Who rides on after the repair still finds it on the bill, and only once.
+    tap(&mut app, KeyCode::Escape);
+    assert!(!shows(&mut app, "End the day here?"));
+    tap(&mut app, KeyCode::KeyB);
     tap(&mut app, KeyCode::Enter);
     assert!(shows(&mut app, "Day 2"));
     assert!(
@@ -142,6 +147,38 @@ fn a_key_repairs_the_bike_once_before_the_night_and_the_morning_shows_it() {
         bills.iter().map(|bill| (bill.repairs, bill.total())).collect::<Vec<_>>(),
         [(price, price + 200 - 7_650 - wallet(&app).total())]
     );
+    // The next night does not list it again.
+    for key in [KeyCode::Enter, KeyCode::KeyB, KeyCode::Enter] {
+        tap(&mut app, key);
+    }
+    let bills = &app.world().resource::<Bills>().0;
+    assert_eq!(bills.iter().map(|bill| bill.repairs).collect::<Vec<_>>(), [price, 0]);
+}
+
+/// Lets the hours pass at once, up to this one. 26 is 2:00.
+fn wait_until(app: &mut App, hour: f32) {
+    let mut day = app.world_mut().resource_mut::<Day>();
+    *day = day.clone().at_hour(hour);
+    (0..5).for_each(|_| app.update());
+}
+
+#[test]
+fn a_repair_before_a_night_of_work_is_not_on_the_bill_of_the_next_day() {
+    let mut app = start(Wallet { cash: 90_000, mobile: 0 });
+    for key in [KeyCode::KeyB, KeyCode::KeyR, KeyCode::Escape] {
+        tap(&mut app, key);
+    }
+    assert!(broken(&mut app).is_empty());
+    wait_until(&mut app, 26.0);
+    assert!(shows(&mut app, "Work all night"), "the page opens once by itself");
+    tap(&mut app, KeyCode::Escape);
+    wait_until(&mut app, 31.0);
+    assert!(app.world().resource::<Bills>().0.is_empty(), "he did not sleep");
+    for key in [KeyCode::KeyB, KeyCode::Enter] {
+        tap(&mut app, key);
+    }
+    let bills = &app.world().resource::<Bills>().0;
+    assert_eq!(bills.iter().map(|bill| bill.repairs).collect::<Vec<_>>(), [0]);
 }
 
 #[test]
