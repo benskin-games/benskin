@@ -256,10 +256,10 @@ impl Look {
             (Level::Light, false) if is_tall => Reach { whole: 16.0, middle: 65.0 },
             (Level::Least, true) => Reach { whole: 8.0, middle: 25.0 },
             // Every packet on the shelves of a shop is a part, so shops are the heaviest of all.
-            (Level::Least, false) if self.sells() => Reach { whole: 13.0, middle: 65.0 },
+            (Level::Least, false) if self.sells() => Reach { whole: 11.0, middle: 65.0 },
             (Level::Least, false) => Reach { whole: 20.0, middle: 65.0 },
             (Level::Light, true) => Reach { whole: 10.0, middle: 35.0 },
-            (Level::Light, false) if self.sells() => Reach { whole: 14.0, middle: 65.0 },
+            (Level::Light, false) if self.sells() => Reach { whole: 12.0, middle: 65.0 },
             (Level::Light, false) => Reach { whole: 22.0, middle: 65.0 },
             (Level::Medium, true) => Reach { whole: 30.0, middle: 85.0 },
             // Close by, a house has 12,000 triangles.

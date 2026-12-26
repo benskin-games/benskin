@@ -107,7 +107,7 @@ pub(super) const STANDING: [Standing; 119] = {
         at(CattleRamp, 626.5, 244.0, RIGHT),
         at(ZebuStatue, 627.0, 222.0, RIGHT),
         // They show from the roads that come in.
-        at(TallBuilding, -17.0, 50.7, RIGHT),
+        at(TallBuilding, -17.0, 38.0, RIGHT),
         at(TallBuilding, -17.0, 96.0, RIGHT),
         at(TallBuilding, 17.0, -66.6, LEFT),
         // The landmark, where the roads to the other towns meet.
