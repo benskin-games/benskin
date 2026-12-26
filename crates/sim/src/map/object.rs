@@ -10,6 +10,8 @@ pub enum Crop {
     Banana,
     /// Low trees with large leaves, whose fruit grows on the trunk.
     Cocoa,
+    /// Tea: two pieces of hedge, cut flat, which go on in the next plant of the row.
+    Tea,
 }
 
 impl Crop {
@@ -19,6 +21,7 @@ impl Crop {
         match self {
             Self::Banana => ObjectKind::BananaPlant,
             Self::Cocoa => ObjectKind::SmallTree,
+            Self::Tea => ObjectKind::Bush,
         }
     }
 }
@@ -139,6 +142,7 @@ impl ObjectKind {
         match self {
             // More of them stand around the one in the middle.
             Self::Crop(Crop::Banana) => 3.6,
+            Self::Crop(Crop::Tea) => 2.0,
             Self::Crop(crop) => crop.plain().room(),
             Self::LargeTree => 2.8,
             Self::Palm | Self::Billboard => 2.3,

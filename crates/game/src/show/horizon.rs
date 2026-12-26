@@ -132,7 +132,7 @@ fn raise(
     commands.spawn((
         Name::new("Horizon"),
         wanted,
-        Mesh3d(meshes.add(land::mesh(middle.into(), wanted.is_light))),
+        Mesh3d(meshes.add(land::mesh(middle.into(), wanted.region, wanted.is_light))),
         MeshMaterial3d(materials.add(Slopes::default())),
         NotShadowCaster,
         NotShadowReceiver,
@@ -145,11 +145,17 @@ pub(crate) fn color(
     (light, air, day): (Res<StreetLight>, Res<Air>, Res<Day>),
     camera: Single<&Transform, (Eye, Without<Horizon>)>,
     mut materials: ResMut<Assets<Slopes>>,
-    mut horizons: Query<(&MeshMaterial3d<Slopes>, &mut Transform), With<Horizon>>,
+    mut horizons: Query<(&MeshMaterial3d<Slopes>, &mut Transform, &Horizon)>,
 ) {
-    for (material, mut place) in &mut horizons {
-        place.translation = Vec3::new(camera.translation.x, 0.0, camera.translation.z);
-        let look = Look::of(&Daylight::at(day.hour()), &light, &air);
+    for (material, mut place, horizon) in &mut horizons {
+        place.translation = camera.translation;
+        // A town on a slope takes the eye up with it. A level one does not.
+        let is_level = horizon.region.lies_on(0.0, 0.0) == 0.0;
+        if is_level {
+            place.translation.y = 0.0;
+        }
+        let mut look = Look::of(&Daylight::at(day.hour()), &light, &air);
+        look.sky.w = if is_level { 0.0 } else { 1.0 };
         if materials.get(&material.0).is_some_and(|it| it.look != look)
             && let Some(mut slopes) = materials.get_mut(&material.0)
         {

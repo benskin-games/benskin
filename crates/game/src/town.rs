@@ -102,6 +102,13 @@ pub(crate) struct Things {
 }
 
 impl Things {
+    /// A town that has nothing but this building.
+    #[cfg(test)]
+    pub(crate) fn only(building: Building) -> Self {
+        let at = building.area.middle().into();
+        Self { all: vec![(at, Thing::Building(building), None)], ..default() }
+    }
+
     /// Takes something off the map until the next day. Says whether it was there.
     pub(crate) fn lose(&mut self, entity: Entity) -> bool {
         let Some(number) = self.all.iter().position(|it| it.2 == Some(entity)) else {

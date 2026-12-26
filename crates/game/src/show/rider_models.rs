@@ -5,6 +5,7 @@
 //! loaded, and far away at the lightest level.
 
 mod bikes;
+mod in_water;
 mod signals;
 
 use std::f32::consts::FRAC_PI_2;
@@ -98,7 +99,7 @@ impl Plugin for RiderModelsPlugin {
                             .and_then(not(resource_exists::<FineBikes>)),
                     ),
                     build_fine_bikes.run_if(resource_exists::<FineFile>),
-                    (dress, choose_the_bike, show_the_clients)
+                    (dress, choose_the_bike, show_the_clients, in_water::show)
                         .chain()
                         .run_if(resource_exists::<Bikes>),
                     find_the_limbs,

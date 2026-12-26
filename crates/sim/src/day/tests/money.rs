@@ -81,6 +81,7 @@ fn wallet_after_sixty_linked_days(tariffs: &Tariffs) -> Wallet {
         driver.wallet = report.wallet;
         driver.broken = report.broken;
         driver.respect = report.respect;
+        driver.closed = report.closed;
     }
     driver.wallet
 }

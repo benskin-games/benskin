@@ -12,6 +12,8 @@ use crate::{
     bike_motion::{self, Moving},
     bike_view::BETWEEN_THE_AXLES,
     client::{self, Client, Passenger},
+    drenched::Drenched,
+    duck::bent_on_the_bike,
     riders::Waving,
     runaway::{Flees, Runner},
     runaway_view::{lean, leans},
@@ -208,11 +210,11 @@ fn leave_the_box(mut commands: Commands, clients: Query<Entity, StillABox>) {
 pub(crate) fn sit(
     time: Res<Time<Fixed>>,
     bikes: Query<&Moving>,
-    clients: Query<(&Sits, &Seat, &Transform, &ChildOf)>,
+    clients: Query<(&Sits, &Seat, &Transform, &ChildOf, Option<&Drenched>)>,
     mut models: Query<&mut Transform, Without<Sits>>,
     mut players: Query<&mut AnimationPlayer>,
 ) {
-    for (sits, seat, client, bike) in &clients {
+    for (sits, seat, client, bike, drenched) in &clients {
         let (Some(body), Ok(moving)) = (&sits.0, bikes.get(bike.parent())) else { continue };
         let pose = moving.shown(time.overstep_fraction());
         // They look towards `+z` in their file, and the bike towards `-z`.
@@ -228,7 +230,8 @@ pub(crate) fn sit(
         if let Ok(mut player) = players.get_mut(body.player)
             && let Some(clip) = player.animation_mut(body.ride)
         {
-            clip.seek_to((pose.sway / BENT).clamp(0.0, 1.0) * LASTS);
+            let bent = (pose.sway / BENT).clamp(0.0, 1.0);
+            clip.seek_to(bent.max(bent_on_the_bike(drenched)) * LASTS);
         }
     }
 }

@@ -165,6 +165,11 @@ fn finish_reading(mut commands: Commands, mut reading: ResMut<Reading>) {
     }
 }
 
+/// The material of this mesh is a changed copy of that one, and streams the same texture. The copy itself
+/// may no longer say which file its texture came from.
+#[derive(Component, Debug, Clone)]
+pub(crate) struct CopyOf(pub(crate) Handle<StandardMaterial>);
+
 /// What is known of the materials and the meshes that something showed so far.
 #[derive(Default)]
 struct Known {
@@ -180,6 +185,7 @@ type Painted<'a> = (
     &'a Mesh3d,
     &'a GlobalTransform,
     Has<StreamedTexture>,
+    Option<&'a CopyOf>,
 );
 type Repainted = Or<(Changed<MeshMaterial3d<StandardMaterial>>, Changed<Mesh3d>)>;
 
@@ -199,11 +205,12 @@ fn stream(
     let known = &mut *known;
     let asked: Vec<_> = waiting.drain(..).chain(&changed).collect();
     for entity in asked {
-        let Ok((_, paint, mesh, place, streams_now)) = painted.get(entity) else { continue };
+        let Ok((_, paint, mesh, place, streams_now, copy)) = painted.get(entity) else { continue };
+        let paint = copy.map_or(&paint.0, |copy| &copy.0);
         let texture = if let Some(&texture) = known.materials.get(&paint.id()) {
             texture
         } else {
-            let Some(material) = materials.get(&paint.0) else {
+            let Some(material) = materials.get(paint) else {
                 waiting.push(entity);
                 continue;
             };
@@ -301,6 +308,33 @@ mod tests {
         assert!(second.is_some() && second != first);
         assert_eq!(wears(&plain), None);
         assert_eq!(wears(&zebu), first);
+    }
+
+    /// The copy has no file to its name, as when its texture streams already.
+    #[test]
+    fn a_changed_copy_streams_the_texture_of_the_first_material() {
+        let mut app = App::new();
+        app.add_plugins((
+            TaskPoolPlugin::default(),
+            bevy::time::TimePlugin,
+            AssetPlugin::default(),
+        ))
+        .init_asset::<Image>()
+        .init_asset::<Mesh>()
+        .init_asset::<StandardMaterial>()
+        .add_plugins(StreamingPlugin::<StandardMaterial>::default())
+        .add_systems(Update, stream)
+        .insert_resource(parse("[textures.\"zebu\"]\nlargest = 2048\n").unwrap());
+        let texture = app.world().resource::<AssetServer>().load("models/zebu-small.png");
+        let mut materials = app.world_mut().resource_mut::<Assets<StandardMaterial>>();
+        let zebu = StandardMaterial { base_color_texture: Some(texture), ..default() };
+        let zebu = materials.add(zebu);
+        let copy = materials.add(StandardMaterial::default());
+        let mesh = app.world_mut().resource_mut::<Assets<Mesh>>().add(Rectangle::default());
+        let body = (Mesh3d(mesh), MeshMaterial3d(copy), CopyOf(zebu));
+        let body = app.world_mut().spawn(body).id();
+        app.update();
+        assert!(app.world().get::<StreamedTexture>(body).is_some());
     }
 
     #[test]
