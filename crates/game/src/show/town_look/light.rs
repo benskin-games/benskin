@@ -204,8 +204,8 @@ impl Look {
             // Its food has up to 30,000 triangles, so its light copy takes over earlier: see
             // `whole_food`.
             return match level {
-                Level::Least => Reach { whole: 5.0, middle: 25.0 },
-                Level::Light => Reach { whole: 5.4, middle: 35.0 },
+                Level::Least => Reach { whole: 4.0, middle: 25.0 },
+                Level::Light => Reach { whole: 5.0, middle: 35.0 },
                 Level::Medium if matches!(self, Self::Beside(_)) => {
                     Reach { whole: 9.0, middle: 110.0 }
                 }
