@@ -46,6 +46,8 @@ impl Look {
             return port::most_from_afar(self);
         }
         match self {
+            Self::Building(kind, _) if hospital::models(kind).is_some() => hospital::MOST,
+            Self::Building(kind, _) if kind.is_of_a_quarry() => quarry::most_from_afar(kind),
             Self::Building(..) if self.textured().is_some() => ministry_look::MOST_FROM_AFAR,
             // No light level shows it.
             Self::Tree(_) => [900, 240],
@@ -57,7 +59,6 @@ impl Look {
             Self::Object(ObjectKind::LargeTree) => [333, 108],
             Self::Object(ObjectKind::SmallTree) => [130, 72],
             Self::Object(ObjectKind::Bush) => [100, 36],
-            Self::Building(kind, _) if hospital::models(kind).is_some() => hospital::MOST,
             // This look replaces the whole one on the light levels: see `reach`.
             Self::Building(BuildingKind::Villa, 2..) => [560, 30],
             // The leaves of its gate are small parts.
@@ -79,7 +80,6 @@ impl Look {
             // The mast is thin, and it shows from far away.
             Self::Building(BuildingKind::Floodlight, _) => [160, 40],
             Self::Building(BuildingKind::MarketShed, _) => [240, 30],
-            Self::Building(kind, _) if kind.is_of_a_quarry() => quarry::most_from_afar(kind),
             // A wall without windows does not look like flats.
             Self::Building(BuildingKind::TallBuilding, _) => [360, 20],
             Self::Building(BuildingKind::Unfinished, 0) => [300, 108],

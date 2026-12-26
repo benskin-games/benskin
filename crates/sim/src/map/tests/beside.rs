@@ -138,7 +138,8 @@ fn every_building_looks_at_its_street() {
             continue;
         }
         // So it is in a scrapyard: only its gate and the fence beside that look at the lane.
-        if yards.iter().any(|it| it.ground().grown(1.5).overlaps(area)) {
+        let is_in_a_yard = yards.iter().any(|it| it.ground().grown(1.5).overlaps(area));
+        if is_in_a_yard && kind != BuildingKind::ScrapGate {
             continue;
         }
         // Nor do the rows of the port look at any.
