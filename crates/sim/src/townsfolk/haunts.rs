@@ -25,7 +25,9 @@ const GETS_UP: f32 = 1.7;
 /// Nobody else lingers this near to that place, in metres.
 const FREE_FRONT: f32 = 2.1;
 
-/// One plant of tea out of this many has someone beside it.
+/// How far from the middle of a bush of coffee its picker stands, in metres.
+const BESIDE_COFFEE: f32 = 1.35;
+/// One plant of tea or coffee out of this many has someone beside it.
 const PLANTS_FOR_ONE: u64 = 40;
 /// The hours of work in a field.
 const WORKS: (f32, f32) = (6.5, 17.0);
@@ -39,7 +41,7 @@ pub enum HauntKind {
     Counter,
     /// They sit at a table in front of a bar.
     Table,
-    /// They pick tea between two rows.
+    /// They pick tea or coffee between two rows.
     Field,
 }
 
@@ -191,15 +193,18 @@ fn tables(building: &Building, streets: &[Street]) -> impl Iterator<Item = Haunt
     })
 }
 
-/// Someone who picks the tea of this plant. A plant is two rows, and they stand between them.
+/// Someone who picks tea or coffee here. A plant of tea is two rows, and they stand between them. They
+/// stand in front of a bush of coffee.
 fn between_the_rows(plant: &Object) -> Option<Haunt> {
-    if plant.kind != ObjectKind::Crop(Crop::Tea) {
-        return None;
-    }
+    let away = match plant.kind {
+        ObjectKind::Crop(Crop::Tea) => 0.0,
+        ObjectKind::Crop(Crop::Coffee) => BESIDE_COFFEE,
+        _ => return None,
+    };
     let (x, z) = plant.at;
     let seed = mixed(u64::from(z.to_bits()) << 32 | u64::from(x.to_bits()));
     let side = if seed & 1 == 0 { 1.0 } else { -1.0 };
-    let haunt = Haunt::new(HauntKind::Field, plant.at, (0.0, side), Life::Trade);
+    let haunt = Haunt::new(HauntKind::Field, (x, z - side * away), (0.0, side), Life::Trade);
     (seed >> 8).is_multiple_of(PLANTS_FOR_ONE).then_some(Haunt { is_late: false, ..haunt })
 }
 
