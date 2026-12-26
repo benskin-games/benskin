@@ -20,6 +20,11 @@ const AT_A_BAR: f32 = 0.8;
 /// Nobody lingers this near to a police check, in metres.
 const FREE_CHECK: f32 = 25.0;
 
+/// Whoever gets up from a table stands this far in front of it, in metres.
+const GETS_UP: f32 = 1.7;
+/// Nobody else lingers this near to that place, in metres.
+const FREE_FRONT: f32 = 2.1;
+
 /// What someone does at a place.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum HauntKind {
@@ -60,10 +65,15 @@ impl Haunts {
         let checks = map.places.iter().filter(|it| it.kind == PlaceKind::PoliceCheck);
         let checks: Vec<Place> = checks.map(|it| it.at).collect();
         let is_free = |at: Place| checks.iter().all(|it| length(minus(at, *it)) > FREE_CHECK);
-        let beside = map.streets.iter().flat_map(beside);
         let buildings = map.buildings();
         let counters = buildings.iter().filter_map(|it| counter(it, &map.streets));
-        let tables = buildings.iter().flat_map(|it| tables(it, &map.streets));
+        let tables: Vec<_> = buildings.iter().flat_map(|it| tables(it, &map.streets)).collect();
+        let fronts: Vec<Place> =
+            tables.iter().map(|it| before_the_table(it.at, it.towards).0).collect();
+        // Or they would stand in the guests who get up.
+        let is_apart =
+            |it: &Haunt| fronts.iter().all(|front| length(minus(it.at, *front)) > FREE_FRONT);
+        let beside = map.streets.iter().flat_map(beside).filter(is_apart);
         Self(beside.chain(counters).chain(tables).filter(|it| is_free(it.at)).collect())
     }
 
@@ -160,6 +170,12 @@ pub(super) fn chair(table: Place, (x, z): Place, guest: usize) -> (Place, Place)
     // The front of the bar looks towards (-z, x).
     let place = (table.0 + x * right - z * back, table.1 + z * right + x * back);
     (place, (-x * side, -z * side))
+}
+
+/// The place in front of a table for those who get up from it. They look at the street.
+pub(super) fn before_the_table(table: Place, (x, z): Place) -> (Place, Place) {
+    let front = (-z, x);
+    ((table.0 + front.0 * GETS_UP, table.1 + front.1 * GETS_UP), front)
 }
 
 /// Where someone really stands at this place, away from those who are `taken` already.
