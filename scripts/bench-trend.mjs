@@ -15,7 +15,6 @@ const COLUMNS = [
   ["Triangles, most", (night) => night.triangles],
   ["Draw calls, most", (night) => night.draw_calls],
   ["Memory, peak (MB)", (night) => night.memory_mb],
-  ["Browser, compressed (MB)", (night) => night.browser_mb],
   ["Processor", (night) => night.processor],
 ];
 
@@ -45,13 +44,12 @@ function readHistory(path) {
 const number = (value) => (typeof value === "number" ? value : null);
 const show = (value) => String(value ?? "-").replaceAll("|", "/");
 
-const [historyPath, ridePath, sizePath, ...physicsPaths] = process.argv.slice(2);
-if (!sizePath) {
-  fail("Give the files: bench-trend history.jsonl ride.json size.json [physics.json ...]");
+const [historyPath, ridePath, ...physicsPaths] = process.argv.slice(2);
+if (!ridePath) {
+  fail("Give the files: bench-trend history.jsonl ride.json [physics.json ...]");
 }
-// A ride or a size that failed leaves a gap in the night, not a night without a trace.
+// A ride that failed leaves a gap in the night, not a night without a trace.
 const ride = existsSync(ridePath) ? read(ridePath) : {};
-const size = existsSync(sizePath) ? read(sizePath) : {};
 // The best of the runs without a picture, as in `bench-gate.mjs`.
 const physics = physicsPaths
   .filter(existsSync)
@@ -69,7 +67,6 @@ history.push({
   triangles: number(ride.triangles?.worst),
   draw_calls: number(ride.draw_calls?.worst),
   memory_mb: number(ride.memory_mb),
-  browser_mb: number(size.compressed) && Math.round(size.compressed / 10_000) / 100,
 });
 const kept = history.slice(-KEPT);
 writeFileSync(historyPath, kept.map((night) => `${JSON.stringify(night)}\n`).join(""));

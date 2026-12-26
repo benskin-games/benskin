@@ -14,8 +14,10 @@ use bevy::{
 };
 
 use crate::{
+    bike_in_water,
     bike_view::{BikeModel, HasParts},
     quality::QualityChoice,
+    travel::Stays,
 };
 
 /// Joins the parts of the bike on the levels that need few draw calls.
@@ -25,7 +27,7 @@ impl Plugin for BikeJoinedPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<Groups>().add_systems(
             PostUpdate,
-            (sort_the_parts, join.run_if(resource_changed::<Groups>))
+            (sort_the_parts, join.run_if(resource_changed::<Groups>), bike_in_water::show)
                 .chain()
                 .after(VisibilitySystems::VisibilityPropagate)
                 .before(VisibilitySystems::CheckVisibility)
@@ -36,11 +38,15 @@ impl Plugin for BikeJoinedPlugin {
 
 /// Draws several parts of the bike at once.
 #[derive(Component)]
+#[require(Stays)]
 pub struct Joined;
 
 /// A part that a [`Joined`] mesh draws.
 #[derive(Component)]
 pub struct DrawnTogether;
+
+/// Each part, with the mesh that shows it.
+pub(crate) type Parts = [(Entity, AssetId<Mesh>)];
 
 /// Meshes that can be drawn together: the same material and the same attributes.
 #[derive(Clone, PartialEq)]
@@ -58,7 +64,14 @@ struct Group {
 
 /// All that is drawn together now.
 #[derive(Resource, Default, PartialEq)]
-struct Groups(Vec<Group>);
+pub(crate) struct Groups(Vec<Group>);
+
+impl Groups {
+    /// The parts that are drawn together, whatever they are made of.
+    pub(crate) fn parts(&self) -> impl Iterator<Item = Entity> {
+        self.0.iter().flat_map(|group| &group.parts).map(|&(part, _)| part)
+    }
+}
 
 type Part =
     (&'static Mesh3d, &'static MeshMaterial3d<StandardMaterial>, &'static InheritedVisibility);
@@ -109,7 +122,7 @@ fn join(
         commands.entity(part).try_remove::<(DrawnTogether, RenderLayers)>();
     }
     for group in &groups.0 {
-        let Some(mesh) = joined_mesh(group, &meshes) else { continue };
+        let Some(mesh) = joined_mesh(&group.parts, &meshes) else { continue };
         let joints: Vec<_> = group.parts.iter().map(|&(part, _)| part).collect();
         // Every part keeps its vertices in its own space, so nothing has to be undone.
         let poses = poses.add(vec![Mat4::IDENTITY; joints.len()]);
@@ -160,9 +173,9 @@ fn groups_in(
 }
 
 /// One mesh with every part, where each vertex follows the part it came from.
-fn joined_mesh(group: &Group, meshes: &Assets<Mesh>) -> Option<Mesh> {
+pub(crate) fn joined_mesh(parts: &Parts, meshes: &Assets<Mesh>) -> Option<Mesh> {
     let mut all: Option<Mesh> = None;
-    for (joint, &(_, mesh)) in (0_u16..).zip(&group.parts) {
+    for (joint, &(_, mesh)) in (0_u16..).zip(parts) {
         let mut part = meshes.get(mesh)?.clone();
         let vertices = part.count_vertices();
         let joints = VertexAttributeValues::Uint16x4(vec![[joint, 0, 0, 0]; vertices]);

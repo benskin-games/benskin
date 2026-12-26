@@ -1,4 +1,5 @@
 use benskin_sim::{
+    crossing::Kind,
     parts::{Broken, Part},
     shop::{Item, Kit},
     theft::loan::Loan,
@@ -6,11 +7,23 @@ use benskin_sim::{
 };
 use bevy::prelude::*;
 
-use super::{AfterTheScene, Scene, Stage, Unit, unit};
-use crate::{bike::Bike, theft::Lent};
+use super::{AfterTheScene, Scene, Stage, Unit, ready::is_ready, unit};
+use crate::{
+    bike::Bike, camera::CameraMode, crossing::add_party, ground::Shape, on_foot::ChangeSeat,
+    riders::Traffic, theft::Lent,
+};
+
+/// How often the driver changes his mind, in seconds.
+const CHANGES: f32 = 3.0;
+/// Where the herd crosses behind the bike, along `z`, in metres.
+const BEHIND: f32 = 14.0;
 
 pub(super) const UNITS: &[Unit] = &[
     unit("whole", "Nothing is broken", |_, _| {}),
+    unit("gets-off", "The driver gets off and on again, over and over", |app, scene| {
+        scene.client = None;
+        app.add_systems(FixedUpdate, change_seats.run_if(is_ready));
+    }),
     unit("all", "Every part is broken", |_, scene| scene.broken = Broken::ALL),
     unit("headlamp", "A broken headlamp, at night", |_, scene| {
         scene.hour = 21.0;
@@ -24,6 +37,15 @@ pub(super) const UNITS: &[Unit] = &[
     unit("mudguard", "A broken mudguard", |_, scene| breaks(scene, Part::Mudguard)),
     unit("seat", "A torn seat", |_, scene| breaks(scene, Part::Seat)),
     unit("mirror", "A broken mirror", |_, scene| breaks(scene, Part::Mirror)),
+    unit("mirrors", "From the eyes of the driver: a herd and riders behind him", |app, _| {
+        let look = |mut commands: Commands, shape: Res<Shape>, mode: Option<ResMut<CameraMode>>| {
+            add_party(&mut commands, &shape, Kind::Herd, 3, BEHIND);
+            if let Some(mut mode) = mode {
+                *mode = CameraMode::Driver;
+            }
+        };
+        app.insert_resource(Traffic::default()).add_systems(Stage, look.in_set(AfterTheScene));
+    }),
     unit("engine", "A broken engine", |_, scene| breaks(scene, Part::Engine)),
     unit("chain", "A chain that slips", |_, scene| breaks(scene, Part::Chain)),
     unit("brakes", "Bad brakes", |_, scene| breaks(scene, Part::Brakes)),
@@ -45,4 +67,12 @@ pub(super) const UNITS: &[Unit] = &[
 
 fn breaks(scene: &mut Scene, part: Part) {
     scene.broken = scene.broken.with(part);
+}
+
+fn change_seats(time: Res<Time>, mut since: Local<f32>, mut seat: MessageWriter<ChangeSeat>) {
+    *since += time.delta_secs();
+    if *since > CHANGES {
+        *since = 0.0;
+        seat.write(ChangeSeat);
+    }
 }

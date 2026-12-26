@@ -14,10 +14,18 @@ use benskin_sim::{
 use benskin_streaming::domain::near::Band;
 use bevy::prelude::*;
 
-use crate::{bike, on_foot::Player, street, work::Work};
+use crate::{
+    bike,
+    on_foot::Player,
+    street,
+    travel::{MapStage, OnEachMap},
+    work::Work,
+};
 
+mod banks;
 mod grid;
 
+pub use banks::{Banks, Span};
 use grid::main_columns;
 pub use grid::{
     Grid, ROWS, SIDE_CELLS, WITH_A_STREET, columns, even, smooth_grid, stretches, yards, yards_grid,
@@ -191,8 +199,8 @@ impl Plugin for GroundPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<Shape>()
             .init_resource::<Town>()
-            .add_systems(Startup, spawn.in_set(crate::Builds::Ground))
-            .add_systems(PostStartup, load_around_the_bike)
+            .on_each_map(MapStage::Now, || (spawn, banks::spawn).in_set(crate::Builds::Ground))
+            .on_each_map(MapStage::After, || load_around_the_bike)
             .add_systems(FixedUpdate, load_around_the_bike.before(bike::drive));
     }
 }

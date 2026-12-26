@@ -8,12 +8,12 @@ use benskin_sim::{
     passenger::{Stage, Trip, plans_to_flee},
 };
 use bevy::prelude::*;
-use fastrand::Rng;
 
 use crate::{
     bike::{self, Bike},
     bike_motion::OnStand,
     client::{self, Client, Passenger},
+    climbing::{Climbs, end_the_ride},
     ground::Town,
     knock::Knocked,
     purse::Purse,
@@ -21,14 +21,14 @@ use crate::{
     rivals::Taken,
     runaway::{self, Flees, Prices, Runner},
     second_client::{Asks, Seat},
+    seeds::{Behaviour, Seeds, dice_at},
     strangers::{Meeting, OnBoard},
     theft::StolenBike,
+    travel::{MapStage, OnEachMap},
     way_home::GotOff,
     weather::Day,
 };
 
-/// The same seed always gives the same clients.
-const SEED: u64 = 28;
 /// A client gets on from this far, in metres.
 pub(crate) const NEXT_TO: f32 = 4.0;
 /// A bike slower than this has stopped, in metres per second.
@@ -93,8 +93,9 @@ pub struct RidesPlugin;
 
 impl Plugin for RidesPlugin {
     fn build(&self, app: &mut App) {
-        app.add_message::<Taken>()
-            .add_systems(PreStartup, find_the_places)
+        app.init_resource::<Seeds>()
+            .add_message::<Taken>()
+            .on_each_map(MapStage::Before, || find_the_places)
             .add_systems(PostStartup, send_the_first_client.after(client::seat_first_client))
             .add_systems(
                 FixedUpdate,
@@ -129,12 +130,14 @@ pub(crate) fn send_the_first_client(
 fn pass_time(
     time: Res<Time>,
     bike: Single<(&Transform, &LinearVelocity), With<Bike>>,
-    mut clients: Query<(&mut Client, &mut Patience)>,
+    mut clients: Query<(Entity, &mut Client, &mut Patience)>,
+    climbers: Query<&Climbs>,
 ) {
     let moves = bike.1.dot(bike::heading(bike.0)).abs() > STOPPED;
-    for (mut client, mut patience) in &mut clients {
+    for (entity, mut client, mut patience) in &mut clients {
         patience.runs |= moves;
-        if patience.runs {
+        // Nobody blames the driver for the time that they need themselves.
+        if patience.runs && !climbers.iter().any(|climbs| climbs.seat == entity) {
             patience.deadline.pass(time.delta_secs(), client.comfort_mut());
         }
     }
@@ -158,21 +161,15 @@ pub(crate) fn arrive(
                 wallet.cash += paid;
                 wallet.pay(prices.0.costs.fuel_per_ride);
             });
-            commands.entity(entity).despawn();
+            end_the_ride(&mut commands, entity);
             got_off.write(GotOff { client: entity, who: who.copied(), to: Some(goes_to.0) });
             info!("the client pays {paid} FCFA");
         }
     }
 }
 
-type WhoWaves = (
-    Entity,
-    &'static mut Waving,
-    &'static Passenger,
-    &'static Transform,
-    &'static mut Visibility,
-    Option<&'static Asks>,
-);
+type WhoWaves =
+    (Entity, &'static mut Waving, &'static Passenger, &'static Transform, Option<&'static Asks>);
 
 type Ridden = (With<Bike>, Without<OnStand>, Without<Knocked>);
 
@@ -186,7 +183,7 @@ pub(crate) fn get_on(
     (mut seated, strangers): (Query<&mut Client>, Query<(), With<OnBoard>>),
     (runners, stolen): (Query<&Runner>, Query<&StolenBike>),
     mut waving: Query<WhoWaves, Without<Bike>>,
-    (mut day, mut rides, mut stood): (ResMut<Day>, Local<u64>, Local<f32>),
+    (seeds, mut day, mut rides, mut stood): (Res<Seeds>, ResMut<Day>, Local<u64>, Local<f32>),
 ) {
     let before = std::mem::take(&mut *stood);
     let (bike, place, velocity) = *bike;
@@ -201,7 +198,7 @@ pub(crate) fn get_on(
     let next = waving.iter_mut().find(|(waits, waving, who, client, ..)| {
         waving.waits() && near(client) && meeting.lets_on(*waits, **who)
     });
-    let Some((_, mut waving, &who, waited, mut visibility, asks)) = next else { return };
+    let Some((waits, mut waving, &who, waited, asks)) = next else { return };
     if on_board > 0 {
         *stood = before + time.delta_secs();
         if *stood < pair::STANDS {
@@ -215,11 +212,12 @@ pub(crate) fn get_on(
         info!("a second client gets on");
     }
     taken.write(Taken { at: waited.translation, by: bike });
-    waving.leaves(&mut visibility);
+    waving.comes();
     *rides += 1;
-    let mut rng = Rng::with_seed(SEED ^ rides.wrapping_mul(0x9E37_79B9_7F4A_7C15));
+    let mut rng = dice_at(seeds.of(Behaviour::Rides), *rides);
     let roll = rng.f32();
     let mut client = commands.spawn((client::seated(who), Seat::after(on_board), ChildOf(bike)));
+    let seat = client.id();
     let from = (place.translation.x, place.translation.z);
     let chosen = places.0.choose(from, rng.f32());
     if let Some(to) = asks.map(|asks| asks.0.into()).or(chosen) {
@@ -231,6 +229,9 @@ pub(crate) fn get_on(
     } else {
         client.insert(Travels::default());
     }
+    // They sit for the rules. The player sees them come.
+    let climbs = Climbs::client((seat, Some(who)), 0.0, place, waited.translation, false);
+    commands.entity(waits).insert(climbs);
 }
 
 #[cfg(test)]

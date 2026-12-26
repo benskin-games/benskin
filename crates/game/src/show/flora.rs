@@ -14,6 +14,7 @@ use crate::{
 };
 
 mod bark;
+mod copse;
 mod crown;
 mod garden;
 mod leafy;
@@ -25,6 +26,7 @@ mod room;
 mod sheet;
 mod trees;
 
+pub(crate) use copse::{Copse, Nursery, Seen};
 pub(crate) use leafy::{FloraPlugin, Leafy, PlantPaint};
 use plant::Plant;
 pub(crate) use room::{Shapes, Solid, as_it_grew};
@@ -87,8 +89,8 @@ pub(crate) fn mesh(look: Look, detail: Detail) -> Mesh {
 }
 
 /// The dark patch that this plant leaves on the ground.
-pub(crate) fn patch(look: Look) -> Option<Mesh> {
-    patch::patch_under(&Shade::new(grown(look, Detail::Some)?.faces()))
+pub(crate) async fn patch(look: Look) -> Option<Mesh> {
+    patch::patch_under(&Shade::grow(grown(look, Detail::Some)?.faces()).await)
 }
 
 #[cfg(test)]

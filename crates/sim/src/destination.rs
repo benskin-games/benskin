@@ -161,22 +161,18 @@ fn apart(street: &Street, one: (f32, f32), other: (f32, f32)) -> f32 {
 /// Whether someone can live, work or shop there.
 fn has_a_door(kind: BuildingKind) -> bool {
     use BuildingKind::{
-        CattlePen, CattleRamp, CocoaDryer, Display, Goods, PoliceHut, Terrace, Unfinished,
-        WaterTower, ZebuStatue,
+        CarvedPoles, CattlePen, CattleRamp, CocoaDryer, Display, Floodlight, Goal, Goods,
+        PoliceHut, StadiumStand, StadiumTerrace, StadiumWall, Terrace, Unfinished, WaterTower,
+        ZebuStatue,
     };
-    !matches!(
+    let is_a_part = matches!(
         kind,
-        Goods
-            | Terrace
-            | Display
-            | PoliceHut
-            | Unfinished
-            | WaterTower
-            | ZebuStatue
-            | CattlePen
-            | CattleRamp
-            | CocoaDryer
-    )
+        StadiumStand | StadiumTerrace | StadiumWall | Floodlight | Goal | CarvedPoles
+    );
+    let is_for_cattle_or_cocoa = matches!(kind, ZebuStatue | CattlePen | CattleRamp | CocoaDryer);
+    !is_a_part
+        && !is_for_cattle_or_cocoa
+        && !matches!(kind, Goods | Terrace | Display | PoliceHut | Unfinished | WaterTower)
 }
 
 /// The side of the road in front of a building.

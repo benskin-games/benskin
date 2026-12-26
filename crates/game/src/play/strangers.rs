@@ -17,13 +17,14 @@ use crate::{
     bike::{self, Bike},
     bike_motion::OnStand,
     client::{self, Client, Passenger, RideLost},
+    climbing::end_the_ride,
     ground::Town,
-    parts::WORKSHOP,
     police::Check,
-    purse::{KIOSK, Purse},
+    purse::Purse,
     riders::Waving,
     rides::{self, GoesTo, Patience, Places, Travels},
     runaway::{self, Flees, Prices},
+    seeds::{Behaviour, Seeds, dice_at},
     way_home::{self, GotOff},
     weather::Day,
 };
@@ -35,8 +36,6 @@ pub use second_bike::SecondBike;
 pub(crate) use second_bike::follow;
 pub use talk::StrangersTalkPlugin;
 
-/// The same seed always gives the same strangers.
-const SEED: u64 = 33;
 /// A stranger talks to a driver who is this close, in metres.
 const HEARS: f32 = 14.0;
 /// A bike slower than this has stopped, in metres per second.
@@ -107,6 +106,7 @@ impl Plugin for StrangersPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<Meeting>()
             .init_resource::<Cast>()
+            .init_resource::<Seeds>()
             .add_message::<Says>()
             .add_message::<Robbed>()
             .add_systems(
@@ -129,7 +129,7 @@ type WhoWaits = (Entity, &'static Waving, &'static Passenger, &'static Transform
 /// A stranger who is close enough talks to a driver with a free seat.
 fn meet(
     time: Res<Time>,
-    cast: Res<Cast>,
+    (cast, seeds): (Res<Cast>, Res<Seeds>),
     bike: Option<Single<(&Transform, &LinearVelocity), Ridden>>,
     seated: Query<(), With<Client>>,
     waiting: Query<WhoWaits, Without<Bike>>,
@@ -155,7 +155,7 @@ fn meet(
         return;
     };
     if meeting.who != Some((who, turn)) {
-        let mut rng = Rng::with_seed(SEED ^ turn.wrapping_mul(0x9E37_79B9_7F4A_7C15));
+        let mut rng = dice_at(seeds.of(Behaviour::Strangers), turn);
         let stranger = Stranger::met(std::array::from_fn(|_| rng.f32()));
         let stranger = cast.0.unwrap_or(stranger);
         *meeting = Meeting { who: Some((who, turn)), stranger, stood: 0.0 };
@@ -172,7 +172,7 @@ type JustGotOn = (Entity, &'static Passenger, Option<&'static GoesTo>);
 /// The stranger who just got on goes where strangers go, and a bandit has no fare to hold up.
 fn join(
     mut commands: Commands,
-    places: Res<Places>,
+    (places, seeds): (Res<Places>, Res<Seeds>),
     bike: Single<&Transform, With<Bike>>,
     clients: Query<JustGotOn, Added<Client>>,
     meeting: Res<Meeting>,
@@ -181,7 +181,9 @@ fn join(
     for (client, &who, goes_to) in &clients {
         let Some((_, turn)) = meeting.who.filter(|_| who.is_stranger()) else { continue };
         let stranger = meeting.stranger;
-        let mut rng = Rng::with_seed(SEED ^ !turn.wrapping_mul(0x9E37_79B9_7F4A_7C15));
+        let mut rng = Rng::with_seed(
+            seeds.of(Behaviour::Strangers) ^ !turn.wrapping_mul(0x9E37_79B9_7F4A_7C15),
+        );
         let from = bike.translation.xz();
         let mut on_board = commands.entity(client);
         if stranger.is_bandit {
@@ -258,7 +260,7 @@ fn travel(
         let has_business = checks
             .iter()
             .map(|check| check.translation.xz())
-            .chain([KIOSK, WORKSHOP])
+            .chain(town.0.kiosk.into_iter().chain(town.0.workshop).map(Vec2::from))
             .any(|counter| counter.distance(at) < HAS_BUSINESS);
         let step = Step {
             away: goes_to.away(&place),
@@ -281,7 +283,7 @@ fn travel(
             // Someone who is about to flee does so.
             Moment::LetOff if flees => {}
             Moment::GivesUp | Moment::LetOff => {
-                commands.entity(client).despawn();
+                end_the_ride(&mut commands, client);
                 tells.got_off.write(GotOff { client, who: who.copied(), to: None });
                 if stranger.ride.stranger().is_bandit {
                     // Nobody is angry above the empty seat: that tells the driver who it was.

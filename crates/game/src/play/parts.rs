@@ -9,13 +9,15 @@ use benskin_sim::{
     parts::{Broken, Part},
 };
 use bevy::{ecs::system::SystemParam, prelude::*};
-use fastrand::Rng;
 
 use crate::{
     bike::{self, Bike, Driven},
     client::Client,
-    ground::{Ground, Shape},
+    ground::{Ground, Shape, Town},
     purse,
+    seeds::{Behaviour, Dice, Seeds},
+    town::solids,
+    travel::{MapStage, OnEachMap},
 };
 
 /// Size of the workshop, in metres.
@@ -30,8 +32,6 @@ pub const WORKSHOP: Vec2 = Vec2::new(map::WORKSHOP.0, map::WORKSHOP.1);
 const ONE_HIT: f32 = 1.0;
 /// The way out of something that a bike cannot ride over goes up by less than this, from 0 to 1.
 const STEEP: f32 = 0.6;
-/// The same seed always gives the same luck.
-const SEED: u64 = 69;
 
 /// The broken parts of the player's bike.
 #[derive(Component, Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -62,33 +62,33 @@ pub(crate) struct Smashed {
 pub struct PartBroke(pub Part);
 
 /// Decides which hits break something.
-#[derive(Resource)]
-pub(crate) struct Luck(Rng);
+#[derive(Resource, Default)]
+pub(crate) struct Luck(Dice);
 
 /// Breaks parts. `counter.rs` repairs them.
 pub struct PartsPlugin;
 
 impl Plugin for PartsPlugin {
     fn build(&self, app: &mut App) {
-        app.insert_resource(Luck(Rng::with_seed(SEED)))
+        app.init_resource::<Luck>()
+            .init_resource::<Seeds>()
             .add_message::<PartBroke>()
             .add_message::<Smashed>()
             .add_message::<Crashed>()
-            .add_systems(Startup, build_the_workshop.in_set(crate::Builds::Workshop))
+            .on_each_map(MapStage::Now, || build_the_workshop.in_set(crate::Builds::Workshop))
             // `drive` forgets how fast the bike came at an obstacle.
             .add_systems(FixedUpdate, crash.before(bike::drive))
             .add_systems(FixedUpdate, take_hits.after(purse::end_the_day));
     }
 }
 
-fn build_the_workshop(mut commands: Commands, shape: Res<Shape>) {
-    let Vec2 { x, y: z } = WORKSHOP;
-    let solid = Collider::cuboid(WORKSHOP_SIZE.x, WORKSHOP_SIZE.y, WORKSHOP_SIZE.z);
+fn build_the_workshop(mut commands: Commands, shape: Res<Shape>, town: Res<Town>) {
+    let Some((x, z)) = town.0.workshop else { return };
     commands.spawn((
         Name::new("Workshop"),
         Workshop,
         RigidBody::Static,
-        Collider::compound(vec![(Vec3::NEG_X * WORKSHOP_BEHIND, Quat::IDENTITY, solid)]),
+        Collider::compound(solids::workshop()),
         Transform::from_xyz(x, shape.0.height(x, z) + WORKSHOP_SIZE.y / 2.0, z),
         Visibility::default(),
     ));
@@ -184,7 +184,7 @@ pub(crate) fn take_hits(
     time: Res<Time>,
     mut damage: Single<&mut Damage, With<Bike>>,
     mut crashed: MessageReader<Crashed>,
-    mut luck: ResMut<Luck>,
+    (seeds, mut luck): (Res<Seeds>, ResMut<Luck>),
     mut broke: MessageWriter<PartBroke>,
     mut spared: Local<f32>,
 ) {
@@ -194,7 +194,8 @@ pub(crate) fn take_hits(
             continue;
         }
         *spared = ONE_HIT;
-        let breaks = crash.breaks(luck.0.f32(), std::array::from_fn(|_| luck.0.f32()));
+        let luck = luck.0.of(seeds.of(Behaviour::Parts));
+        let breaks = crash.breaks(luck.f32(), std::array::from_fn(|_| luck.f32()));
         for part in breaks.parts() {
             if !damage.0.has(part) {
                 damage.0 = damage.0.with(part);

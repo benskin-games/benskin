@@ -1,12 +1,14 @@
 //! The seller whose stall the player hits.
 
 use avian3d::prelude::*;
+use benskin_sim::noise::{Reaction, Source};
 use bevy::prelude::*;
 
 use super::{AtWork, Worker};
 use crate::{
     bike::{Bike, Driven},
-    town::Built,
+    noise::{self, Hears},
+    town::{Beside, Built},
     walking::{ANGER, Model, Standing},
 };
 
@@ -44,21 +46,43 @@ pub(super) fn shout(
 pub(super) fn shout_at_the_pieces(
     mut commands: Commands,
     mut gone: RemovedComponents<Built>,
+    mut goods: RemovedComponents<Beside>,
     sellers: Sellers,
     models: Calm,
 ) {
-    for stall in gone.read() {
+    for stall in gone.read().chain(goods.read()) {
         anger(&mut commands, stall, &sellers, &models);
+    }
+}
+
+/// She throws her arms up when a crash near her makes her start.
+pub(super) fn start(
+    mut commands: Commands,
+    time: Res<Time>,
+    sellers: Query<(&AtWork, &Children, &Hears)>,
+    models: Calm,
+) {
+    for (work, children, hears) in &sellers {
+        let starts = noise::begins([hears], time.delta_secs()).is_some_and(|alert| {
+            alert.source == Source::Crash && alert.reaction >= Reaction::Starts
+        });
+        if starts && work.post.who == Worker::StallOwner {
+            throw_the_arms_up(&mut commands, children, &models);
+        }
     }
 }
 
 fn anger(commands: &mut Commands, stall: Entity, sellers: &Sellers, models: &Calm) {
     let hers = |work: &AtWork| work.post.who == Worker::StallOwner && work.workplace == stall;
     for (_, children) in sellers.iter().filter(|(work, _)| hers(work)) {
-        for model in children.iter().filter(|&child| models.contains(child)) {
-            // After a jump across the town, she goes away together with her stall.
-            commands.entity(model).try_insert((Angry(SHOUTS_FOR), Standing(ANGER)));
-        }
+        throw_the_arms_up(commands, children, models);
+    }
+}
+
+fn throw_the_arms_up(commands: &mut Commands, children: &Children, models: &Calm) {
+    for model in children.iter().filter(|&child| models.contains(child)) {
+        // After a jump across the town, she goes away together with her stall.
+        commands.entity(model).try_insert((Angry(SHOUTS_FOR), Standing(ANGER)));
     }
 }
 

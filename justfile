@@ -47,21 +47,29 @@ showroom *options:
 bench-compare before after:
     node scripts/bench-compare.mjs "{{ before }}" "{{ after }}"
 
+# Follow the memory of a game that runs, against the limit of its quality: --program demo, --phone; see docs/how-to/track-memory.md
+memory *options:
+    node scripts/memory.mjs {{ options }}
+
 # Ride as the nightly report does, alone and in traffic, on a computer without a graphics chip, and fail over a budget
 bench-gate:
     just bench --tier low --platform phone --size 320x180 --seconds 60 --out target/bench/nightly/ride.json
-    just bench --tier low --platform browser --size 320x180 --seconds 60 --out target/bench/nightly/ride-browser.json
     just bench --tier low --platform computer --size 320x180 --seconds 60 --out target/bench/nightly/ride-computer.json
     just bench --tier low --platform phone --riders 8 --crossings 40 --size 320x180 --seconds 40 --out target/bench/nightly/busy.json
-    just bench --tier low --platform browser --riders 8 --crossings 40 --size 320x180 --seconds 40 --out target/bench/nightly/busy-browser.json
     just bench --tier low --platform computer --riders 8 --crossings 40 --size 320x180 --seconds 40 --out target/bench/nightly/busy-computer.json
     just bench --no-picture --seconds 20 --out target/bench/nightly/physics-1.json
     just bench --no-picture --seconds 20 --out target/bench/nightly/physics-2.json
     just bench --no-picture --seconds 20 --out target/bench/nightly/physics-3.json
-    node scripts/bench-gate.mjs target/bench/nightly/ride.json target/bench/nightly/ride-browser.json target/bench/nightly/ride-computer.json target/bench/nightly/busy.json target/bench/nightly/busy-browser.json target/bench/nightly/busy-computer.json target/bench/nightly/physics-1.json target/bench/nightly/physics-2.json target/bench/nightly/physics-3.json
+    node scripts/bench-gate.mjs target/bench/nightly/ride.json target/bench/nightly/ride-computer.json target/bench/nightly/busy.json target/bench/nightly/busy-computer.json target/bench/nightly/physics-1.json target/bench/nightly/physics-2.json target/bench/nightly/physics-3.json
 
 # Everything CI checks
-check: guard rings lengths parts docs lint test
+check: quick rust
+
+# The checks that take seconds, which CI runs on every change
+quick: guard lengths parts docs test-scripts
+
+# The checks that build the game, which CI runs when scripts/changed.mjs finds a file that they read
+rust: rings lint test-rust
 
 # No build output in git
 guard:
@@ -89,9 +97,17 @@ lint:
     cargo fmt --all --check
     cargo clippy --workspace --all-targets --all-features -- -D warnings
 
-test:
+test: test-scripts test-rust
+
+test-scripts:
     node --test "scripts/*.test.mjs"
+
+test-rust:
     cargo test --workspace --all-features
+
+# One part of the Rust tests, as CI shares them between computers: just test-part 1 4
+test-part part of:
+    node scripts/test-part.mjs {{ part }} {{ of }}
 
 # Turn each 2048 px texture into every size the game streams, compressed. For a phone package: largest=512
 textures originals="../benskin-assets/models/clean" out="target/textures" recipes="../benskin-assets/recipes/meshes" largest="2048":
@@ -101,16 +117,12 @@ textures originals="../benskin-assets/models/clean" out="target/textures" recipe
 originals assets="../benskin-assets":
     node scripts/originals.mjs copy {{ assets }} target/originals
 
-# Build the browser version in target/web, with the textures of `just textures` when there are some
+# Build the browser version, which nobody publishes any more, in target/web, with the textures of `just textures` when there are some
 web: font
     trunk build --release
     rm -f target/web/assets/ground/*-1024.png
     rm -f target/web/assets/walls/*-1024.png
     node scripts/add-textures.mjs target/textures target/web/assets/textures bc7 etc2
-
-# Report the browser build size and fail over its limits for the first load and in all
-size json="":
-    node scripts/web-size.mjs target/web {{ json }}
 
 # Build an arm64-v8a debug APK: just android [auto|vulkan|gl]
 android backend="auto": font

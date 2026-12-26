@@ -36,10 +36,15 @@ leave it. In the east the ring is good asphalt. In the west it is a track of ear
 | Housing estate | The water tower |
 | Lowland | The hall of the chief, where the track from the north arrives |
 | Plantations | The statue of a zebu, at the cattle market |
+| Ministries | The tower beside the roundabout, 58 m high |
+| Stadium | The four masts, 22 m high, and the yellow roof of the stand |
 
 `Map::first_streets` counts the streets of the first three quarters. Their houses are placed first,
 as if the rest did not exist. So a new street outside never moves a house that players know. It only
 removes the ones in its way.
+
+Three rivers and the sea bound the town in the west, the east and the south: see
+[rivers, the sea and bridges](water.md).
 
 ## The centre
 
@@ -59,14 +64,24 @@ The kiosk stands beside the crossroads, across from a monument that shows from f
 landmark of the centre. The workshop stands beside the main street at `z` = -240. Both
 are off the road. A client who runs away stays in the street where they jumped off.
 
-## The plantations
+## The ministries
 
-| Street | Quality | What stands there |
+The avenue is the best road of the quarter. It ends in a ring road around the carved poles, at 400,
+-470. The large buildings stand along both:
+
+| Building | Kind | What a bike can do there |
 |---|---|---|
-| Old lane, straight through | 0.1 | The cattle market, dryers for cocoa, bananas |
-| Good road of earth, around the fields | 0.5 | The shed where trucks load bananas |
-| Link in the west, `z` = 330 | 0.3 | Pens and the ramp for cattle |
-| Track, about `x` = -250 | 0.05 | Bananas on one side, cocoa on the other |
+| Tower | `MinistryTower` | Nothing. Its walls are solid |
+| Long block, with two looks | `MinistrySlab` | Nothing |
+| Office with a yard, with two looks | `MinistryOffice` | Ride into the yard through the open gate. A night guard sits there |
+| Council hall | `CouncilHall` | Nothing |
+
+The town keeps the quarter clean. Its streets have the life `Life::Ministries`: a mown lawn and a row
+of palms on both sides, a swept road, and no rubbish. A ministry that stands alone in another street
+is as dirty as that street. One stands at 139, -560.
+
+`crates/game/src/town/solids.rs` says which parts of each are solid. `show/ministry_look.rs` names
+the models and says from how far each one shows.
 
 ## Where police checks stand
 
@@ -110,7 +125,9 @@ stand close and a villa takes more room. Every building looks at its street.
 | Tables and chairs, or goods | On the ground of a bar or a shop, right in front of it |
 | Booths that sell phone credit | Between the houses and the shops of the main street, the axis and the streets of the traders |
 | Market stands | Beside the streets of the traders, not on the road |
-| Goods of traders | On the road of the market street and the traders' lane |
+| Goods of traders | On the road of every street of traders, on both sides |
+| Pitches: vegetables, fruit, roots, fish, pots, food, sacks, plantains or tomatoes | On every street of traders, from the medium level up. They fill the road between those goods, and the ground where no house stands. After 13 metres at most, a way of 3 metres stays free. The rule is in `crates/sim/src/market.rs` |
+| People who shop | In front of the goods and the pitches. Each has a part of the front to themselves. Fewer come after 19:30, and very few after 21:30. The rule is in `crates/sim/src/market_day.rs` |
 | Power poles | On the right side of each street but the heavy axis and the housing estate, about every 38 metres, at least 3 metres from the goods of a trader |
 | Broken lamps | Opposite some poles, where traders sell |
 | Taxis, cars, hatchbacks, station wagons, pickups, minibuses, tricycles, trucks, dump trucks, tankers | Beside the roads, never on them, and never within 14 metres of a crossing. Most stand on the heavy axis. None stands in the streets of the traders, where the goods leave no room |
@@ -169,6 +186,17 @@ pole that fell comes down too.
 the player's bike meets. `crates/game/src/show/cables.rs` draws all cables as one mesh, so they cost one
 draw call. It follows the poles when they move, and hangs red and white rags on the low wires.
 
+### High voltage
+
+A line of lattice pylons, 32 m high, brings the power from far away to the large town. It comes in beside the
+road to the other towns, passes the factories, follows the boulevard and leaves in the west. `WAY` in
+`crates/sim/src/power/high.rs` has its bends.
+
+Each pylon looks for the nearest free place by itself, 135 m from the last one at most. It keeps off
+roads, houses, trees, shortcuts and parked vehicles. The lowest wire hangs over every roof and tree. A
+test checks this, so a tall new building under the line makes it fail. `crates/game/src/show/pylons.rs`
+draws them.
+
 ## Shortcuts
 
 `Map::first` ends with a search for ways between two streets that go straight between the houses. No
@@ -193,6 +221,21 @@ heavy axis. They appear 155 metres from the bike and go away at 180 metres. They
 right and never overtake. A driver stops for anything solid in front of the car, and for people and
 animals on the road. A car of the heavy axis lets the main street go first. The rule is in
 `crates/sim/src/cars.rs`.
+
+## The stadium
+
+The stadium stands east of the road at `x` = 400, between the gate at `z` = 374 and the track behind
+the terraces. `crates/sim/src/arena.rs` places its parts.
+
+| Way, from the gate to the lane in the east | State |
+|---|---|
+| Around, on the good road in the north | Good asphalt, the longest |
+| The track behind the terraces | Bare earth with ruts, shorter |
+| Through the gate, over the pitch, and out where the wall fell | Level ground, the shortest. No map shows it |
+
+No house, tree or vehicle stands in the last way. The ground gives the pitch short grass, bare in front of the goals.
+`crates/game/src/show/pitch_view.rs` draws its white lines. Opposite the terraces, west of the road, the
+shed of the small market stands at `z` = 445. Traders sell on both sides of the road.
 
 ## Quality of a street
 
@@ -234,6 +277,38 @@ little beside shops, more beside houses, most on the quiet street and on the roa
 
 The ground shows it as green patches, up to the horizon. `crates/game/src/show/weeds.rs` grows tufts on
 them and small stones beside the roads, around the camera only. [Quality](quality.md) says how far.
+
+## Groves
+
+`crates/sim/src/grove.rs` fills the ground that nobody uses with trees, bushes and banana plants. There
+are about 38,000 trees in the large town, so no list holds them. Each part of the map finds its own from
+the seed, in squares of 5 metres. A `Village` has none, because it can stand in a forest of its own.
+
+| Where | How many |
+|---|---|
+| Up to 13 metres from the edge of the ground | Nearly every square has a tree. They hide the edge |
+| Beside an open road, a quiet street or in the lowland | Many, with clearings between them |
+| Behind the houses | Groves, and more plants that people eat |
+| Beside shops, stations and wide avenues | Few |
+
+These places stay free:
+
+- Every street, with room for the poles and the cables beside it.
+- The way of a shortcut, and 14 metres in front of each door.
+- 22 metres around the middle of a market or a bus station, and 12 metres around the kiosk and the
+  workshop.
+- The stadium. To keep another open place free, such as a lawn, add its ground to `free` in
+  `Groves::of`.
+
+A tree keeps so far from walls, vehicles and cables that no leaf touches them. A new building or street
+needs no change here: the trees leave its ground by themselves.
+
+High grass, up to 1.5 metres, covers the rest: every gap between two houses, and the ground behind them.
+It leaves the same places free, and the first 7 metres from the middle of a street. More buildings mean
+less grass, without any change here.
+
+A trunk stops a bike. `crates/game/src/play/groves.rs` makes the trunks solid up to 25 metres from the
+player. A bush, a banana plant and grass stop nobody.
 
 ## Street lamps
 

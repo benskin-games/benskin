@@ -40,6 +40,7 @@ pub(super) struct Path {
     pub(super) to: f32,
     pub(super) arrives: f32,
     leaves: f32,
+    pub(super) speed: f32,
 }
 
 impl Path {
@@ -86,7 +87,7 @@ impl Bike {
         let at = |time: f32| self.across + self.speed_across * time;
         let (one, other) = (at(arrives), at(leaves));
         let (from, to) = (one.min(other) - side, one.max(other) + side);
-        Some(Path { bike, from, to, arrives, leaves })
+        Some(Path { bike, from, to, arrives, leaves, speed })
     }
 
     /// Whether the bike is just in front of a member who goes in this `direction`.

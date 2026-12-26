@@ -13,16 +13,20 @@ use bevy::prelude::*;
 
 use crate::{
     bike::{self, Bike},
-    chase::Chaser,
+    chase::{self, Chaser},
     crossing::{Crossing, RealBike},
+    floored::Floored,
     footing::Footing,
+    games::OpenGame,
     ground::{Shape, Town},
+    noise::{self, Hears},
+    on_foot::OnFoot,
     quality::QualityChoice,
+    seeds::{Behaviour, Seeds},
+    stir::Wades,
     walking::{Going, Model, Variant},
 };
 
-/// The same seed always gives the same homes.
-const SEED: u64 = 5;
 /// Distance to the player under which a small animal and a large one are there and act, and distance
 /// over which nobody sees them, in metres.
 const SMALL: Band = Band { enter: 45.0, leave: 52.0 };
@@ -39,7 +43,19 @@ impl Plugin for StraysPlugin {
     fn build(&self, app: &mut App) {
         app.add_systems(
             Update,
-            follow_the_tier.run_if(resource_exists_and_changed::<QualityChoice>),
+            // They leave with their map, and the next one has its own.
+            follow_the_tier.run_if(
+                resource_exists_and_changed::<QualityChoice>
+                    .or_else(resource_exists::<QualityChoice>.and_then(resource_changed::<Town>)),
+            ),
+        )
+        .init_resource::<Seeds>()
+        // The homes keep away from those who cross and from the animals with a temper.
+        .add_systems(
+            OpenGame,
+            (clear, follow_the_tier.run_if(resource_exists::<QualityChoice>))
+                .chain()
+                .after(chase::spawn),
         )
         .add_systems(FixedUpdate, live);
         // The rule moves them 64 times a second. This shows them moving smoothly on a fast screen.
@@ -72,6 +88,18 @@ fn model(kind: Kind) -> Model {
     }
 }
 
+/// How they stir the water that they walk through.
+fn wades(kind: Kind) -> Wades {
+    let (strength, stride) = match kind {
+        Kind::Cat => (0.12, 0.2),
+        Kind::Duck => (0.15, 0.12),
+        Kind::Egret => (0.1, 0.25),
+        Kind::Donkey => (0.45, 0.4),
+        Kind::Camel => (0.5, 0.6),
+    };
+    Wades { strength, stride }
+}
+
 fn band(kind: Kind) -> Band {
     match kind {
         Kind::Cat | Kind::Duck | Kind::Egret => SMALL,
@@ -79,11 +107,16 @@ fn band(kind: Kind) -> Band {
     }
 }
 
+/// In another game, other animals live beside the streets.
+fn clear(mut commands: Commands, here: Query<Entity, With<Stray>>) {
+    here.iter().for_each(|stray| commands.entity(stray).despawn());
+}
+
 /// Brings the animals on a level that can pay for them, and takes them away on the others.
 fn follow_the_tier(
     mut commands: Commands,
     tier: Res<QualityChoice>,
-    (town, shape): (Res<Town>, Res<Shape>),
+    (town, shape, seeds): (Res<Town>, Res<Shape>, Res<Seeds>),
     crossings: Query<&Crossing>,
     chasers: Query<&Transform, With<Chaser>>,
     here: Query<Entity, With<Stray>>,
@@ -98,15 +131,17 @@ fn follow_the_tier(
     let parties = crossings.iter().map(|party| party.kind().ground(party.along()));
     let room = (ROOM_OF_A_CHASER, ROOM_OF_A_CHASER);
     let others = chasers.iter().map(|it| Area::around((it.translation.x, it.translation.z), room));
-    let homes = homes(&town.0, SEED, parties.chain(others));
+    let homes = homes(&town.0, seeds.of(Behaviour::HomesOfStrays), parties.chain(others));
     for (number, home) in (0_u16..).zip(homes) {
-        let animal = Animal::new(home, SEED ^ u64::from(number));
+        let animal = Animal::new(home, seeds.of(Behaviour::Strays) ^ u64::from(number));
         let model = model(animal.kind());
         let [variant, _] = number.to_le_bytes();
         commands
             .spawn((
                 Name::new(format!("{:?}", animal.kind())),
                 place(&shape, &animal),
+                Hears::new(animal.kind(), number.into()),
+                wades(animal.kind()),
                 Stray { animal, near: false },
                 Going::default(),
                 Visibility::Hidden,
@@ -126,15 +161,17 @@ fn place(shape: &Shape, animal: &Animal) -> Transform {
         .looking_to(Vec3::new(towards.0, 0.0, towards.1), Vec3::Y)
 }
 
+type Driver<'w, 's> = Single<'w, 's, &'static Transform, (With<OnFoot>, Without<Stray>)>;
+
 /// Lets every animal near the player act, and shows where it is.
 fn live(
     (time, shape, footing): (Res<Time>, Res<Shape>, Footing),
     player: Single<&Transform, (With<Bike>, Without<Stray>)>,
+    driver: Option<Driver>,
     bikes: Query<(&Transform, &LinearVelocity), (RealBike, Without<Stray>)>,
-    mut strays: Query<(&mut Stray, &mut Transform, &mut Visibility)>,
+    mut strays: Query<(&mut Stray, &mut Transform, &mut Visibility, &Hears, Option<&Floored>)>,
 ) {
     let seconds = time.delta_secs();
-    let blend = 1.0 - (-TURNING * seconds).exp();
     let flat = |way: Vec3| (way.x, way.z);
     let bikes: Vec<_> = bikes
         .iter()
@@ -144,8 +181,9 @@ fn live(
             ahead: flat(bike::heading(place)),
         })
         .collect();
+    let driver = driver.map(|driver| flat(driver.translation));
     let ground = footing.now();
-    for (mut stray, mut body, mut visibility) in &mut strays {
+    for (mut stray, mut body, mut visibility, hears, floored) in &mut strays {
         let far = player.translation.xz().distance(body.translation.xz());
         let near = band(stray.kind()).is_near(stray.near, far);
         if near != stray.near {
@@ -154,7 +192,12 @@ fn live(
         }
         if near {
             stray.animal.goes_on(ground.grip(body.translation));
-            stray.animal.step(&bikes, seconds);
+            if let Some(alert) = noise::begins([hears], seconds) {
+                stray.animal.hears(alert.reaction, alert.at, alert.left);
+            }
+            let seconds = seconds * Floored::pace(floored);
+            let blend = 1.0 - (-TURNING * seconds).exp();
+            stray.animal.step(&bikes, driver, seconds);
             let next = place(&shape, &stray.animal);
             *body = next.with_rotation(body.rotation.slerp(next.rotation, blend));
         }
@@ -175,6 +218,7 @@ mod tests {
     fn only_a_level_that_can_pay_for_them_has_animals_beside_the_streets() {
         let mut app = App::new();
         app.add_systems(Update, follow_the_tier)
+            .init_resource::<Seeds>()
             .insert_resource(Town(Map::first(21)))
             .insert_resource(Shape(Relief::flat()));
         let mut count = |tier| {
@@ -185,5 +229,31 @@ mod tests {
         assert_eq!(count(Quality::Low), 0);
         assert!(count(Quality::Medium) > 50);
         assert_eq!(count(Quality::Low), 0);
+    }
+
+    #[test]
+    fn each_map_that_the_player_comes_to_has_its_animals() {
+        let mut app = App::new();
+        app.add_plugins(StraysPlugin)
+            .insert_resource(Town(Map::first(21)))
+            .insert_resource(Shape(Relief::flat()))
+            .insert_resource(QualityChoice { tier: Quality::Medium, platform: Platform::Phone });
+        // The second one is for the map, which nobody asked about while the tier was new.
+        app.update();
+        app.update();
+        let world = app.world_mut();
+        let animals: Vec<_> = world.query_filtered::<Entity, With<Stray>>().iter(world).collect();
+        // They leave with their map.
+        for animal in &animals {
+            world.despawn(*animal);
+        }
+        app.update();
+        let world = app.world_mut();
+        assert_eq!(world.query::<&Stray>().iter(world).count(), 0, "nothing changed");
+        world.insert_resource(Town(Map::first(21)));
+        app.update();
+        let world = app.world_mut();
+        assert_eq!(world.query::<&Stray>().iter(world).count(), animals.len());
+        assert!(animals.len() > 50);
     }
 }
