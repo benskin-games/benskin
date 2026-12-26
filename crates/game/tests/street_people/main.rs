@@ -13,7 +13,7 @@ use benskin::{
     ground::Town,
     street_people::{StreetPeoplePlugin, Worker},
     view::ViewPlugin,
-    walking::{Going, Model, Shown, WalkingPlugin},
+    walking::{Model, WalkingPlugin},
     weather::Day,
 };
 use benskin_sim::{

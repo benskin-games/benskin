@@ -7,6 +7,7 @@ use benskin::{
     busy::Paid,
     ground::Town,
     parts::{Damage, WORKSHOP},
+    purse::Purse,
     soiled::Soiled,
     street_people::Worker,
     walking::{Going, Model, Shown},
@@ -17,6 +18,7 @@ use benskin_sim::{
     dirt::Dirt,
     parts::{Broken, Part},
     soil::Soil,
+    wallet::Wallet,
 };
 use bevy::prelude::*;
 
@@ -60,6 +62,7 @@ fn who_washes_bikes_comes_after_the_player_paid_and_goes_back() {
     let wash = clutter(map).into_iter().find(|it| it.kind == Clutter::Wash).expect("a washer");
     let bike = Vec2::from(wash.area.middle()) + Vec2::from(wash.towards) * 5.0;
     put_the_bike(&mut app, bike);
+    app.insert_resource(Purse::with(Wallet { cash: 1_000, mobile: 0 }));
     let start = Instant::now();
     while !is_shown(&mut app, Worker::Washer) {
         assert!(start.elapsed() < LONGEST_LOAD, "nobody came to the water");
