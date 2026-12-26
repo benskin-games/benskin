@@ -21,7 +21,7 @@ fn shows(per_metre: f32, pixel: f32) -> f32 {
     return 1.0 - smoothstep(0.25, 0.7, per_metre * pixel);
 }
 
-// How old the house at this place is, from 0 for one that somebody keeps to 1.
+// How old the house at this place of the country is, from 0 for one that somebody keeps to 1.
 fn age_at(at: vec3<f32>) -> f32 {
     return smoothstep(0.25, 0.75, noise(at.xz * 0.045));
 }

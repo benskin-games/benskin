@@ -56,6 +56,11 @@ pub struct Loading {
 }
 
 impl Loading {
+    /// Whether each part of the far town shows all that is there.
+    pub(crate) fn far_is_done(&self) -> bool {
+        self.far_is_done
+    }
+
     /// Whether everything that the player needs here is there, also what still is far.
     #[must_use]
     pub fn is_done(&self) -> bool {
@@ -92,8 +97,8 @@ pub(super) struct Stands(Vec<BuiltThing>, Vec<Standing>);
 
 impl OfAMap for Stands {
     fn of(town: &Town, shape: &Shape) -> Self {
-        let things = all_things(&town.0, shape);
-        let standing = standing_on(&town.0, &things);
+        let things = all_things(town.0.shown(), shape);
+        let standing = standing_on(town.0.shown(), &things);
         Self(things, standing)
     }
 }

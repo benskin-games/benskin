@@ -7,7 +7,7 @@
 
 use std::collections::{BTreeMap, HashSet};
 
-use benskin_sim::{map::Map, relief::Relief};
+use benskin_sim::{country::Laid, map::Map, relief::Relief};
 use bevy::{light::NotShadowCaster, prelude::*};
 
 mod road;
@@ -71,8 +71,8 @@ impl OfAMap for Around {
         if !goes_on(&town.0) {
             return Self::default();
         }
-        let beyond = Beyond::of(&town.0, &shape.0);
-        let land = beyond.parts(&town.0).into_iter().map(|land| {
+        let beyond = Beyond::of(town.0.shown(), &shape.0);
+        let land = beyond.parts(town.0.shown()).into_iter().map(|land| {
             let dry = vec![[0.0; 2]; land.corners.len()];
             earth_mesh(land.corners, land.normals, dry, land.triangles)
         });
@@ -122,6 +122,8 @@ struct Land {
 /// The squares of the land, in rows, and how far each corner is from the ground.
 struct Beyond<'a> {
     relief: &'a Relief,
+    /// Where the map lies: the swells belong to the country, so both maps of a gate have the same.
+    laid: Laid,
     /// Where the first corner is.
     from: Vec2,
     /// Corners along `x` and along `z`.
@@ -158,7 +160,7 @@ impl<'a> Beyond<'a> {
         }
         let away = distances(size, &ground);
         let roads = map.gates.iter().map(Road::from).collect();
-        Self { relief, from, size, away, ground, roads }
+        Self { relief, laid: map.region.laid(), from, size, away, ground, roads }
     }
 
     fn away(&self, (x, z): Corner) -> f32 {
@@ -186,7 +188,11 @@ impl<'a> Beyond<'a> {
     /// The height of the land without its roads, this far from the ground.
     fn height(&self, at: Vec2, away: f32) -> f32 {
         let share = (away / RISES_OVER).min(1.0);
-        self.relief.lifted(at.x, at.y) + share * share * (3.0 - 2.0 * share) * swell(at)
+        self.relief.lifted(at.x, at.y) + share * share * (3.0 - 2.0 * share) * self.swell(at)
+    }
+
+    fn swell(&self, at: Vec2) -> f32 {
+        swell(self.laid.out(at.into()).into())
     }
 
     fn normal(&self, (x, z): Corner) -> Vec3 {
@@ -292,7 +298,8 @@ impl<'a> Beyond<'a> {
         let first = land.corners.len() as u32;
         for Post { at, out } in ends {
             // It is not the same height everywhere.
-            let uneven = 0.75 + 0.5 * swell(*at * 9.0) / SWELLS.1;
+            let uneven =
+                0.75 + 0.5 * swell(Vec2::from(self.laid.out((*at).into())) * 9.0) / SWELLS.1;
             for (beyond, high, lean) in BANK {
                 let at = at + out * beyond;
                 let ground = self.relief.lifted(at.x, at.y);

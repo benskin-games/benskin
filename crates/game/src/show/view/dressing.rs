@@ -17,6 +17,7 @@ use super::{
 };
 use crate::{
     ground::{self, Ground, Shape, Stretch, Town, Yards},
+    lingers::Lingers,
     mirror::{Eye, not_mirrored},
     quality::QualityChoice,
     travel::{OfAMap, ThisMap},
@@ -34,15 +35,47 @@ pub(super) struct Dressing(Option<Work<Vec<(Mesh, Detailed)>>>);
 #[derive(Component)]
 pub(super) struct Dressed;
 
+/// The meshes of the ground where a rider comes onto a map, by the middle of each piece: the first
+/// frame there needs all of them.
+#[derive(Resource, Default)]
+pub(super) struct FirstGround(HashMap<Middle, Vec<(Mesh, Detailed)>>);
+
+/// How much of the ground around the rider that is, in metres.
+const FIRST: f32 = 45.0;
+
+impl OfAMap for FirstGround {
+    fn of(town: &Town, shape: &Shape) -> Self {
+        let come_in = |at: &Area| {
+            town.0.gates.iter().any(|gate| {
+                let (x, z) = gate.comes_in();
+                at.distance(x, z) < FIRST
+            })
+        };
+        let stretches = ground::stretches(town.0.shown());
+        let pieces = stretches.iter().flat_map(|it| &it.pieces);
+        let first = pieces
+            .filter(|piece| come_in(&piece.area()))
+            .map(|&piece| (key(piece.middle), piece_meshes(&shape.0.within(&piece.area()), piece)));
+        Self(first.collect())
+    }
+}
+
+/// Keeps them until the ground asks for them.
+pub(super) fn bring_the_first_ground(mut commands: Commands, map: ThisMap) {
+    commands.insert_resource(map.ready_part::<FirstGround>().unwrap_or_default());
+}
+
 /// Starts to make the meshes of each new piece.
 pub(super) fn prepare_the_ground(
     mut commands: Commands,
-    shape: Res<Shape>,
+    (shape, mut first): (Res<Shape>, ResMut<FirstGround>),
     pieces: Query<(Entity, &Ground), Added<Ground>>,
 ) {
     for (entity, &Ground(piece)) in &pieces {
-        let relief = shape.0.within(&piece.area());
-        let work = Work::start(move || piece_meshes(&relief, piece));
+        let work = first.0.remove(&key(piece.middle)).map(Work::done).unwrap_or_else(|| {
+            let relief = shape.0.within(&piece.area());
+            Work::start(move || piece_meshes(&relief, piece))
+        });
         commands.entity(entity).insert(Dressing(Some(work)));
     }
 }
@@ -88,12 +121,15 @@ pub(super) fn dress_the_ground(
     }
 }
 
-/// A stretch, by the bits of its middle. No two stretches have the same one.
+/// A stretch or a piece, by the bits of its middle. No two of them have the same one.
 type Middle = [u32; 2];
 
-fn middle_of(stretch: &Stretch) -> Middle {
-    let (x, z) = stretch.area().middle();
+fn key((x, z): (f32, f32)) -> Middle {
     [x.to_bits(), z.to_bits()]
+}
+
+fn middle_of(stretch: &Stretch) -> Middle {
+    key(stretch.area().middle())
 }
 
 fn far_look(shape: &Shape, stretch: &Stretch) -> FarLook {
@@ -113,14 +149,14 @@ pub(super) struct FarGrounds {
 
 impl OfAMap for FarGrounds {
     fn of(town: &Town, shape: &Shape) -> Self {
-        let yards = ground::yards(&town.0);
-        let stretches = ground::stretches(&town.0);
+        let yards = ground::yards(town.0.shown());
+        let stretches = ground::stretches(town.0.shown());
         let looks = stretches.iter().map(|it| (middle_of(it), far_look(shape, it)));
         let mut known = KnownCorners::default();
         Self {
             stretches: looks.collect(),
-            level: level_mesh(&shape.0, &off_the_hills(&town.0, &yards), &mut known),
-            hills: hill_looks(&shape.0, &town.0, &yards, &mut known),
+            level: level_mesh(&shape.0, &off_the_hills(town.0.shown(), &yards), &mut known),
+            hills: hill_looks(&shape.0, town.0.shown(), &yards, &mut known),
         }
     }
 }
@@ -204,6 +240,12 @@ const FAR_PART: f32 = 680.0;
 /// Stretches, each with a yes or no.
 type Looks = Vec<(Entity, bool)>;
 
+/// The ground of the last map, for a while after a ride over a gate.
+type LastGround<'w, 's> = Query<'w, 's, (), With<Lingers>>;
+
+/// What it still remembers, and the corners of the ground that it knows.
+type Memory<'s> = (Local<'s, Looks>, Local<'s, BTreeMap<Part, Looks>>, Local<'s, KnownCorners>);
+
 /// Shows the far look of a stretch until something shows its ruts and holes. The mesh is only made again
 /// when that changes: it has few triangles.
 pub(super) fn join_the_far_look(
@@ -212,12 +254,8 @@ pub(super) fn join_the_far_look(
     (earth, shape, town): (Res<Earth>, Res<Shape>, Res<Town>),
     stretches: Query<(Entity, &Stretch, &FarLook, Option<&Ahead>)>,
     dressed: Query<(), With<Dressed>>,
-    ground: Query<(Entity, &FarGround)>,
-    (mut seen, mut before, mut known): (
-        Local<Looks>,
-        Local<BTreeMap<Part, Looks>>,
-        Local<KnownCorners>,
-    ),
+    (ground, last): (Query<(Entity, &FarGround)>, LastGround),
+    (mut seen, mut before, mut known): Memory,
 ) {
     if shape.is_changed() {
         known.forget();
@@ -239,7 +277,16 @@ pub(super) fn join_the_far_look(
             part.push((entity, uneven.iter().any(|area| area.overlaps(&stretch.area()))));
         }
     }
-    for (&part, far) in now.iter().filter(|(part, far)| before.get(part) != Some(far)) {
+    before.retain(|part, _| now.contains_key(part));
+    // While the ground of the last map stands in for this one, no frame has to make all parts.
+    let most = if last.is_empty() { usize::MAX } else { 1 };
+    let new = now.into_iter().filter(|(part, far)| before.get(part) != Some(far));
+    let new: Vec<_> = new.collect();
+    if new.len() > most {
+        // The next frame asks again.
+        seen.clear();
+    }
+    for (part, far) in new.into_iter().take(most) {
         let of = |hangs: bool| {
             let these = far.iter().filter(move |it| it.1 == hangs);
             these.filter_map(|&(stretch, _)| stretches.get(stretch).ok())
@@ -248,8 +295,8 @@ pub(super) fn join_the_far_look(
         let mut level: Vec<_> =
             of(false).flat_map(|(_, it, ..)| it.pieces.iter().map(|piece| piece.middle)).collect();
         level.sort_by(|one, other| one.1.total_cmp(&other.1).then(one.0.total_cmp(&other.0)));
-        let hills = hill_looks(&shape.0, &town.0, &level, &mut known);
-        let level = off_the_hills(&town.0, &level);
+        let hills = hill_looks(&shape.0, town.0.shown(), &level, &mut known);
+        let level = off_the_hills(town.0.shown(), &level);
         let level = (!level.is_empty()).then(|| level_mesh(&shape.0, &level, &mut known));
         let near = joined(of(true).map(|(_, _, look, _)| look.hanging.clone()).chain(level));
         let distant = joined(near.clone().into_iter().chain(hills.iter().map(from_far)));
@@ -276,6 +323,6 @@ pub(super) fn join_the_far_look(
                 show_on_a_hill(&mut look, &mut meshes, &earth, hill);
             }
         }
+        before.insert(part, far);
     }
-    *before = now;
 }

@@ -12,7 +12,7 @@
 
 use fastrand::Rng;
 
-use crate::map::{AROUND_A_STOP, Area, Lot, Map, Object};
+use crate::map::{AROUND_A_STOP, Area, Lot, Lots, Map, Object};
 
 mod bike;
 mod down;
@@ -48,7 +48,7 @@ pub fn scare(speed: f32) -> f32 {
 /// six kinds. A party that finds no room between the houses stays at home.
 #[must_use]
 pub fn places(map: &Map, seed: u64, count: u8, half_length: f32, clear: f32) -> Vec<(Kind, f32)> {
-    let taken = taken(map);
+    let taken: Lots = taken(map).into_iter().chain(map.quiet_ground()).collect();
     let mut rng = Rng::with_seed(seed);
     let mut kinds = [Kind::ALL; 2];
     kinds.iter_mut().for_each(|kinds| rng.shuffle(kinds));
@@ -74,7 +74,7 @@ pub fn places(map: &Map, seed: u64, count: u8, half_length: f32, clear: f32) -> 
             .map(|(from, length)| side * (from + length * rng.f32()))
             .find(|&place| {
                 let ground = kind.ground(place);
-                taken.iter().all(|area| !area.overlaps(ground))
+                !taken.overlap(ground)
                     && places.iter().all(|(_, other)| (other - place).abs() > APART)
             });
         places.extend(place.map(|place| (kind, place)));

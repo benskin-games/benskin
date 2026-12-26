@@ -60,6 +60,7 @@ benskin-bench = { workspace = true, optional = true }
 benskin-sim.workspace = true
 benskin-streaming.workspace = true
 bevy.workspace = true
+bevy_transform_interpolation.workspace = true
 fastrand.workspace = true
 toml.workspace = true
 
