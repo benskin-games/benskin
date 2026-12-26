@@ -30,6 +30,8 @@ const SHELF: f32 = 0.22;
 /// the water starts.
 const BEACH: [(f32, f32); 5] =
     [(-9.0, 0.0), (-2.5, -0.55), (0.0, LEVEL), (7.0, -1.3), (16.0, -4.0)];
+/// Up to so many metres from a bridge a river is narrow, and from so many as wide as elsewhere.
+const NARROW: (f32, f32) = (16.0, 34.0);
 /// How far in front of a building or a tree the bank starts.
 const KEEPS_AWAY: f32 = 1.5;
 
@@ -88,6 +90,17 @@ impl River {
         });
         let aways = aways.collect();
         Self { half_width, depth, bank, course: Course::new(line, heights, aways) }
+    }
+
+    /// Makes the river no wider than about its half width and its bank near these places, for people
+    /// build a bridge where a river is narrow.
+    fn narrow_at(&mut self, places: &[Point]) {
+        let most = self.half_width + self.bank * wild::least_bank(self.is_shallow());
+        self.course.narrow(|at| {
+            let near = places.iter().map(|it| course::length(*it, at)).fold(f32::MAX, f32::min);
+            let (all, none) = NARROW;
+            (most, 1.0 - crate::map::smooth(all, none, near))
+        });
     }
 
     /// The middle of the river, as short straight parts.
@@ -151,7 +164,12 @@ impl Waters {
     /// The same waters with a bridge wherever one of these streets crosses a river, and with the
     /// squares of the ground that the water cuts. `paved` lists places whose bridge has paving stones,
     /// whatever its street is made of.
-    pub(crate) fn with_bridges(self, streets: &[Street], paved: &[Point]) -> Self {
+    pub(crate) fn with_bridges(mut self, streets: &[Street], paved: &[Point]) -> Self {
+        for river in &mut self.rivers {
+            let crossed = streets.iter().filter_map(|it| Some(bridge::crossing(river, it)?.0));
+            let crossed: Vec<Point> = crossed.collect();
+            river.narrow_at(&crossed);
+        }
         let bridges = self
             .rivers
             .iter()

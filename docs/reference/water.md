@@ -34,7 +34,8 @@ for the water needs one height only.
 
 ## The bridges
 
-`Waters::with_bridges` builds a bridge wherever a street crosses a river, so nobody places them by
+A river is narrow near its bridges, as people build them where a river is narrow, so that each bridge
+fits one of the models. `Waters::with_bridges` builds a bridge wherever a street crosses a river, so nobody places them by
 hand. The street decides what it is made of:
 
 | Street | Bridge | Width between the rails |

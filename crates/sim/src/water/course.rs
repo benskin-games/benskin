@@ -106,6 +106,10 @@ fn rights(points: &[Point]) -> Vec<Point> {
         .collect()
 }
 
+fn widest(aways: &[Vec<f32>]) -> f32 {
+    aways.iter().flatten().map(|it| it.abs()).fold(0.0, f32::max)
+}
+
 impl Course {
     /// The place beside a point where a height of the profile is.
     pub(super) fn beside(&self, at: usize, column: usize) -> (f64, f64) {
@@ -136,8 +140,24 @@ impl Course {
         let around = (0..last)
             .step_by(TOGETHER)
             .map(|first| around(&points[first..=(first + TOGETHER).min(last)]));
-        let reach = aways.iter().flatten().map(|it| it.abs()).fold(0.0, f32::max);
+        let reach = widest(&aways);
         Self { around: around.collect(), points, heights, aways, rights, reach }
+    }
+
+    /// Pulls both sides towards the line where they are further from it than `most` says, and by which
+    /// share of the way, at each point.
+    pub(super) fn narrow(&mut self, most: impl Fn(Point) -> (f32, f32)) {
+        for (at, aways) in self.points.iter().zip(&mut self.aways) {
+            let (most, share) = most(*at);
+            let middle = aways.len() / 2;
+            let (left, right) = aways.split_at_mut(middle);
+            for side in [left, right] {
+                let widest = side.iter().map(|it| it.abs()).fold(0.0, f32::max);
+                let by = 1.0 + (most / widest - 1.0).min(0.0) * share;
+                side.iter_mut().for_each(|it| *it *= by);
+            }
+        }
+        self.reach = widest(&self.aways);
     }
 
     /// The number of the nearest straight part, how far aside of it a place is, and how far away the

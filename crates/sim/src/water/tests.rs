@@ -164,6 +164,17 @@ fn every_bridge_of_the_town_has_a_length_with_a_model() {
 }
 
 #[test]
+fn a_river_is_narrow_where_a_street_crosses_it() {
+    for river in town().waters.rivers {
+        let bridges = town().waters.bridges;
+        for bridge in bridges.iter().filter(|it| river.course.distance(it.at.0, it.at.1) == 0.0) {
+            let at_the_bridge = river.reach_near(bridge.at, 14.0);
+            assert!(at_the_bridge < river.half_width + 1.21 * river.bank, "{at_the_bridge} m");
+        }
+    }
+}
+
+#[test]
 fn no_street_turns_off_on_a_bridge() {
     let map = town();
     for (x, z) in map.stops() {

@@ -42,6 +42,11 @@ pub(super) fn widths(line: &[Point], half_width: f32, (mouth, over): (f32, f32))
         .collect()
 }
 
+/// The narrowest bank, as a share of what the river says.
+pub(super) fn least_bank(is_brook: bool) -> f32 {
+    1.0 + if is_brook { BROOK_BANK.0 } else { BANK.0 }
+}
+
 impl Edge {
     /// The left side, 0, or the right one, 1, of a river that is about this wide with banks like
     /// this. A bike rides through a brook.
