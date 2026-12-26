@@ -141,6 +141,7 @@ impl Plugin for WetPlugin {
         if app.world().contains_resource::<AssetServer>() {
             // The test of the settings page loads assets, but it has no shaders.
             if app.world().contains_resource::<Assets<Shader>>() {
+                load_shader_library!(app, "country.wesl");
                 load_shader_library!(app, "street_water.wesl");
                 load_shader_library!(app, "beams.wesl");
                 load_shader_library!(app, "ground_parts.wesl");

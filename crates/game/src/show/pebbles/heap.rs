@@ -1,14 +1,18 @@
 //! The triangles of the stones of one square.
 
-use benskin_sim::{map::Area, relief::Relief};
+use benskin_sim::relief::Relief;
 use bevy::{
     asset::RenderAssetUsages,
     mesh::{Indices, PrimitiveTopology},
     prelude::*,
 };
 
-use super::{Earth, SQUARE, Soil, Square, TAU};
-use crate::{flora::Cell, soil_look, view::SeenGround};
+use super::{Earth, SQUARE, Soil, Square, TAU, area_of};
+use crate::{
+    flora::{Cell, Net},
+    soil_look,
+    view::SeenGround,
+};
 
 /// From one place for a stone to the next, in metres.
 const APART: f32 = 0.34;
@@ -40,7 +44,7 @@ fn colors(soil: Soil) -> [Color; 5] {
     }
 }
 
-/// From 0 to 1, and slow: stones lie together in some places and not in others.
+/// From 0 to 1, and slow, at a place of the country: stones lie together in some places and not in others.
 fn gathers(x: f32, z: f32) -> f32 {
     let one = (x * 0.61 + 1.7 * (z * 0.23).sin()).sin() * (z * 0.53 + 1.3 * (x * 0.31).cos()).sin();
     let two = (x * 1.9 + z * 0.7).sin() * (z * 1.6 - x * 0.9).cos();
@@ -63,22 +67,24 @@ impl Heap {
         relief: &Relief,
         seen: &SeenGround,
         earth: &Earth,
-        ((column, row), area): (Square, Area),
+        (net, (column, row)): (Net, Square),
     ) {
         let place = u64::from(column.cast_unsigned()) << 32 | u64::from(row.cast_unsigned());
         let mut rng = fastrand::Rng::with_seed(place ^ 0x0570_21e5);
+        let area = area_of((column, row));
         let (middle_x, middle_z) = area.middle();
         let count = (SQUARE / APART) as u16;
         for place in 0..count * count {
             let mut along = |step: u16, from: f32| from + (f32::from(step) + rng.f32()) * APART;
-            let (x, z) = (along(place % count, area.low.0), along(place / count, area.low.1));
+            let at = Vec2::new(along(place % count, area.low.0), along(place / count, area.low.1));
+            let (x, z) = net.back(at).into();
             let (dice, large) = (rng.f32(), rng.f32());
             let soil = the_soil(earth, x, z, rng.f32());
             let look = soil_look::look(soil);
             let cover = relief.cover(x, z);
             // Wheels throw them aside.
             let on_the_way = if cover.across < 4.2 { 0.12 } else { 1.0 };
-            let gathered = gathers(x, z).powf(1.6);
+            let gathered = gathers(at.x, at.y).powf(1.6);
             let share = (0.12 + 0.9 * look.loose.w.max(0.7 * look.firm.w)) * gathered * on_the_way;
             if dice > share || cover.asphalt > -0.1 {
                 continue;
@@ -95,9 +101,10 @@ impl Heap {
             let size = 0.018
                 + 0.03 * large * large
                 + if rng.f32() < 0.25 * fist { 0.05 * rng.f32() } else { 0.0 };
-            let foot = Vec3::new(x - middle_x, seen.height(x, z), z - middle_z);
+            let foot = Vec3::new(at.x - middle_x, seen.height(x, z), at.y - middle_z);
             // Moss needs clay that stays damp, and nobody who steps on it.
-            let damp = (1.0 - look.stone.w) * (1.0 - gathers(x * 0.4 + 9.0, z * 0.4)) * on_the_way;
+            let damp =
+                (1.0 - look.stone.w) * (1.0 - gathers(at.x * 0.4 + 9.0, at.y * 0.4)) * on_the_way;
             let moss = if size > 0.03 { ((damp - 0.35) * 2.5).clamp(0.0, 0.85) } else { 0.0 };
             self.stone(foot, size, (colors(soil), moss), &mut rng);
         }

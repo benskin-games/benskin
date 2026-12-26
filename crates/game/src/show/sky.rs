@@ -1,6 +1,6 @@
 //! What the player sees of the weather: light, clouds, wind, rain and the wet ground.
 
-use benskin_sim::{clouds::Clouds, fog};
+use benskin_sim::{clouds::Clouds, country::Laid, fog};
 use bevy::{
     light::{CascadeShadowConfig, CascadeShadowConfigBuilder, DirectionalLightShadowMap},
     prelude::*,
@@ -18,7 +18,7 @@ use crate::{
     quality::{self, QualityChoice},
     show::beams::BeamsPlugin,
     show::sun_map::SunMapPlugin,
-    travel::Stays,
+    travel::{SkyTurn, Stays},
     view::{self, DRY_ROUGHNESS, Earth},
     weather::{Day, Wetness},
     wet::{Sheet, Wet},
@@ -47,6 +47,9 @@ const SHADOW_MAP: usize = 1024;
 const EVERYDAY_CASCADES: usize = 2;
 /// The sharpest shadows reach this far at most, in metres, however far the others do.
 const SHARPEST_SHADOWS: f32 = 24.0;
+
+/// For a picture without a map.
+const NOWHERE: Laid = Laid { at: (0.0, 0.0), turn: 0.0 };
 
 /// What the hour and the weather give together.
 #[derive(Resource, Debug, Clone, Copy, PartialEq)]
@@ -130,7 +133,9 @@ impl Plugin for SkyPlugin {
                     .after(view::follow)
                     .after(quality::apply_quality),
             );
-        app.register_required_components_with::<Camera3d, _>(|| Air::dry().fog(SKY_DAY.into()));
+        app.register_required_components_with::<Camera3d, _>(|| {
+            Air::dry().fog(SKY_DAY.into(), NOWHERE)
+        });
         // Rain is five minutes away, and the night twenty: whoever tries something can wait less.
         if cfg!(feature = "demo") {
             app.add_systems(Update, skip_ahead.before(change_the_air));
@@ -184,8 +189,7 @@ fn change_the_air(time: Res<Time>, day: Res<Day>, town: Option<Res<Town>>, mut a
 }
 
 pub(crate) fn light_the_street(
-    day: Res<Day>,
-    air: Res<Air>,
+    (day, air, sky_turn): (Res<Day>, Res<Air>, Option<Res<SkyTurn>>),
     mut street: ResMut<StreetLight>,
     mut sky: ResMut<ClearColor>,
     mut sky_light: ResMut<GlobalAmbientLight>,
@@ -204,6 +208,7 @@ pub(crate) fn light_the_street(
     let tier = tier.map(|choice| choice.level().settings());
     let every_day = tier.as_ref().is_some_and(|tier| tier.everyday_shadow_distance.is_some());
     let usual = if every_day { air.shade(&hour) } else { 0.0 };
+    let turn = sky_turn.map_or(Quat::IDENTITY, |it| it.turn());
     let strength = air.shadow_strength(&hour).max(usual);
     let has_shadows = strength > PALEST_SHADOWS && tier.is_none_or(|tier| tier.shadows);
     for (mut light, mut place, mut visibility, is_scattered) in &mut suns {
@@ -212,7 +217,7 @@ pub(crate) fn light_the_street(
         let shadows = has_shadows && !is_scattered;
         light.color = hour.sun.into();
         light.illuminance = hour.illuminance() * air.through(&hour) * share;
-        place.look_to(-hour.to_the_sun, Vec3::Y);
+        place.look_to(turn * -hour.to_the_sun, Vec3::Y);
         let shown = if share > 0.0 { Visibility::Inherited } else { Visibility::Hidden };
         visibility.set_if_neq(shown);
         if light.shadow_maps_enabled != shadows {
@@ -253,9 +258,14 @@ pub(crate) fn near_shadows(cascades: usize, reach: f32) -> CascadeShadowConfig {
     .build()
 }
 
-fn haze(air: Res<Air>, light: Res<StreetLight>, mut views: Query<&mut DistanceFog>) {
+fn haze(
+    (air, light): (Res<Air>, Res<StreetLight>),
+    town: Option<Res<Town>>,
+    mut views: Query<&mut DistanceFog>,
+) {
+    let laid = town.map_or(NOWHERE, |town| town.0.region.laid());
     for mut view in &mut views {
-        *view = air.fog(light.horizon);
+        *view = air.fog(light.horizon, laid);
     }
 }
 

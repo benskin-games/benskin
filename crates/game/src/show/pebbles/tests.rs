@@ -5,7 +5,9 @@ use crate::street;
 fn around(x: f32, z: f32) -> Vec<Heap> {
     let (map, relief) = (street::map(), street::relief());
     let earth = Earth::of(&map, Solid::of(&map));
-    squares_around(x, z).map(|square| heap_of(&relief, &[], &earth, square)).collect()
+    let net = Net::over(map.region);
+    let (x, z) = net.out(Vec2::new(x, z)).into();
+    squares_around(x, z).map(|square| heap_of(&relief, &[], &earth, (net, square))).collect()
 }
 
 #[test]

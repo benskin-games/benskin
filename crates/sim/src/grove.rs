@@ -12,8 +12,8 @@ use crate::{
     arena::{self, Arena},
     clutter::clutter,
     map::{
-        Area, Building, BuildingKind, HALF_WIDTH, Life, Lot, Map, ObjectKind, PlaceKind, Street,
-        smooth,
+        Area, Behind, Building, BuildingKind, HALF_WIDTH, Life, Lot, Map, ObjectKind, PlaceKind,
+        Street, smooth,
     },
     power::{Network, high::Pylon},
     region::RegionKind,
@@ -103,12 +103,16 @@ pub struct Groves {
     free: Vec<Lot>,
     /// Nothing grows in them or on a beach.
     waters: Waters,
+    /// The groves of the maps behind the gates.
+    behind: Behind<Groves>,
 }
 
 impl Groves {
     /// The groves of this map. A village that stands in a forest has none.
     #[must_use]
     pub fn of(map: &Map) -> Self {
+        let behind = Behind::of(map, Self::of);
+        let map = map.alone();
         let is_plant = |kind: ObjectKind| spread_of_a_plant(kind).is_some();
         let (planted, things): (Vec<_>, Vec<_>) =
             map.objects().into_iter().partition(|it| is_plant(it.kind));
@@ -155,6 +159,7 @@ impl Groves {
                 .chain(arena::pitches(&buildings))
                 .collect(),
             waters: map.waters.clone(),
+            behind,
         }
     }
 
@@ -180,19 +185,43 @@ impl Groves {
             planted: self.planted.iter().filter(|it| near.contains(it.0, it.1)).copied().collect(),
             free: some(&self.free),
             waters: self.waters.within(&near),
+            behind: self.behind.within(&near, Self::within),
         }
     }
 
     /// Every tree whose foot is in this part of the map.
     #[must_use]
     pub fn trees(&self, area: &Area) -> Vec<Plant> {
-        self.grown(area, TREE_EVERY, |part, place, rng| part.tree(place, rng))
+        let own = self.grown(area, TREE_EVERY, |part, place, rng| part.tree(place, rng));
+        self.and_those_behind(own, area, Self::trees)
     }
 
     /// Every bush and every banana plant below and between the trees of this part of the map.
     #[must_use]
     pub fn low_plants(&self, area: &Area) -> Vec<Plant> {
-        self.grown(area, LOW_PLANT_EVERY, |part, place, rng| part.low_plant(place, rng))
+        let own = self.grown(area, LOW_PLANT_EVERY, |part, place, rng| part.low_plant(place, rng));
+        self.and_those_behind(own, area, Self::low_plants)
+    }
+
+    /// These plants of this map, and those in the same area that grow behind its gates.
+    fn and_those_behind(
+        &self,
+        mut plants: Vec<Plant>,
+        area: &Area,
+        all: impl Fn(&Self, &Area) -> Vec<Plant>,
+    ) -> Vec<Plant> {
+        for (join, there, part) in self.behind.parts(area) {
+            plants.retain(|it| join.over_there(it.at).is_none());
+            let near = all(there, &part).into_iter().map(|it| {
+                let turn = join.turned_on(it.turn);
+                Plant { at: join.laid().out(it.at), turn, ..it }
+            });
+            let is_here = |&(x, z): &(f32, f32)| {
+                (area.low.0..area.high.0).contains(&x) && (area.low.1..area.high.1).contains(&z)
+            };
+            plants.extend(near.filter(|it| is_here(&it.at) && join.over_there(it.at).is_some()));
+        }
+        plants
     }
 
     /// Asks each square of a net over this part of the map for its plant.
