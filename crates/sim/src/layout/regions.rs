@@ -122,9 +122,17 @@ fn ground_beside(lanes: &[Vec<Street>], reach: f32, taken: &[Area]) -> Vec<Area>
             let x = column as f32 * SQUARE + 10.0;
             Area { low: (x, z), high: (x + SQUARE, z + SQUARE) }
         };
-        let is_ground = |it: &Area| {
-            lots.iter().any(|lot| lot.overlaps(it)) && !taken.iter().any(|area| area.overlaps(it))
+        let is_taken = |it: &Area| taken.iter().any(|area| area.overlaps(it));
+        let is_beside = |it: &Area| lots.iter().any(|lot| lot.overlaps(it)) || is_taken(it);
+        // A gap of one square between two others leaves no room for the bank at the edge.
+        let is_gap = |it: &Area| {
+            let next = |x: f32, z: f32| {
+                let moved = |at: Point| (at.0 + x * SQUARE, at.1 + z * SQUARE);
+                is_beside(&Area { low: moved(it.low), high: moved(it.high) })
+            };
+            (next(-1.0, 0.0) && next(1.0, 0.0)) || (next(0.0, -1.0) && next(0.0, 1.0))
         };
+        let is_ground = |it: &Area| !is_taken(it) && (is_beside(it) || is_gap(it));
         let mut parts: Vec<Area> = Vec::new();
         for next in (first..last).map(square).filter(is_ground) {
             match parts.last_mut() {
