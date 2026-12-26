@@ -144,7 +144,11 @@ fn cast(who: Walker) -> &'static [Model] {
             Model::Neighbour(Porter),
             Model::Neighbour(Fishmonger),
         ],
-        Walker::Pupil => &[Model::Pedestrian(Pedestrian::Schoolboy)],
+        Walker::Pupil => &[
+            Model::Pedestrian(Pedestrian::Schoolboy),
+            Model::Pedestrian(Pedestrian::Schoolgirl),
+            Model::Pedestrian(Pedestrian::PrimaryPupil),
+        ],
         Walker::Child => {
             &[Model::Pedestrian(Pedestrian::DressGirl), Model::Pedestrian(Pedestrian::PrimaryPupil)]
         }
