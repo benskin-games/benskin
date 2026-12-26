@@ -11,6 +11,7 @@ use benskin_sim::{
 use bevy::prelude::*;
 
 use crate::{
+    bargain::Agreed,
     bike::{self, Bike},
     client::{self, Client, Passenger},
     floor::Floor,
@@ -77,6 +78,8 @@ impl Side {
 pub struct Runner {
     rule: Runaway,
     end: Option<End>,
+    /// What they agreed to pay, in FCFA.
+    price: i64,
     /// How long ago the chase ended, in seconds.
     since: f32,
 }
@@ -91,7 +94,7 @@ impl Runner {
     /// Someone who runs in a test.
     #[cfg(test)]
     pub(crate) fn who_runs() -> Self {
-        Self { rule: Runaway::from((10.0, 0.0), (1.0, 0.0)), end: None, since: 0.0 }
+        Self { rule: Runaway::from((10.0, 0.0), (1.0, 0.0)), end: None, price: 300, since: 0.0 }
     }
 }
 
@@ -131,6 +134,7 @@ type Nervous = (
     &'static Transform,
     &'static mut Flees,
     &'static GoesTo,
+    &'static Agreed,
     Option<&'static Passenger>,
     Option<&'static Soiled>,
 );
@@ -143,7 +147,7 @@ pub(crate) fn jump_off(
 ) {
     let (bike, velocity) = *bike;
     let ahead = bike::heading(bike);
-    for (client, seat, mut flees, goes_to, who, soiled) in &mut clients {
+    for (client, seat, mut flees, goes_to, agreed, who, soiled) in &mut clients {
         let nerves = flees.plan.ride(goes_to.away(bike), velocity.dot(ahead), time.delta_secs());
         let side = flees.clue.unwrap_or_else(|| Side::with_more_room(bike));
         flees.clue = (nerves != Nerves::Quiet).then_some(side);
@@ -154,7 +158,7 @@ pub(crate) fn jump_off(
             commands.entity(client).despawn();
             let mut runner = commands.spawn((
                 Name::new("Runner"),
-                Runner { rule, end: None, since: 0.0 },
+                Runner { rule, end: None, price: agreed.fare().price, since: 0.0 },
                 Wades::RUNNER,
                 Transform::from_translation(place),
                 Visibility::default(),
@@ -202,7 +206,7 @@ pub(crate) fn run(
                 let others = clients.iter_mut().map(|client| client.into_inner().comfort_mut());
                 let end = runner.rule.run(&driver, others, bounds, longest, seconds);
                 if let Some(end) = end {
-                    let outcome = runner.rule.outcome(end, &prices.0);
+                    let outcome = runner.rule.outcome(end, runner.price, &prices.0);
                     runner.end = Some(end);
                     over.write(ChaseOver { end, outcome });
                     info!("the chase is over: {end:?}, {} FCFA back", outcome.recovered);

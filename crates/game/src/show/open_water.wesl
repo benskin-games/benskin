@@ -11,7 +11,7 @@ import benskin::show::street_water::{
     beaten, blurred, glitter, hash, mirror_fits, mirror_place, mirrors, noise, overcast, sky_in, stirred, street_in, waves_reach,
 };
 
-import benskin::show::eddies::{Eddies, behind_posts, joins};
+import benskin::show::eddies::{Eddies, behind_posts, fans_out, joins};
 
 struct Surface {
     // How hard it rains, from 0 to 1.
@@ -257,10 +257,13 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
         }
     }
     var foam = 0.0;
+    // The water of a river in the sea.
+    var fan = vec2(0.0);
     if salt > 0.0 {
+        fan = fans_out(eddies, place, seconds) * vec2(salt, salt * (1.0 - smoothstep(120.0, 320.0, far)));
         // Far away, many waves lie in one pixel.
         tip += swell(place, out, seconds) * salt * (1.0 - smoothstep(60.0, 260.0, far));
-        foam = surf(place, out, seconds) * salt;
+        foam = max(surf(place, out, seconds) * salt * (1.0 - 0.5 * fan.x), fan.y * 0.75);
         // The thin water that runs up the sand is white at its edge.
         foam = max(foam, salt * (1.0 - smoothstep(0.015, 0.06, depth)) * 0.75);
     }
@@ -285,8 +288,9 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     turned = max(turned, joined.y * near);
     let sea = mix(SEA_SHALLOW, SEA_DEEP, smoothstep(0.3, 3.2, depth + (drift - 0.5) * 0.8));
     // The brown water of a river goes on into the sea.
-    let own = mix(two_rivers, sea, smoothstep(0.3, 0.75, salt + (drift - 0.5) * 0.4));
-    let thick = 1.0 - exp(-way * mix(MURKY, 1.1, salt));
+    let own = mix(two_rivers, sea, smoothstep(0.3, 0.75, salt + (drift - 0.5) * 0.4) * (1.0 - 0.9 * fan.x));
+    let clear = salt * (1.0 - fan.x);
+    let thick = 1.0 - exp(-way * mix(MURKY, 1.1, clear));
     var colour = mix(own, FOAM, foam);
     let floats = carried_here.x * (1.0 - 0.8 * wild) * (1.0 - salt) * smoothstep(0.02, 0.2, depth) * (1.0 - smoothstep(40.0, 130.0, far));
     colour = mix(colour, FOAM_ON_MUD, floats * 0.7);
@@ -306,14 +310,14 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     pbr_input.material.base_color = vec4(colour, 1.0);
     pbr_input.material.perceptual_roughness = mix(pbr_input.material.perceptual_roughness, 0.9, foam);
     // Mud in the water makes it dull, so a river shows its own colour more than the sky.
-    pbr_input.material.reflectance *= mix(0.45, 1.0, salt);
+    pbr_input.material.reflectance *= mix(0.45, 1.0, clear);
     pbr_input.material.perceptual_roughness = mix(max(pbr_input.material.perceptual_roughness, 0.34),
         pbr_input.material.perceptual_roughness, salt);
     var out_color: FragmentOutput;
     out_color.color = apply_pbr_lighting(pbr_input);
 
     let mirror = mirrors(dot(pbr_input.N, eye)) * (1.0 - 0.85 * foam) * smoothstep(0.0, 0.12, depth)
-        * mix(0.2, 0.62, salt);
+        * mix(0.2, 0.62, salt * (1.0 - 0.6 * fan.x));
     let ray = reflect(-eye, pbr_input.N);
     var above = sky_in(ray);
     // Trees and houses stand on both sides of a river, and only the sky over the sea.
@@ -331,7 +335,7 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     }
     above = blurred(above, surface.rain, far);
     // The sea lies wide open: its light changes less from one wave to the next.
-    let shine = above * mix(TINT, vec3(1.0), salt) * mix(glitter(eye, pbr_input.N, ray), 1.0, 0.45 * salt);
+    let shine = above * mix(TINT, vec3(1.0), clear) * mix(glitter(eye, pbr_input.N, ray), 1.0, 0.45 * salt);
     // One sees the bed through what is left.
     let covers = 1.0 - (1.0 - max(thick, foam)) * (1.0 - mirror);
     let seen = out_color.color.rgb * (1.0 - mirror) + shine * mirror / max(covers, 0.05);

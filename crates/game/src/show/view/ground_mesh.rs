@@ -1,6 +1,9 @@
 //! The meshes of the ground, with less detail further away.
 
-use benskin_sim::{map::Map, relief::Relief};
+use benskin_sim::{
+    map::{Area, Hill, Map},
+    relief::Relief,
+};
 use bevy::{
     asset::RenderAssetUsages,
     mesh::{Indices, PrimitiveTopology},
@@ -9,7 +12,7 @@ use bevy::{
 
 use super::{ahead::Detailed, seen_ground::Seen};
 use crate::{
-    ground::{self, Grid, Piece, Road, Stretch, YARD_CELLS},
+    ground::{self, Grid, PIECE_LENGTH, Piece, Road, Stretch, YARD_CELLS},
     ground_look,
 };
 
@@ -30,9 +33,10 @@ pub(super) const OUT_OF_SIGHT: f32 = 2_000.0;
 pub(super) const NEAR_ROAD: f32 = 3.0;
 // Where the corners of the drawn ground are: distances from the middle of the street, in metres.
 const NEAR_SIDES: [f32; 9] = [NEAR_ROAD, 3.5, 4.0, 5.0, 6.0, 8.0, 11.5, 19.0, 30.0];
-/// The near sides, where another street leaves the main one.
-const NEAR_STREET: [f32; 14] =
-    [NEAR_ROAD, 3.5, 4.0, 5.0, 6.0, 7.0, 8.0, 11.5, 15.0, 16.5, 19.0, 24.0, 27.5, 30.0];
+/// The near sides, where another street leaves the main one. Twelve cells, so that level ground there
+/// becomes blocks: see [`LEVEL_BLOCKS`].
+const NEAR_STREET: [f32; 13] =
+    [NEAR_ROAD, 3.5, 4.0, 5.0, 6.0, 7.0, 8.0, 11.5, 15.0, 16.5, 19.0, 24.0, 30.0];
 const MIDDLE_COLUMNS: [f32; 14] =
     [0.0, 0.5, 1.0, 1.5, 2.0, 2.5, 3.0, 4.0, 5.0, 6.0, 8.0, 11.5, 19.0, 30.0];
 const MIDDLE_STREET: [f32; 16] =
@@ -54,7 +58,7 @@ const FAR_ROWS: u16 = 2;
 /// one is a cell.
 const LEVEL_BLOCKS: [u32; 3] = [4, 2, 1];
 /// The same on a hill, beside the main street.
-const HILL_STEP: f32 = 10.0;
+const HILL_STEP: f32 = 20.0;
 /// Length of a cell of a stretch seen from far, in metres.
 const FAR_STEP: f32 = 34.0;
 // How far around a corner the light looks for the slope there: half a cell, in metres.
@@ -332,14 +336,41 @@ fn even_over(length: f32, cells: u16) -> Vec<f32> {
     (0..=cells).map(|cell| length * (f32::from(cell) / f32::from(cells) - 0.5)).collect()
 }
 
-pub(super) fn yards_mesh(relief: &Relief, map: &Map) -> Mesh {
-    let (corners, triangles) = ground::yards_grid(relief, map);
-    level(relief, corners, triangles)
+/// The squares on level ground, by their middle, row by row. Those on the hills come from
+/// [`hill_looks`].
+pub(super) fn off_the_hills(map: &Map, squares: &[(f32, f32)]) -> Vec<(f32, f32)> {
+    squares.iter().copied().filter(|&middle| hill_under(middle, map).is_none()).collect()
 }
 
-/// Pieces of streets without a hanging edge and without their bumps, by their middle, row by row.
-/// On a hill, their corners are where the yards beside them have theirs: else the sky shows between
+/// These squares on each hill, around its middle: with their shape, and as they look from far. Yards
+/// and streets change at the same distance, so their corners always meet: else the sky shows between
 /// the two.
+pub(super) fn hill_looks(
+    relief: &Relief,
+    map: &Map,
+    squares: &[(f32, f32)],
+) -> Vec<((f32, f32), [Mesh; 2])> {
+    let on = |(number, hill): (usize, &Hill)| {
+        let own = squares.iter().copied().filter(|&it| hill_under(it, map) == Some(number));
+        let own: Vec<_> = own.collect();
+        let (x, z) = hill.middle;
+        let looks = [YARD_CELLS, 1].map(|cells| {
+            let (corners, triangles) = ground::smooth_grid(relief, &own, cells);
+            level(relief, corners, triangles).translated_by(-Vec3::new(x, 0.0, z))
+        });
+        (!own.is_empty()).then_some((hill.middle, looks))
+    };
+    map.hills.iter().enumerate().filter_map(on).collect()
+}
+
+/// The number of the first hill that lifts this square of the ground.
+fn hill_under(middle: (f32, f32), map: &Map) -> Option<usize> {
+    let half = PIECE_LENGTH / 2.0;
+    let square = Area::around(middle, (half, half));
+    map.hills.iter().position(|hill| hill.touches(&square))
+}
+
+/// Pieces of streets, or yards, without a hanging edge and without bumps, by their middle, row by row.
 pub(super) fn level_mesh(relief: &Relief, squares: &[(f32, f32)]) -> Mesh {
     let (corners, triangles) = ground::smooth_grid(relief, squares, YARD_CELLS);
     level(relief, corners, triangles)
