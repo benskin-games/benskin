@@ -204,7 +204,12 @@ fn a_fast_bike_knocks_shoppers_over_and_they_go_back_to_the_goods() {
     let taken: Vec<_> = goods.chain(map.buildings().iter().map(|it| it.area)).collect();
     wait(&mut app, 1.0);
     let mut fell = 0;
-    for (who, place) in bystanders(&mut app, true).into_iter().take(3) {
+    // Heaps of goods stop the bike before some of them. People come and go, so look again each time.
+    for turn in 0..6 {
+        if fell == 2 {
+            break;
+        }
+        let Some((who, place)) = bystanders(&mut app, true).into_iter().nth(turn) else { break };
         let mut falls = false;
         ride_at(&mut app, place, 14.0, &mut |app| {
             falls |= app.world().get::<Floored>(who).is_some()

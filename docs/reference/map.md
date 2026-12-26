@@ -285,7 +285,8 @@ The one of the large town is 12 metres high, in `crates/sim/src/layout/quarters/
 - It is steepest half way up: 1.5 times its height divided by its radius. No hill is steeper than
   `Hill::STEEPEST`, which is 12%.
 - Uphill, a bike pulls harder in a lower gear, and wins back 60% of what the slope takes. So a tired
-  engine still starts there. The bumps of a road do not count as a hill.
+  engine still starts there. The bank of a brook counts as a slope, so high grass
+  on it stops nobody. The bumps of a road do not count as a hill.
 - A hill that reaches any water would leave a step there. In the large town, so would a hill at the edge
   of the ground: its bank is level.
 - A building on a hill stands as high as the ground at its front, so its door is free. A base of stones

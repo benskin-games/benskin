@@ -301,7 +301,7 @@ pub(crate) fn drive(
             None => ride,
         }
         .through_grass(ground.grass(transform.translation))
-        .uphill(shape.0.steep(x, z, (forward.x, forward.z)))
+        .uphill(shape.0.steep_with_banks(x, z, (forward.x, forward.z)))
         .on_ground(grip);
         let speed = match asked {
             Some(asked) => ride.speed_towards(current, asked.speed, asked.brakes, seconds),

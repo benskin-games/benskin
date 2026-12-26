@@ -6,7 +6,7 @@
 use std::f32::consts::FRAC_PI_2;
 
 use benskin_sim::traffic::{Manner, Side, Signals};
-use bevy::prelude::*;
+use bevy::{platform::collections::HashMap, prelude::*};
 
 use crate::{
     bike, client,
@@ -140,11 +140,20 @@ fn dress(
     mut commands: Commands,
     looks: Res<Looks>,
     mut meshes: ResMut<Assets<Mesh>>,
+    // Each mesh in a view is a draw call, so riders who look the same share one.
+    mut bikes: Local<HashMap<(usize, Manner), Handle<Mesh>>>,
     riders: Query<(Entity, &TaxiLook), Without<Going>>,
 ) {
     for (entity, rider) in &riders {
-        let color = BIKE_COLORS[rider.number as usize % BIKE_COLORS.len()];
-        let bike = meshes.add(loaded_bike(color, rider.manner));
+        let color = rider.number as usize % BIKE_COLORS.len();
+        let manner = match rider.manner {
+            Manner::Hurried => Manner::Ordinary,
+            manner => manner,
+        };
+        let bike = bikes
+            .entry((color, manner))
+            .or_insert_with(|| meshes.add(loaded_bike(BIKE_COLORS[color], manner)))
+            .clone();
         let part = |part, mesh: &Handle<Mesh>, material: &Handle<StandardMaterial>| {
             (
                 part,
