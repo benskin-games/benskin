@@ -64,7 +64,7 @@ impl Mud<'_, '_> {
     fn rinses(&self, at: Vec2) -> bool {
         self.town.as_ref().is_some_and(|town| {
             let waters = &town.0.waters;
-            waters.depth(at.x, at.y) > 0.0 && waters.bridge_at(at.x, at.y).is_none()
+            waters.depth(at.x, at.y) > 0.0 && !waters.is_built_over(at.x, at.y)
         })
     }
 
