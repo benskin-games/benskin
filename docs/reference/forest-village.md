@@ -1,7 +1,7 @@
 # The forest village
 
-The village is a map of its own, larger than the town. Twenty groups of houses stand in the forest,
-about one minute of riding from each other. Nothing there is tarred.
+The village, Fond Brousse, is a map of its own, larger than the town. Twenty groups of
+houses stand in the forest, about one minute of riding from each other. Nothing there is tarred.
 
 `crates/sim/src/layout/regions/forest_village.rs` lays the map. To move a group of houses, or to add
 one, edit the two lists `HAMLETS` and `PATHS`.
