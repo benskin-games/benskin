@@ -90,7 +90,7 @@ pub struct Driver {
     /// The parts that are broken in the morning.
     pub broken: Broken,
     /// Whether they repair the bike as soon as they have the money. The others wait for the
-    /// evening.
+    /// evening. Nobody repairs on credit.
     pub repairs_at_once: bool,
     /// How they look after the parked bike.
     pub habit: Habit,
@@ -154,6 +154,8 @@ pub struct DayReport {
     pub net: i64,
     /// What is on the bike in the evening.
     pub kit: Kit,
+    /// The parts that are still broken, because the money was not enough.
+    pub broken: Broken,
     /// The money in the evening. It is a debt when the driver could not pay everything.
     pub wallet: Wallet,
     /// Which bike the driver has in the evening.
@@ -371,7 +373,7 @@ pub fn play_under(sky: &Sky, driver: impl Into<Driver>, tariffs: &Tariffs, seed:
         }
     }
 
-    broken.repair_overnight(&mut wallet, tariffs);
+    broken.repair(Pays::Both, &mut wallet, tariffs);
     wallet.end_the_day(tariffs);
     parking.buy_back_in_the_evening(&mut kit, &mut wallet, tariffs);
     if let Some(sleeps) = driver.sleeps {
@@ -381,7 +383,7 @@ pub fn play_under(sky: &Sky, driver: impl Into<Driver>, tariffs: &Tariffs, seed:
     owners.iter_mut().for_each(Temper::sleep);
     let (respect, net) = (others.respect, wallet.total() - morning);
     let closed = closed.and_then(Down::sleep);
-    DayReport { rides, net, kit, wallet, respect, loan, stolen, owners, closed }
+    DayReport { rides, net, kit, broken, wallet, respect, loan, stolen, owners, closed }
 }
 
 /// A crash with this many clients on board.

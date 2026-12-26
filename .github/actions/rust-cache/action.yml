@@ -5,6 +5,14 @@ inputs:
   save:
     description: Whether this run saves its build. Then run `scripts/kept-build.sh save` as its last step.
     default: "false"
+  day:
+    description: The day whose week counts, as `date` reads it.
+    default: today
+
+outputs:
+  hit:
+    description: Whether exactly this build is saved already.
+    value: ${{ steps.cache.outputs.cache-hit }}
 
 runs:
   using: composite
@@ -12,10 +20,13 @@ runs:
     # A saved build never changes. A new week starts a new one, with the newest versions of what no file pins.
     - id: week
       shell: bash
-      run: echo "week=$(date -u +%G-%V)" >> "$GITHUB_OUTPUT"
-    # Only main saves, as GitHub keeps 10 GB, and each pull request would push the others out.
+      env:
+        DAY: ${{ inputs.day }}
+      run: echo "week=$(date -u -d "$DAY" +%G-%V)" >> "$GITHUB_OUTPUT"
+    # Only the save-build workflow saves, on main, as GitHub keeps 10 GB, and each pull request would push the others out.
     # The key needs the root Cargo.toml: the action reads only those of the crates.
-    - uses: Swatinem/rust-cache@v2
+    - id: cache
+      uses: Swatinem/rust-cache@v2
       with:
         key: ${{ hashFiles('Cargo.toml', 'vendor/**') }}-${{ steps.week.outputs.week }}
         cache-directories: ~/kept

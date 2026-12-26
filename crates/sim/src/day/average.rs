@@ -7,7 +7,7 @@ use crate::{
 };
 
 /// Plays days in a row, with the seeds that follow `first_seed`. What is on the bike and
-/// in the wallet in the evening is still there the next morning, a debt included. So is what the
+/// in the wallet in the evening is still there the next morning, a debt and broken parts included. So is what the
 /// other riders think.
 #[must_use]
 pub fn play_in_a_row(
@@ -21,6 +21,7 @@ pub fn play_in_a_row(
         .map(|day| {
             let report = play(driver, tariffs, first_seed + day);
             driver.kit = report.kit;
+            driver.broken = report.broken;
             driver.wallet = report.wallet;
             driver.loan = report.loan;
             driver.respect = report.respect;

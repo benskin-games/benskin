@@ -20,6 +20,7 @@ use bevy::{
 use super::{
     Looks, OUT_OF_SIGHT,
     built::{BuiltThing, boxed},
+    far_groups::Whole,
     loading::Loading,
     making::{FAR, PLAIN},
     near::AHEAD,
@@ -36,7 +37,7 @@ use crate::{
 
 /// How far away the middle of such a part shows on the light levels, in metres. `town.rs` lets things
 /// go at about the same distance.
-pub(super) const FAR_WHEN_LIGHT: f32 = 220.0;
+pub(super) const FAR_WHEN_LIGHT: f32 = 170.0;
 /// The same on the lowest level of a computer, in metres. From here, the haze of a dry day takes nine
 /// tenths of what one sees, and each part costs a draw call.
 const FAR_IN_THE_HAZE: f32 = 700.0;
@@ -220,7 +221,7 @@ pub(super) fn join(
         let shown = commands.spawn((
             Name::new("Far town"),
             far_range(&town, level),
-            town,
+            (town, Whole(Arc::new(mesh.clone())), Visibility::default()),
             Transform::from_translation(middle_of(region)),
             Mesh3d(meshes.add(mesh)),
             MeshMaterial3d(paint.0.clone()),

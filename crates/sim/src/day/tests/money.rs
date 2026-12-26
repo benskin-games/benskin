@@ -79,6 +79,7 @@ fn wallet_after_sixty_linked_days(tariffs: &Tariffs) -> Wallet {
         assert_eq!(report, play(driver, tariffs, seed));
         assert_eq!(report.wallet.total(), driver.wallet.total() + report.net);
         driver.wallet = report.wallet;
+        driver.broken = report.broken;
         driver.respect = report.respect;
         driver.closed = report.closed;
     }
@@ -96,6 +97,21 @@ fn a_debt_is_still_there_the_next_morning() {
     let mut tariffs = Tariffs::shipped().unwrap();
     tariffs.costs.owner_fee *= 10;
     assert!(wallet_after_sixty_linked_days(&tariffs).total() < 0);
+}
+
+#[test]
+fn a_driver_with_a_debt_and_a_wreck_earns_his_way_out() {
+    let tariffs = Tariffs::shipped().unwrap();
+    let wallet = Wallet { cash: 0, mobile: -14_450 };
+    for repairs_at_once in [true, false] {
+        let driver =
+            Driver { wallet, broken: Broken::ALL, repairs_at_once, ..Rider::ReadsClues.into() };
+        for run in 0..100 {
+            let days = play_in_a_row(driver, &tariffs, run * 1_000, 60);
+            let out = days.iter().position(|day| day.wallet.total() >= 0 && day.broken.is_empty());
+            assert!(out.is_some(), "run {run}, repairs at once: {repairs_at_once}");
+        }
+    }
 }
 
 #[test]
@@ -123,14 +139,16 @@ fn a_purchase_leaves_the_rest_of_the_savings() {
 #[test]
 fn savings_are_not_earned_again_and_only_cash_is_at_risk() {
     let tariffs = Tariffs::shipped().unwrap();
-    let with = |cash, mobile| {
-        average_net(
-            Driver { wallet: Wallet { cash, mobile }, ..Rider::ReadsClues.into() },
-            &tariffs,
-            DAYS,
-        )
-    };
-    assert_eq!(with(0, 10_000), with(0, 0));
+    let driver =
+        |cash, mobile| Driver { wallet: Wallet { cash, mobile }, ..Rider::ReadsClues.into() };
+    for seed in 0..DAYS {
+        let [saver, poor] =
+            [driver(0, 10_000), driver(0, 0)].map(|it| play(it, &tariffs, seed.into()));
+        // A driver without savings may have to leave a part broken.
+        let left = poor.broken.price(&tariffs.repairs) - saver.broken.price(&tariffs.repairs);
+        assert_eq!(saver.net + left, poor.net, "day {seed}");
+    }
+    let with = |cash, mobile| average_net(driver(cash, mobile), &tariffs, DAYS);
     assert!(with(10_000, 0) < with(0, 10_000));
 }
 

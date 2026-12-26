@@ -117,8 +117,24 @@ lanes, the next one waits beside a lane, 60 to 150 metres away.
 ## What the streets are made of
 
 `BuildingKind` and `ObjectKind`, in `crates/sim/src/map/`, list what may stand there. `size` gives
-the ground of each building: that of its model. A lot is as wide as its building, so small shops
-stand close and a villa takes more room. Every building looks at its street.
+the ground of each building: that of its model. A lot is as wide as its building. Every building looks
+at its street.
+
+Houses fill about three quarters of the two sides of a street where people live or trade. `Life`, in
+`crates/sim/src/map/life.rs`, has the numbers of each kind of street:
+
+| Number | What it decides |
+|---|---|
+| `density` | How many of the lots have a building. Quiet lanes and open roads stay almost empty |
+| `closeness` | How many houses stand against the next one, 30 to 60 cm apart |
+| `gap` | The way beside all others: 2.5 m or more, so a bike gets through |
+| `smaller` | What people build where a large house has no room |
+| `fills` | How often something fills the ground that is left: a stand, a booth, a small shop or a yard wall. One street has at most three kinds of small ones. 0 keeps a place open, such as a lawn |
+| `fillers` | Which small buildings do so. Walls need no line here |
+
+No way between two houses of a row is 0.7 to 2.5 m wide, because a bike would get caught there. The rows
+are in `crates/sim/src/map/row.rs`. `filling.rs` beside it fills the gaps on every map, at corners and
+beside landmarks too. It leaves the shortcuts and the stadium free, and 2.5 m around whatever a quarter put at one spot.
 
 | Thing | Where |
 |---|---|
@@ -162,6 +178,11 @@ Some kinds have several looks on the same ground. The `variant` of the building 
 
 A parked vehicle has the paint of its model or one of its coats: another texture for the same mesh.
 The `variant` of the vehicle picks it, from the list in `crates/game/src/show/coats.rs`. Taxis are yellow.
+
+`crates/sim/src/map/beside/parking.rs` places the parked vehicles in two rounds. The first round puts one here and
+there along every street. The second one fills the streets where people live and trade with short rows, three
+vehicles at most. `Life::fills_its_kerbs` says how full each kind of street gets. Quiet streets have rows on
+one side only, and the main street has few, so police checks, crossing people and animals always find room.
 
 ## Electric network
 
@@ -217,8 +238,10 @@ narrowest: a passage with a bench. The others are yards, with a pot on its fire,
 
 ## Cars that drive
 
-A taxi, a minibus and a car drive slowly on the main roads: the main street, the road out and the
-heavy axis. They appear 155 metres from the bike and go away at 180 metres. They keep to the
+Taxis, minibuses, cars, a pickup and a truck drive slowly on the main roads: the main street, the road out and the
+heavy axis. The [quality level](quality.md) sets how many. They appear 155 metres from the bike and go away at 180 metres. At the
+start of a game, and after a jump to another place, they appear from 45 metres on. So the road is
+never empty. They keep to the
 right and never overtake. A driver stops for anything solid in front of the car, and for people and
 animals on the road. A car of the heavy axis lets the main street go first. The rule is in
 `crates/sim/src/cars.rs`.
@@ -276,7 +299,8 @@ their bumps and holes, the land between them, and whoever stands or rides there.
 building, or where people sweep the ground around their walls. The rest depends on who comes by:
 little beside shops, more beside houses, most on the quiet street and on the road out.
 
-The ground shows it as green patches, up to the horizon. `crates/game/src/show/weeds.rs` grows tufts on
+The ground shows it as green patches, up to the horizon. It does the same under the high grass of the
+groves. `crates/game/src/show/weeds.rs` grows tufts on
 them and small stones beside the roads, around the camera only. [Quality](quality.md) says how far.
 
 ## Groves

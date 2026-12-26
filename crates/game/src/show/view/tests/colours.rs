@@ -2,14 +2,20 @@
 
 use super::*;
 
-#[test]
-fn the_bike_is_yellow_with_red_covers_and_dark_wheels() {
-    let mesh = bike_mesh_in(RIPE_PLANTAIN);
+fn colours(mesh: &Mesh) -> &Vec<[f32; 4]> {
     let Some(VertexAttributeValues::Float32x4(colors)) = mesh.attribute(Mesh::ATTRIBUTE_COLOR)
     else {
         unreachable!()
     };
-    for part in [RIPE_PLANTAIN, BIKE_RED, CREAM, CHARCOAL] {
+    colors
+}
+
+/// This body stands in for the player's bike when its model is missing.
+#[test]
+fn the_bike_is_yellow_with_red_covers() {
+    let mesh = body_mesh(RIPE_PLANTAIN);
+    let colors = colours(&mesh);
+    for part in [RIPE_PLANTAIN, BIKE_RED] {
         assert!(colors.contains(&part.to_linear().to_f32_array()), "no {part:?} on the bike");
     }
     // The camera follows the bike, so it sees the back most of the time.
