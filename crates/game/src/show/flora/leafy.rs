@@ -111,13 +111,14 @@ impl Plugin for FloraPlugin {
     }
 }
 
-/// Gives the bark a relief on the levels that can pay for it.
+/// Gives the bark a relief on a computer, on the levels that can pay for it.
 fn carve(
     choice: Option<Res<QualityChoice>>,
     paint: Res<PlantPaint>,
     mut leaves: ResMut<Assets<Leafy>>,
 ) {
-    let carved = f32::from(u8::from(quality::now(choice) >= Level::Strong));
+    let has_room = Platform::of_this_build() == Platform::Computer;
+    let carved = f32::from(u8::from(has_room && quality::now(choice) >= Level::Strong));
     let is_new = |leaf: &Leafy| leaf.extension.shade.y.to_bits() != carved.to_bits();
     if leaves.get(&paint.leaves).is_some_and(is_new)
         && let Some(mut leaf) = leaves.get_mut(&paint.leaves)
