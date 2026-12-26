@@ -3,8 +3,6 @@
 use fastrand::Rng;
 
 use super::{Building, BuildingKind, Life, Lot, Object, ObjectKind, PARKED, Vehicle, VehicleKind};
-use crate::warnings;
-
 /// From the middle of a street to a power pole.
 pub(crate) const POLE_ASIDE: f32 = 6.6;
 /// From one power pole to the next.
@@ -219,8 +217,8 @@ impl Street {
     }
 
     /// Power poles on one side of most streets. In a street of traders, some lamps are left on the
-    /// other side, broken. A large sign stands where a good road begins.
-    pub(super) fn poles_and_signs(&self) -> Vec<Object> {
+    /// other side, broken.
+    pub(super) fn poles(&self) -> Vec<Object> {
         let mut objects = Vec::new();
         let mut add = |kind, side: f32, along: f32, across: f32| {
             let at = self.place(side, along, across);
@@ -236,13 +234,6 @@ impl Street {
                 }
             }
         }
-        if self.main && self.life == Life::OpenRoad {
-            // It looks at those who come from the start.
-            let towards = (-self.ahead.0, -self.ahead.1);
-            let at = self.place(1.0, 30.0, 14.0);
-            objects.push(Object { kind: ObjectKind::Billboard, at, towards });
-        }
-        objects.extend(warnings::beside(self));
         objects
     }
 

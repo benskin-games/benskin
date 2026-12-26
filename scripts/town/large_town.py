@@ -104,6 +104,8 @@ LIFE=dict(gare=['homes','old-homes','trade'],univ=['homes','quiet'],usines=['qui
 BIGLIFE=dict(gare='station',centre='axis',minist='ministries',resid='estate',march='trade',cnord='avenue',champs='open-road',carr='open-road',usines='avenue',casses='homes')
 PAVED=('resid','rive') # their small streets have paving stones
 QUALITY={'grand boulevard':.45,'diagonale':.25} # 0 is bare earth, 1 smooth asphalt
+# the large power lines, from place to place. The first one starts at the power station, each other one on a line before it
+POWER=[[(392,-840),(0,-930),(-7,-1030)],[(392,-840),(414,-484)],[(386,-484),(45,-580),(-160,-580)],[(414,-456),(760,-470),(1065,-570)],[(45,-580),(0,-330),(0,-150),(0,230),(60,430)],[(0,-150),(440,-92),(940,-60),(902,60),(832,300),(1000,650)],[(405,40),(345,150),(505,325)],[(0,-150),(-330,-172),(-628,90),(-610,380)]]
 def edit(R,keep):
     # R: [class, points, name] of each street. keep: the corners of each one that must stay
     import sys

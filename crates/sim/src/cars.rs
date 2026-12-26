@@ -4,11 +4,7 @@
 //! is in front of them, and wait until it is gone. Lengths are in metres, times in seconds and
 //! speeds in metres per second.
 
-use crate::{
-    crossing::Who,
-    map::VehicleKind,
-    slip,
-};
+use crate::{crossing::Who, map::VehicleKind, slip};
 
 mod lane;
 

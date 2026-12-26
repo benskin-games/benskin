@@ -297,9 +297,8 @@ fn drive(
 
 /// A car on the main street, as those who cross see it: like a wide bike.
 pub(crate) fn seen(car: &Car, place: &Transform, along: f32, grip: f32) -> Option<people::Bike> {
-    let on_the_main_street = |lane: &&Lane| {
-        lane.is_on_the_main_street(lane.locate(place.translation.xz().into()).0)
-    };
+    let on_the_main_street =
+        |lane: &&Lane| lane.is_on_the_main_street(lane.locate(place.translation.xz().into()).0);
     let lane = car.lane.as_ref().filter(on_the_main_street)?;
     let half = car.half();
     Some(people::Bike {
