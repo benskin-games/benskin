@@ -57,7 +57,7 @@ pub(crate) fn of(kind: BuildingKind, variant: u8, height: f32) -> Vec<Solid> {
             parts
         }
         BuildingKind::RoundChurch => {
-            let floor = round_floor(Vec2::new(1.87, -0.85), 10.9, 23, 0.59);
+            let floor = round_floor(Vec2::new(1.87, -0.85), 11.1, 23, 0.59);
             built(&plans::ROUND_CHURCH, height).into_iter().chain(floor).collect()
         }
         BuildingKind::WaterTower => {
