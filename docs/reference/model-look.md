@@ -107,6 +107,9 @@ few numbers. The code is in `flora.rs` and `crates/game/src/show/flora`.
 | Trees and bushes with a crown | `trees.rs`, `crown.rs` | The trunk, the clouds of twigs, their thickness and their colour |
 | Palms and plants with long leaves | `palms.rs` | The number of leaves, their length, and how they bend |
 | The material | `leafy.rs`, `leafy.wesl` | One for all plants and for the grass. It moves them in the wind |
+| Mould, moss and missing bark | `wood.wesl` | On some trees only. It depends on the place in the world, so no two trees are the same |
+| The relief of the bark | `wood.wesl`, `carve` in `leafy.rs` | Only on a computer, from the Strong level up |
+| What the player touches | `touch.rs`, `leafy.wesl` | Grass and leaves bend away from the front wheel or the feet, and rise again within about 3 seconds |
 | Whole plants from far | `portrait.rs`, `portrait.wesl` | One picture that holds each plant from six sides, and the material that turns it to the camera |
 
 Each plant grows in four steps of detail. A light level never shows the first two. `Best` and `Good` hold
@@ -118,7 +121,7 @@ gains no branch and keeps its outline when the player comes near.
 | `Best` | Up close, from the Strong level up |
 | `Good` | Up close, on the Medium level |
 | `Some` | From some way off, and up close on the light levels |
-| `Far` | From far, only for tea, coffee, maize and a plant along a wall |
+| `Far` | From far, only for tea and for a plant along a wall. They cannot turn to the camera |
 
 From far, any other plant is a picture of its own `Some` step: a portrait. Another thread paints the
 portraits at the start, from the same branches and leaves. A portrait shows the side that the camera sees,
