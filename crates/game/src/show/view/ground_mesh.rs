@@ -33,9 +33,10 @@ pub(super) const OUT_OF_SIGHT: f32 = 2_000.0;
 pub(super) const NEAR_ROAD: f32 = 3.0;
 // Where the corners of the drawn ground are: distances from the middle of the street, in metres.
 const NEAR_SIDES: [f32; 9] = [NEAR_ROAD, 3.5, 4.0, 5.0, 6.0, 8.0, 11.5, 19.0, 30.0];
-/// The near sides, where another street leaves the main one.
-const NEAR_STREET: [f32; 14] =
-    [NEAR_ROAD, 3.5, 4.0, 5.0, 6.0, 7.0, 8.0, 11.5, 15.0, 16.5, 19.0, 24.0, 27.5, 30.0];
+/// The near sides, where another street leaves the main one. Twelve cells, so that level ground there
+/// becomes blocks: see [`LEVEL_BLOCKS`].
+const NEAR_STREET: [f32; 13] =
+    [NEAR_ROAD, 3.5, 4.0, 5.0, 6.0, 7.0, 8.0, 11.5, 15.0, 16.5, 19.0, 24.0, 30.0];
 const MIDDLE_COLUMNS: [f32; 14] =
     [0.0, 0.5, 1.0, 1.5, 2.0, 2.5, 3.0, 4.0, 5.0, 6.0, 8.0, 11.5, 19.0, 30.0];
 const MIDDLE_STREET: [f32; 16] =
@@ -48,7 +49,7 @@ const FAR_OTHER: [f32; 3] = [0.0, 4.0, 10.0];
 const FAR_COLUMNS: [f32; 4] = [0.0, 4.5, 11.5, 30.0];
 // Rows of cells along a piece.
 const NEAR_SIDE_ROWS: u16 = 40;
-const MIDDLE_ROWS: u16 = 16;
+const MIDDLE_ROWS: u16 = 17;
 const MIDDLE_OTHER_ROWS: u16 = 12;
 /// Cells on each side of a piece where the road can lie anywhere.
 const MIDDLE_CROSSING: u16 = 20;
