@@ -2,7 +2,7 @@
 
 use benskin_sim::{
     clutter::Clutter,
-    map::{BuildingKind, ObjectKind},
+    map::{BuildingKind, Crop, ObjectKind, VehicleKind},
     market::Pitch,
     quality::Level,
 };
@@ -56,12 +56,16 @@ impl Look {
             Self::Object(ObjectKind::LargeTree) => [333, 108],
             Self::Object(ObjectKind::SmallTree) => [130, 72],
             Self::Object(ObjectKind::Bush) => [100, 36],
+            Self::Object(ObjectKind::Crop(Crop::Tea)) => [76, 28],
             // This look replaces the whole one on the light levels: see `reach`.
             Self::Building(BuildingKind::Villa, 2..) => [560, 30],
             // The leaves of its gate are small parts.
             Self::Building(BuildingKind::Villa, _) => [240, 30],
             // Its column and its steps are many small parts.
             Self::Building(BuildingKind::Monument, _) => [240, 60],
+            Self::Building(BuildingKind::RiderMonument | BuildingKind::DrumMonument, _) => {
+                [400, 96]
+            }
             // Its posts and its rail tell it from a plain house.
             Self::Building(BuildingKind::Veranda, _) => [240, 30],
             // Many pieces stand side by side, and each one is a plain slab.
@@ -127,6 +131,10 @@ impl Look {
         use ObjectKind::{Branch, Bush, CookingPot, PowerPole, TrafficCone};
         let by_level = |far: [f32; 5]| Some(far[level as usize]);
         match self {
+            // A field has hundreds of them.
+            Self::Object(ObjectKind::Crop(Crop::Tea)) => {
+                by_level([70.0, 90.0, 250.0, 250.0, 250.0])
+            }
             // Without its goods, a street of traders looks deserted from here.
             Self::Beside(Clutter::Market(_)) => by_level([50.0, 60.0, 200.0, 200.0, 200.0]),
             Self::Beside(_) => by_level([40.0, 50.0, 85.0, 130.0, 130.0]),
@@ -158,6 +166,14 @@ impl Look {
     }
 
     fn reach_from_afar(self, level: Level) -> Reach {
+        use VehicleKind::{Bus, DumpTruck, Tanker, Truck};
+
+        if matches!(self, Self::Vehicle(Truck | DumpTruck | Tanker | Bus)) && level.is_light() {
+            // Its plain model has up to 9,000 triangles. Beside a market or a row of shops, that is too
+            // much for a light level. Only somebody on foot comes this near.
+            let (whole, middle) = if level == Level::Least { (3.0, 28.0) } else { (3.5, 30.0) };
+            return Reach { whole, middle };
+        }
         let is_yard = matches!(self, Self::Building(BuildingKind::Scrapyard, _));
         if is_yard || matches!(self, Self::Vehicle(_)) {
             return match level {
@@ -187,18 +203,17 @@ impl Look {
             }
         }
         if self.is_goods() || matches!(self, Self::Building(BuildingKind::Display, _)) {
-            // Each fruit in a crate or a basket has 80 triangles, so one place has up to 10,000. A
-            // light level shows the light copies.
+            // Its food has up to 30,000 triangles, so its light copy takes over earlier: see
+            // `whole_food`.
             return match level {
                 Level::Least => Reach { whole: 4.0, middle: 25.0 },
                 Level::Light => Reach { whole: 5.0, middle: 35.0 },
-                // Pitches stand side by side.
                 Level::Medium if matches!(self, Self::Beside(_)) => {
                     Reach { whole: 9.0, middle: 110.0 }
                 }
                 Level::Medium => Reach { whole: 12.0, middle: 110.0 },
-                Level::Strong => Reach { whole: 20.0, middle: 250.0 },
-                Level::Full => Reach { whole: 30.0, middle: 500.0 },
+                Level::Strong => Reach { whole: 40.0, middle: 250.0 },
+                Level::Full => Reach { whole: 60.0, middle: 500.0 },
             };
         }
         if matches!(self, Self::Lamp) && !level.is_light() {
@@ -215,7 +230,7 @@ impl Look {
             return match level {
                 Level::Least => Reach { whole: 4.0, middle: 25.0 },
                 Level::Light => Reach { whole: 5.0, middle: 35.0 },
-                Level::Medium => Reach { whole: 20.0, middle: 70.0 },
+                Level::Medium => Reach { whole: 10.0, middle: 70.0 },
                 Level::Strong => Reach { whole: 40.0, middle: 90.0 },
                 Level::Full => Reach { whole: 80.0, middle: 100.0 },
             };
@@ -229,15 +244,20 @@ impl Look {
             }
         }
         let is_tall = matches!(self, Self::Building(BuildingKind::TwoStorey, _));
-        // A roof on many posts has up to 3,000 triangles, and trucks stand beside the market.
-        // Rows of cars wait at the gate of the station.
+        // A roof on many posts has up to 3,000 triangles, and trucks stand beside the stalls and the
+        // market. Rows of cars wait at the gate of the station.
         let is_open = matches!(
             self,
             Self::Building(
-                BuildingKind::Unfinished | BuildingKind::MarketShed | BuildingKind::StationGate,
+                BuildingKind::Unfinished
+                    | BuildingKind::MarketShed
+                    | BuildingKind::Stall
+                    | BuildingKind::StationGate,
                 _
             )
         );
+        let is_stall = matches!(self, Self::Building(BuildingKind::Stall, _));
+        let is_pole = matches!(self, Self::Object(ObjectKind::PowerPole | ObjectKind::BrokenLamp));
         match (level, self.is_small()) {
             // Two of them can face each other across a street, with 2,000 triangles each, and two
             // cars with 6,000 each can stand in front.
@@ -252,13 +272,32 @@ impl Look {
             (Level::Light, true) => Reach { whole: 10.0, middle: 35.0 },
             (Level::Light, false) if self.sells() => Reach { whole: 14.0, middle: 65.0 },
             (Level::Light, false) => Reach { whole: 22.0, middle: 65.0 },
-            (Level::Medium, true) => Reach { whole: 30.0, middle: 85.0 },
+            (Level::Medium, true) if is_pole => Reach { whole: 30.0, middle: 85.0 },
+            // Many of them stand close together, with up to 4,500 triangles each.
+            (Level::Medium, true) => Reach { whole: 20.0, middle: 85.0 },
+            (Level::Medium, false) if is_stall => Reach { whole: 20.0, middle: 130.0 },
             // Close by, a house has 12,000 triangles.
             (Level::Medium, false) => Reach { whole: 42.0, middle: 130.0 },
             (Level::Strong, true) => Reach { whole: 80.0, middle: 250.0 },
             (Level::Strong, false) => Reach { whole: 140.0, middle: 440.0 },
             (Level::Full, true) => Reach { whole: 160.0, middle: 500.0 },
             (Level::Full, false) => Reach { whole: 280.0, middle: 880.0 },
+        }
+    }
+
+    /// Up to where the food of a stall shows its whole model, in metres. A light level shows the light
+    /// copy from the start.
+    pub(crate) fn whole_food(self, level: Level) -> f32 {
+        // The pitches of a market stand side by side.
+        let is_pitch = matches!(self, Self::Beside(_));
+        match level {
+            Level::Least | Level::Light => 0.0,
+            Level::Medium if is_pitch => 4.0,
+            Level::Strong if is_pitch => 12.0,
+            Level::Full if is_pitch => 20.0,
+            Level::Medium => 5.0,
+            Level::Strong => 20.0,
+            Level::Full => 30.0,
         }
     }
 

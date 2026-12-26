@@ -56,7 +56,13 @@ tribune=((49,-2),30,14,-.05),
 terrain=((165,-645),48,76,0),
 kiosque=((15,66),12,12,0),
 atelier=((-15,-28),12,12,0))
-FIXED=[]
+# a street runs beside every landmark: behind the wagons, the two churches and the goals
+FIXED=[
+[(-190.7,-102.3),(-160,-109),(-118,-108),(-75,-111),(-41,-106)],
+[(178,-177),(208,-175.9),(230,-175.9),(240,-182),(243,-195)],
+[(333,99),(364.3,110.2),(388.7,115.8),(413,121.5),(440,112),(482,103)],
+[(80,-690),(120,-697),(150,-693),(182,-692.5),(210,-686),(238,-667),(265,-640)],
+[(125,-597),(150,-598),(182,-596),(202.4,-581.9)]]
 BOUNDS=(-780,700,-840,960)
 SEED=41
 VIEW=(-840,-860,740,1000)
@@ -74,6 +80,9 @@ BENDS=4
 PAVED=()
 QUALITY={'avenue de Lele':.6,'nationale':.85,'avenue du plateau':.7}
 def edit(R,keep):
+    # what we drew by hand keeps every bend
+    for i,(c,q,n) in enumerate(R):
+        if n=='hill': keep[i]|=set(q)
     # traders have both sides of the street of the market
     for i,(c,q,n) in enumerate(R):
         if n=='rue des marchands': R[i]=(0,q,'!trade .25')

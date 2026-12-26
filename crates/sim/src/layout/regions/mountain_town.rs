@@ -46,7 +46,7 @@ pub(super) const STANDING: [Standing; 14] = {
         standing(LeleMonument, (-14.0, 9.0), SOUTH),
         standing(ParadeStand, (49.0, 3.0), SOUTH),
         // Over the good road, at the first bend after Lele.
-        standing(TownHall, (-97.0, 85.0), (0.78, 0.62)),
+        standing(TownHall, (-90.6, 78.2), (0.71, 0.70)),
         // On the top of its hill, so that one sees the bell tower from far.
         standing(Cathedral, (211.0, -195.0), (-1.0, 0.0)),
         standing(RoundChurch, (393.0, 97.0), (0.225, -0.974)),
@@ -93,6 +93,7 @@ pub(super) fn plan() -> Plan {
         kiosk: Some((16.0, 66.0)),
         workshop: Some((-16.0, -24.0)),
         hills: HILLS.to_vec(),
+        rivers: Vec::new(),
     }
 }
 

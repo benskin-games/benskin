@@ -34,6 +34,8 @@ mod land;
 /// How far one sees through the air, in kilometres: there, about two thirds of a colour is gone. On a dry
 /// day, and in the heaviest rain.
 const CLEAR_FOR: (f32, f32) = (10.0, 1.3);
+/// The same in the thickest fog of the morning, which hides every mountain.
+const IN_THE_FOG: f32 = 0.25;
 
 /// The mountains around one map.
 #[derive(Component, Debug, Clone, Copy, PartialEq)]
@@ -130,7 +132,7 @@ fn raise(
     commands.spawn((
         Name::new("Horizon"),
         wanted,
-        Mesh3d(meshes.add(land::mesh(middle.into(), wanted.is_light))),
+        Mesh3d(meshes.add(land::mesh(middle.into(), wanted.region, wanted.is_light))),
         MeshMaterial3d(materials.add(Slopes::default())),
         NotShadowCaster,
         NotShadowReceiver,
@@ -143,11 +145,17 @@ pub(crate) fn color(
     (light, air, day): (Res<StreetLight>, Res<Air>, Res<Day>),
     camera: Single<&Transform, (Eye, Without<Horizon>)>,
     mut materials: ResMut<Assets<Slopes>>,
-    mut horizons: Query<(&MeshMaterial3d<Slopes>, &mut Transform), With<Horizon>>,
+    mut horizons: Query<(&MeshMaterial3d<Slopes>, &mut Transform, &Horizon)>,
 ) {
-    for (material, mut place) in &mut horizons {
-        place.translation = Vec3::new(camera.translation.x, 0.0, camera.translation.z);
-        let look = Look::of(&Daylight::at(day.hour()), &light, &air);
+    for (material, mut place, horizon) in &mut horizons {
+        place.translation = camera.translation;
+        // A town on a slope takes the eye up with it. A level one does not.
+        let is_level = horizon.region.lies_on(0.0, 0.0) == 0.0;
+        if is_level {
+            place.translation.y = 0.0;
+        }
+        let mut look = Look::of(&Daylight::at(day.hour()), &light, &air);
+        look.sky.w = if is_level { 0.0 } else { 1.0 };
         if materials.get(&material.0).is_some_and(|it| it.look != look)
             && let Some(mut slopes) = materials.get_mut(&material.0)
         {
@@ -162,8 +170,10 @@ impl Look {
         let sky = hour.glow.to_vec3() * hour.skylight * air.sky_light;
         let (dry, wet) = CLEAR_FOR;
         let clear_for = dry + (wet - dry) * air.rain().max(0.6 * air.storm);
+        // A little fog already hides what is kilometres away.
+        let clear_for = clear_for * (IN_THE_FOG / clear_for).powf(air.fog.sqrt());
         // What lies between the eye and a slope has the colour of the sky behind it.
-        let high = light.horizon.to_vec3().lerp(light.sky.to_vec3(), 0.8);
+        let high = light.horizon.to_vec3().lerp(light.sky.to_vec3(), 0.8 * (1.0 - air.fog));
         Self {
             sun: sun.extend(0.0),
             to_the_sun: hour.to_the_sun.extend(0.0),

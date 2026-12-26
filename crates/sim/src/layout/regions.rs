@@ -6,7 +6,7 @@ use crate::{
     map::{Area, Hill, Life, Lot, Map, Place, SpeedBump, Street, Zone},
     region::{Gate, Region, RegionKind},
     shortcut,
-    water::Waters,
+    water::{River, Waters},
 };
 
 mod first_road;
@@ -14,6 +14,7 @@ mod forest_village;
 mod market_town;
 mod mountain_town;
 mod second_road;
+mod slope_town;
 
 /// Everything that one file says about its map.
 struct Plan {
@@ -33,6 +34,8 @@ struct Plan {
     /// Where they repair the bike: 16 m west of such a street.
     workshop: Option<Point>,
     hills: Vec<Hill>,
+    /// Its rivers. Roads that cross them get a bridge. No hill reaches one.
+    rivers: Vec<River>,
 }
 
 /// The map of this region, or `None` for the large town, which [`Map::first`] lays.
@@ -44,6 +47,7 @@ pub(crate) fn map(region: Region, seed: u32) -> Option<Map> {
         Region::SecondRoad => second_road::plan(),
         Region::MarketTown => market_town::plan(),
         Region::ForestVillage => forest_village::plan(seed),
+        Region::SlopeTown => slope_town::plan(),
     };
     let ground: Vec<Area> = plan.zones.iter().map(|zone| zone.area).chain(plan.open).collect();
     let mut streets = super::numbered(plan.lanes);
@@ -51,7 +55,7 @@ pub(crate) fn map(region: Region, seed: u32) -> Option<Map> {
     streets.sort_by_key(|street| !street.main);
     let waters = match region {
         Region::ForestVillage => forest_village::waters(&streets),
-        _ => Waters::default(),
+        _ => Waters::new(plan.rivers, &[]).with_bridges(&streets, &[]),
     };
     let waters = waters.on(ground.iter().flat_map(Area::squares));
     let mut map = Map {
@@ -89,6 +93,7 @@ pub(super) fn standing(region: Region) -> &'static [Standing] {
         Region::MountainTown => &mountain_town::STANDING,
         Region::SecondRoad => &second_road::STANDING,
         Region::MarketTown => &market_town::STANDING,
+        Region::SlopeTown => &slope_town::STANDING,
     }
 }
 
@@ -105,6 +110,7 @@ pub(super) fn fields(region: Region) -> &'static [Field] {
         Region::MountainTown => &mountain_town::FIELDS,
         Region::SecondRoad => &second_road::FIELDS,
         Region::MarketTown => &market_town::FIELDS,
+        Region::SlopeTown => &slope_town::FIELDS,
     }
 }
 
@@ -163,6 +169,7 @@ fn ground_beside(lanes: &[Vec<Street>], reach: f32, taken: &[Area]) -> Vec<Area>
             }
         }
     }
+    fill_the_gaps(&mut kinds, columns);
     fill_the_holes(&mut kinds, columns);
     let mut areas: Vec<Area> = Vec::new();
     for row in back..front {
@@ -198,6 +205,19 @@ enum Square {
     Taken,
 }
 
+/// Makes ground of a gap of one square between two others: it leaves no room for the bank at the edge.
+fn fill_the_gaps(kinds: &mut [Square], columns: usize) {
+    let before = kinds.to_vec();
+    let is_beside = |at: usize| before.get(at).is_some_and(|it| *it != Square::Outside);
+    for at in columns..kinds.len().saturating_sub(columns) {
+        let is_gap = (is_beside(at - 1) && is_beside(at + 1))
+            || (is_beside(at - columns) && is_beside(at + columns));
+        if kinds[at] == Square::Outside && is_gap {
+            kinds[at] = Square::Ground;
+        }
+    }
+}
+
 /// Makes ground of every square that has no way out between the others. `columns` squares are in a row,
 /// and the first and the last row and column lie outside.
 fn fill_the_holes(kinds: &mut [Square], columns: usize) {
@@ -217,31 +237,6 @@ fn fill_the_holes(kinds: &mut [Square], columns: usize) {
         if *kind == Square::Outside && !is_out {
             *kind = Square::Ground;
         }
-    }
-}
-
-/// A road between two towns: a gate at each end of these points.
-fn road_plan(points: &[Point], quality: f32, zone: Zone, ends: (Region, Region)) -> Plan {
-    let road = lane(points, quality, Life::OpenRoad);
-    let gates = match points {
-        [first, second, .., before, last] => {
-            vec![Gate::new(*first, *second, ends.0), Gate::new(*last, *before, ends.1)]
-        }
-        _ => Vec::new(),
-    };
-    let lanes = vec![road];
-    let open = ground_beside(&lanes, BESIDE_A_ROAD, &[zone.area]);
-    Plan {
-        zones: vec![zone],
-        open,
-        places: Vec::new(),
-        lanes,
-        lit: Vec::new(),
-        bumps: Vec::new(),
-        gates,
-        kiosk: None,
-        workshop: None,
-        hills: Vec::new(),
     }
 }
 

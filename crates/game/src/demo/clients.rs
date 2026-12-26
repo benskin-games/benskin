@@ -54,7 +54,7 @@ fn sits(scene: &mut Scene, who: Passenger) {
     scene.client = Some(who);
 }
 
-fn waits(app: &mut App, passenger: Passenger) {
+pub(super) fn waits(app: &mut App, passenger: Passenger) {
     let stand =
         move |shape: Res<Shape>,
               mut waiting: Query<(&mut Transform, &mut Passenger), With<Waving>>| {

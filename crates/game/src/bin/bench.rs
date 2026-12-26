@@ -8,6 +8,7 @@ use benskin::{
     adapters::MemoryStore,
     air_wave::AirWavePlugin,
     bench::RidePlugin,
+    beyond::BeyondPlugin,
     bike::{Bike, Fitted},
     bike_joined::BikeJoinedPlugin,
     bike_mirrors::BikeMirrorsPlugin,
@@ -27,6 +28,7 @@ use benskin::{
     floored_view::FlooredViewPlugin,
     foot_down::FootDownViewPlugin,
     forest_view::ForestViewPlugin,
+    foundations::FoundationsPlugin,
     groves_view::GrovesViewPlugin,
     kick_view::KickViewPlugin,
     kit_view::KitViewPlugin,
@@ -118,7 +120,8 @@ fn bench() -> Result<AppExit, Box<dyn std::error::Error>> {
             (BikeMotionPlugin, BikeJoinedPlugin, MudViewPlugin),
             (BreakageViewPlugin, WaresViewPlugin),
             // One call takes 15 plugins at most.
-            (TownViewPlugin, WeedsPlugin, ForestViewPlugin, GrovesViewPlugin),
+            (TownViewPlugin, WeedsPlugin, ForestViewPlugin, GrovesViewPlugin, BeyondPlugin),
+            FoundationsPlugin,
             PropsViewPlugin,
             PurseViewPlugin,
             RunawayViewPlugin,
@@ -143,6 +146,7 @@ fn bench() -> Result<AppExit, Box<dyn std::error::Error>> {
         app.add_plugins((MinimalPlugins, LogPlugin::default(), TransformPlugin));
     }
     app.add_plugins((SimulationPlugin, YardsPlugin));
+    // Before the ride, which asks how long the main street is.
     let region = travel::asked_region();
     if let Some(region) = region {
         travel::start_on(&mut app, region);
@@ -209,8 +213,7 @@ fn bench() -> Result<AppExit, Box<dyn std::error::Error>> {
         app.world_mut().resource_mut::<Scene>().notes.push(note);
     }
     if let Some(region) = region {
-        let note = format!("on the map {}", region.key());
-        app.world_mut().resource_mut::<Scene>().notes.push(note);
+        app.world_mut().resource_mut::<Scene>().notes.push(format!("on the map {}", region.key()));
     }
     if let Some(hour) = daylight::asked_hour() {
         app.insert_resource(FirstHour(hour));
