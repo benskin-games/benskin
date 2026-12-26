@@ -1,8 +1,10 @@
 //! The large map.
 
+use benskin::{ground::Town, travel::Journey};
 use benskin_sim::{
-    map::{Life, Map},
-    region::Region,
+    known::Known,
+    map::{Life, Map, Street},
+    region::{Region, Texts},
 };
 
 use super::*;
@@ -248,4 +250,61 @@ fn the_large_map_shows_the_other_maps_that_the_driver_has_been_to() {
     let names =
         |name: &str| texts.iter(app.world()).filter(|text| text.0.starts_with(name)).count();
     assert_eq!(["Big Wata", "Vieux Kwat"].map(names), [1, 0]);
+}
+
+/// The share of the first town that its name on the map says.
+fn share(app: &mut App) -> Option<f32> {
+    let mut texts = app.world_mut().query::<&Text>();
+    let name = texts.iter(app.world()).find_map(|text| text.0.strip_prefix("Big Wata · "))?;
+    name.trim_end_matches(['%', '\u{a0}']).parse().ok()
+}
+
+#[test]
+fn the_large_map_shows_what_the_driver_saw_since_it_was_last_open() {
+    let mut app = new_app();
+    open_map(&mut app);
+    let before = share(&mut app).unwrap();
+    press(&mut app, Press::Close);
+    frames(&mut app, 2);
+    let town = app.world().resource::<Town>().0.clone();
+    for street in &town.streets {
+        let (x, z) = street.point(street.length() / 2.0, 0.0);
+        app.world_mut().resource_mut::<Found>().0.ride(&town, x, z);
+    }
+    open_map(&mut app);
+    let after = share(&mut app).unwrap();
+    assert!(after > before + 20.0, "{before} and then {after}");
+}
+
+#[test]
+fn a_road_that_he_found_just_before_a_gate_stays_on_the_map() {
+    let store = MemoryStore::default();
+    let mut app = app_with_map(store.clone());
+    frames(&mut app, 2);
+    let town = app.world().resource::<Town>().0.clone();
+    // The game writes a new shortcut at once, but not a main road.
+    let is_main = |street: &&Street| Known::default().road(street) == Some(Road::Main);
+    let main: Vec<_> = town.streets.iter().filter(is_main).collect();
+    let middle = |street: &Street| street.point(street.length() / 2.0, 0.0);
+    let ride = |app: &mut App, (x, z): (f32, f32)| {
+        assert!(app.world_mut().resource_mut::<Found>().0.ride(&town, x, z));
+    };
+    // The game has just written the map, and waits before it writes it again.
+    ride(&mut app, middle(main[main.len() / 2]));
+    frames(&mut app, 2);
+    let (x, z) = middle(main[main.len() - 1]);
+    ride(&mut app, (x, z));
+    // The game takes him over the gate after a step of the physics, and changes the map in the next frame.
+    let over = |mut journey: ResMut<Journey>, town: Res<Town>| {
+        if town.0.region == Region::LargeTown {
+            *journey = Journey::RidesOver(Region::FirstRoad);
+        }
+    };
+    app.add_systems(FixedPostUpdate, over);
+    frames(&mut app, 4);
+    assert_eq!(app.world().resource::<Town>().0.region, Region::FirstRoad);
+    let texts = Texts::from_text(&store.load().unwrap_or_default());
+    let known = Known::from_text(texts.of(Region::LargeTown));
+    let near = |at: (f32, f32)| (at.0 - x).hypot(at.1 - z) < 20.0;
+    assert!(known.ridden().any(near), "the last road of the town is lost");
 }
