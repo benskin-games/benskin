@@ -49,8 +49,6 @@ pub(crate) fn legs(map: &Map, stops: &[(f32, f32)]) -> Vec<(usize, usize, f32)> 
 /// The crossings of the map, and the ways between them.
 pub(super) struct Ways {
     pub(super) lanes: Vec<Lane>,
-    #[cfg(test)]
-    pub(super) crossings: Vec<(f32, f32)>,
     /// For each lane, how far from its start its crossings are.
     turns: Vec<Vec<(f32, (f32, f32))>>,
     stops: Vec<(f32, f32)>,
@@ -72,14 +70,7 @@ impl Ways {
             crossings.iter().filter_map(on_it).collect()
         });
         let turns = turns.collect();
-        Self {
-            lanes,
-            #[cfg(test)]
-            crossings,
-            turns,
-            stops,
-            next,
-        }
+        Self { lanes, turns, stops, next }
     }
 
     /// How far before the line of this check each crossing of its lane is.
@@ -172,14 +163,5 @@ impl Ways {
         }
         stops.reverse();
         Some(Around { stops, costs: best[end].0 - straight_seconds })
-    }
-
-    /// The same for the shortest lane between the two.
-    #[cfg(test)]
-    pub(super) fn around(&self, turns: Turns) -> Option<Around> {
-        let length = |lane: &Lane| Some((lane.along(turns.0)? - lane.along(turns.1)?).abs());
-        let lanes = self.lanes.iter().enumerate();
-        let lanes = lanes.filter_map(|(number, lane)| Some((length(lane)?, number)));
-        self.around_lane(lanes.min_by(|one, other| one.0.total_cmp(&other.0))?.1, turns)
     }
 }

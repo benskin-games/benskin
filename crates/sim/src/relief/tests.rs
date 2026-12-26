@@ -216,12 +216,12 @@ fn map() -> Map {
 /// The street of the older rides did not change when the map came.
 #[test]
 fn the_worn_main_street_is_the_endless_worn_street() {
-    let map = Map { bumps: vec![BUMP], ..map() };
-    let (map, street) = (Relief::of(&map), Relief::uneven(21, vec![BUMP]));
+    let world = Map { bumps: vec![BUMP], ..map() };
+    let (map, street) = (Relief::of(&world), Relief::uneven(21, vec![BUMP]));
     for step in 0..4_700i16 {
         let (x, z) = (f32::from(step % 21) * 0.5 - 5.0, 205.0 - f32::from(step) * 0.1);
         let far = (map.height(x, z) - street.height(x, z)).abs();
-        assert!(far < 0.012, "{far} m at {x}, {z}");
+        assert!(far < 0.001, "{far} m at {x}, {z}");
         assert_eq!(map.surface(x, z), street.surface(x, z), "at {x}, {z}");
     }
 }

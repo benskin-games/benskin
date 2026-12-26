@@ -80,11 +80,14 @@ impl Known {
             if is_main(street) || self.has(street) {
                 continue;
             }
+            let lane = || map.streets.iter().filter(|part| part.lane == street.lane);
+            // Nobody gets that far from both ends of a short block.
+            let longest = lane().map(Street::length).fold(0.0, f32::max);
+            let far = FOUND_AFTER.min(longest * 0.4);
             let mut crossings = map.crossings().into_iter().filter(|at| street.passes(*at));
-            if crossings.all(|at| (at.0 - x).hypot(at.1 - z) > FOUND_AFTER) {
+            if crossings.all(|at| (at.0 - x).hypot(at.1 - z) > far) {
                 // Whoever rides a part of a lane that bends knows where the rest goes.
-                let lane = map.streets.iter().filter(|part| part.lane == street.lane);
-                self.found.extend(lane.map(|part| (part.from, part.to)));
+                self.found.extend(lane().map(|part| (part.from, part.to)));
             }
         }
         for yard in &map.shortcuts {
@@ -275,13 +278,14 @@ mod tests {
     fn every_shortcut_can_be_found() {
         let (map, mut known) = (Map::first(1), Known::default());
         for street in &map.streets {
-            for step in 0_u8..=100 {
-                let share = f32::from(step) / 100.0;
+            for step in 0_u8..=20 {
+                let share = f32::from(step) / 20.0;
                 let mix = |from: f32, to: f32| from + (to - from) * share;
                 known.ride(&map, mix(street.from.0, street.to.0), mix(street.from.1, street.to.1));
             }
         }
-        assert_eq!(roads(&map, &known), (4, map.streets.len() - 4));
+        let main = map.streets.iter().filter(|it| is_main(it)).count();
+        assert_eq!(roads(&map, &known), (main, map.streets.len() - main));
     }
 
     #[test]

@@ -258,7 +258,8 @@ mod tests {
                 metres += APART + next.area.size().0;
                 end = *next;
             }
-            assert!(metres <= ROW + 0.1, "{metres} m from {:?}", first.area.middle());
+            // Where a lane bends, the row of its next part can touch it with one pitch.
+            assert!(metres <= ROW + WIDTHS[0] + 0.1, "{metres} m from {:?}", first.area.middle());
         }
     }
 

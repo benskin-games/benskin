@@ -69,8 +69,11 @@ impl Relief {
             let ends = 1.0 - smooth(0.0, PAST_AN_END, place.beyond);
             let side = ends * (1.0 - smooth(SIDES.0, SIDES.1, across));
             // Near its ends, a main street is as narrow as the street that goes on from there.
-            let to_an_end = place.along.min(street.length() - place.along);
-            let wide = if street.main { smooth(0.0, NARROWS, to_an_end) } else { 0.0 };
+            let wide = if street.main && place.beyond <= 0.0 {
+                smooth(0.0, NARROWS, self.to_an_end(street, place.along))
+            } else {
+                0.0
+            };
             let (edge, level) = MAIN_SIDES;
             if across <= edge {
                 uneven = uneven.max(mix(side, 1.0, wide));

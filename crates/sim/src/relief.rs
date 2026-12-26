@@ -346,11 +346,21 @@ impl Relief {
         let main = self.streets.iter().filter(|street| street.main);
         let away = main.map(|street| {
             let place = street.locate(x, z);
-            let to_an_end = place.along.abs().min((street.length() - place.along).abs());
             // Another street that passes the same line far away stays as it is.
-            to_an_end.max(place.across.abs() - MAIN_SETBACK)
+            self.to_an_end(street, place.along).abs().max(place.across.abs() - MAIN_SETBACK)
         });
         mix(LEFT_AT_THE_ENDS, 1.0, smooth(0.0, NARROWS, away.fold(NARROWS, f32::min)))
+    }
+
+    /// How far this place on a part of the main street is from the nearest end of the whole street.
+    fn to_an_end(&self, street: &Street, along: f32) -> f32 {
+        let goes_on = |end: (f32, f32)| {
+            let mut main = self.streets.iter().filter(|it| it.main && *it != street);
+            main.any(|it| it.from == end || it.to == end)
+        };
+        let ends = [(street.from, along), (street.to, street.length() - along)];
+        let ends = ends.into_iter().filter(|(end, _)| !goes_on(*end));
+        ends.map(|(_, away)| away).min_by(|one, other| one.abs().total_cmp(&other.abs())).unwrap_or(NARROWS)
     }
 
     /// Depth of the two ruts that cars left, side by side.

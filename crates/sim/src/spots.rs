@@ -5,7 +5,7 @@
 //! another way. The other way is a detour over worse roads, and a second officer may wait there:
 //! that is its price.
 
-use std::ops::Range;
+use std::ops::{Range, RangeInclusive};
 
 use crate::{
     checkpoint::{WARNED, WATCHED},
@@ -45,8 +45,9 @@ const TOO_CLOSE: Range<f32> = -12.0..WATCHED + HALF_WIDTH + 6.0;
 /// How close to the colleague the driver has to be to see the warning, in metres.
 pub const SEEN_FROM: f32 = 90.0;
 /// The way around a check adds at least this many seconds. Where blocks are short, as in a new
-/// quarter, everyone would ride around it, so no officer waits there.
-const COSTS_TIME: f32 = 20.0;
+/// quarter, everyone would ride around it, so no officer waits there. With more than the most, the
+/// warning of the colleague would be worth nothing.
+const COSTS_TIME: RangeInclusive<f32> = 20.0..=80.0;
 /// No check is closer than this to a river, in metres.
 const OFF_A_BRIDGE: f32 = 12.0;
 /// From one place that is tried to the next, in metres.
@@ -150,7 +151,7 @@ impl Places {
                     let found = known.iter().find(|(it, _)| *it == turns).map(|it| it.1);
                     let around = found.unwrap_or_else(|| {
                         let way = ways.around_lane(turns.0, turns.1);
-                        let list = way.filter(|way| way.costs >= COSTS_TIME).map(|way| {
+                        let list = way.filter(|way| COSTS_TIME.contains(&way.costs)).map(|way| {
                             places.around.push(stands_beside(map, &way.stops, &stands));
                             places.around.len() - 1
                         });
@@ -227,7 +228,8 @@ fn stands(map: &Map, ways: &Ways, solid: &[Lot]) -> Vec<Stand> {
     let mut stands = Vec::new();
     let streets = ways.lanes.iter().enumerate();
     let streets = streets.flat_map(|(at, lane)| lane.parts().iter().map(move |it| (at, lane, it)));
-    for (number, lane, street) in streets {
+    // Nobody waits for riders on a path.
+    for (number, lane, street) in streets.filter(|it| it.2.half_width >= HALF_WIDTH) {
         // The walls of the other quarters are too far away to ask them for each place.
         let beside = street.area(ROOM).grown(LENGTH.0);
         let solid: Vec<_> = solid.iter().filter(|it| beside.overlaps(**it)).collect();

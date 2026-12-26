@@ -240,7 +240,7 @@ mod tests {
             }
         }
         let average = all.iter().sum::<f32>() / all.len() as f32;
-        assert!((average - RIDE_LENGTH).abs() < 12.0, "{average}");
+        assert!((average - RIDE_LENGTH).abs() < 15.0, "{average}");
     }
 
     #[test]

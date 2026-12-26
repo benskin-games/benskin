@@ -13,7 +13,7 @@ fn buildings_leave_the_streets_and_each_other_free() {
         let goods = building.kind == BuildingKind::Goods;
         for street in map.streets.iter() {
             let free = if goods { 2.5 } else { HALF_WIDTH + 3.0 };
-            assert!(!street.area(free).overlaps(building.area), "{building:?}");
+            assert!(!street.area(free).overlaps(building.area), "{building:?} on {street:?}");
         }
         for other in &buildings[at + 1..] {
             // The last piece of a wall lies partly in the piece before it.
@@ -127,21 +127,22 @@ fn every_building_looks_at_its_street() {
         assert_eq!(area.size(), (width, depth));
         let (ahead_x, ahead_z) = area.ahead();
         assert!((ahead_x * towards.0 + ahead_z * towards.1).abs() < 1e-5, "{kind:?} is turned");
-        let near = (0..=20u8).any(|step| {
+        let near = (0..=26u8).any(|step| {
             let ahead = f32::from(step);
             let ahead = (x + ahead * towards.0, z + ahead * towards.1);
             map.streets.iter().any(|street| {
                 let place = street.locate(ahead.0, ahead.1);
-                // The last house of a lane reaches a little over its end.
-                place.across.abs() < 1.0 && place.beyond < 7.0
+                // The last house of a lane reaches a little over its end, and its yard further.
+                let beyond = if kind == BuildingKind::YardWall { 14.0 } else { 7.0 };
+                place.across.abs() < 1.0 && place.beyond < beyond
             })
         });
         // What stands inside the stadium looks at the pitch, and its wall looks out.
         if arena.grown(1.0).contains(x, z) && kind != BuildingKind::StadiumGate {
             continue;
         }
-        // A house with a veranda looks at the shortcut that goes through it.
-        let looks_at_a_shortcut = kind == BuildingKind::Veranda
+        // A house with a veranda looks at the shortcut that goes through it, and so do its walls.
+        let looks_at_a_shortcut = matches!(kind, BuildingKind::Veranda | BuildingKind::YardWall)
             && map.shortcuts.iter().any(|it| it.yard().contains(x, z) || it.yard().overlaps(area));
         assert!(near || looks_at_a_shortcut, "{kind:?} at {x}, {z} looks away");
     }
