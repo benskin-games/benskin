@@ -10,19 +10,18 @@ use bevy::{
     winit::WinitPlugin,
 };
 
+use super::far::{FAR_WHEN_LIGHT, Region, middle_of};
 use super::*;
-use super::{
-    far::{FAR_WHEN_LIGHT, middle_of},
-    making::Made,
-};
 use crate::{
     coats,
     ground::{Shape, Town},
     street,
 };
 
+mod ahead;
 mod far_boxes;
 mod far_inside;
+mod moving;
 mod solids;
 mod standing;
 
@@ -31,6 +30,13 @@ mod standing;
 const MOST_TRIANGLES: usize = 21_000;
 /// The most meshes of the town at once: each one is a draw call.
 const MOST_MESHES: usize = 40;
+
+/// What the real models give.
+struct Made {
+    looks: HashMap<Look, [Mesh; 3]>,
+    cloth: HashMap<Look, [Mesh; 2]>,
+    far: Vec<(Region, Mesh)>,
+}
 
 /// The meshes of every look, from the real models. They load once for all tests: twice at the same
 /// time took over a minute on a busy machine.
@@ -48,10 +54,11 @@ fn made() -> Made {
     ))
     .init_resource::<Town>()
     .init_resource::<Shape>();
+    app.world_mut().resource_mut::<Loading>().everything = true;
     app.finish();
     app.cleanup();
     let start = Instant::now();
-    while !app.world().contains_resource::<Looks>() {
+    while !app.world().resource::<Loading>().is_done() {
         app.update();
         assert!(start.elapsed() < Duration::from_secs(60), "the models never load");
     }
@@ -63,16 +70,7 @@ fn made() -> Made {
     let far = far.iter(world).map(|(far, mesh)| (far.0, get(&mesh.0))).collect();
     let looks = looks.iter().map(|(&look, details)| (look, details.each_ref().map(get)));
     let cloth = cloth.iter().map(|(&look, copies)| (look, copies.each_ref().map(get)));
-    Made {
-        looks: looks.collect(),
-        whole: Vec::new(),
-        patches: HashMap::new(),
-        cloth: cloth.collect(),
-        far,
-        from_afar: far::FromAfar::default(),
-        paints: HashMap::new(),
-        rolling: HashMap::new(),
-    }
+    Made { looks: looks.collect(), cloth: cloth.collect(), far }
 }
 
 fn triangles(mesh: &Mesh) -> usize {

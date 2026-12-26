@@ -25,10 +25,17 @@ mod plants;
 
 use plants::Plants;
 
+/// The thickest wild grass, as `ground.wesl` knows it too. What is over it is a lawn.
+const WILD: f32 = 0.8;
 /// A square goes away this much further than where it appears, as a share of its side.
 const LINGERS: f32 = 0.3;
 /// It fades over this way of the camera, as a share of its side.
 const FADES: f32 = 0.75;
+
+/// The grass of the shader: wild grass in the lower part, and a lawn above it.
+pub(crate) fn planted(verge: &Verge, x: f32, z: f32) -> f32 {
+    (verge.grass(x, z) * WILD).max(verge.tended(x, z))
+}
 
 /// How many plants a level can pay for.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -79,11 +86,11 @@ fn layers(level: Level) -> Vec<Growth> {
         ]
     };
     match level {
-        Level::Least => plain(20.0, 2.0),
-        Level::Light => plain(24.0, 1.8),
-        Level::Medium => rich((50.0, 0.9), (18.0, 0.3)),
-        Level::Strong => rich((70.0, 0.8), (27.0, 0.28)),
-        Level::Full => rich((90.0, 0.7), (35.0, 0.25)),
+        Level::Least => plain(18.0, 2.3),
+        Level::Light => plain(22.0, 2.1),
+        Level::Medium => rich((22.0, 1.1), (11.0, 0.33)),
+        Level::Strong => rich((48.0, 0.95), (25.0, 0.3)),
+        Level::Full => rich((65.0, 0.8), (33.0, 0.27)),
     }
 }
 

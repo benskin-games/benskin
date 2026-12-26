@@ -1,5 +1,8 @@
 //! Pieces of the ground, straight or turned with their street.
 
+/// The ground is made of squares of this width, in metres.
+const SQUARE: f32 = 20.0;
+
 /// A rectangle on the ground.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Area {
@@ -54,10 +57,35 @@ impl Area {
         (across * across + along * along).sqrt()
     }
 
+    /// The squares of the ground that it is made of, [`SQUARE`] metres wide.
+    pub fn squares(&self) -> impl Iterator<Item = Self> + use<> {
+        let low = self.low;
+        let count = |size: f32| (size / SQUARE).round() as u16;
+        let (columns, rows) = (count(self.size().0), count(self.size().1));
+        let place = move |column: u16, row: u16| {
+            (low.0 + f32::from(column) * SQUARE, low.1 + f32::from(row) * SQUARE)
+        };
+        (0..rows).flat_map(move |row| {
+            (0..columns).map(move |column| Self {
+                low: place(column, row),
+                high: place(column + 1, row + 1),
+            })
+        })
+    }
+
     /// The same area with this much more on each side.
     #[must_use]
     pub fn grown(&self, by: f32) -> Self {
         Self { low: (self.low.0 - by, self.low.1 - by), high: (self.high.0 + by, self.high.1 + by) }
+    }
+
+    /// The smallest area with this one and `other` in it.
+    #[must_use]
+    pub fn with(self, other: Self) -> Self {
+        Self {
+            low: (self.low.0.min(other.low.0), self.low.1.min(other.low.1)),
+            high: (self.high.0.max(other.high.0), self.high.1.max(other.high.1)),
+        }
     }
 }
 
@@ -107,6 +135,19 @@ impl Lot {
             let (along, across) = (along * self.half.0, across * self.half.1);
             (x + along * ahead_x - across * ahead_z, z + along * ahead_z + across * ahead_x)
         })
+    }
+
+    /// The smallest area that holds all of it.
+    #[must_use]
+    pub fn bounds(&self) -> Area {
+        let corners = self.corners();
+        let of = |pick: fn(&(f32, f32)) -> f32, choose: fn(f32, f32) -> f32| {
+            corners.iter().map(pick).fold(pick(&corners[0]), choose)
+        };
+        Area {
+            low: (of(|at| at.0, f32::min), of(|at| at.1, f32::min)),
+            high: (of(|at| at.0, f32::max), of(|at| at.1, f32::max)),
+        }
     }
 
     /// Whether `x`, `z` is inside.

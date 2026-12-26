@@ -138,8 +138,13 @@ Crates and baskets of fruit have many triangles. Least and Light show a light co
 model. The goods that hold them show the whole model up to 12 m on Medium, 20 m on Strong and 30 m
 on Full. The pitches of a market do so up to 9 m on Medium. Farther away, a plain body with a heap stands in for each crate and basket.
 
-People, animals and the bikes of other riders also have a light copy. Least and Light always show it.
-Medium shows it more than 20 m from the camera, and Strong and Full never do.
+People, animals, the handcart, the police car and the bikes of other riders also have a light copy.
+Least and Light always show it. Medium shows it more than 20 m from the camera, Strong more than
+40 m, and Full never does.
+
+Farther away still, people and animals keep only about half of the triangles of their light copy. The
+game joins the points that lie within about 6 cm. This starts at 14 m on Least and Light, at 22 m on
+Medium and at 70 m on Strong.
 
 The road looks the same from far as from near, up to this distance. Farther away, it has its colours and its
 paint, but no ruts and no holes.
@@ -158,13 +163,13 @@ show no stones beside the roads. They come and go little by little.
 |---|---|
 | Least | 18 m |
 | Light | 22 m |
-| Medium | 50 m |
-| Strong | 70 m |
-| Full | 90 m |
+| Medium | 22 m |
+| Strong | 48 m |
+| Full | 65 m |
 
 On Least and Light, the parts of the map more than 250 m away show no buildings. Bushes
 show up to 90 m on Least and up to 110 m on Light. A vehicle shows its plain model
-up to 8 m on Least and 10 m on Light. Its light copy follows, up to 30 m and 40 m. Farther away it
+up to 8 m on Least and 8.5 m on Light. Its light copy follows, up to 30 m and 40 m. Farther away it
 is plain boxes.
 
 The plain model of a vehicle has 5,000 to 10,500 triangles, and its light copy at most 1,000. Every
@@ -176,7 +181,8 @@ The other riders sit on the light copy of the player's bike. On Full, the bike o
 is the whole one.
 
 Up to Medium, the parts of the player's bike that share a material are drawn at once. Each part
-still moves, bends and breaks by itself: `crates/game/src/show/bike_joined.rs`.
+still moves, bends and breaks by itself: `crates/game/src/show/bike_joined.rs`. On Medium, the water shows the
+light copy of the bike, with 6,000 triangles in place of 39,000.
 
 `low` is the tier that must hold 60 frames per second on the lowest device of each platform. No
 phone and no computer with integrated graphics has measured it yet.

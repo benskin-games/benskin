@@ -8,6 +8,7 @@ use bevy::{platform::collections::HashMap, prelude::*};
 
 use crate::{
     bike_view::{BETWEEN_THE_AXLES, BikeLook},
+    climbing::{Climbs, is_climbing},
     finish::{Finished, TownPaint},
     moving::{Moves, Pile},
     patch::HasPatch,
@@ -132,11 +133,13 @@ fn load_up(
     tier: Option<Res<QualityChoice>>,
     paint: Res<TownPaint>,
     (mut known, mut meshes): (ResMut<Meshes>, ResMut<Assets<Mesh>>),
-    movers: Query<&Moves>,
+    (movers, climbers): (Query<(Entity, &Moves)>, Query<&Climbs>),
     bikes: Query<Entity, With<BikeLook>>,
     racks: Query<(Entity, &Rack)>,
 ) {
-    let wanted = movers.iter().next().map(Moves::on_the_rack);
+    // The things stay on the ground until the client sits.
+    let mover = movers.iter().next().filter(|&(client, _)| !is_climbing(&climbers, client));
+    let wanted = mover.map(|(_, moves)| moves.on_the_rack());
     let shown = racks.iter().next();
     if shown.map(|(_, rack)| rack.0.as_slice()) == wanted {
         return;
