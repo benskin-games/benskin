@@ -51,7 +51,7 @@ pub(super) fn bamboo(plant: &mut Plant, detail: Detail, rng: &mut Rng) {
             Paint { cell: Cell::Stem, color: old },
         );
         for twig in (0..TWIGS).filter(|it| it * 7 % TWIGS < twigs) {
-            let rng = &mut Rng::with_seed(seed ^ u64::from(number) << 20 ^ u64::from(twig) + 1);
+            let rng = &mut Rng::with_seed(seed ^ (u64::from(number) << 20) ^ (u64::from(twig) + 1));
             // The ones that show from further away are large up close too.
             let larger = if twig * 7 % TWIGS < 6 { larger.max(1.6) } else { larger };
             let along = 0.3 + 0.7 * (f32::from(twig) + rng.f32()) / f32::from(TWIGS);
