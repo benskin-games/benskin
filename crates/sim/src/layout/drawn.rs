@@ -1,7 +1,6 @@
 //! The streets of a town that someone drew: `docs/how-to/draw-a-town.md` says how. Each town has a
 //! file in `data/towns`, with one line for each lane.
 
-
 use serde::Deserialize;
 
 use super::{Point, lane};
