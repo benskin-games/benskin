@@ -232,13 +232,20 @@ fn lay_them(
         let patch = Lying { mesh: patches.round.clone(), reach: MOVING_SHOWS, moves: true };
         (Name::new("Patch"), patch, place)
     };
+    // Someone else may take a new thing away in this very step. Then it needs no patch.
+    let mut lay = |under: Entity, patch: Option<_>| {
+        commands.entity(under).queue_silenced(move |mut it: EntityWorldMut| {
+            it.insert(HasPatch);
+            if let Some(patch) = patch {
+                it.with_child(patch);
+            }
+        });
+    };
     for (entity, &model) in &models {
-        commands.entity(entity).insert(HasPatch);
-        if let Some(half) = half_size(model) {
-            // Some models look along `x` in their file.
-            let along_x = matches!(model, Model::Handcart);
-            commands.entity(entity).with_child(round(if along_x { half.yx() } else { half }));
-        }
+        // Some models look along `x` in their file.
+        let along_x = matches!(model, Model::Handcart);
+        let half = half_size(model).map(|half| if along_x { half.yx() } else { half });
+        lay(entity, half.map(round));
     }
     for (entity, pile) in &piles {
         commands.entity(entity).insert(HasPatch);
@@ -250,7 +257,7 @@ fn lay_them(
     for bike in &bikes {
         let (name, patch, mut place) = round(Vec2::new(0.55, bike::SIZE.z * 0.62));
         place.translation.y -= bike::SIZE.y / 2.0;
-        commands.entity(bike).insert(HasPatch).with_child((name, patch, place));
+        lay(bike, Some((name, patch, place)));
     }
 }
 
@@ -307,6 +314,21 @@ mod tests {
         app.update();
         app.update();
         assert_eq!(app.world().get::<Children>(zebu).map(|it| it.len()), Some(1));
+    }
+
+    #[test]
+    fn someone_who_leaves_as_soon_as_he_is_drawn_does_not_stop_the_game() {
+        let mut app = App::new();
+        app.init_resource::<Assets<Mesh>>().init_resource::<Assets<Paint>>();
+        let leave = |mut commands: Commands, all: Query<Entity, With<Model>>| {
+            all.iter().for_each(|it| commands.entity(it).despawn());
+        };
+        app.add_systems(Startup, prepare)
+            .add_systems(Update, (leave, lay_them).chain_ignore_deferred());
+        app.world_mut().spawn((Model::Zebu, Visibility::default()));
+        app.update();
+        let mut left = app.world_mut().query_filtered::<(), Or<(With<Model>, With<Lying>)>>();
+        assert_eq!(left.iter(app.world()).count(), 0);
     }
 
     #[test]

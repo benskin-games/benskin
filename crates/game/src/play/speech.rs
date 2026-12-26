@@ -8,7 +8,7 @@ use avian3d::prelude::LinearVelocity;
 use benskin_sim::{
     checkpoint::{Response, WATCHED},
     runaway::End,
-    story::{Joke, Language, Line, Moment, PASSENGERS, said_at, strangers::Speaker},
+    story::{Joke, Language, Line, Moment, PASSENGERS, bites, said_at, strangers::Speaker},
     weather::Weather,
 };
 use bevy::{ecs::system::SystemParam, platform::collections::HashMap, prelude::*};
@@ -16,6 +16,7 @@ use bevy::{ecs::system::SystemParam, platform::collections::HashMap, prelude::*}
 use crate::{
     bike::Bike,
     bike_motion::OnStand,
+    chase::Bitten,
     client::{Bumped, Client, Passenger},
     crossing::Crosser,
     moving::Happened,
@@ -154,10 +155,10 @@ impl Speech {
     }
 }
 
-/// What a passenger says. The lines have names and the models have trades: the groom would rather
-/// watch the match, and the goat owner greets the whole town.
-fn jokes_of(who: Passenger) -> &'static [Joke] {
-    let name = match who {
+/// The name of a passenger in the lines. The lines have names and the models have trades: the groom
+/// would rather watch the match, and the goat owner greets the whole town.
+fn name_of(who: Passenger) -> Option<&'static str> {
+    Some(match who {
         Passenger::LateStudent => "Didier",
         Passenger::MarketTrader => "Mme Eboa",
         Passenger::Grandfather => "Papa Émile",
@@ -165,9 +166,14 @@ fn jokes_of(who: Passenger) -> &'static [Joke] {
         Passenger::Groom => "Jojo",
         Passenger::GoatOwner => "Mami Ngo",
         // Strangers have their own lines: see `strangers`.
-        Passenger::ManInCap | Passenger::ManInOpenShirt => return &[],
-    };
-    PASSENGERS.iter().find(|passenger| passenger.name == name).map_or(&[], |found| found.jokes)
+        Passenger::ManInCap | Passenger::ManInOpenShirt => return None,
+    })
+}
+
+/// What a passenger says.
+fn jokes_of(who: Passenger) -> &'static [Joke] {
+    let found = PASSENGERS.iter().find(|passenger| Some(passenger.name) == name_of(who));
+    found.map_or(&[], |passenger| passenger.jokes)
 }
 
 /// Everyone here speaks, in this order. Strangers come after them.
@@ -180,6 +186,7 @@ pub struct SpeechPlugin;
 impl Plugin for SpeechPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<Speech>()
+            .add_message::<Bitten>()
             .add_message::<Contested>()
             .add_message::<OwnerSays>()
             .add_message::<Happened>()
@@ -234,7 +241,7 @@ type InTheWay = Or<(With<OtherRider>, With<Crosser>)>;
 #[derive(SystemParam)]
 struct Street<'w, 's> {
     day: Res<'w, Day>,
-    bike: Single<'w, 's, (&'static Transform, &'static LinearVelocity), With<Bike>>,
+    bike: Single<'w, 's, (Entity, &'static Transform, &'static LinearVelocity), With<Bike>>,
     others: Query<'w, 's, &'static GlobalTransform, InTheWay>,
     parked: Query<'w, 's, (), (With<Bike>, With<OnStand>)>,
 }
@@ -242,14 +249,19 @@ struct Street<'w, 's> {
 impl Street<'_, '_> {
     /// Whether the bike hardly moves, with someone in its way. A driver who got off is not in a jam.
     fn is_jammed(&self) -> bool {
-        let (bike, velocity) = *self.bike;
+        let (_, bike, velocity) = *self.bike;
         let near =
             |other: &GlobalTransform| other.translation().distance(bike.translation) < IN_THE_WAY;
         velocity.length() < STUCK && self.parked.is_empty() && self.others.iter().any(near)
     }
 
+    /// Whether this is the bike of the player.
+    fn is_ridden(&self, bike: Entity) -> bool {
+        self.bike.0 == bike
+    }
+
     fn rolls(&self) -> bool {
-        self.bike.1.length() >= STUCK
+        self.bike.2.length() >= STUCK
     }
 }
 
@@ -270,11 +282,12 @@ fn clients_talk(
     spoken: Res<Spoken>,
     street: Street,
     clients: Query<OnTheBike, With<Client>>,
-    mut bumped: MessageReader<Bumped>,
+    (mut bumped, mut bites): (MessageReader<Bumped>, MessageReader<Bitten>),
     mut speech: ResMut<Speech>,
     mut rides: Local<HashMap<Entity, Ride>>,
 ) {
     let bumped = bumped.read().count() > 0;
+    let mut bitten = bites.read().filter(|bite| street.is_ridden(bite.who)).count() > 0;
     rides.retain(|client, _| clients.contains(*client));
     for (client, &who, travels, flees) in &clients {
         let (jokes, voice) = (jokes_of(who), Voice::Person(client));
@@ -292,6 +305,10 @@ fn clients_talk(
         if flees.is_some_and(|flees| flees.clue().is_some()) && !ride.looked_around {
             ride.looked_around = true;
             say(Speaker::Runaway.jokes(), Moment::LooksAround);
+        }
+        // Two clients are angry, and one of them says it.
+        if bitten {
+            bitten = !say(name_of(who).map_or(&[], bites::jokes_of), Moment::Bitten);
         }
         if bumped {
             say(jokes, Moment::Bump);

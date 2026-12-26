@@ -5,6 +5,7 @@
 //! first; the English line is written as its own joke, not as a translation.
 //! A line with a word that waits for a local confirmation sets `unsure`.
 
+pub mod bites;
 mod didier;
 mod jojo;
 mod mami_ngo;
@@ -40,6 +41,8 @@ pub enum Moment {
     Rain,
     /// Rolling past the street and its market.
     Street,
+    /// An animal has just bitten the driver.
+    Bitten,
     /// Paying at the end of the ride.
     Paying,
     /// An officer waves the driver down.
