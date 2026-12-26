@@ -59,7 +59,10 @@ fn looks(at: vec2<i32>, here: vec3<f32>) -> vec3<f32> {
     let up = here - place(at - vec2(0, 1));
     let across = select(left, right, abs(right.z) < abs(left.z));
     let along = select(up, down, abs(down.z) < abs(up.z));
-    return normalize(cross(along, across));
+    let out = cross(along, across);
+    let size = length(out);
+    // At the edge of the picture two neighbours can be the same place. Then it looks at the camera.
+    return select(-normalize(here), out / max(size, 1e-12), size > 1e-12);
 }
 
 // Another number for each pixel of a small square, so that the next pass can smooth it out.
