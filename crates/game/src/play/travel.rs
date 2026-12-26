@@ -234,9 +234,14 @@ type OfTheMap = (With<Transform>, Without<ChildOf>, Without<Stays>);
 fn change_the_map(world: &mut World) {
     let Journey::Leaves(gate, _) = *world.resource::<Journey>() else { return };
     let from = world.resource::<Town>().0.region;
+    // Whoever rode on behind the gate stays where they are, and does not go back to it.
+    let mut bikes = world.query_filtered::<&Transform, With<Bike>>();
+    let town = &world.resource::<Town>().0;
+    let is_over =
+        bikes.iter(world).any(|it| town.is_over(it.translation.x, it.translation.z).is_some());
     let days = nights::today(world);
     let land = world.resource_mut::<Next>().finish(gate.to, days);
-    go_to(world, land, Arrives::From(from));
+    go_to(world, land, if is_over { Arrives::Over(from) } else { Arrives::From(from) });
     world.insert_resource(Journey::ComesIn(0.0));
 }
 

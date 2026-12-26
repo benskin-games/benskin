@@ -17,6 +17,8 @@ use crate::{
     street,
 };
 
+mod late;
+
 const STEP: Duration = Duration::from_micros(15_625);
 
 /// The game without anything that draws, and without a client on the bike.
