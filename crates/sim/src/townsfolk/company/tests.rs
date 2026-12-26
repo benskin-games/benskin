@@ -320,3 +320,36 @@ fn guests_jump_up_from_a_bike_and_then_walk_away() {
     let gone = people.iter().all(|it| length(minus(it.members[0].at, table.at)) > 3.0);
     assert!(gone, "{people:?}");
 }
+
+#[test]
+fn guests_get_up_when_a_bike_knocks_one_of_them_over() {
+    let town = town();
+    let guests = guests_near(&town, TRADE);
+    let (_, mut company) = guests.into_iter().find(|it| it.1.members.len() == 2).unwrap();
+    let chair = company.members[0].at;
+    for _ in 0..(8 * 64) {
+        company.strays(0, Some((chair.0 + 2.0, chair.1)));
+        company.step(STEP, 1.0, Seen::default());
+        assert_ne!(company.does(), Does::Sits, "they stay on their chairs");
+    }
+    assert_ne!(company.does(), Does::Walks, "the other one leaves");
+    company.strays(0, None);
+    let mut people = vec![company];
+    town.live(&mut people, 60, &[], |_| {});
+    let gone = people.iter().all(|it| length(minus(it.members[0].at, chair)) > 3.0);
+    assert!(gone, "{people:?}");
+}
+
+#[test]
+fn nobody_else_stands_where_guests_get_up() {
+    let town = town();
+    let of = |is_a_table: bool| {
+        let all = town.haunts.all().iter();
+        all.filter(move |it| (it.kind == HauntKind::Table) == is_a_table)
+    };
+    for table in of(true) {
+        let (front, _) = before_the_table(table.at, table.towards);
+        let near = of(false).find(|it| length(minus(it.at, front)) < 1.6);
+        assert_eq!(near, None, "in front of the table at {:?}", table.at);
+    }
+}
