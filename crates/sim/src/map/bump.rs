@@ -9,6 +9,8 @@ use crate::hazard::Source;
 const NO_HOLE: f32 = 12.0;
 /// No hole has its middle closer to the goods of a trader, in metres.
 const BESIDE_GOODS: f32 = 1.2;
+/// Nor has a puddle, whose dip is wider: goods on its slope would hang in the air.
+const PUDDLE_BESIDE_GOODS: f32 = 3.0;
 /// How far beside the middle of a road its holes lie, at most, as a share of half its width.
 const PITS: f32 = 0.45;
 
@@ -94,9 +96,14 @@ impl Map {
         let crossings = self.crossings();
         // Traders fill the holes under their goods.
         let goods = self.buildings().into_iter().filter(|it| it.kind == BuildingKind::Goods);
-        let goods: Vec<_> = goods.map(|it| it.area.grown(BESIDE_GOODS)).collect();
+        let goods: Vec<_> = goods
+            .map(|it| (it.area.grown(BESIDE_GOODS), it.area.grown(PUDDLE_BESIDE_GOODS)))
+            .collect();
         let mut pits = Vec::new();
-        for street in &self.streets {
+        for (number, street) in self.streets.iter().enumerate() {
+            if self.has_own_numbers(number) {
+                rng = self.numbers_of(street.from, 0x9175);
+            }
             let steps = (street.length() / 12.0) as u16;
             // A rare hole even on the best road.
             let chance = 0.03 + 0.5 * (1.0 - street.quality).powi(2);
@@ -117,7 +124,10 @@ impl Map {
                     // The banks have no holes, and a hole beside them would end in a step.
                     && self.waters.unevenness(at.0, at.1) >= 1.0
                     && skipped.iter().all(|area| !area.contains(at.0, at.1))
-                    && goods.iter().all(|area| !area.contains(at.0, at.1));
+                    && goods.iter().all(|(hole, puddle)| {
+                        let kept = if water.is_some() { puddle } else { hole };
+                        !kept.contains(at.0, at.1)
+                    });
                 if dug && free {
                     pits.push(Pit { at, water });
                 }

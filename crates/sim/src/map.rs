@@ -251,7 +251,7 @@ impl Map {
             gates: vec![layout::gate()],
             kiosk: Some(KIOSK),
             workshop: Some(WORKSHOP),
-            hills: Vec::new(),
+            hills: layout::HILLS.to_vec(),
         };
         // They go where the houses leave room.
         map.shortcuts = shortcut::places::find(&map);
