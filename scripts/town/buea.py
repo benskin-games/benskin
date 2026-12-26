@@ -67,6 +67,8 @@ QUALITY = {"grand boulevard": 0.85, "allee du marche": 0.45}
 OUTSIDE = 1.7  # houses go on along the large roads after the last small street
 # short lanes, by their first corner, where the houses of the streets beside them leave no room for a row
 QUIET = {(92.4, -444.5), (-246.5, -610.3), (-253.5, -570.0), (87.5, -235.7), (-10.2, -603.7), (-395.6, -609.3), (50.7, -477.2), (537.1, 88.3)}
+# lanes, by their first corner, whose rows stay less tight: two old rows side by side were too much for a phone
+AIRY = {(-57.8, 340.6)}
 
 # for show.py: the earth is black, so the good roads are light
 VIEW = (-760, -900, 780, 830)
