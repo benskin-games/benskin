@@ -5,7 +5,7 @@ use fastrand::Rng;
 
 use super::{
     Haunt, HauntKind, Haunts, Member, Place,
-    haunts::stand_at,
+    haunts::{before_the_table, stand_at},
     length,
     manners::{Vehicle, may_cross, passes},
     minus,
@@ -37,8 +37,6 @@ const LOOKS_EVERY: f32 = 0.15;
 const ASIDE: f32 = 0.9;
 /// The others wait for whoever is this far behind, in metres.
 const WAITS_FOR: f32 = 1.3;
-/// Whoever gets up from a table stands this far in front of it, in metres.
-const GETS_UP: f32 = 1.7;
 
 /// What a company sees around it.
 #[derive(Debug, Clone, Copy, Default)]
@@ -208,8 +206,11 @@ impl Company {
     }
 
     /// A bike knocked this one over, and they are here now. While someone else moves them, the others
-    /// wait. `None` once they are back.
+    /// wait, and guests get up from their table. `None` once they are back.
     pub fn strays(&mut self, member: usize, at: Option<Place>) {
+        if at.is_some() {
+            self.get_up();
+        }
         let member = &mut self.members[member];
         member.is_astray = at.is_some();
         let Some(at) = at else { return };
@@ -317,11 +318,8 @@ impl Company {
     /// Whoever sits gets up, steps in front of the table, and then goes on like everyone else.
     pub fn get_up(&mut self) {
         if self.does == Does::Sits {
-            let (table, (x, z)) = self.stand;
-            // The street is in front of the bar.
-            let front = (-z, x);
-            let place = (table.0 + front.0 * GETS_UP, table.1 + front.1 * GETS_UP);
-            (self.stand, self.kind) = ((place, front), HauntKind::Roadside);
+            self.stand = before_the_table(self.stand.0, self.stand.1);
+            self.kind = HauntKind::Roadside;
             self.does = Does::Stands(HauntKind::Roadside, STAYS_ON);
         }
     }

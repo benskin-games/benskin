@@ -1,25 +1,31 @@
 //! Rides the bike into the poles of the power lines, without a window.
 
+mod paying;
+
 use std::{collections::HashMap, time::Duration};
 
 use avian3d::prelude::*;
 use benskin::{
     SimulationPlugin,
+    adapters::MemoryStore,
     bike::{Bike, Controls},
     client::Client,
-    fallen_poles::{Fallen, FallenPoles, Stump, TornCable},
+    fallen_poles::{Fallen, FallenPoles, FallenPolesMemoryPlugin, Stump, TornCable},
     games::OpenGame,
-    ground::Shape,
+    ground::{Shape, Town},
     knock::Knocked,
+    ports::TextStore,
     power::{LowWire, Power},
     riders::{OtherRider, RidersPlugin, Traffic},
     street,
     town::Placed,
+    travel::Journey,
     weather::DaysBefore,
 };
 use benskin_sim::{
     fallen_pole::{Down, Fall, NIGHTS},
     map::{HALF_WIDTH, Life, ObjectKind, Street},
+    region::Region,
     relief::Relief,
 };
 use bevy::{prelude::*, time::TimeUpdateStrategy};
@@ -100,9 +106,8 @@ fn leans(app: &mut App) -> f32 {
     let (at, _) = a_pole();
     let world = app.world_mut();
     let mut poles = world.query::<(&Placed, &Transform)>();
-    let found = poles
-        .iter(world)
-        .find(|(it, place)| it.0 == ObjectKind::PowerPole && place.translation.distance(at) < 0.5);
+    let is_it = |place: &Transform| place.translation.xz().distance(at.xz()) < 0.5;
+    let found = poles.iter(world).find(|(it, place)| it.0 == ObjectKind::PowerPole && is_it(place));
     found.map(|(_, place)| place.up().angle_between(Vec3::Y).to_degrees()).unwrap_or(f32::NAN)
 }
 
@@ -258,4 +263,61 @@ fn the_company_puts_it_up_after_some_nights() {
     let mut bikes = world.query_filtered::<&Transform, With<Bike>>();
     let bike = bikes.single(world).unwrap().translation;
     assert!((bike - at).dot(along(&street)) < 0.0, "the bike rides through it");
+}
+
+#[test]
+fn it_still_lies_after_a_new_start() {
+    let store = MemoryStore::default();
+    let keeps = |app: &mut App| _ = app.add_plugins(FallenPolesMemoryPlugin::new(store.clone()));
+    let mut before = simulation_with(keeps);
+    ride_into(&mut before, FAST, 150);
+    drop(before);
+
+    let mut app = simulation_with(keeps);
+    let (pole, street) = a_pole();
+    (0..60).for_each(|_| put(&mut app, pole - along(&street) * 30.0, along(&street), 0.0));
+    assert!((leans(&mut app) - 90.0).abs() < 1.0);
+    assert_eq!(count::<TornCable>(&mut app), 2);
+
+    // The player opens this game again while the pole is in sight.
+    app.world_mut().run_schedule(OpenGame);
+    (0..5).for_each(|_| app.update());
+    assert!((leans(&mut app) - 90.0).abs() < 1.0);
+    assert_eq!(count::<TornCable>(&mut app), 2);
+}
+
+/// Takes the player through the gate to this map, at once.
+fn go_to(app: &mut App, region: Region) {
+    let gate = app.world().resource::<Town>().0.gates.iter().find(|gate| gate.to == region);
+    let Some(&gate) = gate else { unreachable!("a gate leads to {region:?}") };
+    app.insert_resource(Journey::Leaves(gate, 60.0));
+    (0..3).for_each(|_| app.update());
+    assert_eq!(app.world().resource::<Town>().0.region, region);
+}
+
+#[test]
+fn it_waits_on_its_own_map_and_the_nights_pass_there() {
+    let store = MemoryStore::default();
+    let mut app = simulation_with(|app| {
+        app.add_plugins(FallenPolesMemoryPlugin::new(store.clone()));
+    });
+    ride_into(&mut app, FAST, 150);
+    let there = app.world().resource::<Town>().0.gates[0].to;
+    go_to(&mut app, there);
+    assert!(app.world().resource::<FallenPoles>().0.is_empty(), "no pole lies on {there:?}");
+    assert_eq!(count::<TornCable>(&mut app), 0);
+
+    app.world_mut().resource_mut::<DaysBefore>().0 += 1;
+    (0..3).for_each(|_| app.update());
+    let text = store.load().unwrap_or_default();
+    assert!(text.trim_end().ends_with(&format!(" {}", NIGHTS - 1)), "{text}");
+
+    go_to(&mut app, Region::LargeTown);
+    let (pole, street) = a_pole();
+    // The street comes back a few things at a time.
+    (0..300).for_each(|_| put(&mut app, pole - along(&street) * 30.0, along(&street), 0.0));
+    let angle = leans(&mut app);
+    // The road is not flat here, as it is at the start of the test.
+    assert!((angle - 90.0).abs() < 4.0, "it leans by {angle}");
+    assert_eq!(count::<TornCable>(&mut app), 2);
 }

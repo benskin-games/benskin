@@ -59,6 +59,7 @@ use far::{FarTowns, far_range, region};
 pub use loading::Loading;
 use looks::Looks;
 pub(crate) use making::texel;
+pub(crate) use mipmaps::with_smaller_copies;
 pub(crate) use ranges::fade;
 use ranges::{looks_of, patch_reach, range};
 pub use veil::Veil;

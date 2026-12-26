@@ -77,6 +77,13 @@ pub(crate) fn look(soil: Soil) -> Look {
             stone: with(rgb(0x68, 0x5f, 0x55), 0.1),
             rain,
         },
+        Soil::BlackEarth => Look {
+            loose: with(rgb(0x3f, 0x3a, 0x36), 0.7),
+            firm: with(rgb(0x2c, 0x28, 0x26), 0.6),
+            mud: with(rgb(0x17, 0x15, 0x14), 0.0),
+            stone: with(rgb(0x4a, 0x46, 0x43), 0.15),
+            rain,
+        },
         Soil::PaleSand => Look {
             loose: with(rgb(0xc2, 0xaa, 0x8b), 0.05),
             firm: with(rgb(0xa7, 0x90, 0x72), 0.0),

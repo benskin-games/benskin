@@ -240,6 +240,8 @@ fn only_rain_brings_the_next_client_sooner() {
         robbery: 60,
         shortcut: 10,
         turn_back: 15,
+        raise_pole: 0,
+        around_pole: 0,
     };
     assert_eq!(Weather::Rain.ride_time(&time), 70);
     assert_eq!(Weather::StrongSun.ride_time(&time), 80);
