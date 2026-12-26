@@ -11,6 +11,7 @@ use super::{
     Detail, grown,
     plant::{Paint, Plant},
     sheet::Cell,
+    span::Span,
 };
 use crate::town_look::{Look, Tree};
 
@@ -97,7 +98,13 @@ impl Nursery {
 pub(crate) struct Copse(Plant);
 
 impl Copse {
-    pub(crate) fn add(&mut self, plant: &grove::Plant, foot: Vec3, seen: Seen, from: &Nursery) {
+    pub(crate) fn add(
+        &mut self,
+        plant: &grove::Plant,
+        foot: Vec3,
+        (span, seen): (Span, Seen),
+        from: &Nursery,
+    ) {
         let look = look_of(plant, from.level);
         let Some(grown) = look.and_then(|look| from.plants.get(&(look, seen))) else { return };
         let turn = match seen {
@@ -105,7 +112,9 @@ impl Copse {
             Seen::Near(_) | Seen::Afar => plant.turn * TAU,
         };
         let turn = Quat::from_rotation_y(turn);
+        let first = self.0.corners();
         self.0.copy(grown, foot + Vec3::Y * FOOT, turn, plant.size);
+        self.0.shows(first, span);
     }
 
     pub(crate) fn triangles(&self) -> usize {
@@ -113,7 +122,14 @@ impl Copse {
     }
 
     /// A tuft of high grass: its height, how many times as wide as usual it is, and its pictures.
-    pub(crate) fn grass(&mut self, foot: Vec3, high: f32, (wide, pictures): (f32, u8), seed: u64) {
+    pub(crate) fn grass(
+        &mut self,
+        (foot, high): (Vec3, f32),
+        (wide, pictures): (f32, u8),
+        span: Span,
+        seed: u64,
+    ) {
+        let start = self.0.corners();
         let mut rng = Rng::with_seed(seed);
         let cell = if rng.f32() < 0.4 { Cell::Ears } else { Cell::Grass };
         let high = high * (0.7 + 0.45 * rng.f32());
@@ -129,6 +145,7 @@ impl Copse {
             let path = (foot - Vec3::Y * 0.05, foot + (Vec3::Y + over) * high);
             self.0.broad_twig(path, aside * wide, [Vec3::Y; 2], paint, [0.45, 1.05], &mut rng);
         }
+        self.0.shows(start, span);
     }
 
     /// The corners of its triangles.
