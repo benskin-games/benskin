@@ -13,6 +13,7 @@ use crate::{
     bumps::{Bump, SIDE_SLOPE, radius},
     ground_look::PAINTED,
     mirror::not_mirrored,
+    small::Small,
     view::{Earth, matte, show_slope},
 };
 
@@ -69,6 +70,7 @@ pub(crate) fn dress(
             rubber: materials.add(matte(Color::WHITE)),
         });
         let mut bump_look = commands.entity(entity);
+        bump_look.insert(Small::BUMP);
         match bump.0 {
             // The shader of the ground draws its asphalt, so no edge shows on the road.
             BumpKind::Built => bump_look.insert((

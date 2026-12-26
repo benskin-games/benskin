@@ -7,6 +7,9 @@ impl BuildingKind {
     #[must_use]
     pub fn size(self) -> (f32, f32, f32) {
         match self {
+            Self::Cathedral => (23.0, 28.1, 21.8),
+            Self::RoundChurch => (27.6, 25.46, 18.1),
+            Self::RunnerStatue => (4.1, 1.4, 5.0),
             Self::FisherStatue => (5.2, 3.9, 6.0),
             Self::RailwayStatue => (2.5, 2.2, 4.6),
             Self::TraderStatue => (2.6, 2.6, 5.2),

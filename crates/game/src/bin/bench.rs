@@ -27,6 +27,7 @@ use benskin::{
     daylight,
     driver_view::DriverViewPlugin,
     floored_view::FlooredViewPlugin,
+    focus_view::FocusViewPlugin,
     foot_down::FootDownViewPlugin,
     forest_view::ForestViewPlugin,
     foundations::FoundationsPlugin,
@@ -56,6 +57,7 @@ use benskin::{
     street_people::StreetPeoplePlugin,
     theft::TheftPlugin,
     theft_view::TheftViewPlugin,
+    tired::TiredPlugin,
     town_view::TownViewPlugin,
     townsfolk::TownsfolkPlugin,
     townsfolk_view::TownsfolkViewPlugin,
@@ -145,12 +147,18 @@ fn bench() -> Result<AppExit, Box<dyn std::error::Error>> {
             TravelViewPlugin,
             YardsViewPlugin,
         ))
+        .add_plugins((TiredPlugin, FocusViewPlugin))
         .insert_resource(camera.unwrap_or_default());
     } else {
         app.add_plugins((MinimalPlugins, LogPlugin::default(), TransformPlugin));
     }
+    app.add_plugins((SimulationPlugin, YardsPlugin));
+    // Before the ride, which asks how long the main street is.
+    let region = travel::asked_region();
+    if let Some(region) = region {
+        travel::start_on(&mut app, region);
+    }
     app.add_plugins((
-        (SimulationPlugin, YardsPlugin),
         RidePlugin { in_the_market, ..default() },
         BenchPlugin::for_platform(options, platform.name())?,
     ))
@@ -211,8 +219,7 @@ fn bench() -> Result<AppExit, Box<dyn std::error::Error>> {
         let note = format!("seen from the camera {}", camera.name());
         app.world_mut().resource_mut::<Scene>().notes.push(note);
     }
-    if let Some(region) = travel::asked_region() {
-        travel::start_on(&mut app, region);
+    if let Some(region) = region {
         app.world_mut().resource_mut::<Scene>().notes.push(format!("on the map {}", region.key()));
     }
     if let Some(hour) = daylight::asked_hour() {

@@ -1,6 +1,8 @@
 //! What the quarters of the large town put at one spot each. Each quarter has its own file, so that
 //! several people can build at the same time. `docs/reference/town-plan.md` says who has what.
 
+use std::f32::consts::FRAC_PI_8;
+
 use super::Point;
 use crate::map::{Area, BuildingKind, Crop, Object, ObjectKind};
 
@@ -51,7 +53,12 @@ impl Field {
                     low.0 + self.apart * f32::from(column) + aside(3),
                     low.1 + self.apart * f32::from(row) + aside(4),
                 );
-                Object { kind: ObjectKind::Crop(self.plant), at, towards: (0.0, 1.0) }
+                // Bushes of one shape look different when each one is turned.
+                let towards = match self.plant {
+                    Crop::Coffee => (f32::from((column * 5 + row * 3) % 16) * FRAC_PI_8).sin_cos(),
+                    _ => (0.0, 1.0),
+                };
+                Object { kind: ObjectKind::Crop(self.plant), at, towards }
             })
         })
     }

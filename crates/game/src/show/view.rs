@@ -26,6 +26,7 @@ use crate::{
     settings_page::{self, PageInput},
     show::hard_edges::HardEdgesPlugin,
     sky::SkyPlugin,
+    small::SmallPlugin,
     textures::TextureTier,
     travel::{MapStage, OnEachMap},
     water::{self, Pool, WaterPlugin},
@@ -145,6 +146,7 @@ impl Plugin for ViewPlugin {
                 ),
             );
 
+        app.add_plugins(SmallPlugin);
         let boxed = Cuboid::from_size;
         add_look::<Bank>(app, boxed(Vec3::ONE), surface_color(Surface::RedEarth));
     }

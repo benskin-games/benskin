@@ -262,7 +262,7 @@ impl Model {
             Self::Pedestrian(who) => Some(who.walking()),
             Self::Neighbour(who) => Some(who.walking()),
             Self::Accomplice | Self::Bandit | Self::Rider(_) => Some(("walk", 1.44)),
-            Self::Worker(Worker::Mechanic) => Some(("walk", MECHANIC_WALKS)),
+            Self::Worker(Worker::Mechanic | Worker::Washer) => Some(("walk", MECHANIC_WALKS)),
             Self::Worker(Worker::StallOwner) => Some(("walk", 1.36)),
             Self::Worker(_)
             | Self::Handcart
@@ -314,7 +314,7 @@ impl Model {
             Self::Worker(who) => match who {
                 Worker::StallOwner => &[ANGER],
                 Worker::NightGuard => &[SIT],
-                Worker::Mechanic => &[KNEEL, MEND],
+                Worker::Mechanic | Worker::Washer => &[KNEEL, MEND],
                 Worker::GrillCook | Worker::BikeOwner | Worker::Docker => &[],
             },
             Self::Driver => &[PAY, KNEEL, MEND],

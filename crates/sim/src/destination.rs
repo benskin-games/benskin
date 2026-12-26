@@ -11,7 +11,7 @@ use std::{
 use crate::map::{BuildingKind, HALF_WIDTH, Map, Street};
 
 mod far;
-pub(crate) use far::ACROSS_THE_TOWN;
+pub(crate) use far::{ACROSS_THE_TOWN, TO_THE_NEXT_TOWN};
 mod normal;
 mod strangers;
 
@@ -218,10 +218,10 @@ pub(crate) fn has_a_door(kind: BuildingKind) -> bool {
         BananaTree, CarvedPoles, CattlePen, CattleRamp, CocoaDryer, CocoaTree, ContainerLifter,
         Containers, Display, EngineRow, FisherStatue, FlagMast, Floodlight, Forklift, Goal, Goods,
         HillMast, KapokTree, Logs, MechanicShed, OldBaobab, OpenContainer, PanelRack, PartsShop,
-        PoliceHut, PortGate, PortGoods, PortTruck, QuayCrane, RailwayStatue, SchoolBell,
-        ScrapFence, ScrapGate, ScrapHeap, StadiumStand, StadiumTerrace, StadiumWall, Stretcher,
-        Terrace, TraderStatue, Unfinished, Walkway, WaterTower, WreckCar, WreckHatchback,
-        WreckMinibus, WreckStack, YardCrane, ZebuStatue,
+        PoliceHut, PortGate, PortGoods, PortTruck, QuayCrane, RailwayStatue, RunnerStatue,
+        SchoolBell, ScrapFence, ScrapGate, ScrapHeap, StadiumStand, StadiumTerrace, StadiumWall,
+        Stretcher, Terrace, TraderStatue, Unfinished, Walkway, WaterTower, WreckCar,
+        WreckHatchback, WreckMinibus, WreckStack, YardCrane, ZebuStatue,
     };
     let is_a_part = matches!(
         kind,
@@ -256,7 +256,7 @@ pub(crate) fn has_a_door(kind: BuildingKind) -> bool {
     let is_a_machine =
         matches!(kind, QuayCrane | YardCrane | PortTruck | ContainerLifter | Forklift);
     let is_for_cattle = matches!(kind, ZebuStatue | CattlePen | CattleRamp | CocoaDryer);
-    let is_a_statue = matches!(kind, FisherStatue | RailwayStatue | TraderStatue);
+    let is_a_statue = matches!(kind, FisherStatue | RailwayStatue | TraderStatue | RunnerStatue);
     let is_a_tree = matches!(kind, OldBaobab | KapokTree | CocoaTree | BananaTree);
     !is_a_part
         && !is_for_cattle

@@ -11,7 +11,7 @@ use super::{
     built::BuiltThing,
     far::{FAR_WHEN_LIGHT, far_until},
 };
-use crate::{landmark_look, town_look::Look, wares};
+use crate::{landmark_look, town::is_scenery, town_look::Look, wares};
 
 /// What shows at most this far from the player is there before they see the map, in metres. The haze
 /// hides nearly all of what comes later.
@@ -51,7 +51,7 @@ pub(super) fn standing_on(map: &Map, things: &[BuiltThing]) -> Vec<Standing> {
 /// How far something with this look shows on this level, in metres. Nothing when the level leaves it
 /// out.
 fn seen(look: Look, level: Level) -> Option<f32> {
-    let is_left_out = level.is_light() && matches!(look, Look::Beside(_));
+    let is_left_out = level.is_light() && matches!(look, Look::Beside(kind) if is_scenery(kind));
     let seen = look.last_seen(level).unwrap_or(far_until(level) + HALF_A_REGION);
     (!is_left_out).then_some(seen)
 }
@@ -135,7 +135,10 @@ pub(super) fn needs_beyond(beyond: &[Beyond], player: Vec2, level: Level) -> Vec
 
 #[cfg(test)]
 mod tests {
-    use benskin_sim::map::{BuildingKind, ObjectKind};
+    use benskin_sim::{
+        clutter::Clutter,
+        map::{BuildingKind, ObjectKind},
+    };
 
     use super::*;
     use crate::{ground::Shape, town_view::built::all_things};
@@ -170,7 +173,7 @@ mod tests {
     fn a_thing_that_only_shows_close_by_loads_late() {
         assert!(!need(LAMP, 600.0, Level::Strong).unwrap().loads());
         assert!(need(LAMP, 100.0, Level::Strong).unwrap().at_the_start);
-        let kept = Look::Beside(benskin_sim::clutter::Clutter::ALL[0]);
+        let kept = Look::Beside(Clutter::ALL[0]);
         assert_eq!(need(kept, 10.0, Level::Light), None);
     }
 

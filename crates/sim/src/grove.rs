@@ -9,7 +9,7 @@ mod grass;
 use fastrand::Rng;
 
 use crate::{
-    arena::Arena,
+    arena::{self, Arena},
     clutter::clutter,
     map::{
         Area, Building, BuildingKind, HALF_WIDTH, Life, Lot, Map, ObjectKind, PlaceKind, Street,
@@ -145,6 +145,7 @@ impl Groves {
                 .chain(ways.map(|it| it.grown(BESIDE_A_WAY)))
                 .chain(doors)
                 .chain(stadium)
+                .chain(arena::pitches(&buildings))
                 .collect(),
             waters: map.waters.clone(),
         }

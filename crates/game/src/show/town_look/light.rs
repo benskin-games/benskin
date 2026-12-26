@@ -70,7 +70,7 @@ impl Look {
             Self::Object(ObjectKind::LargeTree) => [333, 108],
             Self::Object(ObjectKind::SmallTree) => [130, 72],
             Self::Object(ObjectKind::Bush) => [100, 36],
-            Self::Object(ObjectKind::Crop(Crop::Tea)) => [76, 28],
+            Self::Object(ObjectKind::Crop(Crop::Tea | Crop::Coffee)) => [76, 28],
             // This look replaces the whole one on the light levels: see `reach`.
             Self::Building(BuildingKind::Villa, 2..) => [560, 30],
             // The leaves of its gate are small parts.
@@ -119,6 +119,8 @@ impl Look {
                 BuildingKind::RailwayStation
                 | BuildingKind::GoodsShed
                 | BuildingKind::CoveredMarket
+                | BuildingKind::Cathedral
+                | BuildingKind::RoundChurch
                 | BuildingKind::TownHall
                 | BuildingKind::ParadeStand,
                 _,
@@ -150,7 +152,7 @@ impl Look {
         let by_level = |far: [f32; 5]| Some(far[level as usize]);
         match self {
             // A field has hundreds of them.
-            Self::Object(ObjectKind::Crop(Crop::Tea)) => {
+            Self::Object(ObjectKind::Crop(Crop::Tea | Crop::Coffee)) => {
                 by_level([70.0, 90.0, 250.0, 250.0, 250.0])
             }
             // Without its goods, a street of traders looks deserted from here.
@@ -167,7 +169,8 @@ impl Look {
             Self::Building(BuildingKind::Display, _) => by_level([25.0, 35.0, 130.0, 250.0, 250.0]),
             // The trunk under it shows as far as a building.
             Self::Tree(Tree::Kapok) => None,
-            _ if self.is_plant() => Some(250.0),
+            // Each kind of tree in a view is a draw call.
+            _ if self.is_plant() => by_level([140.0, 200.0, 250.0, 250.0, 250.0]),
             // As far as the mesh of the town on a light level, and nearer than `town.rs` puts it there.
             _ if self.stands_alone() => by_level([220.0, 220.0, 380.0, 380.0, 380.0]),
             Self::Object(PowerPole) => by_level([90.0, 110.0, 180.0, 250.0, 250.0]),
@@ -244,8 +247,8 @@ impl Look {
         if matches!(self, Self::Building(BuildingKind::Villa, 2..)) {
             // Its barbed wire alone has 1,800 triangles: too many beside the road for a light level.
             match level {
-                Level::Least => return Reach { whole: 8.0, middle: 65.0 },
-                Level::Light => return Reach { whole: 9.0, middle: 65.0 },
+                Level::Least => return Reach { whole: 8.0, middle: 42.0 },
+                Level::Light => return Reach { whole: 9.0, middle: 48.0 },
                 _ => {}
             }
         }
@@ -254,7 +257,7 @@ impl Look {
             // `whole_food`.
             return match level {
                 Level::Least => Reach { whole: 4.0, middle: 25.0 },
-                Level::Light => Reach { whole: 5.0, middle: 35.0 },
+                Level::Light => Reach { whole: 5.0, middle: 32.0 },
                 Level::Medium if matches!(self, Self::Beside(_)) => {
                     Reach { whole: 9.0, middle: 110.0 }
                 }
@@ -285,8 +288,8 @@ impl Look {
         if matches!(self, Self::Building(BuildingKind::YardWall | BuildingKind::StadiumWall, _)) {
             // It is a plain slab: a second look for the same wall is one more draw call.
             match level {
-                Level::Least => return Reach { whole: 0.1, middle: 65.0 },
-                Level::Light => return Reach { whole: 0.2, middle: 65.0 },
+                Level::Least => return Reach { whole: 0.1, middle: 42.0 },
+                Level::Light => return Reach { whole: 0.2, middle: 48.0 },
                 _ => {}
             }
         }
@@ -311,17 +314,17 @@ impl Look {
         match (level, self.is_small()) {
             // Two of them can face each other across a street, with 2,000 triangles each, and two
             // cars with 6,000 each can stand in front.
-            (Level::Least, false) if is_open => Reach { whole: 12.0, middle: 65.0 },
-            (Level::Light, false) if is_open => Reach { whole: 12.0, middle: 65.0 },
-            (Level::Least, false) if is_tall => Reach { whole: 15.0, middle: 65.0 },
-            (Level::Light, false) if is_tall => Reach { whole: 16.0, middle: 65.0 },
+            (Level::Least, false) if is_open => Reach { whole: 11.0, middle: 42.0 },
+            (Level::Light, false) if is_open => Reach { whole: 12.0, middle: 48.0 },
+            (Level::Least, false) if is_tall => Reach { whole: 15.0, middle: 42.0 },
+            (Level::Light, false) if is_tall => Reach { whole: 16.0, middle: 48.0 },
             (Level::Least, true) => Reach { whole: 8.0, middle: 25.0 },
             // Every packet on the shelves of a shop is a part, so shops are the heaviest of all.
-            (Level::Least, false) if self.sells() => Reach { whole: 13.0, middle: 65.0 },
-            (Level::Least, false) => Reach { whole: 20.0, middle: 65.0 },
+            (Level::Least, false) if self.sells() => Reach { whole: 11.0, middle: 42.0 },
+            (Level::Least, false) => Reach { whole: 20.0, middle: 42.0 },
             (Level::Light, true) => Reach { whole: 10.0, middle: 35.0 },
-            (Level::Light, false) if self.sells() => Reach { whole: 14.0, middle: 65.0 },
-            (Level::Light, false) => Reach { whole: 22.0, middle: 65.0 },
+            (Level::Light, false) if self.sells() => Reach { whole: 12.0, middle: 48.0 },
+            (Level::Light, false) => Reach { whole: 22.0, middle: 48.0 },
             (Level::Medium, true) if is_pole => Reach { whole: 30.0, middle: 85.0 },
             // Many of them stand close together, with up to 4,500 triangles each.
             (Level::Medium, true) => Reach { whole: 20.0, middle: 85.0 },

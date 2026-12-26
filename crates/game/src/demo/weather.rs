@@ -24,6 +24,9 @@ const CAR: f32 = -15.0;
 /// 45 seconds before the first rain of the first day.
 const BEFORE_THE_RAIN: f32 = 9.21;
 
+/// In front of the brook, where no tree stands in the way.
+const BROOK: Start = Start { at: Vec2::new(-219.0, -887.7), towards: Vec2::new(-0.992_6, 0.121_3) };
+
 pub(super) const UNITS: &[Unit] = &[
     unit("dry", "A mild day", |_, scene| scene.weather = Some(Weather::Dry)),
     unit("sun", "A strong sun", |_, scene| scene.weather = Some(Weather::StrongSun)),
@@ -36,6 +39,13 @@ pub(super) const UNITS: &[Unit] = &[
             *day = Day::under(Sky::always_raining(0.35)).at_hour(scene.hour);
         };
         app.add_systems(Stage, less.in_set(AfterTheScene));
+    }),
+    unit("flood", "Right after a torrential rain, in front of the brook", |app, scene| {
+        scene.start = BROOK;
+        let full = |mut day: ResMut<Day>, scene: Res<Scene>| {
+            *day = Day::under(Sky::just_after_rain(1.0)).at_hour(scene.hour);
+        };
+        app.add_systems(Stage, full.in_set(AfterTheScene));
     }),
     unit("soaked", "The driver and the client are soaked to the skin", |app, scene| {
         scene.weather = Some(Weather::Rain);

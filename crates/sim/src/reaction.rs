@@ -41,6 +41,12 @@ impl Reaction {
         Self::new(self.late + other.late, self.hands * other.hands)
     }
 
+    /// How far it is from [`Self::SHARP`] to the worst: 0 is sharp, and 1 the worst.
+    #[must_use]
+    pub fn loss(self) -> f32 {
+        (self.late / LATEST).max((1.0 - self.hands) / (1.0 - SLOWEST))
+    }
+
     /// How long after the player the bike answers, in seconds.
     #[must_use]
     pub fn late(self) -> f32 {

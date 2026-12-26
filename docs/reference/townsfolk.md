@@ -17,6 +17,7 @@ People are out alone or in groups of two and three.
 | Meet and talk | In a circle beside the street, 15 to 60 seconds, and their hands move |
 | Rest | Alone, 4 to 18 seconds |
 | Sit at a table of a bar | One or two adults on its plastic chairs, until late. They talk, and stay while the player is near |
+| Pick tea or coffee | One woman between two rows of a [field of tea](town-plan.md#buea) or in front of a bush of [coffee](town-plan.md#the-first-road), from 6:30 to 17:00. She moves along the row, and stays while the player is near |
 | Carry a load on their head | Some women and the porter, from the `Medium` level up |
 | Go home | Into a door within 32 m |
 
@@ -49,9 +50,9 @@ The [level](quality.md) sets the limit. A group has one to three people.
 
 | Level | Groups at most | Up to | Kinds of people |
 |---|---|---|---|
-| Least | 5 | 40 m | 7 |
-| Light | 7 | 45 m | 7 |
-| Medium | 20 | 65 m | 13 |
+| Least | 5 | 40 m | 8 |
+| Light | 7 | 45 m | 8 |
+| Medium | 20 | 65 m | 14 |
 | Strong | 70 | 90 m | 30 |
 | Full | 120 | 110 m | 30 |
 

@@ -160,17 +160,20 @@ pub(super) fn draw(
 
     let seen = |yes| if yes { Visibility::Inherited } else { Visibility::Hidden };
     let visited: Vec<Vec2> = found.0.visited().map(Vec2::from).collect();
+    let rooms = places.as_ref().map(|places| places.0.rooms()).unwrap_or_default();
     let nearest = nearest(visited, view.at);
     for (sign, (mut place, mut visibility)) in &mut signs {
         let size = icon * sign.share();
         let at = match *sign {
             Sign::Trade { at, free, .. } => (free * view.scale > size * APART).then_some(at),
             Sign::Visited(number) => nearest.get(number).copied(),
+            Sign::Room(number) => rooms.get(number).map(|room| room.middle().into()),
             Sign::Counter => town.0.kiosk.map(Vec2::from),
             Sign::Home => {
                 let home = places.as_ref().and_then(|places| places.0.home());
                 home.map(|home| Vec2::from(home.middle()))
             }
+            Sign::Washer(at) => Some(at),
             Sign::RepairShop => town.0.workshop.map(Vec2::from),
             Sign::Destination(turn) => {
                 clients.iter().find(|(_, seat)| seat.turn() == turn).map(|(to, _)| to.0)

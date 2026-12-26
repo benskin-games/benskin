@@ -1,11 +1,11 @@
 //! Where people stand in the streets: beside a road, or at the counter of a shop.
 
 use crate::{
-    map::{Building, BuildingKind, CHAIR, Life, Map, PlaceKind, Street},
+    map::{Building, BuildingKind, CHAIR, Crop, Life, Map, Object, ObjectKind, PlaceKind, Street},
     way_home::Ways,
 };
 
-use super::{Place, length, minus, mixed, share_of};
+use super::{Place, length, minus, mixed, people::share_outside, share_of};
 
 /// One place for each of these metres of a side of a street.
 const APART: f32 = 3.5;
@@ -25,6 +25,13 @@ const GETS_UP: f32 = 1.7;
 /// Nobody else lingers this near to that place, in metres.
 const FREE_FRONT: f32 = 2.1;
 
+/// How far from the middle of a bush of coffee its picker stands, in metres.
+const BESIDE_COFFEE: f32 = 1.35;
+/// One plant of tea or coffee out of this many has someone beside it.
+const PLANTS_FOR_ONE: u64 = 40;
+/// The hours of work in a field.
+const WORKS: (f32, f32) = (6.5, 17.0);
+
 /// What someone does at a place.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum HauntKind {
@@ -34,6 +41,16 @@ pub enum HauntKind {
     Counter,
     /// They sit at a table in front of a bar.
     Table,
+    /// They pick tea or coffee between two rows.
+    Field,
+}
+
+impl HauntKind {
+    /// Whether nobody walks there from the streets: its people are there already, or not at all.
+    #[must_use]
+    pub fn is_apart(self) -> bool {
+        matches!(self, Self::Table | Self::Field)
+    }
 }
 
 /// A place where people stand.
@@ -74,7 +91,10 @@ impl Haunts {
         let is_apart =
             |it: &Haunt| fronts.iter().all(|front| length(minus(it.at, *front)) > FREE_FRONT);
         let beside = map.streets.iter().flat_map(beside).filter(is_apart);
-        Self(beside.chain(counters).chain(tables).filter(|it| is_free(it.at)).collect())
+        let objects = map.objects();
+        let fields = objects.iter().filter_map(between_the_rows);
+        let all = beside.chain(counters).chain(tables).chain(fields);
+        Self(all.filter(|it| is_free(it.at)).collect())
     }
 
     /// All of them. The number of a place is its number in this list.
@@ -96,6 +116,16 @@ impl Haunt {
         let seed = mixed(u64::from(at.0.to_bits()) << 32 | u64::from(at.1.to_bits()));
         let is_late = matches!(life, Life::Trade | Life::Axis | Life::Station);
         Self { kind, at, towards, crowd: crowd(life), is_late, turn: share_of(seed) }
+    }
+
+    /// The share of its people who are there at this hour, from 0 to 1.
+    #[must_use]
+    pub fn share(&self, hour: f32, rains: bool) -> f32 {
+        let (begins, ends) = WORKS;
+        if self.kind == HauntKind::Field && !(begins..ends).contains(&hour) {
+            return 0.0;
+        }
+        share_outside(hour, rains, self.is_late)
     }
 }
 
@@ -163,6 +193,21 @@ fn tables(building: &Building, streets: &[Street]) -> impl Iterator<Item = Haunt
     })
 }
 
+/// Someone who picks tea or coffee here. A plant of tea is two rows, and they stand between them. They
+/// stand in front of a bush of coffee.
+fn between_the_rows(plant: &Object) -> Option<Haunt> {
+    let away = match plant.kind {
+        ObjectKind::Crop(Crop::Tea) => 0.0,
+        ObjectKind::Crop(Crop::Coffee) => BESIDE_COFFEE,
+        _ => return None,
+    };
+    let (x, z) = plant.at;
+    let seed = mixed(u64::from(z.to_bits()) << 32 | u64::from(x.to_bits()));
+    let side = if seed & 1 == 0 { 1.0 } else { -1.0 };
+    let haunt = Haunt::new(HauntKind::Field, (x, z - side * away), (0.0, side), Life::Trade);
+    (seed >> 8).is_multiple_of(PLANTS_FOR_ONE).then_some(Haunt { is_late: false, ..haunt })
+}
+
 /// The place and the look of a guest at a table: the first one sits on the left chair.
 pub(super) fn chair(table: Place, (x, z): Place, guest: usize) -> (Place, Place) {
     let side = if guest == 0 { -1.0 } else { 1.0 };
@@ -183,11 +228,54 @@ pub(super) fn stand_at(haunt: &Haunt, ways: &Ways, taken: &[Place]) -> Option<Pl
     let is_alone = |at: Place| taken.iter().all(|it| length(minus(*it, at)) > 1.6);
     match haunt.kind {
         HauntKind::Roadside => Some(haunt.at).filter(|&at| is_alone(at) && ways.has_room(at, ROOM)),
-        HauntKind::Table => Some(haunt.at).filter(|&at| is_alone(at)),
+        HauntKind::Table | HauntKind::Field => Some(haunt.at).filter(|&at| is_alone(at)),
         HauntKind::Counter => BEFORE_THE_FRONT
             .iter()
             .map(|out| (haunt.at.0 - haunt.towards.0 * out, haunt.at.1 - haunt.towards.1 * out))
             .find(|&at| ways.has_room(at, 0.05))
             .filter(|&at| is_alone(at)),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{
+        region::Region,
+        townsfolk::{Company, Does, Seen, Walker},
+    };
+
+    fn field() -> (Map, Vec<Haunt>) {
+        let map = Map::of(Region::SlopeTown, 21);
+        let all = Haunts::of(&map).0;
+        (map, all.into_iter().filter(|it| it.kind == HauntKind::Field).collect())
+    }
+
+    #[test]
+    fn some_people_pick_tea_by_day_and_nobody_at_night() {
+        let (_, pickers) = field();
+        assert!((8..40).contains(&pickers.len()), "{}", pickers.len());
+        assert!(pickers.iter().all(|it| it.share(10.0, false) > 0.5));
+        assert!(pickers.iter().all(|it| it.share(20.0, false) == 0.0));
+    }
+
+    #[test]
+    fn who_picks_tea_moves_along_the_row_and_never_through_the_plants() {
+        let (map, pickers) = field();
+        let ways = Ways::of(&map, Vec::new(), &[]);
+        let haunts = Haunts::default();
+        let mut company = Company::at((1, 7), &pickers[0], 10.0, &ways, &[]).expect("free ground");
+        assert!(company.members().iter().map(|it| it.who).eq([Walker::Picker]));
+        let mut moved = 0.0_f32;
+        for _ in 0..180 * 16 {
+            if company.wants_to_go() {
+                company.think(&haunts, &ways, &[]);
+            }
+            company.step(1.0 / 16.0, 1.0, Seen::default());
+            let (along, across) = minus(company.members()[0].at, pickers[0].at);
+            assert!(along.abs() < 2.0 && across.abs() < 0.01, "{along} {across}");
+            moved = moved.max(along.abs());
+        }
+        assert!(moved > 0.8 && matches!(company.does(), Does::Stands(HauntKind::Field, _)));
     }
 }

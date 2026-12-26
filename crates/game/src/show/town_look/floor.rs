@@ -159,6 +159,25 @@ impl Look {
                     ]
                 }
             }
+            (BuildingKind::Cathedral, _) => {
+                &const {
+                    [
+                        slab((-1.0, 6.2), (9.3, 13.3), 0.49),
+                        slab((-1.0, 6.2), (13.36, 13.66), 0.33),
+                        slab((-1.0, 6.2), (13.72, 14.02), 0.17),
+                    ]
+                }
+            }
+            (BuildingKind::RoundChurch, _) => {
+                &const {
+                    [
+                        slab((0.4, 3.3), (7.4, 11.68), 0.6),
+                        slab((0.4, 3.3), (11.72, 12.03), 0.45),
+                        slab((0.4, 3.3), (12.06, 12.36), 0.3),
+                        slab((0.4, 3.3), (12.4, 12.7), 0.075),
+                    ]
+                }
+            }
             (BuildingKind::ChiefHall, _) => &const { [slab((-5.8, 5.8), (-5.8, 5.8), 0.18)] },
             (BuildingKind::EarthHouse, 0) => &const { [slab((-3.2, 3.2), (-2.4, 2.5), 0.175)] },
             (BuildingKind::EarthHouse, _) => &const { [slab((-3.4, 3.4), (-2.3, 2.35), 0.2)] },

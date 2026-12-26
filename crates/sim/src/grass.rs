@@ -174,4 +174,12 @@ mod tests {
             assert!(left > 0.3, "{left} m/s² at a grip of {grip}");
         }
     }
+
+    #[test]
+    fn a_bike_starts_in_high_grass_on_the_bank_of_a_brook() {
+        let steep = 0.3;
+        let bike = Handling::PLAYER.through_grass(1.0).uphill(steep);
+        let left = bike.acceleration - 9.81 * (RUBS + steep);
+        assert!(left > 0.3, "{left} m/s²");
+    }
 }

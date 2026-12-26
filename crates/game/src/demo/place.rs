@@ -1,4 +1,5 @@
 use benskin_sim::{
+    clutter::{self, Clutter, Kept},
     map::{Building, BuildingKind, Map, PlaceKind, Street},
     region::Region,
 };
@@ -23,6 +24,9 @@ pub(super) const UNITS: &[Unit] = &[
     }),
     unit("workshop", "The repair shop", |_, scene| {
         scene.start = before(scene.region, |map| map.workshop);
+    }),
+    unit("washer", "Someone who washes bikes beside the road", |_, scene| {
+        scene.start = beside_a_washer(scene.region);
     }),
     unit("crossroads", "The middle of the map", |_, scene| {
         scene.start = named(scene.region, PlaceKind::Crossroads);
@@ -103,6 +107,20 @@ fn named(region: Region, kind: PlaceKind) -> Start {
     let map = Map::of(region, street::SEED);
     let place = map.places.iter().find(|place| place.kind == kind);
     place.map_or_else(Start::default, |place| on_the_street(&map, place.at.into()))
+}
+
+/// On the road, before the one who washes bikes nearest to the middle of the map.
+pub(super) fn beside_a_washer(region: Region) -> Start {
+    /// From the middle of the drum to the bike, in metres.
+    const AWAY: f32 = 5.0;
+    let kept = clutter::clutter(&Map::of(region, street::SEED)).into_iter();
+    let far = |it: &Kept| Vec2::from(it.area.middle()).length();
+    let washers = kept.filter(|it| it.kind == Clutter::Wash);
+    let nearest = washers.min_by(|one, other| far(one).total_cmp(&far(other)));
+    nearest.map_or_else(Start::default, |it| {
+        let front = Vec2::from(it.towards);
+        Start { at: Vec2::from(it.area.middle()) + front * AWAY, towards: -front.perp() }
+    })
 }
 
 /// Beside the tables of the bar that is nearest to the middle of the map.

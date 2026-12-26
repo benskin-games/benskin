@@ -73,7 +73,7 @@ pub(super) struct Ridden<'w, 's> {
     things: Single<'w, 's, Things, OnTheBike>,
     pub(super) purse: ResMut<'w, Purse>,
     pub(super) prices: Res<'w, Prices>,
-    day: ResMut<'w, Day>,
+    pub(super) day: ResMut<'w, Day>,
     news: MessageWriter<'w, News>,
 }
 

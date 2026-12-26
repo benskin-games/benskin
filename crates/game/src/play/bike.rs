@@ -16,6 +16,7 @@ use bevy::prelude::*;
 use crate::{
     client::Client,
     climbing::Climbs,
+    deep_water::Sinks,
     footing::Footing,
     ground::Shape,
     ground::Town,
@@ -26,6 +27,7 @@ use crate::{
     parts::{Damage, Obstructs},
     power::PLAYER_LAYER,
     reaction::{self, Reactions},
+    soiled::Soiled,
     theft::Lent,
     travel,
     travel::Stays,
@@ -61,7 +63,7 @@ pub struct Motorbike;
 
 /// The player's bike.
 #[derive(Component)]
-#[require(Motorbike, Damage, Fitted, Lent, Hands, HeadlampSwitch, Stays)]
+#[require(Motorbike, Damage, Fitted, Lent, Soiled, Hands, HeadlampSwitch, Stays)]
 pub struct Bike;
 
 /// What the player fitted to the bike.
@@ -251,8 +253,8 @@ pub(crate) fn drive(
     (controls, feel, turbo, day): (Res<Controls>, Res<Feel>, Res<Turbo>, Res<Day>),
     mut reactions: ResMut<Reactions>,
     (time, shape): (Res<Time>, Res<Shape>),
-    // Nobody drives a bike that was just hit.
-    mut bikes: Query<Ridden, (WithPhysics, Without<Knocked>)>,
+    // Nobody drives a bike that was just hit, nor one that sinks.
+    mut bikes: Query<Ridden, (WithPhysics, Without<Knocked>, Without<Sinks>)>,
     puddles: Query<&CollidingEntities, With<Puddle>>,
     footing: Footing,
     (clients, climbers, movers): (Query<(), With<Client>>, Climbers, Query<&Moves>),
@@ -301,7 +303,7 @@ pub(crate) fn drive(
             None => ride,
         }
         .through_grass(ground.grass(transform.translation))
-        .uphill(shape.0.steep(x, z, (forward.x, forward.z)))
+        .uphill(shape.0.steep_with_banks(x, z, (forward.x, forward.z)))
         .on_ground(grip);
         let speed = match asked {
             Some(asked) => ride.speed_towards(current, asked.speed, asked.brakes, seconds),

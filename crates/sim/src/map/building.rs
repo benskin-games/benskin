@@ -94,6 +94,10 @@ pub enum BuildingKind {
     LeleMonument,
     /// The town hall, on a base of dark stones.
     TownHall,
+    /// A large church of concrete arches, with a front of coloured glass and a bell tower at its side.
+    Cathedral,
+    /// A round church under two wide roofs, with an open bell tower.
+    RoundChurch,
     /// The stand from where people watch the parades.
     ParadeStand,
     /// A goods wagon on the last rails of the closed railway.
@@ -228,6 +232,8 @@ pub enum BuildingKind {
     RailwayStatue,
     /// The statue of the market town: a trader with a basin on her head.
     TraderStatue,
+    /// The statue of the town on the slope: a runner climbs the mountain over black stones.
+    RunnerStatue,
     /// A tree older than the road beside it, with a trunk as wide as a hut.
     OldBaobab,
     /// The highest tree of the forest: its roots stand like walls around its foot.
@@ -248,7 +254,7 @@ pub const CHAIR: (f32, f32) = (0.68, 0.1);
 
 impl BuildingKind {
     /// Every kind.
-    pub const ALL: [Self; 114] = [
+    pub const ALL: [Self; 117] = [
         Self::House,
         Self::Villa,
         Self::Kitchen,
@@ -290,6 +296,8 @@ impl BuildingKind {
         Self::CoveredMarket,
         Self::LeleMonument,
         Self::TownHall,
+        Self::Cathedral,
+        Self::RoundChurch,
         Self::ParadeStand,
         Self::OldWagon,
         Self::StadiumStand,
@@ -357,6 +365,7 @@ impl BuildingKind {
         Self::FisherStatue,
         Self::RailwayStatue,
         Self::TraderStatue,
+        Self::RunnerStatue,
         Self::OldBaobab,
         Self::KapokTree,
         Self::CocoaTree,

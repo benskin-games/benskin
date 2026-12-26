@@ -48,6 +48,8 @@ building-bridge-wood.glb            869888b80faec229b3fd11065d58d32ec6fd6fbd  CC
 building-callbox.glb              628ae19198f1a9992a381cfb6fbf29553c221ffc  CC-BY-4.0  242db00c2a7bfbc11840b7a37000d967833eda831ee122122fc8ad69e3aab606
 building-carved-poles-light.glb     bd6359477ff56a8d344b66485dc17d3d0dcec890  CC-BY-4.0  45212c5ecf592c559a97f1e7f2fbd426a2f1d4bcda95eed883cada55b25a9c2b
 building-carved-poles.glb           bd6359477ff56a8d344b66485dc17d3d0dcec890  CC-BY-4.0  eb091a73ed4becf37b154cd40b34dbcdd1eaf713c26d053d3cfaf887ae47c8f4
+building-cathedral-light.glb        549e385d2f2524716a68a331aa14dadf57a6cbf3  CC-BY-4.0  4885ee0c45e2090281b914791c09e3d76f179157db92e37c6a1cb84c85baaab6
+building-cathedral.glb              549e385d2f2524716a68a331aa14dadf57a6cbf3  CC-BY-4.0  546bc9069dbfff45cc3e154cca1d0440b760faaffee8644926bfea1f16ab6285
 building-cattle-pen-light.glb       cac5652c732bfef490d3449745652446ea3d2c79  CC-BY-4.0  6c13c683032e6e0342b7d4b554013cd3d755f172c8b0a84055cc44d1a29dbc6a
 building-cattle-pen.glb             cac5652c732bfef490d3449745652446ea3d2c79  CC-BY-4.0  e64fea3f30db241c46039268b887095411ecdd9dfd6c6cdea001a10645df67f7
 building-cattle-ramp-light.glb      cac5652c732bfef490d3449745652446ea3d2c79  CC-BY-4.0  7843654d78890665875c89e23b994e04d40c9c0eb4541572229ed7b02291ed79
@@ -176,6 +178,8 @@ building-quay-crane.glb           5004ceffc131afdcf68baeff36658017a2ee47b3  CC-B
 building-repair-shop.glb            91315c775c63570b19370fce6be5e3f692ead085  CC-BY-4.0  73440b60c8845a1f70d4fc06f23a434c515c2c05d27d9f0248cedce536fc277c
 building-room-row-2.glb           e91d5320deab5dc0e6f78f62cd21daf1ae88488b  CC-BY-4.0  a48d3c1f80f38b59433651017776eb9f7b06f6e91f0aa09211b539ff609a7d96
 building-room-row.glb             e91d5320deab5dc0e6f78f62cd21daf1ae88488b  CC-BY-4.0  f13c2f376ada77824fcdc1a0f41dbb5e35824e79fda369c2d8e7110eef7936b0
+building-round-church-light.glb     549e385d2f2524716a68a331aa14dadf57a6cbf3  CC-BY-4.0  20a42bd5c79b4961cdab8d2007fa819dfd5e651fdcd364b1d848e5d77f2692b7
+building-round-church.glb           549e385d2f2524716a68a331aa14dadf57a6cbf3  CC-BY-4.0  cb41c58539667d5c0b1605d645dc735d5a8c837fd6782c1943b95de7252613bb
 building-scrap-fence-simple.glb     29d86b90a71d8e64a5ff997009026da440717e2a  CC-BY-4.0  c89903c66501386b001056099888e436854acf931de64ec896c53446048764e6
 building-scrap-fence.glb            29d86b90a71d8e64a5ff997009026da440717e2a  CC-BY-4.0  369e6398fa984bbff3cb0079ef324a733c7c6763f55dbdb6aaeb62941e8671af
 building-scrap-gate-simple.glb      29d86b90a71d8e64a5ff997009026da440717e2a  CC-BY-4.0  b3ce44c36e914598f76d08b2433237dd409ba1a080e2e974879b5c5144de337a
@@ -211,6 +215,8 @@ building-statue-market-mother-simple.glb 02500b1d13c04b1da02833060b00ed2121a576a
 building-statue-market-mother.glb   02500b1d13c04b1da02833060b00ed2121a576a7  CC-BY-4.0  8986f8afd68794bf1caf8cc75d7ea8a2337abf2f1ec4a0c1765eaabd3d9381e8
 building-statue-railway-simple.glb  02500b1d13c04b1da02833060b00ed2121a576a7  CC-BY-4.0  fdd081f98c51e77b03557ca3c8fae1c58560fca9b69802103b2d4f47195b9598
 building-statue-railway.glb         02500b1d13c04b1da02833060b00ed2121a576a7  CC-BY-4.0  1ba1769c3f870d4e1185e5a587af34b7aff696ccd32ebdaa4e5eef4687e1b9b5
+building-statue-runner-simple.glb   02500b1d13c04b1da02833060b00ed2121a576a7  CC-BY-4.0  1b0c5803b6829bd9e0bd96117f2aea412d73814ecf0b6635a36073c4ab298280
+building-statue-runner.glb          02500b1d13c04b1da02833060b00ed2121a576a7  CC-BY-4.0  2b5ac6cf5b617faf739b8206e4997f52d9fc0a7c388c803ff879e9417f1bc236
 building-stilt-house-2.glb        e91d5320deab5dc0e6f78f62cd21daf1ae88488b  CC-BY-4.0  8db1f961717a0765a00099c3bc4d4da9a19289029324498c7c86c1f31f9a0834
 building-stilt-house.glb          e91d5320deab5dc0e6f78f62cd21daf1ae88488b  CC-BY-4.0  cb4137d8cedc69f47a5f93cf5bf639d752024c9108a7fbdbad95f4521048a828
 building-tin-house.glb              91315c775c63570b19370fce6be5e3f692ead085  CC-BY-4.0  e8290011cbbb9fa5c4479a3a9737c6e97980d4ab193eff6474ce4b946b6bbb42
@@ -293,6 +299,7 @@ handcart.glb                        8ab1239f24702be9b88f399994e0dce4a5e640f9  CC
 hen-light.glb                       9a1c1a65832b52e3a13c19c4aefa087bc1cecf11  CC-BY-4.0  8b91bf3bfad8eb20e01cc47f6eab561685a3f8baa3b5eabb9991e81e988d8e97
 hen-small.png                       9a1c1a65832b52e3a13c19c4aefa087bc1cecf11  CC-BY-4.0  3885142654991645cd19839df3b732f9c117e612cd1891ec3b39f673b00ba102
 hen.glb                             9a1c1a65832b52e3a13c19c4aefa087bc1cecf11  CC-BY-4.0  cfcfca331610f10bd7d33da7cf46099e28e13c93041636a763ebf95a5c4f4408
+mechanic-green-small.png            9a1c1a65832b52e3a13c19c4aefa087bc1cecf11  CC-BY-4.0  8e1265659b1359bc2bb1dee33a9e0638d67edf04dcdc44432203191780398e25
 mechanic-light.glb                  9a1c1a65832b52e3a13c19c4aefa087bc1cecf11  CC-BY-4.0  702bf5ed320b8524c4f50b9e9ece96b92f64530cdc13159b60814dcede9ccba8
 mechanic-small.png                  9a1c1a65832b52e3a13c19c4aefa087bc1cecf11  CC-BY-4.0  39c2f4f822beb0148b4726449409c42c20875dc71f0c6dd198af3382fb932fc1
 mechanic.glb                        9a1c1a65832b52e3a13c19c4aefa087bc1cecf11  CC-BY-4.0  0154528820bcb006119e40c910c1542ac5648331dfa02880f79c77d8f9c083cb

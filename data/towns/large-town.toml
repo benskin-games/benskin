@@ -184,7 +184,7 @@ lanes = [
   { quarter = "bas", life = "lowland", quality = 0.29, points = [[-638.5, 551.5], [-633.5, 578.4], [-621.6, 602.4], [-594.2, 618.2]] },
   { quarter = "pech", life = "old-homes", quality = 0.12, points = [[414.3, 642.2], [438.3, 628.7], [465.0, 624.8], [485.6, 616.6]] },
   { quarter = "pech", life = "old-homes", quality = 0.32, points = [[400.6, 590.0], [454.5, 587.5], [476.0, 581.3]] },
-  { quarter = "sud", life = "old-homes", quality = 0.28, points = [[409.5, 522.4], [358.8, 504.0], [366.3, 508.0]] },
+  { quarter = "sud", life = "old-homes", quality = 0.28, points = [[409.5, 522.4], [366.3, 508.0], [358.8, 504.0]] },
   { quarter = "pech", life = "old-homes", quality = 0.28, points = [[606.2, 681.8], [650.3, 661.4]] },
   { quarter = "pech", life = "old-homes", quality = 0.25, points = [[654.3, 668.8], [701.7, 653.8]] },
   { quarter = "port", life = "port", quality = 0.13, points = [[1118.3, 538.5], [1180.3, 549.9]] },
