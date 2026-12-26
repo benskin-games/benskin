@@ -3,6 +3,7 @@
 // pictures. Everything else is the standard material.
 
 import benskin::show::flora::breeze::{blown, early, shows};
+import benskin::show::sun_map::under_the_sun;
 import bevy_pbr::render::{
     forward_io::{FragmentOutput, Vertex, VertexOutput, decompress_vertex},
     mesh_functions,
@@ -13,6 +14,9 @@ import bevy_pbr::render::{
     },
     view_transformations::position_world_to_clip,
 };
+
+// The share of the sunlight that the shade takes away, from 0 to 1, then nothing.
+@group(constants::MATERIAL_BIND_GROUP) @binding(100) var<uniform> shade: vec4<f32>;
 
 // Pictures of a plant in half a turn, as in `flora/portrait.rs`.
 const VIEWS: f32 = 6.0;
@@ -92,7 +96,7 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
         pbr_input.material.base_color
     );
     var out: FragmentOutput;
-    out.color = apply_pbr_lighting(pbr_input);
+    out.color = under_the_sun(apply_pbr_lighting(pbr_input), pbr_input, shade.x);
     out.color = main_pass_post_lighting_processing(pbr_input, out.color);
     return out;
 }

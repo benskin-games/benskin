@@ -29,7 +29,7 @@ impl Default for WallPhotos {
 }
 
 /// Loads the photos and gives them to the town, once a level shows the relief of the walls. The
-/// light levels never load them.
+/// lowest level never loads them.
 pub(crate) fn show(
     choice: Option<Res<QualityChoice>>,
     asked: Res<ModelDetail>,

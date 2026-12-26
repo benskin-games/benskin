@@ -213,17 +213,48 @@ fn apart(street: &Street, one: (f32, f32), other: (f32, f32)) -> f32 {
 }
 
 /// Whether someone can live, work or shop there.
-fn has_a_door(kind: BuildingKind) -> bool {
+pub(crate) fn has_a_door(kind: BuildingKind) -> bool {
     use BuildingKind::{
-        BananaTree, CarvedPoles, CattlePen, CattleRamp, CocoaDryer, CocoaTree, Display,
-        FisherStatue, Floodlight, Goal, Goods, HillMast, KapokTree, OldBaobab, PoliceHut,
-        RailwayStatue, RunnerStatue, StadiumStand, StadiumTerrace, StadiumWall, Terrace,
-        TraderStatue, Unfinished, WaterTower, ZebuStatue,
+        BananaTree, CarvedPoles, CattlePen, CattleRamp, CocoaDryer, CocoaTree, ContainerLifter,
+        Containers, Display, EngineRow, FisherStatue, FlagMast, Floodlight, Forklift, Goal, Goods,
+        HillMast, KapokTree, Logs, MechanicShed, OldBaobab, OpenContainer, PanelRack, PartsShop,
+        PoliceHut, PortGate, PortGoods, PortTruck, QuayCrane, RailwayStatue, RunnerStatue,
+        SchoolBell, ScrapFence, ScrapGate, ScrapHeap, StadiumStand, StadiumTerrace, StadiumWall,
+        Stretcher, Terrace, TraderStatue, Unfinished, Walkway, WaterTower, WreckCar,
+        WreckHatchback, WreckMinibus, WreckStack, YardCrane, ZebuStatue,
     };
     let is_a_part = matches!(
         kind,
-        CarvedPoles | StadiumStand | StadiumTerrace | StadiumWall | Floodlight | Goal | HillMast
+        StadiumStand
+            | StadiumTerrace
+            | StadiumWall
+            | Floodlight
+            | Goal
+            | CarvedPoles
+            | Walkway
+            | FlagMast
+            | SchoolBell
+            | Stretcher
+            | HillMast
     );
+    // No client walks through a fence to the shop behind it.
+    let is_scrap = matches!(
+        kind,
+        ScrapFence
+            | ScrapGate
+            | ScrapHeap
+            | PartsShop
+            | MechanicShed
+            | EngineRow
+            | PanelRack
+            | WreckCar
+            | WreckHatchback
+            | WreckMinibus
+            | WreckStack
+    );
+    let is_a_load = matches!(kind, Containers | OpenContainer | Logs | PortGoods);
+    let is_a_machine =
+        matches!(kind, QuayCrane | YardCrane | PortTruck | ContainerLifter | Forklift);
     let is_for_cattle = matches!(kind, ZebuStatue | CattlePen | CattleRamp | CocoaDryer);
     let is_a_statue = matches!(kind, FisherStatue | RailwayStatue | TraderStatue | RunnerStatue);
     let is_a_tree = matches!(kind, OldBaobab | KapokTree | CocoaTree | BananaTree);
@@ -231,7 +262,12 @@ fn has_a_door(kind: BuildingKind) -> bool {
         && !is_for_cattle
         && !is_a_statue
         && !is_a_tree
-        && !matches!(kind, Goods | Terrace | Display | PoliceHut | Unfinished | WaterTower)
+        && !is_a_load
+        && !is_a_machine
+        && !is_scrap
+        && !kind.is_of_a_quarry()
+        // The door at the gate of the port is that of the customs beside it.
+        && !matches!(kind, PortGate | Goods | Terrace | Display | PoliceHut | Unfinished | WaterTower)
 }
 
 /// The side of the road in front of a building.

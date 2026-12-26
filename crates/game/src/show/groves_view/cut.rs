@@ -23,7 +23,7 @@ pub(super) enum Cut {
     Slices(u8),
     /// Nine squares: a small one around the middle, up to this far from it in metres, and the eight
     /// around it. The camera is often some metres behind the middle, so it stands in most slices, but
-    /// only in one or two squares. A phone draws half as many plants this way, for about three more
+    /// only in one or two squares. A camera draws half as many plants this way, for about four more
     /// draw calls.
     Squares(f32),
 }

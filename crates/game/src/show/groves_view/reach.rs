@@ -49,11 +49,13 @@ pub(super) struct Ring {
 }
 
 impl Ring {
-    const SMALL: &[Self] = &[Self {
+    /// One mesh of leaves and one of pictures: another one costs a phone more than the plants behind the
+    /// camera do.
+    const WHOLE: &[Self] = &[Self {
         steps: (0.0, f32::MAX),
         lead: Lead::SHORT,
         casters: 0,
-        cut: Cut::Squares(8.0),
+        cut: Cut::Slices(1),
         portraits: 1,
     }];
     const MEDIUM: &[Self] = &[Self {
@@ -106,7 +108,7 @@ pub(super) fn reach(level: Level) -> Reach {
             bushes: &[(10.0, SOME), (45.0, PORTRAIT)],
             grass: &[(9.0, (2, 3)), (18.0, (2, 1)), (45.0, (4, 1))],
             casts: &[],
-            rings: Ring::SMALL,
+            rings: Ring::WHOLE,
             most: 15_500,
         },
         Level::Light => Reach {
@@ -114,7 +116,7 @@ pub(super) fn reach(level: Level) -> Reach {
             bushes: &[(14.0, SOME), (55.0, PORTRAIT)],
             grass: &[(10.0, (2, 3)), (20.0, (2, 1)), (55.0, (4, 1))],
             casts: &[],
-            rings: Ring::SMALL,
+            rings: Ring::WHOLE,
             most: 22_500,
         },
         Level::Medium => Reach {
@@ -126,10 +128,10 @@ pub(super) fn reach(level: Level) -> Reach {
             most: 74_000,
         },
         Level::Strong => Reach {
-            trees: &[(18.0, GOOD), (52.0, SOME), (400.0, PORTRAIT)],
-            bushes: &[(12.0, GOOD), (30.0, SOME), (180.0, PORTRAIT)],
+            trees: &[(16.0, GOOD), (44.0, SOME), (400.0, PORTRAIT)],
+            bushes: &[(11.0, GOOD), (26.0, SOME), (180.0, PORTRAIT)],
             grass: &[(12.0, (1, 6)), (32.0, (1, 3)), (80.0, (2, 1)), (180.0, (4, 1))],
-            casts: &[(20.0, SOME), (61.0, FAR)],
+            casts: &[(15.0, SOME), (61.0, FAR)],
             rings: &[
                 Ring {
                     steps: (0.0, 50.0),
@@ -149,10 +151,10 @@ pub(super) fn reach(level: Level) -> Reach {
             most: 360_000,
         },
         Level::Full => Reach {
-            trees: &[(13.0, BEST), (38.0, GOOD), (90.0, SOME), (720.0, PORTRAIT)],
-            bushes: &[(8.0, BEST), (24.0, GOOD), (55.0, SOME), (280.0, PORTRAIT)],
+            trees: &[(12.0, BEST), (33.0, GOOD), (78.0, SOME), (720.0, PORTRAIT)],
+            bushes: &[(7.0, BEST), (21.0, GOOD), (47.0, SOME), (280.0, PORTRAIT)],
             grass: &[(15.0, (1, 7)), (42.0, (1, 3)), (100.0, (2, 1)), (280.0, (4, 1))],
-            casts: &[(40.0, SOME), (153.0, FAR)],
+            casts: &[(28.0, SOME), (153.0, FAR)],
             rings: &[
                 Ring {
                     steps: (0.0, 50.0),

@@ -10,6 +10,7 @@ import benskin::show::runoff::runoff;
 import benskin::show::street_water::{
     beaten, blown, blurred, glitter, mirror_fits, mirror_place, mirrors, noise, overcast, sky_in, spatter, stirred, waves_reach,
 };
+import benskin::show::sun_map::under_the_sun;
 import bevy_pbr::render::{
     forward_io::{VertexOutput, FragmentOutput},
     mesh_view_bindings::{globals, view},
@@ -113,7 +114,7 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     pbr_input.material.perceptual_roughness *= 1.0 - 0.35 * damp;
 
     var out: FragmentOutput;
-    out.color = apply_pbr_lighting(pbr_input);
+    out.color = under_the_sun(apply_pbr_lighting(pbr_input), pbr_input, water.shade);
 
     // Muddy water that runs is too rough to mirror much.
     let mirror = mirrors(dot(pbr_input.N, eye)) * max(stands, 0.12 * damp) * (1.0 - 0.62 * stream.covers);

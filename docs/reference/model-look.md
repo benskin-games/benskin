@@ -14,7 +14,7 @@ The [level](quality.md) decides which details show.
 | Soft light over round shapes, and sharp edges on boxes | Every level | All |
 | Shade in corners, under roofs and at the foot of walls | Every level. Finer from Medium up | Buildings, stalls, poles |
 | A dark patch on the ground under it | Every level | All that stand on the street |
-| Relief: rust on sheets, grain in wood, joints between bricks, blocks and tiles, stains and lost plaster on walls | Medium and up | Buildings, stalls, poles |
+| Relief: rust on sheets, grain in wood, joints between bricks, blocks and tiles, stains and lost plaster on walls | Light and up | Buildings, stalls, poles |
 | Glass that shows the sky or the street | Every level | Buildings |
 | Houses up close: see below | Medium and up | Buildings |
 | Rounder shapes: more triangles, on round parts only | Strong and up | All |
@@ -78,8 +78,8 @@ the surface. All photos are CC0, from ambientCG.
 | `wood` | Boards, doors, shutters and posts |
 | `metal` | Sheets, with their rust |
 
-The computer version loads 1,024 pixels for each side, phones and browsers 512. The light
-levels load none.
+The computer version loads 1,024 pixels for each side, phones and browsers 512. Only
+the lowest level loads none.
 
 ## What a model file needs
 
@@ -136,9 +136,9 @@ it, so all plants around the camera are a few large meshes. While the camera mov
 makes the next ones (`groves_view/grown.rs`). `flora/copse.rs` copies the same plants into them. A
 plant far away is its portrait. The portraits have meshes of their own, because they have another material.
 
-A mesh outside the picture costs nothing. So the plants are cut into nine squares around the camera on
-Least, Light and Medium, and into slices on Strong and Full (`groves_view/cut.rs`). The
-table counts all nine squares, but only half of the slices.
+On Least and Light, the plants are one mesh. A mesh outside the picture costs nothing. So
+Medium cuts the plants into nine squares around the camera, and Strong and Full cut them into slices
+(`groves_view/cut.rs`). The table counts all nine squares, but only half of the slices.
 
 The slices also lie in rings: two on Strong, three on Full. What is far away changes slowly, so the
 outer rings come again less often. Small slices go to the graphics chip together, up to 2 MiB in one frame,
