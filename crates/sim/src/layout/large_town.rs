@@ -142,7 +142,7 @@ fn bumps() -> Vec<SpeedBump> {
         }
     };
     vec![
-        SpeedBump::built(-34.0),
+        SpeedBump::built(-46.0),
         SpeedBump::built(-105.0),
         // On the avenue to the east, before the traders of the centre and after them.
         laid((73.8, -136.3), (130.0, -128.0)),
