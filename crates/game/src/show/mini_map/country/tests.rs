@@ -1,0 +1,85 @@
+//! The country on the large map.
+
+use super::*;
+
+const HALF: Vec2 = Vec2::new(640.0, 360.0);
+
+fn view(region: Region, at: Vec2) -> View {
+    View { at, ahead: north(region), scale: 0.2, half: HALF, round: false }
+}
+
+/// The map of this region, for a driver who rode to these places.
+fn place(region: Region, ridden: &[(f32, f32)]) -> Place {
+    let text: String = ridden.iter().map(|(x, z)| format!("ridden {x} {z}\n")).collect();
+    Place::of(&Map::of(region, street::SEED), &Known::from_text(&text))
+}
+
+fn drawn(place: Place) -> Drawn {
+    let (from, look) = ((String::new(), Days::default()), Look::default());
+    Drawn { region: place.region, from, look, images: default(), place }
+}
+
+/// Where this map has its gate to the other one.
+fn gate(region: Region, to: Region) -> (f32, f32) {
+    Map::of(region, street::SEED).gate_to(to).unwrap().at
+}
+
+#[test]
+fn the_north_of_the_country_is_at_the_top_on_every_map() {
+    for region in Region::ALL {
+        let from = region.laid().back((100.0, 100.0));
+        let north = region.laid().back((100.0, 0.0));
+        let place = view(region, from.into()).place(north.into());
+        assert!(place.distance(Vec2::new(0.0, -20.0)) < 0.01, "{region:?}: {place}");
+    }
+}
+
+#[test]
+fn a_road_goes_on_at_the_same_point_of_the_screen_on_the_next_map() {
+    for map in Region::ALL.map(|region| Map::of(region, street::SEED)) {
+        let here = view(map.region, Vec2::new(-80.0, 300.0));
+        for one in &map.gates {
+            let there = view_on(&here, map.region, one.to);
+            let other = gate(one.to, map.region);
+            let (from, to) = (here.place(one.at.into()), there.place(other.into()));
+            assert!(from.distance(to) < 0.1, "{:?} to {:?}: {from} and {to}", map.region, one.to);
+        }
+    }
+}
+
+#[test]
+fn a_new_player_reads_the_name_of_the_town_and_nothing_about_the_country() {
+    let country = Country { here: Some(place(Region::LargeTown, &[(0.0, 0.0)])), ..default() };
+    let names: Vec<_> = country.names().into_iter().map(|name| name.words).collect();
+    assert_eq!(names, ["Big Wata · 1\u{a0}%"]);
+}
+
+#[test]
+fn a_gate_that_he_saw_has_a_question_mark_until_he_takes_it() {
+    let toll = gate(Region::LargeTown, Region::FirstRoad);
+    let mut country = Country { here: Some(place(Region::LargeTown, &[toll])), ..default() };
+    let marks = |country: &Country| country.names().iter().filter(|it| it.words == "?").count();
+    assert_eq!(marks(&country), 1);
+    country
+        .others
+        .push(drawn(place(Region::FirstRoad, &[gate(Region::FirstRoad, Region::LargeTown)])));
+    assert_eq!(marks(&country), 0);
+    // The road has more gates, which he has not seen yet.
+    let villages = gate(Region::FirstRoad, Region::ForestVillage);
+    country.others = vec![drawn(place(Region::FirstRoad, &[villages]))];
+    assert_eq!(marks(&country), 1);
+}
+
+#[test]
+fn the_large_map_reaches_as_far_as_the_maps_that_he_knows() {
+    let mut country = Country::default();
+    assert_eq!(country.reach(), None);
+    assert!(country.sees(Vec2::ZERO), "nothing hides before the map opens");
+    country.here = Some(place(Region::LargeTown, &[(0.0, 0.0)]));
+    let toll: Vec2 = gate(Region::LargeTown, Region::FirstRoad).into();
+    let beyond = toll + Vec2::X * 500.0;
+    assert!(country.reach().is_some_and(|reach| !reach.contains(beyond)));
+    country.others.push(drawn(place(Region::FirstRoad, &[(0.0, 0.0)])));
+    assert!(country.reach().is_some_and(|reach| reach.contains(beyond)));
+    assert!(country.sees(Vec2::new(50.0, 0.0)) && !country.sees(Vec2::new(400.0, 0.0)));
+}

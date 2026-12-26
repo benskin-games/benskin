@@ -159,7 +159,7 @@ fn cover_the_ground_once(tier: Quality) {
     let size = |areas: &[Area]| areas.iter().map(|it| it.size().0 * it.size().1).sum::<f32>();
     let map = &app.world().resource::<Town>().0;
     // The main street is also in the area of the centre, and `banks_view.rs` shows what the water cuts.
-    let whole = size(&map.ground) - 60.0 * 400.0 - size(map.waters.squares());
+    let whole = size(&map.ground) - size(map.waters.squares());
     let mut joined = 0;
     for (x, z) in [PLACES[0], PLACES[4], PLACES[16]] {
         go_to(&mut app, x, z);

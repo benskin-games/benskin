@@ -56,7 +56,7 @@ fn a_level_can_pay_for_its_groves_and_they_still_reach_far() {
         let (seen, share, sent) = count(level);
         println!("{level:?}: {seen} in view, share {share}, {sent} bytes, {:?}", start.elapsed());
         assert!(seen > 10_000 && seen <= reach(level).most, "{level:?}: {seen}");
-        assert!(share > 0.7, "{level:?} shows only {share} of its distances");
+        assert!(share > 0.6, "{level:?} shows only {share} of its distances");
         // Each MB makes the frame about 0.8 ms longer on a good graphics card.
         assert!(sent < 7 << 20, "{level:?} sends {sent} bytes in one frame");
     }

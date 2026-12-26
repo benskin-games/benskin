@@ -79,14 +79,19 @@ fn a_bike_rides_over_each_kind_of_bridge() {
 /// The middle of a river far from its bridges and from its ends, and the way across.
 fn a_place_on(waters: &Waters, river: usize) -> (Vec2, Vec2) {
     let points = waters.rivers[river].points();
+    // The bike starts beyond the bank.
+    let far = waters.rivers[river].reach().max(8.0) + 4.0;
     let map = street::map();
     // Trees stand on the banks too.
     let groves = Groves::of(&map);
     let is_free = |at: Vec2, across: Vec2| {
-        let trees = groves.trees(&Area::around(at.into(), (14.0, 14.0)));
-        let on_the_way = |tree: &Plant| (Vec2::from(tree.at) - at).perp_dot(across).abs() < 1.5;
+        let trees = groves.trees(&Area::around(at.into(), (far + 2.0, far + 2.0)));
+        let on_the_way = |tree: &Plant| {
+            let tree = Vec2::from(tree.at) - at;
+            tree.perp_dot(across).abs() < 1.5 && tree.dot(across) < 12.0
+        };
         !trees.iter().any(on_the_way)
-            && (-12..=12i8).all(|step| {
+            && (-far as i8..=12).all(|step| {
                 let at = at + across * f32::from(step);
                 map.has_ground(at.x, at.y)
                     && map.buildings().iter().all(|it| it.area.distance(at.x, at.y) > 2.0)
@@ -94,13 +99,17 @@ fn a_place_on(waters: &Waters, river: usize) -> (Vec2, Vec2) {
                     && map.vehicles().iter().all(|it| it.area.distance(at.x, at.y) > 2.0)
             })
     };
-    let mut places = points.windows(2).map(|ends| {
+    let mut places = points.windows(2).flat_map(|ends| {
         let (from, to) = (Vec2::from(ends[0]), Vec2::from(ends[1]));
-        (from.midpoint(to), (to - from).normalize().perp())
+        let across = (to - from).normalize().perp();
+        [across, -across].map(|across| (from.midpoint(to), across))
     });
     let far_from_bridges =
         |at: Vec2| waters.bridges.iter().all(|it| at.distance(it.at.into()) > 40.0);
-    let place = places.find(|&(at, across)| far_from_bridges(at) && is_free(at, across));
+    // The sea holds a river back where it ends.
+    let far_from_the_sea = |at: Vec2| waters.out_at_sea(at.x, at.y) < -60.0;
+    let place = places
+        .find(|&(at, across)| far_from_bridges(at) && far_from_the_sea(at) && is_free(at, across));
     let Some(place) = place else { unreachable!("something stands all along river {river}") };
     place
 }
@@ -111,7 +120,7 @@ fn deep_water_takes_the_bike_and_gives_it_back_on_the_bank() {
     for river in waters.rivers.iter().enumerate().filter(|(_, it)| !it.is_shallow()) {
         let (at, across) = a_place_on(&waters, river.0);
         let mut app = riding(at - across * (river.1.reach() + 3.0), across);
-        let places = ride(&mut app, 500);
+        let places = ride(&mut app, 800);
         let sinks = places.iter().position(|it| it.2);
         let sinks = sinks.unwrap_or_else(|| panic!("river {} does not take the bike", river.0));
         let back = places[sinks..].iter().find(|it| !it.2).expect("it never comes back").0;

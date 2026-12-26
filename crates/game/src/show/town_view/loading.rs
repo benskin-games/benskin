@@ -66,7 +66,6 @@ impl Loading {
     }
 
     /// The looks of what stands at most this far from a place.
-    #[cfg(test)]
     pub(super) fn looks_near(&self, at: Vec2, reach: f32) -> HashSet<Look> {
         let near = self.standing.iter().filter(|it| it.at.distance(at) < reach);
         near.map(|it| it.look).collect()

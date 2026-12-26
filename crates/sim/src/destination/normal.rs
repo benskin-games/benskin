@@ -22,7 +22,7 @@ const ACCIDENTS: Accidents = Accidents { smooth: 0.2, ruts: 1.0, traffic: 0.6 };
 const AVOIDS: (f32, f32) = (120.0, 120.0);
 
 /// How fast a careful driver is on the roads of the first map, on average, in metres per second.
-const USUAL_SPEED: f32 = 7.4;
+const USUAL_SPEED: f32 = 9.2;
 
 struct Accidents {
     smooth: f32,
@@ -91,9 +91,9 @@ impl Way {
         Self {
             metres,
             seconds: metres / USUAL_SPEED,
-            danger: kilometres,
-            dark: 0.75 * kilometres,
-            checks: 1.45 * kilometres,
+            danger: 0.61 * kilometres,
+            dark: 0.52 * kilometres,
+            checks: 2.1 * kilometres,
         }
     }
 
@@ -256,8 +256,6 @@ mod tests {
     fn town(around: f32) -> Destinations {
         let mut map = Map::first(1);
         let road = |from, to| Street::new(from, to, 0.95, Life::Axis);
-        map.first_streets = 0;
-        map.older_streets = 0;
         map.shortcuts.clear();
         map.streets = vec![
             Street::new((0.0, 0.0), (200.0, 0.0), 0.05, Life::Quiet),

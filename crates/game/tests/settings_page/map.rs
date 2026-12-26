@@ -1,5 +1,7 @@
 //! The large map.
 
+use benskin_sim::map::Life;
+
 use super::*;
 
 fn map_open(app: &App) -> bool {
@@ -43,8 +45,11 @@ fn the_settings_page_hides_the_map() {
 #[test]
 fn a_shortcut_stays_on_the_map_at_the_next_start() {
     let store = MemoryStore::default();
+    let map = benskin_sim::map::Map::first(1);
+    // The middle of a small street, far from its two crossings.
+    let lane = map.streets.iter().find(|it| it.life == Life::OldHomes && it.length() > 45.0);
+    let (x, z) = lane.map(|it| it.point(it.length() / 2.0, 0.0)).unwrap();
     let shortcuts = |app: &App| {
-        let map = benskin_sim::map::Map::first(1);
         let known = &app.world().resource::<Found>().0;
         map.streets.iter().filter(|street| known.road(street) == Some(Road::Shortcut)).count()
     };
@@ -55,7 +60,7 @@ fn a_shortcut_stays_on_the_map_at_the_next_start() {
     // The smoothing may take it back to where the physics left it.
     let mut bike = world.entity_mut(bike);
     bike.remove_with_requires::<TransformInterpolation>();
-    bike.get_mut::<Transform>().unwrap().translation = Vec3::new(-124.0, 1.0, 4.0);
+    bike.get_mut::<Transform>().unwrap().translation = Vec3::new(x, 1.0, z);
     frames(&mut app, 2);
     // One lane, with each of its parts between two bends.
     let found = shortcuts(&app);
@@ -214,4 +219,29 @@ fn a_stop_marks_the_place_and_the_ridden_road_stays_at_the_next_start() {
     let known = &next.world().resource::<Found>().0;
     assert_eq!(known.visited().map(Vec2::from).collect::<Vec<_>>(), [kiosk]);
     assert!(known.ridden().len() > 0);
+}
+
+/// Only a road that the player knows shows more of the country, and what lies behind it stays a secret.
+#[test]
+fn the_large_map_shows_the_other_maps_that_the_driver_has_been_to() {
+    let store = MemoryStore::default();
+    // The gate of the first road to the forest village.
+    store.save("ridden 0 0\nmap first-road\nridden 0 850\n").unwrap();
+    let mut app = app_with_map(store);
+    // `words` leaves out the button with the same text.
+    let marks = |app: &mut App| {
+        let mut texts = app.world_mut().query::<&Text>();
+        texts.iter(app.world()).filter(|text| text.0 == "?").count()
+    };
+    let before = marks(&mut app);
+    open_map(&mut app);
+    let started = std::time::Instant::now();
+    while marks(&mut app) == before {
+        assert!(started.elapsed() < Duration::from_secs(60), "nobody draws the other map");
+        frames(&mut app, 1);
+    }
+    let mut texts = app.world_mut().query::<&Text>();
+    let names =
+        |name: &str| texts.iter(app.world()).filter(|text| text.0.starts_with(name)).count();
+    assert_eq!(["Big Wata", "Vieux Kwat"].map(names), [1, 0]);
 }

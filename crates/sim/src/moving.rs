@@ -346,7 +346,7 @@ mod tests {
     #[test]
     fn the_market_has_its_street_and_its_place_and_the_main_street_has_none() {
         let map = Map::first(1);
-        assert!(is_beside_a_market(&map, (4.0, 380.0)) && is_beside_a_market(&map, (100.0, 86.0)));
+        assert!(is_beside_a_market(&map, (70.7, -80.0)) && is_beside_a_market(&map, (66.0, 448.0)));
         assert!(!is_beside_a_market(&map, (5.0, 0.0)));
     }
 

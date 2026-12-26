@@ -6,6 +6,7 @@ use avian3d::prelude::*;
 use benskin::{
     SimulationPlugin,
     bike::{Bike, Controls, Feel, Fitted},
+    bumps::Bump,
     client::{Client, Passenger},
     ground::Shape,
     hazard::{Puddle, pothole},
@@ -164,7 +165,11 @@ fn the_bike_slides_where_rain_left_a_puddle_and_holds_there_on_a_dry_day() {
 
 fn mood_after_a_pothole(weather: Weather, throttle: f32) -> Option<Mood> {
     let mut app = flat(weather, 0.0);
-    app.world_mut().spawn(pothole(0.0, -30.0));
+    // Only the pothole shakes this client, and no speed bump.
+    let world = app.world_mut();
+    let bumps: Vec<_> = world.query_filtered::<Entity, With<Bump>>().iter(world).collect();
+    bumps.into_iter().for_each(|bump| assert!(world.despawn(bump)));
+    world.spawn(pothole(0.0, -30.0));
     app.insert_resource(Controls { throttle, steer: 0.0 });
     for _ in 0..340 {
         app.update();
