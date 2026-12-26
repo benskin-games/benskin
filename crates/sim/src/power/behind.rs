@@ -23,7 +23,10 @@ impl Network {
         let moved =
             |it: &Pylon| Pylon { at: laid.out(it.at), towards: laid.turned(it.towards), ..*it };
         self.high.pylons.extend(other.high.pylons.iter().map(moved));
-        let spans = other.high.spans.iter();
-        self.high.spans.extend(spans.map(|[one, other]| [moved(one), moved(other)]));
+        let end = |[x, height, z]: [f32; 3]| {
+            let (x, z) = laid.out((x, z));
+            [x, height, z]
+        };
+        self.high.wires.extend(other.high.wires.iter().map(|ends| ends.map(end)));
     }
 }
