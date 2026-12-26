@@ -8,8 +8,8 @@ use std::sync::Arc;
 
 use self::{large::Large, nearby::Trades, paper::Paper};
 use avian3d::prelude::LinearVelocity;
-use benskin_sim::{known::Known, region::Texts};
-use bevy::{asset::embedded_asset, prelude::*};
+use benskin_sim::{known::Known, quality::Platform, region::Texts};
+use bevy::{asset::embedded_asset, prelude::*, render::renderer::RenderDevice};
 
 use crate::{
     bike::Bike,
@@ -17,6 +17,7 @@ use crate::{
     ground::Town,
     on_foot::Player,
     ports::TextStore,
+    quality::QualityChoice,
     rides::GoesTo,
     settings::Spoken,
     settings_page::in_language,
@@ -53,6 +54,9 @@ mod usual;
 
 pub(crate) use usual::price;
 
+/// The longest side of the drawing on a phone, in pixels. Older phones hold no larger picture, and
+/// the drawing of a large town would fill 36 MB on the others.
+const MOST_ON_A_PHONE: u32 = 2048;
 /// A driver who stops this near a shop, a bar or a bank was there, in metres.
 const AT_THE_DOOR: f32 = 12.0;
 /// A client who gets off within this distance is where he wanted to go, in metres.
@@ -256,11 +260,18 @@ fn save(
     }
 }
 
+/// The longest side that the drawing may have here, in pixels.
+fn most(platform: Platform, chip: Option<u32>) -> u32 {
+    let most = if platform == Platform::Phone { MOST_ON_A_PHONE } else { u32::MAX };
+    most.min(chip.unwrap_or(u32::MAX))
+}
+
 /// Draws the ridden roads again, and the whole map when it is a new one or has one more shortcut. The whole map takes
 /// longer than a frame, so another thread draws it.
 fn draw_again(
     (town, found): (Res<Town>, Res<Found>),
     map: OfThisMap,
+    (choice, chip): (Option<Res<QualityChoice>>, Option<Res<RenderDevice>>),
     mut papers: ResMut<Assets<Paper>>,
     mut images: ResMut<Assets<Image>>,
     mut drawn: Local<Option<(usize, usize)>>,
@@ -275,7 +286,11 @@ fn draw_again(
     let before = drawn.replace(now);
     if town.is_changed() || before.is_none_or(|before| before.0 != now.0) {
         let (town, found) = (town.0.clone(), found.0.clone());
-        *sheet = Some(Work::start(move || paper::draw(&town, &found)));
+        let platform = choice.map_or_else(Platform::of_this_build, |choice| choice.platform);
+        let most = most(platform, chip.map(|chip| chip.limits().max_texture_dimension_2d));
+        *sheet = Some(Work::start(move || {
+            paper::draw_at(paper::fine_within(most, &town), &town, &found)
+        }));
     }
     if before.is_none_or(|before| before == now) {
         return;

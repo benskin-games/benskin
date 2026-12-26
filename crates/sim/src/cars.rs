@@ -8,7 +8,7 @@ use crate::{crossing::Who, map::VehicleKind, slip};
 
 mod lane;
 
-pub use lane::{Lane, appears, lanes};
+pub use lane::{Lane, appears, appears_in_view, lanes, turns};
 
 /// What drives, in this order, again and again. Each one leaves half of the road free. Those that
 /// a low level shows come first, and most cars of a town are taxis.
@@ -46,6 +46,8 @@ const PLANNED_BRAKING: f32 = 4.0;
 const HARDEST_BRAKING: f32 = 9.0;
 /// Share of their speed at which drivers pass when they just heard a crash.
 const AFTER_A_CRASH: f32 = 0.5;
+/// The speed in a bend where a car turns into another road.
+const TURNS_AT: f32 = 3.0;
 /// Room left between a car and what it waits for.
 const WAITS_AT: f32 = 2.0;
 
@@ -58,10 +60,16 @@ const ON_THE_CROSSING: f32 = 5.0;
 /// Slower than this, someone stands still.
 const STANDS: f32 = 1.0;
 
-/// How far from the player a car appears.
+/// How far from the player a car appears, behind something that hides it.
 pub const APPEARS: f32 = 155.0;
-/// How far from the player it goes away.
-pub const LOST: f32 = 180.0;
+/// How far from the player it goes away, once something hides it.
+const LOST_BEHIND: f32 = 180.0;
+/// The picture shows a car up to here at most.
+pub const SHOWS: f32 = 250.0;
+/// How far from the player a car appears that nothing hides.
+const APPEARS_IN_VIEW: f32 = SHOWS + 5.0;
+/// How far from the player every car goes away.
+pub const LOST: f32 = SHOWS + 15.0;
 /// The same for a car that something holds up for [`PATIENCE`].
 const LOST_WHEN_STUCK: f32 = 90.0;
 /// How long a car waits before it may go away sooner.
@@ -131,6 +139,15 @@ pub fn gives_way(before: f32, others: impl IntoIterator<Item = Crosses>) -> Opti
     waits.then_some(InFront { gap, speed: 0.0 })
 }
 
+/// The bend in front of a car that turns into another road, or around it. It slows down for that.
+#[must_use]
+pub fn bend(lane: &Lane, along: f32) -> Option<InFront> {
+    let (start, end) = lane.bend?;
+    // Such a lane always goes on towards the higher places.
+    let gap = (start - along).max(0.0) + WAITS_AT;
+    (along < end).then_some(InFront { gap, speed: TURNS_AT })
+}
+
 /// Someone who drives a car.
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
 pub struct Driver {
@@ -177,10 +194,10 @@ impl Driver {
         self.speed
     }
 
-    /// Whether the car goes away, so far from the player.
+    /// Whether the car goes away, so far from the player, when something hides it.
     #[must_use]
     pub fn is_lost(&self, distance: f32) -> bool {
-        distance > if self.waited > PATIENCE { LOST_WHEN_STUCK } else { LOST }
+        distance > if self.waited > PATIENCE { LOST_WHEN_STUCK } else { LOST_BEHIND }
     }
 }
 

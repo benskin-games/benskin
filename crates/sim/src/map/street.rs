@@ -19,6 +19,8 @@ const PLANTS_UP_TO: f32 = 26.0;
 pub(crate) const MAIN_SETBACK: f32 = 11.5;
 /// The same for the smaller streets.
 pub(super) const SETBACK: f32 = 8.0;
+/// The same for the lanes of craftsmen, the narrowest ones: just behind the power poles.
+const LANE_SETBACK: f32 = 7.2;
 
 /// Half the width of a path, in metres.
 pub const HALF_PATH: f32 = 0.5;
@@ -176,8 +178,10 @@ impl Street {
     /// Whether street lamps stand along it. The others are dark at night.
     #[must_use]
     pub fn has_lamps(&self) -> bool {
-        matches!(self.life, Life::Axis | Life::Avenue | Life::Estate | Life::Ministries)
-            || (self.main && self.life == Life::Homes)
+        matches!(
+            self.life,
+            Life::Axis | Life::Avenue | Life::Estate | Life::Campus | Life::Ministries
+        ) || (self.main && self.life == Life::Homes)
     }
 
     /// Its length.
@@ -197,6 +201,7 @@ impl Street {
         match self.life {
             Life::Forest => PATH_SETBACK,
             _ if self.main => MAIN_SETBACK,
+            Life::Crafts => LANE_SETBACK,
             _ => SETBACK,
         }
     }

@@ -43,6 +43,8 @@ pub(super) const NAME: Vec2 = Vec2::new(260.0, 28.0);
 const BLUE: Color = Color::srgb_u8(0x5b, 0x8f, 0xd6);
 /// The driver keeps this many visited places on the screen at most.
 pub(super) const MOST_VISITED: usize = 48;
+/// Every graphics chip takes a picture with sides of this many pixels.
+const ON_EACH_CHIP: u32 = 2_048;
 /// The large town has fewer houses that rent rooms for a night.
 const MOST_ROOMS: usize = 32;
 
@@ -91,7 +93,8 @@ impl Drawn {
 
 impl OfAMap for Drawn {
     fn of(town: &Town, _: &Shape) -> Self {
-        Self::signs(town, paper::draw(&town.0, &Known::default()))
+        let fine = paper::fine_within(ON_EACH_CHIP, &town.0);
+        Self::signs(town, paper::draw_at(fine, &town.0, &Known::default()))
     }
 }
 

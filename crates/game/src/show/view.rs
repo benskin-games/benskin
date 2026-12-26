@@ -35,6 +35,7 @@ use crate::{
 };
 
 mod ahead;
+mod blocks;
 mod camera;
 mod dressing;
 mod ground_mesh;
@@ -43,6 +44,7 @@ mod joined;
 mod jolt;
 mod looks;
 mod seen_ground;
+mod smooth_ground;
 
 use ahead::{see_as_far_as_the_level, shape_the_roads_ahead};
 pub(crate) use camera::follow;

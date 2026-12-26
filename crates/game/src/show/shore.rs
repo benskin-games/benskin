@@ -6,7 +6,7 @@ use benskin_sim::{
     relief::{Cover, Relief},
     soil::Soils,
 };
-use bevy::{ecs::system::SystemParam, math::Vec3Swizzles, prelude::*};
+use bevy::{ecs::system::SystemParam, math::Vec3Swizzles, prelude::*, tasks::ComputeTaskPool};
 
 use crate::{
     ground::{Shape, Town},
@@ -26,6 +26,8 @@ const UNKNOWN: f32 = f32::INFINITY;
 /// So many cells find out in one frame, each in up to a millionth of a second. A fast bike brings
 /// 620 new ones in a frame.
 const LEARNT: usize = 1024;
+/// One thread finds out about so many of them at a time.
+const ASKS: usize = 128;
 /// The water of the puddles is looked at again after the square moved this far, in cells. That is
 /// less than the calm border of the waves.
 const MOVED: i32 = 6;
@@ -110,7 +112,7 @@ impl Land<'_> {
 
     /// How to ask [`stands_from`] about each place. Without a map, water stands on
     /// all wet ground.
-    pub(crate) fn stands_from(&self) -> impl Fn(Vec2) -> f32 {
+    pub(crate) fn stands_from(&self) -> impl Fn(Vec2) -> f32 + Sync {
         let known = self.shape.as_ref().zip(self.town.as_ref());
         let known = known.map(|(shape, town)| (&shape.0, town.0.shown().soils()));
         let waters = self.town.as_ref().map(|town| &town.0.waters);
@@ -162,7 +164,7 @@ impl Shores {
         // `None` where only the rain brings water, and it is dry.
         wetness: Option<f32>,
         puddles: impl Iterator<Item = Transform>,
-        stands_from: impl Fn(Vec2) -> f32,
+        stands_from: impl Fn(Vec2) -> f32 + Sync,
     ) {
         let old = std::mem::replace(&mut self.square, square);
         if square != old {
@@ -185,12 +187,25 @@ impl Shores {
         }
     }
 
-    fn learn(&mut self, stands_from: impl Fn(Vec2) -> f32) {
-        for _ in 0..LEARNT {
-            let Some(index) = self.unknown.pop() else { return };
-            if self.from[index] == UNKNOWN {
-                self.from[index] = stands_from(self.square.middle(self.square.cell_at(index)));
-            }
+    fn learn(&mut self, stands_from: impl Fn(Vec2) -> f32 + Sync) {
+        let last = self.unknown.split_off(self.unknown.len().saturating_sub(LEARNT));
+        let asked: Vec<usize> = last.into_iter().filter(|&it| self.from[it] == UNKNOWN).collect();
+        let ask = |part: &[usize]| -> Vec<f32> {
+            let place = |&index: &usize| self.square.middle(self.square.cell_at(index));
+            part.iter().map(|index| stands_from(place(index))).collect()
+        };
+        // Several threads share the work, because the frame waits for it. A test may have none.
+        let answers = match ComputeTaskPool::try_get() {
+            Some(pool) if asked.len() > ASKS => pool.scope(|scope| {
+                for part in asked.chunks(ASKS) {
+                    let ask = &ask;
+                    scope.spawn(async move { ask(part) });
+                }
+            }),
+            _ => vec![ask(&asked)],
+        };
+        for (index, from) in asked.into_iter().zip(answers.into_iter().flatten()) {
+            self.from[index] = from;
         }
     }
 

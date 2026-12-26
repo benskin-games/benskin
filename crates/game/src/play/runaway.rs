@@ -221,7 +221,7 @@ pub(crate) fn run(
                 let rests = if end == End::Gone { RUNS_FOR } else { BREATHES_FOR };
                 let near = place.translation;
                 if (far || runner.since > rests)
-                    && let Some(home) = ways.walk(&[near], near.xz(), who.copied(), entity)
+                    && let Some(home) = ways.walk(&[near], near.xz(), who.copied(), entity, &[])
                 {
                     commands.entity(entity).remove::<Runner>().insert(home);
                 }

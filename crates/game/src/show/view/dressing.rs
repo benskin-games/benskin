@@ -11,8 +11,9 @@ use bevy::{camera::visibility::VisibilityRange, light::NotShadowCaster, prelude:
 use super::{
     Earth,
     ahead::{Ahead, Detailed, Reach, has_its_shape},
-    ground_mesh::{OUT_OF_SIGHT, far_mesh, hill_looks, level_mesh, off_the_hills, piece_meshes},
+    ground_mesh::{OUT_OF_SIGHT, far_mesh, piece_meshes},
     joined::{FarGround, Outline, joined},
+    smooth_ground::{KnownCorners, hill_looks, level_mesh, off_the_hills},
 };
 use crate::{
     ground::{self, Ground, Shape, Stretch, Town, Yards},
@@ -151,10 +152,11 @@ impl OfAMap for FarGrounds {
         let yards = ground::yards(town.0.shown());
         let stretches = ground::stretches(town.0.shown());
         let looks = stretches.iter().map(|it| (middle_of(it), far_look(shape, it)));
+        let mut known = KnownCorners::default();
         Self {
             stretches: looks.collect(),
-            level: level_mesh(&shape.0, &off_the_hills(town.0.shown(), &yards)),
-            hills: hill_looks(&shape.0, town.0.shown(), &yards),
+            level: level_mesh(&shape.0, &off_the_hills(town.0.shown(), &yards), &mut known),
+            hills: hill_looks(&shape.0, town.0.shown(), &yards, &mut known),
         }
     }
 }
@@ -247,8 +249,15 @@ pub(super) fn join_the_far_look(
     stretches: Query<(Entity, &Stretch, &FarLook, Option<&Ahead>)>,
     dressed: Query<(), With<Dressed>>,
     (ground, last): (Query<(Entity, &FarGround)>, Query<(), With<Lingers>>),
-    (mut seen, mut before): (Local<Looks>, Local<BTreeMap<Part, Looks>>),
+    (mut seen, mut before, mut known): (
+        Local<Looks>,
+        Local<BTreeMap<Part, Looks>>,
+        Local<KnownCorners>,
+    ),
 ) {
+    if shape.is_changed() {
+        known.forget();
+    }
     let is_far = |stretch: &Stretch, ahead| !has_its_shape(stretch, ahead, &dressed);
     // Asking which stretches lie beside each other takes long, so nothing asks while all stay as
     // they are.
@@ -284,9 +293,9 @@ pub(super) fn join_the_far_look(
         let mut level: Vec<_> =
             of(false).flat_map(|(_, it, ..)| it.pieces.iter().map(|piece| piece.middle)).collect();
         level.sort_by(|one, other| one.1.total_cmp(&other.1).then(one.0.total_cmp(&other.0)));
-        let hills = hill_looks(&shape.0, town.0.shown(), &level);
+        let hills = hill_looks(&shape.0, town.0.shown(), &level, &mut known);
         let level = off_the_hills(town.0.shown(), &level);
-        let level = (!level.is_empty()).then(|| level_mesh(&shape.0, &level));
+        let level = (!level.is_empty()).then(|| level_mesh(&shape.0, &level, &mut known));
         let near = joined(of(true).map(|(_, _, look, _)| look.hanging.clone()).chain(level));
         let distant = joined(near.clone().into_iter().chain(hills.iter().map(from_far)));
         for (old, _) in ground.iter().filter(|(_, ground)| ground.part == Some(part)) {
