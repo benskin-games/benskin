@@ -15,7 +15,6 @@ lanes = [
   { quarter = "sud", life = "homes", quality = 0.33, points = [[173.2, 645.5], [259.5, 651.2], [420.0, 668.0], [488.4, 670.5], [540.0, 668.0], [594.6, 657.4], [641.4, 645.1], [691.2, 629.0], [732.9, 614.1]] },  # corniche
   { quarter = "sud", life = "open-road", quality = 0.33, points = [[732.9, 614.1], [763.6, 612.1]] },  # corniche
   { quarter = "sud", life = "homes", quality = 0.33, points = [[763.6, 612.1], [907.7, 637.6]] },  # corniche
-  { quarter = "port", life = "port", quality = 0.33, points = [[907.7, 637.6], [1000.0, 650.0], [1103.7, 653.7], [1185.0, 655.0]] },  # corniche
   { quarter = "vieux", life = "axis", quality = 0.89, points = [[0.0, -150.0], [-128.3, -173.2]] },  # route ouest
   { quarter = "vieux", life = "open-road", quality = 0.89, points = [[-128.3, -173.2], [-200.0, -180.0], [-224.3, -180.0], [-293.5, -177.0], [-330.0, -172.0]] },  # route ouest
   { quarter = "vieux", life = "avenue", quality = 0.89, points = [[-330.0, -172.0], [-371.3, -162.3], [-411.5, -148.8], [-450.0, -130.0], [-477.3, -111.7], [-508.9, -86.6], [-555.0, -40.0], [-583.8, -0.4], [-593.4, 16.5], [-609.0, 43.7]] },  # route ouest
@@ -367,6 +366,7 @@ lanes = [
   { quarter = "port", life = "port", quality = 0.27, points = [[1103.7, 653.7], [1105.9, 608.8], [1118.3, 538.5], [1137.9, 468.7], [1038.0, 414.8]] },
   { quarter = "port", life = "port", quality = 0.14, points = [[1118.3, 538.5], [1180.3, 549.9]] },
   { quarter = "port", life = "port", quality = 0.31, points = [[907.7, 637.6], [896.9, 690.5]] },
+  { quarter = "port", life = "port", quality = 0.33, points = [[907.7, 637.6], [1000.0, 650.0], [1103.7, 653.7], [1185.0, 655.0]] },  # corniche
   { quarter = "mosq", life = "old-homes", quality = 0.31, points = [[1008.1, 51.2], [982.7, 53.4], [974.1, 61.6], [963.2, 72.1]] },
 ]
 
