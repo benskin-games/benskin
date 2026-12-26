@@ -6,6 +6,7 @@ use bevy::{ecs::system::SystemParam, prelude::*};
 use super::Press;
 use crate::{
     busy::Mend,
+    fallen_poles::RaisePole,
     kick::Kick,
     on_foot::{ChangeSeat, Steps},
     theft::Guard,
@@ -18,6 +19,7 @@ pub(super) struct BesideTheBike<'w> {
     kicks: MessageWriter<'w, Kick>,
     mends: MessageWriter<'w, Mend>,
     guards: MessageWriter<'w, Guard>,
+    poles: MessageWriter<'w, RaisePole>,
     steps: ResMut<'w, Steps>,
 }
 
@@ -32,7 +34,12 @@ impl BesideTheBike<'_> {
                 self.kicks.write(Kick);
             }
             Press::Mend => {
+                // One key repairs what there is: a part of the bike first, then a pole.
                 self.mends.write(Mend);
+                self.poles.write(RaisePole);
+            }
+            Press::RaisePole => {
+                self.poles.write(RaisePole);
             }
             Press::Guard => {
                 self.guards.write(Guard);
