@@ -179,6 +179,10 @@ BENDS = P.C.get("BENDS", 2.2)
 # who lives along a large road with this name, where its quarter does not say it
 LIVES = P.C.get("LIVES", {})
 out = []
+# the lanes of roads whose name begins with "!!": they come after all others
+last = set()
+# of those, the ones that were there before under a lower number ("!!="): what hangs on them keeps its place
+moved = set()
 npieces = 0
 laid = set()
 for i, (c, pts, name) in enumerate(R):
@@ -212,8 +216,10 @@ for i, (c, pts, name) in enumerate(R):
         small = "quiet"
     if tuple(round(v, 1) for v in p[0]) in P.C.get("AIRY", ()):
         small = "new-homes"
+    late = stays = False
     if name[:1] == "!":
-        small, qual = name[1:].split()
+        late, stays = name[:2] == "!!", name[:3] == "!!="
+        small, qual = name.lstrip("!=").split()
         qual = float(qual)
         name = ""
     runs = []
@@ -236,6 +242,10 @@ for i, (c, pts, name) in enumerate(R):
             if math.dist(one, three) + math.dist(three, two) < 1.01 * math.dist(one, two):
                 q[m + 1], q[m + 2] = three, two
         npieces += len(q) - 1
+        if late:
+            last.add(len(out))
+            if stays:
+                moved.add(len(out))
         extra = ", main = true" if name in P.C.get("MAIN", P.C.get("STRAIGHT", ())) else ""
         extra += ", paving = true" if (k in PAVED and c == 0) else ""
         nm = name if name not in ("", "x") else ""
@@ -250,15 +260,24 @@ for i, (c, pts, name) in enumerate(R):
                 "  # " + nm if nm and nm != "hill" else "",
             )
         )
-# a stub that nobody can reach leaves
+# a stub that nobody can reach leaves. One that only a late road reaches comes late too
 rows = [tomllib.loads("lanes = [\n" + line + "\n]")["lanes"][0]["points"] for line in out]
-reached = {tuple(rows[0][0])}
-while True:
-    more = {tuple(v) for row in rows if any(tuple(v) in reached for v in row) for v in row} - reached
-    if not more:
-        break
-    reached |= more
-out = [line for line, row in zip(out, rows) if tuple(row[0]) in reached]
+
+
+def reach(rows, reached):
+    while True:
+        more = {tuple(v) for row in rows if any(tuple(v) in reached for v in row) for v in row} - reached
+        if not more:
+            return reached
+        reached |= more
+
+
+first = reach([row for k, row in enumerate(rows) if k not in last or k in moved], {tuple(rows[0][0])})
+reached = reach(rows, set(first))
+is_first = [k not in last and tuple(row[0]) in first for k, row in enumerate(rows)]
+out = [line for line, k in zip(out, is_first) if k] + [
+    line for line, row, k in zip(out, rows, is_first) if not k and tuple(row[0]) in reached
+]
 print("pieces", npieces, "lanes", len(out), file=sys.stderr)
 print(
     "# The streets of a town, lane by lane. x goes east and z goes south, in metres.\n# docs/how-to/draw-a-town.md says how it was drawn. A lane that starts or ends on another one has a corner there.\nlanes = ["

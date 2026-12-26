@@ -5,7 +5,7 @@ use benskin_streaming::plugin::StreamingViewer;
 use bevy::{
     ecs::system::SystemParam,
     prelude::*,
-    render::view::{DebandDither, Tonemapping},
+    render::view::{ColorGrading, ColorGradingGlobal, DebandDither, Tonemapping},
 };
 
 use crate::{
@@ -60,6 +60,20 @@ const TOO_CLOSE: f32 = 0.2;
 /// A bike slower than this is stopped, in metres per second.
 const BIKE_STOPPED: f32 = 0.1;
 
+/// How the light becomes a colour of the screen: as film does it, deep in the shade and soft where it
+/// is bright.
+const LIKE_A_PHOTO: Tonemapping = Tonemapping::AcesFitted;
+/// Film makes everything darker, so it gets this much more light, in stops.
+const MORE_LIGHT: f32 = 0.7;
+/// Film also makes colours stronger. The red earth is strong enough.
+const PALER: f32 = 0.92;
+
+/// The light and the colours of the film.
+fn developed() -> ColorGrading {
+    let global = ColorGradingGlobal { exposure: MORE_LIGHT, post_saturation: PALER, ..default() };
+    ColorGrading { global, ..default() }
+}
+
 pub(super) fn spawn_camera(mut commands: Commands) {
     let shot = CameraMode::Behind.shot();
     let target = shot.target();
@@ -68,8 +82,7 @@ pub(super) fn spawn_camera(mut commands: Commands) {
         Camera3d::default(),
         Stays,
         Projection::Perspective(PerspectiveProjection { fov: FIELD, ..default() }),
-        Tonemapping::None,
-        DebandDither::Disabled,
+        (LIKE_A_PHOTO, DebandDither::Disabled, developed()),
         seen_by_the_player(),
         place.looking_at(target, Vec3::Y),
         StreamingViewer::new(textures::LOOKAHEAD),

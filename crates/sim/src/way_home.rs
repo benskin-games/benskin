@@ -184,11 +184,21 @@ mod tests {
 
     /// A door in the middle of each building where people live or work.
     fn ways(map: &Map) -> (Ways, Vec<Building>) {
-        use BuildingKind::{Bank, Bar, HillHouse, House, Shop, TallBuilding, TwoStorey, Villa};
+        use BuildingKind::{
+            Bank, Bar, DockerBar, HillHouse, House, Shop, TallBuilding, TwoStorey, Villa,
+        };
         let has_a_door = |it: &Building| {
             matches!(
                 it.kind,
-                House | Villa | Shop | Bar | Bank | TwoStorey | TallBuilding | HillHouse
+                House
+                    | Villa
+                    | Shop
+                    | Bar
+                    | DockerBar
+                    | Bank
+                    | TwoStorey
+                    | TallBuilding
+                    | HillHouse
             )
         };
         let homes: Vec<_> = map.buildings().into_iter().filter(has_a_door).collect();

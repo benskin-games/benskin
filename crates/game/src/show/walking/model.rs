@@ -316,7 +316,7 @@ impl Model {
                 Worker::StallOwner => &[ANGER],
                 Worker::NightGuard => &[SIT],
                 Worker::Mechanic | Worker::Washer => &[KNEEL, MEND],
-                Worker::GrillCook | Worker::BikeOwner => &[],
+                Worker::GrillCook | Worker::BikeOwner | Worker::Docker => &[],
             },
             Self::Driver => &[PAY, KNEEL, MEND],
             Self::Bandit => &[RIDE],
