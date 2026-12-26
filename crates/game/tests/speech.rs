@@ -5,8 +5,9 @@ use std::{f32::consts::FRAC_PI_2, time::Duration};
 use avian3d::prelude::*;
 use benskin::{
     SimulationPlugin,
-    bike::{Bike, Controls},
+    bike::{Bike, Controls, Motorbike},
     bike_motion::OnStand,
+    chase::Bitten,
     client::{Bumped, Client, Passenger},
     crossing::Crosser,
     ground::Shape,
@@ -16,7 +17,9 @@ use benskin::{
     settings::Spoken,
     speech::{Speech, SpeechPlugin, Voice},
 };
-use benskin_sim::{checkpoint::Officer, crossing::Who, relief::Relief, story::Moment};
+use benskin_sim::{
+    chase::Beast, checkpoint::Officer, comfort::Mood, crossing::Who, relief::Relief, story::Moment,
+};
 use bevy::{prelude::*, time::TimeUpdateStrategy};
 
 const GENTLE: Controls = Controls { throttle: 0.4, steer: 0.0 };
@@ -173,4 +176,63 @@ fn the_voice_comes_from_the_officer_at_a_check_across_the_map() {
         panic!("the officer speaks from a place");
     };
     assert!(mouth.xz().distance(Vec2::new(0.0, -BESIDE)) < 0.01, "{mouth}");
+}
+
+#[test]
+fn a_client_minds_a_bite_of_their_driver_and_not_of_another_rider() {
+    let mut app = new_app();
+    moments(&mut app, STAY, A_LINE);
+    let world = app.world_mut();
+    let bike = world.query_filtered::<Entity, With<Bike>>().single(world).unwrap();
+    let another = world.spawn(Motorbike).id();
+    for (who, mood, said) in
+        [(another, Mood::Calm, vec![]), (bike, Mood::Worried, vec![Moment::Bitten])]
+    {
+        app.world_mut().write_message(Bitten { by: Beast::Dog, who, at: Vec3::ZERO });
+        assert_eq!(moments(&mut app, STAY, 10), said);
+        let world = app.world_mut();
+        let moods: Vec<_> = world.query::<&Client>().iter(world).map(Client::mood).collect();
+        assert_eq!(moods, [mood]);
+    }
+}
+
+/// How everyone on the bike feels after a bite, and how many of them shout.
+fn bitten_with(passengers: &[Passenger]) -> (Vec<Mood>, usize) {
+    let mut app = new_app();
+    app.update();
+    let world = app.world_mut();
+    let mut bikes = world.query_filtered::<Entity, With<Bike>>();
+    let Ok(bike) = bikes.single(world) else { return default() };
+    let seated: Vec<_> = world.query_filtered::<Entity, With<Client>>().iter(world).collect();
+    seated.into_iter().for_each(|client| world.entity_mut(client).despawn());
+    for &who in passengers {
+        world.spawn((Client::default(), who, Transform::default(), ChildOf(bike)));
+    }
+    moments(&mut app, STAY, A_LINE);
+    app.world_mut().write_message(Bitten { by: Beast::Dog, who: bike, at: Vec3::ZERO });
+    let mut shouts = Vec::new();
+    for _ in 0..2 * A_LINE {
+        app.update();
+        let now = app.world().resource::<Speech>().now();
+        if let Some(said) = now.filter(|said| said.moment == Moment::Bitten)
+            && !shouts.contains(&said.line.fr)
+        {
+            shouts.push(said.line.fr);
+        }
+    }
+    let world = app.world_mut();
+    (world.query::<&Client>().iter(world).map(Client::mood).collect(), shouts.len())
+}
+
+#[test]
+fn a_bite_angers_two_clients_and_one_of_them_shouts() {
+    let two = [Passenger::Groom, Passenger::MarketTrader];
+    assert_eq!(bitten_with(&two), (vec![Mood::Worried; 2], 1));
+}
+
+#[test]
+fn a_bite_angers_a_stranger_who_says_nothing() {
+    for who in [Passenger::ManInCap, Passenger::ManInOpenShirt] {
+        assert_eq!(bitten_with(&[who]), (vec![Mood::Worried], 0), "{who:?}");
+    }
 }

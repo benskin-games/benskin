@@ -142,6 +142,7 @@ impl Plugin for WetPlugin {
                 load_shader_library!(app, "street_water.wesl");
                 load_shader_library!(app, "beams.wesl");
                 load_shader_library!(app, "ground.wesl");
+                load_shader_library!(app, "runoff.wesl");
             }
             embedded_asset!(app, "wet.wesl");
             embedded_asset!(app, "shower.wesl");
