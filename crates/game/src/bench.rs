@@ -37,8 +37,10 @@ const TURNING_THROTTLE: f32 = 0.4;
 /// other way: in metres per second.
 const STANDS: f32 = 1.0;
 const PATIENCE: u16 = 2 * 64;
-/// Then the rider goes back for so many steps, and aims past it.
+/// Then the rider goes back for so many steps.
 const GOES_BACK: u16 = 2 * 64;
+/// From then on the ride stays this close to the middle, between the two rows of cars, in metres.
+const BETWEEN_THE_CARS: f32 = 0.4;
 
 /// Rides up and down the street for as long as the app runs.
 pub struct RidePlugin {
@@ -126,8 +128,8 @@ impl Rider {
         self.stood = if goes_back || speed < STANDS { self.stood + 1 } else { 0 };
         if self.stood == PATIENCE + GOES_BACK {
             self.stood = 0;
-            // To the other side of the road.
-            self.target.x = -self.sway.copysign(bike.translation.x);
+            self.sway = BETWEEN_THE_CARS.min(self.sway);
+            self.target.x = 0.0;
         } else if goes_back {
             return Controls { throttle: -1.0, steer: 0.0 };
         }
