@@ -85,22 +85,13 @@ struct Casters {
 }
 
 impl Casters {
-    /// The heights of a square of the country, with these parts of the town at their places of the map.
-    fn heights(&self, middle: Vec2, side: usize, houses: Vec<(Vec3, Arc<Mesh>)>) -> Heights {
+    /// The ground and the trees of a square of the country.
+    fn without_houses(&self, middle: Vec2, side: usize) -> Heights {
         let laid = self.laid;
         let mut heights = Heights::of_the_ground(middle, side, |x, z| {
             let (x, z) = laid.back((x, z));
             self.relief.ground(x, z)
         });
-        for (at, mesh) in houses {
-            for face in mesh.triangles().into_iter().flatten() {
-                heights.cover(face.vertices.map(|corner| {
-                    let Vec3 { x, y, z } = corner + at;
-                    let (x, z) = laid.out((x, z));
-                    Vec3::new(x, y, z)
-                }));
-            }
-        }
         let mut grow = |crown: Crown| {
             heights.grow(&Crown { at: laid.out(crown.at.into()).into(), ..crown });
         };
@@ -112,16 +103,32 @@ impl Casters {
         crowns.for_each(grow);
         heights
     }
+
+    /// Puts these parts of the town, at their places of the map, in the place of those that stand there.
+    fn build(&self, heights: &mut Heights, houses: &[(Vec3, Arc<Mesh>)]) {
+        heights.clear();
+        for (at, mesh) in houses {
+            for face in mesh.triangles().into_iter().flatten() {
+                heights.cover(face.vertices.map(|corner| {
+                    let Vec3 { x, y, z } = corner + *at;
+                    let (x, z) = self.laid.out((x, z));
+                    Vec3::new(x, y, z)
+                }));
+            }
+        }
+    }
 }
 
 /// What another thread made: the heights around the player, and the picture for one place of the sun.
 struct Cast {
+    of: Arc<Casters>,
     heights: Arc<Heights>,
     picture: Vec<u8>,
 }
 
 /// The heights that are known, and what they were made of.
 struct Known {
+    of: Arc<Casters>,
     heights: Arc<Heights>,
     middle: Vec2,
     houses: usize,
@@ -174,14 +181,14 @@ fn cast(
     if map.casting.as_ref().is_some_and(|(work, ..)| work.is_ready())
         && let Some((work, middle, houses, sun)) = map.casting.take()
     {
-        let Cast { heights, picture } = work.finish();
+        let Cast { of, heights, picture } = work.finish();
         let image = drawn(heights.side, picture);
         if let Some(mut old) = map.picture.as_ref().and_then(|it| images.get_mut(it)) {
             *old = image;
         } else {
             map.picture = Some(images.add(image));
         }
-        map.known = Some(Known { heights, middle, houses });
+        map.known = Some(Known { of, heights, middle, houses });
         map.sun = Some(sun);
     }
     map.waits &= !last.is_empty();
@@ -202,11 +209,10 @@ fn cast(
     map.casters = Some(casters.clone());
     let reach = side as f32 * CELL / 2.0;
     let there = houses.count();
-    let known = map.known.as_ref().filter(|it| {
-        it.heights.side == side
-            && it.houses == there
-            && it.middle.distance(laid.out(eye.into()).into()) < AGAIN_AFTER
+    let near = map.known.as_ref().filter(|it| {
+        it.heights.side == side && it.middle.distance(laid.out(eye.into()).into()) < AGAIN_AFTER
     });
+    let known = near.filter(|it| it.houses == there);
     let sun = sky.map_or(Quat::IDENTITY, |sky| sky.turn()) * light.to_the_sun;
     let (x, z) = laid.turned((sun.x, sun.z));
     let sun = Vec3::new(x, sun.y, z);
@@ -214,23 +220,31 @@ fn cast(
         return;
     }
     let work = if let Some(known) = known {
-        let (heights, middle) = (known.heights.clone(), known.middle);
-        (Work::start(move || cast_by(heights, sun)), middle, there, sun)
+        let (of, heights, middle) = (known.of.clone(), known.heights.clone(), known.middle);
+        (Work::start(move || cast_by(of, heights, sun)), middle, there, sun)
     } else {
+        // While the houses come one after the other, the trees stay, and they take the most time.
+        let same = near.filter(|it| Arc::ptr_eq(&it.of, &casters));
+        let middle = same.map_or_else(|| laid.out(eye.into()).into(), |it| it.middle);
         // The square of the country has corners farther away than that of the map.
-        let near = houses.near(eye, reach * SQRT_2);
-        let middle = Vec2::from(laid.out(eye.into()));
-        let make = move || cast_by(Arc::new(casters.heights(middle, side, near)), sun);
+        let town = houses.near(laid.back(middle.into()).into(), reach * SQRT_2);
+        let trees = same.map(|it| it.heights.clone());
+        let make = move || {
+            let mut heights =
+                trees.map_or_else(|| casters.without_houses(middle, side), Arc::unwrap_or_clone);
+            casters.build(&mut heights, &town);
+            cast_by(casters, Arc::new(heights), sun)
+        };
         (Work::start(make), middle, there, sun)
     };
     map.casting = Some(work);
 }
 
-fn cast_by(heights: Arc<Heights>, to_sun: Vec3) -> Cast {
+fn cast_by(of: Arc<Casters>, heights: Arc<Heights>, to_sun: Vec3) -> Cast {
     let shade = sweep::shade(&heights, to_sun);
     let picture =
         shade.into_iter().flatten().flat_map(|height| sweep::half(height).to_le_bytes()).collect();
-    Cast { heights, picture }
+    Cast { of, heights, picture }
 }
 
 fn drawn(side: usize, picture: Vec<u8>) -> Image {
