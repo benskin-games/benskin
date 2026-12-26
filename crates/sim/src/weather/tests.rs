@@ -271,3 +271,33 @@ fn a_rain_keeps_its_strength_and_nothing_falls_beside_it() {
     assert_eq!(Sky::always(Weather::Rain).rainfall(10), 1.0);
     assert_eq!(Sky::always(Weather::Dry).rainfall(10), 0.0);
 }
+
+/// Dry for a minute, a rain this hard for two, then dry.
+fn a_rain(rainfall: f32) -> Sky {
+    let dry = |start| Spell { start, weather: Weather::Dry, rainfall: 0.0 };
+    let rain = Spell { start: 60, weather: Weather::Rain, rainfall };
+    Sky { spells: vec![dry(0), rain, dry(180)], length: Some(1_800) }
+}
+
+#[test]
+fn rivers_rise_in_a_torrential_rain_and_fall_slowly_after_it() {
+    let sky = a_rain(1.0);
+    assert_eq!(sky.flood(60), 0.0);
+    assert!(sky.flood(80) > 0.0 && sky.flood(80) < sky.flood(120));
+    assert_eq!(sky.flood(180), 1.0);
+    assert!(sky.flood(240) > sky.flood(300), "it falls");
+    assert_eq!(sky.flood(180 + 270), 0.0);
+}
+
+#[test]
+fn a_light_rain_hardly_fills_the_rivers() {
+    let highest = (0..1_800).map(|second| a_rain(0.6).flood(second)).fold(0.0, f32::max);
+    assert!((0.1..0.3).contains(&highest), "{highest}");
+}
+
+#[test]
+fn a_sky_right_after_a_rain_is_dry_with_full_rivers() {
+    let sky = Sky::just_after_rain(1.0);
+    assert_eq!((sky.at(500), sky.rainfall(500), sky.flood(500)), (Weather::Dry, 0.0, 1.0));
+    assert_eq!(Sky::always(Weather::Dry).flood(500), 0.0);
+}

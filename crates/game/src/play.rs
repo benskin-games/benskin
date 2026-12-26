@@ -39,6 +39,7 @@ pub mod power;
 pub mod reaction;
 pub mod rides;
 pub mod rivals;
+pub(crate) mod river_level;
 pub mod runaway;
 pub mod second_client;
 pub mod seeds;

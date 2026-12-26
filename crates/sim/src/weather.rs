@@ -4,6 +4,8 @@ use fastrand::Rng;
 
 use crate::tariffs::Durations;
 
+mod flood;
+
 /// The shortest and the longest rain, in seconds. An hour of the day lasts 120 s. Over Yaoundé, half of
 /// all rain ends within an hour and three quarters within two: 2022 to 2025 in the ERA5 archive.
 const RAIN_SPELL: (u32, u32) = (90, 240);
@@ -190,6 +192,14 @@ impl Sky {
     pub fn always_raining(rainfall: f32) -> Self {
         let weather = Weather::Rain;
         Self { spells: vec![Spell { start: 0, weather, rainfall }], length: None }
+    }
+
+    /// Mild weather all day, right after a rain this hard, from 0 to 1: the rivers never fall.
+    #[must_use]
+    pub fn just_after_rain(rainfall: f32) -> Self {
+        let mut sky = Self::always_raining(rainfall);
+        sky.spells.push(Spell { start: 0, weather: Weather::Dry, rainfall: 0.0 });
+        sky
     }
 
     /// How long the day lasts, in seconds. A sky that never changes belongs to no day.
