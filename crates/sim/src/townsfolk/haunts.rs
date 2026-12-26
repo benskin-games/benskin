@@ -1,0 +1,143 @@
+//! Where people stand in the streets: beside a road, or at the counter of a shop.
+
+use crate::{
+    map::{Building, BuildingKind, HALF_WIDTH, Life, Map, PlaceKind, Street},
+    way_home::Ways,
+};
+
+use super::{Place, length, minus, mixed, share_of};
+
+/// One place for each of these metres of a side of a street.
+const APART: f32 = 3.5;
+/// From the edge of the road to someone who stands beside it, at least and at most, in metres.
+const BESIDE: (f32, f32) = (1.2, 2.8);
+/// The room around someone who stands, or around a few who talk, in metres. The body is in it.
+const ROOM: f32 = 0.55;
+/// From the front of a shop to whoever buys there: the first of these with room, in metres.
+const BEFORE_THE_FRONT: [f32; 9] = [0.8, 1.1, 1.4, 1.7, 2.0, 2.3, 2.6, 2.9, 3.2];
+/// Nobody lingers this near to a police check, in metres.
+const FREE_CHECK: f32 = 25.0;
+
+/// What someone does at a place.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum HauntKind {
+    /// They talk, or look at the street.
+    Roadside,
+    /// They buy something.
+    Counter,
+}
+
+/// A place where people stand.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Haunt {
+    /// What they do there.
+    pub kind: HauntKind,
+    /// Its middle.
+    pub at: Place,
+    /// Which way someone alone looks there.
+    pub towards: Place,
+    /// How many people its street has, from 0 to 1.
+    pub crowd: f32,
+    /// Whether it still has people when the shops are closed.
+    pub is_late: bool,
+    /// Its place in the order in which the street fills, from 0 to 1.
+    pub turn: f32,
+}
+
+/// Every place of a map where people may stand. Whether something is in the way there is only
+/// asked when someone goes there: a town has thousands of them, and the player sees few.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct Haunts(Vec<Haunt>);
+
+impl Haunts {
+    /// The places of this map.
+    #[must_use]
+    pub fn of(map: &Map) -> Self {
+        let checks = map.places.iter().filter(|it| it.kind == PlaceKind::PoliceCheck);
+        let checks: Vec<Place> = checks.map(|it| it.at).collect();
+        let is_free = |at: Place| checks.iter().all(|it| length(minus(at, *it)) > FREE_CHECK);
+        let beside = map.streets.iter().flat_map(beside);
+        let counters = map.buildings();
+        let counters = counters.iter().filter_map(|it| counter(it, &map.streets));
+        Self(beside.chain(counters).filter(|it| is_free(it.at)).collect())
+    }
+
+    /// All of them. The number of a place is its number in this list.
+    #[must_use]
+    pub fn all(&self) -> &[Haunt] {
+        &self.0
+    }
+
+    /// The numbers of those between `least` and `most` metres from a place.
+    pub fn around(&self, at: Place, least: f32, most: f32) -> impl Iterator<Item = usize> {
+        let away = move |haunt: &Haunt| length(minus(haunt.at, at));
+        let all = self.0.iter().enumerate();
+        all.filter(move |it| (least..most).contains(&away(it.1))).map(|it| it.0)
+    }
+}
+
+impl Haunt {
+    fn new(kind: HauntKind, at: Place, towards: Place, life: Life) -> Self {
+        let seed = mixed(u64::from(at.0.to_bits()) << 32 | u64::from(at.1.to_bits()));
+        let is_late = matches!(life, Life::Trade | Life::Axis | Life::Station);
+        Self { kind, at, towards, crowd: crowd(life), is_late, turn: share_of(seed) }
+    }
+}
+
+/// How many people a street like this has, from 0 to 1.
+fn crowd(life: Life) -> f32 {
+    match life {
+        Life::Trade | Life::Station => 1.0,
+        Life::Axis => 0.9,
+        Life::Avenue | Life::OldHomes | Life::Ministries => 0.7,
+        Life::Homes => 0.6,
+        Life::Lowland => 0.4,
+        Life::NewHomes | Life::Estate | Life::Port => 0.35,
+        Life::Quiet | Life::Quarry => 0.15,
+        Life::OpenRoad => 0.04,
+    }
+}
+
+fn beside(street: &Street) -> impl Iterator<Item = Haunt> {
+    let steps = 1..(street.length() / APART) as u16;
+    steps.flat_map(move |step| {
+        [-1.0, 1.0].map(|side| {
+            let seed = mixed(u64::from(step) << 1 | u64::from(side > 0.0));
+            let (least, most) = BESIDE;
+            let out = HALF_WIDTH + least + (most - least) * share_of(seed);
+            let along = f32::from(step) * APART + 1.6 * share_of(mixed(seed)) - 0.8;
+            let (at, middle) = (street.point(along, side * out), street.point(along, 0.0));
+            let way = minus(middle, at);
+            let towards = (way.0 / out, way.1 / out);
+            Haunt::new(HauntKind::Roadside, at, towards, street.life)
+        })
+    })
+}
+
+/// The people at the stands and the goods of the markets are not from here.
+fn counter(building: &Building, streets: &[Street]) -> Option<Haunt> {
+    use BuildingKind::{Callbox, Kitchen, Shop};
+    if !matches!(building.kind, Shop | Kitchen | Callbox) {
+        return None;
+    }
+    let (at, (x, z)) = (building.area.middle(), building.towards);
+    let away = |street: &&Street| length(minus(street.nearest(at.0, at.1), at));
+    let street = streets.iter().min_by(|one, other| away(one).total_cmp(&away(other)))?;
+    // The place is found where someone goes there: here it is right before the front.
+    let depth = building.kind.size().1 / 2.0;
+    let place = (at.0 + x * depth, at.1 + z * depth);
+    Some(Haunt::new(HauntKind::Counter, place, (-x, -z), street.life))
+}
+
+/// Where someone really stands at this place, away from those who are `taken` already.
+pub(super) fn stand_at(haunt: &Haunt, ways: &Ways, taken: &[Place]) -> Option<Place> {
+    let is_alone = |at: Place| taken.iter().all(|it| length(minus(*it, at)) > 1.6);
+    match haunt.kind {
+        HauntKind::Roadside => Some(haunt.at).filter(|&at| is_alone(at) && ways.has_room(at, ROOM)),
+        HauntKind::Counter => BEFORE_THE_FRONT
+            .iter()
+            .map(|out| (haunt.at.0 - haunt.towards.0 * out, haunt.at.1 - haunt.towards.1 * out))
+            .find(|&at| ways.has_room(at, 0.05))
+            .filter(|&at| is_alone(at)),
+    }
+}

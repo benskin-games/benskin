@@ -6,7 +6,7 @@ use benskin_sim::{checkpoint::Officer, crash::Obstacle};
 use bevy::prelude::*;
 
 use super::{BESIDE, Check};
-use crate::{ground::Shape, parts::Obstructs};
+use crate::{ground::Shape, parts::Obstructs, standing};
 
 /// Where its middle is: from the middle of the road, and before the line, in metres.
 pub(crate) const PLACE: (f32, f32) = (BESIDE, -2.1);
@@ -29,9 +29,7 @@ pub(super) fn park(
     if it.officer() != Officer::Honest {
         return;
     }
-    let (x, z) = (PLACE.0 * it.side(), PLACE.1);
-    let there = line.transform_point(Vec3::new(x, 0.0, z));
-    let height = shape.0.height(there.x, there.z) - line.translation.y;
+    let place = standing::service_car(line, (PLACE.0 * it.side(), PLACE.1), &shape);
     let middle = Vec3::Y * (SIZE.y - FOOT) / 2.0;
     let solid = Collider::cuboid(SIZE.x, SIZE.y + FOOT, SIZE.z);
     commands.spawn((
@@ -41,6 +39,6 @@ pub(super) fn park(
         Obstructs(Obstacle::Vehicle),
         RigidBody::Static,
         Collider::compound(vec![(middle, Quat::IDENTITY, solid)]),
-        Transform::from_xyz(x, height, z),
+        place,
     ));
 }

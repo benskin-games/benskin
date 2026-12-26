@@ -27,8 +27,7 @@ const BEHIND: f32 = 13.0;
 
 /// The yards beside the crossing of the lanes: the way along the lane of the gate, away from the
 /// crossing, which side of it the yard is on, and how far from the crossing the gate is.
-const YARDS: [((f32, f32), f32, f32); 2] =
-    [((130.0, -20.0), -1.0, 30.0), ((-130.0, -20.0), -1.0, 29.0)];
+const YARDS: [((f32, f32), f32, f32); 2] = [((50.0, 20.5), -1.0, 30.0), ((50.0, 20.5), 1.0, 30.0)];
 
 /// What stands in each yard: what it is, where, and which way it looks.
 const INSIDE: [(BuildingKind, Spot, Spot); 15] = [

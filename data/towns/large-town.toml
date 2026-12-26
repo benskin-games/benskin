@@ -1,0 +1,383 @@
+# The streets of a town, lane by lane. x goes east and z goes south, in metres.
+# docs/how-to/draw-a-town.md says how it was drawn. A lane that starts or ends on another one has a corner there.
+lanes = [
+  { quarter = "centre", life = "avenue", quality = 0.45, main = true, points = [[0.0, -330.0], [0.0, -279.4]] },  # grand boulevard
+  { quarter = "centre", life = "axis", quality = 0.45, main = true, points = [[0.0, -279.4], [0.0, -150.0], [0.0, -124.0], [0.0, -62.7], [0.0, -6.1], [0.0, 30.0], [0.0, 53.2], [0.0, 91.2], [0.0, 113.2], [0.0, 172.6], [0.0, 230.0]] },  # grand boulevard
+  { quarter = "nord", life = "avenue", quality = 0.93, points = [[0.0, -330.0], [1.4, -352.5], [4.8, -409.3], [10.0, -450.0], [17.4, -480.3]] },  # route du nord
+  { quarter = "nord", life = "open-road", quality = 0.93, points = [[17.4, -480.3], [45.0, -580.0]] },  # route du nord
+  { quarter = "nord", life = "avenue", quality = 0.93, points = [[45.0, -580.0], [48.4, -595.8], [60.2, -659.6], [62.0, -700.0], [59.1, -725.2], [56.9, -743.7], [36.0, -830.0]] },  # route du nord
+  { quarter = "nord", life = "open-road", quality = 0.93, points = [[36.0, -830.0], [0.0, -930.0]] },  # route du nord
+  { quarter = "nord", life = "station", quality = 0.93, points = [[0.0, -930.0], [-3.5, -965.6], [-6.9, -1030.3], [-22.9, -1088.4], [-29.9, -1106.9], [-43.9, -1143.8], [-50.0, -1160.0]] },  # route du nord
+  { quarter = "march", life = "open-road", quality = 0.94, points = [[0.0, 230.0], [10.2, 296.7]] },  # route du marche
+  { quarter = "march", life = "trade", quality = 0.94, points = [[10.2, 296.7], [13.8, 312.0], [26.0, 350.8], [60.0, 430.0], [77.4, 485.6], [89.4, 530.1], [96.7, 561.0], [99.6, 574.1], [112.0, 640.0]] },  # route du marche
+  { quarter = "sud", life = "homes", quality = 0.33, points = [[-740.0, 540.0], [-720.7, 564.8], [-701.5, 589.6], [-668.9, 617.5], [-634.1, 632.6], [-600.0, 640.0]] },  # corniche
+  { quarter = "sud", life = "open-road", quality = 0.33, points = [[-600.0, 640.0], [-518.1, 651.7], [-457.1, 655.7], [-405.7, 651.6], [-319.6, 623.7], [-249.5, 605.9], [-216.8, 601.0], [-177.5, 600.1], [-133.4, 603.1], [-49.2, 613.7], [24.8, 626.0], [54.4, 631.3], [67.8, 633.3], [112.0, 640.0], [173.2, 645.5]] },  # corniche
+  { quarter = "sud", life = "homes", quality = 0.33, points = [[173.2, 645.5], [259.5, 651.2], [420.0, 668.0], [488.4, 670.5], [540.0, 668.0], [594.6, 657.4], [641.4, 645.1], [691.2, 629.0], [732.9, 614.1]] },  # corniche
+  { quarter = "sud", life = "open-road", quality = 0.33, points = [[732.9, 614.1], [763.6, 612.1]] },  # corniche
+  { quarter = "sud", life = "homes", quality = 0.33, points = [[763.6, 612.1], [907.7, 637.6]] },  # corniche
+  { quarter = "port", life = "port", quality = 0.33, points = [[907.7, 637.6], [1000.0, 650.0], [1103.7, 653.7], [1185.0, 655.0]] },  # corniche
+  { quarter = "vieux", life = "axis", quality = 0.89, points = [[0.0, -150.0], [-128.3, -173.2]] },  # route ouest
+  { quarter = "vieux", life = "open-road", quality = 0.89, points = [[-128.3, -173.2], [-200.0, -180.0], [-224.3, -180.0], [-293.5, -177.0], [-330.0, -172.0]] },  # route ouest
+  { quarter = "vieux", life = "avenue", quality = 0.89, points = [[-330.0, -172.0], [-371.3, -162.3], [-411.5, -148.8], [-450.0, -130.0], [-477.3, -111.7], [-508.9, -86.6], [-555.0, -40.0], [-583.8, -0.4], [-593.4, 16.5], [-609.0, 43.7]] },  # route ouest
+  { quarter = "vieux", life = "open-road", quality = 0.89, points = [[-609.0, 43.7], [-628.0, 90.0], [-639.7, 138.9], [-645.3, 190.0], [-645.0, 240.0], [-637.4, 288.1]] },  # route ouest
+  { quarter = "vieux", life = "avenue", quality = 0.89, points = [[-637.4, 288.1], [-624.0, 335.2], [-610.0, 380.0], [-591.4, 427.9], [-578.3, 459.3], [-573.7, 481.7], [-570.0, 500.0], [-571.8, 516.8], [-578.7, 559.6], [-600.0, 640.0]] },  # route ouest
+  { quarter = "univ", life = "open-road", quality = 0.87, points = [[-200.0, -180.0], [-163.9, -236.7], [-150.0, -265.0], [-141.1, -305.9], [-135.3, -384.4], [-137.0, -408.0], [-133.6, -421.7], [-139.4, -500.0], [-146.9, -541.1], [-160.0, -580.0], [-180.0, -616.1], [-205.6, -650.0], [-235.0, -680.0], [-269.1, -703.5]] },  # route de luniversite
+  { quarter = "univ", life = "avenue", quality = 0.87, points = [[-269.1, -703.5], [-345.0, -745.0], [-418.7, -798.3], [-455.0, -830.0], [-512.1, -892.6]] },  # route de luniversite
+  { quarter = "univ", life = "open-road", quality = 0.87, points = [[-512.1, -892.6], [-640.0, -1050.0]] },  # route de luniversite
+  { quarter = "usines", life = "avenue", quality = 0.30, points = [[392.0, -840.0], [271.0, -890.8], [214.9, -909.4], [158.5, -923.7]] },  # lien gare
+  { quarter = "usines", life = "open-road", quality = 0.30, points = [[158.5, -923.7], [125.0, -930.0]] },  # lien gare
+  { quarter = "usines", life = "station", quality = 0.30, points = [[125.0, -930.0], [82.6, -932.6], [0.0, -930.0]] },  # lien gare
+  { quarter = "rive", life = "axis", quality = 0.93, points = [[0.0, -150.0], [42.6, -142.1], [73.8, -136.3], [130.0, -128.0], [194.3, -125.5]] },  # avenue de lest
+  { quarter = "rive", life = "open-road", quality = 0.93, points = [[194.3, -125.5], [247.7, -124.0]] },  # avenue de lest
+  { quarter = "rive", life = "avenue", quality = 0.93, points = [[247.7, -124.0], [280.0, -122.0], [327.6, -113.8], [335.4, -112.4], [351.0, -109.1], [406.6, -97.7], [440.0, -92.0], [485.5, -92.4], [541.7, -100.8]] },  # avenue de lest
+  { quarter = "rive", life = "open-road", quality = 0.93, points = [[541.7, -100.8], [612.5, -116.0]] },  # avenue de lest
+  { quarter = "rive", life = "avenue", quality = 0.93, points = [[612.5, -116.0], [642.1, -128.4], [650.0, -128.0]] },  # avenue de lest
+  { quarter = "rive", life = "open-road", quality = 0.93, points = [[650.0, -128.0], [772.1, -102.4]] },  # avenue de lest
+  { quarter = "rive", life = "avenue", quality = 0.93, points = [[772.1, -102.4], [882.4, -74.3], [940.0, -60.0], [1032.2, -35.4], [1121.8, -8.9]] },  # avenue de lest
+  { quarter = "rive", life = "open-road", quality = 0.93, points = [[1121.8, -8.9], [1185.0, 12.0]] },  # avenue de lest
+  { quarter = "rive", life = "estate", quality = 0.59, points = [[760.0, -470.0], [746.2, -433.7], [735.2, -404.7], [724.8, -374.5]] },  # rive est
+  { quarter = "rive", life = "homes", quality = 0.59, points = [[724.8, -374.5], [715.0, -339.8], [701.9, -279.8], [687.4, -226.6], [664.5, -165.0], [650.0, -128.0]] },  # rive est
+  { quarter = "mosq", life = "avenue", quality = 0.91, points = [[940.0, -60.0], [930.6, -29.3]] },  # route du port
+  { quarter = "mosq", life = "open-road", quality = 0.91, points = [[930.6, -29.3], [919.1, 8.4]] },  # route du port
+  { quarter = "mosq", life = "avenue", quality = 0.91, points = [[919.1, 8.4], [902.0, 60.0], [861.9, 153.4], [852.0, 180.0], [841.5, 219.6], [834.3, 259.3], [832.0, 300.0]] },  # route du port
+  { quarter = "mosq", life = "open-road", quality = 0.91, points = [[832.0, 300.0], [832.6, 308.0], [835.1, 343.5], [843.0, 388.1], [856.0, 430.0], [875.4, 466.5]] },  # route du port
+  { quarter = "mosq", life = "avenue", quality = 0.91, points = [[875.4, 466.5], [907.4, 510.6], [1000.0, 650.0]] },  # route du port
+  { quarter = "hop", life = "homes", quality = 0.57, points = [[940.0, -60.0], [958.4, -132.2], [968.0, -170.0], [995.6, -250.4], [1017.2, -298.6], [1056.4, -359.3]] },  # route de lhopital
+  { quarter = "hop", life = "open-road", quality = 0.57, points = [[1056.4, -359.3], [1072.0, -400.0], [1074.6, -452.2], [1065.0, -570.0]] },  # route de lhopital
+  { quarter = "stade", life = "homes", quality = 0.58, points = [[345.0, 150.0], [412.8, 209.2], [458.0, 258.3], [505.0, 325.0], [512.6, 337.4], [548.3, 400.6], [562.0, 440.0], [563.2, 456.1], [565.0, 480.1], [555.1, 567.2], [540.0, 668.0]] },  # route du stade
+  { quarter = "stade", life = "homes", quality = 0.48, points = [[505.0, 325.0], [620.0, 318.0]] },  # pont du stade
+  { quarter = "stade", life = "open-road", quality = 0.48, points = [[620.0, 318.0], [691.6, 322.7], [726.6, 319.8], [832.0, 300.0]] },  # pont du stade
+  { quarter = "champs", life = "trade", quality = 0.41, points = [[60.0, 430.0], [-34.5, 429.1], [-51.6, 428.4], [-100.7, 424.6], [-141.6, 419.6]] },  # route des champs
+  { quarter = "champs", life = "open-road", quality = 0.41, points = [[-141.6, 419.6], [-182.0, 412.0], [-300.0, 372.0], [-365.4, 363.5], [-430.0, 362.0], [-548.1, 373.0]] },  # route des champs
+  { quarter = "champs", life = "homes", quality = 0.41, points = [[-548.1, 373.0], [-610.0, 380.0]] },  # route des champs
+  { quarter = "vieux", life = "axis", quality = 0.44, points = [[0.0, 30.0], [-33.8, 33.2], [-73.0, 34.0], [-86.8, 32.0], [-107.9, 29.0]] },  # route du vieux quartier
+  { quarter = "vieux", life = "homes", quality = 0.44, points = [[-107.9, 29.0], [-147.7, 21.7], [-202.0, 18.8], [-234.6, 20.9], [-246.5, 22.5], [-273.5, 26.2], [-289.8, 28.4], [-303.2, 30.3], [-338.2, 34.9], [-350.1, 36.1], [-399.7, 41.2], [-454.2, 48.1], [-501.2, 56.8], [-543.1, 66.9], [-628.0, 90.0]] },  # route du vieux quartier
+  { quarter = "resid", life = "estate", quality = 0.31, points = [[760.0, -470.0], [773.2, -548.1], [785.1, -609.6], [801.5, -668.3]] },  # route des casses
+  { quarter = "resid", life = "open-road", quality = 0.31, points = [[801.5, -668.3], [848.0, -780.0]] },  # route des casses
+  { quarter = "resid", life = "homes", quality = 0.31, points = [[848.0, -780.0], [897.5, -876.0], [960.0, -1000.0]] },  # route des casses
+  { quarter = "vieux", life = "homes", quality = 0.54, points = [[-345.0, -745.0], [-445.4, -686.5]] },  # piste ouest
+  { quarter = "vieux", life = "open-road", quality = 0.54, points = [[-445.4, -686.5], [-490.0, -650.0], [-528.3, -603.0], [-545.6, -576.6], [-574.4, -519.7], [-585.0, -490.0], [-598.1, -428.1], [-601.2, -395.6], [-601.9, -326.7], [-596.0, -251.2], [-568.7, -108.2]] },  # piste ouest
+  { quarter = "vieux", life = "homes", quality = 0.54, points = [[-568.7, -108.2], [-555.0, -40.0]] },  # piste ouest
+  { quarter = "nord", life = "open-road", quality = 0.51, points = [[45.0, -580.0], [-82.0, -592.0], [-124.1, -587.5], [-160.0, -580.0]] },  # pont du boulevard
+  { quarter = "centre", life = "homes", quality = 0.30, points = [[0.0, -62.7], [72.8, -68.0], [89.7, -69.4], [134.7, -70.9], [188.6, -68.7]] },
+  { quarter = "centre", life = "homes", quality = 0.21, points = [[0.0, -6.1], [89.8, -0.9], [268.7, 1.9], [286.4, -0.8]] },
+  { quarter = "centre", life = "homes", quality = 0.29, points = [[0.0, 53.2], [19.6, 55.5], [89.5, 62.0], [152.5, 62.6]] },
+  { quarter = "centre", life = "homes", quality = 0.08, points = [[0.0, 113.2], [-72.0, 111.7]] },
+  { quarter = "centre", life = "homes", quality = 0.09, points = [[0.0, 172.6], [-80.9, 176.3]] },
+  { quarter = "cnord", life = "homes", quality = 0.14, points = [[1.4, -352.5], [55.3, -353.3], [108.9, -346.6], [134.9, -339.7], [158.3, -326.4], [184.7, -302.0]] },
+  { quarter = "cnord", life = "homes", quality = 0.24, points = [[4.8, -409.3], [32.6, -414.3], [45.9, -413.3], [140.3, -407.0], [165.7, -398.4], [172.5, -392.9], [266.4, -305.5]] },
+  { quarter = "cnord", life = "old-homes", quality = 0.10, points = [[17.4, -480.3], [53.9, -470.7], [96.6, -464.5], [123.5, -465.8], [130.0, -471.7], [143.1, -483.3], [164.9, -556.7]] },
+  { quarter = "nord", life = "homes", quality = 0.33, points = [[48.4, -595.8], [75.0, -591.6], [81.3, -574.3]] },
+  { quarter = "nord", life = "homes", quality = 0.30, points = [[60.2, -659.6], [140.7, -657.0], [166.2, -665.3], [236.9, -704.9], [270.1, -718.4]] },
+  { quarter = "nord", life = "old-homes", quality = 0.34, points = [[59.1, -725.2], [86.0, -726.1], [166.5, -717.5], [211.2, -721.5]] },
+  { quarter = "gare", life = "trade", quality = 0.30, points = [[-3.5, -965.6], [-47.6, -956.0], [-103.2, -936.3], [-147.3, -915.1]] },
+  { quarter = "gare", life = "homes", quality = 0.09, points = [[-6.9, -1030.3], [-51.4, -1023.2], [-94.8, -1011.7], [-129.6, -999.1], [-137.1, -996.4]] },
+  { quarter = "gare", life = "old-homes", quality = 0.09, points = [[-22.9, -1088.4], [19.1, -1104.4], [59.3, -1124.5], [106.9, -1150.0]] },
+  { quarter = "gare", life = "old-homes", quality = 0.35, points = [[-43.9, -1143.8], [-213.4, -1083.4], [-239.5, -1076.5]] },
+  { quarter = "march", life = "old-homes", quality = 0.20, points = [[10.2, 296.7], [-25.8, 306.7], [-113.4, 319.5]] },
+  { quarter = "march", life = "old-homes", quality = 0.17, points = [[26.0, 350.8], [1.0, 361.2], [-20.4, 377.3], [-30.5, 402.1], [-34.5, 429.1]] },
+  { quarter = "sud", life = "old-homes", quality = 0.21, points = [[77.4, 485.6], [109.7, 468.7], [125.8, 462.9], [149.8, 473.7], [157.4, 481.3], [168.7, 492.6], [192.4, 504.7], [286.3, 531.4], [296.3, 534.2], [340.3, 543.4]] },
+  { quarter = "march", life = "old-homes", quality = 0.15, points = [[89.4, 530.1], [58.3, 549.4], [45.6, 560.7], [38.2, 574.9], [33.2, 584.6], [24.8, 626.0]] },
+  { quarter = "march", life = "trade", quality = 0.21, points = [[99.6, 574.1], [92.1, 584.6], [80.3, 595.0], [67.8, 633.3]] },
+  { quarter = "bas", life = "lowland", quality = 0.16, points = [[-720.7, 564.8], [-645.9, 552.7], [-611.5, 552.6], [-578.7, 559.6]] },
+  { quarter = "bas", life = "lowland", quality = 0.26, points = [[-634.1, 632.6], [-646.4, 684.7]] },
+  { quarter = "sud", life = "homes", quality = 0.34, points = [[259.5, 651.2], [268.9, 598.2], [296.3, 534.2]] },
+  { quarter = "sud", life = "homes", quality = 0.10, points = [[420.0, 668.0], [414.3, 642.2], [400.6, 590.0], [399.5, 563.1], [403.7, 536.4], [409.5, 522.4], [420.0, 505.0]] },
+  { quarter = "pech", life = "old-homes", quality = 0.15, points = [[488.4, 670.5], [485.6, 616.6], [476.0, 581.3], [457.1, 552.1]] },
+  { quarter = "pech", life = "old-homes", quality = 0.24, points = [[594.6, 657.4], [606.2, 681.8], [618.5, 705.8]] },
+  { quarter = "pech", life = "old-homes", quality = 0.27, points = [[641.4, 645.1], [650.3, 661.4], [654.3, 668.8], [669.1, 691.4]] },
+  { quarter = "pech", life = "old-homes", quality = 0.31, points = [[691.2, 629.0], [701.7, 653.8], [711.8, 678.9]] },
+  { quarter = "vieux", life = "quiet", quality = 0.21, points = [[-411.5, -148.8], [-396.2, -128.3], [-376.0, -110.4], [-358.2, -90.1], [-345.3, -66.4], [-337.8, -25.7], [-338.2, 34.9]] },
+  { quarter = "ouest", life = "old-homes", quality = 0.31, points = [[-508.9, -86.6], [-531.4, -101.6], [-568.7, -108.2]] },
+  { quarter = "ouest", life = "old-homes", quality = 0.27, points = [[-508.9, -86.6], [-467.3, -52.4], [-459.5, -41.8], [-451.4, -30.7], [-442.9, -5.1], [-442.6, 12.1], [-442.5, 21.8]] },
+  { quarter = "vieux", life = "old-homes", quality = 0.20, points = [[-583.8, -0.4], [-634.6, -19.3]] },
+  { quarter = "bas", life = "lowland", quality = 0.31, points = [[-624.0, 335.2], [-648.6, 345.5], [-680.7, 371.5], [-689.9, 380.2], [-709.7, 398.5], [-746.7, 424.0]] },
+  { quarter = "champs", life = "quiet", quality = 0.10, points = [[-624.0, 335.2], [-572.6, 318.7], [-548.3, 307.3], [-532.8, 285.5], [-512.7, 235.4], [-493.3, 217.1], [-446.4, 190.6]] },
+  { quarter = "bas", life = "lowland", quality = 0.28, points = [[-610.0, 380.0], [-626.9, 402.2], [-658.0, 446.4], [-671.2, 458.6], [-724.0, 492.5], [-747.6, 505.5]] },
+  { quarter = "bas", life = "lowland", quality = 0.19, points = [[-591.4, 427.9], [-551.5, 392.4], [-548.1, 373.0]] },
+  { quarter = "bas", life = "lowland", quality = 0.08, points = [[-573.7, 481.7], [-546.8, 483.1], [-495.4, 499.1]] },
+  { quarter = "rive", life = "estate", quality = 0.75, paving = true, points = [[653.2, -450.6], [665.0, -421.5], [670.0, -409.1], [705.2, -382.0], [724.8, -374.5]] },
+  { quarter = "resid", life = "estate", quality = 0.75, paving = true, points = [[653.2, -450.6], [640.8, -493.9], [621.5, -534.4], [608.3, -543.2], [585.1, -558.7]] },
+  { quarter = "resid", life = "estate", quality = 0.75, paving = true, points = [[709.0, -461.5], [746.2, -433.7]] },
+  { quarter = "resid", life = "estate", quality = 0.75, paving = true, points = [[770.3, -470.8], [817.5, -413.0], [846.2, -384.7], [888.9, -349.5]] },
+  { quarter = "resid", life = "estate", quality = 0.75, paving = true, points = [[891.9, -487.4], [912.3, -447.4], [935.9, -420.4]] },
+  { quarter = "resid", life = "estate", quality = 0.75, paving = true, points = [[947.4, -512.8], [922.5, -550.3], [893.9, -584.9], [882.2, -592.5], [856.2, -609.1], [813.9, -624.5]] },
+  { quarter = "usines", life = "homes", quality = 0.29, points = [[271.0, -890.8], [295.2, -968.1]] },
+  { quarter = "minist", life = "homes", quality = 0.16, points = [[314.5, -353.7], [350.6, -327.0], [366.8, -319.1]] },
+  { quarter = "cnord", life = "homes", quality = 0.23, points = [[187.6, -242.4], [192.0, -223.1], [209.0, -192.1]] },
+  { quarter = "cnord", life = "homes", quality = 0.16, points = [[129.4, -206.1], [107.0, -245.0], [94.3, -254.0], [71.0, -270.5], [0.0, -279.4]] },
+  { quarter = "neuf", life = "new-homes", quality = 0.09, points = [[450.6, -178.1], [336.1, -186.6], [307.1, -187.5]] },
+  { quarter = "neuf", life = "homes", quality = 0.20, points = [[434.5, -64.9], [406.6, -97.7]] },
+  { quarter = "neuf", life = "homes", quality = 0.34, points = [[419.4, -2.5], [378.8, -24.4], [346.7, -53.2], [347.7, -66.2], [351.0, -109.1]] },
+  { quarter = "neuf", life = "new-homes", quality = 0.34, points = [[419.4, -2.5], [462.8, 7.9], [520.2, 31.4], [546.6, 40.1], [600.1, 35.7]] },
+  { quarter = "neuf", life = "homes", quality = 0.33, points = [[405.0, 40.0], [443.8, 62.9], [497.2, 81.1], [529.9, 87.6], [574.4, 82.5]] },
+  { quarter = "neuf", life = "new-homes", quality = 0.19, points = [[374.9, 97.3], [282.3, 62.7], [249.0, 48.8], [228.1, 32.1]] },
+  { quarter = "neuf", life = "new-homes", quality = 0.12, points = [[345.0, 150.0], [302.2, 137.9], [259.3, 124.2], [216.4, 110.9], [171.8, 105.4], [135.8, 105.2]] },
+  { quarter = "neuf", life = "new-homes", quality = 0.05, points = [[326.0, 202.3], [284.4, 185.3], [243.6, 166.3], [210.2, 152.8]] },
+  { quarter = "march", life = "old-homes", quality = 0.06, points = [[221.6, 333.9], [210.8, 320.6], [174.6, 268.1]] },
+  { quarter = "march", life = "homes", quality = 0.35, points = [[183.0, 360.7], [173.8, 345.1], [145.6, 288.9], [128.1, 268.6], [104.5, 257.4]] },
+  { quarter = "sud", life = "homes", quality = 0.21, points = [[183.0, 360.7], [198.6, 382.7], [237.1, 420.4], [281.3, 467.4], [289.8, 481.1], [290.9, 497.8], [286.3, 531.4]] },
+  { quarter = "march", life = "trade", quality = 0.13, points = [[137.8, 387.5], [128.9, 371.1], [121.6, 356.9], [98.0, 317.3], [86.0, 312.5], [73.2, 307.4], [56.1, 306.8], [13.8, 312.0]] },
+  { quarter = "march", life = "old-homes", quality = 0.06, points = [[100.0, 408.2], [85.1, 385.6], [68.0, 365.2], [63.1, 353.2], [58.0, 340.6], [56.1, 306.8]] },
+  { quarter = "centre", life = "homes", quality = 0.23, points = [[73.8, -136.3], [70.6, -92.5], [72.8, -68.0]] },
+  { quarter = "centre", life = "homes", quality = 0.26, points = [[130.0, -128.0], [134.7, -70.9]] },
+  { quarter = "centre", life = "homes", quality = 0.05, points = [[194.3, -125.5], [189.4, -76.4], [188.6, -68.7]] },
+  { quarter = "neuf", life = "homes", quality = 0.34, points = [[485.5, -92.4], [504.4, -51.6], [532.1, -16.3], [538.6, -13.5], [572.3, 0.9], [581.3, 0.2]] },
+  { quarter = "neuf", life = "homes", quality = 0.19, points = [[541.7, -100.8], [526.2, -142.6], [486.4, -160.7], [449.4, -164.6]] },
+  { quarter = "estmid", life = "homes", quality = 0.28, points = [[772.1, -102.4], [777.2, -34.7], [781.3, 5.2], [789.6, 19.5], [794.5, 28.0], [819.4, 38.2]] },
+  { quarter = "mosq", life = "old-homes", quality = 0.18, points = [[1032.2, -35.4], [1019.2, 7.6], [1017.0, 16.3], [1008.1, 51.2], [1032.2, 100.3], [1040.8, 114.4]] },
+  { quarter = "resid", life = "estate", quality = 0.75, paving = true, points = [[715.0, -339.8], [799.9, -311.3]] },
+  { quarter = "rive", life = "estate", quality = 0.75, paving = true, points = [[701.9, -279.8], [657.9, -289.0], [628.3, -296.3], [602.6, -302.2], [579.0, -307.2]] },
+  { quarter = "rive", life = "homes", quality = 0.75, paving = true, points = [[687.4, -226.6], [644.6, -240.3], [625.5, -246.6], [615.1, -250.1], [591.9, -257.1], [575.7, -261.3]] },
+  { quarter = "rive", life = "estate", quality = 0.75, paving = true, points = [[664.5, -165.0], [628.4, -194.0], [608.3, -203.8], [570.7, -218.7]] },
+  { quarter = "estmid", life = "homes", quality = 0.27, points = [[861.9, 153.4], [793.2, 137.0], [765.9, 128.7], [757.5, 126.2], [730.9, 121.9], [704.1, 124.5]] },
+  { quarter = "estmid", life = "homes", quality = 0.06, points = [[841.5, 219.6], [816.5, 208.8], [742.9, 175.3], [724.0, 172.1], [716.3, 170.8]] },
+  { quarter = "mosq", life = "old-homes", quality = 0.34, points = [[841.5, 219.6], [923.5, 213.5], [967.7, 215.2], [989.2, 220.0], [1003.1, 224.0]] },
+  { quarter = "estmid", life = "homes", quality = 0.18, points = [[834.3, 259.3], [808.9, 252.4], [739.6, 210.6], [722.5, 205.1]] },
+  { quarter = "mosq", life = "old-homes", quality = 0.10, points = [[834.3, 259.3], [860.3, 268.5], [887.1, 271.5], [914.1, 272.0], [956.4, 275.2], [993.3, 285.5], [1006.8, 292.7], [1017.1, 298.2]] },
+  { quarter = "port", life = "port", quality = 0.16, points = [[907.4, 510.6], [1031.9, 419.3], [1038.0, 414.8]] },
+  { quarter = "hop", life = "homes", quality = 0.09, points = [[1017.2, -298.6], [939.3, -343.6]] },
+  { quarter = "hop", life = "homes", quality = 0.18, points = [[1056.4, -359.3], [982.0, -391.4]] },
+  { quarter = "neuf", life = "new-homes", quality = 0.16, points = [[412.8, 209.2], [377.4, 236.7], [334.3, 236.8], [318.5, 224.8]] },
+  { quarter = "neuf", life = "new-homes", quality = 0.14, points = [[412.8, 209.2], [446.6, 179.5], [498.9, 145.6], [540.2, 126.7]] },
+  { quarter = "stade", life = "homes", quality = 0.24, points = [[563.2, 456.1], [640.5, 431.9]] },
+  { quarter = "pech", life = "old-homes", quality = 0.30, points = [[555.1, 567.2], [607.4, 579.5], [615.0, 587.3], [625.9, 598.6], [636.5, 623.4], [641.4, 645.1]] },
+  { quarter = "march", life = "old-homes", quality = 0.12, points = [[-51.6, 428.4], [-82.3, 531.8], [-88.2, 558.2], [-90.5, 576.0]] },
+  { quarter = "march", life = "old-homes", quality = 0.09, points = [[-100.7, 424.6], [-123.3, 548.4]] },
+  { quarter = "march", life = "trade", quality = 0.25, points = [[-141.6, 419.6], [-145.8, 392.0], [-145.7, 356.1]] },
+  { quarter = "champs", life = "quiet", quality = 0.19, points = [[-365.4, 363.5], [-358.9, 337.3], [-326.0, 263.3], [-318.1, 237.6], [-317.0, 210.6], [-322.7, 184.3], [-333.7, 159.7], [-349.5, 125.6], [-355.6, 110.4]] },
+  { quarter = "centre", life = "homes", quality = 0.15, points = [[-86.8, 32.0], [-90.1, -5.4], [-93.9, -48.7]] },
+  { quarter = "vieux", life = "old-homes", quality = 0.30, points = [[-147.7, 21.7], [-147.7, -5.0], [-153.1, -49.0], [-159.8, -85.0], [-174.3, -137.0], [-179.5, -154.3]] },
+  { quarter = "vieux", life = "trade", quality = 0.08, points = [[-202.0, 18.8], [-198.0, -7.9], [-196.1, -43.6], [-202.3, -96.6], [-217.2, -149.6], [-224.3, -180.0]] },
+  { quarter = "vieux", life = "quiet", quality = 0.24, points = [[-202.0, 18.8], [-206.1, 45.5], [-208.6, 72.3], [-208.5, 82.3], [-204.9, 126.1], [-195.9, 160.9]] },
+  { quarter = "vieux", life = "old-homes", quality = 0.33, points = [[-246.5, 22.5], [-248.8, 34.8], [-252.6, 76.0], [-248.2, 102.6], [-233.1, 145.2], [-222.7, 169.8]] },
+  { quarter = "vieux", life = "old-homes", quality = 0.27, points = [[-303.2, 30.3], [-292.2, -22.5], [-289.4, -33.5], [-281.2, -88.7], [-284.6, -129.0], [-293.5, -177.0]] },
+  { quarter = "ouest", life = "old-homes", quality = 0.18, points = [[-399.7, 41.2], [-395.5, 14.6], [-395.1, -12.4], [-401.4, -38.5], [-410.9, -53.9], [-415.5, -61.5], [-425.2, -70.3], [-477.3, -111.7]] },
+  { quarter = "vieux", life = "old-homes", quality = 0.22, points = [[-399.7, 41.2], [-404.7, 67.8], [-408.9, 108.0], [-405.9, 148.2], [-399.4, 174.4]] },
+  { quarter = "vieux", life = "old-homes", quality = 0.06, points = [[-454.2, 48.1], [-462.9, 101.3], [-461.5, 128.2], [-452.5, 163.0]] },
+  { quarter = "vieux", life = "old-homes", quality = 0.33, points = [[-501.2, 56.8], [-506.8, 13.9], [-515.8, -7.0], [-523.4, -19.1], [-555.0, -40.0]] },
+  { quarter = "vieux", life = "old-homes", quality = 0.32, points = [[-543.1, 66.9], [-557.2, 43.9], [-577.2, 25.9], [-593.4, 16.5]] },
+  { quarter = "resid", life = "estate", quality = 0.75, paving = true, points = [[773.2, -548.1], [815.3, -532.4], [841.3, -505.6], [846.2, -500.6], [852.5, -477.4]] },
+  { quarter = "resid", life = "estate", quality = 0.75, paving = true, points = [[785.1, -609.6], [690.5, -635.0], [655.2, -646.4], [629.7, -655.3]] },
+  { quarter = "resid", life = "estate", quality = 0.75, paving = true, points = [[801.5, -668.3], [715.8, -695.5], [690.2, -704.1]] },
+  { quarter = "centre", life = "homes", quality = 0.06, points = [[89.8, -0.9], [94.7, -45.8], [89.7, -69.4]] },
+  { quarter = "centre", life = "homes", quality = 0.14, points = [[19.6, 55.5], [0.0, 91.2]] },
+  { quarter = "centre", life = "homes", quality = 0.19, points = [[89.5, 62.0], [88.4, 98.1], [92.8, 214.8]] },
+  { quarter = "cnord", life = "homes", quality = 0.14, points = [[158.3, -326.4], [94.3, -254.0]] },
+  { quarter = "minist", life = "homes", quality = 0.11, points = [[172.5, -392.9], [192.5, -410.6], [218.5, -417.6], [272.2, -422.6], [350.2, -444.3], [375.9, -434.6]] },
+  { quarter = "cnord", life = "homes", quality = 0.24, points = [[53.9, -470.7], [45.9, -413.3]] },
+  { quarter = "cnord", life = "old-homes", quality = 0.19, points = [[130.0, -471.7], [106.9, -485.3], [77.1, -529.2], [51.4, -537.4]] },
+  { quarter = "nord", life = "old-homes", quality = 0.19, points = [[166.2, -665.3], [177.5, -643.2], [185.8, -639.0], [227.3, -622.8], [280.0, -611.2]] },
+  { quarter = "nord", life = "homes", quality = 0.06, points = [[166.5, -717.5], [157.7, -771.9], [148.5, -797.2], [133.1, -819.3], [81.4, -869.4]] },
+  { quarter = "gare", life = "trade", quality = 0.05, points = [[-103.2, -936.3], [-129.6, -999.1]] },
+  { quarter = "gare", life = "homes", quality = 0.10, points = [[59.3, -1124.5], [110.9, -1050.4], [149.3, -1027.7], [183.1, -1014.4], [216.3, -1001.3]] },
+  { quarter = "gare", life = "homes", quality = 0.21, points = [[-213.4, -1083.4], [-199.5, -1049.0], [-178.6, -978.5], [-158.3, -931.6]] },
+  { quarter = "march", life = "old-homes", quality = 0.12, points = [[-25.8, 306.7], [-19.1, 332.8], [1.0, 361.2]] },
+  { quarter = "sud", life = "homes", quality = 0.25, points = [[109.7, 468.7], [147.2, 540.5], [166.2, 559.5], [190.2, 571.8], [240.2, 592.1], [268.9, 598.2]] },
+  { quarter = "march", life = "trade", quality = 0.06, points = [[157.4, 481.3], [237.1, 420.4]] },
+  { quarter = "march", life = "homes", quality = 0.31, points = [[38.2, 574.9], [13.2, 564.7], [-37.7, 546.8], [-82.3, 531.8]] },
+  { quarter = "march", life = "old-homes", quality = 0.17, points = [[38.2, 574.9], [62.9, 585.9], [80.3, 595.0]] },
+  { quarter = "march", life = "old-homes", quality = 0.08, points = [[92.1, 584.6], [58.3, 549.4]] },
+  { quarter = "bas", life = "lowland", quality = 0.11, points = [[-645.9, 552.7], [-649.0, 515.8], [-650.9, 498.9], [-660.0, 473.6], [-671.2, 458.6]] },
+  { quarter = "pech", life = "old-homes", quality = 0.18, points = [[414.3, 642.2], [438.3, 628.7], [465.0, 624.8], [485.6, 616.6]] },
+  { quarter = "pech", life = "old-homes", quality = 0.05, points = [[400.6, 590.0], [427.5, 587.7], [454.5, 587.5], [476.0, 581.3]] },
+  { quarter = "sud", life = "homes", quality = 0.35, points = [[409.5, 522.4], [358.8, 504.0], [332.2, 499.3], [290.9, 497.8]] },
+  { quarter = "pech", life = "old-homes", quality = 0.28, points = [[606.2, 681.8], [650.3, 661.4]] },
+  { quarter = "pech", life = "old-homes", quality = 0.09, points = [[654.3, 668.8], [701.7, 653.8]] },
+  { quarter = "vieux", life = "old-homes", quality = 0.29, points = [[-376.0, -110.4], [-415.5, -61.5]] },
+  { quarter = "vieux", life = "old-homes", quality = 0.12, points = [[-345.3, -66.4], [-371.6, -58.5], [-401.4, -38.5]] },
+  { quarter = "vieux", life = "old-homes", quality = 0.32, points = [[-337.8, -25.7], [-364.8, -23.9], [-395.1, -12.4]] },
+  { quarter = "vieux", life = "old-homes", quality = 0.28, points = [[-337.8, -25.7], [-292.2, -22.5]] },
+  { quarter = "ouest", life = "old-homes", quality = 0.28, points = [[-459.5, -41.8], [-472.5, -33.7], [-515.8, -7.0]] },
+  { quarter = "ouest", life = "old-homes", quality = 0.25, points = [[-459.5, -41.8], [-425.2, -70.3]] },
+  { quarter = "vieux", life = "old-homes", quality = 0.13, points = [[-442.6, 12.1], [-460.5, 10.7], [-506.8, 13.9]] },
+  { quarter = "vieux", life = "trade", quality = 0.14, points = [[-442.6, 12.1], [-395.5, 14.6]] },
+  { quarter = "bas", life = "lowland", quality = 0.14, points = [[-689.9, 380.2], [-706.8, 359.2], [-716.3, 334.0], [-718.9, 307.2]] },
+  { quarter = "bas", life = "lowland", quality = 0.06, points = [[-626.9, 402.2], [-653.1, 392.8], [-680.7, 371.5]] },
+  { quarter = "bas", life = "lowland", quality = 0.16, points = [[-724.0, 492.5], [-732.1, 466.1], [-747.7, 444.1]] },
+  { quarter = "rive", life = "homes", quality = 0.75, paving = true, points = [[665.0, -421.5], [585.3, -379.8], [571.0, -368.9]] },
+  { quarter = "resid", life = "estate", quality = 0.75, paving = true, points = [[608.3, -543.2], [633.2, -580.5], [649.9, -622.3], [655.2, -646.4]] },
+  { quarter = "resid", life = "estate", quality = 0.75, paving = true, points = [[846.2, -384.7], [824.5, -356.3], [799.9, -311.3]] },
+  { quarter = "resid", life = "estate", quality = 0.75, paving = true, points = [[882.2, -592.5], [929.1, -669.2]] },
+  { quarter = "cnord", life = "homes", quality = 0.29, points = [[192.0, -223.1], [168.6, -209.7], [148.5, -217.0]] },
+  { quarter = "neuf", life = "new-homes", quality = 0.12, points = [[336.1, -186.6], [327.6, -113.8]] },
+  { quarter = "neuf", life = "homes", quality = 0.25, points = [[347.7, -66.2], [328.0, -67.5], [244.9, -72.7], [189.4, -76.4]] },
+  { quarter = "neuf", life = "new-homes", quality = 0.23, points = [[520.2, 31.4], [538.6, -13.5]] },
+  { quarter = "neuf", life = "new-homes", quality = 0.26, points = [[497.2, 81.1], [492.9, 115.0], [491.6, 125.5], [498.9, 145.6]] },
+  { quarter = "neuf", life = "new-homes", quality = 0.22, points = [[282.3, 62.7], [259.3, 124.2]] },
+  { quarter = "neuf", life = "homes", quality = 0.19, points = [[259.3, 124.2], [243.6, 166.3]] },
+  { quarter = "centre", life = "homes", quality = 0.22, points = [[171.8, 105.4], [172.0, 168.4]] },
+  { quarter = "neuf", life = "new-homes", quality = 0.16, points = [[284.4, 185.3], [302.2, 137.9]] },
+  { quarter = "march", life = "old-homes", quality = 0.32, points = [[210.8, 320.6], [173.8, 345.1]] },
+  { quarter = "march", life = "trade", quality = 0.09, points = [[173.8, 345.1], [128.9, 371.1]] },
+  { quarter = "stade", life = "homes", quality = 0.10, points = [[281.3, 467.4], [310.9, 445.0], [348.9, 404.7], [357.4, 392.1], [366.8, 358.8], [369.0, 258.9]] },
+  { quarter = "march", life = "trade", quality = 0.33, points = [[121.6, 356.9], [97.4, 368.9], [85.1, 385.6]] },
+  { quarter = "march", life = "old-homes", quality = 0.21, points = [[86.0, 312.5], [104.5, 257.4]] },
+  { quarter = "march", life = "trade", quality = 0.05, points = [[86.0, 312.5], [79.2, 338.6], [63.1, 353.2]] },
+  { quarter = "estmid", life = "homes", quality = 0.25, points = [[777.2, -34.7], [696.7, -26.2], [674.9, -11.0]] },
+  { quarter = "estmid", life = "homes", quality = 0.21, points = [[789.6, 19.5], [776.3, 42.5], [772.9, 54.8], [757.5, 126.2]] },
+  { quarter = "hop", life = "homes", quality = 0.22, points = [[1019.2, 7.6], [996.4, -9.5], [953.6, -24.0], [930.6, -29.3]] },
+  { quarter = "mosq", life = "trade", quality = 0.09, points = [[1019.2, 7.6], [1045.7, 12.6], [1095.6, 33.1], [1178.5, 68.2]] },
+  { quarter = "mosq", life = "old-homes", quality = 0.25, points = [[1032.2, 100.3], [1055.8, 88.6], [1063.9, 87.8], [1092.7, 85.5], [1100.1, 85.1], [1136.5, 86.7], [1177.2, 97.4]] },
+  { quarter = "rive", life = "estate", quality = 0.75, paving = true, points = [[628.3, -296.3], [639.4, -339.9], [670.0, -409.1]] },
+  { quarter = "rive", life = "homes", quality = 0.75, paving = true, points = [[628.3, -296.3], [615.1, -250.1]] },
+  { quarter = "rive", life = "homes", quality = 0.75, paving = true, points = [[644.6, -240.3], [657.9, -289.0]] },
+  { quarter = "rive", life = "estate", quality = 0.75, paving = true, points = [[644.6, -240.3], [628.4, -194.0]] },
+  { quarter = "rive", life = "homes", quality = 0.75, paving = true, points = [[591.9, -257.1], [602.6, -302.2]] },
+  { quarter = "rive", life = "estate", quality = 0.75, paving = true, points = [[608.3, -203.8], [625.5, -246.6]] },
+  { quarter = "mosq", life = "old-homes", quality = 0.17, points = [[1006.7, 124.4], [995.9, 192.3], [989.2, 220.0]] },
+  { quarter = "estmid", life = "homes", quality = 0.28, points = [[793.2, 137.0], [814.6, 67.3], [819.4, 38.2]] },
+  { quarter = "estmid", life = "homes", quality = 0.17, points = [[730.9, 121.9], [725.7, 140.4], [726.1, 149.5], [716.3, 170.8]] },
+  { quarter = "estmid", life = "homes", quality = 0.26, points = [[816.5, 208.8], [808.9, 252.4]] },
+  { quarter = "mosq", life = "old-homes", quality = 0.14, points = [[967.7, 215.2], [962.8, 241.8], [956.4, 275.2]] },
+  { quarter = "mosq", life = "old-homes", quality = 0.34, points = [[887.1, 271.5], [891.0, 310.1], [890.9, 325.6], [896.7, 379.2]] },
+  { quarter = "mosq", life = "old-homes", quality = 0.12, points = [[1006.8, 292.7], [996.9, 317.6], [994.2, 344.4], [999.7, 370.7], [1012.5, 394.4], [1038.0, 414.8]] },
+  { quarter = "mosq", life = "old-homes", quality = 0.24, points = [[1006.8, 292.7], [1021.3, 269.9], [1047.0, 236.6], [1060.6, 212.3], [1067.8, 185.7], [1069.4, 175.8], [1082.4, 153.0], [1107.9, 144.7], [1134.6, 141.0]] },
+  { quarter = "pech", life = "old-homes", quality = 0.21, points = [[615.0, 587.3], [636.2, 570.7], [660.6, 559.2], [678.2, 555.6]] },
+  { quarter = "vieux", life = "old-homes", quality = 0.23, points = [[-147.7, -5.0], [-120.8, -7.8], [-90.1, -5.4]] },
+  { quarter = "vieux", life = "old-homes", quality = 0.08, points = [[-153.1, -49.0], [-196.1, -43.6]] },
+  { quarter = "centre", life = "trade", quality = 0.18, points = [[-159.8, -85.0], [-134.8, -94.8], [-100.3, -104.9]] },
+  { quarter = "centre", life = "homes", quality = 0.26, points = [[-174.3, -137.0], [-120.1, -134.9], [-111.1, -134.3]] },
+  { quarter = "vieux", life = "old-homes", quality = 0.30, points = [[-202.3, -96.6], [-228.7, -91.2], [-281.2, -88.7]] },
+  { quarter = "vieux", life = "old-homes", quality = 0.24, points = [[-217.2, -149.6], [-242.6, -140.7], [-284.6, -129.0]] },
+  { quarter = "vieux", life = "old-homes", quality = 0.29, points = [[-208.5, 82.3], [-181.5, 81.9], [-154.5, 80.4], [-127.9, 76.2], [-101.0, 75.2]] },
+  { quarter = "vieux", life = "old-homes", quality = 0.08, points = [[-204.9, 126.1], [-177.3, 125.4], [-157.8, 107.8], [-154.5, 80.4]] },
+  { quarter = "vieux", life = "old-homes", quality = 0.08, points = [[-248.8, 34.8], [-206.1, 45.5]] },
+  { quarter = "vieux", life = "quiet", quality = 0.29, points = [[-252.6, 76.0], [-279.3, 73.8], [-331.3, 87.8], [-338.3, 94.3], [-355.6, 110.4]] },
+  { quarter = "vieux", life = "old-homes", quality = 0.11, points = [[-252.6, 76.0], [-225.4, 70.5], [-208.6, 72.3]] },
+  { quarter = "vieux", life = "old-homes", quality = 0.25, points = [[-248.2, 102.6], [-271.2, 119.0], [-315.3, 150.0], [-333.7, 159.7]] },
+  { quarter = "vieux", life = "old-homes", quality = 0.19, points = [[-233.1, 145.2], [-257.4, 156.8], [-294.5, 182.3]] },
+  { quarter = "vieux", life = "old-homes", quality = 0.16, points = [[-289.4, -33.5], [-263.4, -26.0], [-198.0, -7.9]] },
+  { quarter = "ouest", life = "old-homes", quality = 0.33, points = [[-410.9, -53.9], [-451.4, -30.7]] },
+  { quarter = "vieux", life = "old-homes", quality = 0.26, points = [[-408.9, 108.0], [-435.9, 107.4], [-462.9, 101.3]] },
+  { quarter = "resid", life = "estate", quality = 0.75, paving = true, points = [[841.3, -505.6], [810.8, -473.7]] },
+  { quarter = "resid", life = "estate", quality = 0.75, paving = true, points = [[690.5, -635.0], [703.5, -678.1], [715.8, -695.5]] },
+  { quarter = "centre", life = "homes", quality = 0.08, points = [[88.4, 98.1], [135.8, 105.2]] },
+  { quarter = "nord", life = "homes", quality = 0.30, points = [[185.8, -639.0], [155.0, -560.0]] },
+  { quarter = "gare", life = "trade", quality = 0.35, points = [[110.9, -1050.4], [178.6, -1124.1]] },
+  { quarter = "gare", life = "old-homes", quality = 0.13, points = [[183.1, -1014.4], [168.3, -971.9], [158.5, -923.7]] },
+  { quarter = "gare", life = "homes", quality = 0.10, points = [[-199.5, -1049.0], [-114.2, -1077.4], [-29.9, -1106.9]] },
+  { quarter = "gare", life = "old-homes", quality = 0.19, points = [[-178.6, -978.5], [-137.1, -996.4]] },
+  { quarter = "march", life = "old-homes", quality = 0.28, points = [[147.2, 540.5], [96.7, 561.0]] },
+  { quarter = "sud", life = "homes", quality = 0.22, points = [[190.2, 571.8], [175.0, 623.6], [173.2, 645.5]] },
+  { quarter = "march", life = "homes", quality = 0.34, points = [[13.2, 564.7], [21.4, 539.0], [43.3, 510.7]] },
+  { quarter = "march", life = "old-homes", quality = 0.19, points = [[-37.7, 546.8], [-43.9, 573.2], [-49.2, 613.7]] },
+  { quarter = "march", life = "trade", quality = 0.30, points = [[62.9, 585.9], [52.7, 610.8], [54.4, 631.3]] },
+  { quarter = "bas", life = "lowland", quality = 0.17, points = [[-649.0, 515.8], [-622.1, 513.7], [-571.8, 516.8]] },
+  { quarter = "pech", life = "old-homes", quality = 0.25, points = [[427.5, 587.7], [428.4, 614.6], [438.3, 628.7]] },
+  { quarter = "sud", life = "old-homes", quality = 0.27, points = [[332.2, 499.3], [326.9, 472.2], [310.9, 445.0]] },
+  { quarter = "vieux", life = "trade", quality = 0.35, points = [[-472.5, -33.7], [-461.4, -9.2], [-460.5, 10.7]] },
+  { quarter = "resid", life = "estate", quality = 0.75, paving = true, points = [[824.5, -356.3], [786.1, -379.7], [735.2, -404.7]] },
+  { quarter = "centre", life = "homes", quality = 0.16, points = [[168.6, -209.7], [144.7, -196.3], [129.4, -206.1]] },
+  { quarter = "neuf", life = "homes", quality = 0.19, points = [[328.0, -67.5], [335.4, -112.4]] },
+  { quarter = "neuf", life = "new-homes", quality = 0.28, points = [[244.9, -72.7], [247.7, -124.0]] },
+  { quarter = "neuf", life = "homes", quality = 0.06, points = [[492.9, 115.0], [448.1, 112.4], [404.5, 101.4], [379.1, 90.3]] },
+  { quarter = "estmid", life = "homes", quality = 0.06, points = [[776.3, 42.5], [723.9, 31.1], [669.9, 30.8]] },
+  { quarter = "mosq", life = "old-homes", quality = 0.09, points = [[1095.6, 33.1], [1092.7, 85.5]] },
+  { quarter = "mosq", life = "old-homes", quality = 0.24, points = [[1095.6, 33.1], [1113.1, 11.1], [1121.8, -8.9]] },
+  { quarter = "mosq", life = "old-homes", quality = 0.13, points = [[974.1, 61.6], [956.0, 41.6], [939.6, 20.1], [925.2, 11.9], [919.1, 8.4]] },
+  { quarter = "mosq", life = "trade", quality = 0.10, points = [[1063.9, 87.8], [1068.3, 114.4], [1082.4, 153.0]] },
+  { quarter = "mosq", life = "old-homes", quality = 0.22, points = [[1100.1, 85.1], [1107.9, 144.7]] },
+  { quarter = "mosq", life = "old-homes", quality = 0.16, points = [[1136.5, 86.7], [1134.6, 141.0]] },
+  { quarter = "mosq", life = "old-homes", quality = 0.18, points = [[995.9, 192.3], [1022.2, 198.4], [1060.6, 212.3]] },
+  { quarter = "estmid", life = "homes", quality = 0.06, points = [[814.6, 67.3], [772.9, 54.8]] },
+  { quarter = "estmid", life = "homes", quality = 0.19, points = [[725.7, 140.4], [752.6, 141.9], [765.9, 128.7]] },
+  { quarter = "mosq", life = "trade", quality = 0.11, points = [[962.8, 241.8], [1021.3, 269.9]] },
+  { quarter = "mosq", life = "old-homes", quality = 0.29, points = [[891.0, 310.1], [832.6, 308.0]] },
+  { quarter = "mosq", life = "old-homes", quality = 0.26, points = [[996.9, 317.6], [915.7, 322.4], [890.9, 325.6]] },
+  { quarter = "mosq", life = "old-homes", quality = 0.18, points = [[996.9, 317.6], [1023.0, 327.2], [1076.6, 333.2], [1102.8, 328.1], [1142.7, 307.5]] },
+  { quarter = "mosq", life = "old-homes", quality = 0.16, points = [[1047.0, 236.6], [1103.4, 281.2], [1142.7, 307.5]] },
+  { quarter = "mosq", life = "old-homes", quality = 0.23, points = [[1047.0, 236.6], [1024.3, 222.0], [1003.1, 224.0]] },
+  { quarter = "mosq", life = "old-homes", quality = 0.10, points = [[1067.8, 185.7], [1148.1, 194.5], [1181.9, 206.5]] },
+  { quarter = "centre", life = "trade", quality = 0.27, points = [[-134.8, -94.8], [-130.9, -119.5], [-120.1, -134.9]] },
+  { quarter = "vieux", life = "trade", quality = 0.30, points = [[-228.7, -91.2], [-231.7, -118.2], [-242.6, -140.7]] },
+  { quarter = "vieux", life = "old-homes", quality = 0.16, points = [[-181.5, 81.9], [-184.1, 108.9], [-177.3, 125.4]] },
+  { quarter = "centre", life = "homes", quality = 0.22, points = [[-127.9, 76.2], [-120.3, 103.0], [-120.3, 130.0], [-120.7, 138.9]] },
+  { quarter = "vieux", life = "old-homes", quality = 0.15, points = [[-127.9, 76.2], [-107.9, 29.0]] },
+  { quarter = "vieux", life = "old-homes", quality = 0.29, points = [[-177.3, 125.4], [-151.9, 137.1], [-120.7, 138.9]] },
+  { quarter = "vieux", life = "quiet", quality = 0.13, points = [[-279.3, 73.8], [-288.5, 48.3], [-289.8, 28.4]] },
+  { quarter = "vieux", life = "old-homes", quality = 0.24, points = [[-279.3, 73.8], [-277.6, 101.0], [-271.2, 119.0]] },
+  { quarter = "vieux", life = "old-homes", quality = 0.31, points = [[-338.3, 94.3], [-346.7, 68.8], [-350.1, 36.1]] },
+  { quarter = "vieux", life = "old-homes", quality = 0.32, points = [[-315.3, 150.0], [-330.0, 127.3], [-349.5, 125.6]] },
+  { quarter = "vieux", life = "old-homes", quality = 0.06, points = [[-263.4, -26.0], [-269.1, 0.5], [-273.5, 26.2]] },
+  { quarter = "gare", life = "trade", quality = 0.06, points = [[-114.2, -1077.4], [-96.1, -1036.0], [-94.8, -1011.7]] },
+  { quarter = "march", life = "homes", quality = 0.23, points = [[-43.9, 573.2], [-88.2, 558.2]] },
+  { quarter = "resid", life = "estate", quality = 0.75, paving = true, points = [[786.1, -379.7], [817.5, -413.0]] },
+  { quarter = "mosq", life = "trade", quality = 0.07, points = [[956.0, 41.6], [974.9, 22.0], [999.5, 12.4], [1017.0, 16.3]] },
+  { quarter = "mosq", life = "old-homes", quality = 0.21, points = [[925.2, 11.9], [944.8, -6.6], [953.6, -24.0]] },
+  { quarter = "mosq", life = "old-homes", quality = 0.13, points = [[1022.2, 198.4], [1031.7, 173.3], [1040.8, 114.4]] },
+  { quarter = "mosq", life = "old-homes", quality = 0.14, points = [[915.7, 322.4], [908.4, 295.6], [914.1, 272.0]] },
+  { quarter = "mosq", life = "old-homes", quality = 0.25, points = [[1076.6, 333.2], [1079.7, 359.8], [1097.6, 390.6]] },
+  { quarter = "mosq", life = "old-homes", quality = 0.11, points = [[1103.4, 281.2], [1134.1, 236.9], [1148.1, 194.5]] },
+  { quarter = "mosq", life = "old-homes", quality = 0.19, points = [[1148.1, 194.5], [1158.7, 169.6], [1177.2, 97.4]] },
+  { quarter = "vieux", life = "old-homes", quality = 0.18, points = [[-346.7, 68.8], [-373.8, 69.1], [-404.7, 67.8]] },
+  { quarter = "vieux", life = "trade", quality = 0.20, points = [[-269.1, 0.5], [-241.8, 4.3], [-234.6, 20.9]] },
+  { quarter = "mosq", life = "trade", quality = 0.15, points = [[1079.7, 359.8], [1029.3, 378.8], [1012.5, 394.4]] },
+  { quarter = "vieux", life = "old-homes", quality = 0.20, points = [[-373.8, 69.1], [-368.6, 95.7], [-355.6, 110.4]] },
+  { quarter = "vieux", life = "old-homes", quality = 0.18, points = [[-355.6, 110.4], [-385.7, 113.4], [-408.9, 108.0]] },
+  { quarter = "hill", life = "old-homes", quality = 0.08, points = [[-268.0, -392.0], [-318.0, -412.0], [-366.0, -420.0], [-415.0, -408.0], [-465.0, -412.0]] },
+  { quarter = "hill", life = "old-homes", quality = 0.20, points = [[-268.0, -392.0], [-215.0, -408.0], [-178.0, -400.0], [-137.0, -408.0]] },
+  { quarter = "hill", life = "old-homes", quality = 0.34, points = [[-225.0, -335.0], [-270.0, -312.0], [-325.0, -325.0], [-360.0, -370.0], [-366.0, -420.0], [-340.0, -465.0], [-295.0, -485.0], [-245.0, -478.0]] },
+  { quarter = "hill", life = "old-homes", quality = 0.08, points = [[-360.0, -370.0], [-398.0, -340.0], [-435.0, -300.0]] },
+  { quarter = "hill", life = "old-homes", quality = 0.06, points = [[-325.0, -325.0], [-310.0, -240.0]] },
+  { quarter = "hill", life = "old-homes", quality = 0.28, points = [[-340.0, -465.0], [-375.0, -510.0], [-400.0, -570.0]] },
+  { quarter = "hill", life = "old-homes", quality = 0.08, points = [[-295.0, -485.0], [-288.0, -535.0], [-270.0, -593.0]] },
+  { quarter = "hill", life = "old-homes", quality = 0.35, points = [[-150.0, -265.0], [-170.0, -265.0], [-190.0, -300.0], [-225.0, -335.0], [-268.0, -392.0], [-245.0, -478.0], [-205.0, -540.0]] },
+  { quarter = "hill", life = "old-homes", quality = 0.10, points = [[-350.0, -650.0], [-352.0, -600.0]] },
+  { quarter = "hill", life = "old-homes", quality = 0.20, points = [[-440.0, -520.0], [-484.0, -545.0], [-468.0, -588.0], [-400.0, -570.0]] },
+  { quarter = "hill", life = "old-homes", quality = 0.18, points = [[-352.0, -600.0], [-270.0, -593.0], [-160.0, -580.0]] },
+  { quarter = "hill", life = "old-homes", quality = 0.15, points = [[-352.0, -600.0], [-400.0, -570.0], [-440.0, -520.0], [-465.0, -465.0], [-465.0, -412.0], [-462.0, -360.0], [-435.0, -300.0], [-385.0, -255.0], [-310.0, -240.0], [-230.0, -245.0], [-170.0, -265.0]] },
+  { quarter = "minist", life = "avenue", quality = 0.94, points = [[45.0, -580.0], [81.3, -574.3], [155.0, -560.0], [164.9, -556.7]] },  # avenue des ministeres
+  { quarter = "minist", life = "ministries", quality = 0.94, points = [[164.9, -556.7], [361.5, -483.9], [380.0, -470.0]] },  # avenue des ministeres
+  { quarter = "resid", life = "ministries", quality = 0.86, points = [[420.0, -470.0], [467.7, -443.8], [503.7, -433.5], [538.2, -427.9]] },  # avenue des ministeres
+  { quarter = "resid", life = "open-road", quality = 0.86, points = [[538.2, -427.9], [578.2, -432.2]] },  # avenue des ministeres
+  { quarter = "resid", life = "avenue", quality = 0.86, points = [[578.2, -432.2], [653.2, -450.6]] },  # avenue des ministeres
+  { quarter = "resid", life = "estate", quality = 0.86, points = [[653.2, -450.6], [709.0, -461.5], [760.0, -470.0], [770.3, -470.8], [810.8, -473.7], [852.5, -477.4], [870.0, -480.0], [891.9, -487.4], [947.4, -512.8]] },  # avenue des ministeres
+  { quarter = "resid", life = "open-road", quality = 0.86, points = [[947.4, -512.8], [1065.0, -570.0], [1185.0, -610.0]] },  # avenue des ministeres
+  { quarter = "usines", life = "ministries", quality = 0.89, points = [[400.0, -490.0], [405.9, -513.7], [411.9, -557.4], [412.0, -600.0]] },  # route des usines
+  { quarter = "usines", life = "avenue", quality = 0.89, points = [[412.0, -600.0], [400.3, -640.7], [382.8, -680.4], [372.0, -720.0], [372.0, -760.4], [378.7, -800.7], [392.0, -840.0], [413.7, -879.1], [442.1, -917.0]] },  # route des usines
+  { quarter = "usines", life = "open-road", quality = 0.89, points = [[442.1, -917.0], [472.0, -950.0], [501.3, -977.5], [532.1, -1000.0], [565.0, -1015.0], [600.5, -1019.9], [638.1, -1017.3], [677.0, -1012.0], [755.9, -991.8], [800.0, -985.0], [848.2, -987.1]] },  # route des usines
+  { quarter = "usines", life = "homes", quality = 0.89, points = [[848.2, -987.1], [960.0, -1000.0]] },  # route des usines
+  { quarter = "usines", life = "open-road", quality = 0.89, points = [[960.0, -1000.0], [1002.0, -1001.9], [1138.0, -1007.9], [1185.0, -1010.0]] },  # route des usines
+  { quarter = "cnord", life = "ministries", quality = 0.25, points = [[385.9, -455.9], [375.9, -434.6], [351.9, -399.3], [314.5, -353.7]] },  # diagonale
+  { quarter = "cnord", life = "avenue", quality = 0.25, points = [[314.5, -353.7], [266.4, -305.5], [225.0, -270.0], [187.6, -242.4], [148.5, -217.0], [129.4, -206.1]] },  # diagonale
+  { quarter = "cnord", life = "axis", quality = 0.25, points = [[129.4, -206.1], [73.0, -177.8], [0.0, -150.0]] },  # diagonale
+  { quarter = "neuf", life = "ministries", quality = 0.89, points = [[400.0, -450.0], [414.4, -426.3], [440.0, -340.0]] },  # avenue neuve
+  { quarter = "neuf", life = "open-road", quality = 0.89, points = [[440.0, -340.0], [450.8, -260.2], [450.6, -178.1]] },  # avenue neuve
+  { quarter = "neuf", life = "avenue", quality = 0.89, points = [[450.6, -178.1], [449.4, -164.6], [440.0, -92.0], [434.5, -64.9], [419.4, -2.5], [405.0, 40.0], [379.1, 90.3], [374.9, 97.3], [345.0, 150.0], [326.0, 202.3], [318.5, 224.8]] },  # avenue neuve
+  { quarter = "neuf", life = "open-road", quality = 0.89, points = [[318.5, 224.8], [300.0, 260.0], [272.2, 291.9], [221.6, 333.9]] },  # avenue neuve
+  { quarter = "neuf", life = "trade", quality = 0.89, points = [[221.6, 333.9], [183.0, 360.7], [137.8, 387.5], [100.0, 408.2], [60.0, 430.0]] },  # avenue neuve
+  { quarter = "minist", life = "ministries", quality = 0.94, points = [[420.0, -470.0], [414.1, -455.9], [400.0, -450.0], [385.9, -455.9], [380.0, -470.0], [385.9, -484.1], [400.0, -490.0], [414.1, -484.1], [420.0, -470.0]] },  # le rond-point
+  { quarter = "stade", life = "trade", quality = 0.60, points = [[458.0, 258.3], [385.0, 330.0], [385.0, 352.0], [385.0, 400.0], [385.0, 471.0], [385.0, 500.0]] },
+  { quarter = "sud", life = "old-homes", quality = 0.05, points = [[358.8, 504.0], [385.0, 500.0], [420.0, 505.0], [480.0, 490.0], [563.2, 456.1]] },
+  { quarter = "stade", life = "old-homes", quality = 0.25, points = [[366.8, 358.8], [385.0, 352.0]] },
+  { quarter = "centre", life = "old-homes", quality = 0.15, points = [[-120.3, 130.0], [-72.0, 111.7]] },
+  { quarter = "centre", life = "old-homes", quality = 0.15, points = [[-93.9, -48.7], [0.0, -62.7]] },
+  { quarter = "centre", life = "old-homes", quality = 0.15, points = [[-178.9, 152.9], [-80.9, 176.3]] },
+  { quarter = "univ", life = "homes", quality = 0.14, points = [[-512.1, -892.6], [-479.7, -923.8]] },
+  { quarter = "mosq", life = "old-homes", quality = 0.21, points = [[902.0, 60.0], [922.6, 76.0]] },
+  { quarter = "mosq", life = "old-homes", quality = 0.15, points = [[965.0, 109.2], [1006.7, 124.4], [1015.8, 126.6]] },
+  { quarter = "casses", life = "quiet", quality = 0.31, points = [[897.5, -876.0], [947.5, -855.5]] },
+  { quarter = "casses", life = "quarry", quality = 0.15, points = [[1150.0, -800.0], [1006.0, -806.0], [1002.0, -1001.9]] },  # around the pit
+  { quarter = "casses", life = "quarry", quality = 0.05, points = [[1150.0, -800.0], [1143.0, -936.0], [1138.0, -1007.9]] },  # through the pit
+  { quarter = "hop", life = "homes", quality = 0.34, points = [[1032.2, -35.4], [1063.6, -165.9], [1103.4, -261.0], [1056.4, -359.3]] },
+  { quarter = "hop", life = "homes", quality = 0.30, points = [[1063.6, -165.9], [1146.6, -133.9], [1121.8, -8.9]] },
+  { quarter = "hop", life = "old-homes", quality = 0.20, points = [[1103.4, -261.0], [1180.0, -234.4]] },
+  { quarter = "hop", life = "trade", quality = 0.20, points = [[958.4, -132.2], [860.0, -156.0], [800.0, -150.0], [772.1, -102.4]] },
+  { quarter = "port", life = "port", quality = 0.27, points = [[1103.7, 653.7], [1105.9, 608.8], [1118.3, 538.5], [1137.9, 468.7], [1038.0, 414.8]] },
+  { quarter = "port", life = "port", quality = 0.14, points = [[1118.3, 538.5], [1180.3, 549.9]] },
+  { quarter = "port", life = "port", quality = 0.31, points = [[907.7, 637.6], [896.9, 690.5]] },
+  { quarter = "mosq", life = "old-homes", quality = 0.31, points = [[1008.1, 51.2], [982.7, 53.4], [974.1, 61.6], [963.2, 72.1]] },
+]
+
+# The large power lines. The first one starts at the power station, each other one at a line before it.
+power = [
+  [[392.0, -840.0], [271.0, -890.8], [214.9, -909.4], [158.5, -923.7], [125.0, -930.0], [82.6, -932.6], [0.0, -930.0], [-3.5, -965.6], [-6.9, -1030.3]],
+  [[392.0, -840.0], [378.7, -800.7], [372.0, -760.4], [372.0, -720.0], [382.8, -680.4], [400.3, -640.7], [412.0, -600.0], [411.9, -557.4], [405.9, -513.7], [400.0, -490.0], [414.1, -484.1]],
+  [[414.1, -484.1], [400.0, -490.0], [385.9, -484.1], [380.0, -470.0], [361.5, -483.9], [164.9, -556.7], [155.0, -560.0], [81.3, -574.3], [45.0, -580.0], [-82.0, -592.0], [-124.1, -587.5], [-160.0, -580.0]],
+  [[414.1, -484.1], [420.0, -470.0], [467.7, -443.8], [503.7, -433.5], [538.2, -427.9], [578.2, -432.2], [653.2, -450.6], [709.0, -461.5], [760.0, -470.0], [770.3, -470.8], [810.8, -473.7], [852.5, -477.4], [870.0, -480.0], [891.9, -487.4], [947.4, -512.8], [1065.0, -570.0]],
+  [[45.0, -580.0], [17.4, -480.3], [10.0, -450.0], [4.8, -409.3], [1.4, -352.5], [0.0, -330.0], [0.0, -279.4], [0.0, -150.0], [0.0, -124.0], [0.0, -62.7], [0.0, -6.1], [0.0, 30.0], [0.0, 53.2], [0.0, 91.2], [0.0, 113.2], [0.0, 172.6], [0.0, 230.0], [10.2, 296.7], [13.8, 312.0], [26.0, 350.8], [60.0, 430.0]],
+  [[0.0, -150.0], [42.6, -142.1], [73.8, -136.3], [130.0, -128.0], [194.3, -125.5], [247.7, -124.0], [280.0, -122.0], [327.6, -113.8], [335.4, -112.4], [351.0, -109.1], [406.6, -97.7], [440.0, -92.0], [485.5, -92.4], [541.7, -100.8], [612.5, -116.0], [642.1, -128.4], [650.0, -128.0], [772.1, -102.4], [882.4, -74.3], [940.0, -60.0], [930.6, -29.3], [919.1, 8.4], [902.0, 60.0], [861.9, 153.4], [852.0, 180.0], [841.5, 219.6], [834.3, 259.3], [832.0, 300.0], [832.6, 308.0], [835.1, 343.5], [843.0, 388.1], [856.0, 430.0], [875.4, 466.5], [907.4, 510.6], [1000.0, 650.0]],
+  [[440.0, -92.0], [434.5, -64.9], [419.4, -2.5], [405.0, 40.0], [379.1, 90.3], [374.9, 97.3], [345.0, 150.0], [412.8, 209.2], [458.0, 258.3], [505.0, 325.0]],
+  [[0.0, -150.0], [-128.3, -173.2], [-200.0, -180.0], [-224.3, -180.0], [-293.5, -177.0], [-330.0, -172.0], [-371.3, -162.3], [-411.5, -148.8], [-450.0, -130.0], [-477.3, -111.7], [-508.9, -86.6], [-555.0, -40.0], [-583.8, -0.4], [-593.4, 16.5], [-609.0, 43.7], [-628.0, 90.0], [-639.7, 138.9], [-645.3, 190.0], [-645.0, 240.0], [-637.4, 288.1], [-624.0, 335.2], [-610.0, 380.0]],
+]

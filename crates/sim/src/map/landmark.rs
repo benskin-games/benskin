@@ -1,5 +1,5 @@
-//! The landmarks of the neighbourhoods around the centre: each one shows from far away, so that a
-//! rider finds the way without the map.
+//! What always stands at one spot: the hut of the police, the stadium, and what the parts of a town put
+//! at a spot of their own.
 
 use crate::{
     arena::Arena,
@@ -8,46 +8,10 @@ use crate::{
     scrapyards,
 };
 
-use super::{Building, BuildingKind, Lot, Map, PASSAGE, Place, PlaceKind};
+use super::{Building, BuildingKind, Lot, Map, PASSAGE, Place, PlaceKind, Street};
 
-/// What stands at a place.
-struct Landmark {
-    kind: BuildingKind,
-    /// How far from the middle of the place it is.
-    beside: (f32, f32),
-    /// Which way it looks.
-    towards: (f32, f32),
-}
-
-fn landmark(region: Region, place: PlaceKind) -> Option<Landmark> {
-    let (kind, beside, towards) = match place {
-        // The round hall is in the large town only.
-        PlaceKind::Market if region == Region::LargeTown => {
-            (BuildingKind::MarketHall, (26.0, -18.0), (0.0, 1.0))
-        }
-        PlaceKind::BusStation => (BuildingKind::StationGate, (-22.0, -11.5), (0.0, 1.0)),
-        PlaceKind::HousingEstate => (BuildingKind::WaterTower, (16.0, 16.0), (0.0, -1.0)),
-        PlaceKind::Lowland => (BuildingKind::ChiefHall, (20.0, -22.0), (-1.0, 0.0)),
-        // Its arm reaches over the ships. It stands on the quay, away from the gate.
-        PlaceKind::Port => (BuildingKind::QuayCrane, (-180.0, 250.0), (0.0, 1.0)),
-        PlaceKind::Ministries => (BuildingKind::MinistryTower, (19.0, 0.0), (-1.0, 0.0)),
-        // A place without a landmark yet.
-        _ => return None,
-    };
-    Some(Landmark { kind, beside, towards })
-}
-
-/// Puts each landmark at its place. It takes the place of the houses there, so that all others stay
-/// where they are.
-pub(super) fn raise(region: Region, places: &[Place], buildings: &mut Vec<Building>) {
-    for place in places {
-        let Some(Landmark { kind, beside, towards }) = landmark(region, place.kind) else {
-            continue;
-        };
-        let middle = (place.at.0 + beside.0, place.at.1 + beside.1);
-        put(kind, middle, towards, buildings);
-    }
-    // The stadium has many parts.
+/// Builds the stadium and the scrapyards, on a map that has them. They have many parts.
+pub(super) fn raise(places: &[Place], buildings: &mut Vec<Building>) {
     if let Some(arena) = Arena::of(places) {
         arena.raise(buildings);
     }
@@ -76,13 +40,6 @@ pub(super) fn raise_the_standing(region: Region, buildings: &mut Vec<Building>) 
     buildings.extend(standing);
 }
 
-fn put(kind: BuildingKind, middle: (f32, f32), towards: (f32, f32), buildings: &mut Vec<Building>) {
-    let new = building(kind, middle, towards);
-    let around = new.area.grown(PASSAGE);
-    buildings.retain(|it| !it.area.overlaps(around));
-    buildings.push(new);
-}
-
 fn building(kind: BuildingKind, middle: (f32, f32), towards: (f32, f32)) -> Building {
     let (width, depth, height) = kind.size();
     let area = Lot::around(middle, (width / 2.0, depth / 2.0), (towards.1, -towards.0));
@@ -90,6 +47,13 @@ fn building(kind: BuildingKind, middle: (f32, f32), towards: (f32, f32)) -> Buil
 }
 
 impl Map {
+    /// The direction of the street through a place, towards the highest `z`.
+    fn ahead_at(&self, at: (f32, f32)) -> (f32, f32) {
+        let street = self.streets.iter().find(|street| street.passes(at));
+        let (x, z) = street.map_or((0.0, 1.0), Street::ahead);
+        if z < 0.0 { (-x, -z) } else { (x, z) }
+    }
+
     /// The buildings that are always there.
     pub(super) fn landmarks(&self) -> Vec<Building> {
         let mut landmarks = Vec::new();
@@ -98,9 +62,11 @@ impl Map {
                 let kind = BuildingKind::PoliceHut;
                 let (width, depth, height) = kind.size();
                 // The players see its porch, and the bikes have room beside the road.
-                let middle = (place.at.0 + 7.4 + depth / 2.0, place.at.1);
-                let area = Lot::around(middle, (width / 2.0, depth / 2.0), (0.0, 1.0));
-                landmarks.push(Building { kind, area, height, towards: (-1.0, 0.0), variant: 0 });
+                let (x, z) = self.ahead_at(place.at);
+                let away = 7.4 + depth / 2.0;
+                let middle = (place.at.0 + z * away, place.at.1 - x * away);
+                let area = Lot::around(middle, (width / 2.0, depth / 2.0), (x, z));
+                landmarks.push(Building { kind, area, height, towards: (-z, x), variant: 0 });
             }
         }
         landmarks

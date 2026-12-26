@@ -20,12 +20,6 @@ impl Map {
         crossings
     }
 
-    /// The map without the streets that came after the first three neighbourhoods.
-    pub(super) fn before_it_grew(&self) -> Self {
-        let streets = self.streets[..self.first_streets].to_vec();
-        Self { streets, older_streets: self.first_streets, ..self.clone() }
-    }
-
     /// The crossings, the bends and the ends of the streets: a rider goes straight from one to the
     /// next.
     #[must_use]

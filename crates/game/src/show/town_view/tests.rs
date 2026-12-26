@@ -21,6 +21,7 @@ use crate::{
 mod ahead;
 mod far_boxes;
 mod far_inside;
+mod moving;
 mod solids;
 mod standing;
 
@@ -166,7 +167,9 @@ fn every_model_fits_its_ground_and_the_town_fits_the_lowest_tier() {
                     // The camera is 4 metres above the road.
                     let near = at.distance(eye).hypot(4.0);
                     let reach = look.reach(Level::Light);
-                    let last = look.last_seen(Level::Light).unwrap_or(250.0);
+                    // Up to where `town.rs` keeps it, when it does not go away before.
+                    let kept = if look.is_plant() { 250.0 } else { 440.0 };
+                    let last = look.last_seen(Level::Light).unwrap_or(kept);
                     let gone = if look.stands_alone() { last } else { reach.middle };
                     if near > gone || !shows(at, look.size().xz().length() / 2.0) {
                         continue;

@@ -1,29 +1,18 @@
-//! The quarry, behind the housing estate: a hill that people cut away, dust, and trucks of sand.
+//! The quarry, beside the road to the toll: a hill that people cut away, dust, and trucks of sand.
 //!
 //! The good track goes around the pit. The short one goes through it, below the walls of rock and
 //! past the machines.
 
-use super::{Area, Point, Quarter, Standing, Zone, lane};
-use crate::{
-    map::{Building, BuildingKind, Layout, Life, Place, PlaceKind, Street},
-    soil::Soil,
-};
+use super::{Point, Standing};
+use crate::map::{Building, BuildingKind, Life, Street};
 
-/// Its ground.
-const AREA: Area = Area { low: (970.0, -680.0), high: (1190.0, -340.0) };
+/// The track of the trucks from the end of the pit, around it and out to the road.
+const AROUND: [Point; 3] = [(1150.0, -800.0), (1006.0, -806.0), (1002.0, -1001.9)];
+/// Through the pit. The file of the town has both tracks too.
+const THROUGH: [Point; 3] = [(1150.0, -800.0), (1143.0, -936.0), (1138.0, -1007.9)];
 
-/// The track of the trucks, from the estate around the cut and down to the hospital.
-const AROUND: [Point; 5] =
-    [(920.0, -550.0), (1010.0, -560.0), (1120.0, -600.0), (1140.0, -480.0), (1130.0, -280.0)];
-/// Through the cut.
-const THROUGH: [Point; 3] = [(1010.0, -560.0), (1050.0, -430.0), (1130.0, -280.0)];
-
-fn around() -> Vec<Street> {
-    lane(&AROUND, 0.15, Life::Quarry)
-}
-
-fn through() -> Vec<Street> {
-    lane(&THROUGH, 0.05, Life::Quarry)
+fn track(points: &[Point; 3]) -> [Street; 2] {
+    [0, 1].map(|part| Street::new(points[part], points[part + 1], 0.0, Life::Quarry))
 }
 
 /// What stands beside each part of the two tracks: on which side, how far along the track its middle
@@ -36,12 +25,12 @@ pub(super) fn standing() -> impl Iterator<Item = Standing> {
     // Along the direction of the track.
     const RIGHT: f32 = 1.0;
     const LEFT: f32 = -1.0;
-    let (around, through) = (around(), through());
+    let (around, through) = (track(&AROUND), track(&THROUGH));
     [
-        (around[0], RIGHT, 62.0, 8.6, Weighbridge),
-        (around[1], LEFT, 62.0, 8.1, QuarryCorner),
-        (around[2], LEFT, 56.0, 9.0, QuarryFace),
-        (around[2], LEFT, 90.0, 9.0, QuarryFace),
+        (around[1], LEFT, 150.0, 8.6, Weighbridge),
+        (around[0], LEFT, 72.0, 8.1, QuarryCorner),
+        (around[1], LEFT, 40.0, 9.0, QuarryFace),
+        (around[1], LEFT, 74.0, 9.0, QuarryFace),
         (through[0], RIGHT, 17.0, 9.0, Digger),
         (through[0], RIGHT, 45.0, 9.0, QuarryFace),
         (through[0], RIGHT, 78.0, 9.0, QuarryFace),
@@ -63,11 +52,16 @@ pub(super) fn standing() -> impl Iterator<Item = Standing> {
     })
 }
 
-pub(super) fn quarter() -> Quarter {
-    let places = vec![Place { kind: PlaceKind::Quarry, at: AROUND[1] }];
-    Quarter {
-        places,
-        zone: Zone { area: AREA, layout: Layout::Winding, soil: Soil::RedClay },
-        lanes: vec![around(), through()],
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::map::Map;
+
+    #[test]
+    fn the_tracks_of_the_town_are_the_ones_that_everything_stands_beside() {
+        let map = Map::first(21);
+        for track in [track(&AROUND), track(&THROUGH)].iter().flatten() {
+            assert!(map.streets.iter().any(|it| (it.from, it.to) == (track.from, track.to)));
+        }
     }
 }

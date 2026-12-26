@@ -7,7 +7,7 @@
 use crate::{
     layout,
     region::{Gate, Region},
-    shortcut::{self, Shortcut},
+    shortcut::Shortcut,
     soil::Soil,
     water::Waters,
 };
@@ -49,7 +49,7 @@ pub(crate) const PASSAGE: f32 = 2.5;
 /// Lamps, poles and houses keep their place, and the asphalt stays free.
 pub(crate) const PARKED: (f32, f32) = (9.0, 5.25);
 /// Where a driver deposits money in the large town. It is off the road on purpose: a deposit costs a detour.
-pub const KIOSK: (f32, f32) = (16.0, -137.0);
+pub const KIOSK: (f32, f32) = (16.0, -126.0);
 /// Where a driver repairs the bike in the large town: after the worst potholes, and off the road like the kiosk.
 pub const WORKSHOP: (f32, f32) = (-16.0, -240.0);
 /// Free ground around each of the two, on each side of its middle: up to the road, and so that a
@@ -150,12 +150,6 @@ pub struct Map {
     pub places: Vec<Place>,
     /// Every street. The main ones come first.
     pub streets: Vec<Street>,
-    /// How many of them belong to the first three neighbourhoods. What stands beside those was there
-    /// before the others: no newer street moves it.
-    pub first_streets: usize,
-    /// How many belong to the first seven. What stands beside each later one has random numbers of its
-    /// own, so that a change in one quarter moves no house of another.
-    pub older_streets: usize,
     /// The crossroads with street lamps on two corners.
     pub lit: Vec<(f32, f32)>,
     /// The speed bumps: before crossings, beside homes, and where a fast road meets a place.
@@ -181,7 +175,7 @@ impl Map {
     /// The map of this region. The same seed always gives the same one.
     #[must_use]
     pub fn of(region: Region, seed: u32) -> Self {
-        layout::regions::map(region, seed).unwrap_or_else(|| Self::first(seed))
+        layout::regions::map(region, seed)
     }
 
     /// The kiosk and the workshop, where the map has them: the ground around both stays free.
@@ -189,76 +183,17 @@ impl Map {
         self.kiosk.into_iter().chain(self.workshop)
     }
 
-    /// The whole large town: the crossroads neighbourhood, the others around it, and the roads between
-    /// them.
+    /// The large town.
     #[must_use]
     pub fn first(seed: u32) -> Self {
-        let laid = |x, z, is_across| SpeedBump { kind: BumpKind::Laid, at: (x, z), is_across };
-        let zones = layout::zones(seed);
-        let mut ground: Vec<Area> = zones.iter().map(|zone| zone.area).collect();
-        ground.push(Area { low: (-STRIP, -860.0), high: (STRIP, 300.0) });
-        ground.extend(layout::open_land());
-        let (streets, [first_streets, older_streets]) = layout::streets(seed);
-        let mut places = vec![
-            Place { kind: PlaceKind::Crossroads, at: (0.0, -150.0) },
-            Place { kind: PlaceKind::PoliceCheck, at: (0.0, -470.0) },
-        ];
-        places.extend(layout::places(seed));
-        let waters = layout::waters(&streets).on(ground.iter().flat_map(Area::squares));
-        let mut map = Self {
-            region: Region::LargeTown,
-            seed,
-            zones,
-            ground,
-            places,
-            streets,
-            first_streets,
-            older_streets,
-            lit: vec![
-                (0.0, -150.0),
-                (0.0, 90.0),
-                (120.0, -150.0),
-                (320.0, -30.0),
-                (320.0, 90.0),
-                (0.0, 430.0),
-                (0.0, -1010.0),
-            ],
-            bumps: vec![
-                // The people of the main street built two, before the traders' lane and the axis.
-                SpeedBump::built(-60.0),
-                SpeedBump::built(-130.0),
-                // The two ends of the good road out.
-                SpeedBump::built(-345.0),
-                SpeedBump::built(-595.0),
-                // The heavy axis, before each crossing.
-                laid(-100.0, -150.0, true),
-                laid(-22.0, -150.0, true),
-                laid(22.0, -150.0, true),
-                laid(100.0, -150.0, true),
-                // The street of houses.
-                laid(120.0, 30.0, false),
-                laid(120.0, -45.0, false),
-                // The estate, where the good road goes through it.
-                laid(760.0, -430.0, false),
-                laid(760.0, -590.0, false),
-            ],
-            shortcuts: Vec::new(),
-            waters,
-            gates: vec![layout::gate()],
-            kiosk: Some(KIOSK),
-            workshop: Some(WORKSHOP),
-            hills: Vec::new(),
-        };
-        // They go where the houses leave room.
-        map.shortcuts = shortcut::places::find(&map);
-        map
+        Self::of(Region::LargeTown, seed)
     }
 
     /// The large power lines, each from its source to its end. The first ones start at the power
     /// station. Only the large town has any.
     #[must_use]
-    pub fn power_lines(&self) -> &'static [&'static [(f32, f32)]] {
-        if self.region == Region::LargeTown { layout::power_lines() } else { &[] }
+    pub fn power_lines(&self) -> &'static [Vec<(f32, f32)>] {
+        layout::power_lines(self.region)
     }
 
     /// The two ends of the main street along `z`, the lowest one first. It always lies at `x` 0.

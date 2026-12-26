@@ -31,10 +31,10 @@ streets that are there now are the least that a quarter needs to join the town.
 | Stadium | `stadium.rs`, and `arena.rs` for the stadium itself | `x` 350 to 730, `z` 200 to 560 | The stadium, bars, a small market |
 | Plantations | `plantation.rs` | `x` -450 to -190, `z` 200 to 400 | Bananas, cocoa, the cattle market |
 | Fishermen | `fishers.rs` | `x` 350 to 730, `z` 560 to 800 | A village, boats, the beach |
-| Hospital | `hospital.rs` | `x` 790 to 1190, `z` -340 to 0 | A large hospital, schools, people in a hurry |
+| Hospital | `hospital.rs` | `x` 830 to 1100, `z` -310 to -30 | A large hospital, schools, people in a hurry |
 | Mosque | `mosque.rs` | `x` 790 to 1190, `z` 0 to 380 | Tailors, grilled meat, narrow lanes |
-| Port | `port.rs` | `x` 790 to 1190, `z` 380 to 760 | Containers, trucks, customs, a bit of beach |
-| Quarry | `quarry.rs` | `x` 970 to 1190, `z` -680 to -340 | A hill that people cut away, dust |
+| Port | `port.rs` | `x` 900 to 1110, `z` 560 to 720 | Containers, trucks, customs, a bit of beach |
+| Quarry | `quarry.rs` | `x` 1000 to 1190, `z` -1010 to -800 | A hill that people cut away, dust |
 | Scrapyards | `scrapyards.rs`, and `crates/sim/src/scrapyards.rs` for the yards | `x` 790 to 1130, `z` -980 to -860 | Wrecks, mechanics, cheap parts |
 
 `trunk.rs` holds the large roads between them. Nobody changes it alone: every quarter depends on it.

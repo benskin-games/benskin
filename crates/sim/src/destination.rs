@@ -163,7 +163,7 @@ fn has_a_door(kind: BuildingKind) -> bool {
     use BuildingKind::{
         CarvedPoles, ContainerLifter, Containers, Display, EngineRow, FlagMast, Floodlight,
         Forklift, Goal, Goods, Logs, MechanicShed, OpenContainer, PanelRack, PartsShop, PoliceHut,
-        PortGoods, PortTruck, QuayCrane, SchoolBell, ScrapFence, ScrapGate, ScrapHeap,
+        PortGate, PortGoods, PortTruck, QuayCrane, SchoolBell, ScrapFence, ScrapGate, ScrapHeap,
         StadiumStand, StadiumTerrace, StadiumWall, Stretcher, Terrace, Unfinished, Walkway,
         WaterTower, WreckCar, WreckHatchback, WreckMinibus, WreckStack, YardCrane,
     };
@@ -203,7 +203,8 @@ fn has_a_door(kind: BuildingKind) -> bool {
         && !is_a_machine
         && !is_scrap
         && !kind.is_of_a_quarry()
-        && !matches!(kind, Goods | Terrace | Display | PoliceHut | Unfinished | WaterTower)
+        // The door at the gate of the port is that of the customs beside it.
+        && !matches!(kind, PortGate | Goods | Terrace | Display | PoliceHut | Unfinished | WaterTower)
 }
 
 /// The side of the road in front of a building.
@@ -224,9 +225,9 @@ mod tests {
         Destinations::of(&Map::first(1))
     }
 
-    /// Where people wave: beside the main street and the road out.
+    /// Where people wave: beside the main street.
     fn pickups() -> impl Iterator<Item = (f32, f32)> {
-        (-850_i16..=290).step_by(10).map(|z| (6.0, f32::from(z)))
+        (-320_i16..=220).step_by(10).map(|z| (6.0, f32::from(z)))
     }
 
     const ROLLS: [f32; 5] = [0.0, 0.25, 0.5, 0.75, 0.999];
@@ -285,12 +286,11 @@ mod tests {
     fn the_way_follows_the_streets() {
         let places = destinations();
         // Along the main street, then along the axis.
-        assert_eq!(places.metres((0.0, 0.0), (100.0, -150.0)), 250.0);
-        assert_eq!(places.metres((0.0, 0.0), (0.0, -100.0)), 100.0);
-        // From the axis to the homes in the east.
-        assert_eq!(places.metres((-60.0, -150.0), (120.0, -100.0)), 230.0);
-        // A lane that bends is longer than the straight line between its ends.
-        let around = places.metres((-120.0, 90.0), (-112.0, -30.0));
-        assert!((125.0..130.0).contains(&around), "{around}");
+        let axis = places.metres((0.0, 0.0), (-128.3, -173.2));
+        assert!((axis - 280.4).abs() < 0.5, "{axis}");
+        assert!((places.metres((0.0, 0.0), (0.0, -100.0)) - 100.0).abs() < 0.01);
+        // A road that bends is longer than the straight line between its ends.
+        let around = places.metres((0.0, -150.0), (440.0, -92.0));
+        assert!((445.0..480.0).contains(&around), "{around}");
     }
 }
