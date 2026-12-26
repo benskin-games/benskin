@@ -21,7 +21,7 @@ use crate::{
     },
     ground::{PIECE_LENGTH, Shape, Town, squares},
     mirror::not_mirrored,
-    travel::{MapStage, OnEachMap},
+    travel::{MakesAhead, MapStage, OfAMap, OnEachMap, ThisMap},
     view::{Earth, earth_mesh},
 };
 
@@ -55,33 +55,52 @@ pub struct BeyondPlugin;
 
 impl Plugin for BeyondPlugin {
     fn build(&self, app: &mut App) {
-        app.on_each_map(MapStage::After, || spawn);
+        app.makes_ahead::<Around>().on_each_map(MapStage::After, || spawn);
+    }
+}
+
+/// The meshes of all that lies around a map.
+#[derive(Default)]
+struct Around {
+    roads: Vec<Mesh>,
+    land: Vec<Mesh>,
+}
+
+impl OfAMap for Around {
+    fn of(town: &Town, shape: &Shape) -> Self {
+        if !goes_on(&town.0) {
+            return Self::default();
+        }
+        let beyond = Beyond::of(&town.0, &shape.0);
+        let land = beyond.parts(&town.0).into_iter().map(|land| {
+            let dry = vec![[0.0; 2]; land.corners.len()];
+            earth_mesh(land.corners, land.normals, dry, land.triangles)
+        });
+        Self {
+            roads: beyond.roads.iter().map(|road| road.mesh(&beyond)).collect(),
+            land: land.collect(),
+        }
     }
 }
 
 fn spawn(
     mut commands: Commands,
-    (shape, town, earth): (Res<Shape>, Res<Town>, Res<Earth>),
+    (map, earth): (ThisMap, Res<Earth>),
     mut meshes: ResMut<Assets<Mesh>>,
     mut materials: ResMut<Assets<StandardMaterial>>,
 ) {
-    if !goes_on(&town.0) {
-        return;
-    }
-    let beyond = Beyond::of(&town.0, &shape.0);
+    let Around { roads, land } = map.part();
     let paint = materials.add(StandardMaterial { reflectance: 0.0, ..default() });
-    for road in &beyond.roads {
+    for road in roads {
         commands.spawn((
             Name::new("Road beyond"),
-            Mesh3d(meshes.add(road.mesh(&beyond))),
+            Mesh3d(meshes.add(road)),
             MeshMaterial3d(paint.clone()),
             NotShadowCaster,
             not_mirrored(),
         ));
     }
-    for land in beyond.parts(&town.0) {
-        let dry = vec![[0.0; 2]; land.corners.len()];
-        let mesh = earth_mesh(land.corners, land.normals, dry, land.triangles);
+    for mesh in land {
         commands.spawn((
             Name::new("Land beyond"),
             Mesh3d(meshes.add(mesh)),

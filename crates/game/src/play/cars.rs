@@ -27,7 +27,7 @@ use crate::{
     parts::Obstructs,
     seeds::{Behaviour, Dice, Seeds},
     standing,
-    travel::{MapStage, OnEachMap},
+    travel::{MakesAhead, MapStage, OfAMap, OnEachMap, ThisMap},
 };
 
 /// The feeler in front of a car: how high above the road it starts, how high it is and how long, in
@@ -117,6 +117,7 @@ impl Plugin for CarsPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<Cars>()
             .init_resource::<Seeds>()
+            .makes_ahead::<Lanes>()
             .on_each_map(MapStage::After, || spawn)
             .add_systems(
                 FixedUpdate,
@@ -129,7 +130,7 @@ impl Plugin for CarsPlugin {
 }
 
 /// Where cars may drive.
-#[derive(Resource)]
+#[derive(Resource, Default)]
 struct Lanes {
     all: Vec<Lane>,
     /// Where another road crosses the main street.
@@ -144,15 +145,18 @@ struct Lanes {
     looked: u8,
 }
 
-fn spawn(mut commands: Commands, cars: Res<Cars>, town: Res<Town>) {
-    commands.insert_resource(Lanes {
-        all: rule::lanes(&town.0),
-        crossings: town.0.crossings().into_iter().filter(|it| it.0 == 0.0).collect(),
-        dice: Dice::default(),
-        player: None,
-        fills: 0,
-        looked: 0,
-    });
+impl OfAMap for Lanes {
+    fn of(town: &Town, _: &Shape) -> Self {
+        Self {
+            all: rule::lanes(&town.0),
+            crossings: town.0.crossings().into_iter().filter(|it| it.0 == 0.0).collect(),
+            ..Self::default()
+        }
+    }
+}
+
+fn spawn(mut commands: Commands, cars: Res<Cars>, map: ThisMap) {
+    commands.insert_resource(map.part::<Lanes>());
     bring(&mut commands, 0..cars.count);
 }
 
