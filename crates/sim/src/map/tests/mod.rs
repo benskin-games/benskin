@@ -1,6 +1,7 @@
 use super::*;
 
 mod beside;
+mod hill;
 mod streets;
 
 fn map() -> Map {
