@@ -119,7 +119,7 @@ fn cars_appear_out_of_sight_and_apart() {
     for player in [(0.0, 0.0), (0.0, -150.0), (150.0, -150.0), (0.0, -700.0), (-120.0, 0.0)] {
         let other = (-LINE, player.1 - 150.0);
         let places: Vec<_> =
-            (0..200).filter_map(|_| appears(&lanes, player, &[other], &mut rng)).collect();
+            (0..200).filter_map(|_| appears(&lanes, player, &[other], false, &mut rng)).collect();
         assert!(places.len() > 20, "{} places at {player:?}", places.len());
         for (lane, along) in places {
             let at = lanes[lane].at(along);
@@ -163,4 +163,18 @@ fn a_driver_who_hears_a_crash_slows_down_for_a_while() {
     driver.hears(4.0);
     assert!(after(&mut driver, 3) < 0.6 * calm);
     assert!(after(&mut driver, 8) > 0.95 * calm);
+}
+
+#[test]
+fn a_street_fills_at_once_when_the_player_is_suddenly_there() {
+    let (lanes, mut rng) = (lanes(&Map::first(21)), Rng::with_seed(4));
+    let mut others: Vec<(f32, f32)> = Vec::new();
+    for _ in 0..100 {
+        if let Some((lane, along)) = appears(&lanes, (0.0, 0.0), &others, true, &mut rng) {
+            others.push(lanes[lane].at(along));
+        }
+    }
+    assert!(others.len() >= 12, "{}", others.len());
+    let away = |it: &(f32, f32)| it.0.hypot(it.1);
+    assert!(others.iter().all(|it| away(it) >= FILLS_FROM - 0.1 && away(it) <= APPEARS + 0.1));
 }

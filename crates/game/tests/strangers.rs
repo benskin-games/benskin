@@ -12,12 +12,14 @@ use benskin::{
     purse::Purse,
     riders::{RidersPlugin, Traffic, Waving},
     rides::{GoesTo, Travels},
+    seeds::Seeds,
     strangers::{Cast, OnBoard, Robbed, Says, SecondBike},
     way_home::WalksHome,
 };
 use benskin_sim::{
     bandit::{Clues, Stranger},
     relief::Relief,
+    seeds::Seeds as Rule,
     story::Moment,
     tariffs::Tariffs,
     wallet::Wallet,
@@ -198,6 +200,8 @@ fn a_stranger_without_a_clue_says_nothing_and_pays() {
 #[test]
 fn a_bandit_shows_each_clue_then_robs_without_a_fight() {
     let mut app = new_app(true, EVERY_CLUE);
+    // From about one place in fifteen, no other dark place lies further on. In this game one does.
+    app.insert_resource(Seeds(Rule::of_game(1)));
     pick_up(&mut app);
     let first = goes_to(&mut app);
     assert_eq!(line(&mut app).1, first, "the map keeps the second place a secret");
