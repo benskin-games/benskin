@@ -13,6 +13,9 @@ const WIDE_NEAR: f32 = 14.0;
 /// A bridge at one of the places with paving stones is this close to it, in metres.
 const NEAR_THE_PLACE: f32 = 30.0;
 
+/// Half the width of the bridge of a path, between its rails: enough for one bike.
+const ON_A_PATH: f32 = 0.8;
+
 /// What a bridge is made of.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum BridgeKind {
@@ -103,13 +106,17 @@ impl Bridge {
     pub(super) fn over(river: &River, street: &Street, paved: &[Point]) -> Option<Self> {
         let (at, flow) = crossing(river, street)?;
         let has_stones = paved.iter().any(|place| length(*place, at) < NEAR_THE_PLACE);
-        let kind = if has_stones { BridgeKind::Paving } else { BridgeKind::of(street) };
+        let (kind, half_width) = if street.is_path() {
+            (BridgeKind::Wood, ON_A_PATH)
+        } else {
+            let kind = if has_stones { BridgeKind::Paving } else { BridgeKind::of(street) };
+            (kind, kind.half_width())
+        };
         // A bridge that crosses at a slant is longer, and its corners even more.
         let ahead = street.ahead();
         let long = flow.0.hypot(flow.1);
         let straight = (ahead.0 * flow.1 - ahead.1 * flow.0).abs() / long;
         let slant = (ahead.0 * flow.0 + ahead.1 * flow.1).abs() / long;
-        let half_width = kind.half_width();
         let needed = (river.reach_near(at, WIDE_NEAR) + (half_width + Self::RAIL) * slant)
             / straight
             + RESTS_ON;

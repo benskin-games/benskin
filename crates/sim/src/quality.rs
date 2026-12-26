@@ -188,16 +188,16 @@ impl Level {
                 street_lamps: 1,
                 bulbs: 1,
                 beams: 1,
-                rain: 30,
-                puffs: 48,
+                rain: 60,
+                puffs: 80,
                 cloud_steps: 4,
             },
             Self::Light => RenderSettings {
                 street_lamps: 2,
                 bulbs: 2,
                 beams: 2,
-                rain: 50,
-                puffs: 96,
+                rain: 100,
+                puffs: 150,
                 ..Self::Least.settings()
             },
             Self::Medium => RenderSettings {
@@ -209,8 +209,8 @@ impl Level {
                 street_lamps: 4,
                 bulbs: 6,
                 beams: 5,
-                rain: 80,
-                puffs: 160,
+                rain: 170,
+                puffs: 250,
                 cloud_steps: 8,
             },
             Self::Strong => RenderSettings {
@@ -222,8 +222,8 @@ impl Level {
                 street_lamps: 6,
                 bulbs: 10,
                 beams: 7,
-                rain: 120,
-                puffs: 256,
+                rain: 260,
+                puffs: 400,
                 cloud_steps: 14,
             },
             Self::Full => RenderSettings {
@@ -232,8 +232,8 @@ impl Level {
                 street_lamps: 10,
                 bulbs: 16,
                 beams: 8,
-                rain: 180,
-                puffs: 384,
+                rain: 380,
+                puffs: 600,
                 cloud_steps: 24,
                 ..Self::Strong.settings()
             },

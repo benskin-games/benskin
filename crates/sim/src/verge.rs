@@ -5,6 +5,7 @@
 use crate::{
     arena::Arena,
     map::{Area, Life, Lot, Map, Street, smooth},
+    region::RegionKind,
     relief::noise,
     water::Waters,
 };
@@ -12,6 +13,8 @@ use crate::{
 /// Wheels and feet keep the ground bare up to the first distance from the middle of a road. From
 /// the second one on, grass grows as it likes.
 const RIDDEN: (f32, f32) = (5.6, 8.5);
+/// The same beside a path through the forest.
+const RIDDEN_PATH: (f32, f32) = (0.3, 1.3);
 /// People sweep the ground around a building, up to these distances from its walls.
 const SWEPT: (f32, f32) = (0.6, 2.4);
 /// The same around the kiosk and the workshop, from their middle.
@@ -36,6 +39,8 @@ const LAWN_ENDS: (f32, f32) = (0.3, 0.9);
 const PATCHES: [(f32, f32); 2] = [(9.0, 0.7), (3.1, 0.3)];
 /// How often grass grows behind the houses, from 0 to 1.
 const YARDS: f32 = 0.9;
+/// The same in a forest: plants cover all of its ground.
+const FOREST: f32 = 1.0;
 /// From bare ground to the thickest grass, on the scale of the patches.
 const THICKENS_OVER: f32 = 0.45;
 
@@ -49,6 +54,8 @@ fn wildness(life: Life) -> f32 {
         Life::Quiet => 0.75,
         Life::Lowland => 0.8,
         Life::OpenRoad => 0.8,
+        Life::Hamlet => 0.5,
+        Life::Forest => 1.0,
     }
 }
 
@@ -56,6 +63,8 @@ fn wildness(life: Life) -> f32 {
 #[derive(Debug, Clone, PartialEq)]
 pub struct Verge {
     seed: u32,
+    /// How often grass grows where no street is near.
+    wild: f32,
     streets: Vec<Street>,
     built: Vec<Lot>,
     visited: Vec<(f32, f32)>,
@@ -69,6 +78,7 @@ impl Verge {
     pub fn of(map: &Map) -> Self {
         Self {
             seed: map.seed,
+            wild: if map.region.kind() == RegionKind::Village { FOREST } else { YARDS },
             streets: map.streets.clone(),
             built: map.buildings().into_iter().map(|it| it.area).collect(),
             visited: map.counters().collect(),
@@ -84,6 +94,7 @@ impl Verge {
         let built = self.built.iter().copied();
         Self {
             seed: self.seed,
+            wild: self.wild,
             streets: streets
                 .filter(|street| {
                     let reach = STREET_REACHES.1.max(LAWN.1);
@@ -152,13 +163,14 @@ impl Verge {
 
     /// The grass that nobody planted.
     fn wild(&self, x: f32, z: f32) -> f32 {
-        let (mut wild, mut free): (f32, f32) = (YARDS, 1.0);
+        let (mut wild, mut free): (f32, f32) = (self.wild, 1.0);
         for street in &self.streets {
             let place = street.locate(x, z);
             let away = place.across.abs().max(place.beyond);
             let near = 1.0 - smooth(STREET_REACHES.0, STREET_REACHES.1, away);
             wild += (wildness(street.life) - wild) * near;
-            free = free.min(smooth(RIDDEN.0, RIDDEN.1, away));
+            let (bare, grown) = if street.life == Life::Forest { RIDDEN_PATH } else { RIDDEN };
+            free = free.min(smooth(bare, grown, away));
         }
         for (from_x, from_z) in &self.visited {
             free = free.min(smooth(VISITED.0, VISITED.1, (x - from_x).hypot(z - from_z)));
