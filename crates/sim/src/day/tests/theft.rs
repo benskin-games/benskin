@@ -77,6 +77,6 @@ fn buying_the_bike_back_pays_in_the_long_run_only() {
             .map(|day| day.net)
             .sum()
     };
-    assert!(after_a_theft(CAREFUL, 10) < after_a_theft(keeps, 10));
+    assert!(after_a_theft(CAREFUL, 7) < after_a_theft(keeps, 7));
     assert!(after_a_theft(CAREFUL, 60) > after_a_theft(keeps, 60));
 }

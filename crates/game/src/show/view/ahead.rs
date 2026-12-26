@@ -99,7 +99,7 @@ pub(super) fn has_its_shape(
 }
 
 /// Whether the camera sees all the pieces of a stretch.
-fn is_dressed(stretch: &Stretch, dressed: &Query<(), With<Dressed>>) -> bool {
+pub(super) fn is_dressed(stretch: &Stretch, dressed: &Query<(), With<Dressed>>) -> bool {
     let here = stretch.here();
     !here.is_empty() && here.iter().all(|&piece| dressed.contains(piece))
 }
@@ -137,12 +137,9 @@ pub(super) fn shape_the_roads_ahead(
             commands.entity(entity).remove::<Ahead>();
             continue;
         }
+        let is_dressed = is_dressed(stretch, &dressed);
+        let shown = if is_dressed { Visibility::Hidden } else { Visibility::Inherited };
         if let Ahead::Shaped(look) = *ahead {
-            let shown = if is_dressed(stretch, &dressed) {
-                Visibility::Hidden
-            } else {
-                Visibility::Inherited
-            };
             if let Ok(mut visibility) = looks.get_mut(look) {
                 visibility.set_if_neq(shown);
             }
@@ -154,6 +151,8 @@ pub(super) fn shape_the_roads_ahead(
                 .spawn((
                     Name::new("Road ahead"),
                     LooksAhead,
+                    // The pieces can be faster than this mesh.
+                    shown,
                     ChildOf(entity),
                     MeshMaterial3d(earth.0.clone()),
                     NotShadowCaster,
