@@ -48,6 +48,7 @@ pub use play::bystanders;
 pub use play::drunk;
 pub use play::floored;
 pub use play::kick;
+pub use play::minister;
 pub use play::{
     bike, bindings, bumps, busy, cars, chase, client, crossing, daylight, deep_water, edge,
     fallen_poles, ground, hazard, headlamp, knock, look, moving, noise, on_foot, onlookers, parts,
@@ -59,6 +60,7 @@ pub use show::bar_view;
 pub(crate) use show::bike_in_water;
 pub use show::floored_view;
 pub use show::kick_view;
+pub use show::minister_view;
 pub use show::price_tag;
 pub use show::sitting;
 pub use show::{
@@ -154,7 +156,7 @@ impl Plugin for SimulationPlugin {
             turbo::TurboPlugin,
             play::groves::GrovesPlugin,
             (kick::KickPlugin, climbing::ClimbingPlugin),
-            (soiled::SoiledPlugin, washing::WashingPlugin),
+            (soiled::SoiledPlugin, washing::WashingPlugin, minister::MinisterPlugin),
         ));
         play::one_thread::run_fixed_step_on_one_thread(app);
     }
@@ -218,7 +220,7 @@ pub fn add_game_plugins(app: &mut App, store: impl ports::TextStore) {
             (onlookers::OnlookersPlugin, onlookers_view::OnlookersViewPlugin),
             (townsfolk::TownsfolkPlugin, townsfolk_view::TownsfolkViewPlugin),
             // Without an umbrella, the rain is felt.
-            (duck::DuckPlugin, wet_clothes::WetClothesPlugin),
+            (duck::DuckPlugin, wet_clothes::WetClothesPlugin, minister_view::MinisterViewPlugin),
             (lens_drops::LensDropsPlugin, rain_sign::RainSignPlugin),
         ),
         quality::QualityPlugin::new(store),

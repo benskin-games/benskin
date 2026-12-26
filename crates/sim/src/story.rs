@@ -11,6 +11,7 @@ mod jojo;
 mod mami_ngo;
 mod mme_eboa;
 mod papa_emile;
+pub mod river;
 mod rosine;
 mod sandra;
 pub mod strangers;
@@ -110,6 +111,24 @@ pub enum Moment {
     AnimalFalls,
     /// The driver puts it back on the rack, alive and well.
     AnimalPickedUp,
+    /// The fish that speaks calls a driver who never lost money to it.
+    FishCalls,
+    /// It calls one from whom it stole, with an excuse.
+    FishExcuses,
+    /// The driver stops, and it speaks of its great projects until it has the cash.
+    FishPromises,
+    /// The driver stops without any cash.
+    FishLies,
+    /// It has the cash, and says what it thinks of the driver.
+    FishInsults,
+    /// Someone who fishes holds it.
+    FishPleads,
+    /// The one who holds it.
+    CatchesTheFish,
+    /// Someone has heard of the fish.
+    TellsOfTheFish,
+    /// The same, once it is soup.
+    TellsOfTheSoup,
 }
 
 impl Moment {
@@ -125,6 +144,8 @@ impl Moment {
                 | Self::Street
                 | Self::GreetsColleague
                 | Self::InsultsRival
+                | Self::TellsOfTheFish
+                | Self::TellsOfTheSoup
         )
     }
 }

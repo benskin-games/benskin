@@ -43,7 +43,7 @@ fn every_line_stays_long_enough_to_read_and_never_long() {
 
 /// Real towns, quarters and peoples of Cameroon, in small letters. A player from a place that the game
 /// leaves out must not feel forgotten, so it names none: see `docs/reference/names.md`.
-const REAL: &str = "akwa bafoussam bamenda bamil bamoun bassa bastos bonanjo buea deido douala duala ewondo \
+pub(super) const REAL: &str = "akwa bafoussam bamenda bamil bamoun bassa bastos bonanjo buea deido douala duala ewondo \
     foulb garoua haoussa hausa kribi limbe maroua mbouda mokolo nkongsamba sawa yaound";
 
 #[test]

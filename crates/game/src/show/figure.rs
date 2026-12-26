@@ -25,13 +25,13 @@ const AXLES: [(f32, f32); 2] = [(-0.70, 0.31), (0.57, 0.31)];
 const TYRE: Vec2 = Vec2::new(0.31, 0.10);
 const RIM: Vec2 = Vec2::new(0.23, 0.11);
 
-fn plain(color: Color) -> Skin {
+pub(crate) fn plain(color: Color) -> Skin {
     Skin(color, Stuff::Plain)
 }
 
 /// A shape from one end to the other: where each ring is, and half its depth and half its width. Its
 /// width lies along `z`.
-fn body(rings: &[(f32, f32, f32, f32)], sides: u8, color: Color) -> Soup {
+pub(crate) fn body(rings: &[(f32, f32, f32, f32)], sides: u8, color: Color) -> Soup {
     let places: Vec<Vec3> = rings.iter().map(|&(x, y, ..)| Vec3::new(x, y, 0.0)).collect();
     let rings: Vec<_> = rings
         .iter()

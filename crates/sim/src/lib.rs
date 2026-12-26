@@ -56,6 +56,7 @@ pub mod reaction;
 pub mod region;
 pub mod relief;
 pub mod riding;
+pub mod riverside;
 pub mod runaway;
 pub mod scrapyards;
 pub mod seeds;

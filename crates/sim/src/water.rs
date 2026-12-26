@@ -5,6 +5,7 @@
 
 use crate::map::{Area, Lot, Street};
 
+mod along;
 mod bridge;
 mod cells;
 mod course;
@@ -15,6 +16,7 @@ mod stream;
 mod strips;
 mod wild;
 
+pub use along::Beside;
 pub use bridge::{Bridge, BridgeKind};
 pub use cells::Cell;
 use course::{Course, Point};

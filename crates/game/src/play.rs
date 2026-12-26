@@ -31,6 +31,7 @@ pub mod headlamp;
 pub mod kick;
 pub mod knock;
 pub mod look;
+pub mod minister;
 pub mod moving;
 pub mod noise;
 pub mod on_foot;
