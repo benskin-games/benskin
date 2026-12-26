@@ -10,6 +10,8 @@ use crate::{finish::Stuff, town_view::texel, work};
 const TEXELS: f32 = 16.0;
 /// No side of a picture has more texels than this. A larger model gets fewer for each metre.
 const MOST: f32 = 224.0;
+/// The picture from above has this share of them along each side: a rider sees a roof at a low angle.
+const OF_A_ROOF: f32 = 0.5;
 /// Each texel is the mean of so many places along each side.
 const FINE: u32 = 2;
 /// The sides of a model that a rider sees: to the east, to the west, to the south, to the north, and
@@ -148,7 +150,8 @@ async fn sides_of(model: &(impl Shown + Sync)) -> Option<Sides> {
 }
 
 async fn picture(model: &(impl Shown + Sync), side: usize, (start, wide): (Vec2, Vec2)) -> Picture {
-    let texels = TEXELS.min(MOST / wide.max_element());
+    let share = if side == FROM_ABOVE { OF_A_ROOF } else { 1.0 };
+    let texels = share * TEXELS.min(MOST / wide.max_element());
     let size = (wide * texels).ceil().as_uvec2().max(UVec2::splat(2));
     let fine = size * FINE;
     let scale = fine.as_vec2() / wide;
