@@ -26,18 +26,4 @@ impl Seam {
             _ => Self { narrow: other, bend: 0.0 },
         }
     }
-
-    /// Whether the maps show each other, so that a rider goes over without a dark picture.
-    ///
-    /// The other pairs still lie on each other in the country, farther away from their gate: see the test
-    /// `no_two_maps_lie_on_each_other`. Around such a gate, the two maps show different things.
-    #[must_use]
-    pub fn is_open(one: Region, other: Region) -> bool {
-        const OPEN: [(Region, Region); 3] = [
-            (Region::LargeTown, Region::FirstRoad),
-            (Region::FirstRoad, Region::MountainTown),
-            (Region::SecondRoad, Region::MarketTown),
-        ];
-        OPEN.contains(&(one, other)) || OPEN.contains(&(other, one))
-    }
 }
