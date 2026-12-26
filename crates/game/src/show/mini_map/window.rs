@@ -22,7 +22,6 @@ use crate::{
     settings_page::{Page, Press, TEXT_FONT, TITLE_FONT, button_node, side},
     ui::{BODY, PLATE, SMALL},
     view::{CHARCOAL, CREAM, RIPE_PLANTAIN},
-    wash_button::drop_of_water,
 };
 
 // Sizes are in logical pixels.
@@ -142,7 +141,7 @@ fn draw(sign: Sign, assets: &AssetServer, width: f32, mut place: EntityCommands)
             place.insert(ImageNode::new(assets.load(file)).with_color(sign.tint()));
         }
         None => {
-            place.with_child(drop_of_water(width));
+            place.with_child(crate::wash_button::drop_of_water(width));
         }
     }
 }
