@@ -6,7 +6,7 @@ use benskin_sim::{
     quality::Level,
 };
 
-use super::{Look, Reach, Tree, hospital, port, quarry, scrap, village};
+use super::{Look, Reach, Tree, cattle, hospital, port, quarry, scrap, village};
 use crate::{goods_look, landmark_look, ministry_look, mosque_look, vehicle_look, village_look};
 
 impl Look {
@@ -42,6 +42,11 @@ impl Look {
     pub(crate) fn most_from_afar(self) -> [usize; 2] {
         if let Self::Building(kind, _) = self
             && let Some(most) = mosque_look::most_from_afar(kind)
+        {
+            return most;
+        }
+        if let Self::Building(kind, _) = self
+            && let Some(most) = cattle::most_from_afar(kind)
         {
             return most;
         }
