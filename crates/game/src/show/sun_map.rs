@@ -212,7 +212,9 @@ fn cast(
     let near = map.known.as_ref().filter(|it| {
         it.heights.side == side && it.middle.distance(laid.out(eye.into()).into()) < AGAIN_AFTER
     });
-    let known = near.filter(|it| it.houses == there);
+    // The trees of another map are not known, also where it has as many houses.
+    let same = near.filter(|it| Arc::ptr_eq(&it.of, &casters));
+    let known = same.filter(|it| it.houses == there);
     let sun = sky.map_or(Quat::IDENTITY, |sky| sky.turn()) * light.to_the_sun;
     let (x, z) = laid.turned((sun.x, sun.z));
     let sun = Vec3::new(x, sun.y, z);
@@ -224,7 +226,6 @@ fn cast(
         (Work::start(move || cast_by(of, heights, sun)), middle, there, sun)
     } else {
         // While the houses come one after the other, the trees stay, and they take the most time.
-        let same = near.filter(|it| Arc::ptr_eq(&it.of, &casters));
         let middle = same.map_or_else(|| laid.out(eye.into()).into(), |it| it.middle);
         // The square of the country has corners farther away than that of the map.
         let town = houses.near(laid.back(middle.into()).into(), reach * SQRT_2);
