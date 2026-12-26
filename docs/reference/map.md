@@ -286,9 +286,9 @@ narrowest: a passage with a bench. The others are yards, with a pot on its fire,
 
 ## Cars that drive
 
-Taxis, minibuses, cars, a pickup and a truck drive slowly on the main roads: the main street, the
-avenues, and the open roads that go on from them. The [quality level](quality.md) sets how many. At
-the end of its road, a car slows down and turns into the next road, or turns around.
+Taxis, minibuses, cars, a pickup and a truck drive slowly on the main roads. These are the main
+street, the avenues, and the open roads that go on from them. The [quality level](quality.md) sets
+how many. At the end of its road, a car slows down and turns into the next road, or turns around.
 
 The player never sees a car come or go. A car appears 155 metres from the bike and goes away at 180
 metres, but only behind a house or something else that hides it. In the open, it appears at 255
