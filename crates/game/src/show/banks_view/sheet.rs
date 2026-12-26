@@ -4,7 +4,7 @@ use std::collections::BTreeSet;
 
 use benskin_sim::{
     map::{Area, Map},
-    water::{Bridge, BridgeKind, Cell, LEVEL, River, Waters},
+    water::{Bridge, BridgeKind, Cell, LEVEL, Reach, River, Waters},
 };
 use bevy::{
     asset::RenderAssetUsages,
@@ -43,8 +43,11 @@ pub(super) struct Sheet {
     normals: Vec<Vec3>,
     /// On the ground, how wet and how worn it is. On water, how deep it is and how far out.
     marks: Vec<Vec2>,
-    /// Where the water flows.
+    /// Where the water flows, as fast as it does.
     flows: Vec<Vec2>,
+    /// The place on its river: along it, aside in metres, aside as a share, and how wild the river
+    /// is.
+    places: Vec<Vec4>,
     triangles: Vec<[u32; 3]>,
 }
 
@@ -57,6 +60,7 @@ impl Sheet {
             self.normals.push(corner.normal);
             self.marks.push(corner.marks);
             self.flows.push(corner.flow);
+            self.places.push(corner.place);
         }
         let count = self.corners.len() as u32 - first;
         let triangles = (2..count).map(|next| [first, first + next - 1, first + next]);
@@ -77,6 +81,7 @@ impl Sheet {
                 .with_inserted_attribute(Mesh::ATTRIBUTE_NORMAL, self.normals)
                 .with_inserted_attribute(Mesh::ATTRIBUTE_UV_0, self.marks)
                 .with_inserted_attribute(Mesh::ATTRIBUTE_UV_1, self.flows)
+                .with_inserted_attribute(Mesh::ATTRIBUTE_COLOR, self.places)
                 .with_inserted_indices(Indices::U32(self.triangles.into_flattened()))
         })
     }
@@ -87,12 +92,13 @@ struct Corner {
     normal: Vec3,
     marks: Vec2,
     flow: Vec2,
+    place: Vec4,
 }
 
 /// A corner of the ground.
 fn earth(at: Vec3, normal: Vec3) -> Corner {
     let wet = ((WET.1 - at.y) / (WET.1 - WET.0)).clamp(0.0, 1.0);
-    Corner { at, normal, marks: Vec2::new(wet, 0.0), flow: Vec2::ZERO }
+    Corner { at, normal, marks: Vec2::new(wet, 0.0), flow: Vec2::ZERO, place: Vec4::ONE }
 }
 
 /// A corner of the beach.
@@ -112,10 +118,15 @@ fn bank(waters: &Waters, at: Vec3) -> Corner {
 }
 
 /// A corner of the water over a bed at this height.
-fn water(waters: &Waters, at: Vec3, bed: f32) -> Corner {
+fn water(waters: &Waters, river: Option<Reach>, at: Vec3, bed: f32) -> Corner {
     let out = waters.out_at_sea(at.x, at.z).clamp(OUT.0, OUT.1);
     let marks = Vec2::new((LEVEL - bed).max(0.0), out);
-    Corner { at, normal: Vec3::Y, marks, flow: waters.flow(at.x, at.z).into() }
+    let (flow, place) = river.map_or_else(default, |river| {
+        let stream = river.at(at.x, at.z);
+        let place = Vec4::new(stream.along, stream.aside, stream.share, river.wild());
+        (Vec2::from(stream.ahead) * stream.speed(), place)
+    });
+    Corner { at, normal: Vec3::Y, marks, flow, place }
 }
 
 /// The road on the bridges in these squares, which the shader of the ground draws. Planks have a
@@ -151,7 +162,8 @@ fn cut(waters: &Waters, cells: impl Iterator<Item = Cell>, sheets: &mut (Sheet, 
         // The shader takes the water off the mud beside a bank, and there one sees the bed.
         sheets.0.add(corners.clone().map(|at| bank(waters, at)));
         if cell.is_under_water() {
-            sheets.1.add(corners.map(|at| water(waters, at.with_y(LEVEL), at.y)));
+            let river = waters.reach_of(&cell);
+            sheets.1.add(corners.map(|at| water(waters, river, at.with_y(LEVEL), at.y)));
         }
     }
 }
@@ -217,7 +229,7 @@ fn coast(waters: &Waters, area: &Area, sheets: &mut (Sheet, Sheet)) {
         if pair[0].0 >= 0.0 {
             sheets.1.add(corners.map(|it| {
                 let at = place(it);
-                water(waters, at.with_y(LEVEL), at.y)
+                water(waters, None, at.with_y(LEVEL), at.y)
             }));
         }
     }
@@ -267,10 +279,12 @@ pub(super) fn far(all: &Waters, near: &Waters, squares: &[Area]) -> (Sheet, Shee
             if !is_here(from.midpoint(to)) || near.out_at_sea(from.x, from.y) > 0.0 {
                 continue;
             }
+            let middle = from.midpoint(to);
+            let reach = near.reach_at(middle.x, middle.y);
             let right = (to - from).normalize_or_zero().perp();
             let corner = |at: Vec2| {
                 let at = Vec3::new(at.x, LIES_ON_IT, at.y);
-                water(near, at, LEVEL - river.depth)
+                water(near, reach, at, LEVEL - river.depth)
             };
             sheets.1.add(
                 [
@@ -357,6 +371,7 @@ pub(super) fn beyond_the_coast(map: &Map) -> Option<(Sheet, Sheet, f32)> {
             normal: Vec3::Y,
             marks: Vec2::new(4.0, OUT.1),
             flow: Vec2::ZERO,
+            place: Vec4::ZERO,
         }));
     }
     Some((sheets.0, sheets.1, ends))
