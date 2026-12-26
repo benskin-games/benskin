@@ -3,7 +3,7 @@
 
 use std::collections::HashMap;
 
-use benskin_sim::quality::Level;
+use benskin_sim::{quality::Level, soil::Soil};
 use bevy::{
     asset::{AssetPath, RenderAssetUsages, embedded_asset, embedded_path},
     mesh::MeshVertexAttribute,
@@ -18,8 +18,10 @@ use bevy::{
 };
 
 use crate::{
+    ground::Town,
     quality::{self, QualityChoice},
-    round, smooth,
+    round, smooth, soil_look,
+    travel::{MapStage, OnEachMap},
     wall_photos::{self, WallPhotos},
 };
 
@@ -75,7 +77,7 @@ impl ModelDetail {
     /// Whether the relief shows on this level.
     #[must_use]
     pub fn has_relief(self, level: Level) -> bool {
-        self.relief.unwrap_or(level >= Level::Medium)
+        self.relief.unwrap_or(level >= Level::Light)
     }
 
     /// Whether round things have more triangles on this level.
@@ -91,11 +93,14 @@ pub(crate) const PLACE: MeshVertexAttribute = Mesh::ATTRIBUTE_UV_0;
 /// The material of the town.
 pub(crate) type Finished = ExtendedMaterial<StandardMaterial, Finish>;
 
+/// The dust on the walls of a town, linear, where its earth is not black.
+const RED_DUST: Vec3 = Vec3::new(0.45, 0.19, 0.08);
+
 /// The fine detail on top of a material.
 #[derive(Asset, AsBindGroup, TypePath, Debug, Clone, Default)]
 pub(crate) struct Finish {
     #[uniform(100)]
-    show: Show,
+    pub(crate) show: Show,
     /// Photos of real walls, roofs and boards, one on each layer: `wall_photos.rs`.
     #[texture(101, dimension = "2d_array")]
     #[sampler(102)]
@@ -103,10 +108,18 @@ pub(crate) struct Finish {
 }
 
 /// The browser needs the size of a uniform to be a multiple of 16 bytes: here, four numbers.
-#[derive(ShaderType, Debug, Clone, Copy, Default)]
-struct Show {
-    detail: f32,
-    unused: Vec3,
+#[derive(ShaderType, Debug, Clone, Copy)]
+pub(crate) struct Show {
+    /// How much of the detail shows, from 0 to 1, then the dust on the walls, linear.
+    both: Vec4,
+    /// The share of the sunlight that the shade takes away, from 0 to 1, then nothing.
+    pub(crate) shade: Vec4,
+}
+
+impl Default for Show {
+    fn default() -> Self {
+        Self { both: RED_DUST.extend(0.0).wxyz(), shade: Vec4::ZERO }
+    }
 }
 
 impl MaterialExtension for Finish {
@@ -150,6 +163,7 @@ impl Plugin for FinishPlugin {
             .init_resource::<Drawn>()
             .init_resource::<ModelDetail>()
             .init_resource::<WallPhotos>()
+            .on_each_map(MapStage::After, || splash_the_earth.run_if(resource_exists::<Town>))
             .add_systems(
                 Update,
                 (
@@ -159,10 +173,7 @@ impl Plugin for FinishPlugin {
                     wall_photos::show.run_if(
                         resource_exists::<AssetServer>.and_then(resource_exists::<Assets<Image>>),
                     ),
-                    show_the_detail.run_if(
-                        resource_exists_and_changed::<QualityChoice>
-                            .or_else(resource_changed::<ModelDetail>),
-                    ),
+                    show_the_detail.after(wall_photos::show),
                 ),
             );
     }
@@ -226,16 +237,32 @@ fn add_triangles(
     }
 }
 
-/// Without the relief, the town shows plain colours.
+/// Without the relief, the town shows plain colours. The same until the photos of the walls are there.
 fn show_the_detail(
     tier: Option<Res<QualityChoice>>,
     asked: Res<ModelDetail>,
     paint: Res<TownPaint>,
     mut paints: ResMut<Assets<Finished>>,
 ) {
+    let Some(shown) = paints.get(&paint.0).map(|it| &it.extension) else { return };
+    let has_relief = asked.has_relief(quality::now(tier)) && shown.photos.is_some();
+    let detail = if has_relief { 1.0 } else { 0.0 };
+    if shown.show.both.x != detail
+        && let Some(mut paint) = paints.get_mut(&paint.0)
+    {
+        paint.extension.show.both.x = detail;
+    }
+}
+
+/// The rain splashes the earth of a town up its walls.
+fn splash_the_earth(town: Res<Town>, paint: Res<TownPaint>, mut paints: ResMut<Assets<Finished>>) {
+    let soils = town.0.soils();
+    let is_black = soils.kinds().first() == Some(&Soil::BlackEarth);
+    let dust =
+        if is_black { soil_look::dust(&soils, Vec2::ZERO).to_linear().to_vec3() } else { RED_DUST };
     if let Some(mut paint) = paints.get_mut(&paint.0) {
-        let has_relief = asked.has_relief(quality::now(tier));
-        paint.extension.show.detail = if has_relief { 1.0 } else { 0.0 };
+        let detail = paint.extension.show.both.x;
+        paint.extension.show.both = dust.extend(detail).wxyz();
     }
 }
 
@@ -246,7 +273,7 @@ mod tests {
     #[test]
     fn the_level_decides_the_detail_until_the_player_does() {
         let usual = ModelDetail::default();
-        assert!(!usual.has_relief(Level::Light) && usual.has_relief(Level::Medium));
+        assert!(!usual.has_relief(Level::Least) && usual.has_relief(Level::Light));
         assert!(!usual.is_round(Level::Medium) && usual.is_round(Level::Strong));
         let asked = ModelDetail { relief: Some(true), round: Some(false) };
         assert!(asked.has_relief(Level::Least) && !asked.is_round(Level::Full));

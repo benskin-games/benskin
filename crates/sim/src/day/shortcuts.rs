@@ -10,13 +10,16 @@ use crate::{
     wallet::Wallet,
 };
 
+/// Keeps the yards of strangers apart from the other luck of a day.
+pub(super) const YARDS_SEED: u64 = 0x5AFE_C0DE_4A2D_0199;
 /// How many shortcuts a town has: one of each kind.
 pub const OWNERS: usize = 3;
 /// Chance that a shortcut lies on the way of a ride.
 const ON_THE_WAY: f32 = 0.3;
 /// Chance that the driver knocks something over on the way through.
 const KNOCK_CHANCE: f32 = 0.1;
-/// Share of the police checks that stand on the part of the road that a shortcut leaves out.
+/// Share of the police checks of a usual ride that stand on the part of the road that a shortcut
+/// leaves out. On a longer ride, more of them stand elsewhere.
 const CHECKS_LEFT_OUT: f32 = 0.5;
 /// Share of the shortcuts whose ground shakes the client, for a driver who does not slow down.
 const SHAKES: f32 = 0.25;
@@ -58,6 +61,7 @@ impl Shortcuts {
         self,
         owners: &mut [Temper; OWNERS],
         rng: &mut Rng,
+        exposure: f32,
         tariffs: &Tariffs,
         wallet: &mut Wallet,
         elapsed: &mut u32,
@@ -65,7 +69,8 @@ impl Shortcuts {
         // Every driver of a day meets the same chances.
         let (is_there, number) = (rng.f32() < ON_THE_WAY, rng.usize(..OWNERS));
         let (knocks, what) = (rng.f32() < KNOCK_CHANCE, rng.bool());
-        let (avoids_check, shaken) = (rng.f32() < CHECKS_LEFT_OUT, rng.f32() < SHAKES);
+        let (avoids_check, shaken) =
+            (rng.f32() * exposure.max(1.0) < CHECKS_LEFT_OUT, rng.f32() < SHAKES);
         let owner = &mut owners[number];
         if !is_there || !self.goes_in(owner) {
             return Ridden::default();

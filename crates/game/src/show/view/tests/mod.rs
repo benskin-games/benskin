@@ -1,4 +1,8 @@
-use std::{collections::HashMap, f32::consts::PI, time::Duration};
+use std::{
+    collections::{HashMap, HashSet},
+    f32::consts::PI,
+    time::Duration,
+};
 
 use avian3d::prelude::Collider;
 use benskin_sim::{
@@ -113,11 +117,11 @@ const PLACES: [(f32, f32); 40] = [
     (-87.0, -650.0),
     (0.0, 672.0),
     // The quarters in the east: the hospital, the mosque, the port, the quarry, the scrapyards.
-    (940.0, -280.0),
-    (940.0, 40.0),
-    (860.0, 440.0),
-    (1010.0, -560.0),
-    (890.0, -900.0),
+    (995.6, -250.4),
+    (861.9, 153.4),
+    (1000.0, 650.0),
+    (1002.0, -1001.9),
+    (897.5, -876.0),
 ];
 
 /// Puts the bike there, and waits until the ground around it shows itself.
@@ -170,22 +174,34 @@ enum Which {
 /// Every mesh that is not hidden, or only the ones of the ground.
 fn drawn(app: &mut App, which: Which) -> Vec<Drawn> {
     let world = app.world_mut();
+    let mut hidden = world.query::<(&Visibility, &Children)>();
+    let hidden = hidden.iter(world).filter(|(it, _)| **it == Visibility::Hidden);
+    let hidden: HashSet<Entity> = hidden.flat_map(|(_, its)| its.iter()).collect();
     let mut looks = world.query::<(
-        &GlobalTransform,
+        (Entity, &GlobalTransform),
         &Mesh3d,
         Option<&MeshMaterial3d<Wet>>,
         Option<&VisibilityRange>,
         Option<&Visibility>,
         Has<Bump>,
         Has<BesideWater>,
+        Option<&Name>,
     )>();
     let meshes = world.resource::<Assets<Mesh>>();
     let earth = &world.resource::<Earth>().0;
     looks
         .iter(world)
-        .filter(|(.., visibility, _, _)| *visibility != Some(&Visibility::Hidden))
+        .filter(|((it, _), .., visibility, _, is_beside_water, name)| {
+            // The game joins the far banks that its own camera sees in one mesh, and hides each of them.
+            // A test looks from other places too, so it counts each one by its range instead.
+            let is_joined = name.is_some_and(|it| it.as_str() == "Banks from far");
+            let is_one_bank = which == Which::BanksAndWater && *is_beside_water && !is_joined;
+            let is_out = *visibility == Some(&Visibility::Hidden) && !is_one_bank;
+            let is_twice = which == Which::BanksAndWater && is_joined;
+            !is_out && !is_twice && !hidden.contains(it)
+        })
         // A hump of asphalt has the material of the ground, and stands on it.
-        .filter(|(_, _, material, .., is_bump, is_beside_water)| {
+        .filter(|(_, _, material, .., is_bump, is_beside_water, _)| {
             let is_ground = !is_bump && material.is_some_and(|it| it.0 == *earth);
             match which {
                 Which::All => true,
@@ -193,7 +209,7 @@ fn drawn(app: &mut App, which: Which) -> Vec<Drawn> {
                 Which::Ground => is_ground && !is_beside_water,
             }
         })
-        .map(|(place, mesh, _, range, ..)| {
+        .map(|((_, place), mesh, _, range, ..)| {
             (place.translation(), range.cloned(), triangles(meshes.get(&mesh.0).unwrap()))
         })
         .collect()

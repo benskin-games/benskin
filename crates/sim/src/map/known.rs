@@ -67,7 +67,7 @@ mod tests {
         let mut map = Map::first(21);
         let before = map.buildings();
         assert_eq!(map.buildings(), before);
-        map.streets.truncate(map.older_streets);
+        map.streets.truncate(100);
         assert_ne!(map.buildings(), before);
         assert_eq!(map.buildings(), map.place_buildings());
     }

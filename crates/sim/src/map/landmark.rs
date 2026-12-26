@@ -1,78 +1,94 @@
-//! The landmarks of the neighbourhoods around the centre: each one shows from far away, so that a
-//! rider finds the way without the map.
+//! What always stands at one spot: the hut of the police, the stadium, and what the parts of a town put
+//! at a spot of their own.
 
 use crate::{
     arena::Arena,
     layout::{self, Standing},
     region::Region,
+    scrapyards,
 };
 
-use super::{Building, BuildingKind, Lot, Map, PASSAGE, Place, PlaceKind};
+use super::{Building, BuildingKind, Lot, Map, PASSAGE, Place, PlaceKind, Street};
 
-/// What stands at a place.
-struct Landmark {
-    kind: BuildingKind,
-    /// How far from the middle of the place it is.
-    beside: (f32, f32),
-    /// Which way it looks.
-    towards: (f32, f32),
-}
-
-fn landmark(region: Region, place: PlaceKind) -> Option<Landmark> {
-    let (kind, beside, towards) = match place {
-        // The round hall is in the large town only.
-        PlaceKind::Market if region == Region::LargeTown => {
-            (BuildingKind::MarketHall, (26.0, -18.0), (0.0, 1.0))
-        }
-        PlaceKind::BusStation => (BuildingKind::StationGate, (-22.0, -11.5), (0.0, 1.0)),
-        PlaceKind::HousingEstate => (BuildingKind::WaterTower, (16.0, 16.0), (0.0, -1.0)),
-        PlaceKind::Lowland => (BuildingKind::ChiefHall, (20.0, -22.0), (-1.0, 0.0)),
-        // Its arm reaches over the ships. It stands on the quay, away from the gate.
-        PlaceKind::Port => (BuildingKind::QuayCrane, (-180.0, 299.0), (0.0, 1.0)),
-        PlaceKind::Ministries => (BuildingKind::MinistryTower, (19.0, 0.0), (-1.0, 0.0)),
-        // A place without a landmark yet.
-        _ => return None,
-    };
-    Some(Landmark { kind, beside, towards })
-}
-
-/// Puts each landmark at its place. It takes the place of the houses there, so that all others stay
-/// where they are.
-pub(super) fn raise(region: Region, places: &[Place], buildings: &mut Vec<Building>) {
-    for place in places {
-        let Some(Landmark { kind, beside, towards }) = landmark(region, place.kind) else {
-            continue;
-        };
-        let middle = (place.at.0 + beside.0, place.at.1 + beside.1);
-        put(kind, middle, towards, buildings);
-    }
-    // The stadium has many parts.
+/// Builds the stadium and the scrapyards, on a map that has them. They have many parts.
+pub(super) fn raise(places: &[Place], buildings: &mut Vec<Building>) {
     if let Some(arena) = Arena::of(places) {
         arena.raise(buildings);
     }
-}
-
-/// Puts what the quarters have at one spot each. Those of one kind take turns with its looks.
-pub(super) fn raise_the_standing(region: Region, buildings: &mut Vec<Building>) {
-    let mut put_before: Vec<BuildingKind> = Vec::new();
-    for Standing { kind, at, towards } in layout::standing(region) {
-        put(kind, at, towards, buildings);
-        if let Some(new) = buildings.last_mut() {
-            new.variant = put_before.iter().filter(|it| **it == kind).count() as u8;
-        }
-        put_before.push(kind);
+    for yard in scrapyards::yards(places) {
+        yard.raise(buildings);
     }
 }
 
-fn put(kind: BuildingKind, middle: (f32, f32), towards: (f32, f32), buildings: &mut Vec<Building>) {
+/// Whether something here that needs this much room leaves the stadium, the scrapyards and the ways to
+/// them free.
+pub(super) fn leaves_a_way(places: &[Place], at: (f32, f32), room: f32) -> bool {
+    Arena::of(places).is_none_or(|it| it.leaves_a_way(at, room))
+        && scrapyards::yards(places).iter().all(|it| it.leaves_a_way(at, room))
+}
+
+/// Puts what the quarters have at one spot each. These may stand wall to wall, as a covered way does
+/// between two houses. Those of one kind take turns with its looks.
+pub(super) fn raise_the_standing(region: Region, buildings: &mut Vec<Building>) {
+    let mut standing: Vec<Building> = Vec::new();
+    for (number, Standing { kind, at, towards }) in layout::standing(region).enumerate() {
+        let variant = if kind == BuildingKind::Stall {
+            // Small stands side by side sell different things.
+            u8::from(number % 3 == 1)
+        } else {
+            standing.iter().filter(|it| it.kind == kind).count() as u8
+        };
+        standing.push(Building { variant, ..building(kind, at, towards) });
+    }
+    let around: Vec<_> = standing.iter().map(|it| it.area.grown(PASSAGE)).collect();
+    buildings.retain(|it| !around.iter().any(|&area| it.area.overlaps(area)));
+    buildings.extend(standing);
+}
+
+/// How far the open place before a church goes, in metres.
+const BEFORE_A_CHURCH: f32 = 16.0;
+
+/// The open places before the churches, where people meet. Nobody builds there.
+pub(super) fn forecourts(region: Region) -> impl Iterator<Item = Lot> {
+    let is_a_church =
+        |it: &Standing| matches!(it.kind, BuildingKind::Cathedral | BuildingKind::RoundChurch);
+    layout::standing(region).filter(is_a_church).map(|Standing { kind, at, towards }| {
+        let (width, depth, _) = kind.size();
+        let ahead = (depth + BEFORE_A_CHURCH) / 2.0;
+        let middle = (at.0 + towards.0 * ahead, at.1 + towards.1 * ahead);
+        Lot::around(middle, (width / 2.0, BEFORE_A_CHURCH / 2.0), (towards.1, -towards.0))
+    })
+}
+
+/// In the forest, the house nearest to the middle of each group is the open hut where the men sit.
+pub(super) fn open_the_huts(region: Region, buildings: &mut [Building]) {
+    let kind = BuildingKind::OpenHut;
+    let (width, depth, height) = kind.size();
+    for &(x, z) in layout::hamlets(region) {
+        let away = |it: &Building| it.area.distance(x, z);
+        let houses = buildings.iter_mut().filter(|it| it.kind == BuildingKind::EarthHouse);
+        let Some(house) = houses.min_by(|a, b| away(a).total_cmp(&away(b))) else { continue };
+        let (ahead_x, ahead_z) = house.towards;
+        let half = (width / 2.0, depth / 2.0);
+        let area = Lot::around(house.area.middle(), half, (ahead_z, -ahead_x));
+        *house = Building { kind, area, height, variant: 0, ..*house };
+    }
+}
+
+fn building(kind: BuildingKind, middle: (f32, f32), towards: (f32, f32)) -> Building {
     let (width, depth, height) = kind.size();
     let area = Lot::around(middle, (width / 2.0, depth / 2.0), (towards.1, -towards.0));
-    let around = area.grown(PASSAGE);
-    buildings.retain(|it| !it.area.overlaps(around));
-    buildings.push(Building { kind, area, height, towards, variant: 0 });
+    Building { kind, area, height, towards, variant: 0 }
 }
 
 impl Map {
+    /// The direction of the street through a place, towards the highest `z`.
+    fn ahead_at(&self, at: (f32, f32)) -> (f32, f32) {
+        let street = self.streets.iter().find(|street| street.passes(at));
+        let (x, z) = street.map_or((0.0, 1.0), Street::ahead);
+        if z < 0.0 { (-x, -z) } else { (x, z) }
+    }
+
     /// The buildings that are always there.
     pub(super) fn landmarks(&self) -> Vec<Building> {
         let mut landmarks = Vec::new();
@@ -81,9 +97,11 @@ impl Map {
                 let kind = BuildingKind::PoliceHut;
                 let (width, depth, height) = kind.size();
                 // The players see its porch, and the bikes have room beside the road.
-                let middle = (place.at.0 + 7.4 + depth / 2.0, place.at.1);
-                let area = Lot::around(middle, (width / 2.0, depth / 2.0), (0.0, 1.0));
-                landmarks.push(Building { kind, area, height, towards: (-1.0, 0.0), variant: 0 });
+                let (x, z) = self.ahead_at(place.at);
+                let away = 7.4 + depth / 2.0;
+                let middle = (place.at.0 + z * away, place.at.1 - x * away);
+                let area = Lot::around(middle, (width / 2.0, depth / 2.0), (x, z));
+                landmarks.push(Building { kind, area, height, towards: (-z, x), variant: 0 });
             }
         }
         landmarks

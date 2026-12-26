@@ -5,13 +5,14 @@ use benskin_streaming::plugin::StreamingViewer;
 use bevy::{
     ecs::system::SystemParam,
     prelude::*,
-    render::view::{DebandDither, Tonemapping},
+    render::view::{ColorGrading, ColorGradingGlobal, DebandDither, Tonemapping},
 };
 
 use crate::{
     bike::{self, Bike},
     bike_motion::{Moving, Pose},
     camera::{CameraMode, Shot},
+    climbing::Climbs,
     look::{self, Look as CameraLook, LookInput, LookSettings},
     mirror::{Eye, seen_by_the_player},
     on_foot::{self, OnFoot},
@@ -59,6 +60,20 @@ const TOO_CLOSE: f32 = 0.2;
 /// A bike slower than this is stopped, in metres per second.
 const BIKE_STOPPED: f32 = 0.1;
 
+/// How the light becomes a colour of the screen: as film does it, deep in the shade and soft where it
+/// is bright.
+const LIKE_A_PHOTO: Tonemapping = Tonemapping::AcesFitted;
+/// Film makes everything darker, so it gets this much more light, in stops.
+const MORE_LIGHT: f32 = 0.7;
+/// Film also makes colours stronger. The red earth is strong enough.
+const PALER: f32 = 0.92;
+
+/// The light and the colours of the film.
+fn developed() -> ColorGrading {
+    let global = ColorGradingGlobal { exposure: MORE_LIGHT, post_saturation: PALER, ..default() };
+    ColorGrading { global, ..default() }
+}
+
 pub(super) fn spawn_camera(mut commands: Commands) {
     let shot = CameraMode::Behind.shot();
     let target = shot.target();
@@ -67,8 +82,7 @@ pub(super) fn spawn_camera(mut commands: Commands) {
         Camera3d::default(),
         Stays,
         Projection::Perspective(PerspectiveProjection { fov: FIELD, ..default() }),
-        Tonemapping::None,
-        DebandDither::Disabled,
+        (LIKE_A_PHOTO, DebandDither::Disabled, developed()),
         seen_by_the_player(),
         place.looking_at(target, Vec3::Y),
         StreamingViewer::new(textures::LOOKAHEAD),
@@ -106,7 +120,7 @@ pub(crate) struct Crash<'w, 's> {
 }
 
 /// The driver off the bike.
-type Walker = (Entity, &'static OnFoot, &'static Transform);
+type Walker = (Entity, &'static OnFoot, &'static Transform, Option<&'static Climbs>);
 
 /// Where the camera is on its way around the bike. It moves along a circle: a straight way to the
 /// other side would pass through the bike.
@@ -187,9 +201,11 @@ pub(crate) fn follow(
     let walker = walker.map(|walker| *walker);
     let (place, heading) = match walker {
         // As high above the ground as the middle of the bike.
-        Some((_, driver, place)) => {
+        Some((_, driver, place, climbs)) => {
             let down = Vec3::Y * (on_foot::HEIGHT - bike::SIZE.y) / 2.0;
-            (place.translation - down, driver.view)
+            let seated = climbs.and_then(Climbs::share).unwrap_or_default();
+            let share = EasingCurve::new(0.0, 1.0, EaseFunction::SmoothStep).sample_clamped(seated);
+            ((place.translation - down).lerp(bike.translation, share), driver.view)
         }
         // Without the pitch of the bike, or each bump would swing the camera.
         None => {

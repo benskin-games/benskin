@@ -1,5 +1,10 @@
 use super::*;
-use crate::{map::HALF_WIDTH, riding::TOP_SPEED, slip::DRY};
+use crate::{
+    map::{HALF_WIDTH, Map, Street},
+    riding::TOP_SPEED,
+    slip::DRY,
+};
+use fastrand::Rng;
 
 const STEP: f32 = 1.0 / 64.0;
 
@@ -13,21 +18,37 @@ fn drives_up_to(mut gap: f32, seconds: u16) -> (f32, Driver) {
 }
 
 #[test]
-fn cars_drive_on_the_right_of_the_main_street_and_the_axis() {
+fn cars_drive_on_the_right_of_every_large_road() {
     let map = Map::first(21);
     let lanes = lanes(&map);
-    assert_eq!(lanes.len(), 4);
-    let straight = |it: &Street| it.ahead().0 == 0.0 || it.ahead().1 == 0.0;
-    assert!(map.streets.iter().filter(|it| it.main || it.life == Life::Axis).all(straight));
-    assert!(lanes.iter().any(|it| it.goes_on(-840.0) && !it.is_across), "{lanes:?}");
+    assert!(lanes.len() >= 4, "{lanes:?}");
+    assert!(lanes[0].is_on_the_main_street(-60.0) && lanes[1].is_on_the_main_street(-60.0));
+    for (lane, x) in lanes.iter().zip([-LINE, LINE]) {
+        let at = lane.at(-60.0);
+        assert!((at.0 - x).hypot(at.1 + 60.0) < 0.01, "{at:?}");
+    }
     for lane in &lanes {
-        let ((x, z), (ahead_x, ahead_z)) = (lane.at(-150.0), lane.ahead());
-        let on_a_road = |street: &Street| {
-            // The middle of the road is on the left.
-            let place = street.locate(x + ahead_z * LINE, z - ahead_x * LINE);
-            place.across.abs() < 1e-3 && place.beyond == 0.0
-        };
-        assert!(map.streets.iter().any(on_a_road), "{lane:?}");
+        for along in (-2_000..2_000_i16).map(f32::from).filter(|it| lane.goes_on(*it)) {
+            let ((x, z), (ahead_x, ahead_z)) = (lane.at(along), lane.ahead(along));
+            // The middle of the road is on the left. In a bend, it is not exactly there.
+            let (x, z) = (x + ahead_z * LINE, z - ahead_x * LINE);
+            let far = |it: &Street| (it.locate(x, z).across.abs()).max(it.locate(x, z).beyond);
+            let far = map.streets.iter().map(far).fold(f32::MAX, f32::min);
+            assert!(far < 1.0, "{far} m from the middle of the road at {x}, {z}");
+        }
+    }
+}
+
+#[test]
+fn a_large_road_goes_on_where_it_bends_and_where_its_quarter_changes() {
+    let map = Map::first(21);
+    let at = |along: f32, lane: &Lane| lane.locate(lane.at(along)).0;
+    for lane in lanes(&map) {
+        // The place of a point of the lane is the one that it was asked for.
+        let places = (-2_000..2_000_i16).step_by(7).map(f32::from);
+        for along in places.filter(|it| lane.goes_on(*it)) {
+            assert!((at(along, &lane) - along).abs() < 0.1, "{along} of {lane:?}");
+        }
     }
 }
 
@@ -119,12 +140,14 @@ fn cars_appear_out_of_sight_and_apart() {
     for player in [(0.0, 0.0), (0.0, -150.0), (150.0, -150.0), (0.0, -700.0), (-120.0, 0.0)] {
         let other = (-LINE, player.1 - 150.0);
         let places: Vec<_> =
-            (0..200).filter_map(|_| appears(&lanes, player, &[other], &mut rng)).collect();
+            (0..200).filter_map(|_| appears(&lanes, player, &[other], false, &mut rng)).collect();
         assert!(places.len() > 20, "{} places at {player:?}", places.len());
         for (lane, along) in places {
             let at = lanes[lane].at(along);
             let away = |from: (f32, f32)| (from.0 - at.0).hypot(from.1 - at.1);
-            assert!((away(player) - APPEARS).abs() < 0.1 && away(other) >= APART);
+            let is_opposite = lanes[lane].locate(other).1 > LINE;
+            let apart = if is_opposite { APART_FROM_OPPOSITE } else { APART };
+            assert!((away(player) - APPEARS).abs() < 0.1 && away(other) >= apart);
         }
     }
 }
@@ -163,4 +186,18 @@ fn a_driver_who_hears_a_crash_slows_down_for_a_while() {
     driver.hears(4.0);
     assert!(after(&mut driver, 3) < 0.6 * calm);
     assert!(after(&mut driver, 8) > 0.95 * calm);
+}
+
+#[test]
+fn a_street_fills_at_once_when_the_player_is_suddenly_there() {
+    let (lanes, mut rng) = (lanes(&Map::first(21)), Rng::with_seed(4));
+    let mut others: Vec<(f32, f32)> = Vec::new();
+    for _ in 0..100 {
+        if let Some((lane, along)) = appears(&lanes, (0.0, 0.0), &others, true, &mut rng) {
+            others.push(lanes[lane].at(along));
+        }
+    }
+    assert!(others.len() >= 12, "{}", others.len());
+    let away = |it: &(f32, f32)| it.0.hypot(it.1);
+    assert!(others.iter().all(|it| away(it) >= FILLS_FROM - 0.1 && away(it) <= APPEARS + 0.1));
 }

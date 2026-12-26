@@ -2,6 +2,7 @@
 
 use avian3d::prelude::*;
 use benskin_sim::{
+    climb::Side,
     comfort::{self, Comfort, Mood},
     hurry::Hurry,
     pair,
@@ -11,7 +12,10 @@ use bevy::prelude::*;
 
 use crate::{
     bike::{self, Bike},
-    knock::Knocked,
+    chase::Bitten,
+    climbing::end_the_ride,
+    good_name::Driving,
+    ground::Town,
     parts::Damage,
     rides::Travels,
     second_client::Seat,
@@ -77,6 +81,12 @@ impl Passenger {
         }
     }
 
+    /// The side of the bike where they get on and off, when it has to be that one: whoever wears a long
+    /// skirt sits with both legs on the left.
+    pub(crate) fn only_side(self) -> Option<Side> {
+        matches!(self, Self::MarketTrader | Self::Businesswoman).then_some(Side::Left)
+    }
+
     /// The one who waits at this turn. Everyone comes equally often, in an order that nobody can
     /// learn, and never twice in a row.
     pub(crate) fn at_turn(seed: u64, turn: u32) -> Self {
@@ -124,9 +134,13 @@ impl Plugin for ClientPlugin {
     fn build(&self, app: &mut App) {
         app.add_message::<RideLost>()
             .add_message::<Bumped>()
+            .add_message::<Bitten>()
             .add_message::<GotOff>()
             .add_systems(PostStartup, seat_first_client)
-            .add_systems(FixedUpdate, (feel_the_road.after(bike::drive), get_off).chain());
+            .add_systems(
+                FixedUpdate,
+                (feel_the_road.after(bike::drive), feel_the_bites, get_off).chain(),
+            );
     }
 }
 
@@ -147,11 +161,16 @@ pub(crate) fn seated(who: Passenger) -> impl Bundle {
 pub(crate) fn feel_the_road(
     bike: Single<(&LinearVelocity, Option<&Damage>), With<Bike>>,
     mut clients: Query<&mut Client>,
+    town: Option<Res<Town>>,
     mut last_velocity: Local<Vec3>,
     mut bumped: MessageWriter<Bumped>,
 ) {
     let (&LinearVelocity(velocity), damage) = *bike;
     let broken = damage.map(|damage| damage.0).unwrap_or_default();
+    // The next map turns the bike, and nobody feels that.
+    if town.is_some_and(|town| town.is_changed()) {
+        *last_velocity = velocity;
+    }
     let jolt = broken.felt(pair::felt(velocity.distance(*last_velocity), clients.iter().count()));
     *last_velocity = velocity;
     for mut client in &mut clients {
@@ -162,21 +181,32 @@ pub(crate) fn feel_the_road(
     }
 }
 
+/// A bite makes everyone on the bike angry with the driver.
+fn feel_the_bites(
+    mut bitten: MessageReader<Bitten>,
+    bike: Single<Entity, With<Bike>>,
+    mut clients: Query<&mut Client>,
+) {
+    for _ in bitten.read().filter(|bite| bite.who == *bike) {
+        clients.iter_mut().for_each(|mut client| client.comfort.bite());
+    }
+}
+
 /// Whoever falls with the bike keeps their body until [`way_home`](crate::way_home) lets them walk.
+/// Their things fall at once.
 pub(crate) fn get_off(
     mut commands: Commands,
-    bikes: Query<&Knocked, With<Bike>>,
     clients: Query<(Entity, &Client, Option<&Passenger>)>,
+    mut driving: Option<ResMut<Driving>>,
     mut lost: MessageWriter<RideLost>,
     mut got_off: MessageWriter<GotOff>,
 ) {
     for (entity, client, who) in &clients {
         if client.mood() == Mood::WantsOff {
-            if bikes.iter().any(Knocked::throws) {
-                commands.entity(entity).remove::<Client>();
-            } else {
-                commands.entity(entity).despawn();
+            if let Some(driving) = &mut driving {
+                driving.ends(client.mood());
             }
+            end_the_ride(&mut commands, entity);
             lost.write(RideLost);
             got_off.write(GotOff { client: entity, who: who.copied(), to: None });
             info!("the client asked to get off: this ride is lost");

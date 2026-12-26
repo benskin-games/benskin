@@ -11,6 +11,7 @@ use benskin::{
     ground::Shape,
     hazard::{goat, pothole},
     parts::{Damage, Obstructs},
+    play::groves::GrassNearby,
     props::bench,
     purse::Purse,
     runaway::Prices,
@@ -108,6 +109,8 @@ fn clear_line() -> f32 {
 /// Rides over this many potholes with a client who never gets off, and stops gently after each.
 fn over_potholes(controls: Controls, count: u16, tariffs: Tariffs) -> Broken {
     let mut app = new_app(Broken::default(), tariffs);
+    // High grass beside the street would slow the bike down before the pothole.
+    app.world_mut().remove_resource::<GrassNearby>();
     let x = clear_line();
     app.world_mut().spawn(pothole(x, -14.0));
     for _ in 0..count {
@@ -175,15 +178,15 @@ fn poor_brakes_need_more_room() {
 }
 
 #[test]
-fn the_night_repairs_the_bike_and_the_driver_pays() {
+fn the_night_leaves_the_bike_broken_and_takes_no_money_for_it() {
     let mut tariffs = Tariffs::shipped().unwrap();
     tariffs.time.day = 2;
-    let price = tariffs.costs.owner_fee + tariffs.repairs.wheel;
+    let fee = tariffs.costs.owner_fee;
     let mut app = new_app(Broken::default().with(Part::Wheel), tariffs);
     app.world_mut().resource_mut::<Purse>().update(|wallet| wallet.mobile = 5_000);
     hold(&mut app, STAY, 150);
-    assert!(damage(&mut app).is_empty());
-    assert_eq!(app.world().resource::<Purse>().wallet().total(), 5_000 - price);
+    assert_eq!(damage(&mut app), Broken::default().with(Part::Wheel));
+    assert_eq!(app.world().resource::<Purse>().wallet().total(), 5_000 - fee);
 }
 
 /// Something solid across the street, 16 m ahead. Without more, it is a wall.

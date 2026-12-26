@@ -14,7 +14,7 @@ The [level](quality.md) decides which details show.
 | Soft light over round shapes, and sharp edges on boxes | Every level | All |
 | Shade in corners, under roofs and at the foot of walls | Every level. Finer from Medium up | Buildings, stalls, poles |
 | A dark patch on the ground under it | Every level | All that stand on the street |
-| Relief: rust on sheets, grain in wood, joints between bricks, blocks and tiles, stains and lost plaster on walls | Medium and up | Buildings, stalls, poles |
+| Relief: rust on sheets, grain in wood, joints between bricks, blocks and tiles, stains and lost plaster on walls | Light and up | Buildings, stalls, poles |
 | Glass that shows the sky or the street | Every level | Buildings |
 | Houses up close: see below | Medium and up | Buildings |
 | Rounder shapes: more triangles, on round parts only | Strong and up | All |
@@ -78,10 +78,12 @@ the surface. All photos are CC0, from ambientCG.
 | `wood` | Boards, doors, shutters and posts |
 | `metal` | Sheets, with their rust |
 
-The computer version loads 1,024 pixels for each side, phones and browsers 512. The light
-levels load none.
+The computer version loads 1,024 pixels for each side, phones and browsers 512. Only
+the lowest level loads none.
 
 ## What a model file needs
+
+[How the town loads](loading.md) says when the game loads it, and what a large one needs.
 
 | Rule | Why |
 |---|---|
@@ -123,18 +125,34 @@ picture and the same material. From the Medium level up, a second layer of thick
 around the camera. It reaches 11 m on Medium, 25 m on Strong and 33 m on Full.
 
 `groves_view.rs` draws [the groves](map.md#groves). Each draw costs a phone more than the triangles in
-it. So all trees around the camera are one mesh on a phone, and up to nine on a computer. When the
-camera has moved 14 metres, another thread makes the next ones. `flora/copse.rs` copies the same
-plants into them, and a tree far away is only a few flat
-pictures, or one that looks at the camera.
+it, so all plants around the camera are a few large meshes. While the camera moves, another thread
+makes the next ones (`groves_view/grown.rs`). `flora/copse.rs` copies the same plants into them. A
+tree far away is only a few flat pictures, or one that looks at the camera.
+
+A mesh outside the picture costs nothing. So the plants are cut into nine squares around the camera on
+Least, Light and Medium, and into slices on Strong and Full (`groves_view/cut.rs`). The
+table counts all nine squares, but only half of the slices.
+
+The slices also lie in rings: two on Strong, three on Full. What is far away changes slowly, so the
+outer rings come again less often. About 5 MiB at most go to the graphics chip in one frame, because
+each makes that frame longer. A test stops at 7 MiB. More slices make each mesh smaller.
 
 | Level | Trees reach | Bushes reach | High grass reaches | Triangles in view with their shadows, most |
 |---|---|---|---|---|
-| Least | 150 m | 40 m | 45 m | 14,000 |
-| Light | 175 m | 45 m | 55 m | 18,000 |
-| Medium | 280 m | 70 m | 85 m | 46,000 |
-| Strong | 450 m | 180 m | 180 m | 330,000 |
-| Full | 800 m | 280 m | 280 m | 1,000,000 |
+| Least | 150 m | 45 m | 51 m | 15,500 |
+| Light | 174 m | 51 m | 62 m | 20,000 |
+| Medium | 276 m | 69 m | 85 m | 74,000 |
+| Strong | 441 m | 199 m | 199 m | 360,000 |
+| Full | 793 m | 309 m | 309 m | 1,250,000 |
+
+A tuft of high grass near the camera opens to all sides like a cone. It is as full from above as
+from the side. Farther away it is one flat picture. The ground under it is green too, without any
+triangles: `weeds::planted` tells the ground where short grass grows, and that includes all high grass.
+
+Nothing appears at once. The mesh holds a copy of each plant for each step of detail, and each copy says
+between which distances it shows. The shader brings it in and out little by little, as the camera
+moves. The next copy shows in exactly the pixels that the last one leaves. The next plants grow ahead of
+the camera (`groves_view/middle.rs`), so they are there before anybody sees them.
 
 Only trees throw a shadow, because each step of the shadows draws its plants once more. The simple
 computer tier uses Medium, and its whole picture has 375,000 triangles.
@@ -157,10 +175,15 @@ Nothing sinks into the ground, hangs in the air or goes through something else. 
 
 | What | How it stands |
 |---|---|
-| Parked and driving vehicles | On their four tyres, also on a speed bump. `VehicleKind::tyres` says where the tyres are. When you move an axle of a model, change it there too |
+| Parked vehicles | On their tyres, and none of them in the ground. On a hump, one tyre may hang over it. `VehicleKind::tyres` says where the tyres are. When you move an axle of a model, change it there too |
+| Driving vehicles | The same, and each wheel goes up and down to stay on the road or on a speed bump |
+| People who walk | On the ground, or on the veranda, step or hall that is there. Ask `floor::Floor` for the height, not `Shape`. `Look::floor` says where each model has a floor. When you change it in a model, change it there too |
 | Tables, goods, barriers, and what people keep beside a house | They lean with the ground |
 | Houses, poles and signs | Upright. The ground is level where houses stand |
 | Parts of one stall | Next to each other. Only the pole of a parasol may go through the middle of a table |
+
+For what moves, `town_view/tests/moving.rs` drives a car along every lane and walks through every door. A
+wheel may be 5 cm from the road that is drawn, because the ground is made of flat pieces.
 
 The test allows 10 cm between a foot and the ground, because the ground has bumps that a table cannot
 follow. Plants are free: roots go into the earth, and leaves reach over fences.

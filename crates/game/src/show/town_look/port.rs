@@ -66,8 +66,10 @@ pub(super) fn most_from_afar(look: Look) -> [usize; 2] {
     let light = match look {
         Look::Building(BuildingKind::OpenContainer | BuildingKind::BeachTerrace, _) => 1_800,
         Look::Quay(QuayLook::Ship) => 1_900,
+        // Its sign and its flag are a part of it.
+        Look::Building(BuildingKind::CustomsHouse, _) => 1_600,
+        Look::Building(BuildingKind::QuayCrane, _) => 1_500,
         Look::Quay(QuayLook::Wall) => 1_100,
-        Look::Building(BuildingKind::QuayCrane | BuildingKind::CustomsHouse, _) => 1_500,
         Look::Building(BuildingKind::YardCrane | BuildingKind::PortGate, _) => 1_200,
         Look::Building(BuildingKind::PortTruck, _) => 1_000,
         _ => 850,

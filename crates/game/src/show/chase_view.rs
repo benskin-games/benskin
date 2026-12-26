@@ -10,6 +10,7 @@ use bevy::{
 use crate::{
     chase::Chaser,
     crossing_view::{self, Block, EARTH, KHAKI, blocks, built},
+    small::Small,
     view::{CHARCOAL, CREAM, painted},
     walking::{DrawnNear, Going, Model, StandIn, Variant},
 };
@@ -83,6 +84,11 @@ impl Looks {
 #[derive(Component)]
 pub struct Scrap;
 
+/// Numbers that tell the animals apart. A large town has more animals than there are numbers.
+fn numbers() -> impl Iterator<Item = u8> {
+    (0..=u8::MAX).cycle()
+}
+
 fn dress(
     mut commands: Commands,
     mut looks: ResMut<Looks>,
@@ -91,7 +97,7 @@ fn dress(
     mut materials: ResMut<Assets<StandardMaterial>>,
     chasers: Query<(Entity, &Chaser), Added<Chaser>>,
 ) {
-    for (number, (body, chaser)) in (0..).zip(&chasers) {
+    for (number, (body, chaser)) in numbers().zip(&chasers) {
         let beast = chaser.beast();
         let ground = -beast.size()[1] / 2.0;
         let (shape, paint) = looks.plain(beast, &mut crossers, &mut meshes, &mut materials);
@@ -102,11 +108,15 @@ fn dress(
             Beast::Hen => Model::Hen,
         };
         let on_the_ground = Transform::from_xyz(0.0, ground, 0.0).with_rotation(model.ahead());
-        commands
-            .entity(body)
-            .insert((Going::default(), DrawnNear(NEAR_ON_LOW)))
-            .with_child((StandIn, shape, paint.clone()))
-            .with_child((model, Variant { number, ..default() }, on_the_ground));
+        let plain = commands.spawn((StandIn, shape, paint.clone(), ChildOf(body))).id();
+        commands.entity(body).insert((Going::default(), DrawnNear(NEAR_ON_LOW))).with_child((
+            model,
+            Variant { number, ..default() },
+            on_the_ground,
+        ));
+        if beast == Beast::Hen {
+            commands.entity(plain).insert(Small::HEN);
+        }
         if let Some(mouth) = mouth(beast) {
             let held = Transform::from_translation(mouth + Vec3::Y * ground);
             commands.entity(body).with_child((
@@ -183,6 +193,11 @@ fn on_four_legs([length, height, width]: [f32; 3], coat: Color, belly: f32) -> V
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_town_can_have_more_animals_than_numbers() {
+        assert_eq!(numbers().nth(300), Some(44));
+    }
 
     #[test]
     fn each_plain_shape_stands_on_the_ground_and_is_as_large_as_its_animal() {

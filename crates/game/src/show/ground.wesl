@@ -23,9 +23,9 @@ struct Water {
     film: f32,
     // How hard it rains, from 0 to 1.
     rain: f32,
-    // How strong the wind is, from 0 to 1.
+    // How strong the wind is, from 0 to 1, then the share of the sunlight that the shade takes away.
     wind: f32,
-    unused: f32,
+    shade: f32,
     dust: vec4<f32>,
     asphalt: vec4<f32>,
     // The grey of concrete, then 1 once the photos of the ground are there.
@@ -281,15 +281,16 @@ fn ground(place: vec2<f32>, wet: f32, worn: f32) -> vec4<f32> {
     // Pale sand lies in tongues beside the asphalt.
     let drift = (1.0 - smoothstep(0.1, 1.9, -inside + (broad.r - 0.5) * 2.0))
         * smoothstep(0.36, 0.62, wide.r * 0.7 + broad.r * 0.3);
-    // It has the colour of the earth it came from, bleached.
-    let washed = mix(loose.rgb, water.sand.rgb, 0.4) * (0.92 + 0.16 * fine.a) * shade;
+    // It has the colour of the earth it came from, bleached. Black earth leaves no pale sand.
+    let pale = min(9.0 * dot(loose.rgb, vec3(0.21, 0.72, 0.07)), 1.0);
+    let washed = mix(loose.rgb, water.sand.rgb * pale, 0.4) * (0.92 + 0.16 * fine.a) * shade;
     color = mix(color, washed, drift * 0.7);
     // Grass: thick in the middle of a patch, and single tufts at its border. The sun dries some.
     let tufts = grass + (wide.r - 0.5) * 0.9 + (fine.r - 0.5) * 0.3 + (grit.y - 0.4) * 0.35;
     let green = smoothstep(0.44, 0.58, tufts) * step(0.01, grass);
     let blade = photo(TURF, TURF_WIDE, place, step_right, step_down);
     let blades = (0.3 + 1.25 * blade.y) * blade.x * (0.8 + 0.4 * wide.r);
-    let dry = smoothstep(0.35, 0.7, broad.r * 0.6 + wide.r * 0.4) * 0.6 * (1.0 - tended);
+    let dry = smoothstep(0.35, 0.7, broad.r * 0.6 + wide.r * 0.4) * 0.35 * (1.0 - tended);
     let leaves = mix(water.grass.rgb, water.dust.rgb * vec3(0.85, 0.95, 0.6), dry) * blades * shade;
     color = mix(color, leaves, green * 0.88);
     height *= 1.0 - green;
@@ -384,7 +385,8 @@ fn ground(place: vec2<f32>, wet: f32, worn: f32) -> vec4<f32> {
         color = mix(color, tar * shade, paved);
         leans = mix(leans, lies, paved);
         rough = mix(1.0, rough, paved);
-        drinks = mix(drinks, TAR_DRINKS, paved);
+        // Water runs over the edge, so it never ends there in a line.
+        drinks = mix(drinks, TAR_DRINKS, smoothstep(0.0, 1.6, edge + (broad.r - 0.5)));
         sticks *= 1.0 - paved;
         // Its edge stands above the earth.
         height = mix(height, 0.03, paved);

@@ -3,8 +3,34 @@
 calibrated = false
 
 [income]
-fare = 300
+# The price of a ride: see `fare.rs`. It counts the normal way, and never the one that the driver takes.
+start = 100
+per_km = 550
+# For a kilometre of road with average danger, for one without street lamps at night, and for each
+# police check to expect.
+accidents_per_km = 125
+thieves_per_km = 75
+per_check = 50
+# Prices are whole coins of this value.
+coin = 25
 tip = 100
+
+[income.variation]
+# Shares of the price. Together they never move it by more than `most`, up or down.
+most = 0.2
+rain = 0.1
+rush_hour = 0.05
+quiet_hour = -0.1
+rushed = 0.1
+unhurried = -0.05
+bargain = 0.1
+
+[income.standards]
+# The most that clients of these quarters add, as shares of the price: for a clean bike, to a driver whose
+# last clients were calm, on a busy day. It comes on top of the variation. See `standards.rs`.
+offices = 0.6
+villas = 0.4
+banks = 0.25
 
 [costs]
 fuel_per_ride = 50
@@ -18,6 +44,8 @@ fine = 1500
 light_fine = 300
 # Two clients on one bike.
 crowd_fine = 300
+# Riding after drinking alcohol.
+drunk_fine = 3000
 gombo = 500
 
 [repairs]
@@ -42,6 +70,8 @@ finish = 15000
 guard = 100
 # Someone looks after the bike for a whole night.
 night_guard = 300
+# A room for one night, with a yard for the bike.
+night_room = 500
 # The owner lends an old bike after a theft, and adds this to the debt.
 lent_bike = 2500
 # The driver buys his own bike back at the scrapyard.
@@ -52,10 +82,34 @@ buy_back = 4000
 pot = 150
 bench = 300
 
+[bar]
+beer = 600
+spirit = 400
+# Without alcohol.
+juice = 300
+
+[moving]
+# Someone moves house: added to the fare for each thing on the rack.
+piece = 100
+# A large pig from the market.
+animal = 500
+# Kept back for a thing that fell and stayed on the road.
+lost = 800
+lost_animal = 2500
+
+[poles]
+# The crew of the power company puts a fallen pole up at once.
+repair = 700
+
+[wash]
+# Someone beside the road washes the bike, and the shoes of everyone on it.
+bike = 200
+
 [time]
 # Seconds.
 day = 1800
-ride = 80
+# To find the next client and let them on and off. The way itself comes on top.
+ride = 60
 # Rain sends clients to the driver sooner.
 saved_by_rain = 10
 # A client looks at the bike, then refuses it.
@@ -63,6 +117,12 @@ refusal = 15
 # The client on board waits while a second one gets on.
 board = 10
 shop_visit = 60
+# The driver ties the things of someone who moves on the rack.
+load = 20
+# He stops on the way to tie loose ropes again.
+tie = 8
+# He goes back for a thing that fell.
+fetch = 25
 # A client who fled is gone after this long.
 chase = 20
 # The detour to a mobile money kiosk, and the wait there.
@@ -73,6 +133,8 @@ repair = 40
 pay = 5
 # The driver mends one small part himself, for free.
 mend = 6
+# The time of the day that one glass at a bar takes: 20 minutes.
+glass = 40
 # The way around a police check, over a bad road. The map gives about this much: see `spots.rs`.
 detour = 40
 # Looking for colleagues to park beside, and the walk from there.
@@ -98,3 +160,9 @@ robbery = 60
 shortcut = 10
 # A closed shortcut: the driver stops, turns and takes the road.
 turn_back = 15
+# The crew puts a fallen pole up.
+raise_pole = 12
+# The way around a street that a fallen pole closes.
+around_pole = 30
+# Someone beside the road washes the bike.
+wash = 8

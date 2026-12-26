@@ -1,7 +1,6 @@
 //! Shows the town with its models. Each thing has three looks, from its whole model down to its
-//! largest parts, and shows one of them by its distance. Their colours are in their corners, so
-//! they all share one material and no texture. Only a vehicle has a texture, except from far,
-//! and so does any look with `Look::textured`.
+//! largest parts, and shows one of them by its distance. Their colours are in their corners, so they
+//! share one material. Only food and what has `Look::textured` wear a texture, except from far.
 //!
 //! The far looks of what people built are always there, joined into a few large meshes: a draw call
 //! for each kind of house would be too many. The parts of a far look are also in the nearer looks,
@@ -20,48 +19,63 @@ use crate::{
     cars_view::{LAMPS_SHOW, LampsAt, LitGlass, Wheel},
     finish::{FinishPlugin, ModelDetail},
     flora::{FloraPlugin, Shapes, Solid, as_it_grew},
-    ground::{Span, Streamed},
-    lamps::{self, StreetLamp},
+    ground::{Streamed, Town},
+    lamps::StreetLamp,
     parts::Workshop,
     patch::{self, Lying, PatchPlugin},
     purse::{self, Kiosk},
     quality::{self, QualityChoice},
-    sky::{self, StreetLight},
+    sky,
     town::{Beside, Built, Edition, Parked, Placed},
     town_detail::{Better, Grade, improve},
-    town_look::{BridgeLook, Look, Reach},
-    travel::MapStage,
+    town_look::Look,
+    travel::{MapStage, OnEachMap},
 };
 
+mod alone;
+mod beyond;
+mod bridges;
 mod built;
+mod cloth;
+mod coarse;
 mod copies;
+mod crowns;
 mod far;
+mod far_groups;
+mod files;
 mod fine;
+mod food;
 mod gone;
+mod light_copies;
+mod loading;
+mod looks;
 mod making;
+mod memory;
 mod mipmaps;
+mod missing;
+mod near;
 mod parts;
 mod pictures;
 mod quays;
+mod ranges;
+mod veil;
 
+pub(crate) use alone::Alone;
+use bridges::Wholes;
 pub use far::FarTown;
-use far::far_range;
-pub(crate) use making::{Files, Making, texel};
-use making::{Looks, load, make, read};
+use far::{FarTowns, far_range, region};
+pub(crate) use far_groups::FarShapes;
+pub use loading::Loading;
+use looks::Looks;
+pub(crate) use mipmaps::with_smaller_copies;
+pub use missing::missing;
+pub(crate) use pictures::texel;
+pub(crate) use ranges::fade;
+use ranges::{looks_of, patch_reach, quality_changed, range};
+pub use veil::Veil;
 
-/// A rider sees wheels turn up to here at least, in metres.
-const ROLLS_WITHIN: f32 = 18.0;
 /// Farther than the camera sees, in metres.
 const OUT_OF_SIGHT: f32 = 2_000.0;
-/// The patches on the ground show at least and at most this far, in metres. They fade out on the way.
-const PATCHES_SHOW: (f32, f32) = (12.0, 70.0);
-/// So much further on the levels from Strong up.
-const PATCHES_SHOW_FURTHER: f32 = 2.0;
-/// How much light comes through the cloth of a parasol, right above its bulb.
-const THROUGH_THE_CLOTH: f32 = 2.6;
-/// Farther than this, only the glow of its bulb shows, in metres. Each cloth is a draw call.
-const CLOTH_SHINES_UP_TO: f32 = 120.0;
-
 /// Shows the buildings, the goods, the trees, the poles, the kiosk and the workshop.
 pub struct TownViewPlugin;
 
@@ -71,41 +85,53 @@ impl Plugin for TownViewPlugin {
             app.add_plugins(FloraPlugin);
         }
         app.init_resource::<mipmaps::Shrinking>()
+            .init_resource::<Loading>()
+            .init_resource::<FarTowns>()
+            .init_resource::<Better>()
+            .init_resource::<Veil>()
             .init_resource::<pictures::Pictures>()
             .add_plugins((FinishPlugin, PatchPlugin))
-            .add_systems(Startup, load)
-            .add_systems(MapStage::Now, far::join_the_next)
+            .on_each_map(MapStage::Now, || (loading::list, veil::close))
             .add_systems(
                 Update,
                 (
-                    read.run_if(resource_exists::<Files>),
-                    make.run_if(resource_exists::<Making>),
-                    far::show_the_next.run_if(resource_exists::<far::NextFar>),
+                    food::learn_the_colours,
+                    (veil::share_the_frame, beyond::know, loading::ask, loading::read).chain(),
+                    // The far town comes first: the models near the player wait for it.
+                    (
+                        far::join,
+                        far_groups::join_the_parts,
+                        far_groups::show_the_far_groups,
+                        loading::take,
+                    )
+                        .chain(),
                     (pictures::load, mipmaps::shrink, mipmaps::show)
                         .run_if(resource_exists::<Assets<Image>>),
-                    (name_the_looks, build_the_bridges, quays::build),
-                    dress.run_if(resource_exists::<Looks>),
+                    (name_the_looks, bridges::build, quays::build),
+                    undress.run_if(resource_changed::<Looks>.or_else(quality_changed)),
+                    (dress, food::serve, alone::show).chain(),
+                    veil::open,
                     gone::hide_the_broken,
-                    light_the_cloth.after(sky::light_the_street),
-                    follow_the_tier
-                        .run_if(
-                            resource_exists_and_changed::<QualityChoice>
-                                .or_else(resource_changed::<ModelDetail>),
-                        )
+                    cloth::light.after(sky::light_the_street),
+                    (follow_the_tier, food::follow_the_tier)
+                        .run_if(quality_changed.or_else(resource_changed::<ModelDetail>))
                         .after(dress),
-                    improve.run_if(resource_exists::<Better>),
+                    crowns::follow_the_tier.run_if(quality_changed),
+                    improve,
                     (
                         fine::open.run_if(not(resource_exists::<fine::FineVehicles>)),
                         fine::read.run_if(resource_exists::<fine::FineVehicles>),
-                        fine::choose.run_if(
-                            resource_exists::<Looks>
-                                .and_then(resource_exists::<fine::FineVehicles>),
-                        ),
+                        fine::choose.run_if(resource_exists::<fine::FineVehicles>),
                     )
                         .chain(),
                 )
                     .chain(),
             );
+    }
+
+    fn finish(&self, app: &mut App) {
+        // It needs the materials, which other plugins bring.
+        app.init_resource::<food::Colours>().init_resource::<Looks>();
     }
 }
 
@@ -129,10 +155,6 @@ impl Rolling<Mesh> {
         Rolling { frame: keep(frame), wheel: keep(wheel), at, glass: keep(glass), lamps }
     }
 }
-
-/// The light that comes through a parasol at night.
-#[derive(Component)]
-struct LitCloth;
 
 /// One of the three looks of something: 0 is the whole model.
 #[derive(Component)]
@@ -167,19 +189,6 @@ fn name_the_looks(
     }
 }
 
-/// Gives each bridge its model. The bridge itself keeps its size, so its model is a child.
-fn build_the_bridges(mut commands: Commands, bridges: Query<(Entity, &Span), Added<Span>>) {
-    for (entity, Span(bridge)) in &bridges {
-        let look = BridgeLook::of(bridge);
-        let place = Transform::from_scale(look.stretched(bridge));
-        commands.entity(entity).insert_if_new(Visibility::default()).with_child((
-            Look::Bridge(look),
-            place,
-            Visibility::default(),
-        ));
-    }
-}
-
 /// Where the models of a look are, seen from the entity. The kiosk and the workshop have their
 /// origin in the middle of their box, and look towards the main street.
 pub(crate) fn place_of(look: Look) -> Transform {
@@ -191,51 +200,40 @@ pub(crate) fn place_of(look: Look) -> Transform {
     Transform::from_xyz(0.0, -down, 0.0).with_rotation(Quat::from_rotation_y(turn))
 }
 
-/// From how far one of the three looks shows, and up to how far.
-fn range(look: Look, detail: u8, level: Level, drives: bool) -> VisibilityRange {
-    let Reach { mut whole, middle } = look.reach(level);
-    if drives {
-        // Only the whole model has wheels that turn.
-        whole = whole.max(ROLLS_WITHIN);
-    }
-    match detail {
-        0 => VisibilityRange::abrupt(0.0, whole),
-        1 => VisibilityRange::abrupt(whole, middle),
-        _ => VisibilityRange::abrupt(middle, look.last_seen(level).unwrap_or(OUT_OF_SIGHT)),
-    }
-}
-
-/// How far away the patch of a look is gone. There it is a thin line.
-fn patch_reach(look: Look, level: Level) -> f32 {
-    let further = if level >= Level::Strong { PATCHES_SHOW_FURTHER } else { 1.0 };
-    further * look.reach(level).whole.clamp(PATCHES_SHOW.0, PATCHES_SHOW.1)
-}
+type Naked = (With<Look>, Without<Dressed>);
+/// What a thing without its models looks like, where it is, and whether it drives.
+type Bare = (Entity, &'static Look, &'static Transform, Has<Car>);
 
 fn dress(
     mut commands: Commands,
     (looks, better): (Res<Looks>, Res<Better>),
+    (town, far): (Res<Town>, Res<FarTowns>),
     (solid, mut shapes): (Res<Solid>, ResMut<Shapes>),
     asked: Res<ModelDetail>,
     choice: Option<Res<QualityChoice>>,
-    waiting: Query<(Entity, &Look, &Transform, Has<Car>), Without<Dressed>>,
+    (waiting, wholes): (Query<Bare, Naked>, Wholes),
 ) {
     let level = quality::now(choice);
     let grade = Grade::of(level, *asked);
     for (entity, look, foot, drives) in &waiting {
         let look = look.on(level);
-        let place = place_of(look) * as_it_grew(look, foot.translation, &solid, &mut shapes);
         let Some(meshes) = looks.meshes.get(&look) else { continue };
-        // The kiosk and the workshop are not on the list of what stands on the map.
-        let is_joined =
-            !drives && !look.stands_alone() && !matches!(look, Look::Kiosk | Look::Workshop);
-        let details = if is_joined { 2 } else { 3 };
+        if !crowns::is_ready(look, &looks) {
+            continue;
+        }
+        let at = wholes.place_of(entity).unwrap_or(foot.translation);
+        if !drives && !far.makes_room(look, region(&town.0, at)) {
+            continue;
+        }
+        let place = place_of(look) * as_it_grew(look, foot.translation, &solid, &mut shapes);
         let textured = looks.textured.get(&look);
         let rolling = looks.rolling.get(&look).filter(|_| drives);
         if let Some(rolling) = rolling {
             commands.entity(entity).insert(rolling.lamps);
         }
-        commands.entity(entity).insert(Dressed).with_children(|thing| {
-            for (detail, mesh) in (0..).zip(meshes).take(details) {
+        commands.entity(entity).insert((Dressed, Wears(look))).with_children(|thing| {
+            for detail in looks_of(look, drives) {
+                let mesh = &meshes[usize::from(detail)];
                 let mesh = rolling.filter(|_| detail == 0).map_or(mesh, |it| &it.frame);
                 let better = better.copy(look, grade).filter(|_| detail == 0);
                 let mut thing = thing.spawn((
@@ -245,13 +243,14 @@ fn dress(
                     range(look, detail, level, drives),
                     place,
                 ));
-                // The far look has plain colours in its corners.
-                match textured.filter(|_| detail < 2) {
+                // The far look has plain colours in its corners, except that of goods on the ground.
+                match textured.filter(|_| detail < 2 || look.is_spread_goods()) {
                     Some(paint) => thing.insert(MeshMaterial3d(paint.clone())),
                     None if look.is_plant() => thing.insert(MeshMaterial3d(looks.leaves.clone())),
                     None => thing.insert(MeshMaterial3d(looks.paint.clone())),
                 };
             }
+            crowns::put(look, &looks, level, thing);
             if let Some(mesh) = looks.patches.get(&look) {
                 thing.spawn((
                     Lying { mesh: mesh.clone(), reach: patch_reach(look, level), moves: false },
@@ -278,61 +277,45 @@ fn dress(
                 thing.spawn((
                     LitGlass,
                     Streamed,
-                    VisibilityRange::abrupt(0.0, LAMPS_SHOW),
+                    VisibilityRange {
+                        start_margin: 0.0..0.0,
+                        end_margin: fade(LAMPS_SHOW),
+                        use_aabb: false,
+                    },
                     Mesh3d(rolling.glass.clone()),
                     MeshMaterial3d(looks.lit.clone()),
                     NotShadowCaster,
                     Visibility::Hidden,
                 ));
             }
-            // `light_the_cloth` gives it the shape of the copy that shows.
-            if let Some([cloth, _]) = looks.cloth.get(&look) {
-                thing.spawn((
-                    LitCloth,
-                    VisibilityRange::abrupt(0.0, CLOTH_SHINES_UP_TO),
-                    Mesh3d(cloth.clone()),
-                    MeshMaterial3d(looks.shine.clone()),
-                    NotShadowCaster,
-                    place_of(look),
-                    Visibility::Hidden,
-                ));
-            }
+            cloth::put(look, &looks, thing);
         });
-    }
-}
-
-fn light_the_cloth(
-    light: Option<Res<StreetLight>>,
-    made: Option<(Res<Looks>, Res<Better>)>,
-    (choice, asked): (Option<Res<QualityChoice>>, Res<ModelDetail>),
-    mut materials: ResMut<Assets<StandardMaterial>>,
-    things: Query<&Look>,
-    mut cloths: Query<(&ChildOf, &mut Mesh3d, &mut Visibility), With<LitCloth>>,
-) {
-    let (Some(light), Some((looks, better))) = (light, made) else { return };
-    let grade = Grade::of(quality::now(choice), *asked);
-    let shown = if light.lamps > 0.0 { Visibility::Inherited } else { Visibility::Hidden };
-    for (thing, mut mesh, mut visibility) in &mut cloths {
-        visibility.set_if_neq(shown);
-        let Ok(look) = things.get(thing.parent()) else { continue };
-        let Some([plain, round]) = looks.cloth.get(look) else { continue };
-        // Any other light would lie partly under the cloth.
-        let is_round = grade == Grade::Round && better.copy(*look, grade).is_some();
-        let right = if is_round { round } else { plain };
-        if mesh.0 != *right {
-            mesh.0 = right.clone();
-        }
-    }
-    if (light.is_changed() || looks.is_added())
-        && let Some(mut shine) = materials.get_mut(&looks.shine)
-    {
-        shine.base_color = (lamps::on_the_ground() * (THROUGH_THE_CLOTH * light.lamps)).into();
     }
 }
 
 /// Something that shows its models.
 #[derive(Component)]
 pub struct Dressed;
+
+/// The look whose models something shows: on a light level, a plain tree stands for each other one.
+#[derive(Component)]
+struct Wears(Look);
+
+/// Another level may show another tree. The old one stays until the models of the new one are there.
+fn undress(
+    mut commands: Commands,
+    looks: Res<Looks>,
+    choice: Option<Res<QualityChoice>>,
+    dressed: Query<(Entity, &Look, &Wears)>,
+) {
+    let level = quality::now(choice);
+    for (entity, look, worn) in &dressed {
+        let right = look.on(level);
+        if right != worn.0 && looks.meshes.contains_key(&right) {
+            commands.entity(entity).despawn_children().remove::<(Dressed, Wears)>();
+        }
+    }
+}
 
 fn follow_the_tier(
     choice: Option<Res<QualityChoice>>,
@@ -354,17 +337,8 @@ fn follow_the_tier(
     }
     for (detail, thing, mut shown, mut mesh) in &mut details {
         if let Ok((&look, drives)) = looks.get(thing.parent()) {
-            let is_tree = matches!(look, Look::Tree(_));
             let look = look.on(level);
             *shown = range(look, detail.0, level, drives);
-            if is_tree
-                && let Some((plain, _)) = &made
-                && let Some(right) =
-                    plain.meshes.get(&look).and_then(|it| it.get(usize::from(detail.0)))
-            {
-                // Another level may show another tree.
-                mesh.set_if_neq(Mesh3d(right.clone()));
-            }
             // A car that drives has wheels of its own, and no better copy.
             if detail.0 == 0
                 && !drives

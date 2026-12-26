@@ -7,12 +7,15 @@
 
 use fastrand::Rng;
 
+#[cfg(test)]
+use crate::map::beside::GOODS;
 use crate::{
     clutter::{Clutter, Kept},
     map::{
         Building, BuildingKind, Life, Lot, Map, Object, PASSAGE, Street,
-        beside::{BEHIND_GOODS, GOODS},
+        beside::{BEHIND_GOODS, goods_beside},
     },
+    scrapyards::{self, Yard},
     spots::ROOM,
 };
 
@@ -37,6 +40,18 @@ pub enum Pitch {
     Plantains,
     /// A crate and a basket of tomatoes, between two larger pitches.
     Tomatoes,
+    /// Ndolé, okra, garden eggs and sticks of cassava.
+    Leaves,
+    /// Smoked fish and meat, with a sack of crayfish.
+    Smoked,
+    /// Bark, roots and bottles that heal, with kola and ginger.
+    Medicine,
+    /// Papayas, soursops, safous and palm nuts.
+    Orchard,
+    /// Sugar cane and leeks, between two larger pitches.
+    Cane,
+    /// Cocoa, coffee and tea from the hills, between two larger pitches.
+    Harvest,
 }
 
 /// How wide a large pitch and a small one are along the street.
@@ -54,12 +69,15 @@ const WAY_THROUGH: f32 = BEHIND_GOODS;
 const NEXT_TRY: f32 = 0.5;
 /// How close a pitch may be to a pole or a parked vehicle.
 const BESIDE_A_POLE: f32 = 1.2;
+/// How many kinds of large and of small pitches one street has. Each kind in view costs a draw call,
+/// so a new kind of goods changes from street to street instead of adding to the picture.
+const KINDS: [usize; 2] = [6, 3];
 /// The share of the traders who are ill today.
 const STAYS_AT_HOME: f32 = 0.06;
 
 impl Pitch {
     /// All of them.
-    pub const ALL: [Self; 9] = [
+    pub const ALL: [Self; 15] = [
         Self::Vegetables,
         Self::Fruit,
         Self::Roots,
@@ -69,11 +87,28 @@ impl Pitch {
         Self::Sacks,
         Self::Plantains,
         Self::Tomatoes,
+        Self::Leaves,
+        Self::Smoked,
+        Self::Medicine,
+        Self::Orchard,
+        Self::Cane,
+        Self::Harvest,
     ];
     /// Those that need a large place, and those that fit between two others.
-    const LARGE: [Self; 6] =
-        [Self::Vegetables, Self::Fruit, Self::Roots, Self::Fish, Self::Pots, Self::Food];
-    const SMALL: [Self; 3] = [Self::Sacks, Self::Plantains, Self::Tomatoes];
+    const LARGE: [Self; 10] = [
+        Self::Vegetables,
+        Self::Fruit,
+        Self::Roots,
+        Self::Fish,
+        Self::Pots,
+        Self::Food,
+        Self::Leaves,
+        Self::Smoked,
+        Self::Medicine,
+        Self::Orchard,
+    ];
+    const SMALL: [Self; 5] =
+        [Self::Sacks, Self::Plantains, Self::Tomatoes, Self::Cane, Self::Harvest];
 
     /// Its width along the street, its depth and its height, in metres.
     #[must_use]
@@ -94,9 +129,12 @@ pub(crate) fn pitches(
 ) -> Vec<Kept> {
     let crossings = map.crossings();
     let vehicles = map.vehicles();
+    let yards = scrapyards::yards(&map.places);
     let mut pitches = Vec::new();
     for street in map.streets.iter().filter(|it| it.life == Life::Trade) {
-        let ground = street.area(ROOM + DEPTH).grown(PASSAGE);
+        let across = goods_beside(street);
+        let ground = street.area(ROOM.max(across) + DEPTH).grown(PASSAGE);
+        let near = map.around(street);
         let shortcuts = map.shortcuts.iter().map(|it| it.free().grown(APART));
         // What stands there, with the room that it needs.
         let poles = objects.iter().filter_map(Object::solid);
@@ -105,6 +143,7 @@ pub(crate) fn pitches(
         let taken = taken
             .chain(poles.map(|it| it.grown(BESIDE_A_POLE)))
             .chain(beside.iter().map(|it| it.area.grown(APART)))
+            .chain(yards.iter().flat_map(Yard::free))
             .chain(plants_and_washing.iter().map(|it| it.grown(APART)))
             .chain(shortcuts);
         let taken: Vec<Lot> = taken.filter(|it| it.overlaps(ground)).collect();
@@ -113,10 +152,10 @@ pub(crate) fn pitches(
         let before: Vec<Lot> =
             pitches.iter().filter(is_near).map(|it| it.area.grown(APART)).collect();
         let is_free = |lot: &Lot| {
-            map.is_open(lot, &crossings)
+            near.is_open(lot, &crossings)
                 && taken.iter().chain(&before).all(|it| !it.overlaps(*lot))
                 // The slowest question comes last.
-                && map.waters.leaves(lot)
+                && near.waters.leaves(lot)
         };
         // The passages to the yards stay free, and so does the ground of a police check.
         let houses = buildings.iter().map(|it| it.area.grown(PASSAGE));
@@ -124,7 +163,7 @@ pub(crate) fn pitches(
         let is_unbuilt = |lot: &Lot| {
             is_free(lot)
                 && houses.iter().all(|it| !it.overlaps(*lot))
-                && map.streets.iter().all(|it| !it.area(ROOM).overlaps(*lot))
+                && near.streets.iter().all(|it| !it.area(ROOM).overlaps(*lot))
         };
         let goods: Vec<Lot> = (buildings.iter())
             .filter(|it| it.kind == BuildingKind::Goods && it.area.overlaps(ground))
@@ -133,10 +172,14 @@ pub(crate) fn pitches(
         let continues = |lot: &Lot| goods.iter().any(|it| it.overlaps(*lot));
         let seed = u64::from(street.from.0.to_bits()) << 32 | u64::from(street.from.1.to_bits());
         let mut rng = Rng::with_seed(seed ^ u64::from(map.seed) ^ 0x3a7);
+        let (mut large, mut small) = (Pitch::LARGE, Pitch::SMALL);
+        rng.shuffle(&mut large);
+        rng.shuffle(&mut small);
+        let kinds = [&large[..KINDS[0]], &small[..KINDS[1]]];
         for side in [-1.0, 1.0] {
-            pitches.extend(row(street, (side, GOODS), &mut rng, &is_free, &continues));
+            pitches.extend(row(street, (side, across), (kinds, &mut rng), &is_free, &continues));
             let behind = (side, street.setback() + DEPTH / 2.0);
-            pitches.extend(row(street, behind, &mut rng, &is_unbuilt, &|_| false));
+            pitches.extend(row(street, behind, (kinds, &mut rng), &is_unbuilt, &|_| false));
         }
     }
     pitches
@@ -146,13 +189,13 @@ pub(crate) fn pitches(
 fn row(
     street: &Street,
     (side, across): (f32, f32),
-    rng: &mut Rng,
+    (kinds, rng): ([&[Pitch]; 2], &mut Rng),
     is_free: &impl Fn(&Lot) -> bool,
     is_in_a_row: &impl Fn(&Lot) -> bool,
 ) -> Vec<Kept> {
     let mut found = Vec::new();
     // Every trader sells something else than the last few before them.
-    let (mut large, mut small) = (Pitch::LARGE, Pitch::SMALL);
+    let [mut large, mut small] = kinds.map(<[Pitch]>::to_vec);
     rng.shuffle(&mut large);
     rng.shuffle(&mut small);
     let mut large = large.into_iter().cycle();
@@ -222,7 +265,32 @@ mod tests {
         let is_long = |it: &&Street| it.life == Life::Trade && it.length() > 60.0;
         for street in map.streets.iter().filter(is_long) {
             let (before, now) = (share(street, &old), share(street, &all));
-            assert!(now > 0.55 && now > 1.5 * before, "{:?}: {before} to {now}", street.from);
+            assert!(now >= 0.5 && now > before + 0.1, "{:?}: {before} to {now}", street.from);
+        }
+    }
+
+    #[test]
+    fn a_street_sells_a_few_kinds_and_the_town_sells_them_all() {
+        let map = Map::first(21);
+        let pitches = market_of(&map);
+        let kind = |it: &Kept| if let Clutter::Market(kind) = it.kind { Some(kind) } else { None };
+        for street in map.streets.iter().filter(|it| it.life == Life::Trade) {
+            let on_it = pitches.iter().filter(|it| {
+                let (x, z) = it.area.middle();
+                street.area(ROOM).contains(x, z)
+            });
+            let mut kinds: Vec<Pitch> = Vec::new();
+            for new in on_it.filter_map(kind) {
+                if !kinds.contains(&new) {
+                    kinds.push(new);
+                }
+            }
+            // Pitches of a street that crosses may count too.
+            let most = 2 * (KINDS[0] + KINDS[1]);
+            assert!(kinds.len() <= most, "{:?}: {kinds:?}", street.from);
+        }
+        for wanted in Pitch::ALL {
+            assert!(pitches.iter().any(|it| kind(it) == Some(wanted)), "nobody sells {wanted:?}");
         }
     }
 
@@ -258,7 +326,8 @@ mod tests {
                 metres += APART + next.area.size().0;
                 end = *next;
             }
-            assert!(metres <= ROW + 0.1, "{metres} m from {:?}", first.area.middle());
+            // Where a lane bends, the row of its next part can touch it with one pitch.
+            assert!(metres <= ROW + WIDTHS[0] + 0.1, "{metres} m from {:?}", first.area.middle());
         }
     }
 

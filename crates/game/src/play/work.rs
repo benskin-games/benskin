@@ -3,8 +3,19 @@
 #[cfg(not(target_arch = "wasm32"))]
 use std::sync::atomic::{AtomicUsize, Ordering};
 
+#[cfg(target_arch = "wasm32")]
+use std::pin::Pin;
+#[cfg(any(test, not(target_arch = "wasm32")))]
+use std::pin::pin;
+use std::{
+    task::{Context, Poll, Waker},
+    time::Duration,
+};
+
+#[cfg(target_arch = "wasm32")]
+use bevy::platform::{cell::SyncCell, time::Instant};
 #[cfg(not(target_arch = "wasm32"))]
-use bevy::tasks::{AsyncComputeTaskPool, Task, block_on};
+use bevy::tasks::{AsyncComputeTaskPool, Task, block_on, futures::check_ready};
 
 /// Phones get hot, and slow, when all their cores work. More threads than this do not help a computer.
 #[cfg(not(target_arch = "wasm32"))]
@@ -44,6 +55,53 @@ impl<T: Send + 'static> Work<T> {
     }
 }
 
+/// Work that takes longer than a frame. Another thread does it. A browser does a little in each
+/// frame, up to the next [`pause`].
+pub(crate) struct Steps<T> {
+    #[cfg(not(target_arch = "wasm32"))]
+    task: Task<T>,
+    #[cfg(target_arch = "wasm32")]
+    work: SyncCell<Pin<Box<dyn Future<Output = T> + Send>>>,
+}
+
+impl<T: Send + 'static> Steps<T> {
+    pub(crate) fn start(work: impl Future<Output = T> + Send + 'static) -> Self {
+        #[cfg(not(target_arch = "wasm32"))]
+        return Self { task: AsyncComputeTaskPool::get().spawn(work) };
+        #[cfg(target_arch = "wasm32")]
+        return Self { work: SyncCell::new(Box::pin(work)) };
+    }
+
+    /// The value, once it is there. Ask once in each frame, and never again after the value came. A
+    /// browser works on it for `slice` first: a frame has 16.7 ms for everything.
+    pub(crate) fn go_on(&mut self, slice: Duration) -> Option<T> {
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            let _ = slice;
+            check_ready(&mut self.task)
+        }
+        #[cfg(target_arch = "wasm32")]
+        {
+            let start = Instant::now();
+            let mut context = Context::from_waker(Waker::noop());
+            while start.elapsed() < slice {
+                if let Poll::Ready(value) = self.work.get().as_mut().poll(&mut context) {
+                    return Some(value);
+                }
+            }
+            None
+        }
+    }
+}
+
+#[cfg(test)]
+impl<T: Send + 'static> Steps<T> {
+    /// The value, however long it takes.
+    pub(crate) async fn wait(self) -> T {
+        self.task.await
+    }
+}
+
 /// Makes one value of each item, on several cores, and keeps the order. In a browser, on its only
 /// thread. It uses threads of its own: a pool of Bevy, asked from another one, can wait forever.
 pub(crate) fn on_all_cores<I: Send + Sync, T: Send>(
@@ -74,6 +132,30 @@ pub(crate) fn on_all_cores<I: Send + Sync, T: Send>(
         });
         made.sort_by_key(|(at, _)| *at);
         made.into_iter().map(|(_, value)| value).collect()
+    }
+}
+
+/// A place where long work may stop until the next frame. Only a browser stops here: elsewhere,
+/// another thread does the work.
+pub(crate) async fn pause() {
+    #[cfg(target_arch = "wasm32")]
+    {
+        let mut has_paused = false;
+        std::future::poll_fn(|_| {
+            if std::mem::replace(&mut has_paused, true) { Poll::Ready(()) } else { Poll::Pending }
+        })
+        .await;
+    }
+}
+
+/// Does work that has pauses, without any.
+pub(crate) fn now<T>(work: impl Future<Output = T>) -> T {
+    let mut work = pin!(work);
+    let mut context = Context::from_waker(Waker::noop());
+    loop {
+        if let Poll::Ready(value) = work.as_mut().poll(&mut context) {
+            return value;
+        }
     }
 }
 

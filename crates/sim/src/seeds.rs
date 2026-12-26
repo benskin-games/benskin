@@ -46,6 +46,8 @@ pub enum Behaviour {
     Crossings = 119,
     /// Where a second client wants to go.
     SecondClients = 198,
+    /// Who brings luggage or a pig along.
+    Luggage = 225,
     /// Where the cars drive.
     Cars = 237,
     /// Who shops at which stall of a market.
@@ -58,8 +60,16 @@ pub enum Behaviour {
     HomesOfBeasts = 2412,
     /// What the animals with a temper do.
     Beasts = 2413,
+    /// Who lives beside the streets, and what they do there.
+    Townsfolk = 1225,
     /// The weather and the clouds of each day.
     Weather = 5463,
+    /// Which roads and buildings get better or worse.
+    Town = 2612,
+    /// Who minds the rain, and how much.
+    MindsTheRain = 1512,
+    /// How many clients the rich quarters have on each day.
+    BusyQuarters = 2614,
 }
 
 impl Behaviour {
@@ -75,6 +85,8 @@ impl Behaviour {
             | Self::Thefts
             | Self::PlacesOfCrossings
             | Self::HomesOfBeasts
+            | Self::Town
+            | Self::BusyQuarters
             | Self::Weather => true,
             Self::Strays
             | Self::Drinkers
@@ -91,11 +103,14 @@ impl Behaviour {
             | Self::Clients
             | Self::Crossings
             | Self::SecondClients
+            | Self::Luggage
             | Self::Cars
+            | Self::Townsfolk
             | Self::Shoppers
             | Self::Lightning
             | Self::Onlookers
-            | Self::Beasts => false,
+            | Self::Beasts
+            | Self::MindsTheRain => false,
         }
     }
 }

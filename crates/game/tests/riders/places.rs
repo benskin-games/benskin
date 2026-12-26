@@ -59,7 +59,7 @@ fn a_rider_gets_physics_near_the_player_and_keeps_their_speed() {
 #[test]
 fn a_rider_starts_again_at_the_other_end_out_of_sight() {
     let mut app = quiet_street();
-    let rider = add_rider(&mut app, 1, 280.0);
+    let rider = add_rider(&mut app, 1, 210.0);
     run(&mut app, 3);
     let place = place_of(&app, rider);
     assert!(place.z < -250.0, "{place}");
@@ -70,9 +70,9 @@ fn nobody_sees_a_rider_wait_at_the_end_of_the_street() {
     let mut app = quiet_street();
     let bike = player(&mut app);
     app.world_mut().get_mut::<Transform>(bike).unwrap().translation.z = -200.0;
-    let rider = add_rider(&mut app, 1, 280.0);
+    let rider = add_rider(&mut app, 1, 210.0);
     run(&mut app, 3);
-    assert!(place_of(&app, rider).z > 280.0);
+    assert!(place_of(&app, rider).z > 210.0);
     assert_eq!(app.world().get::<Visibility>(rider), Some(&Visibility::Hidden));
 }
 
@@ -80,11 +80,11 @@ fn nobody_sees_a_rider_wait_at_the_end_of_the_street() {
 fn a_rider_never_falls_off_the_end_of_the_street_next_to_the_player() {
     let mut app = quiet_street();
     let bike = player(&mut app);
-    let near_the_end = Vec3::new(-8.0, 0.6, 270.0);
+    let near_the_end = Vec3::new(-8.0, 0.6, 200.0);
     if let Some(mut place) = app.world_mut().get_mut::<Transform>(bike) {
         place.translation = near_the_end;
     }
-    let rider = add_rider(&mut app, 1, 250.0);
+    let rider = add_rider(&mut app, 1, 180.0);
     run(&mut app, 7);
     let place = place_of(&app, rider);
     assert!(place.z < -200.0, "{place}");
@@ -109,12 +109,12 @@ fn a_rider_who_leaves_the_player_behind_keeps_their_line_and_holds_the_bike_stea
     assert!(app.world().get::<Wobbling>(rider).unwrap().0.is_over());
 }
 
-/// Puts the player on the road out of the neighbourhood, and lets a minute pass.
+/// Puts the player nearer to the far end of the main street than to the near one, and lets a minute pass.
 #[test]
-fn the_riders_and_the_clients_follow_the_player_out_of_the_neighbourhood() {
+fn the_riders_and_the_clients_follow_the_player_along_the_street() {
     let mut app = app_on(RidersRoad::default(), Traffic::default(), Shape::default());
     let bike = player(&mut app);
-    put(&mut app, bike, -560.0);
+    put_at(&mut app, bike, Vec3::new(0.0, 1.0, -160.0));
     for _ in 0..60 * STEPS_PER_SECOND {
         app.update();
     }
@@ -126,5 +126,5 @@ fn the_riders_and_the_clients_follow_the_player_out_of_the_neighbourhood() {
     let mut clients = world.query::<(&Transform, &Waving)>();
     let waiting = clients.iter(world).filter(|(_, client)| client.waits());
     let near = waiting.filter(|(place, _)| (place.translation.z - z).abs() < 300.0);
-    assert!(near.count() >= 1, "nobody waits on the road out");
+    assert!(near.count() >= 1, "nobody waits near the player");
 }

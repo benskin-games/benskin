@@ -1,10 +1,10 @@
 //! The road between the large town and the mountain town: 4 km of bends between hills, through three
 //! villages. People sell to the travellers there, and the road climbs over the hill of each one.
-//! Between the villages it goes over two more hills. The fields of coffee come later.
+//! Between the villages it goes over two more hills, and past fields of coffee.
 
-use super::{Area, Field, Life, Plan, Point, Region, Standing, Zone, ground_beside, lane};
+use super::{Area, Field, Life, Plan, Point, Region, Standing, Street, Zone, ground_beside, lane};
 use crate::{
-    map::{Hill, Layout},
+    map::{BuildingKind, Crop, Hill, Layout},
     region::Gate,
     soil::Soil,
 };
@@ -36,6 +36,9 @@ const ROAD: [Point; 24] = [
     (440.0, -390.0),
     (600.0, -390.0),
 ];
+
+/// The way to the slope of the great mountain. It leaves the road after the first village.
+const TO_THE_SLOPE: [Point; 3] = [ROAD[4], (-205.0, 690.0), (-250.0, 625.0)];
 
 /// How much is left of the asphalt of the road.
 const QUALITY: f32 = 0.8;
@@ -95,11 +98,37 @@ const HILLS: [Hill; 5] = [
     Hill { middle: (270.0, -340.0), radius: 118.0, height: 9.0 },
 ];
 
-/// What people built at a spot of its own.
-pub(super) const STANDING: [Standing; 0] = [];
+/// The path that leaves the road for the village in the forest.
+const PATH: (Point, Point) = ((0.0, 790.0), (0.0, 850.0));
 
-/// Plants in rows.
-pub(super) const FIELDS: [Field; 0] = [];
+/// What people built at a spot of its own.
+pub(super) const STANDING: [Standing; 1] =
+    // It shows from far where the path to the village in the forest leaves the road.
+    [Standing { kind: BuildingKind::KapokTree, at: (15.0, 806.0), towards: (-1.0, 0.0) }];
+
+/// Where coffee grows, on both sides of the road: above the first village, on the long way up to the
+/// third one, and behind it.
+const COFFEE: [Area; 4] = [
+    Area { low: (-172.0, 712.0), high: (-76.0, 808.0) },
+    Area { low: (112.0, 236.0), high: (208.0, 340.0) },
+    Area { low: (-200.0, 250.0), high: (-112.0, 354.0) },
+    Area { low: (-256.0, -216.0), high: (-156.0, -130.0) },
+];
+
+/// Rows of coffee under banana plants, which give it shade. They come first, and the coffee leaves
+/// room for them.
+pub(super) const FIELDS: [Field; 2 * COFFEE.len()] = {
+    let mut all =
+        [const { Field { plant: Crop::Banana, area: COFFEE[0], apart: 17.0 } }; 2 * COFFEE.len()];
+    let mut number = 0;
+    while number < COFFEE.len() {
+        let area = COFFEE[number];
+        all[number] = Field { plant: Crop::Banana, area, apart: 17.0 };
+        all[COFFEE.len() + number] = Field { plant: Crop::Coffee, area, apart: 3.4 };
+        number += 1;
+    }
+    all
+};
 
 pub(super) fn plan() -> Plan {
     let mut road = lane(&ROAD, QUALITY, Life::OpenRoad);
@@ -109,9 +138,11 @@ pub(super) fn plan() -> Plan {
             part.life = Life::Trade;
         }
     }
-    let mut lanes = vec![road];
+    let mut lanes = vec![road, lane(&TO_THE_SLOPE, QUALITY, Life::OpenRoad)];
     let own = VILLAGES.iter().flat_map(|village| village.lanes);
     lanes.extend(own.map(|points| lane(points, 0.15, Life::OldHomes)));
+    let (leaves, ends) = PATH;
+    lanes.push(vec![Street::new(leaves, ends, 0.35, Life::Forest).path()]);
 
     let wide: Vec<Area> = VILLAGES.iter().map(|it| it.area).chain(PASSES).collect();
     let mut open = ground_beside(&lanes, super::BESIDE_A_ROAD, &wide);
@@ -129,17 +160,24 @@ pub(super) fn plan() -> Plan {
         gates: vec![
             Gate::new(first, second, Region::LargeTown),
             Gate::new(last, before, Region::MountainTown),
+            Gate::new(ends, leaves, Region::ForestVillage),
+            Gate::new(TO_THE_SLOPE[2], TO_THE_SLOPE[1], Region::SlopeTown),
         ],
         kiosk: None,
         workshop: None,
         hills: HILLS.to_vec(),
+        rivers: Vec::new(),
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{map::Map, relief::Relief};
+    use crate::{
+        map::{Map, Object, ObjectKind},
+        relief::Relief,
+        townsfolk::{HauntKind, Haunts},
+    };
 
     #[test]
     fn no_hill_leaves_a_step_at_the_edge_of_the_ground() {
@@ -167,6 +205,34 @@ mod tests {
             };
             assert!(map.streets.iter().any(|street| near(&street)), "{hill:?}");
         }
+    }
+
+    #[test]
+    fn coffee_grows_on_both_sides_of_the_road_and_people_pick_it() {
+        let map = Map::of(Region::FirstRoad, 21);
+        let objects = map.objects();
+        for area in COFFEE {
+            let is_coffee = |it: &&Object| {
+                it.kind == ObjectKind::Crop(Crop::Coffee) && area.contains(it.at.0, it.at.1)
+            };
+            let across = |at: Point| {
+                let beside = map.streets.iter().filter_map(|street| {
+                    let place = street.locate(at.0, at.1);
+                    (0.0..street.length()).contains(&place.along).then_some(place.across)
+                });
+                beside.min_by(|one, other| one.abs().total_cmp(&other.abs()))
+            };
+            let sides: Vec<bool> = objects
+                .iter()
+                .filter(is_coffee)
+                .filter_map(|it| across(it.at).map(|across| across > 0.0))
+                .collect();
+            let right = sides.iter().filter(|it| **it).count();
+            assert!(right > 120 && sides.len() - right > 120, "{right} of {}", sides.len());
+        }
+        let haunts = Haunts::of(&map);
+        let pickers = haunts.all().iter().filter(|it| it.kind == HauntKind::Field).count();
+        assert!((12..90).contains(&pickers), "{pickers}");
     }
 
     #[test]

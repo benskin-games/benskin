@@ -22,25 +22,31 @@ use crate::{
     mirror::Eye,
     onlookers,
     pedestrians::hand_over,
-    quality::QualityChoice,
-    runaway, way_home,
+    quality::{self, QualityChoice},
+    runaway, townsfolk, way_home,
 };
 
+mod clips;
 mod coats;
 mod far;
 mod files;
+mod in_water;
 mod model;
+mod presence;
 mod stepping;
+mod weld;
 
+pub(crate) use clips::{
+    ANGER, CARRIED, CATCH_BREATH, DRINK, KNEEL, MEND, PAY, RIDE, SIT, SIT_ORDER, STEER, STOP_ORDER,
+    WAIT, WALLOW,
+};
 use coats::wear_coats;
 pub(crate) use far::is_far;
 use far::{Body, LightCopies, thin_out_the_far};
 pub(crate) use files::Models;
 pub use model::Model;
-pub(crate) use model::{
-    ANGER, CARRIED, CATCH_BREATH, DRINK, KNEEL, MEND, Movement, PAY, RIDE, SIT, SIT_ORDER, STEER,
-    STOP_ORDER, WAIT, WALLOW, ZEBU,
-};
+pub(crate) use model::{Movement, ZEBU};
+use presence::{Away, come_and_go};
 pub use stepping::Going;
 pub(crate) use stepping::{Rolls, looking};
 use stepping::{face_ahead, roll, step, turn_wheels};
@@ -87,6 +93,8 @@ pub struct StandIn;
 pub struct Shown {
     pub(crate) player: Option<Entity>,
     wheels: Vec<Entity>,
+    /// What its skeleton moves.
+    skins: Vec<Entity>,
     plays: Option<&'static str>,
 }
 
@@ -121,7 +129,8 @@ impl Plugin for WalkingPlugin {
                     .after(stay_on_the_ground)
                     .after(runaway::run)
                     .after(way_home::go_home)
-                    .after(onlookers::watch),
+                    .after(onlookers::watch)
+                    .after(townsfolk::live),
             )
             .add_systems(
                 Update,
@@ -129,10 +138,13 @@ impl Plugin for WalkingPlugin {
                     tell_what_is_missing,
                     prepare,
                     show_goats,
+                    come_and_go,
                     show,
                     choose_the_look,
                     thin_out_the_far,
                     wear_coats,
+                    in_water::show,
+                    in_water::keep_the_coat,
                     hand_over,
                     face_ahead,
                     step,
@@ -148,16 +160,18 @@ impl Plugin for WalkingPlugin {
 fn load(
     assets: Res<AssetServer>,
     tier: Option<Res<QualityChoice>>,
-    mut models: ResMut<Models>,
+    (mut models, mut copies): (ResMut<Models>, ResMut<LightCopies>),
     new: Query<&Model, Added<Model>>,
 ) {
-    let level = tier.map(|tier| tier.level());
+    let level = tier.as_ref().map(|tier| tier.level());
+    let shown = quality::now(tier);
     let models = &mut *models;
     let mut wanted =
         std::mem::take(models.wanted.get_mut().unwrap_or_else(PoisonError::into_inner));
     wanted.extend(&new);
     for model in wanted {
         models.files.entry(model).or_insert_with(|| assets.load(model.file_on(level)));
+        copies.expect(model, shown, &assets);
     }
 }
 
@@ -240,6 +254,12 @@ fn show_goats(
     }
 }
 
+/// A model whose scenes all come to life.
+#[derive(Component)]
+struct Awaited;
+
+type NeedsAScene = (Entity, &'static Model, Option<&'static WorldAssetRoot>, Has<Awaited>);
+
 /// Gives each model its scene, and another one when the tier changes its file.
 ///
 /// What hangs on a part of the old scene goes first: [`hand_over`] brings it back. Bevy only looks for
@@ -248,11 +268,11 @@ fn show_goats(
 fn show(
     mut commands: Commands,
     models: Res<Models>,
-    all: Query<(Entity, &Model, Option<&WorldAssetRoot>)>,
+    all: Query<NeedsAScene, Without<Away>>,
     children: Query<&Children>,
     scenes: Query<(), With<WorldAssetRoot>>,
 ) {
-    for (entity, model, scene) in &all {
+    for (entity, model, scene, is_awaited) in &all {
         let Some(ready) = models.ready.get(model) else { continue };
         if scene.is_some_and(|scene| scene.0 == ready.scene) {
             continue;
@@ -262,8 +282,8 @@ fn show(
         }
         let mut shown = commands.entity(entity);
         shown.remove::<Shown>().insert(WorldAssetRoot(ready.scene.clone()));
-        if scene.is_none() {
-            shown.observe(bring_to_life);
+        if !is_awaited {
+            shown.insert(Awaited).observe(bring_to_life);
         }
     }
 }
@@ -298,6 +318,9 @@ fn bring_to_life(
         if name.is_some_and(|name| name.starts_with("wheel_")) {
             what_moves.wheels.push(part);
         }
+        if has_bones {
+            what_moves.skins.push(part);
+        }
         let shape = shape.filter(|_| !has_bones).map(|it| it.0.clone());
         if let Some(mesh) = mesh.filter(|_| has_bones || shape.is_some()) {
             let body = Body { model: *model, part: shape, whole: mesh.0.clone() };
@@ -318,14 +341,15 @@ fn choose_the_look(
     tier: Option<Res<QualityChoice>>,
     eyes: Query<&GlobalTransform, Eye>,
     bodies: Query<(&GlobalTransform, &Children, Option<&DrawnNear>), With<Going>>,
-    models: Query<Has<Shown>, With<Model>>,
+    models: Query<(Has<Shown>, Has<Away>), With<Model>>,
     mut looks: Query<(&mut Visibility, Has<Model>), EitherLook>,
 ) {
     let everywhere = tier.is_none_or(|tier| !tier.level().is_light());
     for (place, children, near) in &bodies {
-        let mut mine = children.iter().filter_map(|child| models.get(child).ok()).peekable();
+        let mine = || children.iter().filter_map(|child| models.get(child).ok());
+        let is_away = mine().any(|(_, is_away)| is_away);
         // The plain shape of a cart stands in for the man too, so it waits for both.
-        if mine.peek().is_none() || !mine.all(|is_there| is_there) {
+        if mine().next().is_none() || !is_away && !mine().all(|(is_there, _)| is_there) {
             continue;
         }
         let is_drawn = children.iter().any(|child| {
@@ -333,8 +357,9 @@ fn choose_the_look(
         });
         let near = near.map_or(NEAR_WHEN_LIGHT, |near| near.0);
         let until = if is_drawn { near + STAYS_FOR } else { near };
-        let is_near = everywhere
-            || eyes.iter().any(|eye| eye.translation().distance(place.translation()) < until);
+        let is_near = !is_away
+            && (everywhere
+                || eyes.iter().any(|eye| eye.translation().distance(place.translation()) < until));
         for child in children {
             let Ok((mut look, is_model)) = looks.get_mut(*child) else { continue };
             look.set_if_neq(if is_model == is_near {

@@ -62,6 +62,13 @@ pub(super) fn parts(kind: Clutter) -> Vec<Part> {
             at("prop-plant-thorn-fence", 0.0, -1.22, FRAC_PI_2),
             at("prop-plant-thorn-fence", 0.0, 1.22, -FRAC_PI_2),
         ],
+        // Nothing stands before them: the one who washes does.
+        Clutter::Wash => vec![
+            at("prop-drum", -0.5, -0.7, 0.0),
+            at("prop-craft-basins", 0.35, -0.6, 0.0),
+            at("prop-jerrycan", 0.7, 0.05, 0.4),
+            at("prop-jerrycan", -0.72, 0.0, -0.3),
+        ],
         Clutter::Market(pitch) => pitch_of(pitch),
     }
 }
@@ -130,7 +137,7 @@ fn pitch_of(pitch: Pitch) -> Vec<Part> {
             at("prop-food-beignet-fire", -1.7, 0.35, 0.0),
             at("prop-food-beignet-stool", -0.85, 0.35, 0.0),
             at("prop-parasol-red", -0.3, -0.35, 0.0),
-            at("prop-food-pot", 0.0, 0.32, 0.0),
+            at("prop-food-pot", 0.0, 0.28, 0.0),
             at("prop-food-breakfast", 0.98, 0.4, 0.0),
             at("prop-chair-blue", 1.0, -0.4, 0.0),
             at("prop-chair-red", 1.7, -0.35, 0.0),
@@ -154,6 +161,46 @@ fn pitch_of(pitch: Pitch) -> Vec<Part> {
             at("prop-basket-tomatoes", 0.0, 0.45, 0.0),
             at("prop-goods-tomatoes", 0.62, 0.4, 0.0),
             at("prop-basket-tomatoes", 0.35, -0.25, PI),
+        ],
+        Pitch::Leaves => vec![
+            at("prop-goods-ndole", -1.55, 0.2, 0.0),
+            at("prop-goods-okra", -0.45, 0.32, 0.1),
+            at("prop-goods-cassava-sticks", 0.4, 0.45, 0.0),
+            at("prop-goods-cassava-sticks", 0.45, -0.3, 1.2),
+            at("prop-goods-okra", 1.6, 0.3, PI),
+        ],
+        Pitch::Smoked => vec![
+            at("prop-goods-smoked-fish", -1.75, 0.42, 0.0),
+            at("prop-goods-crayfish", -1.55, -0.4, 0.2),
+            at("prop-goods-smoked-meat", -0.85, 0.4, 0.0),
+            at("prop-goods-smoked-fish", 0.05, 0.42, 1.4),
+            at("prop-goods-crayfish", 0.9, 0.3, -0.3),
+            at("prop-goods-smoked-meat", 1.7, 0.35, PI),
+        ],
+        Pitch::Medicine => vec![
+            at("prop-goods-medicine", -1.45, 0.15, 0.0),
+            at("prop-goods-kola", -0.4, 0.5, 0.0),
+            at("prop-goods-ginger", 0.25, 0.45, 0.0),
+            at("prop-goods-herbs", 0.95, 0.42, 0.0),
+            at("prop-goods-kola", 1.6, 0.5, 2.0),
+            at("prop-goods-herbs", 1.75, -0.2, 2.5),
+        ],
+        Pitch::Orchard => vec![
+            at("prop-goods-papaya-soursop", -1.7, 0.35, 0.0),
+            at("prop-goods-safou", -0.75, 0.25, 0.0),
+            at("prop-goods-palm-nuts", 0.45, 0.15, 0.0),
+            at("prop-goods-papaya-soursop", 1.65, 0.35, PI),
+        ],
+        Pitch::Cane => {
+            vec![
+                at("prop-goods-sugar-cane", -0.32, 0.4, 0.0),
+                at("prop-goods-herbs", 0.6, 0.4, 0.6),
+            ]
+        }
+        Pitch::Harvest => vec![
+            at("prop-goods-cocoa", -0.42, 0.25, 0.0),
+            at("prop-goods-coffee", 0.45, 0.42, 0.0),
+            at("prop-tea-basket", 0.55, -0.3, 0.4),
         ],
     }
 }

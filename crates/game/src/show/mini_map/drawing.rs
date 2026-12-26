@@ -4,9 +4,11 @@ use bevy::{prelude::*, window::PrimaryWindow};
 
 use super::{
     Aim, Found, Says, StreetName,
+    country::{Country, OfThisMap, north},
     large::Large,
     paper::{Look, Paper},
     signs::Sign,
+    usual::Shown,
     window::{EDGE, LARGE_ICON, MOST_VISITED, NAME, small_map},
 };
 use crate::{
@@ -29,6 +31,8 @@ pub(super) const SMALL_ICON: f32 = 22.0;
 const APART: f32 = 1.2;
 /// The width of one letter of a name, on average.
 const LETTER: f32 = 9.5;
+/// From farther than this, in pixels for each metre, the small signs would cover the towns.
+const SIGNS_FROM: f32 = 0.3;
 /// The names show on a map larger than this, in pixels for each metre.
 const NAMES_FROM: f32 = 0.8;
 
@@ -89,8 +93,8 @@ impl View {
 
 type OnTheMap = (&'static mut UiTransform, &'static mut Visibility);
 
-/// The streets, and where the driver lives.
-type Known<'w> = (Res<'w, Town>, Option<Res<'w, KnownPlaces>>);
+/// The streets, where the driver lives, and what he saw.
+type Known<'w> = (Res<'w, Town>, Option<Res<'w, KnownPlaces>>, Option<Res<'w, Country>>);
 
 type OfNames = (Without<Sign>, Without<Aim>);
 
@@ -109,14 +113,20 @@ type Waits = (&'static Asks, &'static Transform);
 
 /// Moves the map under the driver, and the signs with it.
 pub(super) fn draw(
-    (page, (town, places), found, dashboard): (Res<Page>, Known, Res<Found>, Res<Dashboard>),
+    (page, (town, places, country), found, dashboard): (
+        Res<Page>,
+        Known,
+        Res<Found>,
+        Res<Dashboard>,
+    ),
     (large, window): (Res<Large>, Single<&Window, With<PrimaryWindow>>),
     (player, parked, clients, asking): (Player, Parked, Query<Rides>, Query<Waits>),
-    (map, mut papers): (Single<&MaterialNode<Paper>>, ResMut<Assets<Paper>>),
+    (map, mut papers, mut shown): (OfThisMap, ResMut<Assets<Paper>>, ResMut<Shown>),
     mut signs: Query<(&Sign, OnTheMap)>,
     (mut names, mut crossings): (Query<(&StreetName, OnTheMap), OfNames>, Local<Crossings>),
     mut aim: Query<&mut Visibility, (With<Aim>, Without<Sign>)>,
 ) {
+    shown.0 = None;
     let whole = page.shows_map();
     if town.is_changed() {
         *crossings = None;
@@ -124,6 +134,7 @@ pub(super) fn draw(
     if page.is_open() && !page.previews()
         || page.asks_first()
         || page.shows_counter()
+        || page.shows_bar()
         || page.takes_pictures()
         || !(whole || dashboard.map)
     {
@@ -133,8 +144,8 @@ pub(super) fn draw(
     let driver = player.place().translation.xz();
     let (view, icon) = if whole {
         let half = window.size() / 2.0;
-        let view =
-            View { at: large.at, ahead: Vec2::NEG_Y, scale: large.scale, half, round: false };
+        let ahead = north(town.0.region);
+        let view = View { at: large.at, ahead, scale: large.scale, half, round: false };
         (view, LARGE_ICON)
     } else {
         // A larger map shows the same places, larger.
@@ -143,6 +154,7 @@ pub(super) fn draw(
         let scale = SMALL_SCALE * size.share();
         (View { at: driver, ahead, scale, half, round: true }, SMALL_ICON * size.share())
     };
+    shown.0 = Some(view);
     if let Some(look) = papers.get(&map.0).map(|paper| paper.look)
         && look != view.look(look)
         && let Some(mut paper) = papers.get_mut(&map.0)
@@ -151,18 +163,29 @@ pub(super) fn draw(
     }
 
     let seen = |yes| if yes { Visibility::Inherited } else { Visibility::Hidden };
+    // The large map says nothing about places that he never saw, but for those that he needs.
+    let saw = |at: Vec2| {
+        !whole || view.scale > SIGNS_FROM && country.as_ref().is_none_or(|it| it.sees(at))
+    };
     let visited: Vec<Vec2> = found.0.visited().map(Vec2::from).collect();
+    let rooms = places.as_ref().map(|places| places.0.rooms()).unwrap_or_default();
     let nearest = nearest(visited, view.at);
     for (sign, (mut place, mut visibility)) in &mut signs {
         let size = icon * sign.share();
         let at = match *sign {
-            Sign::Trade { at, free, .. } => (free * view.scale > size * APART).then_some(at),
-            Sign::Visited(number) => nearest.get(number).copied(),
+            Sign::Trade { at, free, .. } => {
+                (free * view.scale > size * APART && saw(at)).then_some(at)
+            }
+            Sign::Visited(number) => nearest.get(number).copied().filter(|at| saw(*at)),
+            Sign::Room(number) => {
+                rooms.get(number).map(|room| room.middle().into()).filter(|at| saw(*at))
+            }
             Sign::Counter => town.0.kiosk.map(Vec2::from),
             Sign::Home => {
                 let home = places.as_ref().and_then(|places| places.0.home());
                 home.map(|home| Vec2::from(home.middle()))
             }
+            Sign::Washer(at) => Some(at).filter(|at| saw(*at)),
             Sign::RepairShop => town.0.workshop.map(Vec2::from),
             Sign::Destination(turn) => {
                 clients.iter().find(|(_, seat)| seat.turn() == turn).map(|(to, _)| to.0)

@@ -18,8 +18,9 @@ use crate::{
     mirror::{Mirror, not_mirrored, only_mirrored},
 };
 
-/// From this size, from its middle to a corner, a thing has a copy, in metres.
-const LARGE: f32 = 2.5;
+/// From this size, from its middle to a corner, a thing has a copy, in metres. A car is large, a
+/// motorbike is not.
+const LARGE: f32 = 1.9;
 
 /// What the water shows in place of this model. Nothing when the water shows the model itself.
 #[derive(Component, Debug, Clone, Copy, PartialEq, Eq)]
@@ -31,8 +32,7 @@ pub(crate) struct WaterCopy;
 
 /// Whether a model shows from where another one stops.
 fn follows(nearer: &VisibilityRange, farther: &VisibilityRange) -> bool {
-    nearer.end_margin.end > nearer.start_margin.start
-        && farther.start_margin.start == nearer.end_margin.end
+    nearer.end_margin.end > nearer.start_margin.start && farther.start_margin == nearer.end_margin
 }
 
 /// What decides whether a model has a copy.

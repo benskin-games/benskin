@@ -1,10 +1,11 @@
 //! Lines spoken by the six passengers, in French and English. Those of officers, bandits,
-//! runaway clients, other riders and the owners of yards are in [`strangers`].
+//! runaway clients, other riders, the owners of yards and people who move house are in [`strangers`].
 //!
 //! Each joke comes in three versions: the team keeps one or none. French comes
 //! first; the English line is written as its own joke, not as a translation.
 //! A line with a word that waits for a local confirmation sets `unsure`.
 
+pub mod bites;
 mod didier;
 mod jojo;
 mod mami_ngo;
@@ -40,6 +41,8 @@ pub enum Moment {
     Rain,
     /// Rolling past the street and its market.
     Street,
+    /// An animal has just bitten the driver.
+    Bitten,
     /// Paying at the end of the ride.
     Paying,
     /// An officer waves the driver down.
@@ -88,6 +91,22 @@ pub enum Moment {
     LastWarning,
     /// The owner closed the way, and the driver has to find another one.
     WayClosed,
+    /// Someone who moves house gets on with all their things.
+    MovesHouse,
+    /// The things on the rack lean: the last warning before one falls.
+    LoadLeans,
+    /// A thing falls from the rack, and lies on the road.
+    LoadFalls,
+    /// The driver puts it back on the rack.
+    LoadPickedUp,
+    /// Someone gets on with a large pig from the market.
+    BringsAnAnimal,
+    /// The pig struggles, and pulls the bike to one side.
+    AnimalStruggles,
+    /// The pig gets out of the ropes.
+    AnimalFalls,
+    /// The driver puts it back on the rack, alive and well.
+    AnimalPickedUp,
 }
 
 impl Moment {

@@ -10,9 +10,8 @@ use bevy::prelude::*;
 
 use crate::{
     bike::Bike,
-    client,
+    floor::Floor,
     footing::Footing,
-    ground::Shape,
     headlamp::is_dark,
     noise::{self, Clash, Hears, Noise},
     seeds::{Behaviour, Seeds},
@@ -148,7 +147,7 @@ fn hear(
 /// One of them comes in each step, because it takes time to find a way.
 fn come_out(
     mut commands: Commands,
-    (ways, shape, seeds): (Res<WaysHome>, Res<Shape>, Res<Seeds>),
+    (ways, floor, seeds): (Res<WaysHome>, Floor, Res<Seeds>),
     mut coming: ResMut<ComingOut>,
 ) {
     let Some(Coming { crowd, at, is_the_players }) = &mut coming.now else { return };
@@ -161,7 +160,7 @@ fn come_out(
     // Each game starts with someone else.
     let first = seeds.with(Behaviour::Onlookers, 0) as u8;
     let number = coming.number.wrapping_add(first);
-    let place = standing(&rule, &shape);
+    let place = floor.body(rule.place());
     commands.spawn((
         Name::new("Onlooker"),
         Watches { rule, at, is_the_players, number },
@@ -171,15 +170,9 @@ fn come_out(
     ));
 }
 
-/// The middle of their body.
-fn standing(rule: &Onlooker, shape: &Shape) -> Transform {
-    let (x, z) = rule.place();
-    Transform::from_xyz(x, shape.0.height(x, z) + client::SIZE.y / 2.0, z)
-}
-
 pub(crate) fn watch(
     mut commands: Commands,
-    (time, shape, footing): (Res<Time>, Res<Shape>, Footing),
+    (time, floor, footing): (Res<Time>, Floor, Footing),
     bike: Single<&Transform, (With<Bike>, Without<Watches>)>,
     mut people: Query<(Entity, &mut Watches, &mut Transform, &mut Visibility, &Hears)>,
 ) {
@@ -197,7 +190,7 @@ pub(crate) fn watch(
         let runs = if watches.does() == Does::Leaves { hears.0.pace().max(1.0) } else { 1.0 };
         let careful = slip::on_foot(ground.grip(place.translation));
         watches.rule.step(WALKS * runs * careful, seconds);
-        *place = standing(&watches.rule, &shape);
+        *place = floor.body(watches.rule.place());
         if !matches!(watches.does(), Does::Waits(_)) {
             look.set_if_neq(Visibility::Inherited);
         }

@@ -17,6 +17,8 @@ const REACHES: f32 = 6.0;
 const STANDS_OUT: f32 = 0.2;
 /// How wide half a tuft of grass is, more or less, in metres.
 const HALF_A_TUFT: f32 = 0.25;
+/// What is lower than this is no wall but a pot of flowers or a bench, in metres.
+const WALL: f32 = 2.0;
 /// How many sides a tree tries to turn to the street.
 const TURNS: u8 = 12;
 
@@ -81,14 +83,19 @@ pub(crate) fn as_it_grew(look: Look, foot: Vec3, solid: &Solid, shapes: &mut Sha
     let shape = shapes.0.entry(look).or_insert_with(|| {
         grown(look, Detail::Some).unwrap_or_default().faces().into_iter().flatten().collect()
     });
-    // How many corners are inside something.
+    // How many corners are inside a wall, then inside anything: a leaf over a pot of flowers is
+    // better than one through a wall.
     let inside = |place: &Transform| {
         let corners = shape.iter().map(|&at| foot + place.transform_point(at));
-        corners
-            .filter(|at| {
-                near.iter().any(|(lot, high)| at.y - foot.y < *high && lot.contains(at.x, at.z))
-            })
-            .count()
+        corners.fold((0_usize, 0_usize), |(walls, all), at| {
+            let mut around = near
+                .iter()
+                .filter(|(lot, high)| at.y - foot.y < *high && lot.contains(at.x, at.z))
+                .peekable();
+            let is_inside = around.peek().is_some();
+            let is_in_a_wall = around.any(|(_, high)| *high >= WALL);
+            (walls + usize::from(is_in_a_wall), all + usize::from(is_inside))
+        })
     };
     let sizes = [1.0, 0.85, 0.7, 0.55].map(|share| size * share);
     let all = sizes.into_iter().flat_map(|size| {
@@ -96,7 +103,7 @@ pub(crate) fn as_it_grew(look: Look, foot: Vec3, solid: &Solid, shapes: &mut Sha
     });
     let mut best = (inside(&first), first);
     for place in all {
-        if best.0 == 0 {
+        if best.0 == (0, 0) {
             break;
         }
         let count = inside(&place);

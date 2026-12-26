@@ -8,11 +8,11 @@ use bevy::{
     prelude::*,
 };
 
-use super::mipmaps::Shrinking;
+use super::{making::PLAIN, mipmaps::Shrinking};
 use crate::quality::{self, QualityChoice};
 
 /// How many texels each side of a shared picture has: on the light levels, and on the others.
-const SIDES: [u16; 2] = [256, 1024];
+pub(super) const SIDES: [u16; 2] = [256, 1024];
 
 /// Each shared picture by its name, once a model wears it.
 #[derive(Resource, Default)]
@@ -73,18 +73,31 @@ pub(super) fn load(
             // Plain white until the file is there. Without any picture, the model would not show.
             images.insert(shared.shown.id(), Image::default()).ok();
         }
-        let loaded = assets
-            .load_builder()
-            .with_settings(|settings: &mut ImageLoaderSettings| {
-                // A long wall repeats its boards.
-                settings.sampler = ImageSampler::Descriptor(ImageSamplerDescriptor {
-                    address_mode_u: ImageAddressMode::Repeat,
-                    ..ImageSamplerDescriptor::linear()
-                });
-            })
-            .load(format!("materials/{name}-{side}.png"));
+        let loaded = open(&assets, name, side);
         shrinking.replace(shared.shown.clone(), loaded);
     }
+}
+
+/// The file of a shared picture in one of its `SIDES`.
+pub(super) fn open(assets: &AssetServer, name: &str, side: u16) -> Handle<Image> {
+    let with_repeats = |settings: &mut ImageLoaderSettings| {
+        // A long board repeats its picture.
+        settings.sampler = ImageSampler::Descriptor(ImageSamplerDescriptor {
+            address_mode_u: ImageAddressMode::Repeat,
+            ..ImageSamplerDescriptor::linear()
+        });
+    };
+    let file = format!("materials/{name}-{side}.png");
+    assets.load_builder().with_settings(with_repeats).load(file)
+}
+
+/// The colour of the texture there, linear. A shared picture repeats from left to right.
+pub(crate) fn texel(image: &Image, at: Vec2) -> [f32; 4] {
+    let at = if at.x > 1.0 { at.with_x(at.x.fract()) } else { at };
+    let size = image.size();
+    let last = size.max(UVec2::ONE) - UVec2::ONE;
+    let at = (at * size.as_vec2()).as_uvec2().min(last);
+    image.get_color_at(at.x, at.y).unwrap_or(PLAIN).to_linear().to_f32_array()
 }
 
 #[cfg(test)]
@@ -94,7 +107,10 @@ mod tests {
     use benskin_sim::quality::{Platform, Quality};
     use bevy::image::{CompressedImageFormats, ImageLoader, ImagePlugin};
 
-    use super::{super::mipmaps, *};
+    use super::{
+        super::{Veil, mipmaps},
+        *,
+    };
 
     fn on_a_phone(tier: Quality) -> QualityChoice {
         QualityChoice { tier, platform: Platform::Phone }
@@ -125,6 +141,7 @@ mod tests {
             .register_asset_loader(ImageLoader::new(CompressedImageFormats::NONE))
             .init_resource::<Pictures>()
             .init_resource::<Shrinking>()
+            .init_resource::<Veil>()
             .insert_resource(on_a_phone(Quality::High))
             .add_systems(Update, (load, mipmaps::shrink, mipmaps::show).chain());
         let wear = |app: &mut App| {

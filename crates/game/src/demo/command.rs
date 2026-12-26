@@ -4,7 +4,7 @@ use std::{path::PathBuf, str::FromStr};
 
 use benskin_sim::{
     parts::{Broken, Part},
-    quality::Quality,
+    quality::{Platform, Quality},
     region::Region,
     shop::{Item, Kit},
     weather::Weather,
@@ -12,7 +12,7 @@ use benskin_sim::{
 
 use super::{MODULES, Module, Scene, Unit, place};
 use crate::{
-    daylight::{MORNING, NIGHT},
+    daylight::by_the_clock,
     savings::{item_name, part_name},
 };
 
@@ -22,9 +22,10 @@ use picture::Picture;
 
 const OPTIONS: &str = "\
 Options, after the unit:
-  --hour 20.5          The hour, from 7 to 22
+  --hour 20.5          The hour, from 0 to 24
   --weather rain       dry, sun or rain. It stays
   --map mountain-town  Another map than the large town
+  --nights 7           So many nights have changed the town
   --at market          Start at a unit of `place`, or at 0,160,0,20: x and z, then where to look
   --speed 40           The bike rides off by itself, in km/h
   --broken seat,wheel  Parts that are broken
@@ -32,6 +33,7 @@ Options, after the unit:
   --money 500          The cash of the driver, in FCFA
   --busy               Everybody of a normal game is in the street too
   --tier low           low, medium or high
+  --platform phone     Draw what this tier draws there: phone or computer
   --picture out.png    Take a picture after some seconds, then stop
   --after 6            How many seconds
   --branch name        Try another branch, or a pull request: --branch 304
@@ -51,6 +53,7 @@ pub(super) struct Options {
     hour: Option<f32>,
     weather: Option<Weather>,
     pub(super) map: Option<Region>,
+    nights: Option<u32>,
     at: Option<String>,
     speed: Option<f32>,
     broken: Option<Broken>,
@@ -58,6 +61,7 @@ pub(super) struct Options {
     money: Option<i64>,
     busy: bool,
     pub(super) tier: Option<Quality>,
+    pub(super) platform: Option<Platform>,
     pub(super) picture: Option<Picture>,
 }
 
@@ -111,9 +115,12 @@ impl Options {
             }
             let mut value = || words.next().ok_or_else(|| format!("{option} needs a value"));
             match option.as_str() {
-                "--hour" => options.hour = Some(number(option, value()?, MORNING, NIGHT)?),
+                "--hour" => {
+                    options.hour = by_the_clock(number(option, value()?, 0.0, 24.0)?);
+                }
                 "--weather" => options.weather = Some(weather(value()?)?),
                 "--map" => options.map = Some(map(value()?)?),
+                "--nights" => options.nights = Some(number(option, value()?, 0, 1_000)?),
                 "--at" => options.at = Some(place_name(value()?)?),
                 "--speed" => options.speed = Some(number(option, value()?, 1.0, 120.0)? / 3.6),
                 "--broken" => options.broken = Some(broken(value()?)?),
@@ -124,6 +131,11 @@ impl Options {
                 "--tier" => {
                     let tier = Quality::from_name(value()?);
                     options.tier = Some(tier.ok_or("--tier needs low, medium or high")?);
+                }
+                "--platform" => {
+                    let platform = Platform::from_name(value()?);
+                    options.platform =
+                        Some(platform.ok_or("--platform needs phone, browser or computer")?);
                 }
                 "--picture" => picture = Some(PathBuf::from(value()?)),
                 "--after" => after = Some(number(option, value()?, 0.0, 600.0)?),
@@ -140,6 +152,7 @@ impl Options {
     /// Changes what the unit chose.
     pub(super) fn change(&self, scene: &mut Scene) {
         scene.hour = self.hour.unwrap_or(scene.hour);
+        scene.nights = self.nights.unwrap_or(scene.nights);
         scene.weather = self.weather.or(scene.weather);
         scene.speed = self.speed.or(scene.speed);
         scene.broken = self.broken.unwrap_or(scene.broken);

@@ -2,6 +2,9 @@
 
 use super::Lot;
 
+mod around;
+mod size;
+
 /// Size along the street and across it of what traders put on the road.
 pub(super) const GOODS_SIZE: (f32, f32) = (6.0, 1.6);
 
@@ -63,6 +66,12 @@ pub enum BuildingKind {
     WaterTower,
     /// The hall of a chief, under a high roof of straw.
     ChiefHall,
+    /// A small house on a base of stones, which stays level where the ground falls away.
+    HillHouse,
+    /// The mast of the telephone networks, in its yard, on top of a hill.
+    HillMast,
+    /// The smaller roof of a market, on posts, over its tables.
+    HillShed,
     /// The high tower of a ministry, behind blades of concrete. It shows from far away.
     MinistryTower,
     /// A long ministry of six floors, with flags in front of it.
@@ -85,6 +94,10 @@ pub enum BuildingKind {
     LeleMonument,
     /// The town hall, on a base of dark stones.
     TownHall,
+    /// A large church of concrete arches, with a front of coloured glass and a bell tower at its side.
+    Cathedral,
+    /// A round church under two wide roofs, with an open bell tower.
+    RoundChurch,
     /// The stand from where people watch the parades.
     ParadeStand,
     /// A goods wagon on the last rails of the closed railway.
@@ -103,6 +116,76 @@ pub enum BuildingKind {
     Goal,
     /// The roof of a small market, over tables of concrete.
     MarketShed,
+    /// The wall of a quarry, cut in two steps.
+    QuarryFace,
+    /// The end of a quarry: its wall goes around the pit in an arc.
+    QuarryCorner,
+    /// The ramp, the hopper and the jaws that break the stones of a quarry, with their long belt.
+    StoneCrusher,
+    /// The tower that sorts those stones and throws them on two heaps.
+    StoneScreen,
+    /// A belt on wheels that throws gravel on a tall heap.
+    Conveyor,
+    /// The scales for trucks at the gate of a quarry, with a hut.
+    Weighbridge,
+    /// The roofs under which families break stones by hand.
+    StoneBreakers,
+    /// Gravel that a truck tipped.
+    GravelHeap,
+    /// Sand that a truck tipped.
+    SandHeap,
+    /// Rocks that are too large for the crusher.
+    Boulders,
+    /// An old excavator that rests on its bucket.
+    Digger,
+    /// An old wheel loader with gravel in its bucket.
+    WheelLoader,
+    /// The main block of the hospital: four floors with galleries, and a tower with a green cross.
+    Hospital,
+    /// The way in for emergencies, under a wide roof where bikes and the ambulance stop.
+    Emergency,
+    /// A long low house of the hospital, with beds.
+    Ward,
+    /// Six metres of the covered way from one house of the hospital to the next.
+    Walkway,
+    /// The gate of the hospital, with the house of its guard.
+    HospitalGate,
+    /// A pharmacy with its green cross.
+    Pharmacy,
+    /// The lycée: two floors of classrooms behind galleries.
+    Lycee,
+    /// A row of three classrooms.
+    Classrooms,
+    /// The gate of the lycée, between two giant pencils.
+    LyceeGate,
+    /// The flag in the yard of a school.
+    FlagMast,
+    /// An old wheel rim that a pupil strikes for the break.
+    SchoolBell,
+    /// A bed on wheels that waits in front of the hospital.
+    Stretcher,
+    /// A yellow car without wheels in front or glass, on blocks.
+    WreckCar,
+    /// A small blue car on its sills, with an open door.
+    WreckHatchback,
+    /// An empty minibus that lost its doors.
+    WreckMinibus,
+    /// Three flat cars, one on the other.
+    WreckStack,
+    /// Engines for sale, on a cloth.
+    EngineRow,
+    /// Doors and bonnets for sale, in a rack.
+    PanelRack,
+    /// A heap of rusty metal.
+    ScrapHeap,
+    /// A piece of the fence around a scrapyard, of sheets, bonnets and doors.
+    ScrapFence,
+    /// The gate of a scrapyard, with a car on top.
+    ScrapGate,
+    /// A shop of cheap parts, in an old container.
+    PartsShop,
+    /// The open shed of a mechanic.
+    MechanicShed,
     /// The high crane that takes containers off the ships.
     QuayCrane,
     /// The crane on tyres that stands over the containers of the yard.
@@ -129,11 +212,51 @@ pub enum BuildingKind {
     ContainerLifter,
     /// A small machine that carries barrels.
     Forklift,
+    /// The landmark of the market town: a painted rider climbs a road with his luggage piled high.
+    RiderMonument,
+    /// One giant drum with three small ones around it, near the market of that town.
+    DrumMonument,
+    /// The statue of a zebu on its high base, in the middle of the cattle market.
+    ZebuStatue,
+    /// A pen with a fence of wooden poles, for the zebus that wait for a buyer.
+    CattlePen,
+    /// Four stalls under one roof, for the pigs and the goats.
+    CattleShed,
+    /// A ramp of earth and logs: the zebus walk up into a truck.
+    CattleRamp,
+    /// Trays of cocoa beans that roll out from under a small roof into the sun.
+    CocoaDryer,
+    /// The open shed where a plantation washes and packs its bananas.
+    BananaShed,
+    /// The statue of the large town: a fisherman throws his net from his boat.
+    FisherStatue,
+    /// The statue of the mountain town: a man who laid the rails, with his hammer.
+    RailwayStatue,
+    /// The statue of the market town: a trader with a basin on her head.
+    TraderStatue,
+    /// The statue of the town on the slope: a runner climbs the mountain over black stones.
+    RunnerStatue,
+    /// A tree older than the road beside it, with a trunk as wide as a hut.
+    OldBaobab,
+    /// The highest tree of the forest: its roots stand like walls around its foot.
+    KapokTree,
+    /// A cocoa tree full of ripe pods.
+    CocoaTree,
+    /// A banana plant with its bunch.
+    BananaTree,
+    /// A house of the forest: walls of earth on poles, under a roof of raffia.
+    EarthHouse,
+    /// The open hut where the men of a forest village sit: a roof of raffia over two benches and a fire.
+    OpenHut,
 }
+
+/// Where the chair on the right of a plastic table stands, seen from the table: along the front, and
+/// towards the wall, in metres. The one on the left stands opposite. Both look at the table.
+pub const CHAIR: (f32, f32) = (0.68, 0.1);
 
 impl BuildingKind {
     /// Every kind.
-    pub const ALL: [Self; 60] = [
+    pub const ALL: [Self; 118] = [
         Self::House,
         Self::Villa,
         Self::Kitchen,
@@ -161,6 +284,9 @@ impl BuildingKind {
         Self::StationGate,
         Self::WaterTower,
         Self::ChiefHall,
+        Self::HillHouse,
+        Self::HillMast,
+        Self::HillShed,
         Self::MinistryTower,
         Self::MinistrySlab,
         Self::MinistryOffice,
@@ -172,6 +298,8 @@ impl BuildingKind {
         Self::CoveredMarket,
         Self::LeleMonument,
         Self::TownHall,
+        Self::Cathedral,
+        Self::RoundChurch,
         Self::ParadeStand,
         Self::OldWagon,
         Self::StadiumStand,
@@ -181,6 +309,41 @@ impl BuildingKind {
         Self::Floodlight,
         Self::Goal,
         Self::MarketShed,
+        Self::QuarryFace,
+        Self::QuarryCorner,
+        Self::StoneCrusher,
+        Self::StoneScreen,
+        Self::Conveyor,
+        Self::Weighbridge,
+        Self::StoneBreakers,
+        Self::GravelHeap,
+        Self::SandHeap,
+        Self::Boulders,
+        Self::Digger,
+        Self::WheelLoader,
+        Self::Hospital,
+        Self::Emergency,
+        Self::Ward,
+        Self::Walkway,
+        Self::HospitalGate,
+        Self::Pharmacy,
+        Self::Lycee,
+        Self::Classrooms,
+        Self::LyceeGate,
+        Self::FlagMast,
+        Self::SchoolBell,
+        Self::Stretcher,
+        Self::WreckCar,
+        Self::WreckHatchback,
+        Self::WreckMinibus,
+        Self::WreckStack,
+        Self::EngineRow,
+        Self::PanelRack,
+        Self::ScrapHeap,
+        Self::ScrapFence,
+        Self::ScrapGate,
+        Self::PartsShop,
+        Self::MechanicShed,
         Self::QuayCrane,
         Self::YardCrane,
         Self::Containers,
@@ -194,83 +357,25 @@ impl BuildingKind {
         Self::PortTruck,
         Self::ContainerLifter,
         Self::Forklift,
+        Self::RiderMonument,
+        Self::DrumMonument,
+        Self::ZebuStatue,
+        Self::CattlePen,
+        Self::CattleShed,
+        Self::CattleRamp,
+        Self::CocoaDryer,
+        Self::BananaShed,
+        Self::FisherStatue,
+        Self::RailwayStatue,
+        Self::TraderStatue,
+        Self::RunnerStatue,
+        Self::OldBaobab,
+        Self::KapokTree,
+        Self::CocoaTree,
+        Self::BananaTree,
+        Self::EarthHouse,
+        Self::OpenHut,
     ];
-
-    /// Its size along the street, across it, and its height, in metres: that of its model.
-    #[must_use]
-    pub fn size(self) -> (f32, f32, f32) {
-        match self {
-            Self::House => (7.8, 7.6, 4.2),
-            Self::Villa => (12.7, 12.4, 8.3),
-            Self::Kitchen => (4.1, 3.7, 2.8),
-            Self::Shop => (6.0, 5.7, 3.6),
-            Self::Bar => (6.5, 6.4, 3.9),
-            Self::Callbox => (2.1, 2.0, 2.7),
-            Self::Stall => (3.3, 2.3, 2.4),
-            Self::Bank => (9.4, 9.0, 8.6),
-            Self::TwoStorey => (9.2, 8.7, 7.7),
-            Self::TallBuilding => (12.3, 10.2, 17.7),
-            Self::Unfinished => (11.0, 8.9, 12.3),
-            Self::Rooms => (17.8, 6.6, 3.7),
-            Self::TradingHouse => (16.0, 11.0, 10.5),
-            Self::GlassOffice => (13.8, 11.8, 31.8),
-            Self::Scrapyard => (9.4, 9.4, 3.3),
-            Self::Goods => (GOODS_SIZE.0, GOODS_SIZE.1, 1.0),
-            Self::Terrace => (5.6, 1.7, 0.9),
-            Self::Display => (4.0, 0.9, 0.9),
-            Self::PoliceHut => (5.27, 4.35, 4.4),
-            Self::Monument => (9.52, 9.52, 14.6),
-            Self::Veranda => (12.2, 8.48, 4.15),
-            Self::YardWall => (2.04, 0.46, 2.67),
-            Self::StiltHouse => (6.9, 7.0, 6.0),
-            Self::MarketHall => (28.7, 14.9, 17.7),
-            Self::StationGate => (15.6, 2.9, 18.4),
-            Self::WaterTower => (10.6, 10.5, 25.2),
-            Self::ChiefHall => (13.0, 13.0, 15.0),
-            Self::MinistryTower => (22.8, 21.0, 58.0),
-            Self::MinistrySlab => (38.0, 21.5, 24.5),
-            Self::MinistryOffice => (26.6, 21.5, 14.4),
-            Self::CouncilHall => (22.8, 23.3, 15.6),
-            Self::CarvedPoles => (10.1, 10.1, 10.6),
-            Self::RailwayStation => (15.5, 12.5, 7.4),
-            Self::GoodsShed => (27.2, 14.7, 6.9),
-            Self::MarketGate => (9.6, 7.4, 10.6),
-            Self::CoveredMarket => (30.9, 14.1, 6.5),
-            Self::LeleMonument => (6.1, 6.1, 7.7),
-            Self::TownHall => (28.1, 11.8, 7.2),
-            Self::ParadeStand => (23.3, 9.6, 8.0),
-            Self::OldWagon => (17.0, 2.6, 3.6),
-            Self::StadiumStand => (46.4, 13.1, 9.9),
-            Self::StadiumTerrace => (32.2, 6.9, 4.5),
-            Self::StadiumGate => (14.4, 6.2, 8.2),
-            Self::StadiumWall => (8.0, 0.43, 2.86),
-            Self::Floodlight => (4.1, 1.8, 22.2),
-            Self::Goal => (7.6, 2.0, 2.6),
-            Self::MarketShed => (15.4, 8.0, 4.6),
-            Self::QuayCrane => (19.3, 51.9, 37.8),
-            Self::YardCrane => (26.4, 11.8, 19.5),
-            Self::Containers => (12.6, 7.6, 10.4),
-            Self::OpenContainer => (8.3, 3.2, 2.6),
-            Self::Logs => (8.7, 6.0, 2.9),
-            Self::CustomsHouse => (19.1, 12.0, 9.6),
-            Self::PortGate => (26.4, 11.5, 8.1),
-            Self::PortGoods => (5.9, 3.2, 1.7),
-            Self::DockerBar => (7.2, 5.5, 3.1),
-            Self::BeachTerrace => (10.1, 10.8, 3.6),
-            Self::PortTruck => (14.2, 2.9, 3.9),
-            Self::ContainerLifter => (10.8, 6.1, 7.3),
-            Self::Forklift => (3.6, 1.4, 2.3),
-        }
-    }
-
-    /// What stands in front of it, on its own ground.
-    pub(super) fn front(self) -> Option<Self> {
-        match self {
-            Self::Bar => Some(Self::Terrace),
-            Self::Shop => Some(Self::Display),
-            _ => None,
-        }
-    }
 }
 
 /// A building, or goods as large as a box.

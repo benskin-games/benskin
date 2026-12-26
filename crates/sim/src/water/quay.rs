@@ -69,3 +69,6 @@ impl Quay {
         Lot::around((x, z), (long / 2.0, wide / 2.0), (1.0, 0.0))
     }
 }
+
+#[cfg(test)]
+mod tests;

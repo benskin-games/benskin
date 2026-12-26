@@ -22,10 +22,18 @@ const UNDER_THE_CLOUDS: f32 = 0.6;
 /// dust in the air scatter its light.
 const PALE_HORIZON: f32 = 0.62;
 
+/// The haze of the thickest fog of the morning. Like the heaviest rain, it never hides the road that a
+/// rider needs to see.
+const THICKEST_FOG: f32 = 0.009;
+
 /// Below this share of low clouds, the sun shines as in a clear sky.
 const OPEN_SKY: f32 = 0.35;
 /// How much of the sunlight a sky full of white clouds takes away.
 const BEHIND_WHITE_CLOUDS: f32 = 0.3;
+
+/// How much of the sunlight the shade takes away on a clear dry day, and at most.
+const CLEAR_SHADE: f32 = 0.88;
+const DARKEST_SHADE: f32 = 0.95;
 
 /// What the weather does to the light of the hour. It moves slowly from one weather to the next.
 #[derive(Resource, Debug, Clone, Copy, PartialEq)]
@@ -38,6 +46,8 @@ pub(crate) struct Air {
     pub(super) shadows: f32,
     /// Share of the view that a haze takes away. It grows with the square of the distance.
     pub(super) haze: f32,
+    /// How thick the fog of the morning is, from 0 for none to 1. The haze holds it too.
+    pub(crate) fog: f32,
     /// Share of the sky that low, round clouds cover.
     pub(crate) low_clouds: f32,
     /// Share of the sky that high, thin clouds cover.
@@ -59,6 +69,7 @@ impl Air {
             sky_light: 1.0,
             shadows: 0.0,
             haze: 0.0022,
+            fog: 0.0,
             low_clouds: 0.3,
             high_clouds: 0.5,
             storm: 0.0,
@@ -99,7 +110,8 @@ impl Air {
                 sunlight: 0.4,
                 sky_light: 1.6,
                 shadows: 0.0,
-                haze: 0.009,
+                haze: 0.0103,
+                fog: 0.0,
                 low_clouds: 1.0,
                 high_clouds: 1.0,
                 storm: 1.0,
@@ -153,6 +165,14 @@ impl Air {
         (1.25 * hardest).min(1.0)
     }
 
+    /// The share of the sunlight that the shade of a house or a tree takes away, from 0 to 1. White
+    /// clouds make it paler, and the dark ones leave none.
+    pub(crate) fn shade(&self, light: &Daylight) -> f32 {
+        let clouds = ((self.low_clouds - OPEN_SKY) / (1.0 - OPEN_SKY)).max(0.0);
+        let usual = CLEAR_SHADE * (1.0 - 0.25 * clouds) * light.sun_is_up * (1.0 - self.storm);
+        usual.max(self.shadow_strength(light) * DARKEST_SHADE)
+    }
+
     pub(super) fn fog(&self, horizon: LinearRgba) -> DistanceFog {
         DistanceFog {
             color: horizon.into(),
@@ -172,9 +192,25 @@ impl Air {
         }
     }
 
+    /// The same air while it rains this hard, from 0 to 1. Under a light rain, one sees further and it
+    /// is less dark. Before and after a rain, nothing changes.
+    pub(super) fn raining(self, rainfall: f32) -> Self {
+        if rainfall == 0.0 {
+            return self;
+        }
+        let light = Self { sunlight: 0.65, haze: 0.0045, rain: 0.0, ..self };
+        light.mix(self, rainfall)
+    }
+
     /// The same air under these clouds.
     pub(super) fn under(self, clouds: Clouds) -> Self {
         Self { low_clouds: clouds.low, high_clouds: clouds.high, ..self }
+    }
+
+    /// The same air in a fog this thick, from 0 to 1. A rain that hides more stays as it is.
+    pub(super) fn in_the_fog(self, thickness: f32) -> Self {
+        let haze = self.haze + (THICKEST_FOG - self.haze).max(0.0) * thickness;
+        Self { haze, fog: thickness, ..self }
     }
 
     /// The same air with this wind.
@@ -199,6 +235,7 @@ impl Air {
             sky_light: mix(self.sky_light, other.sky_light),
             shadows: mix(self.shadows, other.shadows),
             haze: mix(self.haze, other.haze),
+            fog: mix(self.fog, other.fog),
             low_clouds: mix(self.low_clouds, other.low_clouds),
             high_clouds: mix(self.high_clouds, other.high_clouds),
             storm: mix(self.storm, other.storm),

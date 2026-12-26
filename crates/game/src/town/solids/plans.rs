@@ -3,12 +3,21 @@
 use benskin_sim::map::BuildingKind;
 
 use self::homes::{FLATS, HOUSES, ROOMS, TWO_STOREYS, UNFINISHED, VILLAS};
+pub(super) use self::landmarks::ROUND_CHURCH;
 use super::{Block, Plan, UP};
 
+mod cattle;
+mod hill;
 mod homes;
+mod hospital;
 mod landmarks;
 mod ministries;
 mod port;
+mod quarry;
+mod scrapyards;
+
+pub(super) use hospital::RAMPS;
+mod village;
 
 /// How high the thin posts of a veranda reach, in metres.
 pub(super) const POST: f32 = 2.6;
@@ -35,9 +44,15 @@ pub(super) fn of(kind: BuildingKind, variant: u8) -> Option<&'static Plan> {
         BuildingKind::ChiefHall => Some(&CHIEF_HALL),
         BuildingKind::MarketShed => Some(&MARKET_SHED),
         BuildingKind::StadiumStand => Some(&STADIUM_STAND),
-        _ => {
-            landmarks::of(kind).or_else(|| ministries::of(kind, variant)).or_else(|| port::of(kind))
-        }
+        _ => landmarks::of(kind)
+            .or_else(|| cattle::of(kind))
+            .or_else(|| hospital::of(kind))
+            .or_else(|| ministries::of(kind, variant))
+            .or_else(|| hill::of(kind, variant))
+            .or_else(|| port::of(kind))
+            .or_else(|| quarry::of(kind))
+            .or_else(|| scrapyards::of(kind))
+            .or_else(|| village::of(kind, variant)),
     }
 }
 

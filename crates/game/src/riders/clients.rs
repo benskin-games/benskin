@@ -45,9 +45,14 @@ impl Waving {
         u64::from(self.number) << 32 | u64::from(self.turn)
     }
 
+    /// Comes to a bike that stopped. `climbing` hides them once they sit.
+    pub(crate) fn comes(&mut self) {
+        self.away = Some(0.0);
+    }
+
     /// Gets on a bike, and leaves the side of the street.
     pub(crate) fn leaves(&mut self, visibility: &mut Mut<Visibility>) {
-        self.away = Some(0.0);
+        self.comes();
         visibility.set_if_neq(Visibility::Hidden);
     }
 
@@ -144,6 +149,7 @@ pub(super) fn wait_somewhere_else(
 ) {
     let seed = seeds.with(Behaviour::Clients, traffic.seed);
     let player = player.place();
+    let follow = *road != RidersRoad::STREET;
     let road = road.now(player.translation.z);
     let driver = (player.translation.x, player.translation.z);
     for ((mut client, mut place, mut visibility), mut who) in &mut clients {
@@ -152,7 +158,7 @@ pub(super) fn wait_somewhere_else(
         let alone = if lanes.0.is_beside_a_lane(driver) || !is_on_the_main_street(&place) {
             away.length() > TOO_FAR_IN_THE_LANES
         } else {
-            away.y.abs() > TOO_FAR_TO_WAIT && road != (-END, END)
+            away.y.abs() > TOO_FAR_TO_WAIT && follow
         };
         if client.waits() && alone {
             client.away = Some(NOBODY_WAITS);

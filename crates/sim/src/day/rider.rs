@@ -2,7 +2,10 @@
 
 use fastrand::Rng;
 
-use super::{CLUE_READING_CHANCE, CLUE_READING_CHANCE_IN_A_HURRY};
+use super::{
+    CLUE_READING_CHANCE, CLUE_READING_CHANCE_IN_A_HURRY, Care, Drinks, Driver, FallenPole, Moves,
+    SecondClient, Shortcuts, Trust,
+};
 use crate::checkpoint::{Officer, Response};
 
 /// How a simulated rider decides.
@@ -50,6 +53,35 @@ impl Rider {
                 Officer::Corrupt => Response::Negotiate,
                 Officer::Impostor => Response::Flee,
             },
+        }
+    }
+}
+
+impl From<Rider> for Driver {
+    /// A bare bike, no money, and no purchase.
+    fn from(rider: Rider) -> Self {
+        Self {
+            rider,
+            kit: Default::default(),
+            wallet: Default::default(),
+            buys: None,
+            broken: Default::default(),
+            repairs_at_once: false,
+            habit: Default::default(),
+            sleeps: None,
+            loan: Default::default(),
+            forgets_the_light: false,
+            manners: Default::default(),
+            respect: Default::default(),
+            trust: Trust::ReadsClues,
+            shortcuts: Shortcuts::Never,
+            owners: Default::default(),
+            second: SecondClient::Never,
+            drinks: Drinks::Never,
+            moves: Moves::Never,
+            care: Care::default(),
+            pole: FallenPole::GoesAround,
+            closed: None,
         }
     }
 }

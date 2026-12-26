@@ -1,5 +1,6 @@
 //! The people who work beside the street: a seller behind each stall, a cook at each grill and a
-//! guard at each guarded villa after dark, the owner of the bike at the kiosk, and the mechanic.
+//! guard at each guarded villa after dark, the owner of the bike at the kiosk, the mechanic, and those
+//! who wash bikes.
 //!
 //! [`shoppers`] adds those who buy.
 //!
@@ -8,7 +9,10 @@
 mod mechanic;
 mod seller;
 mod shoppers;
+mod washer;
+mod worker;
 
+pub use self::worker::Worker;
 pub(crate) use mechanic::WALKS as MECHANIC_WALKS;
 
 use std::{f32::consts::FRAC_PI_2, time::Duration};
@@ -21,16 +25,16 @@ use bevy::{prelude::*, time::common_conditions::on_timer};
 use crate::{
     bystanders::{Bystander, BystandersPlugin},
     counter,
+    figure::someone,
     ground::Shape,
     noise::{self, Hears},
-    officers::someone,
     on_foot::Player,
     parts::Workshop,
     purse::Kiosk,
     quality::QualityChoice,
     town::{Beside, Built, Edition},
     town_look::Look,
-    view::{BIKE_RED, CREAM, RIPE_PLANTAIN, UNIFORM},
+    town_view::Alone,
     walking::{DrawnNear, Going, Model, SIT, StandIn, Standing, Variant},
     weather::Day,
 };
@@ -39,90 +43,12 @@ use crate::{
 const LOOKS_EVERY: Duration = Duration::from_millis(400);
 /// Someone whose stall broke sells at the next one that stands this near, in metres.
 const SAME_PLACE: f32 = 0.5;
+/// How far before the middle of their things the washers stand, in metres.
+const BEFORE_THE_DRUM: f32 = 0.75;
 /// Someone who is there stays until the player is this much further away, in metres.
 const STAYS_FOR: f32 = 6.0;
 /// On the light levels they are models from this far, in metres.
 const DRAWN: f32 = 14.0;
-/// The hour when those who work after dark come. A day ends in the night.
-const EVENING: f32 = 18.0;
-
-/// Someone who works beside the street.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub enum Worker {
-    /// She sells at a stall.
-    StallOwner,
-    /// He grills fish and meat after dark.
-    GrillCook,
-    /// He sits at the gate of a rich house at night.
-    NightGuard,
-    /// The player's bike is theirs, and they wait for the fee.
-    BikeOwner,
-    /// He repairs bikes at the workshop.
-    Mechanic,
-    /// He waits for work at the port, in the shirt of the dockers' team.
-    Docker,
-}
-
-impl Worker {
-    /// Everyone.
-    pub const ALL: [Self; 6] = [
-        Self::StallOwner,
-        Self::GrillCook,
-        Self::NightGuard,
-        Self::BikeOwner,
-        Self::Mechanic,
-        Self::Docker,
-    ];
-
-    /// The name of their model.
-    pub(crate) fn name(self) -> &'static str {
-        match self {
-            Self::StallOwner => "stall-owner",
-            Self::GrillCook => "grill-cook",
-            Self::NightGuard => "night-guard",
-            Self::BikeOwner => "bike-owner",
-            Self::Mechanic => "mechanic",
-            // Off duty, one of them rides a bike.
-            Self::Docker => "rider-football",
-        }
-    }
-
-    /// The textures of their other clothes.
-    pub(crate) fn coats(self) -> &'static [&'static str] {
-        match self {
-            Self::StallOwner => &[
-                "models/stall-owner-indigo-small.png",
-                "models/stall-owner-sunday-small.png",
-                "models/stall-owner-clay-small.png",
-            ],
-            Self::GrillCook => {
-                &["models/grill-cook-white-small.png", "models/grill-cook-green-small.png"]
-            }
-            Self::NightGuard => {
-                &["models/night-guard-navy-small.png", "models/night-guard-olive-small.png"]
-            }
-            // The player must know them again, and the dockers all play in one team.
-            Self::BikeOwner | Self::Mechanic | Self::Docker => &[],
-        }
-    }
-
-    fn is_at_work(self, hour: f32) -> bool {
-        match self {
-            Self::GrillCook | Self::NightGuard => hour >= EVENING,
-            Self::StallOwner | Self::BikeOwner | Self::Mechanic | Self::Docker => true,
-        }
-    }
-
-    /// The colour of the plain shape that stands in for them.
-    fn color(self) -> Color {
-        match self {
-            Self::StallOwner => RIPE_PLANTAIN,
-            Self::GrillCook | Self::Docker => BIKE_RED,
-            Self::NightGuard | Self::Mechanic => UNIFORM,
-            Self::BikeOwner => CREAM,
-        }
-    }
-}
 
 /// Where someone works, seen from the middle of a building whose front looks towards `+z`.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -169,12 +95,16 @@ impl Post {
         }
     }
 
-    /// She stands behind all that she spreads out in a street of traders.
-    fn behind_a_pitch(kind: Clutter) -> Option<Self> {
+    /// She stands behind all that she spreads out in a street of traders. Who washes bikes stands
+    /// before the water.
+    fn at_the_goods(kind: Clutter) -> Option<Self> {
         const FROM_THE_GOODS: f32 = 0.3;
         let behind = |pitch: Pitch| -pitch.size().1 / 2.0 - FROM_THE_GOODS;
-        let Clutter::Market(pitch) = kind else { return None };
-        Some(Self::new(Worker::StallOwner, 0.0, behind(pitch)))
+        match kind {
+            Clutter::Market(pitch) => Some(Self::new(Worker::StallOwner, 0.0, behind(pitch))),
+            Clutter::Wash => Some(Self::new(Worker::Washer, 0.0, BEFORE_THE_DRUM)),
+            _ => None,
+        }
     }
 
     /// The owner of the bike stands beside the kiosk and looks at the road, at its `-x`.
@@ -207,6 +137,9 @@ pub struct StreetPeoplePlugin;
 
 impl Plugin for StreetPeoplePlugin {
     fn build(&self, app: &mut App) {
+        if !app.is_plugin_added::<BystandersPlugin>() {
+            app.add_plugins(BystandersPlugin);
+        }
         app.add_systems(Startup, prepare)
             .add_systems(Update, come_and_go.run_if(on_timer(LOOKS_EVERY)))
             .add_systems(
@@ -218,23 +151,22 @@ impl Plugin for StreetPeoplePlugin {
                 ),
             )
             .add_systems(Update, seller::shout_at_the_pieces)
-            .add_plugins((BystandersPlugin, shoppers::ShoppersPlugin))
+            .add_plugins(shoppers::ShoppersPlugin)
             .add_systems(Update, mechanic::notice_the_repair.after(counter::serve))
+            .add_plugins(washer::WasherPlugin)
             .add_systems(FixedUpdate, mechanic::mend);
     }
 }
 
-/// What stands in for everyone until their model is there, and the chair of the guard.
+/// What stands in for everyone until their model is there.
 #[derive(Resource)]
 struct Looks {
     plain: [Handle<Mesh>; Worker::ALL.len()],
     paint: Handle<StandardMaterial>,
-    chair: Handle<WorldAsset>,
 }
 
 fn prepare(
     mut commands: Commands,
-    assets: Res<AssetServer>,
     mut meshes: ResMut<Assets<Mesh>>,
     mut materials: ResMut<Assets<StandardMaterial>>,
 ) {
@@ -244,7 +176,6 @@ fn prepare(
             meshes.add(someone(up, who.color()))
         }),
         paint: materials.add(Color::WHITE),
-        chair: assets.load(GltfAssetLabel::Scene(0).from_asset("models/prop-chair-white.glb")),
     });
 }
 
@@ -297,14 +228,16 @@ fn come_and_go(
         .filter_map(|(entity, place, built, beside, is_kiosk, is_workshop)| {
             let post = match built {
                 Some((built, edition)) => Post::at(built.0, edition.0)?,
-                None if beside.is_some() => Post::behind_a_pitch(beside?.0)?,
+                None if beside.is_some() => Post::at_the_goods(beside?.0)?,
                 None if is_kiosk => Post::beside_the_kiosk(),
                 None if is_workshop => Post::before_the_workshop(),
                 None => return None,
             };
             let at = place.transform_point(Vec3::new(post.at.x, 0.0, post.at.y));
             let body = body_at(entity, at);
-            let bonus = if body.is_some() { STAYS_FOR } else { 0.0 };
+            // Where few people are drawn, the one who washes still comes to their water.
+            let is_wanted = body.is_some() || post.who == Worker::Washer;
+            let bonus = if is_wanted { STAYS_FOR } else { 0.0 };
             let away = shoppers::rank(at.xz(), eye, ahead) - bonus;
             let works = body.is_some() || post.who.is_at_work(day.hour());
             (away < seen && works).then_some((away, entity, body, post, at, place))
@@ -349,16 +282,19 @@ fn come_and_go(
             let upright = Quat::from_rotation_y(f32::atan2(ahead.x, ahead.z)) * stands.rotation;
             let foot = at.with_y(shape.0.height(at.x, at.z));
             body.insert(Transform::from_translation(foot).with_rotation(upright));
-            if !sits {
-                body.insert(Bystander { can_fall: true });
+            // The one who washes goes to the bike.
+            if !sits && who != Worker::Washer {
+                body.insert(Bystander { can_fall: true, has_own_way: false });
             }
         }
-        let model = (Model::Worker(who), Variant { coat: number, number });
+        // The one who washes never looks like the mechanic.
+        let coat = if who == Worker::Washer { 1 } else { number };
+        let model = (Model::Worker(who), Variant { coat, number });
         if sits {
             body.with_child((model, Standing(SIT)));
             body.with_child((
                 Name::new("Chair of the guard"),
-                WorldAssetRoot(looks.chair.clone()),
+                Alone("prop-chair-white"),
                 Transform::default(),
             ));
         } else {
@@ -385,6 +321,7 @@ mod tests {
         let posts = kinds.flat_map(|kind| (0..4).filter_map(move |it| Post::at(kind, it)));
         let all: Vec<_> = posts
             .chain([Post::beside_the_kiosk(), Post::before_the_workshop()])
+            .chain(Post::at_the_goods(Clutter::Wash))
             .map(|post| post.who)
             .collect();
         assert!(Worker::ALL.iter().all(|who| all.contains(who)));

@@ -9,8 +9,14 @@ use benskin::{
     deep_water::Sinks,
     ground::Shape,
     street,
+    weather::Day,
 };
-use benskin_sim::water::{Bridge, BridgeKind, LEVEL, Quay, Waters};
+use benskin_sim::{
+    grove::{Groves, Plant},
+    map::Area,
+    water::{Bridge, BridgeKind, LEVEL, Quay, Waters},
+    weather::Sky,
+};
 use bevy::{prelude::*, time::TimeUpdateStrategy};
 
 fn waters() -> Waters {
@@ -73,23 +79,37 @@ fn a_bike_rides_over_each_kind_of_bridge() {
 /// The middle of a river far from its bridges and from its ends, and the way across.
 fn a_place_on(waters: &Waters, river: usize) -> (Vec2, Vec2) {
     let points = waters.rivers[river].points();
+    // The bike starts beyond the bank.
+    let far = waters.rivers[river].reach().max(8.0) + 4.0;
     let map = street::map();
+    // Trees stand on the banks too.
+    let groves = Groves::of(&map);
     let is_free = |at: Vec2, across: Vec2| {
-        (-12..=12i8).all(|step| {
-            let at = at + across * f32::from(step);
-            map.has_ground(at.x, at.y)
-                && map.buildings().iter().all(|it| it.area.distance(at.x, at.y) > 2.0)
-                && map.objects().iter().all(|it| at.distance(it.at.into()) > 2.0)
-                && map.vehicles().iter().all(|it| it.area.distance(at.x, at.y) > 2.0)
-        })
+        let trees = groves.trees(&Area::around(at.into(), (far + 2.0, far + 2.0)));
+        let on_the_way = |tree: &Plant| {
+            let tree = Vec2::from(tree.at) - at;
+            tree.perp_dot(across).abs() < 1.5 && tree.dot(across) < 12.0
+        };
+        !trees.iter().any(on_the_way)
+            && (-far as i8..=12).all(|step| {
+                let at = at + across * f32::from(step);
+                map.has_ground(at.x, at.y)
+                    && map.buildings().iter().all(|it| it.area.distance(at.x, at.y) > 2.0)
+                    && map.objects().iter().all(|it| at.distance(it.at.into()) > 2.0)
+                    && map.vehicles().iter().all(|it| it.area.distance(at.x, at.y) > 2.0)
+            })
     };
-    let mut places = points.windows(2).map(|ends| {
+    let mut places = points.windows(2).flat_map(|ends| {
         let (from, to) = (Vec2::from(ends[0]), Vec2::from(ends[1]));
-        (from.midpoint(to), (to - from).normalize().perp())
+        let across = (to - from).normalize().perp();
+        [across, -across].map(|across| (from.midpoint(to), across))
     });
     let far_from_bridges =
         |at: Vec2| waters.bridges.iter().all(|it| at.distance(it.at.into()) > 40.0);
-    let place = places.find(|&(at, across)| far_from_bridges(at) && is_free(at, across));
+    // The sea holds a river back where it ends.
+    let far_from_the_sea = |at: Vec2| waters.out_at_sea(at.x, at.y) < -60.0;
+    let place = places
+        .find(|&(at, across)| far_from_bridges(at) && far_from_the_sea(at) && is_free(at, across));
     let Some(place) = place else { unreachable!("something stands all along river {river}") };
     place
 }
@@ -100,7 +120,7 @@ fn deep_water_takes_the_bike_and_gives_it_back_on_the_bank() {
     for river in waters.rivers.iter().enumerate().filter(|(_, it)| !it.is_shallow()) {
         let (at, across) = a_place_on(&waters, river.0);
         let mut app = riding(at - across * (river.1.reach() + 3.0), across);
-        let places = ride(&mut app, 500);
+        let places = ride(&mut app, 800);
         let sinks = places.iter().position(|it| it.2);
         let sinks = sinks.unwrap_or_else(|| panic!("river {} does not take the bike", river.0));
         let back = places[sinks..].iter().find(|it| !it.2).expect("it never comes back").0;
@@ -120,6 +140,33 @@ fn a_bike_rides_slowly_through_the_brook() {
     assert!(!places.iter().any(|it| it.2), "the brook is no deep water");
     let far = places.iter().map(|it| (it.0.xz() - at).dot(across)).fold(f32::MIN, f32::max);
     assert!(far > 5.0, "the bike only comes {far} m past the middle");
+}
+
+#[test]
+fn after_a_torrential_rain_the_brook_takes_the_bike() {
+    let waters = waters();
+    let brook = waters.rivers.iter().position(benskin_sim::water::River::is_shallow).unwrap();
+    let (at, across) = a_place_on(&waters, brook);
+    let mut app = riding(at - across * 8.0, across);
+    app.insert_resource(Day::under(Sky::just_after_rain(1.0)));
+    let places = ride(&mut app, 500);
+    let sinks = places.iter().position(|it| it.2).expect("the brook does not take the bike");
+    let back = places[sinks..].iter().find(|it| !it.2).expect("it never comes back").0;
+    assert!((back.xz() - at).dot(across) < 0.0, "it comes back on the other bank");
+}
+
+#[test]
+fn the_current_carries_the_bike_down_the_large_river() {
+    let waters = waters();
+    let (at, across) = a_place_on(&waters, 0);
+    let mut app = riding(at - across * (waters.rivers[0].reach() + 3.0), across);
+    app.insert_resource(Day::under(Sky::just_after_rain(1.0)));
+    let places = ride(&mut app, 500);
+    let sinks: Vec<_> = places.iter().skip_while(|it| !it.2).take_while(|it| it.2).collect();
+    let (first, last) = (sinks.first().expect("it never sinks").0, sinks[sinks.len() - 1].0);
+    let down: Vec2 = waters.flow(at.x, at.y).into();
+    let drifts = (last.xz() - first.xz()).dot(down);
+    assert!((0.5..5.0).contains(&drifts), "{drifts} m");
 }
 
 #[test]
