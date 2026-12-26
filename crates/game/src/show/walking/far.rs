@@ -65,6 +65,15 @@ pub(super) struct LightCopies {
 }
 
 impl LightCopies {
+    /// Starts to load the light copy of someone who comes, on a level that shows it to who is far away.
+    /// Until it is there, they would show all their triangles from afar.
+    pub(super) fn expect(&mut self, model: Model, level: Level, assets: &AssetServer) {
+        if model.has_a_light_copy() && is_far(level, false, f32::INFINITY) {
+            let load = || assets.load(model.file_on(Some(Level::Light)));
+            self.files.entry(model).or_insert_with(load);
+        }
+    }
+
     /// The mesh of the light copy, once it is loaded. The first ask starts to load it.
     pub(super) fn mesh(
         &mut self,
@@ -81,7 +90,11 @@ impl LightCopies {
     }
 
     /// The welded copy of this light copy. The first ask makes it.
-    fn weld(&mut self, light: &Handle<Mesh>, shapes: &mut Assets<Mesh>) -> Option<Handle<Mesh>> {
+    pub(super) fn weld(
+        &mut self,
+        light: &Handle<Mesh>,
+        shapes: &mut Assets<Mesh>,
+    ) -> Option<Handle<Mesh>> {
         if let Some(known) = self.welded.get(&light.id()) {
             return known.clone();
         }
@@ -91,17 +104,18 @@ impl LightCopies {
     }
 }
 
+/// Also for whoever is hidden: they would show all their triangles in the frame in which they come.
 pub(super) fn thin_out_the_far(
     tier: Option<Res<QualityChoice>>,
     assets: (Res<AssetServer>, Res<Assets<Gltf>>, Res<Assets<GltfMesh>>),
     (mut copies, mut shapes): (ResMut<LightCopies>, ResMut<Assets<Mesh>>),
     eye: Single<&GlobalTransform, Eye>,
-    mut bodies: Query<(&Body, &GlobalTransform, &InheritedVisibility, &mut Mesh3d)>,
+    mut bodies: Query<(&Body, &GlobalTransform, &mut Mesh3d)>,
 ) {
     let level = quality::now(tier);
-    for (body, place, is_seen, mut mesh) in &mut bodies {
+    for (body, place, mut mesh) in &mut bodies {
         let distance = eye.translation().distance(place.translation());
-        let next = if is_seen.get() && body.model.has_a_light_copy() {
+        let next = if body.model.has_a_light_copy() {
             let light = if level.is_light() {
                 Some(body.whole.clone())
             } else if is_far(level, mesh.0 != body.whole, distance) {
