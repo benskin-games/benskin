@@ -275,6 +275,28 @@ pub enum BuildingKind {
     EarthHouse,
     /// The open hut where the men of a forest village sit: a roof of raffia over two benches and a fire.
     OpenHut,
+    /// The large mosque, with its green dome and two minarets. It shows from far away.
+    Mosque,
+    /// The gate of its court: one arch for bikes and people, between two barred ones.
+    MosqueGate,
+    /// The place to wash before prayer: taps around a basin, under a roof on arches.
+    MosqueWash,
+    /// The small old mosque among the houses, with one square minaret.
+    OldMosque,
+    /// The hearth of the men who grill soya, under a roof on posts, with two tables.
+    SoyaGrill,
+    /// A butcher who sells beef from the hook.
+    Butcher,
+    /// The open workshop of a tailor, with robes along its front.
+    Tailor,
+    /// A narrow shop of planks where people embroider caps and robes.
+    Embroiderer,
+    /// A small old brick house in a narrow lane.
+    LaneHouse,
+    /// Two homes under one roof, with a passage between them that a bike can take.
+    PassageHouse,
+    /// A narrow house of two floors, with a balcony over the lane.
+    BalconyHouse,
 }
 
 /// Where the chair on the right of a plastic table stands, seen from the table: along the front, and

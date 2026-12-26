@@ -1,10 +1,10 @@
-//! The list of all kinds of buildings.
+//! Every kind of building.
 
 use super::BuildingKind;
 
 impl BuildingKind {
     /// Every kind.
-    pub const ALL: [Self; 131] = [
+    pub const ALL: [Self; 142] = [
         Self::House,
         Self::Villa,
         Self::Kitchen,
@@ -136,5 +136,16 @@ impl BuildingKind {
         Self::BananaTree,
         Self::EarthHouse,
         Self::OpenHut,
+        Self::Mosque,
+        Self::MosqueGate,
+        Self::MosqueWash,
+        Self::OldMosque,
+        Self::SoyaGrill,
+        Self::Butcher,
+        Self::Tailor,
+        Self::Embroiderer,
+        Self::LaneHouse,
+        Self::PassageHouse,
+        Self::BalconyHouse,
     ];
 }

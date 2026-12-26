@@ -4,7 +4,7 @@ use benskin_sim::map::BuildingKind;
 use bevy::prelude::*;
 
 use super::{Look, campus, hill, hospital, port, quarry, scrap, statues};
-use crate::{goods_look, landmark_look, ministry_look, vehicle_look, village_look};
+use crate::{goods_look, landmark_look, ministry_look, mosque_look, vehicle_look, village_look};
 
 impl Look {
     /// The boxes that stand in for its largest parts from far: their middles, their sizes, and
@@ -35,6 +35,9 @@ impl Look {
             Self::Building(..) if port::models(self).is_some() => port::frame(self),
             Self::Building(BuildingKind::EarthHouse | BuildingKind::OpenHut, _) => {
                 village_look::frame(self)
+            }
+            Self::Building(kind, _) if mosque_look::models(kind).is_some() => {
+                mosque_look::frame(kind)
             }
             Self::Building(kind, edition) => ministry_look::frame(kind, edition),
             _ => Vec::new(),

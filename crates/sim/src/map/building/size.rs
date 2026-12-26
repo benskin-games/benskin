@@ -138,6 +138,17 @@ impl BuildingKind {
             Self::PortTruck => (14.2, 2.9, 3.9),
             Self::ContainerLifter => (10.8, 6.1, 7.3),
             Self::Forklift => (3.6, 1.4, 2.3),
+            Self::Mosque => (34.8, 22.6, 24.1),
+            Self::MosqueGate => (27.5, 4.7, 8.2),
+            Self::MosqueWash => (7.2, 7.2, 6.8),
+            Self::OldMosque => (9.6, 13.4, 13.1),
+            Self::SoyaGrill => (7.2, 5.0, 3.0),
+            Self::Butcher => (5.6, 5.6, 3.6),
+            Self::Tailor => (6.4, 6.0, 3.5),
+            Self::Embroiderer => (5.3, 4.5, 3.1),
+            Self::LaneHouse => (6.4, 7.1, 4.5),
+            Self::PassageHouse => (9.4, 6.7, 4.8),
+            Self::BalconyHouse => (6.6, 7.7, 7.1),
         }
     }
 }

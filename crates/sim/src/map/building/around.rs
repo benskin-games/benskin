@@ -73,6 +73,13 @@ impl BuildingKind {
                 | Self::Terrace
                 | Self::Display
                 | Self::YardWall
+                | Self::SoyaGrill
+                | Self::Butcher
+                | Self::Tailor
+                | Self::Embroiderer
+                | Self::LaneHouse
+                | Self::PassageHouse
+                | Self::BalconyHouse
         )
     }
 

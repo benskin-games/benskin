@@ -4,10 +4,7 @@ use std::f32::consts::{FRAC_PI_2, PI};
 
 use benskin_sim::{clutter::Clutter, market::Pitch};
 
-use super::{
-    Part,
-    models::{at, on_a_table},
-};
+use super::{Part, models::at, tables::on_a_table};
 
 /// The models of these things. The street is at `+z`.
 pub(super) fn parts(kind: Clutter) -> Vec<Part> {

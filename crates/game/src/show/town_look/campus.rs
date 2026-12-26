@@ -1,6 +1,9 @@
-//! The two landmarks of the university as a few boxes, which stand in for them from far.
+//! The models of the university, and its two landmarks as a few boxes, which stand in for them from far.
 
+use benskin_sim::map::BuildingKind;
 use bevy::prelude::*;
+
+use super::Part;
 
 type Block = (Vec3, Vec3, Option<Color>);
 
@@ -16,6 +19,23 @@ fn block(low: [f32; 3], high: [f32; 3], color: Color) -> Block {
     let low = Vec3::from(low) + Vec3::new(BEHIND, -BEHIND, BEHIND);
     let high = Vec3::from(high) - Vec3::splat(BEHIND);
     ((low + high) / 2.0, high - low, Some(color))
+}
+
+/// The model of each building. Empty for a building of another quarter.
+pub(super) fn models(kind: BuildingKind, edition: u8) -> Vec<Part> {
+    let (name, scale) = match (kind, edition) {
+        (BuildingKind::Faculty, _) => ("building-faculty", 1.0),
+        (BuildingKind::LectureHall, 0) => ("building-lecture-hall", 1.0),
+        // A little larger, so that it fills the same ground.
+        (BuildingKind::LectureHall, _) => ("building-lecture-hall-2", 1.1),
+        (BuildingKind::NoticeBoard, _) => ("prop-notice-board", 1.0),
+        (BuildingKind::StudentRooms, _) => ("building-student-rooms", 1.0),
+        (BuildingKind::CopyShop, _) => ("building-copy-shop", 1.0),
+        (BuildingKind::MushroomRoofs, _) => ("building-mushroom-roofs", 1.0),
+        (BuildingKind::CampusGate, _) => ("building-campus-gate", 1.0),
+        _ => return Vec::new(),
+    };
+    vec![Part::Model(name, Transform::from_scale(Vec3::splat(scale)))]
 }
 
 /// The white floors on two depths, the sheets in three steps behind their red gable, and the red

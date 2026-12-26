@@ -13,6 +13,7 @@ mod homes;
 mod hospital;
 mod landmarks;
 mod ministries;
+mod mosque;
 mod port;
 mod quarry;
 mod scrapyards;
@@ -51,6 +52,7 @@ pub(super) fn of(kind: BuildingKind, variant: u8) -> Option<&'static Plan> {
             .or_else(|| campus::of(kind, variant))
             .or_else(|| hospital::of(kind))
             .or_else(|| ministries::of(kind, variant))
+            .or_else(|| mosque::of(kind))
             .or_else(|| hill::of(kind, variant))
             .or_else(|| port::of(kind))
             .or_else(|| quarry::of(kind))

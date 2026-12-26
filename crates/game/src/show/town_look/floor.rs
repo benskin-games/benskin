@@ -4,9 +4,10 @@
 use benskin_sim::{floors::Slab, map::BuildingKind};
 
 use super::{Look, hill};
+use crate::mosque_look;
 
 /// A slab from its left to its right side and from its back to its front, this high.
-pub(super) const fn slab(sides: (f32, f32), ends: (f32, f32), up: f32) -> Slab {
+pub(crate) const fn slab(sides: (f32, f32), ends: (f32, f32), up: f32) -> Slab {
     Slab { sides, ends, up }
 }
 
@@ -279,7 +280,7 @@ impl Look {
                 }
             }
             (BuildingKind::DockerBar, _) => &const { [slab((-2.45, 3.55), (-2.7, -0.36), 0.17)] },
-            _ => &[],
+            (kind, _) => mosque_look::floor(kind),
         }
     }
 }

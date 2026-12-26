@@ -27,11 +27,13 @@ mod port;
 mod quarry;
 mod scrap;
 mod statues;
+mod tables;
 mod trees;
 mod worn;
 
 pub use bridges::BridgeLook;
 pub(crate) use dress::dress_of;
+pub(crate) use floor::slab;
 pub use trees::Tree;
 pub(crate) use worn::Worn;
 

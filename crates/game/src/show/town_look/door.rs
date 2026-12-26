@@ -24,6 +24,9 @@ impl Look {
             (BuildingKind::Shop, 0) => &[(1.15, 1.08), (1.8, 1.08), (1.8, 2.5)],
             // Between the counter and the fridge.
             (BuildingKind::Bar, _) => &[(0.4, 4.2)],
+            (BuildingKind::LaneHouse, _) => &[(0.45, 2.5)],
+            (BuildingKind::PassageHouse, _) => &[(3.15, 2.5)],
+            (BuildingKind::BalconyHouse, _) => &[(1.0, 3.0)],
             (BuildingKind::TwoStorey, 0) => &[(1.0, 2.5)],
             (BuildingKind::TwoStorey, 1) => &[(-0.85, 2.5)],
             (BuildingKind::TwoStorey, _) => &[(-1.6, 2.5)],
@@ -173,7 +176,15 @@ impl Look {
                 | BuildingKind::KapokTree
                 | BuildingKind::CocoaTree
                 | BuildingKind::BananaTree
-                | BuildingKind::OpenHut,
+                | BuildingKind::OpenHut
+                | BuildingKind::Mosque
+                | BuildingKind::MosqueGate
+                | BuildingKind::MosqueWash
+                | BuildingKind::OldMosque
+                | BuildingKind::SoyaGrill
+                | BuildingKind::Butcher
+                | BuildingKind::Tailor
+                | BuildingKind::Embroiderer,
                 _,
             ) => &[],
         }

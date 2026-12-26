@@ -4,6 +4,8 @@ use fastrand::Rng;
 
 use super::{BuildingKind, ObjectKind, PASSAGE, VehicleKind};
 
+mod build;
+
 /// Who lives and works along a street. Packed streets are next to almost empty ones.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Deserialize)]
 #[serde(rename_all = "kebab-case")]
@@ -18,6 +20,9 @@ pub enum Life {
     Trade,
     /// An old quarter: small houses against each other, with a kitchen or a shop between them.
     OldHomes,
+    /// The old lanes around the mosque: tailors, butchers and men who grill meat, between houses that
+    /// lean on each other.
+    Crafts,
     /// A new quarter: villas, houses that nobody finished yet, and many empty lots.
     NewHomes,
     /// Around a bus station: people who wait, minibuses, and those who feed them.
@@ -60,7 +65,7 @@ impl Life {
     /// Share of the lots that have a building.
     pub(super) fn density(self) -> f32 {
         match self {
-            Self::Axis | Self::Trade => 0.97,
+            Self::Axis | Self::Trade | Self::Crafts => 0.97,
             Self::Ministries | Self::Port => 0.95,
             Self::Station | Self::Estate | Self::OldHomes | Self::Homes | Self::Students => 0.94,
             Self::Avenue => 0.88,
@@ -79,6 +84,7 @@ impl Life {
     /// Share of the buildings that stand against the next one, without a way between them.
     pub(super) fn closeness(self) -> f32 {
         match self {
+            Self::Crafts => 0.8,
             Self::OldHomes => 0.65,
             Self::Axis | Self::Trade | Self::Estate => 0.55,
             Self::Station | Self::Homes => 0.5,
@@ -97,9 +103,19 @@ impl Life {
         }
     }
 
+    /// Share of the lots whose traders put goods on the road in front of them.
+    pub(super) fn goods(self) -> f32 {
+        match self {
+            Self::Trade => 0.6,
+            Self::Crafts => 0.2,
+            _ => 0.0,
+        }
+    }
+
     /// Free ground between two lots that do not stand against each other, at least and at most.
     pub(super) fn gap(self) -> (f32, f32) {
         match self {
+            Self::Crafts => (PASSAGE, 3.2),
             Self::Axis | Self::Trade | Self::OldHomes => (PASSAGE, 4.5),
             Self::Station | Self::Homes | Self::Estate | Self::Students => (PASSAGE, 5.0),
             Self::Avenue => (PASSAGE, 6.0),
@@ -116,8 +132,11 @@ impl Life {
 
     /// What people build where a larger building has no room, the largest first.
     pub(super) fn smaller(self) -> &'static [BuildingKind] {
-        use BuildingKind::{Callbox, CopyShop, House, Kitchen, Shop, StiltHouse};
+        use BuildingKind::{
+            Callbox, CopyShop, Embroiderer, House, Kitchen, LaneHouse, Shop, StiltHouse,
+        };
         match self {
+            Self::Crafts => &[LaneHouse, Embroiderer],
             Self::Axis | Self::Avenue | Self::Trade | Self::Station => &[Shop, Callbox],
             Self::Homes | Self::OldHomes => &[House, Shop, Kitchen],
             Self::NewHomes | Self::Estate => &[House],
@@ -139,6 +158,7 @@ impl Life {
     /// stay open, such as a lawn or a road between fields, has 0.
     pub(super) fn fills(self) -> f32 {
         match self {
+            Self::Crafts => 0.85,
             Self::Axis | Self::Trade | Self::Station => 0.75,
             Self::OldHomes | Self::Homes | Self::Avenue => 0.7,
             Self::NewHomes | Self::Estate | Self::Students => 0.6,
@@ -158,8 +178,11 @@ impl Life {
     /// The small buildings between two others. Where none has room, a wall closes the
     /// yard.
     pub(super) fn fillers(self) -> &'static [BuildingKind] {
-        use BuildingKind::{Callbox, CopyShop, House, Kitchen, Shop, Stall, StiltHouse};
+        use BuildingKind::{
+            Callbox, CopyShop, Embroiderer, House, Kitchen, Shop, SoyaGrill, Stall, StiltHouse,
+        };
         match self {
+            Self::Crafts => &[SoyaGrill, Embroiderer, Kitchen],
             Self::Axis | Self::Avenue | Self::Trade | Self::Station => {
                 &[Stall, Callbox, Kitchen, Shop]
             }
@@ -183,6 +206,7 @@ impl Life {
     /// Share of the tries that plant something.
     pub(super) fn greenery(self) -> f32 {
         match self {
+            Self::Crafts => 0.15,
             Self::Axis | Self::Avenue | Self::Trade | Self::Station => 0.25,
             Self::Estate => 0.4,
             Self::Ministries => 0.5,
@@ -199,138 +223,6 @@ impl Life {
         }
     }
 
-    pub(super) fn build(self, rng: &mut Rng) -> BuildingKind {
-        use BuildingKind::{
-            Bank, Bar, Callbox, ContainerLifter, Containers, CopyShop, Depot, DockerBar,
-            EarthHouse, GlassOffice, House, Kitchen, LectureHall, Logs, MinistryOffice,
-            MinistrySlab, MushroomRoofs, OpenContainer, PortGoods, PortTruck, Rooms, Scrapyard,
-            Shop, Stall, StiltHouse, StudentRooms, TallBuilding, TradingHouse, TwoStorey,
-            Unfinished, Villa, Warehouse,
-        };
-        // Out of 20 lots, how many have each kind.
-        let shares: &[(BuildingKind, u8)] = match self {
-            Self::Axis => &[
-                (Shop, 5),
-                (Callbox, 1),
-                (Bar, 2),
-                (Bank, 3),
-                (TallBuilding, 4),
-                (GlassOffice, 1),
-                (TradingHouse, 1),
-                (TwoStorey, 1),
-                (Unfinished, 1),
-                (House, 1),
-            ],
-            Self::Avenue => &[
-                (Shop, 6),
-                (TwoStorey, 5),
-                (House, 3),
-                (Bar, 2),
-                (Callbox, 1),
-                (Bank, 1),
-                (TradingHouse, 1),
-                (Unfinished, 1),
-            ],
-            Self::Homes => &[
-                (House, 6),
-                (Rooms, 2),
-                (TradingHouse, 1),
-                (Callbox, 1),
-                (TwoStorey, 3),
-                (Villa, 2),
-                (Kitchen, 1),
-                (Shop, 2),
-                (Bar, 1),
-                (Unfinished, 1),
-            ],
-            Self::Trade => {
-                &[(Shop, 9), (Bar, 4), (Stall, 4), (Callbox, 1), (Kitchen, 1), (TwoStorey, 1)]
-            }
-            Self::OldHomes => {
-                &[(House, 9), (Rooms, 3), (Kitchen, 3), (Shop, 3), (Bar, 1), (TwoStorey, 1)]
-            }
-            Self::NewHomes => &[
-                (Villa, 6),
-                (House, 3),
-                (Rooms, 1),
-                (TwoStorey, 4),
-                (Unfinished, 4),
-                (Shop, 1),
-                (Bar, 1),
-            ],
-            Self::Station => &[
-                (Shop, 4),
-                (Kitchen, 4),
-                (Bar, 3),
-                (Callbox, 2),
-                (Rooms, 2),
-                (TwoStorey, 2),
-                (House, 1),
-                (Bank, 1),
-                (TradingHouse, 1),
-            ],
-            Self::Estate => &[(Villa, 11), (TwoStorey, 5), (House, 1), (Shop, 1), (Unfinished, 2)],
-            Self::Campus => &[(LectureHall, 11), (MushroomRoofs, 5), (CopyShop, 4)],
-            Self::Students => &[
-                (StudentRooms, 5),
-                (CopyShop, 4),
-                (Kitchen, 3),
-                (Shop, 3),
-                (Bar, 2),
-                (Callbox, 1),
-                (Rooms, 2),
-            ],
-            Self::Ministries => &[
-                (MinistrySlab, 7),
-                (MinistryOffice, 8),
-                (GlassOffice, 2),
-                (Bank, 1),
-                (TallBuilding, 2),
-            ],
-            Self::Lowland => {
-                &[(StiltHouse, 11), (House, 4), (Kitchen, 2), (Shop, 1), (Bar, 1), (Rooms, 1)]
-            }
-            Self::Works => &[
-                (Warehouse, 6),
-                (Depot, 6),
-                (Kitchen, 3),
-                (Shop, 2),
-                (Bar, 1),
-                (Callbox, 1),
-                (Scrapyard, 1),
-            ],
-            // No shop: people grow and hunt what they eat, and sell it at the market of a town.
-            Self::Hamlet | Self::Forest => &[(EarthHouse, 20)],
-            Self::Port => &[
-                (Containers, 7),
-                (PortTruck, 3),
-                (DockerBar, 3),
-                (PortGoods, 2),
-                (OpenContainer, 1),
-                (Logs, 1),
-                (ContainerLifter, 1),
-                (Kitchen, 2),
-            ],
-            Self::Quiet | Self::Quarry | Self::OpenRoad => &[
-                (House, 10),
-                (Kitchen, 3),
-                (Shop, 2),
-                (Bar, 1),
-                (Unfinished, 1),
-                (Villa, 1),
-                (Scrapyard, 2),
-            ],
-        };
-        let mut roll = rng.u8(0..shares.iter().map(|it| it.1).sum());
-        for &(kind, share) in shares {
-            if roll < share {
-                return kind;
-            }
-            roll -= share;
-        }
-        House
-    }
-
     /// The share of the drivers who find a place here beside those who always do, from 0 to 1.
     pub(super) fn fills_its_kerbs(self) -> f32 {
         match self {
@@ -338,7 +230,7 @@ impl Life {
             Self::Axis => 0.8,
             Self::Avenue | Self::Homes | Self::NewHomes | Self::Estate => 0.5,
             // Narrow lanes.
-            Self::OldHomes | Self::Students => 0.3,
+            Self::OldHomes | Self::Crafts | Self::Students => 0.3,
             // The guards let nobody park in front of a ministry or a lecture hall.
             Self::Ministries
             | Self::Campus
@@ -366,6 +258,7 @@ impl Life {
                 (0.55, &[Taxi, Car, Hatchback, Suv, Pickup, Tricycle, Minibus])
             }
             Self::OldHomes => (0.3, &[Taxi, Car, Hatchback, Tricycle]),
+            Self::Crafts => (0.45, &[Tricycle, Taxi, Hatchback, Pickup, StationWagon]),
             Self::NewHomes => (0.5, &[Car, Hatchback, Suv, Pickup, Taxi]),
             Self::Trade => (0.8, &[Minibus, Tricycle, Truck, Taxi, Pickup]),
             Self::Station => (0.95, &[Minibus, Bus, Minibus, StationWagon, Taxi, Minibus]),
@@ -399,7 +292,9 @@ impl Life {
             Self::Ministries => &[Palm, LargeTree, Bush, Palm],
             Self::Lowland => &[BananaPlant, Palm, Bush, BananaPlant, LargeTree],
             Self::NewHomes | Self::Estate => &[SmallTree, Bush, Palm, SmallTree],
-            Self::Homes | Self::OldHomes => &[BananaPlant, SmallTree, LargeTree, Bush, Palm],
+            Self::Homes | Self::OldHomes | Self::Crafts => {
+                &[BananaPlant, SmallTree, LargeTree, Bush, Palm]
+            }
             Self::Hamlet => &[BananaPlant, Palm, BananaPlant, SmallTree, Bush],
             Self::Forest => &[Bush, BananaPlant, Bush, Palm],
             Self::Quiet | Self::Quarry | Self::OpenRoad => {

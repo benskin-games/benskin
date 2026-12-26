@@ -74,7 +74,7 @@ fn wildness(life: Life) -> f32 {
         Life::Axis | Life::Avenue | Life::NewHomes | Life::Works => 0.4,
         // Someone cuts the lawns from time to time.
         Life::Campus => 0.35,
-        Life::Estate | Life::OldHomes | Life::Students => 0.45,
+        Life::Estate | Life::OldHomes | Life::Students | Life::Crafts => 0.45,
         Life::Homes | Life::Hamlet => 0.55,
         Life::Quiet => 0.8,
         Life::Lowland | Life::OpenRoad => 0.9,
