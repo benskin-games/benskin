@@ -206,7 +206,7 @@ fn leave(
     let Some(bike) = bike.filter(|_| *journey == Journey::Rides) else { return };
     let Some(gate) = town.0.leaves(bike.translation.x, bike.translation.z) else { return };
     let goes_there =
-        |beyond: Option<&Beyond>| beyond.is_some_and(|it| it.leads(town.0.region, gate.to));
+        |beyond: Option<&Beyond>| beyond.is_some_and(|it| gate.to.leads(town.0.region, it.0));
     let is_free = clients.iter().all(goes_there)
         && runners.iter().all(|runner| runner.end().is_some())
         && !stolen.iter().any(StolenBike::is_chased)

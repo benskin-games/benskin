@@ -17,13 +17,6 @@ use crate::{
 #[derive(Component, Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Beyond(pub Region);
 
-impl Beyond {
-    /// Whether the gate from the map `here` to the map `to` is on the way.
-    pub(crate) fn leads(self, here: Region, to: Region) -> bool {
-        to == self.0 || to.town_after(here) == Some(self.0)
-    }
-}
-
 type OnTheWay = (With<Client>, With<Beyond>);
 
 /// On each map, the client names the next place: the gate at the end of the road, and then their new

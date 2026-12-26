@@ -56,8 +56,7 @@ impl Map {
     /// of this road.
     #[must_use]
     pub fn way_out(&self, town: Region) -> Option<(f32, f32)> {
-        let leads = |to: Region| to == town || to.town_after(self.region) == Some(town);
-        self.gates.iter().find(|gate| leads(gate.to)).map(|gate| gate.at)
+        self.gates.iter().find(|gate| gate.to.leads(self.region, town)).map(|gate| gate.at)
     }
 }
 
