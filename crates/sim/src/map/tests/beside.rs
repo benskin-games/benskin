@@ -2,6 +2,7 @@
 
 use super::*;
 use crate::arena::Arena;
+use crate::destination::has_a_door;
 use crate::layout::{self, Standing};
 use crate::scrapyards;
 
@@ -148,7 +149,8 @@ fn every_building_looks_at_its_street() {
         if arena.grown(1.0).contains(x, z) && kind != BuildingKind::StadiumGate {
             continue;
         }
-        // The crusher feeds the tower that stands between it and the track.
+        // The only crusher feeds the tower between it and the track, and looks the same way. The
+        // test of its belt checks both.
         if kind == BuildingKind::StoneCrusher {
             continue;
         }
@@ -157,8 +159,13 @@ fn every_building_looks_at_its_street() {
         if is_in_a_yard && kind != BuildingKind::ScrapGate {
             continue;
         }
-        // Nor do the rows of the port look at any.
-        if layout::quarters::inside_the_port().iter().any(|inside| inside.contains(x, z)) {
+        // Nor do the rows of the port look at any: they stand square to its yard or its quay.
+        let port = layout::quarters::inside_the_port();
+        if let Some(inside) = port.iter().find(|it| !near && it.contains(x, z)) {
+            let ahead = inside.ahead();
+            let along = (ahead.0 * towards.0 + ahead.1 * towards.1).abs();
+            assert!(!(1e-3..=0.999).contains(&along), "{kind:?} at {x}, {z} stands askew");
+            assert!(!has_a_door(kind), "{kind:?} at {x}, {z} is behind the gate of the port");
             continue;
         }
         // A house with a veranda looks at the shortcut that goes through it.
@@ -306,7 +313,13 @@ fn a_quarter_puts_its_own_buildings_and_fields_where_it_wants() {
 #[test]
 fn the_belt_of_the_crusher_ends_above_the_tower_that_sorts() {
     let buildings = map().buildings();
-    let find = |kind| buildings.iter().find(|it| it.kind == kind).unwrap();
+    // Other tests leave this one pair out, so there is no second one.
+    let find = |kind| {
+        let mut all = buildings.iter().filter(|it| it.kind == kind);
+        let first = all.next().unwrap();
+        assert!(all.next().is_none(), "a second {kind:?}");
+        first
+    };
     let (crusher, tower) = (find(BuildingKind::StoneCrusher), find(BuildingKind::StoneScreen));
     assert_eq!(crusher.towards, tower.towards);
     let ((x, z), (ahead_x, ahead_z)) = (crusher.area.middle(), crusher.towards);

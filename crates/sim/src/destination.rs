@@ -159,7 +159,7 @@ fn apart(street: &Street, one: (f32, f32), other: (f32, f32)) -> f32 {
 }
 
 /// Whether someone can live, work or shop there.
-fn has_a_door(kind: BuildingKind) -> bool {
+pub(crate) fn has_a_door(kind: BuildingKind) -> bool {
     use BuildingKind::{
         CarvedPoles, ContainerLifter, Containers, Display, EngineRow, FlagMast, Floodlight,
         Forklift, Goal, Goods, Logs, MechanicShed, OpenContainer, PanelRack, PartsShop, PoliceHut,
