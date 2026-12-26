@@ -23,9 +23,8 @@ struct Water {
     film: f32,
     // How hard it rains, from 0 to 1.
     rain: f32,
-    // How strong the wind is, from 0 to 1.
+    // How strong the wind is, from 0 to 1, then the share of the sunlight that the shade takes away.
     wind: f32,
-    // The share of the sunlight that the shade takes away, from 0 to 1.
     shade: f32,
     dust: vec4<f32>,
     asphalt: vec4<f32>,
