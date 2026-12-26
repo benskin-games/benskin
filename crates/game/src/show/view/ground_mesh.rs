@@ -1,6 +1,9 @@
 //! The meshes of the ground, with less detail further away.
 
-use benskin_sim::{map::Map, relief::Relief};
+use benskin_sim::{
+    map::{Area, Hill, Map},
+    relief::Relief,
+};
 use bevy::{
     asset::RenderAssetUsages,
     mesh::{Indices, PrimitiveTopology},
@@ -9,7 +12,7 @@ use bevy::{
 
 use super::{ahead::Detailed, seen_ground::Seen};
 use crate::{
-    ground::{self, Grid, Piece, Road, Stretch},
+    ground::{self, Grid, PIECE_LENGTH, Piece, Road, Stretch},
     ground_look,
 };
 
@@ -332,9 +335,34 @@ fn even_over(length: f32, cells: u16) -> Vec<f32> {
     (0..=cells).map(|cell| length * (f32::from(cell) / f32::from(cells) - 0.5)).collect()
 }
 
+/// The yards on level ground. Those on the hills come from [`hill_yards`].
 pub(super) fn yards_mesh(relief: &Relief, map: &Map) -> Mesh {
-    let (corners, triangles) = ground::yards_grid(relief, map);
-    level(relief, corners, triangles)
+    let mut yards = ground::yards(map);
+    yards.retain(|&middle| hill_under(middle, map).is_none());
+    level_mesh(relief, &yards)
+}
+
+/// The yards on each hill, around its middle: with their shape, and as they look from far.
+pub(super) fn hill_yards(relief: &Relief, map: &Map) -> Vec<((f32, f32), [Mesh; 2])> {
+    let yards = ground::yards(map);
+    let on = |(number, hill): (usize, &Hill)| {
+        let own = yards.iter().copied().filter(|&it| hill_under(it, map) == Some(number));
+        let own: Vec<_> = own.collect();
+        let (x, z) = hill.middle;
+        let looks = [2, 1].map(|cells| {
+            let (corners, triangles) = ground::smooth_grid(relief, &own, cells);
+            level(relief, corners, triangles).translated_by(-Vec3::new(x, 0.0, z))
+        });
+        (!own.is_empty()).then_some((hill.middle, looks))
+    };
+    map.hills.iter().enumerate().filter_map(on).collect()
+}
+
+/// The number of the first hill that lifts this square of the ground.
+fn hill_under(middle: (f32, f32), map: &Map) -> Option<usize> {
+    let half = PIECE_LENGTH / 2.0;
+    let square = Area::around(middle, (half, half));
+    map.hills.iter().position(|hill| hill.touches(&square))
 }
 
 /// Pieces of streets without a hanging edge and without their bumps, by their middle, row by row.
