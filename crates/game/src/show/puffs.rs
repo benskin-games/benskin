@@ -62,11 +62,11 @@ const GUSTS_SEEN: Range<f32> = 10.0..34.0;
 /// Puffs of dust for each metre per second that a hit takes from the bike.
 const PUFFS_AT_A_HIT: f32 = 1.3;
 const MOST_AT_A_HIT: u16 = 16;
-/// How often a wet sponge throws drops each second, how hard, how high it is over the ground, in
-/// metres, and how fast it goes to and fro.
-const WASHED: f32 = 9.0;
-const SPONGE_THROWS: f32 = 0.42;
-const SPONGE_UP: f32 = 0.7;
+/// How often a wet sponge throws drops each second, how hard, how far from the middle
+/// of the bike and how high above it the sponge is, in metres, and how fast it goes to and fro.
+const WASHED: f32 = 14.0;
+const SPONGE_THROWS: f32 = 0.5;
+const SPONGE_AT: Vec2 = Vec2::new(0.35, 0.1);
 const SPONGE_TURNS: f32 = 2.6;
 /// How thick this dust is, from 0 to 1, on a dry street.
 const HIT_DUST: f32 = 0.5;
@@ -201,10 +201,12 @@ fn rinse(
     mut puffs: ResMut<Puffs>,
 ) {
     let Some(bike) = bike.filter(|_| washing.is_some_and(|it| it.runs())) else { return };
-    // The sponge goes to and fro.
-    let along = (time.elapsed_secs() * SPONGE_TURNS).sin() * bike::WHEELBASE / 2.0;
+    // The sponge goes to and fro, on one side and then on the other.
+    let (along, side) = (time.elapsed_secs() * SPONGE_TURNS).sin_cos();
+    let along = along * bike::WHEELBASE / 2.0;
+    let side = SPONGE_AT.x.copysign(side);
     for _ in 0..puffs.thrown.take(WASHED, time.delta_secs()) {
-        let at = bike.transform_point(Vec3::new(0.0, SPONGE_UP, along));
+        let at = bike.transform_point(Vec3::new(side, SPONGE_AT.y, along));
         puffs.kick(at, SPONGE_THROWS, Color::WHITE);
     }
 }

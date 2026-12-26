@@ -62,6 +62,8 @@ pub enum Behaviour {
     Townsfolk = 1225,
     /// The weather and the clouds of each day.
     Weather = 5463,
+    /// Who minds the rain, and how much.
+    MindsTheRain = 1512,
 }
 
 impl Behaviour {
@@ -98,7 +100,8 @@ impl Behaviour {
             | Self::Shoppers
             | Self::Lightning
             | Self::Onlookers
-            | Self::Beasts => false,
+            | Self::Beasts
+            | Self::MindsTheRain => false,
         }
     }
 }

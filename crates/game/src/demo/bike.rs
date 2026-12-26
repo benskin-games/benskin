@@ -89,7 +89,7 @@ fn breaks(scene: &mut Scene, part: Part) {
 }
 
 /// A long ride in the rain is over, on the earth that lies here.
-fn muddy(
+pub(super) fn muddy(
     town: Res<Town>,
     bike: Single<&Transform, With<Bike>>,
     mut soiled: Query<&mut Soiled>,
