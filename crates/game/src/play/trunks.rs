@@ -42,7 +42,7 @@ struct Squares(BTreeMap<(i32, i32), Entity>);
 fn prepare(mut commands: Commands, town: Res<Town>, mut squares: ResMut<Squares>) {
     // The trunks of the last map left with it.
     squares.0.clear();
-    match Forest::of(&town.0) {
+    match Forest::of(town.0.shown()) {
         Some(forest) => commands.insert_resource(Wood(forest)),
         None => commands.remove_resource::<Wood>(),
     }

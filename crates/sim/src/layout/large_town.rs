@@ -22,7 +22,7 @@ pub(super) const GROUND: Area = Area { low: (-770.0, -1160.0), high: (1190.0, 80
 const TOLL: Point = (1185.0, -1010.0);
 
 /// The landmarks: each one shows from far away, so that a rider finds the way without the map.
-pub(super) const LANDMARKS: [Standing; 7] = [
+pub(super) const LANDMARKS: [Standing; 8] = [
     standing(BuildingKind::MarketHall, (51.4, 458.6), (0.9565, -0.2918)),
     standing(BuildingKind::StationGate, (2.8, -1033.0), (-0.9641, 0.2655)),
     standing(BuildingKind::WaterTower, (748.2, -483.2), (0.9860, 0.1667)),
@@ -31,6 +31,8 @@ pub(super) const LANDMARKS: [Standing; 7] = [
     standing(BuildingKind::MinistryTower, (441.5, -480.0), (-0.4814, 0.8765)),
     // The statue on the way down to the fishermen.
     standing(BuildingKind::FisherStatue, (439.3, 678.5), (0.0739, -0.9973)),
+    // Above the beach, with its back to the sea.
+    standing(BuildingKind::Lighthouse, (514.6, 680.7), (-0.0484, -0.9988)),
 ];
 
 /// The road works, the bus and the signs.
@@ -72,9 +74,9 @@ fn places() -> Vec<Place> {
         (Lowland, (-648.6, 345.5)),
         (Hill, (-268.0, -392.0)),
         (SmallMarket, (-270.0, -593.0)),
-        (University, (-418.7, -798.3)),
+        (University, (-390.0, -882.0)),
         (Ministries, (420.0, -470.0)),
-        (Factories, (392.0, -840.0)),
+        (Factories, (326.0, -815.0)),
         // In front of the gate of the stadium, and of the shed of the market beside it.
         (Stadium, (385.0, 400.0)),
         (SmallMarket, (385.0, 471.0)),
@@ -118,7 +120,7 @@ fn zones() -> Vec<Zone> {
         zone((190.0, -240.0), (570.0, 240.0), Layout::Grid, Soil::RedClay),
         // The stadium, then the village of the fishermen.
         zone((330.0, 240.0), (710.0, 560.0), Layout::Mixed, Soil::Laterite),
-        zone((330.0, 560.0), (710.0, 800.0), Layout::Winding, Soil::ValleyClay),
+        zone((330.0, 560.0), (710.0, 800.0), Layout::Winding, Soil::PaleSand),
         // The scrapyards, the housing estate and the quarry.
         zone((570.0, -1160.0), (1190.0, -740.0), Layout::Mixed, Soil::RedClay),
         zone((570.0, -740.0), (990.0, -340.0), Layout::Grid, Soil::RedClay),

@@ -4,12 +4,14 @@
 //! They are not in `SimulationPlugin`: without this plugin, nobody strolls.
 
 mod bodies;
+mod over;
+mod together;
 
 use std::time::Duration;
 
 use benskin_sim::{
     slip,
-    townsfolk::{Company, Does, Haunt, HauntKind, Haunts, Seen, Vehicle, Walker, wanted},
+    townsfolk::{Company, Does, Haunt, HauntKind, Haunts, Seen, Vehicle, wanted},
     weather::Weather,
 };
 use bevy::{platform::collections::HashMap, prelude::*};
@@ -23,17 +25,18 @@ use crate::{
     floored::Floored,
     footing::Footing,
     games::OpenGame,
-    ground::Town,
     noise::{self, Hears},
     on_foot::{OnFoot, Player},
     seeds::{Behaviour, ReadSeeds, Seeds},
     town::Things,
-    travel::{MapStage, OnEachMap},
+    travel::{MakesAhead, MapStage, OnEachMap, RidesOver, ThisMap, rides_over},
     way_home::{self, WaysHome},
     weather::Day,
 };
 
 use bodies::bodies;
+use together::leave;
+pub use together::{Together, Townsperson};
 
 /// How often the game looks who is out.
 const LOOKS_EVERY: Duration = Duration::from_millis(250);
@@ -78,44 +81,6 @@ impl Default for Townsfolk {
     }
 }
 
-/// People who are out together.
-#[derive(Component, Debug)]
-pub struct Together {
-    rule: Company,
-    /// The number of the place where they live.
-    haunt: usize,
-    bodies: Vec<Entity>,
-}
-
-impl Together {
-    /// What they do.
-    #[must_use]
-    pub fn does(&self) -> Does {
-        self.rule.does()
-    }
-
-    /// Their bodies.
-    #[must_use]
-    pub fn bodies(&self) -> &[Entity] {
-        &self.bodies
-    }
-}
-
-/// The body of someone who strolls.
-#[derive(Component, Debug, Clone, Copy, PartialEq)]
-pub struct Townsperson {
-    /// Who it is.
-    pub who: Walker,
-    /// Another number is someone else.
-    pub number: u8,
-    /// Which way they look, as `x` and `z`.
-    pub towards: Vec2,
-    /// What they do.
-    pub does: Does,
-    /// Whether they have someone to talk to.
-    pub has_company: bool,
-}
-
 /// Where people live, and who comes next.
 #[derive(Resource, Default)]
 pub(crate) struct Life {
@@ -150,7 +115,11 @@ impl Plugin for TownsfolkPlugin {
         app.init_resource::<Townsfolk>()
             .init_resource::<Seeds>()
             .init_resource::<Life>()
-            .on_each_map(MapStage::Now, || find_the_haunts)
+            .makes_ahead::<Haunts>()
+            .on_each_map(MapStage::Now, || {
+                (find_the_haunts.run_if(not(rides_over)), over::go_on.run_if(rides_over))
+            })
+            .add_systems(RidesOver, over::keep)
             .add_systems(OpenGame, begin_again.after(ReadSeeds))
             .add_systems(
                 FixedUpdate,
@@ -166,12 +135,12 @@ impl Plugin for TownsfolkPlugin {
 /// Each map has other people. Those of the last one stay behind.
 fn find_the_haunts(
     mut commands: Commands,
-    town: Res<Town>,
+    map: ThisMap,
     mut life: ResMut<Life>,
     there: Query<(Entity, &Together)>,
 ) {
     there.iter().for_each(|(entity, company)| leave(&mut commands, entity, company));
-    *life = Life { haunts: Haunts::of(&town.0), ..default() };
+    *life = Life { haunts: map.part(), ..default() };
 }
 
 /// Another game has other people.
@@ -232,12 +201,6 @@ fn is_broken(things: Option<&Things>, haunt: &Haunt) -> bool {
     let (x, z) = haunt.at;
     haunt.kind == HauntKind::Table
         && things.is_some_and(|things| things.broken().any(|it| it.contains(x, z)))
-}
-
-fn leave(commands: &mut Commands, entity: Entity, company: &Together) {
-    for body in company.bodies.iter().copied().chain([entity]) {
-        commands.entity(body).try_despawn();
-    }
 }
 
 fn is_behind(player: &Player, at: Vec2) -> bool {

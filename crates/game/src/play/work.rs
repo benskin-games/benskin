@@ -1,7 +1,11 @@
 //! Long work that must not hold a frame back.
 
 #[cfg(not(target_arch = "wasm32"))]
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::{
+    cell::Cell,
+    sync::atomic::{AtomicUsize, Ordering},
+    thread::JoinHandle,
+};
 
 #[cfg(target_arch = "wasm32")]
 use std::pin::Pin;
@@ -25,23 +29,71 @@ const MOST_WORKERS: usize = if cfg!(target_os = "android") { 6 } else { 16 };
 /// which has only one: there, `finish` makes it.
 pub(crate) struct Work<T> {
     #[cfg(not(target_arch = "wasm32"))]
-    task: Task<T>,
+    worker: Worker<T>,
     #[cfg(target_arch = "wasm32")]
     make: Box<dyn FnOnce() -> T + Send + Sync>,
+}
+
+/// Who makes a value.
+#[cfg(not(target_arch = "wasm32"))]
+enum Worker<T> {
+    /// The few threads that all short work shares.
+    Shared(Task<T>),
+    /// A thread of its own.
+    Own(JoinHandle<T>),
+    /// Nobody: it is there.
+    Done(Box<T>),
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+thread_local! {
+    /// Whether this thread works while the player rides, and must leave the other cores to the frames.
+    static IS_ASIDE: Cell<bool> = const { Cell::new(false) };
 }
 
 impl<T: Send + 'static> Work<T> {
     pub(crate) fn start(make: impl FnOnce() -> T + Send + Sync + 'static) -> Self {
         #[cfg(not(target_arch = "wasm32"))]
-        return Self { task: AsyncComputeTaskPool::get().spawn(async move { make() }) };
+        return Self {
+            worker: Worker::Shared(AsyncComputeTaskPool::get().spawn(async move { make() })),
+        };
         #[cfg(target_arch = "wasm32")]
         return Self { make: Box::new(make) };
+    }
+
+    /// The same for work of whole seconds. A thread of its own does it, on one core only: the shared
+    /// threads are few, and the ground in front of the bike would wait behind it.
+    pub(crate) fn aside(make: impl FnOnce() -> T + Send + Sync + 'static) -> Self {
+        #[cfg(not(target_arch = "wasm32"))]
+        return Self {
+            worker: Worker::Own(std::thread::spawn(move || {
+                IS_ASIDE.set(true);
+                make()
+            })),
+        };
+        #[cfg(target_arch = "wasm32")]
+        return Self { make: Box::new(make) };
+    }
+
+    /// A value that is already there.
+    pub(crate) fn done(value: T) -> Self
+    where
+        T: Sync,
+    {
+        #[cfg(not(target_arch = "wasm32"))]
+        return Self { worker: Worker::Done(Box::new(value)) };
+        #[cfg(target_arch = "wasm32")]
+        return Self { make: Box::new(move || value) };
     }
 
     /// Whether `finish` returns without a wait. In a browser it never waits for another thread.
     pub(crate) fn is_ready(&self) -> bool {
         #[cfg(not(target_arch = "wasm32"))]
-        return self.task.is_finished();
+        return match &self.worker {
+            Worker::Shared(task) => task.is_finished(),
+            Worker::Own(thread) => thread.is_finished(),
+            Worker::Done(_) => true,
+        };
         #[cfg(target_arch = "wasm32")]
         return true;
     }
@@ -49,7 +101,13 @@ impl<T: Send + 'static> Work<T> {
     /// The value. Waits for it when it is not ready.
     pub(crate) fn finish(self) -> T {
         #[cfg(not(target_arch = "wasm32"))]
-        return block_on(self.task);
+        return match self.worker {
+            Worker::Shared(task) => block_on(task),
+            Worker::Own(thread) => {
+                thread.join().unwrap_or_else(|panic| std::panic::resume_unwind(panic))
+            }
+            Worker::Done(value) => *value,
+        };
         #[cfg(target_arch = "wasm32")]
         return (self.make)();
     }
@@ -94,16 +152,8 @@ impl<T: Send + 'static> Steps<T> {
     }
 }
 
-#[cfg(test)]
-impl<T: Send + 'static> Steps<T> {
-    /// The value, however long it takes.
-    pub(crate) async fn wait(self) -> T {
-        self.task.await
-    }
-}
-
 /// Makes one value of each item, on several cores, and keeps the order. In a browser, on its only
-/// thread. It uses threads of its own: a pool of Bevy, asked from another one, can wait forever.
+/// thread, and in [`Work::aside`] on the one that asks. It uses threads of its own: a pool of Bevy, asked from another one, can wait forever.
 pub(crate) fn on_all_cores<I: Send + Sync, T: Send>(
     items: &[I],
     make: impl Fn(&I) -> T + Sync,
@@ -112,6 +162,9 @@ pub(crate) fn on_all_cores<I: Send + Sync, T: Send>(
     return items.iter().map(make).collect();
     #[cfg(not(target_arch = "wasm32"))]
     {
+        if IS_ASIDE.get() {
+            return items.iter().map(make).collect();
+        }
         let next = AtomicUsize::new(0);
         let worker = || {
             let mut done = Vec::new();
@@ -168,5 +221,15 @@ mod tests {
         let items: Vec<u32> = (0..100).collect();
         let twice: Vec<u32> = items.iter().map(|it| it * 2).collect();
         assert_eq!(on_all_cores(&items, |it| it * 2), twice);
+    }
+
+    #[test]
+    fn work_aside_leaves_the_other_cores_to_the_frames() {
+        let threads = Work::aside(|| {
+            let items = [0; 64];
+            let own = std::thread::current().id();
+            on_all_cores(&items, |_| std::thread::current().id()).iter().all(|it| *it == own)
+        });
+        assert!(threads.finish());
     }
 }

@@ -28,13 +28,14 @@ use crate::{
     sky::SkyPlugin,
     small::SmallPlugin,
     textures::TextureTier,
-    travel::{MapStage, OnEachMap},
+    travel::{MakesAhead, MapStage, OnEachMap},
     water::{self, Pool, WaterPlugin},
     way_home::WalksHome,
     wet::{self, Wet, WetPlugin},
 };
 
 mod ahead;
+mod blocks;
 mod camera;
 mod dressing;
 mod ground_mesh;
@@ -43,6 +44,7 @@ mod joined;
 mod jolt;
 mod looks;
 mod seen_ground;
+mod smooth_ground;
 
 use ahead::{see_as_far_as_the_level, shape_the_roads_ahead};
 pub(crate) use camera::follow;
@@ -126,7 +128,12 @@ impl Plugin for ViewPlugin {
                     .after(PageInput)
                     .run_if(settings_page::riding),
             )
-            .on_each_map(MapStage::After, || (dress_the_map, ground_look::cover_the_ground))
+            .makes_ahead::<dressing::FarGrounds>()
+            .makes_ahead::<ground_look::Covers>()
+            .makes_ahead::<dressing::FirstGround>()
+            .on_each_map(MapStage::After, || {
+                (dress_the_map, dressing::bring_the_first_ground, ground_look::cover_the_ground)
+            })
             .add_systems(
                 Update,
                 (

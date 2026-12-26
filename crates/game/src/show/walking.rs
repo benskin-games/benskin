@@ -8,7 +8,6 @@ use std::sync::PoisonError;
 
 use benskin_sim::chase::Beast;
 use bevy::{
-    asset::AssetLoadFailedEvent,
     gltf::{Gltf, GltfMeshName},
     mesh::skinning::SkinnedMesh,
     platform::collections::HashMap,
@@ -45,6 +44,7 @@ pub(crate) use far::Body;
 pub(crate) use far::is_far;
 use far::{Copies, wear_the_right_copy};
 pub(crate) use files::Models;
+use files::{load_again, tell_what_is_missing};
 pub use model::Model;
 pub(crate) use model::{Movement, ZEBU};
 use presence::{Away, come_and_go};
@@ -178,22 +178,6 @@ fn load(
     }
 }
 
-/// Loads the files of the new tier. A model keeps the file of the last tier until its own is there.
-fn load_again(assets: Res<AssetServer>, tier: Res<QualityChoice>, mut models: ResMut<Models>) {
-    for (model, file) in &mut models.files {
-        *file = assets.load(model.file_on(Some(tier.level())));
-    }
-}
-
-fn tell_what_is_missing(mut failures: MessageReader<AssetLoadFailedEvent<Gltf>>) {
-    for failure in failures.read() {
-        error!(
-            "cannot load {}: a plain shape stands in for it. Install the game again, or restore the file from git.",
-            failure.path
-        );
-    }
-}
-
 /// Makes the graph of the movements of each file, once.
 fn prepare(
     mut models: ResMut<Models>,
@@ -257,11 +241,21 @@ fn show_goats(
     }
 }
 
+/// So many bodies that nobody sees get their scene in one frame. A new map brings hundreds of them, and
+/// all at once they take half a second.
+const UNSEEN_IN_A_FRAME: u8 = 4;
+
 /// A model whose scenes all come to life.
 #[derive(Component)]
 struct Awaited;
 
-type NeedsAScene = (Entity, &'static Model, Option<&'static WorldAssetRoot>, Has<Awaited>);
+type NeedsAScene = (
+    Entity,
+    &'static Model,
+    Option<&'static WorldAssetRoot>,
+    Has<Awaited>,
+    Option<&'static InheritedVisibility>,
+);
 
 /// Gives each model its scene, and another one when the tier changes its file.
 ///
@@ -275,10 +269,17 @@ fn show(
     children: Query<&Children>,
     scenes: Query<(), With<WorldAssetRoot>>,
 ) {
-    for (entity, model, scene, is_awaited) in &all {
+    let mut left = UNSEEN_IN_A_FRAME;
+    for (entity, model, scene, is_awaited, seen) in &all {
         let Some(ready) = models.ready.get(model) else { continue };
         if scene.is_some_and(|scene| scene.0 == ready.scene) {
             continue;
+        }
+        if !seen.is_some_and(|it| it.get()) {
+            if left == 0 {
+                continue;
+            }
+            left -= 1;
         }
         for held in children.iter_descendants(entity).filter(|&it| scenes.contains(it)) {
             commands.entity(held).try_despawn();

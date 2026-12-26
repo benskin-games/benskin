@@ -2,20 +2,20 @@
 // that it sees. `Plant::portrait` in `flora/plant.rs` writes the mesh, and `flora/portrait.rs` paints the
 // pictures. Everything else is the standard material.
 
-import benskin::show::flora::breeze::{blown, early, shows};
+import benskin::show::flora::breeze::{blown, early, in_the_country, is_of_the_other, shows};
 import benskin::show::sun_map::under_the_sun;
 import bevy_pbr::render::{
     forward_io::{FragmentOutput, Vertex, VertexOutput, decompress_vertex},
     mesh_functions,
     mesh_view_bindings::view,
     pbr_fragment::pbr_input_from_standard_material,
-    pbr_functions::{
-        alpha_discard, apply_pbr_lighting, main_pass_post_lighting_processing, visibility_range_dither
-    },
+    pbr_functions::{alpha_discard, apply_pbr_lighting, main_pass_post_lighting_processing},
     view_transformations::position_world_to_clip,
 };
+@if(VISIBILITY_RANGE_DITHER)
+import bevy_pbr::render::pbr_functions::visibility_range_dither;
 
-// The share of the sunlight that the shade takes away, from 0 to 1, then nothing.
+// The share of the sunlight that the shade takes away, from 0 to 1, then how the map lies in the country.
 @group(constants::MATERIAL_BIND_GROUP) @binding(100) var<uniform> shade: vec4<f32>;
 
 // Pictures of a plant in half a turn, as in `flora/portrait.rs`.
@@ -55,8 +55,9 @@ fn vertex(packed: Vertex) -> VertexOutput {
 
     let right = vec3(eye.y, 0.0, -eye.x);
     let still = foot + right * vertex.uv_b.x * length(axis) + up * vertex.uv_b.y;
-    let moved = blown(still, fract(foot.x * 0.37 + foot.z * 0.61),
-        0.0011 * vertex.uv_b.y * vertex.uv_b.y);
+    let root = in_the_country(foot.xz, shade.yzw);
+    let moved = blown(still, fract(root.x * 0.37 + root.y * 0.61),
+        0.0011 * vertex.uv_b.y * vertex.uv_b.y, shade.yzw);
     out.world_position = vec4(moved, 1.0);
     out.position = position_world_to_clip(moved);
     if (gone >= 16) {
@@ -76,9 +77,12 @@ fn vertex(packed: Vertex) -> VertexOutput {
     out.visibility_range_dither = early(mesh_functions::get_visibility_range_dither_level(
         packed.instance_index, world_from_local[3]));
     if (vertex.color.a >= 1024.0) {
+        let level = shows(vertex.color.a, distance(foot.xz, view.lod_view_world_position.xz));
 @if(VISIBILITY_RANGE_DITHER)
-        out.visibility_range_dither =
-            shows(vertex.color.a, distance(foot.xz, view.lod_view_world_position.xz));
+        out.visibility_range_dither = level;
+        // Without fades, one copy takes the place of the other where both are whole.
+@if(!VISIBILITY_RANGE_DITHER)
+        out.color.a = select(0.0, 1.0, level == 0);
     }
     return out;
 }
@@ -88,7 +92,9 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
 @if(VISIBILITY_RANGE_DITHER)
     visibility_range_dither(in.position, in.visibility_range_dither);
     // Another place of the pattern, so that the two never leave the same pixels.
-    visibility_range_dither(in.position + vec4(2.0, 1.0, 0.0, 0.0), i32(round(in.uv_b.x)));
+    if (is_of_the_other(in.position.xy + vec2(2.0, 1.0), i32(round(in.uv_b.x)))) {
+        discard;
+    }
     var pbr_input = pbr_input_from_standard_material(in, is_front);
     pbr_input.material.base_color = alpha_discard(
         pbr_input.material.flags,

@@ -4,6 +4,7 @@ use benskin_sim::{clutter::Clutter, map::BuildingKind, market::Pitch};
 use bevy::prelude::*;
 
 use super::{Look, Part};
+use crate::mosque_look;
 
 impl Look {
     /// The middle of each bulb that lights what it sells, in the space of its `parts`, in metres:
@@ -37,6 +38,18 @@ impl Look {
                 const { &[Vec3::new(-1.5, 2.2, 0.3), Vec3::new(1.6, 2.2, 0.3)] }
             }
             (BuildingKind::Kitchen, _) => const { &[Vec3::new(0.2, 1.9, 1.15)] },
+            (BuildingKind::SoyaGrill, _) => {
+                const { &[Vec3::new(-1.9, 2.0, 1.2), Vec3::new(0.9, 2.0, 1.1)] }
+            }
+            (BuildingKind::Butcher, _) => const { &[Vec3::new(-0.9, 2.15, 0.5)] },
+            (BuildingKind::Tailor, _) => {
+                const { &[Vec3::new(-0.6, 2.1, 0.6), Vec3::new(1.4, 2.1, 0.6)] }
+            }
+            (BuildingKind::Embroiderer, _) => const { &[Vec3::new(-0.2, 1.95, 0.6)] },
+            // The globe beside the door.
+            (BuildingKind::LaneHouse, _) => const { &[Vec3::new(1.15, 2.0, 3.2)] },
+            (BuildingKind::PassageHouse, _) => const { &[Vec3::new(-0.6, 2.2, 3.1)] },
+            (BuildingKind::BalconyHouse, _) => const { &[Vec3::new(0.85, 2.2, 2.6)] },
             // On the pole of the parasol, but for the stand of cloth, which has its own.
             (BuildingKind::Goods, 0) => const { &[Vec3::new(-1.2, 1.7, 0.2)] },
             (BuildingKind::Goods, 1) => const { &[Vec3::new(-1.0, 1.86, 0.78)] },
@@ -63,6 +76,9 @@ impl Look {
             };
             Some(place * (Vec3::Y * height))
         };
+        if matches!(self, Self::Building(BuildingKind::SoyaGrill, _)) {
+            return mosque_look::COALS.to_vec();
+        }
         self.parts().into_iter().filter_map(flame).collect()
     }
 
