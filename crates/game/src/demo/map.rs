@@ -21,8 +21,8 @@ use crate::{mini_map::trial, street};
 const FRAMES: [u32; 2] = [1, 4];
 
 pub(super) const UNITS: &[Unit] = &[
-    unit("new", "The large map of a new player", |app, scene| {
-        opens(app, scene, 0.35, Vec2::ZERO, &[Region::LargeTown], 0.15);
+    unit("start", "The large map after the first rides", |app, scene| {
+        opens(app, scene, 0.4, Vec2::ZERO, &[Region::LargeTown], 0.03);
     }),
     unit(
         "travelled",
@@ -34,7 +34,7 @@ pub(super) const UNITS: &[Unit] = &[
         },
     ),
     unit("everything", "The country, for a driver who went everywhere", |app, scene| {
-        opens(app, scene, 0.13, Vec2::new(2_800.0, -1_300.0), &Region::ALL, 1.0);
+        opens(app, scene, 0.13, Vec2::new(2_900.0, -1_300.0), &Region::ALL, 1.0);
     }),
 ];
 

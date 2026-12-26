@@ -4,7 +4,7 @@ use bevy::{prelude::*, window::PrimaryWindow};
 
 use super::{
     Aim, Found, Says, StreetName,
-    country::{Country, OtherMap, north},
+    country::{Country, OfThisMap, north},
     large::Large,
     paper::{Look, Paper},
     signs::Sign,
@@ -31,6 +31,8 @@ pub(super) const SMALL_ICON: f32 = 22.0;
 const APART: f32 = 1.2;
 /// The width of one letter of a name, on average.
 const LETTER: f32 = 9.5;
+/// From farther than this, in pixels for each metre, the small signs would cover the towns.
+const SIGNS_FROM: f32 = 0.3;
 /// The names show on a map larger than this, in pixels for each metre.
 const NAMES_FROM: f32 = 0.8;
 
@@ -119,11 +121,7 @@ pub(super) fn draw(
     ),
     (large, window): (Res<Large>, Single<&Window, With<PrimaryWindow>>),
     (player, parked, clients, asking): (Player, Parked, Query<Rides>, Query<Waits>),
-    (map, mut papers, mut shown): (
-        Single<&MaterialNode<Paper>, Without<OtherMap>>,
-        ResMut<Assets<Paper>>,
-        ResMut<Shown>,
-    ),
+    (map, mut papers, mut shown): (OfThisMap, ResMut<Assets<Paper>>, ResMut<Shown>),
     mut signs: Query<(&Sign, OnTheMap)>,
     (mut names, mut crossings): (Query<(&StreetName, OnTheMap), OfNames>, Local<Crossings>),
     mut aim: Query<&mut Visibility, (With<Aim>, Without<Sign>)>,
@@ -166,7 +164,9 @@ pub(super) fn draw(
 
     let seen = |yes| if yes { Visibility::Inherited } else { Visibility::Hidden };
     // The large map says nothing about places that he never saw, but for those that he needs.
-    let saw = |at: Vec2| !whole || country.as_ref().is_none_or(|country| country.sees(at));
+    let saw = |at: Vec2| {
+        !whole || view.scale > SIGNS_FROM && country.as_ref().is_none_or(|it| it.sees(at))
+    };
     let visited: Vec<Vec2> = found.0.visited().map(Vec2::from).collect();
     let rooms = places.as_ref().map(|places| places.0.rooms()).unwrap_or_default();
     let nearest = nearest(visited, view.at);
@@ -176,14 +176,16 @@ pub(super) fn draw(
             Sign::Trade { at, free, .. } => {
                 (free * view.scale > size * APART && saw(at)).then_some(at)
             }
-            Sign::Visited(number) => nearest.get(number).copied(),
-            Sign::Room(number) => rooms.get(number).map(|room| room.middle().into()),
+            Sign::Visited(number) => nearest.get(number).copied().filter(|at| saw(*at)),
+            Sign::Room(number) => {
+                rooms.get(number).map(|room| room.middle().into()).filter(|at| saw(*at))
+            }
             Sign::Counter => town.0.kiosk.map(Vec2::from),
             Sign::Home => {
                 let home = places.as_ref().and_then(|places| places.0.home());
                 home.map(|home| Vec2::from(home.middle()))
             }
-            Sign::Washer(at) => Some(at),
+            Sign::Washer(at) => Some(at).filter(|at| saw(*at)),
             Sign::RepairShop => town.0.workshop.map(Vec2::from),
             Sign::Destination(turn) => {
                 clients.iter().find(|(_, seat)| seat.turn() == turn).map(|(to, _)| to.0)

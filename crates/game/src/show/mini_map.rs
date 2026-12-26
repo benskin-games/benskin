@@ -30,7 +30,7 @@ mod drawing;
 mod window;
 
 pub use self::large::Tool;
-use country::OtherMap;
+use country::OfThisMap;
 use drawing::{draw, write};
 #[cfg(test)]
 pub(crate) use window::small_map;
@@ -254,7 +254,7 @@ fn save(
 /// longer than a frame, so another thread draws it.
 fn draw_again(
     (town, found): (Res<Town>, Res<Found>),
-    map: Single<&MaterialNode<Paper>, Without<OtherMap>>,
+    map: OfThisMap,
     mut papers: ResMut<Assets<Paper>>,
     mut images: ResMut<Assets<Image>>,
     mut drawn: Local<Option<(usize, usize)>>,

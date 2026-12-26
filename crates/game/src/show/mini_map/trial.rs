@@ -2,7 +2,7 @@
 
 use bevy::prelude::*;
 
-use super::{Found, Large, Store, remember};
+use super::{Large, Store, remember, window::build};
 
 /// Gives the driver what this text says about each map.
 pub(crate) fn learn(world: &mut World, text: &str) {
@@ -10,7 +10,7 @@ pub(crate) fn learn(world: &mut World, text: &str) {
     // Nothing can go wrong in the memory of a demo.
     let _ = store.0.save(text);
     let _ = world.run_system_cached(remember);
-    world.resource_mut::<Found>().set_changed();
+    let _ = world.run_system_cached(build);
 }
 
 /// Shows this much of the open map: pixels for each metre, around a place on the map where he is.

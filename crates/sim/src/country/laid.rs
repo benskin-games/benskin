@@ -4,8 +4,6 @@
 //! Each map keeps its own metres. Some are also turned in the country, so that a road goes straight on
 //! through every gate: both of its ends are the same point here, and look in opposite directions.
 
-use std::f32::consts::PI;
-
 use crate::region::Region;
 
 /// A point, `x` before `z`.
@@ -49,12 +47,12 @@ impl Region {
     pub fn laid(self) -> Laid {
         let (at, turn) = match self {
             Self::LargeTown => ((0.0, 0.0), 0.0),
-            Self::FirstRoad => ((2_060.0, -1_820.0), 0.0),
-            Self::MountainTown => ((3_646.26, -2_348.24), 1.1622),
-            Self::SecondRoad => ((4_617.04, -1_646.16), 0.6658),
-            Self::MarketTown => ((5_174.45, -89.36), -2.1907),
-            Self::ForestVillage => ((2_000.0, -5.0), PI),
-            Self::SlopeTown => ((1_679.35, -1_982.55), 0.0502),
+            Self::FirstRoad => ((2_047.91, -1_859.41), -0.0447),
+            Self::MountainTown => ((3_608.98, -2_458.01), 1.1175),
+            Self::SecondRoad => ((4_610.17, -1_800.01), 0.6211),
+            Self::MarketTown => ((5_236.59, -269.67), -2.2354),
+            Self::ForestVillage => ((2_069.07, -43.54), 3.0969),
+            Self::SlopeTown => ((1_660.38, -2_004.79), 0.0055),
         };
         Laid { at, turn }
     }
@@ -83,7 +81,7 @@ mod tests {
     /// Where a map with this gate lies when its road goes on from a gate at `end`, and leaves that
     /// other map in the direction `on`.
     fn joined(end: Point, on: Point, gate: &Gate) -> Laid {
-        use std::f32::consts::TAU;
+        use std::f32::consts::{PI, TAU};
         let turn = on.1.atan2(on.0) - gate.inwards.1.atan2(gate.inwards.0);
         let laid = Laid { at: (0.0, 0.0), turn: (turn + PI).rem_euclid(TAU) - PI };
         let (x, z) = laid.turned(gate.at);

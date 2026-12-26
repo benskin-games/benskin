@@ -148,6 +148,9 @@ pub(super) struct Name {
 #[derive(Component)]
 pub(super) struct OtherMap(Region);
 
+/// The drawing of the map where the driver is.
+pub(super) type OfThisMap<'w, 's> = Single<'w, 's, &'static MaterialNode<Paper>, Without<OtherMap>>;
+
 /// The direction to the north of the country, in the metres of this map.
 pub(super) fn north(region: Region) -> Vec2 {
     let turn = -region.laid().turn;
@@ -181,7 +184,7 @@ fn draw(region: Region, text: &str, days: Days) -> Pictures {
 /// other maps that he knows something new about.
 pub(super) fn open(
     (page, town, found, store): (Res<Page>, Res<Town>, Res<Found>, Res<Store>),
-    map: Single<&MaterialNode<Paper>, Without<OtherMap>>,
+    map: OfThisMap,
     (mut papers, mut images): (ResMut<Assets<Paper>>, ResMut<Assets<Image>>),
     mut country: ResMut<Country>,
     mut was_open: Local<bool>,
@@ -245,13 +248,15 @@ pub(super) fn draw_next(mut images: ResMut<Assets<Image>>, mut country: ResMut<C
     country.others.push(Drawn { region, from: (text, days), look, images, place });
 }
 
+type OfTheCountry = Or<(With<OtherMap>, With<Name>)>;
+
 /// Puts the drawings and the names on the plate: under the map where the driver is, and over it.
 pub(super) fn build(
     mut commands: Commands,
     assets: Res<AssetServer>,
     country: Res<Country>,
     plate: Single<(Entity, Ref<Plate>)>,
-    last: Query<Entity, Or<(With<OtherMap>, With<Name>)>>,
+    last: Query<Entity, OfTheCountry>,
     mut papers: ResMut<Assets<Paper>>,
 ) {
     let (plate, is_new) = (plate.0, plate.1.is_added());

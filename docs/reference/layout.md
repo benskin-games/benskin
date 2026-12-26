@@ -827,7 +827,8 @@ share of its streets that the driver saw. A question mark stands behind a gate t
 say what is there.
 
 The signs that he needs show in the dark too: where his clients go, his picked point and his bike. So do
-the rooms for the night, the kiosk and the repair shop. He picks a point only on the map where he is.
+his home, the kiosk and the repair shop. On a map smaller than 0.3 pixels for each metre, only these signs
+remain, so that the shape of the towns shows. He picks a point only on the map where he is.
 
 Another thread draws the other maps when the large map opens, at half a pixel for each metre, one after the
 other: `crates/game/src/show/mini_map/country.rs`. `just demo map everything` shows them all.
