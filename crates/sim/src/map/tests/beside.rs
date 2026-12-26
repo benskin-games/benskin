@@ -348,7 +348,12 @@ fn each_map_has_its_own_buildings_and_no_quarter_of_the_large_town() {
         let buildings = map.buildings();
         for Standing { kind, at, .. } in layout::standing(region) {
             let stands = |it: &Building| it.kind == kind && it.area.middle() == at;
-            assert!(buildings.iter().any(stands), "{region:?}: {kind:?}");
+            let built = buildings.iter().find(|it| stands(it)).map(|it| it.area);
+            let Some(area) = built else { panic!("{region:?}: {kind:?} has no room at {at:?}") };
+            let on_a_road = map.streets.iter().find(|it| it.area(HALF_WIDTH + 2.0).overlaps(area));
+            assert!(on_a_road.is_none(), "{region:?}: {kind:?} at {at:?} on {on_a_road:?}");
+            let is_near = |it: &Street| it.area(20.0).contains(at.0, at.1);
+            assert!(map.streets.iter().any(is_near), "{region:?}: {kind:?} is far from a street");
             assert!(!quarters.contains(&(kind, at)), "{region:?}: {kind:?}");
         }
         // The round hall belongs to the market of the large town.

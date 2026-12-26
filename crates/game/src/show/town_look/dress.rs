@@ -10,6 +10,10 @@ const BLUE_CLOTH: [Color; 2] = [Color::srgb_u8(0x2f, 0x5f, 0x96), Color::srgb_u8
 /// The detail of the model of this name. A thing that is no building has none.
 pub(crate) fn dress_of(model: &str) -> Option<Dress> {
     let model = model.strip_prefix("building-")?;
+    // The luggage and the road of a statue are no roof, and its patterns are no sheets.
+    if model.starts_with("monument-") {
+        return None;
+    }
     let (model, is_second) = match model.strip_suffix("-2") {
         Some(first) => (first, true),
         None => (model, false),
@@ -49,11 +53,12 @@ mod tests {
     use super::*;
 
     #[test]
-    fn both_versions_of_a_house_have_windows_and_a_tree_has_none() {
+    fn both_versions_of_a_house_have_windows_and_a_tree_or_a_statue_has_none() {
         let panes = |model| dress_of(model).map(|it| it.panes);
         assert_eq!(panes("building-room-row-2"), panes("building-room-row"));
         assert!(dress_of("building-tin-house").is_some_and(|it| it.panes.is_some()));
         assert!(dress_of("building-kiosk").is_some_and(|it| it.panes.is_none()));
         assert_eq!(dress_of("prop-palm"), None);
+        assert_eq!(dress_of("building-monument-rider"), None);
     }
 }
