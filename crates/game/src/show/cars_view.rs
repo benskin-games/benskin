@@ -13,6 +13,7 @@ use crate::{
     ground::{Shape, Town},
     headlamp::HeadlampSwitch,
     lamps::{CAR_BEAM, FRONT_GLOW, TAIL_BEAM, TAIL_GLOW, VehicleLamp, facing_back},
+    mirror::Eye,
     quality::QualityChoice,
     show::beams::Throws,
     standing,
@@ -22,6 +23,8 @@ use crate::{
 pub(crate) const LAMPS_SHOW: f32 = 200.0;
 /// How far a wheel follows a hole or a bump up and down, in metres. Farther, it would leave its car.
 const SPRING: f32 = 0.12;
+/// Farther from the camera than this, nobody sees a wheel follow the road, in metres.
+const SPRINGS_SHOW: f32 = 60.0;
 /// How wide their glow is, beside the one of a bike. These lamps are lower, and the road cuts a wide
 /// glow in a hard line.
 const GLOW: f32 = 0.6;
@@ -134,12 +137,16 @@ pub(crate) fn sprung(car: &Transform, axle: Vec3, road: impl Fn((f32, f32)) -> f
 fn roll(
     (time, shape, town): (Res<Time>, Res<Shape>, Res<Town>),
     cars: Query<(&Car, &Transform), Without<Wheel>>,
+    eye: Option<Single<&GlobalTransform, Eye>>,
     mut wheels: Query<(&ChildOf, &mut Transform, &mut Axle), With<Wheel>>,
 ) {
     for (car, mut wheel, mut axle) in &mut wheels {
         let Ok((car, place)) = cars.get(car.parent()) else { continue };
         let radius = axle.0.get_or_insert(wheel.translation.y).max(0.1);
-        if car.is_here() {
+        let is_near = eye.as_ref().is_none_or(|eye| {
+            eye.translation().distance_squared(place.translation) < SPRINGS_SHOW * SPRINGS_SHOW
+        });
+        if car.is_here() && is_near {
             wheel.translation.y = radius
                 + sprung(place, wheel.translation.with_y(radius), |at| {
                     cars::road(&shape, &town, at)
