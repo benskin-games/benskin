@@ -96,16 +96,16 @@ fn around(from: f32, to: f32, steps: (u8, u8), open: impl Fn(f32) -> (f32, f32))
 }
 
 fn skin() -> Soup {
-    const SIDES: u8 = 24;
+    const SIDES: u8 = 20;
     let row = |share: f32| {
         let along = -0.95 + 1.97 * share;
         let angle = |side: u8| TAU * f32::from(side) / f32::from(SIDES);
         (0..SIDES).map(|side| on(along, angle(side), 0.0)).collect()
     };
-    let rows: Rows = shares(30).map(row).collect();
+    let rows: Rows = shares(26).map(row).collect();
     // Scales of three greys in no visible order, and a pale belly.
     surface(&rows, true, |row, side| {
-        let is_belly = !(3..21).contains(&side);
+        let is_belly = !(3..17).contains(&side);
         let tone = (row * 7 + side * 5 + row * side) % 3;
         if is_belly && tone > 0 { SCALES[0] } else { SCALES[tone] }
     })
@@ -113,11 +113,11 @@ fn skin() -> Soup {
 
 fn suit() -> Soup {
     let mut all = sheet(
-        &around(HEM, NECK, (13, 22), |share| (gap(share), LOOSE + flare(share))),
+        &around(HEM, NECK, (10, 18), |share| (gap(share), LOOSE + flare(share))),
         0.022,
         CLOTH,
     );
-    let collar = around(NECK, NECK + 0.10 * LONG, (3, 20), |share| {
+    let collar = around(NECK, NECK + 0.10 * LONG, (3, 14), |share| {
         (0.10 + 0.25 * (1.0 - share), 0.03 + 0.02 * (1.0 - share))
     });
     all.join(sheet(&collar, 0.022, CREAM));
@@ -187,7 +187,7 @@ fn fin(base: &[Vec3], tips: &[Vec3]) -> Soup {
     let mut all = sheet(&rows, 0.014, FIN);
     for (from, to) in base.iter().zip(tips) {
         let end = *to + (to - from) * 0.06;
-        all.join(tube(&[(*from, 0.017), (from.lerp(*to, 0.6), 0.012), (end, 0.003)], 5, RAY));
+        all.join(tube(&[(*from, 0.017), (from.lerp(*to, 0.6), 0.012), (end, 0.003)], 4, RAY));
     }
     all
 }
@@ -242,9 +242,9 @@ fn eye(side: f32) -> Soup {
         all.add(soup, Transform::from_translation(at + looks * ahead * SIZE).with_rotation(turned));
     };
     let flat = |wide: f32, deep: f32| Vec3::new(wide, wide, deep) * SIZE;
-    add(&ball(flat(1.0, 1.0), 16, CREAM), 0.0);
-    add(&ball(flat(0.66, 0.41), 14, RIPE_PLANTAIN), 0.62);
-    add(&ball(flat(0.42, 0.26), 12, CHARCOAL), 0.92);
+    add(&ball(flat(1.0, 1.0), 14, CREAM), 0.0);
+    add(&ball(flat(0.66, 0.41), 12, RIPE_PLANTAIN), 0.62);
+    add(&ball(flat(0.42, 0.26), 10, CHARCOAL), 0.92);
     all
 }
 
@@ -280,12 +280,12 @@ pub(super) fn mouth() -> Mesh {
         let (sin, cos) = (TAU * around).sin_cos();
         let out = Vec3::new(0.0, cos, sin);
         let lip = |side: u8| {
-            let (up, off) = (TAU * f32::from(side) / 10.0).sin_cos();
+            let (up, off) = (TAU * f32::from(side) / 8.0).sin_cos();
             out * (RADIUS + THICK * off) + Vec3::X * THICK * 1.1 * up
         };
-        (0..10).map(lip).collect()
+        (0..8).map(lip).collect()
     };
-    let mut all = surface(&shares(20).map(ring).collect(), true, |_, _| LIP);
+    let mut all = surface(&shares(18).map(ring).collect(), true, |_, _| LIP);
     put(&mut all, &ball(Vec3::new(0.03, RADIUS, RADIUS), 12, THROAT), Vec3::X * -0.012);
     all.mesh()
 }
@@ -304,7 +304,7 @@ mod tests {
         assert!((1.6..2.3).contains(&bounds.max().y), "{bounds:?}");
         let triangles = |mesh: &Mesh| mesh.indices().map_or(0, |it| it.len()) / 3;
         let count = triangles(&body) + triangles(&mouth());
-        assert!(count < 7_000, "{count}");
+        assert!(count < 6_000, "{count}");
     }
 
     #[test]
