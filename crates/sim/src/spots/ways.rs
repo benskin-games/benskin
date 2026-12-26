@@ -51,7 +51,7 @@ pub(crate) fn legs(map: &Map, stops: &[(f32, f32)]) -> Vec<(usize, usize, f32)> 
 pub(super) struct Ways {
     pub(super) lanes: Vec<Lane>,
     /// Whether a check only stands on a straight road. The streets of the large town are still those of
-    /// before, and more places would bring more checks there.
+    /// before, and more places would bring more checks there. The paths of the forest have nearly none.
     only_straight: bool,
     #[cfg(test)]
     pub(super) crossings: Vec<(f32, f32)>,
@@ -78,7 +78,7 @@ impl Ways {
         let turns = turns.collect();
         Self {
             lanes,
-            only_straight: map.region == Region::LargeTown,
+            only_straight: matches!(map.region, Region::LargeTown | Region::ForestVillage),
             #[cfg(test)]
             crossings,
             turns,

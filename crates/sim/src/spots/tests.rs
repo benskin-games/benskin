@@ -247,6 +247,11 @@ fn a_driver_meets_about_six_checks_on_ten_kilometres_of_every_map() {
     let met = Region::ALL.map(|region| (region, checks_met(region)));
     println!("{met:?}");
     for (region, checks) in met {
+        // Few officers walk into the forest.
+        if region == Region::ForestVillage {
+            assert!(checks < 6.0, "{checks}");
+            continue;
+        }
         let wanted = if region == Region::LargeTown { 9.0 } else { 6.0 };
         assert!((wanted - 1.0..=wanted + 1.0).contains(&checks), "{region:?}: {checks}");
     }

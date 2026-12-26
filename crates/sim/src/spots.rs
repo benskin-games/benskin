@@ -125,7 +125,7 @@ pub struct Places {
 /// have more places needs a longer way, so that a driver meets about 6 checks on 10 km.
 fn apart(region: Region) -> f32 {
     match region {
-        Region::LargeTown => RIDE_LENGTH,
+        Region::LargeTown | Region::ForestVillage => RIDE_LENGTH,
         Region::FirstRoad => 430.0,
         Region::MountainTown => 330.0,
         Region::SecondRoad => 390.0,
