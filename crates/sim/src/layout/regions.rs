@@ -3,7 +3,7 @@
 
 use super::{Field, Point, Standing, lane};
 use crate::{
-    map::{Area, Hill, Life, Lot, Map, Place, SpeedBump, Street, Zone},
+    map::{Area, Days, Hill, Life, Lot, Map, Place, SpeedBump, Street, Zone},
     region::{Gate, Region, RegionKind},
     shortcut,
     water::Waters,
@@ -71,6 +71,7 @@ pub(crate) fn map(region: Region, seed: u32) -> Option<Map> {
         kiosk: plan.kiosk,
         workshop: plan.workshop,
         hills: plan.hills,
+        days: Days::default(),
     };
     // They go where the houses leave room. Nobody lives in rows along the open road, and around a
     // village a rider can go anywhere.

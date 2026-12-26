@@ -140,7 +140,7 @@ fn body() -> Collider {
 }
 
 /// The middle of the driver when he stands at `x`, `z`.
-fn standing(shape: &Shape, x: f32, z: f32) -> Vec3 {
+pub(crate) fn standing(shape: &Shape, x: f32, z: f32) -> Vec3 {
     Vec3::new(x, shape.0.height(x, z) + HEIGHT / 2.0 + 0.02, z)
 }
 

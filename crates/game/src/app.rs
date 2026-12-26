@@ -111,9 +111,9 @@ pub(crate) fn build<Store: TextStore>(store: impl Fn(&str) -> Store) -> App {
         MoneyPlatePlugin,
         (SeatButtonPlugin, TheftButtonsPlugin, NightPlugin, NightPagePlugin),
         (
+            SeedsPlugin::new(games.store(Kept::Seed), unforeseen).asked(asked_seed()),
             SavingsPlugin::new(games.store(Kept::Savings)),
             KeepRespectPlugin::new(games.store(Kept::Riders)),
-            SeedsPlugin::new(games.store(Kept::Seed), unforeseen).asked(asked_seed()),
         ),
         CounterPagePlugin,
         YardsMemoryPlugin::new(games.store(Kept::Yards)),

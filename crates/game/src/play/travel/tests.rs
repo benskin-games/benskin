@@ -33,6 +33,7 @@ fn game() -> App {
         crate::theft::TheftPlugin,
         crate::police::PolicePlugin,
         crate::yards::YardsPlugin,
+        crate::theft::night::NightPlugin,
     ))
     .insert_resource(TimeUpdateStrategy::ManualDuration(STEP));
     app.finish();
@@ -190,4 +191,59 @@ fn a_game_that_opens_in_another_town_fills_its_street_once() {
     for name in ["Other rider", "Waving client", "Crossing", "Bike"] {
         assert_eq!(after.get(name), before.get(name), "{name}");
     }
+}
+
+/// One more night is over, and the picture is back.
+fn sleep(app: &mut App) {
+    app.world_mut().resource_mut::<crate::weather::DaysBefore>().0 += 1;
+    let since = std::time::Instant::now();
+    app.update();
+    while *app.world().resource::<Journey>() != Journey::Rides {
+        assert!(since.elapsed().as_secs() < 100, "the night never ends");
+        app.update();
+    }
+}
+
+#[test]
+fn the_player_wakes_up_at_the_same_place_in_a_town_that_changed() {
+    let mut app = game();
+    let before = app.world().resource::<Town>().0.clone();
+    let place = |app: &mut App| {
+        let mut bikes = app.world_mut().query_filtered::<&Transform, With<Bike>>();
+        bikes.single(app.world()).unwrap().translation
+    };
+    let (slept, bench) = (place(&mut app), things(&mut app)["Bench"]);
+    (0..8).for_each(|_| sleep(&mut app));
+    let now = &app.world().resource::<Town>().0;
+    assert_eq!((now.region, now.days.nights), (Region::LargeTown, 8));
+    assert_ne!(now.streets, before.streets);
+    assert_ne!(now.buildings(), before.buildings());
+    assert_eq!(things(&mut app)["Bench"], bench);
+    let woken = place(&mut app);
+    assert!(woken.xz().distance(slept.xz()) < 0.5, "{slept} {woken}");
+    let height = app.world().resource::<Shape>().0.height(woken.x, woken.z);
+    assert!((woken.y - height - bike::SIZE.y / 2.0).abs() < 0.3, "{woken}, {height}");
+}
+
+#[test]
+fn a_bike_that_slept_where_a_house_grew_stands_on_the_street() {
+    let map = street::map().after(Days { nights: 30, seed: 3 });
+    let shape = Shape(street::relief());
+    let house = map.buildings()[40].area.middle();
+    let bike = Transform::from_xyz(house.0, 1.0, house.1);
+    let woken = nights::woken(&map, &shape, &bike).translation;
+    let is_near = |it: &benskin_sim::map::Street| it.locate(woken.x, woken.z).across.abs() < 0.1;
+    assert!(map.streets.iter().any(is_near), "{woken}");
+    let beside = Transform::from_xyz(woken.x, 1.0, woken.z);
+    assert_eq!(nights::woken(&map, &shape, &beside), beside);
+}
+
+#[test]
+fn a_fallen_pole_still_lies_there_the_next_morning() {
+    let mut app = game();
+    let town = &app.world().resource::<Town>().0;
+    let fall = Fall::after(town, (0.0, -700.0), 8.0, (1.0, 0.0), &[]).unwrap();
+    app.world_mut().resource_mut::<FallenPoles>().0 = vec![Fallen::lying(fall, Down::default())];
+    sleep(&mut app);
+    assert_eq!(app.world().resource::<FallenPoles>().0.len(), 1);
 }
