@@ -141,6 +141,11 @@ fn moves(app: &mut App, who: Who, part: &str) -> bool {
     before.iter().zip(&after).any(|(before, after)| before.angle_between(*after) > 0.05)
 }
 
+/// The level that never draws a light copy.
+fn at_the_best() -> QualityChoice {
+    QualityChoice { tier: Quality::High, platform: Platform::Computer }
+}
+
 fn on_a_phone(tier: Quality) -> QualityChoice {
     QualityChoice { tier, platform: Platform::Phone }
 }
