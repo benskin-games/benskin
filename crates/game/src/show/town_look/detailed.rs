@@ -1,11 +1,13 @@
 //! The buildings that have a detailed model for strong computers. `benskin-assets` builds them from
 //! shapes: see "The buildings built from shapes" in its `docs/reference/recipes.md`.
 
+use bevy::prelude::Transform;
+
 use super::{Look, Part, Reach, Worn};
-use benskin_sim::quality::Level;
+use benskin_sim::{map::BuildingKind, quality::Level};
 
 /// Each plain model with a detailed one, that one, and its light copy, which wears the same picture.
-const DETAILED: [[&str; 3]; 13] = [
+const DETAILED: [[&str; 3]; 16] = [
     ["building-shop", "building-shop-fine", "building-shop-fine-light"],
     ["building-shop-planks", "building-shop-planks-fine", "building-shop-planks-fine-light"],
     [
@@ -15,6 +17,9 @@ const DETAILED: [[&str; 3]; 13] = [
     ],
     ["building-shop-row", "building-shop-row-fine", "building-shop-row-fine-light"],
     ["building-eatery", "building-eatery-fine", "building-eatery-fine-light"],
+    ["building-bar", "building-bar-fine", "building-bar-fine-light"],
+    ["building-stall-food", "building-stall-food-fine", "building-stall-food-fine-light"],
+    ["building-stall-cloth", "building-stall-cloth-fine", "building-stall-cloth-fine-light"],
     ["building-callbox", "building-callbox-fine", "building-callbox-fine-light"],
     ["building-veranda", "building-veranda-fine", "building-veranda-fine-light"],
     ["building-tin-house", "building-tin-house-fine", "building-tin-house-fine-light"],
@@ -33,6 +38,20 @@ const DETAILED: [[&str; 3]; 13] = [
     ],
 ];
 
+/// A look that is detailed as a whole: a house with the wall and the gate of its yard. Its model stands
+/// in the middle of the ground.
+type Together = (BuildingKind, u8, [&'static str; 2]);
+const TOGETHER: [Together; 5] = [
+    (BuildingKind::Villa, 0, ["building-villa-yard-fine", "building-villa-yard-fine-light"]),
+    (BuildingKind::Villa, 1, ["building-brick-villa-fine", "building-brick-villa-fine-light"]),
+    (BuildingKind::Villa, 2, ["building-brick-villa-2-fine", "building-brick-villa-2-fine-light"]),
+    (BuildingKind::Villa, 3, ["building-villa-guarded-fine", "building-villa-guarded-fine-light"]),
+    (BuildingKind::YardWall, 0, ["building-yard-wall-fine", "building-yard-wall-fine-light"]),
+];
+
+/// The models of the stalls, by the number of their look.
+const STALLS: [&str; 2] = ["building-stall-food", "building-stall-cloth"];
+
 /// From how far the detailed models show. Beyond the first distance, a pixel is as wide as what the
 /// light copy leaves out.
 pub(super) const REACH: Reach = Reach { whole: 45.0, middle: 880.0 };
@@ -41,14 +60,27 @@ impl Look {
     /// The detailed model of a building in place of its plain one, on the level that shows it at every
     /// distance. Nobody sees a building change while they come closer.
     pub(super) fn detailed_on(self, level: Level) -> Self {
+        if level != Level::Full {
+            return self;
+        }
         match self {
-            Self::Building(kind, edition)
-                if level == Level::Full && detailed(&self.parts()).is_some() =>
-            {
+            Self::Building(kind, edition) if self.in_detail().is_some() => {
                 Self::Detailed(kind, edition)
             }
+            Self::Ware(model) => overturned(model).unwrap_or(self),
             _ => self,
         }
+    }
+
+    /// The detailed model of a building, and where it stands.
+    pub(super) fn in_detail(self) -> Option<Worn> {
+        let (Self::Building(kind, edition) | Self::Detailed(kind, edition)) = self else {
+            return None;
+        };
+        let whole = TOGETHER.into_iter().find(|it| (it.0, it.1) == (kind, edition));
+        whole
+            .map(|it| Worn { files: it.2, place: Transform::IDENTITY })
+            .or_else(|| detailed(&self.parts()))
     }
 
     /// The building that this look shows in detail, or the look itself.
@@ -60,8 +92,17 @@ impl Look {
     }
 }
 
+/// A stall that a bike has overturned looks as it did while it stood.
+fn overturned(model: &str) -> Option<Look> {
+    STALLS
+        .iter()
+        .zip(0..)
+        .find(|it| *it.0 == model)
+        .map(|it| Look::Detailed(BuildingKind::Stall, it.1))
+}
+
 /// The detailed model of a building that is made of a single one, at the place of the plain one.
-pub(super) fn detailed(parts: &[Part]) -> Option<Worn> {
+fn detailed(parts: &[Part]) -> Option<Worn> {
     let [Part::Model(plain, place)] = parts else { return None };
     let [_, whole, light] = DETAILED.into_iter().find(|names| names[0] == *plain)?;
     Some(Worn { files: [whole, light], place: *place })
@@ -69,8 +110,6 @@ pub(super) fn detailed(parts: &[Part]) -> Option<Worn> {
 
 #[cfg(test)]
 mod tests {
-    use benskin_sim::map::BuildingKind;
-
     use super::*;
 
     const SHOP: Look = Look::Building(BuildingKind::Shop, 1);
@@ -91,10 +130,26 @@ mod tests {
     }
 
     #[test]
+    fn an_overturned_stall_keeps_its_look() {
+        for (model, edition) in STALLS.into_iter().zip(0..) {
+            let standing = Look::Building(BuildingKind::Stall, edition);
+            assert_eq!(Look::Ware(model).on(Level::Full), standing.on(Level::Full));
+            assert_eq!(Look::Ware(model).on(Level::Strong), Look::Ware(model));
+        }
+        assert_eq!(Look::Ware("prop-drum").on(Level::Full), Look::Ware("prop-drum"));
+    }
+
+    #[test]
     fn every_detailed_model_shows_in_the_game() {
-        let shown: Vec<_> = Look::all().filter_map(|look| detailed(&look.parts())).collect();
+        let shown: Vec<_> = Look::all().filter_map(Look::in_detail).collect();
         for [plain, whole, _] in DETAILED {
             assert!(shown.iter().any(|it| it.files[0] == whole), "no building shows {plain}");
+        }
+        for (kind, edition, [whole, _]) in TOGETHER {
+            assert!(
+                shown.iter().any(|it| it.files[0] == whole),
+                "no {kind:?} {edition} shows {whole}"
+            );
         }
     }
 }
