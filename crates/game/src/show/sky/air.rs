@@ -1,6 +1,6 @@
 //! The light, the wind and the rain at one moment.
 
-use benskin_sim::{clouds::Clouds, weather::Weather};
+use benskin_sim::{clouds::Clouds, country::Laid, weather::Weather};
 use bevy::prelude::*;
 
 use super::LATERITE_DUST;
@@ -173,10 +173,14 @@ impl Air {
         usual.max(self.shadow_strength(light) * DARKEST_SHADE)
     }
 
-    pub(super) fn fog(&self, horizon: LinearRgba) -> DistanceFog {
+    pub(super) fn fog(&self, horizon: LinearRgba, laid: Laid) -> DistanceFog {
+        let (sin, cos) = laid.turn.sin_cos();
         DistanceFog {
             color: horizon.into(),
             falloff: FogFalloff::ExponentialSquared { density: self.haze },
+            // Without alpha, no light shines in the haze, so `country.wesl` has these numbers.
+            directional_light_color: LinearRgba::new(cos, sin, laid.at.0, 0.0).into(),
+            directional_light_exponent: laid.at.1,
             ..default()
         }
     }

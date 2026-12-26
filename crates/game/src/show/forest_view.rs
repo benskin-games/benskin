@@ -3,15 +3,20 @@
 
 use std::{collections::BTreeMap, sync::Arc};
 
-use benskin_sim::{forest::Forest, map::Area, quality::Level, relief::Relief};
+use benskin_sim::{
+    forest::{Forest, Tree},
+    map::Area,
+    quality::Level,
+    relief::Relief,
+};
 use bevy::{light::NotShadowCaster, prelude::*};
 
 use crate::{
-    flora::{Detail, FloraPlugin, Leafy, PlantPaint, Stand, Thicket},
+    flora::{Detail, FloraPlugin, Leafy, Net, PlantPaint, Stand, Thicket, holds},
     ground::{self, Piece, Shape, Town},
     mirror::{Eye, not_mirrored},
     quality::{self, QualityChoice},
-    travel::{MapStage, OnEachMap},
+    travel::{Journey, MapStage, OnEachMap, Over, RidesOver, rides_over},
     view::SeenGround,
     work::Work,
 };
@@ -73,6 +78,7 @@ impl Plugin for ForestViewPlugin {
         }
         app.init_resource::<Squares>()
             .on_each_map(MapStage::After, || prepare)
+            .add_systems(RidesOver, keep)
             .add_systems(Update, (grow_and_go, show).chain().run_if(resource_exists::<Wood>));
     }
 }
@@ -85,7 +91,7 @@ struct Wood {
     stands: Vec<(Detail, Arc<Stand>)>,
 }
 
-/// The squares around the camera, by column and row.
+/// The squares around the camera, by column and row in the country.
 #[derive(Resource, Default)]
 struct Squares {
     level: Option<Level>,
@@ -103,17 +109,39 @@ struct Growing {
     has_shadow: bool,
 }
 
-fn prepare(mut commands: Commands, town: Res<Town>, mut squares: ResMut<Squares>) {
-    // The trees of the last map left with it. The new ones take their models again.
-    *squares = Squares::default();
-    let Some(forest) = Forest::of(&town.0) else {
+fn prepare(
+    mut commands: Commands,
+    town: Res<Town>,
+    journey: Option<Res<Journey>>,
+    (mut squares, wood): (ResMut<Squares>, Option<Res<Wood>>),
+) {
+    let stays = rides_over(journey);
+    if !stays {
+        // The trees of the last map left with it. The new ones take their models again.
+        *squares = Squares::default();
+    }
+    let Some(forest) = Forest::of(town.0.shown()) else {
+        for (entity, _) in std::mem::take(&mut *squares).here.into_values() {
+            commands.entity(entity).try_despawn();
+        }
         commands.remove_resource::<Wood>();
         return;
     };
-    let pieces = ground::stretches(&town.0).into_iter().flat_map(|it| it.pieces).collect();
-    commands.insert_resource(Wood { forest, pieces, stands: Vec::new() });
+    let pieces = ground::stretches(town.0.shown()).into_iter().flat_map(|it| it.pieces).collect();
+    let stands = wood.filter(|_| stays).map(|it| it.stands.clone());
+    if stands.is_none() {
+        // The next frame grows them for its level.
+        squares.level = None;
+    }
+    commands.insert_resource(Wood { forest, pieces, stands: stands.unwrap_or_default() });
 }
 
+/// The forest around a rider who comes over a gate stays: the same one grows on both maps.
+fn keep(over: Res<Over>, squares: Res<Squares>) {
+    squares.here.values().for_each(|it| over.keep(it.0));
+}
+
+/// The part of the country that a square covers.
 fn area_of((column, row): (i32, i32)) -> Area {
     let half = SQUARE / 2.0;
     Area::around((column as f32 * SQUARE, row as f32 * SQUARE), (half, half))
@@ -132,7 +160,7 @@ fn detail_at(level: Level, distance: f32, now: Option<Detail>) -> Option<Detail>
 fn grow_and_go(
     mut commands: Commands,
     mut wood: ResMut<Wood>,
-    shape: Res<Shape>,
+    (shape, town): (Res<Shape>, Res<Town>),
     choice: Option<Res<QualityChoice>>,
     camera: Single<&Transform, Eye>,
     mut squares: ResMut<Squares>,
@@ -145,7 +173,8 @@ fn grow_and_go(
         let stand = |&(_, detail): &(f32, Detail)| (detail, Arc::new(Stand::grown(detail)));
         wood.stands = details(level).iter().map(stand).collect();
     }
-    let Vec3 { x, z, .. } = camera.translation;
+    let net = Net::over(town.0.region);
+    let (x, z) = net.out(camera.translation.xz()).into();
     squares.here.retain(|&square, &mut (entity, detail)| {
         let distance = area_of(square).distance(x, z);
         let stays = detail_at(level, distance, Some(detail)).is_some();
@@ -171,42 +200,54 @@ fn grow_and_go(
         }
         let Some((_, stand)) = wood.stands.iter().find(|it| it.0 == detail) else { continue };
         let (forest, stand) = (wood.forest.clone(), Arc::clone(stand));
-        let near = wood.pieces.iter().filter(|piece| piece.area().overlaps(&area));
+        let part = net.part(&area);
+        let near = wood.pieces.iter().filter(|piece| piece.area().overlaps(&part));
         let pieces: Vec<Piece> = near.copied().collect();
-        let relief = shape.0.within(&area.grown(SQUARE));
+        let relief = shape.0.within(&part.grown(SQUARE));
         let work = Work::start(move || {
-            grown(&forest, &relief, &pieces, (square, area), &stand, detail).mesh()
+            grown(&forest, &relief, &pieces, (net, square), &stand, detail).mesh()
         });
         let growing = Growing { work: Some(work), has_shadow: distance < shadows(level) };
         let entity = if let Some((entity, _)) = old {
             commands.entity(entity).insert(growing);
             entity
         } else {
-            let (x, z) = area.middle();
-            let place = Transform::from_xyz(x, 0.0, z);
+            let place = net.place(area.middle().into());
             commands.spawn((Name::new("Forest"), Trees, growing, place, Visibility::default())).id()
         };
         squares.here.insert(square, (entity, detail));
     }
 }
 
-/// Everything that grows on a square, around its middle.
+/// Everything that grows on a square, around its middle, on the metres of the country.
 fn grown(
     forest: &Forest,
     relief: &Relief,
     pieces: &[Piece],
-    ((column, row), area): ((i32, i32), Area),
+    (net, (column, row)): (Net, (i32, i32)),
     stand: &Stand,
     detail: Detail,
 ) -> Thicket {
-    let seen = SeenGround::within(relief, pieces, &area);
-    let (middle_x, middle_z) = area.middle();
-    let foot = |x: f32, z: f32| Vec3::new(x - middle_x, seen.height(x, z), z - middle_z);
+    let area = area_of((column, row));
+    let on_map = net.part(&area);
+    let seen = SeenGround::within(relief, pieces, &on_map);
+    let middle = Vec2::from(area.middle());
+    let foot = |at: Vec2| {
+        let (away, on_map) = (at - middle, net.back(at));
+        Vec3::new(away.x, seen.height(on_map.x, on_map.y), away.y)
+    };
     let mut thicket = Thicket::default();
-    for tree in forest.trees(&area) {
-        thicket.tree(&tree, foot(tree.at.0, tree.at.1), stand);
+    for tree in forest.trees(&on_map) {
+        let at = net.out(tree.at.into());
+        if holds(&area, at) {
+            thicket.tree(&Tree { turn: net.turned(tree.turn), ..tree }, foot(at), stand);
+        }
     }
-    let part = forest.within(&area);
+    let part = forest.within(&on_map);
+    let undergrowth = |at: Vec2| {
+        let at = net.back(at);
+        (part.undergrowth(at.x, at.y), part.light(at.x, at.y))
+    };
     let seed = u64::from(column.cast_unsigned()) << 32 | u64::from(row.cast_unsigned());
     let mut rng = fastrand::Rng::with_seed(seed ^ 0x6a55);
     let step = apart(detail);
@@ -214,10 +255,11 @@ fn grown(
     for place in 0..count * count {
         let x = area.low.0 + (f32::from(place % count) + rng.f32()) * step;
         let z = area.low.1 + (f32::from(place / count) + rng.f32()) * step;
-        let (thick, light) = (part.undergrowth(x, z), part.light(x, z));
+        let at = Vec2::new(x, z);
+        let (thick, light) = undergrowth(at);
         // In the shade, less grows.
         if rng.f32() < thick * (0.45 + 0.55 * light) {
-            thicket.undergrowth(foot(x, z), (thick, light), detail, &mut rng);
+            thicket.undergrowth(foot(at), (thick, light), detail, &mut rng);
         }
     }
     let count = (SQUARE / SAPLINGS) as u16;
@@ -227,8 +269,10 @@ fn grown(
         let along = |step: u16, share: f32| (f32::from(step) + share) * SQUARE / f32::from(count);
         let x = area.low.0 + along(place % count, rng.f32());
         let z = area.low.1 + along(place / count, rng.f32());
-        if rng.f32() < part.undergrowth(x, z) * (1.0 - part.light(x, z)) {
-            thicket.sapling(foot(x, z), detail, &mut rng);
+        let at = Vec2::new(x, z);
+        let (thick, light) = undergrowth(at);
+        if rng.f32() < thick * (1.0 - light) {
+            thicket.sapling(foot(at), detail, &mut rng);
         }
     }
     thicket

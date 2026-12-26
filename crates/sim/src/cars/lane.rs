@@ -5,7 +5,10 @@ use std::sync::Arc;
 use fastrand::Rng;
 
 use super::{APART, APART_FROM_OPPOSITE, APPEARS, BEFORE_THE_END, FILLS_FROM, LINE};
-use crate::map::{Life, Map, Street};
+use crate::{
+    country::Laid,
+    map::{Life, Map, Street},
+};
 
 type Point = (f32, f32);
 
@@ -52,6 +55,14 @@ impl Lane {
         }
         let ends = (points.first()?.1 + BEFORE_THE_END, points.last()?.1 - BEFORE_THE_END);
         Some(Self { towards, points: points.into(), ends, main })
+    }
+
+    /// The same lane on the metres of another map, for a car that is still on it when the map changes.
+    /// It is no part of the main street of that map.
+    #[must_use]
+    pub fn moved(&self, laid: Laid) -> Self {
+        let points = self.points.iter().map(|&(at, along)| (laid.out(at), along)).collect();
+        Self { points, main: None, ..self.clone() }
     }
 
     /// The straight part of the lane at this place. The first and the last one go on for ever.

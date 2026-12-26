@@ -3,7 +3,7 @@
 
 import bevy_pbr::render::mesh_view_bindings::globals;
 
-// Where the wind blows to.
+// Where the wind blows to in the country.
 const WAY: vec3<f32> = vec3(0.83, 0.0, 0.55);
 
 // From -1 to 1. Gusts cross the town, so two trees never move together.
@@ -41,8 +41,16 @@ fn shows(code: f32, away: f32) -> i32 {
     return early(i32(round(clamp((away - start) / fade(start), 0.0, 1.0) * 16.0)) - 16);
 }
 
+// A place of the map, in the metres of the country. `laid` says how far the map is turned, and where its
+// zero is.
+fn in_the_country(place: vec2<f32>, laid: vec3<f32>) -> vec2<f32> {
+    let way = vec2(cos(laid.x), sin(laid.x));
+    return vec2(place.x * way.x - place.y * way.y, place.x * way.y + place.y * way.x) + laid.yz;
+}
+
 // Where the wind moves a place to, that it moves by so many metres.
-fn blown(at: vec3<f32>, when: f32, by: f32) -> vec3<f32> {
-    let blows = wind(at.xz, when) * by;
-    return at + WAY * blows.x + vec3(0.0, 0.5, 0.0) * blows.y;
+fn blown(at: vec3<f32>, when: f32, by: f32, laid: vec3<f32>) -> vec3<f32> {
+    let blows = wind(in_the_country(at.xz, laid), when) * by;
+    let ahead = in_the_country(WAY.xz, vec3(-laid.x, 0.0, 0.0));
+    return at + vec3(ahead.x, 0.0, ahead.y) * blows.x + vec3(0.0, 0.5, 0.0) * blows.y;
 }

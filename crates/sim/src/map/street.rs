@@ -5,6 +5,7 @@ use fastrand::Rng;
 use super::{
     Building, BuildingKind, HALF_WIDTH, Life, Lot, Object, ObjectKind, PARKED, Vehicle, VehicleKind,
 };
+use crate::country::Laid;
 
 /// From the middle of a street to a power pole.
 pub(crate) const POLE_ASIDE: f32 = 6.6;
@@ -73,6 +74,12 @@ pub struct OnStreet {
 pub(super) const ON_IT: f32 = 0.05;
 
 impl Street {
+    /// The same street on another map, on which its own lies like this. It is no main street there.
+    pub(super) fn laid(self, laid: Laid) -> Self {
+        let (from, to) = (laid.out(self.from), laid.out(self.to));
+        Self { from, to, ahead: laid.turned(self.ahead), main: false, ..self }
+    }
+
     /// A street that is a lane of its own.
     #[must_use]
     pub fn new(from: (f32, f32), to: (f32, f32), quality: f32, life: Life) -> Self {

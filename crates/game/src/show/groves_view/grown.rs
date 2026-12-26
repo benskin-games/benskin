@@ -2,7 +2,12 @@
 
 use std::sync::Arc;
 
-use benskin_sim::{grove, map::Area, quality::Level, relief::Relief};
+use benskin_sim::{
+    grove::{self, Plant},
+    map::Area,
+    quality::Level,
+    relief::Relief,
+};
 use bevy::prelude::*;
 
 use super::{
@@ -10,7 +15,7 @@ use super::{
     reach::{Blades, CLOSER, CLOSEST, ROOM, Reach, Ring, copies, end, reach},
 };
 use crate::{
-    flora::{Copse, Nursery, Seen, Span},
+    flora::{Copse, Net, Nursery, Seen, Span, holds},
     ground::Piece,
     view::SeenGround,
 };
@@ -78,7 +83,7 @@ struct Tuft {
     seed: u64,
 }
 
-/// The places for high grass in this part of the map. Further away there are fewer, and each of them
+/// The places for high grass in this part of the country. Further away there are fewer, and each of them
 /// is also a place up close.
 fn tufts(
     area: &Area,
@@ -118,10 +123,11 @@ pub(super) struct Soil {
     pub(super) pieces: Arc<Vec<Piece>>,
     pub(super) level: Level,
     pub(super) nursery: Arc<Nursery>,
+    pub(super) net: Net,
 }
 
 impl Soil {
-    /// The plants of one ring around a place, seen from there, at this share of their distances. The
+    /// The plants of one ring around a place of the country, seen from there, at this share of their distances. The
     /// last ring finds the share for all rings. While the camera rides on, it changes by one small step
     /// at a time.
     pub(super) fn grow(&self, at: Vec2, number: usize, share: Option<f32>) -> Grown {
@@ -170,7 +176,7 @@ impl Soil {
 
     /// The plants of a ring, in slices around its middle. The first ones hold those with a shadow.
     fn up_to(&self, share: f32, at: Vec2, ring: &'static Ring) -> Vec<Copse> {
-        let Self { groves, relief, pieces, nursery, .. } = self;
+        let Self { groves, relief, pieces, nursery, net, .. } = self;
         let reach = reach(self.level);
         let scale = (share, ring);
         let mut copses: Vec<Copse> = Vec::new();
@@ -189,24 +195,34 @@ impl Soil {
         ];
         for area in squares(at, ends.into_iter().fold(0.0, f32::max)) {
             let away = area.distance(at.x, at.y);
+            let on_map = net.part(&area);
             let exact = (away < EXACT_GROUND).then(|| {
                 let near: Vec<Piece> =
-                    pieces.iter().filter(|it| it.area().overlaps(&area)).copied().collect();
-                SeenGround::within(&relief.within(&area.grown(SQUARE)), &near, &area)
+                    pieces.iter().filter(|it| it.area().overlaps(&on_map)).copied().collect();
+                SeenGround::within(&relief.within(&on_map.grown(SQUARE)), &near, &on_map)
             });
-            let ground = relief.within(&area).smooth();
+            let ground = relief.within(&on_map).smooth();
             // Where something stands, seen from the middle.
             let foot = |away: Vec2| {
-                let (x, z) = (at + away).into();
+                let (x, z) = net.back(at + away).into();
                 let height = exact
                     .as_ref()
                     .map_or_else(|| ground.lifted(x, z) + ground.bed(x, z), |it| it.height(x, z));
                 Vec3::new(away.x, height, away.y)
             };
+            // The plants of the map that stand in this square of the country.
+            let in_country = |plants: Vec<Plant>| {
+                let all = plants.into_iter().map(|it| {
+                    let turn = net.turned(it.turn);
+                    Plant { at: net.out(it.at.into()).into(), turn, ..it }
+                });
+                all.filter(|it| holds(&area, it.at.into())).collect::<Vec<_>>()
+            };
             if away < end(reach.grass, scale) {
-                let part = groves.within(&area);
+                let part = groves.within(&on_map);
                 for tuft in tufts(&area, at, (reach.grass, scale)) {
-                    let share = part.high_grass(tuft.at.x, tuft.at.y);
+                    let (x, z) = net.back(tuft.at).into();
+                    let share = part.high_grass(x, z);
                     if share > LOWEST_GRASS {
                         let away = tuft.at - at;
                         let high = share * HIGHEST_GRASS;
@@ -219,7 +235,7 @@ impl Soil {
                     }
                 }
             }
-            for tree in groves.trees(&area) {
+            for tree in in_country(groves.trees(&on_map)) {
                 let away = Vec2::from(tree.at) - at;
                 let seen = || copies(reach.trees, away.length(), scale);
                 let throws = || copies(reach.casts, away.length(), (1.0, ring)).map(|it| it.1);
@@ -233,7 +249,7 @@ impl Soil {
                 }
             }
             if away < end(reach.bushes, scale) {
-                for bush in groves.low_plants(&area) {
+                for bush in in_country(groves.low_plants(&on_map)) {
                     let away = Vec2::from(bush.at) - at;
                     for copy in copies(reach.bushes, away.length(), scale) {
                         copses[part_for(away, copy.1)].add(&bush, foot(away), copy, nursery);

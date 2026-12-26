@@ -26,7 +26,7 @@ use crate::{
     parts::Obstructs,
     seeds::{Behaviour, Dice, Seeds},
     standing,
-    travel::{MakesAhead, MapStage, OfAMap, OnEachMap, ThisMap},
+    travel::{MakesAhead, MapStage, OfAMap, OnEachMap, Over, RidesOver, ThisMap},
 };
 
 /// The feeler in front of a car: how high above the road it starts, how high it is and how long, in
@@ -112,6 +112,7 @@ impl Plugin for CarsPlugin {
             .init_resource::<Seeds>()
             .makes_ahead::<Lanes>()
             .on_each_map(MapStage::After, || spawn)
+            .add_systems(RidesOver, drive_on)
             .add_systems(
                 FixedUpdate,
                 (count_again.run_if(resource_changed::<Cars>), come_and_go, drive)
@@ -148,9 +149,28 @@ impl OfAMap for Lanes {
     }
 }
 
-fn spawn(mut commands: Commands, cars: Res<Cars>, map: ThisMap) {
-    commands.insert_resource(map.part::<Lanes>());
-    bring(&mut commands, 0..cars.count);
+fn spawn(
+    mut commands: Commands,
+    cars: Res<Cars>,
+    map: ThisMap,
+    (there, player): (Query<(), With<Car>>, Option<Single<&Transform, With<Bike>>>),
+) {
+    let mut lanes = map.part::<Lanes>();
+    let known = there.iter().count() as u8;
+    if known > 0 {
+        // The cars around the player drove on over a gate. No other one may appear close by.
+        lanes.player = player.map(|it| it.translation.xz());
+    }
+    commands.insert_resource(lanes);
+    bring(&mut commands, known..cars.count);
+}
+
+/// The cars around a rider who comes over a gate stay on their lanes.
+fn drive_on(over: Res<Over>, mut cars: Query<(Entity, &mut Car)>) {
+    for (entity, mut car) in &mut cars {
+        car.lane = car.lane.as_ref().map(|lane| lane.moved(over.laid()));
+        over.keep(entity);
+    }
 }
 
 /// The player chose another level: more cars come, or the last ones go.
@@ -332,7 +352,7 @@ fn drive(
             }
         }
 
-        let quality = town.0.quality(at.x, at.z);
+        let quality = town.0.shown().quality(at.x, at.z);
         let speed = car.driver.drive(quality, ground.grip(at), in_front, seconds);
         let next = place_on(car.kind, &lane, along + lane.towards * speed * seconds, &shape, &town);
         // The physics moves it there, so that a bike feels it.

@@ -18,7 +18,7 @@ use crate::{
     ground::{Shape, Town},
     parts::Obstructs,
     standing,
-    travel::{MakesAhead, MapStage, OfAMap, OnEachMap, ThisMap},
+    travel::{MakesAhead, MapStage, OfAMap, OnEachMap, Over, RidesOver, ThisMap},
 };
 
 /// Only the bike of the player is on this layer.
@@ -62,7 +62,7 @@ impl Power {
     fn new(network: Network, town: &Town, shape: &Shape) -> Self {
         let poles =
             network.poles.iter().map(|it| standing::upright(it.at, it.towards, shape)).collect();
-        let buildings = town.0.buildings();
+        let buildings = town.0.shown().buildings();
         let houses = network.cables.iter().map(|cable| {
             let End::House { at, .. } = cable.to else { return 0.0 };
             let house = buildings.iter().find(|it| it.area.contains(at.0, at.1));
@@ -134,7 +134,8 @@ pub(crate) struct PowerPlugin;
 impl Plugin for PowerPlugin {
     fn build(&self, app: &mut App) {
         app.makes_ahead::<Lines>()
-            .on_each_map(MapStage::Now, || build.in_set(crate::Builds::Power));
+            .on_each_map(MapStage::Now, || build.in_set(crate::Builds::Power))
+            .add_systems(RidesOver, keep_the_pylons);
     }
 }
 
@@ -147,7 +148,7 @@ struct Lines(Power, Vec<(usize, Vec3, Collider)>);
 
 impl OfAMap for Lines {
     fn of(town: &Town, shape: &Shape) -> Self {
-        let power = Power::new(Network::of(&town.0), town, shape);
+        let power = Power::new(Network::of(town.0.shown()), town, shape);
         let cables = power.network.cables.iter().enumerate();
         let low = cables.filter(|(_, cable)| cable.kind == CableKind::Low);
         let solids = low.filter_map(|(number, _)| {
@@ -162,7 +163,20 @@ impl OfAMap for Lines {
     }
 }
 
-fn build(mut commands: Commands, map: ThisMap, shape: Res<Shape>) {
+/// The pylons of the high voltage show from far away: those that both maps have stay.
+fn keep_the_pylons(over: Res<Over>, pylons: Query<Entity, With<Pylon>>) {
+    pylons.iter().for_each(|pylon| over.keep(pylon));
+}
+
+/// How far a pylon may be from its place after a ride over a gate, in metres.
+const SAME: f32 = 1.0;
+
+fn build(
+    mut commands: Commands,
+    map: ThisMap,
+    shape: Res<Shape>,
+    before: Query<(Entity, &Transform), With<Pylon>>,
+) {
     let Lines(power, solids) = map.part();
     for (number, middle, solid) in solids {
         commands.spawn((
@@ -175,7 +189,15 @@ fn build(mut commands: Commands, map: ThisMap, shape: Res<Shape>) {
             Transform::from_translation(middle),
         ));
     }
-    for pylon in &power.network.high.pylons {
+    let near = |one: Vec2, other: (f32, f32)| one.distance(other.into()) < SAME;
+    let pylons = &power.network.high.pylons;
+    for (old, place) in &before {
+        if !pylons.iter().any(|it| near(place.translation.xz(), it.at)) {
+            commands.entity(old).despawn();
+        }
+    }
+    let is_there = |at| before.iter().any(|(_, place)| near(place.translation.xz(), at));
+    for pylon in pylons.iter().filter(|it| !is_there(it.at)) {
         let along = Vec3::new(pylon.towards.0, 0.0, pylon.towards.1);
         let turn = Quat::from_rotation_arc(Vec3::X, along);
         let place = Transform::from_xyz(pylon.at.0, 0.0, pylon.at.1).with_rotation(turn);

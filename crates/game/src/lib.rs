@@ -73,7 +73,7 @@ pub use show::{
 };
 pub(crate) use show::{
     banks_view, bounce, dome, eddies, figure, flora, glow, ground_look, ground_photos, horizon,
-    mirror, mirror_copies, open_water, patch, photos, round, shade, shore, small, smooth,
+    lingers, mirror, mirror_copies, open_water, patch, photos, round, shade, shore, small, smooth,
     soil_look, soup, tumble, ui, vehicle_look, wall_photos, water, waves, wet,
 };
 pub use show::{bike_mirrors, bike_plate, pitch_view};
@@ -200,7 +200,12 @@ pub fn add_game_plugins(app: &mut App, store: impl ports::TextStore) {
             town_view::TownViewPlugin,
             (cars::CarsPlugin, cars_view::CarsViewPlugin, coats::CoatsPlugin),
             (
-                (weeds::WeedsPlugin, forest_view::ForestViewPlugin, groves_view::GrovesViewPlugin),
+                (
+                    weeds::WeedsPlugin,
+                    forest_view::ForestViewPlugin,
+                    groves_view::GrovesViewPlugin,
+                    lingers::LingersPlugin,
+                ),
                 (cables::CablesPlugin, pitch_view::PitchPlugin),
             ),
             (passenger_view::PassengerViewPlugin, climbing_view::ClimbingViewPlugin),

@@ -2,6 +2,7 @@
 //! power poles and the holes of the roads. Only what is around the driver exists. `town_view.rs` shows it.
 
 mod arena;
+mod over;
 mod quarry;
 
 use avian3d::prelude::*;
@@ -9,7 +10,9 @@ use benskin_sim::{
     breakage::{gives_way, is_loose},
     clutter::{Clutter, Kept, clutter},
     crash::Obstacle,
+    hazard::Source,
     map::{Building, BuildingKind, Lot, Object, ObjectKind, Pit, StreetLamp, Vehicle, VehicleKind},
+    soil::Soils,
 };
 use benskin_streaming::domain::near::Band;
 use bevy::prelude::*;
@@ -23,7 +26,7 @@ use crate::{
     power::PoleNumber,
     quality::{self, QualityChoice},
     standing, street,
-    travel::{MakesAhead, MapStage, OfAMap, OnEachMap, ThisMap},
+    travel::{MakesAhead, MapStage, OfAMap, OnEachMap, RidesOver, ThisMap, rides_over},
     wares::{self, CONE},
     weather::{self, DaysBefore, Water, Wetness},
 };
@@ -167,7 +170,8 @@ impl Plugin for TownPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<Things>()
             .makes_ahead::<All>()
-            .on_each_map(MapStage::Now, || list)
+            .add_systems(RidesOver, over::go_on)
+            .on_each_map(MapStage::Now, || list.run_if(not(rides_over)))
             .on_each_map(MapStage::After, || {
                 appear.after(ground::load_around_the_bike).before(weather::fill_puddles)
             })
@@ -183,35 +187,41 @@ struct All(Vec<(Vec2, Thing, Option<Entity>)>);
 
 impl OfAMap for All {
     fn of(town: &Town, _: &Shape) -> Self {
-        let buildings = town.0.buildings().into_iter().map(|building| {
+        let shown = town.0.shown();
+        let buildings = shown.buildings().into_iter().map(|building| {
             let (x, z) = building.area.middle();
             (Vec2::new(x, z), Thing::Building(building), None)
         });
-        let lamps = town.0.lamps().into_iter().map(|lamp| {
+        let lamps = shown.lamps().into_iter().map(|lamp| {
             let (x, z) = lamp.at;
             (Vec2::new(x, z), Thing::Lamp(lamp), None)
         });
+        // The network has them in the same order.
         let mut poles = (0..).map(PoleNumber);
-        let objects = town.0.objects().into_iter().map(|it| {
+        let objects = shown.objects().into_iter().map(|it| {
             let pole = (it.kind == ObjectKind::PowerPole).then(|| poles.next()).flatten();
             let thing = pole.map_or(Thing::Object(it), |pole| Thing::Pole(it, pole));
             (Vec2::from(it.at), thing, None)
         });
-        let vehicles = town
-            .0
+        let vehicles = shown
             .vehicles()
             .into_iter()
             .map(|it| (Vec2::from(it.area.middle()), Thing::Vehicle(it), None));
-        let holes = street::pits(&town.0).into_iter().map(|pit| {
+        let holes = street::pits(shown).into_iter().map(|pit| {
             let (x, z) = pit.at;
             (Vec2::new(x, z), Thing::Hole(pit), None)
         });
-        let kept = clutter(&town.0)
+        let kept = clutter(shown)
             .into_iter()
             .map(|it| (Vec2::from(it.area.middle()), Thing::Kept(it), None));
         let all = buildings.chain(lamps).chain(objects).chain(vehicles).chain(holes).chain(kept);
         Self(all.collect())
     }
+}
+
+/// The water in a hole of the road.
+fn water_at(Vec2 { x, y: z }: Vec2, source: Source, shape: &Shape, soils: &Soils) -> Water {
+    Water { hole: street::dip(x, z), rim: shape.0.rim(x, z), source, drinks: soils.drinks(x, z) }
 }
 
 fn list(map: ThisMap, mut things: ResMut<Things>) {
@@ -372,9 +382,7 @@ fn spawn(
             commands.spawn(pothole(x, z)).insert((place, Streamed)).id()
         }
         Thing::Hole(Pit { water: Some(source), .. }) => {
-            let hole = street::dip(x, z);
-            let drinks = town.0.soils().drinks(x, z);
-            let water = Water { hole, rim: shape.0.rim(x, z), source: *source, drinks };
+            let water = water_at(at, *source, shape, &town.0.shown().soils());
             let place = water.place(wet);
             commands
                 .spawn(puddle(x, z))

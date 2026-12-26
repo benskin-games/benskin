@@ -6,9 +6,10 @@
 //!
 //! Lengths are in metres. All heights are above the ground at that place.
 
-use crate::map::Map;
+use crate::{country::Laid, map::Map};
 use high::HighVoltage;
 
+mod behind;
 pub mod high;
 mod plan;
 
@@ -80,10 +81,17 @@ pub struct Network {
 }
 
 impl Network {
-    /// The network of a map. The same map always gives the same one.
+    /// The network of a map. The same map always gives the same one. A map that shows what is behind
+    /// its gates has the poles and the cables there too, after its own ones.
     #[must_use]
     pub fn of(map: &Map) -> Self {
-        plan::Around::new(map).network()
+        let own = plan::Around::new(map.alone()).network();
+        let mut all = Self::default();
+        all.add(&own, Laid { at: (0.0, 0.0), turn: 0.0 }, |place| map.is_own(place));
+        for (join, there) in map.joins() {
+            all.add(&Self::of(there), join.laid(), |place| join.shows(place));
+        }
+        all
     }
 
     /// The cables that start or end at a pole.

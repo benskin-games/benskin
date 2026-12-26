@@ -16,6 +16,7 @@ use crate::{
     bindings::Bindings,
     look::{Device, Pad},
     settings_page::{Page, riding},
+    travel::Over,
 };
 
 /// A jolt this hard shakes as strongly as the gamepad can, in metres per second.
@@ -63,10 +64,13 @@ fn shake(
     (page, device): (Option<Res<Page>>, Option<Res<Device>>),
     (wanted, bindings): (Res<Shakes>, Res<Bindings>),
     gamepads: Query<(Entity, &Gamepad)>,
+    // The next map turns the bike, and nobody feels that.
+    over: Option<Res<Over>>,
     (mut before, mut spared): (Local<Option<Vec3>>, Local<f32>),
     mut requests: MessageWriter<GamepadRumbleRequest>,
 ) {
-    let jolt = velocity.distance(before.replace(velocity.0).unwrap_or(velocity.0));
+    let before = before.replace(velocity.0).filter(|_| over.is_none_or(|over| !over.is_changed()));
+    let jolt = velocity.distance(before.unwrap_or(velocity.0));
     *spared = (*spared - time.delta_secs()).max(0.0);
     let holds = device.is_some_and(|device| *device == Device::Gamepad);
     let watches = window.is_none_or(|window| window.focused);

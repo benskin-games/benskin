@@ -20,7 +20,7 @@ use crate::{
     rides::GoesTo,
     settings::Spoken,
     settings_page::in_language,
-    travel::{GoThere, Journey, MapStage, OnEachMap},
+    travel::{GoThere, Journey, MakesAhead, MapStage, OnEachMap},
     work::Work,
 };
 
@@ -169,6 +169,7 @@ impl Plugin for MiniMapPlugin {
             .init_resource::<country::Country>()
             .init_resource::<usual::Shown>()
             .insert_resource(Store(Arc::clone(&self.store)))
+            .makes_ahead::<window::Drawn>()
             .on_each_map(MapStage::Before, || remember)
             .on_each_map(MapStage::Now, || build)
             .add_systems(Startup, build_over)

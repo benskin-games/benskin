@@ -86,9 +86,23 @@ pub struct Haunt {
 pub struct Haunts(Vec<Haunt>);
 
 impl Haunts {
-    /// The places of this map.
+    /// The places of this map. A map that shows what is behind its gates has the places there too.
     #[must_use]
     pub fn of(map: &Map) -> Self {
+        let mut all = Self::on(map.alone());
+        all.0.retain(|it| map.is_own(it.at));
+        for (join, there) in map.joins() {
+            let near = Self::on(there).0.into_iter().filter(|it| join.shows(it.at));
+            all.0.extend(near.map(|it| Haunt {
+                at: join.laid().out(it.at),
+                towards: join.laid().turned(it.towards),
+                ..it
+            }));
+        }
+        all
+    }
+
+    fn on(map: &Map) -> Self {
         let checks = map.places.iter().filter(|it| it.kind == PlaceKind::PoliceCheck);
         let checks: Vec<Place> = checks.map(|it| it.at).collect();
         let is_free = |at: Place| checks.iter().all(|it| length(minus(at, *it)) > FREE_CHECK);
