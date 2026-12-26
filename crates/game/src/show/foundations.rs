@@ -294,7 +294,8 @@ mod tests {
 
     #[test]
     fn a_level_town_has_no_bases() {
-        let (town, shape) = on(Region::LargeTown);
+        // Alone, because the first road behind its gate has hills.
+        let (town, shape) = (Town(crate::street::map()), Shape(crate::street::relief()));
         assert!(parts(&town, &shape).is_empty());
     }
 
