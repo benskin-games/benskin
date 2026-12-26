@@ -1,7 +1,6 @@
 //! Shows the town with its models. Each thing has three looks, from its whole model down to its
-//! largest parts, and shows one of them by its distance. Their colours are in their corners, so
-//! they all share one material and no texture. Only a vehicle has a texture, except from far,
-//! and so does any look with `Look::textured`.
+//! largest parts, and shows one of them by its distance. Their colours are in their corners, so they
+//! share one material. Only food and what has `Look::textured` wear a texture, except from far.
 //!
 //! The far looks of what people built are always there, joined into a few large meshes: a draw call
 //! for each kind of house would be too many. The parts of a far look are also in the nearer looks,
@@ -33,6 +32,7 @@ use crate::{
     travel::{MapStage, OnEachMap},
 };
 
+mod alone;
 mod beyond;
 mod bridges;
 mod built;
@@ -44,7 +44,9 @@ mod far;
 mod far_groups;
 mod files;
 mod fine;
+mod food;
 mod gone;
+mod light_copies;
 mod loading;
 mod looks;
 mod making;
@@ -56,15 +58,16 @@ mod pictures;
 mod ranges;
 mod veil;
 
+pub(crate) use alone::Alone;
 use bridges::Wholes;
 pub use far::FarTown;
 use far::{FarTowns, far_range, region};
 pub use loading::Loading;
 use looks::Looks;
-pub(crate) use making::texel;
 pub(crate) use mipmaps::with_smaller_copies;
+pub(crate) use pictures::texel;
 pub(crate) use ranges::fade;
-use ranges::{looks_of, patch_reach, range};
+use ranges::{looks_of, patch_reach, quality_changed, range};
 pub use veil::Veil;
 
 /// Farther than the camera sees, in metres.
@@ -88,6 +91,7 @@ impl Plugin for TownViewPlugin {
             .add_systems(
                 Update,
                 (
+                    food::learn_the_colours,
                     (veil::share_the_frame, beyond::know, loading::ask, loading::read).chain(),
                     // The far town comes first: the models near the player wait for it.
                     (
@@ -101,11 +105,11 @@ impl Plugin for TownViewPlugin {
                         .run_if(resource_exists::<Assets<Image>>),
                     (name_the_looks, bridges::build),
                     undress.run_if(resource_changed::<Looks>.or_else(quality_changed)),
-                    dress,
+                    (dress, food::serve, alone::show).chain(),
                     veil::open,
                     gone::hide_the_broken,
                     cloth::light.after(sky::light_the_street),
-                    follow_the_tier
+                    (follow_the_tier, food::follow_the_tier)
                         .run_if(quality_changed.or_else(resource_changed::<ModelDetail>))
                         .after(dress),
                     crowns::follow_the_tier.run_if(quality_changed),
@@ -123,12 +127,8 @@ impl Plugin for TownViewPlugin {
 
     fn finish(&self, app: &mut App) {
         // It needs the materials, which other plugins bring.
-        app.init_resource::<Looks>();
+        app.init_resource::<food::Colours>().init_resource::<Looks>();
     }
-}
-
-fn quality_changed(choice: Option<Res<QualityChoice>>) -> bool {
-    choice.is_some_and(|choice| choice.is_changed())
 }
 
 /// The parts of a vehicle whose wheels turn.
@@ -228,7 +228,8 @@ fn dress(
             commands.entity(entity).insert(rolling.lamps);
         }
         commands.entity(entity).insert((Dressed, Wears(look))).with_children(|thing| {
-            for (detail, mesh) in (0..).zip(meshes).take(looks_of(look, drives)) {
+            for detail in looks_of(look, drives) {
+                let mesh = &meshes[usize::from(detail)];
                 let mesh = rolling.filter(|_| detail == 0).map_or(mesh, |it| &it.frame);
                 let better = better.copy(look, grade).filter(|_| detail == 0);
                 let mut thing = thing.spawn((

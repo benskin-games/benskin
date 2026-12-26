@@ -8,7 +8,11 @@ const game = join(import.meta.dirname, "../crates/game");
 const models = readdirSync(join(game, "assets/models"));
 
 test("a phone gets the simple copy of a model with one, and not the whole model", () => {
-  const simple = models.filter((name) => name.endsWith("-simple.glb"));
+  // `show/town_view/food.rs` opens both copies of the food.
+  const list = readFileSync(join(game, "src/show/town_view/light_copies.rs"), "utf8").split("const FOOD")[1];
+  const food = new Set([...list.split("];")[0].matchAll(/"(prop-[a-z-]+)"/g)].map(([, name]) => `${name}-simple.glb`));
+  assert.ok(food.size > 20);
+  const simple = models.filter((name) => name.endsWith("-simple.glb") && !food.has(name));
   assert.ok(simple.length > 20);
   for (const name of simple) {
     assert.ok(isForAPhone(`models/${name}`), name);
