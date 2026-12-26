@@ -14,6 +14,8 @@ pub mod counter;
 pub mod demo;
 pub mod frame_log;
 pub mod fullscreen;
+#[cfg(feature = "bench")]
+pub mod gates;
 pub mod graphics;
 pub mod horn;
 pub mod memory_parts;
@@ -71,8 +73,8 @@ pub use show::{
 };
 pub(crate) use show::{
     banks_view, bounce, dome, eddies, figure, flora, glow, ground_look, ground_photos, horizon,
-    mirror, mirror_copies, open_water, patch, photos, round, shade, shore, small, smooth,
-    soil_look, soup, tumble, ui, vehicle_look, wall_photos, water, waves, wet,
+    mirror, mirror_copies, mosque_look, open_water, patch, photos, round, shade, shore, small,
+    smooth, soil_look, soup, tumble, ui, vehicle_look, wall_photos, water, waves, wet,
 };
 pub use show::{bike_mirrors, bike_plate, pitch_view};
 

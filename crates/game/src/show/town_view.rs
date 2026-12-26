@@ -29,7 +29,7 @@ use crate::{
     town::{Beside, Built, Edition, Parked, Placed},
     town_detail::{Better, Grade, improve},
     town_look::Look,
-    travel::{MapStage, OnEachMap},
+    travel::{MakesAhead, MapStage, OnEachMap},
 };
 
 mod alone;
@@ -93,6 +93,7 @@ impl Plugin for TownViewPlugin {
             .init_resource::<Veil>()
             .init_resource::<pictures::Pictures>()
             .add_plugins((FinishPlugin, PatchPlugin, facades::add_to))
+            .makes_ahead::<loading::Stands>()
             .on_each_map(MapStage::Now, || (loading::list, veil::close))
             .add_systems(
                 Update,
