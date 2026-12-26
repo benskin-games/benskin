@@ -66,7 +66,7 @@ fn places() -> Vec<Place> {
         (Market, (60.0, 430.0)),
         (BusStation, (-6.9, -1030.3)),
         (HousingEstate, (760.0, -470.0)),
-        (Lowland, (-610.0, 380.0)),
+        (Lowland, (-648.6, 345.5)),
         (Hill, (-268.0, -392.0)),
         (SmallMarket, (-295.0, -485.0)),
         (University, (-418.7, -798.3)),

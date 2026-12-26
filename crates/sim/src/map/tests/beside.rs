@@ -121,7 +121,8 @@ fn no_way_between_two_houses_is_just_too_narrow_for_a_bike() {
     for (at, house) in houses.iter().enumerate() {
         // Neither a wall that they share nor a passage: a bike would get caught there.
         let catches = |other: &&Building| {
-            let is_close = house.area.grown(0.7).overlaps(other.area);
+            let is_close = house.area.grown(0.7).overlaps(other.area)
+                || other.area.grown(0.7).overlaps(house.area);
             close += usize::from(is_close);
             let reach = PASSAGE - 0.1;
             !is_close
@@ -269,7 +270,8 @@ fn vehicles_stand_beside_the_roads_and_leave_a_way() {
         let mut bumps = map.bumps.iter();
         assert!(bumps.all(|it| !area.overlaps(it.area(0.5))), "{vehicle:?} on a speed bump");
         let beside = area.grown(1.1);
-        assert!(buildings.iter().all(|it| !it.area.overlaps(beside)), "{vehicle:?}");
+        let close = buildings.iter().find(|it| it.area.overlaps(beside));
+        assert_eq!(close, None, "beside {vehicle:?}");
         assert!(vehicles[at + 1..].iter().all(|it| !it.area.overlaps(beside)), "{vehicle:?}");
         assert!(lamps.iter().all(|it| !area.contains(it.at.0, it.at.1)), "{vehicle:?}");
         let mut solids = objects.iter().filter_map(Object::solid);
