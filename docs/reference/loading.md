@@ -9,7 +9,7 @@ The code is in `crates/game/src/show/town_view`.
 
 | Moment | What happens |
 |---|---|
-| Before the player sees the map | Everything that shows within 700 m comes. The picture is dark and the ride waits, for a minute at most |
+| Before the player sees the map | Everything that shows within 700 m comes, and so do the plants. The picture is dark and the ride waits, for a minute at most |
 | During the ride | A model comes 150 m before anybody can see it. The nearest comes first, and six load at a time |
 | Later | A model goes when the last thing that shows it is 100 m farther than that |
 | Behind a gate | What the new map does not have goes. The picture stays dark until the first models are there |
