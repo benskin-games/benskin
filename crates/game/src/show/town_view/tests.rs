@@ -64,8 +64,8 @@ fn made() -> Made {
     let start = Instant::now();
     while !app.world().resource::<Loading>().is_done() {
         app.update();
-        // The other tests share the cores of a small machine, so this can take over a minute there.
-        assert!(start.elapsed() < Duration::from_secs(240), "the models never load");
+        // They take 23 s on a free machine, and over 60 s on one that is busy with other tests.
+        assert!(start.elapsed() < Duration::from_secs(180), "the models never load");
     }
     let world = app.world_mut();
     // The groups show the same houses as their parts, never both at once.
