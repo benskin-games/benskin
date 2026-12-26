@@ -37,6 +37,7 @@ mod camera;
 mod dressing;
 mod ground_mesh;
 mod input;
+mod joined;
 mod jolt;
 mod looks;
 mod seen_ground;
@@ -49,6 +50,7 @@ pub(crate) use ground_mesh::show_slope;
 #[cfg(test)]
 pub(crate) use input::keyboard_controls;
 use input::{WasUsed, read_input};
+use joined::{join_the_distance, join_the_outlines};
 pub(crate) use looks::{SHORE, bike_mesh_in, body_mesh, matte, painted, parked_bike_mesh_in};
 use looks::{add_look, dress_clients, dress_puddles, pool};
 pub(crate) use seen_ground::SeenGround;
@@ -133,6 +135,8 @@ impl Plugin for ViewPlugin {
                             .run_if(resource_exists_and_changed::<QualityChoice>),
                         shape_the_roads_ahead,
                         join_the_far_look,
+                        join_the_outlines,
+                        join_the_distance,
                     )
                         .chain(),
                     (dress_clients, dress_puddles, bumps_view::dress),
