@@ -227,3 +227,14 @@ fn the_fast_answer_about_the_high_grass_is_the_same() {
     }
     assert!(high > 1_000, "{high} places with high grass");
 }
+
+#[test]
+fn the_shore_of_a_lake_is_open_so_that_a_rider_sees_the_water() {
+    let map = Map::of(Region::FirstRoad, 21);
+    let groves = Groves::of(&map);
+    // The path along the north shore, and the ground between it and the water.
+    let shore = Area { low: (-330.0, 866.0), high: (-160.0, 900.0) };
+    let plants = groves.trees(&shore).len() + groves.low_plants(&shore).len();
+    let (width, depth) = shore.size();
+    assert!(plants as f32 / (width * depth) < 0.008, "{plants} plants");
+}

@@ -87,11 +87,15 @@ pub(super) fn camera_behind(x: f32, z: f32) -> Vec3 {
 
 /// The most triangles around any of the places, and where the camera is.
 fn most_around(which: Which) -> (usize, Vec3) {
-    let mut app = dressed_street();
+    most_around_these(&mut dressed_street(), &PLACES, which)
+}
+
+/// The same for these places of the map of this game.
+fn most_around_these(app: &mut App, places: &[(f32, f32)], which: Which) -> (usize, Vec3) {
     let mut worst = (0, 0, Vec3::ZERO);
-    for (x, z) in PLACES {
-        go_to(&mut app, x, z);
-        let looks = drawn(&mut app, which);
+    for &(x, z) in places {
+        go_to(app, x, z);
+        let looks = drawn(app, which);
         for camera in cameras_around(x, z) {
             let shown = looks.iter().filter(|look| is_shown(look, camera));
             let (most, meshes) =
@@ -118,6 +122,32 @@ fn rivers_and_sea_stay_inside_their_triangle_budget() {
     const LIMIT: usize = 10_000;
     let (most, camera) = most_around(Which::BanksAndWater);
     assert!((1..=LIMIT).contains(&most), "{most} triangles at {camera}");
+}
+
+/// Along the path beside the lake, and on the bridge of the first road.
+#[test]
+fn a_lake_stays_inside_the_triangle_budget_of_rivers() {
+    const LIMIT: usize = 10_000;
+    const LAKE: [(f32, f32); 13] = [
+        (-70.0, 893.0),
+        (-150.0, 862.0),
+        (-240.0, 848.0),
+        (-310.0, 862.0),
+        (-370.0, 905.0),
+        (-440.0, 875.0),
+        (-510.0, 918.0),
+        (-560.0, 935.0),
+        (-600.0, 950.0),
+        (-640.0, 925.0),
+        (-680.0, 900.0),
+        (-720.0, 855.0),
+        (-815.0, 810.0),
+    ];
+    let mut app = dressed_street_of(Region::FirstRoad, MORNING);
+    let (most, camera) = most_around_these(&mut app, &LAKE, Which::BanksAndWater);
+    assert!((1..=LIMIT).contains(&most), "{most} triangles at {camera}");
+    let (most, camera) = most_around_these(&mut app, &LAKE, Which::Ground);
+    assert!((1..=24_000).contains(&most), "{most} triangles of ground at {camera}");
 }
 
 #[test]

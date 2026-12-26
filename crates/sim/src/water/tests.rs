@@ -3,6 +3,8 @@
 use super::*;
 use crate::{clutter, map::Map, relief::Relief, spots::Places, waiting::WaitingPlaces};
 
+mod lake;
+
 /// The town that the game shows.
 fn town() -> Map {
     Map::first(21)
