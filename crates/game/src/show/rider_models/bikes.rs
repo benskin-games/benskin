@@ -158,6 +158,16 @@ impl Shapes<'_> {
         parts
     }
 
+    /// The light copy of a model with one part. It has no picture of its own, so it takes its colours
+    /// from the one of the whole model.
+    pub(crate) fn light_copy(&self, light: &Handle<Gltf>, whole: &Handle<Gltf>) -> Option<Soup> {
+        let shape =
+            |file| self.shapes.get(self.files.get(file)?.meshes.first()?)?.primitives.first();
+        let picture = self.materials.get(shape(whole)?.material.as_ref()?)?;
+        let image = self.images.get(picture.base_color_texture.as_ref()?)?;
+        Soup::read(self.meshes.get(&shape(light)?.mesh)?, |at| texel(image, at))
+    }
+
     fn read(&self, shape: &GltfPrimitive, paint: impl Fn([f32; 4]) -> [f32; 4]) -> Option<Soup> {
         let texture = self.materials.get(shape.material.as_ref()?)?.base_color_texture.as_ref()?;
         let image = self.images.get(texture)?;

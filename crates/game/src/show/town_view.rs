@@ -32,6 +32,7 @@ use crate::{
     travel::{MapStage, OnEachMap},
 };
 
+mod alone;
 mod beyond;
 mod bridges;
 mod built;
@@ -54,6 +55,7 @@ mod pictures;
 mod ranges;
 mod veil;
 
+pub(crate) use alone::Alone;
 use bridges::Wholes;
 pub use far::FarTown;
 use far::{FarTowns, far_range, region};
@@ -61,7 +63,7 @@ pub use loading::Loading;
 use looks::Looks;
 pub(crate) use pictures::texel;
 pub(crate) use ranges::fade;
-use ranges::{looks_of, patch_reach, range};
+use ranges::{looks_of, patch_reach, quality_changed, range};
 pub use veil::Veil;
 
 /// Farther than the camera sees, in metres.
@@ -104,7 +106,7 @@ impl Plugin for TownViewPlugin {
                         .run_if(resource_exists::<Assets<Image>>),
                     (name_the_looks, bridges::build),
                     undress.run_if(resource_changed::<Looks>.or_else(quality_changed)),
-                    (dress, food::serve).chain(),
+                    (dress, food::serve, alone::show).chain(),
                     veil::open,
                     gone::hide_the_broken,
                     light_the_cloth.after(sky::light_the_street),
@@ -127,10 +129,6 @@ impl Plugin for TownViewPlugin {
         // It needs the materials, which other plugins bring.
         app.init_resource::<food::Colours>().init_resource::<Looks>();
     }
-}
-
-fn quality_changed(choice: Option<Res<QualityChoice>>) -> bool {
-    choice.is_some_and(|choice| choice.is_changed())
 }
 
 /// The parts of a vehicle whose wheels turn.
