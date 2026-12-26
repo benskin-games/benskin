@@ -120,7 +120,7 @@ fn zones() -> Vec<Zone> {
         zone((190.0, -240.0), (570.0, 240.0), Layout::Grid, Soil::RedClay),
         // The stadium, then the village of the fishermen.
         zone((330.0, 240.0), (710.0, 560.0), Layout::Mixed, Soil::Laterite),
-        zone((330.0, 560.0), (710.0, 800.0), Layout::Winding, Soil::CoastSand),
+        zone((330.0, 560.0), (710.0, 800.0), Layout::Winding, Soil::PaleSand),
         // The scrapyards, the housing estate and the quarry.
         zone((570.0, -1160.0), (1190.0, -740.0), Layout::Mixed, Soil::RedClay),
         zone((570.0, -740.0), (990.0, -340.0), Layout::Grid, Soil::RedClay),
