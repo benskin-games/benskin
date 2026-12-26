@@ -21,6 +21,7 @@ use crate::{
     sky::{self, Air},
     soil_look,
     stir::{Stirs, Waters},
+    washing::Washing,
     weather::Wetness,
 };
 
@@ -61,6 +62,12 @@ const GUSTS_SEEN: Range<f32> = 10.0..34.0;
 /// Puffs of dust for each metre per second that a hit takes from the bike.
 const PUFFS_AT_A_HIT: f32 = 1.3;
 const MOST_AT_A_HIT: u16 = 16;
+/// How often a wet sponge throws drops each second, how hard, how high it is over the ground, in
+/// metres, and how fast it goes to and fro.
+const WASHED: f32 = 9.0;
+const SPONGE_THROWS: f32 = 0.42;
+const SPONGE_UP: f32 = 0.7;
+const SPONGE_TURNS: f32 = 2.6;
 /// How thick this dust is, from 0 to 1, on a dry street.
 const HIT_DUST: f32 = 0.5;
 
@@ -72,7 +79,10 @@ impl Plugin for PuffsViewPlugin {
         app.init_resource::<Puffs>()
             .init_resource::<Seeds>()
             .add_systems(Startup, prepare)
-            .add_systems(Update, (blow, smoke, burst, draw).chain().after(sky::light_the_street));
+            .add_systems(
+                Update,
+                (blow, smoke, burst, rinse, draw).chain().after(sky::light_the_street),
+            );
     }
 }
 
@@ -180,6 +190,22 @@ fn burst(
         for _ in 0..count.min(MOST_AT_A_HIT) {
             puffs.dust(ground, knocked.away * knocked.shock.lost(), HIT_DUST * dry, earth);
         }
+    }
+}
+
+/// The water that runs down a bike while someone washes it.
+fn rinse(
+    time: Res<Time>,
+    washing: Option<Res<Washing>>,
+    bike: Option<Single<&Transform, With<Bike>>>,
+    mut puffs: ResMut<Puffs>,
+) {
+    let Some(bike) = bike.filter(|_| washing.is_some_and(|it| it.runs())) else { return };
+    // The sponge goes to and fro.
+    let along = (time.elapsed_secs() * SPONGE_TURNS).sin() * bike::WHEELBASE / 2.0;
+    for _ in 0..puffs.thrown.take(WASHED, time.delta_secs()) {
+        let at = bike.transform_point(Vec3::new(0.0, SPONGE_UP, along));
+        puffs.kick(at, SPONGE_THROWS, Color::WHITE);
     }
 }
 

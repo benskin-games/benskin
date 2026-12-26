@@ -34,6 +34,9 @@ pub enum TariffError {
     /// A crew that needs no time would divide by zero, and a closed street always costs time.
     #[error("time.raise_pole and time.around_pole must be greater than zero")]
     PoleInNoTime,
+    /// Only a river washes a bike for nothing.
+    #[error("the price in wash and time.wash must be greater than zero")]
+    FreeWash,
 }
 
 /// Every number the game balance depends on.
@@ -58,6 +61,8 @@ pub struct Tariffs {
     pub yards: YardTariffs,
     /// What a driver pays for a pole that he knocked over.
     pub poles: PoleTariffs,
+    /// What a driver pays beside the road for a clean bike.
+    pub wash: WashTariffs,
     /// Durations in seconds.
     pub time: Durations,
 }
@@ -170,6 +175,14 @@ pub struct PoleTariffs {
     pub repair: i64,
 }
 
+/// What a driver pays beside the road for a clean bike.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct WashTariffs {
+    /// The bike, with the shoes of everyone on it.
+    pub bike: i64,
+}
+
 /// Durations in seconds.
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -226,6 +239,8 @@ pub struct Durations {
     pub raise_pole: u32,
     /// The way around a street that a pole closes.
     pub around_pole: u32,
+    /// How long the washer needs for a bike.
+    pub wash: u32,
 }
 
 impl Tariffs {
@@ -262,6 +277,9 @@ impl Tariffs {
         }
         if tariffs.time.raise_pole == 0 || tariffs.time.around_pole == 0 {
             return Err(TariffError::PoleInNoTime);
+        }
+        if tariffs.wash.bike <= 0 || tariffs.time.wash == 0 {
+            return Err(TariffError::FreeWash);
         }
         Ok(tariffs)
     }
@@ -333,6 +351,15 @@ mod tests {
         {
             let tariffs = Tariffs::from_toml(&shipped.replace(time, none));
             assert!(matches!(tariffs, Err(TariffError::PoleInNoTime)), "{none}");
+        }
+    }
+
+    #[test]
+    fn refuses_a_wash_that_costs_nothing_or_takes_no_time() {
+        let shipped = include_str!("../../../data/tariffs.toml");
+        for (wash, none) in [("bike = 200", "bike = 0"), ("\nwash = 8", "\nwash = 0")] {
+            let tariffs = Tariffs::from_toml(&shipped.replace(wash, none));
+            assert!(matches!(tariffs, Err(TariffError::FreeWash)), "{none}");
         }
     }
 

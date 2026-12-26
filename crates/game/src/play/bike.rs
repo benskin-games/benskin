@@ -25,6 +25,7 @@ use crate::{
     parts::{Damage, Obstructs},
     power::PLAYER_LAYER,
     reaction::{self, Reactions},
+    soiled::Soiled,
     theft::Lent,
     travel,
     travel::Stays,
@@ -56,7 +57,7 @@ pub struct Motorbike;
 
 /// The player's bike.
 #[derive(Component)]
-#[require(Motorbike, Damage, Fitted, Lent, Hands, HeadlampSwitch, Stays)]
+#[require(Motorbike, Damage, Fitted, Lent, Soiled, Hands, HeadlampSwitch, Stays)]
 pub struct Bike;
 
 /// What the player fitted to the bike.

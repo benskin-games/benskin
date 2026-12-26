@@ -69,6 +69,7 @@ pub mod verge;
 pub mod waiting;
 pub mod wallet;
 mod warnings;
+pub mod wash;
 pub mod water;
 pub mod watering;
 pub mod way_home;

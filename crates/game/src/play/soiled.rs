@@ -1,7 +1,8 @@
 //! Mud on the player's bike, and on the shoes of the driver and his clients, when they go through
 //! water. The rule is in `benskin_sim::dirt`, and `mud_view` shows it.
 //!
-//! A brook rinses it off, and everyone is clean in the morning.
+//! A brook rinses it off, and someone beside the road [washes](crate::washing) it off for money. Nobody
+//! does it overnight.
 
 use avian3d::prelude::LinearVelocity;
 use benskin_sim::{
@@ -18,7 +19,6 @@ use crate::{
     runaway::Runner,
     stir::Waters,
     way_home::WalksHome,
-    weather::DaysBefore,
 };
 
 /// The mud on the bike, or on the shoes of a client.
@@ -42,15 +42,10 @@ pub(crate) struct SoiledPlugin;
 impl Plugin for SoiledPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<DriverShoes>()
-            .register_required_components::<Bike, Soiled>()
             .register_required_components::<Client, Soiled>()
             .add_systems(
                 FixedUpdate,
-                (
-                    wash.run_if(resource_exists::<DaysBefore>),
-                    ride.run_if(on_foot::on_the_bike).after(bike::drive),
-                    walk.after(on_foot::walk),
-                )
+                (ride.run_if(on_foot::on_the_bike).after(bike::drive), walk.after(on_foot::walk))
                     .chain(),
             );
     }
@@ -158,17 +153,6 @@ fn walk(
     }
 }
 
-/// A new day starts clean.
-fn wash(days: Res<DaysBefore>, mut soiled: Query<&mut Soiled>, mut driver: ResMut<DriverShoes>) {
-    if !days.is_changed() || days.is_added() {
-        return;
-    }
-    for mut one in &mut soiled {
-        one.set_if_neq(Soiled::default());
-    }
-    driver.set_if_neq(DriverShoes::default());
-}
-
 #[cfg(test)]
 mod tests {
     use std::time::Duration;
@@ -271,22 +255,5 @@ mod tests {
         }
         assert!(amount(&world, runner) > 0.0);
         assert_eq!(amount(&world, bike), 0.0);
-    }
-
-    #[test]
-    fn everything_is_clean_in_the_morning() {
-        let (mut world, bike, client) = street(1.0, 9.0);
-        for who in [bike, client] {
-            world.get_mut::<Soiled>(who).unwrap().0 = Dirt::of(Soil::RedClay, 0.8);
-        }
-        world.resource_mut::<DriverShoes>().0 = Dirt::of(Soil::RedClay, 0.8);
-        world.init_resource::<DaysBefore>();
-        let wash = world.register_system(wash);
-        world.run_system(wash).unwrap();
-        assert!(amount(&world, bike) > 0.7);
-        world.resource_mut::<DaysBefore>().0 += 1;
-        world.run_system(wash).unwrap();
-        assert_eq!((amount(&world, bike), amount(&world, client)), (0.0, 0.0));
-        assert_eq!(world.resource::<DriverShoes>().0.amount(), 0.0);
     }
 }

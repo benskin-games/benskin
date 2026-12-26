@@ -163,6 +163,7 @@ pub(super) fn draw(
                 let home = places.as_ref().and_then(|places| places.0.home());
                 home.map(|home| Vec2::from(home.middle()))
             }
+            Sign::Washer(at) => Some(at),
             Sign::RepairShop => town.0.workshop.map(Vec2::from),
             Sign::Destination(turn) => {
                 clients.iter().find(|(_, seat)| seat.turn() == turn).map(|(to, _)| to.0)

@@ -3,6 +3,8 @@
 //!
 //! The hour is there so that a new start does not skip the evening and the fee of the owner.
 
+mod mud;
+
 use std::sync::Arc;
 
 use benskin_sim::{
@@ -14,6 +16,7 @@ use benskin_sim::{
 };
 use bevy::prelude::*;
 
+use self::mud::Mud;
 use crate::{
     bike::{self, Bike, Fitted},
     client::{self, Client},
@@ -25,6 +28,7 @@ use crate::{
     rides,
     runaway::Prices,
     seeds::{ReadSeeds, Seeds},
+    soiled::{DriverShoes, Soiled},
     theft::{
         Lent, StolenBike,
         night::{Place, Slept},
@@ -44,6 +48,8 @@ pub(crate) struct Savings {
     wallet: Wallet,
     kit: Kit,
     broken: Broken,
+    /// On the bike. The shoes of the driver get as much.
+    mud: Mud,
     /// Whether the bike is the old one of the owner.
     loan: Loan,
     /// How many days ended before this one.
@@ -94,6 +100,7 @@ impl Savings {
         for part in self.broken.parts() {
             text += &format!("broken {}\n", part_name(part));
         }
+        text += &self.mud.to_text();
         if let Loan::OldBike { waits } = self.loan {
             text += "lent bike\n";
             for item in Item::ALL.into_iter().filter(|&item| waits.has(item)) {
@@ -126,6 +133,7 @@ impl Savings {
                 "second" => saved.second = value.parse().unwrap_or_default(),
                 "map" => saved.region = Region::from_key(value).unwrap_or_default(),
                 "has" => saved.kit = item(value).map_or(saved.kit, |item| saved.kit.with(item)),
+                "mud" => saved.mud = Mud::from_text(value),
                 "slept" => saved.slept = place(value),
                 "lent" => is_old = value == "bike",
                 "waits" => waits = item(value).map_or(waits, |item| waits.with(item)),
@@ -202,6 +210,7 @@ impl Plugin for SavingsPlugin {
         app.insert_resource(saved)
             .insert_resource(Purse::with(saved.wallet))
             .insert_resource(DaysBefore(saved.days))
+            .init_resource::<DriverShoes>()
             .insert_resource(Store(Arc::clone(&self.store)))
             // The day and the bike are there by then.
             .add_systems(PostStartup, (bring_back, wake_up.after(rides::send_the_first_client)))
@@ -249,12 +258,15 @@ fn bring_back(
     (prices, seeds): (Res<Prices>, Res<Seeds>),
     asked_hour: Option<Res<FirstHour>>,
     mut day: ResMut<Day>,
-    bike: Single<(&mut Fitted, &mut Damage, &mut Lent), With<Bike>>,
+    bike: Single<(&mut Fitted, &mut Damage, &mut Lent, &mut Soiled), With<Bike>>,
+    mut shoes: ResMut<DriverShoes>,
 ) {
-    let (mut fitted, mut damage, mut lent) = bike.into_inner();
+    let (mut fitted, mut damage, mut lent, mut soiled) = bike.into_inner();
     fitted.0 = saved.kit;
     damage.0 = saved.broken;
     lent.0 = saved.loan;
+    soiled.0 = saved.mud.dirt();
+    shoes.0 = soiled.0;
     if asked_hour.is_none() {
         *day = weather::morning_after(saved.days, &seeds, &prices.0);
         day.lose(saved.second.min(prices.0.time.day));
@@ -297,7 +309,7 @@ fn is_first_ride(slept: Option<Res<Slept>>, clients: Query<(), With<Client>>) ->
 /// which bike the player has.
 fn save(
     (purse, days, day, town): (Res<Purse>, Res<DaysBefore>, Res<Day>, Res<Town>),
-    bike: Single<(&Fitted, &Damage, &Lent), With<Bike>>,
+    bike: Single<(&Fitted, &Damage, &Lent, &Soiled), With<Bike>>,
     stolen: Query<&StolenBike>,
     slept: Option<Res<Slept>>,
     store: Res<Store>,
@@ -306,11 +318,12 @@ fn save(
     if stolen.iter().any(StolenBike::is_chased) {
         return;
     }
-    let (fitted, damage, lent) = *bike;
+    let (fitted, damage, lent, soiled) = *bike;
     let now = Savings {
         wallet: purse.wallet(),
         kit: fitted.0,
         broken: damage.0,
+        mud: Mud::of(&soiled.0),
         loan: lent.0,
         days: days.0,
         second: day.second(),
@@ -336,6 +349,7 @@ mod tests {
             wallet: Wallet { cash: 8_250, mobile: -1_200 },
             kit: Kit::default().with(Item::Umbrella).with(Item::Finish),
             broken: Broken::default().with(Part::Seat).with(Part::Mirror),
+            mud: Mud::from_text("3 0 0 1 0 0 0 0"),
             loan: Loan::None,
             days: 12,
             second: 940,

@@ -34,6 +34,7 @@ pub use play::climbing;
 pub use play::games;
 pub use play::seeds;
 pub use play::soiled;
+pub use play::washing;
 
 // The modules that moved keep their names here.
 pub use play::bystanders;
@@ -70,6 +71,7 @@ pub use show::{bike_mirrors, bike_plate, pitch_view};
 pub use show::climbing_view;
 pub use show::foundations;
 pub(crate) use show::limb;
+pub(crate) use show::pay_button;
 
 pub(crate) use show::lamp_post;
 pub(crate) use show::ministry_look;
@@ -79,6 +81,7 @@ pub use play::turbo;
 pub use show::groves_view;
 pub use show::pylons;
 pub use show::turbo_button;
+pub use show::wash_button;
 
 pub use play::townsfolk;
 pub(crate) use show::bones;
@@ -137,7 +140,7 @@ impl Plugin for SimulationPlugin {
             turbo::TurboPlugin,
             play::groves::GrovesPlugin,
             (kick::KickPlugin, climbing::ClimbingPlugin),
-            soiled::SoiledPlugin,
+            (soiled::SoiledPlugin, washing::WashingPlugin),
         ));
         play::one_thread::run_fixed_step_on_one_thread(app);
     }

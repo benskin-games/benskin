@@ -44,6 +44,7 @@ grill-cook-white.png                 507f6dea86fd6a1aae857f26f735a875ee32c892  c
 handcart.png                         8ab1239f24702be9b88f399994e0dce4a5e640f9  1612df0c28109b653a1d919005147d12e6c23fdea589ca5cf84e6ebff1bff485
 handcart-pusher.glb                  507f6dea86fd6a1aae857f26f735a875ee32c892  84350d36a4193ffdcf01b141a4912a57b721031ba4020beaef56b9e0e7f228bd
 hen.glb                              8bd2155094002628902d2b094d4a20865ab7fa44  a6b981d1761da087a3240e61278df9d5ccbc367dbe6e877372d149bdb5c8279a
+mechanic-green.png                   507f6dea86fd6a1aae857f26f735a875ee32c892  cd8e4ea22ddb333228a036bcf37f8e20cc97be36057bbf2fc4306cd04ba1b880
 mechanic.glb                         507f6dea86fd6a1aae857f26f735a875ee32c892  7b3fc523474ec2c0bc3d9d5feee3f11ae230e51d9f016b1049e1332eb61b0178
 night-guard.glb                      507f6dea86fd6a1aae857f26f735a875ee32c892  9f91ba7e0158398b744390c3b9fe961ec192c9a33fbeef2a1055f6a9f4e17e1b
 night-guard-navy.png                 507f6dea86fd6a1aae857f26f735a875ee32c892  8d185cc959fa5f1d463731526ca28e91d8e78c636755f4546f2b4bc2c972b8c8
