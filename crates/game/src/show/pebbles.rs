@@ -98,7 +98,7 @@ fn prepare(
     squares.0.clear();
     let earth = Earth::of(&town.0, solid.clone());
     let pieces = ground::stretches(&town.0).into_iter().flat_map(|it| it.pieces).collect();
-    commands.insert_resource(Field { earth, pieces, material: paint.0.clone() });
+    commands.insert_resource(Field { earth, pieces, material: paint.leaves.clone() });
 }
 
 fn area_of((column, row): Square) -> Area {

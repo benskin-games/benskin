@@ -136,7 +136,7 @@ pub(super) fn flamboyant(plant: &mut Plant, detail: Detail, rng: &mut Rng) {
         [2.1, 0.04, 0.12, 0.17],
         [2.7, 0.0, 0.1, 0.12],
     ]);
-    let mut clouds = ring(9, 2.3, 3.6, Vec3::new(1.4, 0.4, 1.4), 0.2, rng);
+    let mut clouds = ring(9, 1.95, 3.6, Vec3::new(1.35, 0.4, 1.35), 0.2, rng);
     clouds.extend(ring(5, 1.0, 4.0, Vec3::new(1.5, 0.45, 1.5), 0.18, rng));
     let crown = Crown {
         trunk: &trunk,
@@ -187,8 +187,8 @@ pub(super) fn eucalyptus(plant: &mut Plant, detail: Detail, rng: &mut Rng) {
         [7.8, 0.04, 0.0, 0.05],
         [9.0, 0.0, 0.02, 0.02],
     ]);
-    let mut clouds = ring(4, 1.05, 5.3, Vec3::new(0.75, 0.75, 0.75), 0.18, rng);
-    clouds.extend(ring(4, 1.0, 7.0, Vec3::new(0.8, 0.8, 0.8), 0.18, rng));
+    let mut clouds = ring(4, 0.92, 5.3, Vec3::new(0.75, 0.75, 0.75), 0.18, rng);
+    clouds.extend(ring(4, 0.9, 7.0, Vec3::new(0.8, 0.8, 0.8), 0.18, rng));
     clouds.extend(ring(3, 0.5, 8.5, Vec3::new(0.7, 0.8, 0.7), 0.12, rng));
     let crown = Crown {
         trunk: &trunk,

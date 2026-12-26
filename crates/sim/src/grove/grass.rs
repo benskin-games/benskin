@@ -54,7 +54,7 @@ impl Groves {
             let edge = if street.life.is_tended() { LAWN } else { GRASS_BESIDE_A_STREET };
             high = high.min(beside(edge, place.across.abs().max(place.beyond)));
         }
-        if high == 0.0 {
+        if high == 0.0 || self.waters.is_worked_on(x, z) {
             return 0.0;
         }
         for (lots, edge) in

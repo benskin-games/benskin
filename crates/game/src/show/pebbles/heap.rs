@@ -66,7 +66,7 @@ impl Heap {
         ((column, row), area): (Square, Area),
     ) {
         let place = u64::from(column.cast_unsigned()) << 32 | u64::from(row.cast_unsigned());
-        let mut rng = fastrand::Rng::with_seed(place ^ 0x5702_1e5);
+        let mut rng = fastrand::Rng::with_seed(place ^ 0x0570_21e5);
         let (middle_x, middle_z) = area.middle();
         let count = (SQUARE / APART) as u16;
         for place in 0..count * count {
