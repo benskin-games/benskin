@@ -69,6 +69,12 @@ impl WaitingPlaces {
         places
     }
 
+    /// Every place beside a lane.
+    #[cfg(test)]
+    pub(crate) fn beside_the_lanes(&self) -> &[(f32, f32)] {
+        &self.beside
+    }
+
     /// Whether `x`, `z` is away from the main street and its sides.
     #[must_use]
     pub fn is_beside_a_lane(&self, (x, z): (f32, f32)) -> bool {

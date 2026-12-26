@@ -25,6 +25,13 @@ rushed = 0.1
 unhurried = -0.05
 bargain = 0.1
 
+[income.standards]
+# The most that clients of these quarters add, as shares of the price: for a clean bike, to a driver whose
+# last clients were calm, on a busy day. It comes on top of the variation. See `standards.rs`.
+offices = 0.6
+villas = 0.4
+banks = 0.25
+
 [costs]
 fuel_per_ride = 50
 repair = 1500

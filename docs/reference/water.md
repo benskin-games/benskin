@@ -115,8 +115,8 @@ asks it where the player is.
 
 ## What dirty water does
 
-Wheels throw mud on the bike and on the shoes of everyone on it. It is only seen: it costs nothing and
-bothers no client. Puddles dirty most, then soaked earth, and wet asphalt least. More speed throws
+Wheels throw mud on the bike and on the shoes of everyone on it. It changes no ride. In rich
+quarters, clients [pay more for a clean bike](layout.md#what-rich-quarters-add). Puddles dirty most, then soaked earth, and wet asphalt least. More speed throws
 more. Feet that walk through water get dirty too.
 
 The mud has the colour of [the earth](soils.md) that lies there. It is dark while the street is wet,
@@ -145,7 +145,7 @@ meanwhile. Who rides off keeps the rest of the mud, and gets no money back. Who 
 during a wash finds the bike clean at the next start.
 
 The price is `bike` under `[wash]` in `data/tariffs.toml`, and the time is `wash` under `[time]`. The simulated days
-have no wash, because mud changes no ride.
+have drivers who never wash the bike, always do, or do it when it pays.
 
 | File | What it does |
 |---|---|

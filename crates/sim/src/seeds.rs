@@ -72,6 +72,8 @@ pub enum Behaviour {
     TalkingFish = 1959,
     /// Who tells of that fish, and when.
     Legend = 1960,
+    /// How many clients the rich quarters have on each day.
+    BusyQuarters = 2614,
 }
 
 impl Behaviour {
@@ -89,6 +91,7 @@ impl Behaviour {
             | Self::HomesOfBeasts
             | Self::Town
             | Self::TalkingFish
+            | Self::BusyQuarters
             | Self::Weather => true,
             Self::Strays
             | Self::Drinkers

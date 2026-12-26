@@ -14,6 +14,7 @@ use crate::{
     bike::{self, Bike},
     chase::Bitten,
     climbing::end_the_ride,
+    good_name::Driving,
     ground::Town,
     parts::Damage,
     rides::Travels,
@@ -200,11 +201,15 @@ fn feel_the_bites(
 pub(crate) fn get_off(
     mut commands: Commands,
     clients: Query<(Entity, &Client, Option<&Passenger>)>,
+    mut driving: Option<ResMut<Driving>>,
     mut lost: MessageWriter<RideLost>,
     mut got_off: MessageWriter<GotOff>,
 ) {
     for (entity, client, who) in &clients {
         if client.mood() == Mood::WantsOff {
+            if let Some(driving) = &mut driving {
+                driving.ends(client.mood());
+            }
             end_the_ride(&mut commands, entity);
             lost.write(RideLost);
             got_off.write(GotOff { client: entity, who: who.copied(), to: None });

@@ -40,14 +40,15 @@ impl Picture {
 
 fn take(
     mut commands: Commands,
-    time: Res<Time>,
+    (time, real): (Res<Time>, Res<Time<Real>>),
     mut clock: ResMut<Time<Virtual>>,
     mut picture: ResMut<Picture>,
 ) {
     if picture.asked {
         return;
     }
-    picture.left -= time.delta_secs();
+    // The large map stops the ride, and its clock.
+    picture.left -= if clock.is_paused() { real.delta_secs() } else { time.delta_secs() };
     if picture.left < CAREFUL_FROM {
         clock.set_max_delta(Duration::from_secs_f32(SHORT_STEP));
     }

@@ -22,7 +22,6 @@ use crate::{
     ground::Town,
     on_foot::{OnFoot, Player},
     purse::Purse,
-    riders::Waving,
     river_level::RiverLevel,
     runaway::Prices,
     seeds::{Behaviour, Seeds, dice_at},
@@ -32,6 +31,7 @@ use crate::{
 };
 
 mod anglers;
+mod fishermen;
 mod keep;
 mod talk;
 
@@ -161,7 +161,7 @@ impl Plugin for MinisterPlugin {
             .add_systems(OpenGame, send_him_away)
             .add_systems(
                 FixedUpdate,
-                (follow, meet, moves, send_a_fisherman).chain().after(crate::bike::drive),
+                (follow, meet, moves, fishermen::come).chain().after(crate::bike::drive),
             );
     }
 }
@@ -349,24 +349,6 @@ fn moves(
                 }
             }
             State::Hangs => {}
-        }
-    }
-}
-
-/// After a theft, some of those who wait beside the street are people who fish. They have a score to
-/// settle too.
-fn send_a_fisherman(
-    (rivers, seeds): (Res<Rivers>, Res<Seeds>),
-    mut waiting: Query<(&Waving, &mut Passenger), Changed<Passenger>>,
-) {
-    if !rivers.bond.wants_revenge() {
-        return;
-    }
-    for (waving, mut who) in &mut waiting {
-        let roll = dice_at(!seeds.of(Behaviour::TalkingFish), waving.number_of_turn()).f32();
-        let is_free = *who != Passenger::Fisherman && !who.is_stranger();
-        if is_free && rivers.bond.sends_a_fisherman(roll) {
-            *who = Passenger::Fisherman;
         }
     }
 }

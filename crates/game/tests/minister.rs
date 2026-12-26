@@ -10,6 +10,7 @@ use benskin::{
     ground::Town,
     minister::{Met, Minister, RiverTalkPlugin, Rivers},
     purse::Purse,
+    riders::{RidersPlugin, Traffic, Waving},
     settings::Spoken,
     speech::{Speech, SpeechPlugin},
 };
@@ -28,6 +29,10 @@ const MONEY: Wallet = Wallet { cash: 10_000, mobile: 7_000 };
 struct Ends(Vec<Met>);
 
 fn new_app(wallet: Wallet, bond: Bond) -> App {
+    new_app_with(wallet, bond, |_| {})
+}
+
+fn new_app_with(wallet: Wallet, bond: Bond, adds: impl Fn(&mut App)) -> App {
     let mut app = App::new();
     app.add_plugins((
         MinimalPlugins,
@@ -45,6 +50,7 @@ fn new_app(wallet: Wallet, bond: Bond) -> App {
     .add_systems(Update, |mut met: MessageReader<Met>, mut ends: ResMut<Ends>| {
         ends.0.extend(met.read().copied());
     });
+    adds(&mut app);
     app.finish();
     app.cleanup();
     app.update();
@@ -177,4 +183,30 @@ fn he_shows_himself_to_who_follows_the_river() {
     let there = world.query_filtered::<&Transform, With<Minister>>().single(world).unwrap();
     let (x, z) = (there.translation.x, there.translation.z);
     assert!(world.resource::<Town>().0.waters.depth(x, z) > 0.4);
+}
+
+/// Some of those who already waited when he stole fish too, but nobody changes before the player's eyes.
+#[test]
+fn after_a_theft_some_of_those_who_wait_out_of_sight_are_people_who_fish() {
+    let mut app = new_app_with(MONEY, Bond::default(), |app| {
+        app.add_plugins(RidersPlugin).insert_resource(Traffic { clients: 60, ..Traffic::EMPTY });
+    });
+    let fishermen = |app: &mut App| -> Vec<Vec3> {
+        let world = app.world_mut();
+        let mut waiting = world.query_filtered::<(&Transform, &Passenger), With<Waving>>();
+        let all = waiting.iter(world).filter(|(_, who)| **who == Passenger::Fisherman);
+        all.map(|(place, _)| place.translation).collect()
+    };
+    wait(&mut app, 0.5);
+    assert!(fishermen(&mut app).is_empty());
+    he_comes(&mut app, 6.0);
+    while ends(&app).is_empty() {
+        app.update();
+    }
+    assert_eq!(ends(&app), vec![End::Stole]);
+    let world = app.world_mut();
+    let bike = world.query_filtered::<&Transform, With<Bike>>().single(world).unwrap().translation;
+    let there = fishermen(&mut app);
+    assert!(!there.is_empty());
+    assert!(there.iter().all(|it| it.distance(bike) > 140.0), "{there:?} near {bike}");
 }

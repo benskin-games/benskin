@@ -23,6 +23,7 @@ pub(crate) mod floor;
 pub mod floored;
 pub(crate) mod footing;
 pub mod games;
+pub mod good_name;
 pub mod ground;
 pub mod groves;
 pub mod hazard;
