@@ -46,7 +46,7 @@ impl Seen {
 /// The ground of a part of the map, as the camera sees it up close.
 pub(crate) struct SeenGround {
     streets: Vec<Seen>,
-    /// The ground of the yards, which has no bumps.
+    /// The ground of the yards and of the banks, which has no bumps.
     yards: Relief,
 }
 
@@ -60,6 +60,6 @@ impl SeenGround {
 
     pub(crate) fn height(&self, x: f32, z: f32) -> f32 {
         let street = self.streets.iter().find_map(|grid| grid.height(x, z));
-        street.unwrap_or_else(|| self.yards.lifted(x, z))
+        street.unwrap_or_else(|| self.yards.lifted(x, z) + self.yards.bed(x, z))
     }
 }

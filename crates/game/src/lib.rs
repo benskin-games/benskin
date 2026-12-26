@@ -52,6 +52,7 @@ pub use show::bar_view;
 pub(crate) use show::bike_in_water;
 pub use show::floored_view;
 pub use show::kick_view;
+pub use show::sitting;
 pub use show::{
     air_wave, bike_joined, bike_view, bumps_view, cables, camera, cars_view, chase_view, coats,
     counter_page, crossing_view, cut, dashboard, driver_view, finish, first_start, foot_down,
