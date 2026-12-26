@@ -1,7 +1,8 @@
 use super::*;
 use crate::{
+    clutter::{Clutter, clutter},
     destination::Destinations,
-    map::{BuildingKind, Hill, Place, PlaceKind, Street},
+    map::{BuildingKind, Hill, Life, Lot, Place, PlaceKind, Street},
     spots::careful_speed,
     waiting::WaitingPlaces,
 };
@@ -241,4 +242,18 @@ fn cars_stay_on_the_roads_of_every_map() {
             }
         }
     }
+}
+
+#[test]
+fn traders_lay_out_their_goods_beside_the_main_street_of_the_market_town() {
+    let map = Map::of(Region::MarketTown, SEED);
+    let traders = |street: &&Street| street.main && street.life == Life::Trade;
+    let main: Vec<&Street> = map.streets.iter().filter(traders).collect();
+    let is_beside = |area: &Lot| main.iter().any(|street| street.area(10.0).overlaps(*area));
+    let buildings = map.buildings();
+    let goods = buildings.iter().filter(|it| it.kind == BuildingKind::Goods);
+    let goods = goods.filter(|it| is_beside(&it.area)).count();
+    let pitches = clutter(&map).into_iter().filter(|it| matches!(it.kind, Clutter::Market(_)));
+    let pitches = pitches.filter(|it| is_beside(&it.area)).count();
+    assert!(goods >= 5 && pitches >= 20, "{goods} goods and {pitches} pitches");
 }
