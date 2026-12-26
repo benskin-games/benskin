@@ -63,7 +63,7 @@ The file that plays follows from the kind and from what was hit:
 | Wood: a stall, a bench, a handcart | `crash-scrape` | `crash-wood` | `crash-wood` | `crash-wood` |
 | A person or an animal | `crash-thud` | `crash-thud` | `crash-thud` | `crash-thud` |
 
-A crash of 129 dB plays at full strength: a car, at the speed of the turbo. Each 12 dB less plays half as strong.
+A crash of 129 dB or more plays at full strength: a car at 19 m/s. Each 12 dB less plays half as strong.
 
 ## What everyone does
 

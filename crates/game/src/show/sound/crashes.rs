@@ -9,8 +9,8 @@ use bevy::prelude::*;
 use super::{Heard, Sound, ride::strength};
 use crate::noise::Clash;
 
-/// The loudest crash that the player can make alone plays at full strength, in decibels: into a car,
-/// with the turbo.
+/// A crash plays at full strength from here on, in decibels: that is a bike into a car at 19 m/s. A
+/// harder one is no louder, or every usual crash would be too soft.
 const LOUDEST: f32 = 129.0;
 
 pub(super) struct CrashSoundsPlugin;
@@ -50,8 +50,6 @@ fn sounds_of(crash: &Crash) -> &'static [(Sound, f32, f32)] {
 
 #[cfg(test)]
 mod tests {
-    use benskin_sim::turbo;
-
     use super::*;
 
     fn into(other: Obstacle, closing: f32) -> Crash {
@@ -81,10 +79,13 @@ mod tests {
         }
     }
 
-    /// Until there, each crash is louder than a slower one.
     #[test]
-    fn only_the_hardest_crash_plays_at_full_strength() {
-        let hardest = into(Obstacle::Vehicle, turbo::TOP_SPEED).loudness();
-        assert!((LOUDEST - hardest).abs() < 1.0, "{hardest}");
+    fn a_crash_at_19_metres_per_second_plays_at_full_strength_and_a_harder_one_too() {
+        let plays = |closing| {
+            let loudness = into(Obstacle::Vehicle, closing).loudness();
+            Heard::here(Sound::CrashSmash).with_strength(strength(loudness, LOUDEST)).strength
+        };
+        assert!(plays(14.0) < 0.85 && plays(19.0) > 0.95, "{} {}", plays(14.0), plays(19.0));
+        assert!(plays(45.0) >= plays(19.0));
     }
 }
