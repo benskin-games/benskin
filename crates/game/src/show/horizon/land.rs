@@ -1,6 +1,9 @@
 //! The shape of the country around a map, as one sees it from there.
 
-use benskin_sim::country::{MOUNTAINS, Mountain};
+use benskin_sim::{
+    country::{MOUNTAINS, Mountain},
+    region::Region,
+};
 use bevy::{
     asset::RenderAssetUsages,
     mesh::{Indices, MeshVertexAttribute, PrimitiveTopology},
@@ -23,9 +26,9 @@ const SHELL: (f32, f32) = (840.0, 885.0);
 /// Corners around the eye, and from the first row to the last one.
 const CORNERS: (usize, usize) = (900, 56);
 /// The same on a light level.
-const FEW_CORNERS: (usize, usize) = (240, 18);
+const FEW_CORNERS: (usize, usize) = (240, 16);
 /// How deep the first row lies, in metres: under the edge of every map.
-const DEEP: f32 = 30.0;
+const DEEP: f32 = 90.0;
 /// The height of the wooded hills between the mountains, in metres.
 const LOW_HILLS: f32 = 95.0;
 
@@ -92,28 +95,31 @@ fn rises(mountain: &Mountain, at: Vec2) -> f32 {
     mountain.height * (cone * (folded + 0.3 * (1.0 - smooth(slope * 3.0)) * (1.0 - folded)) + rim)
 }
 
-/// How high the country is here, in metres.
-fn height(at: Vec2, eye: Vec2) -> f32 {
+/// How high the country is here, in metres, and `eye` is the middle of the map.
+fn height(at: Vec2, eye: Vec2, region: Region) -> f32 {
+    let ground = region.lies_on(at.x - eye.x, at.y - eye.y);
     let mountains = MOUNTAINS.iter().map(|it| rises(it, at)).fold(0.0, f32::max);
+    let mountains = (mountains - ground).max(0.0);
     // The hills start low, so that no wall stands around the town.
     let away = at.distance(eye);
     let hills = LOW_HILLS * smooth((away - FROM) / 3.0) * backs(at * 0.9 + 40.0);
-    mountains.max(hills) + 0.35 * mountains.min(hills)
+    ground + mountains.max(hills) + 0.35 * mountains.min(hills)
 }
 
-fn normal(at: Vec2, eye: Vec2, reach: f32) -> Vec3 {
-    let rise = |by: Vec2| height(at + by, eye) - height(at - by, eye);
+fn normal(at: Vec2, eye: Vec2, region: Region, reach: f32) -> Vec3 {
+    let rise = |by: Vec2| height(at + by, eye, region) - height(at - by, eye, region);
     let run = 2.0 * reach * 1_000.0;
     Vec3::new(-rise(Vec2::X * reach) / run, 1.0, -rise(Vec2::Y * reach) / run).normalize()
 }
 
-/// Everything that one sees of the country from `eye`, a place in kilometres.
-pub(super) fn mesh(eye: Vec2, is_light: bool) -> Mesh {
+/// Everything that one sees of the country from the middle of this map, `eye`, a place in kilometres.
+pub(super) fn mesh(eye: Vec2, region: Region, is_light: bool) -> Mesh {
     let (around, rows) = if is_light { FEW_CORNERS } else { CORNERS };
     let far = |row: usize| {
         let share = row as f32 / (rows - 1) as f32;
         (FROM * (UP_TO / FROM).powf(share), share)
     };
+    let eye_level = region.lies_on(0.0, 0.0);
     let (mut corners, mut places) = (Vec::new(), Vec::new());
     for row in 0..rows {
         let (away, share) = far(row);
@@ -121,9 +127,11 @@ pub(super) fn mesh(eye: Vec2, is_light: bool) -> Mesh {
         for step in 0..around {
             let way = Vec2::from_angle(std::f32::consts::TAU * step as f32 / around as f32);
             let at = eye + way * away;
-            let high = if row == 0 { -DEEP } else { height(at, eye) };
+            let deep = || region.lies_on(at.x - eye.x, at.y - eye.y) - DEEP;
+            let high = if row == 0 { deep() } else { height(at, eye, region) };
             // It lies on the shell in the direction where it is seen.
-            let seen = Vec3::new(way.x, high / (away * 1_000.0), way.y).normalize() * shell;
+            let seen =
+                Vec3::new(way.x, (high - eye_level) / (away * 1_000.0), way.y).normalize() * shell;
             corners.push(seen);
             places.push([at.x, high / 100.0, at.y, away]);
         }
@@ -138,7 +146,7 @@ pub(super) fn mesh(eye: Vec2, is_light: bool) -> Mesh {
             kept[at] = seen.len() as u32;
             let [x, _, z, away] = places[at];
             // As wide as the space between two corners, or the light would flicker between them.
-            normals.push(normal(Vec2::new(x, z), eye, away * 2.2 / around as f32));
+            normals.push(normal(Vec2::new(x, z), eye, region, away * 2.2 / around as f32));
             seen.push(corners[at]);
             seen_places.push(places[at]);
         }
@@ -183,18 +191,16 @@ fn in_sight(corners: &[Vec3], around: usize, rows: usize) -> Vec<u32> {
 
 #[cfg(test)]
 mod tests {
-    use benskin_sim::region::Region;
-
     use super::*;
 
-    fn eyes() -> impl Iterator<Item = Vec2> {
-        Region::ALL.into_iter().filter_map(Region::lies_at).map(Vec2::from)
+    fn eyes() -> impl Iterator<Item = (Vec2, Region)> {
+        Region::ALL.into_iter().filter_map(|region| Some((region.lies_at()?.into(), region)))
     }
 
     #[test]
     fn the_player_sees_the_front_of_the_slopes() {
-        for eye in eyes() {
-            let mesh = mesh(eye, true).clone();
+        for (eye, region) in eyes() {
+            let mesh = mesh(eye, region, true).clone();
             for triangle in mesh.triangles().unwrap() {
                 let [a, b, c] = triangle.vertices;
                 let faces = (b - a).cross(c - a);
@@ -205,23 +211,34 @@ mod tests {
 
     #[test]
     fn a_phone_gets_few_triangles_and_a_computer_gets_a_fine_line() {
-        for eye in eyes() {
-            let count = |is_light| mesh(eye, is_light).indices().unwrap().len() / 3;
+        for (eye, region) in eyes() {
+            let count = |is_light| mesh(eye, region, is_light).indices().unwrap().len() / 3;
             let (few, many) = (count(true), count(false));
             assert!(few < 4_000 && many < 45_000, "{few} and {many} triangles");
         }
     }
 
+    /// How far over the horizon the country stands on this side of a map, in degrees.
+    fn highest(region: Region, towards: Mountain) -> f32 {
+        let eye = Vec2::from(region.lies_at().unwrap());
+        let way = (Vec2::from(towards.middle) - eye).normalize();
+        let seen = (1..200).map(|step| {
+            let away = f32::from(step as u16) * 0.1 + FROM;
+            let high = height(eye + way * away, eye, region) - region.lies_on(0.0, 0.0);
+            high / (away * 1_000.0)
+        });
+        seen.fold(0.0, f32::max).atan().to_degrees()
+    }
+
     #[test]
     fn the_mountain_stands_well_over_the_roofs_of_nkongsamba() {
-        let highest = |way: Vec2| {
-            let seen = (1..200).map(|step| {
-                let away = f32::from(step as u16) * 0.1 + FROM;
-                height(way * away, Vec2::ZERO) / (away * 1_000.0)
-            });
-            seen.fold(0.0, f32::max).atan().to_degrees()
-        };
-        let ahead = highest(Vec2::from(MOUNTAINS[0].middle).normalize());
+        let ahead = highest(Region::MountainTown, MOUNTAINS[0]);
         assert!((7.0..14.0).contains(&ahead), "{ahead} degrees over the end of the main street");
+    }
+
+    #[test]
+    fn no_town_is_as_close_to_its_mountain_as_buea() {
+        let ahead = highest(Region::SlopeTown, MOUNTAINS[6]);
+        assert!((16.0..26.0).contains(&ahead), "{ahead} degrees over the end of the main street");
     }
 }

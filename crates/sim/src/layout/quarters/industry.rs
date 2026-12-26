@@ -1,41 +1,27 @@
 //! The factories, in the north: the power station, a bottling works, stores, and trucks that wait at
 //! the gates.
 
-use super::{Area, Quarter, Standing, Zone, lane};
-use crate::{
-    map::{BuildingKind, Layout, Life, Place, PlaceKind},
-    soil::Soil,
+use super::Standing;
+use crate::map::BuildingKind::{
+    self, BottlingWorks, Factory, FuelTanks, PowerStation, TransformerYard,
 };
 
-/// Its ground.
-const AREA: Area = Area { low: (190.0, -980.0), high: (610.0, -680.0) };
-
-/// The factories. Their chimneys are higher than the wires of the high voltage, so none of them is
-/// below that line, which passes in the west and in the north of the quarter.
-pub(super) const STANDING: [Standing; 5] = [
-    factory((340.0, -814.4), (0.0, -1.0)),
-    factory((384.4, -715.0), (1.0, 0.0)),
-    factory((415.6, -760.0), (-1.0, 0.0)),
-    factory((470.0, -845.6), (0.0, 1.0)),
-    factory((535.6, -890.0), (-1.0, 0.0)),
+/// What stands at one spot. The stores and the trucks come with `Life::Works`, along the streets.
+///
+/// The chimneys of the factories are higher than the wires of the high voltage, so none of them is
+/// below that line. The power lines of the town start at the yard of transformers.
+pub(super) const STANDING: [Standing; 9] = [
+    at(PowerStation, (307.8, -820.0), (1.0, 0.0)),
+    at(TransformerYard, (313.8, -851.0), (0.9798, 0.1998)),
+    at(FuelTanks, (340.3, -827.5), (-1.0, 0.0)),
+    at(BottlingWorks, (389.1, -732.1), (-1.0, 0.0)),
+    at(Factory, (472.2, -776.5), (0.9982, -0.0605)),
+    at(Factory, (487.9, -819.0), (-0.8593, 0.5115)),
+    at(Factory, (467.3, -717.7), (0.9422, 0.335)),
+    at(Factory, (453.6, -862.0), (-0.6982, 0.7159)),
+    at(Factory, (417.6, -658.6), (0.1683, -0.9857)),
 ];
 
-const fn factory(at: (f32, f32), towards: (f32, f32)) -> Standing {
-    Standing { kind: BuildingKind::Factory, at, towards }
-}
-
-pub(super) fn quarter() -> Quarter {
-    let lanes = vec![
-        // The road of the trucks.
-        lane(&[(400.0, -650.0), (400.0, -1010.0)], 0.6, Life::Works),
-        lane(&[(240.0, -650.0), (240.0, -830.0), (400.0, -830.0)], 0.3, Life::Works),
-        lane(&[(400.0, -830.0), (520.0, -830.0)], 0.4, Life::Works),
-        // Where the workers live.
-        lane(&[(520.0, -830.0), (520.0, -650.0)], 0.4, Life::Homes),
-        // Behind the stores: dark, short, and in a bad state.
-        lane(&[(240.0, -740.0), (320.0, -772.0), (400.0, -748.0)], 0.1, Life::Quiet),
-        lane(&[(520.0, -830.0), (520.0, -1010.0)], 0.2, Life::Works),
-    ];
-    let places = vec![Place { kind: PlaceKind::Factories, at: (400.0, -830.0) }];
-    Quarter { places, zone: Zone { area: AREA, layout: Layout::Grid, soil: Soil::RedClay }, lanes }
+const fn at(kind: BuildingKind, at: (f32, f32), towards: (f32, f32)) -> Standing {
+    Standing { kind, at, towards }
 }

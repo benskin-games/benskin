@@ -3,10 +3,10 @@
 
 use benskin_sim::{floors::Slab, map::BuildingKind};
 
-use super::Look;
+use super::{Look, hill};
 
 /// A slab from its left to its right side and from its back to its front, this high.
-const fn slab(sides: (f32, f32), ends: (f32, f32), up: f32) -> Slab {
+pub(super) const fn slab(sides: (f32, f32), ends: (f32, f32), up: f32) -> Slab {
     Slab { sides, ends, up }
 }
 
@@ -96,8 +96,9 @@ impl Look {
                 }
             }
             (BuildingKind::GlassOffice, _) => &const { [slab((-6.95, 6.95), (-5.95, 5.95), 0.25)] },
+            (BuildingKind::HillHouse, _) => hill::floor(edition),
             // The hut at the back.
-            (BuildingKind::Scrapyard, _) => &const { [slab((-4.15, -1.45), (-3.25, -1.15), 0.1)] },
+            (BuildingKind::Scrapyard, _) => &const { [slab((-4.0, -1.65), (-3.2, -1.35), 0.11)] },
             (BuildingKind::MarketHall, _) => &const { market_hall() },
             (BuildingKind::CoveredMarket, _) => {
                 &const { [slab((-14.55, 14.6), (-6.18, 6.68), 0.16)] }
@@ -158,7 +159,28 @@ impl Look {
                     ]
                 }
             }
+            (BuildingKind::Cathedral, _) => {
+                &const {
+                    [
+                        slab((-1.0, 6.2), (9.3, 13.3), 0.49),
+                        slab((-1.0, 6.2), (13.36, 13.66), 0.33),
+                        slab((-1.0, 6.2), (13.72, 14.02), 0.17),
+                    ]
+                }
+            }
+            (BuildingKind::RoundChurch, _) => {
+                &const {
+                    [
+                        slab((0.4, 3.3), (7.4, 11.68), 0.6),
+                        slab((0.4, 3.3), (11.72, 12.03), 0.45),
+                        slab((0.4, 3.3), (12.06, 12.36), 0.3),
+                        slab((0.4, 3.3), (12.4, 12.7), 0.075),
+                    ]
+                }
+            }
             (BuildingKind::ChiefHall, _) => &const { [slab((-5.8, 5.8), (-5.8, 5.8), 0.18)] },
+            (BuildingKind::EarthHouse, 0) => &const { [slab((-3.2, 3.2), (-2.4, 2.5), 0.175)] },
+            (BuildingKind::EarthHouse, _) => &const { [slab((-3.4, 3.4), (-2.3, 2.35), 0.2)] },
             (BuildingKind::Kitchen, _) => &const { [slab((-1.75, 1.8), (-1.45, 1.0), 0.08)] },
             (BuildingKind::Unfinished, 0) => &const { [slab((-5.05, 5.05), (-4.2, 3.9), 0.2)] },
             (BuildingKind::Unfinished, 1) => &const { [slab((-4.7, 3.9), (-3.8, 3.45), 0.3)] },

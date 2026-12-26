@@ -2,7 +2,11 @@
 
 import math, random, os, runpy
 
-C = runpy.run_path(os.path.join(os.path.dirname(os.path.abspath(__file__)), os.environ.get("TOWN", "large_town") + ".py"))
+# The town is the name of a file beside this one, never a path.
+TOWN = os.environ.get("TOWN", "large_town")
+if not TOWN.isidentifier():
+    raise SystemExit(f"TOWN needs the name of a town file, such as large_town, not {TOWN!r}")
+C = runpy.run_path(os.path.join(os.path.dirname(os.path.abspath(__file__)), TOWN + ".py"))
 
 
 def cat(p, n=14):
@@ -131,7 +135,7 @@ def add(pts, cls, name=""):
 
 for n, (c, p) in ART.items():
     q = p if n in C.get("STRAIGHT", ()) else cat(p, 6)
-    add(simplify(q, 30), c, n)
+    add(simplify(q, C.get("STEP", 30)), c, n)
 ARTN = len(roads)
 rnd = random.Random(C["SEED"])
 
@@ -148,6 +152,12 @@ def field(p, wob):
             an = 2 * math.atan2(b[1] - a[1], b[0] - a[0])
             sx += w * math.cos(an)
             sy += w * math.sin(an)
+    if "SLOPE" in C:
+        # on a mountain, some streets stay level and the others climb
+        (mx, mz), w = C["SLOPE"]
+        an = 2 * (math.atan2(p[1] - mz, p[0] - mx) + math.pi / 2)
+        sx += w * math.cos(an)
+        sy += w * math.sin(an)
     an = math.atan2(sy, sx) / 2
     f = lambda x, z: math.sin(x / 71 + z / 53) + math.sin(x / 37 - z / 83 + 2) + math.sin(z / 41 + 1)
     return an + wob * 0.55 * f(*p)
@@ -225,7 +235,7 @@ def fill():
                 q = Q[k]
                 gap = q[3] if cls > 0 or roads[idx][2] == "x" else q[4]
                 acc += gap * rnd.uniform(1 - q[5] * 0.8, 1 + q[5] * 0.8)
-                if e > 1.0 or len(roads) > 520:
+                if e > 1.0 or len(roads) > C.get("MOST", 520):
                     continue
                 h = math.atan2(b[1] - a[1], b[0] - a[0])
                 for side in (1, -1):
@@ -242,7 +252,8 @@ def fill():
             acc -= l
 
 
-fill()
+for _ in range(C.get("FILLS", 1)):
+    fill()
 for p in C["FIXED"]:
     add(p, 0, "hill")
 # buildings
@@ -259,6 +270,9 @@ KIND = dict(
     farm=((7, 10), (6, 8), 34, (158, 126, 96)),
     none=((8, 10), (7, 8), 70, (158, 126, 96)),
 )
+
+if "WALLS" in C:
+    KIND = {k: v[:3] + (C["WALLS"].get(k, C["WALLS"][""]),) for k, v in KIND.items()}
 
 
 def corners(c, h, w, d):
@@ -331,4 +345,4 @@ if __name__ == "__main__":
         )
         for c, p, n in roads
     ]
-    open(os.environ.get("TOWN", "large_town") + ".json", "w").write(json.dumps(out))
+    open(TOWN + ".json", "w").write(json.dumps(out))

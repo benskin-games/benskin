@@ -36,6 +36,10 @@ pub enum Life {
     Quiet,
     /// A road between two neighbourhoods.
     OpenRoad,
+    /// Some houses of one family around a swept yard, in the middle of the forest.
+    Hamlet,
+    /// Nobody: trees and high grass up to the path.
+    Forest,
 }
 
 impl Life {
@@ -48,28 +52,94 @@ impl Life {
     /// Share of the lots that have a building.
     pub(super) fn density(self) -> f32 {
         match self {
-            Self::Axis | Self::Trade | Self::Ministries => 0.95,
-            Self::Station | Self::Estate => 0.85,
-            Self::Lowland => 0.6,
-            Self::OldHomes | Self::Homes | Self::Works => 0.8,
-            Self::Avenue => 0.7,
-            Self::NewHomes => 0.6,
+            Self::Axis | Self::Trade => 0.97,
+            Self::Ministries => 0.95,
+            Self::Station | Self::Estate | Self::OldHomes | Self::Homes => 0.94,
+            Self::Avenue => 0.88,
+            Self::Works => 0.8,
+            Self::Lowland => 0.8,
+            Self::NewHomes => 0.78,
             Self::Quiet => 0.2,
             Self::OpenRoad => 0.12,
+            Self::Hamlet => 0.9,
+            Self::Forest => 0.0,
         }
     }
 
-    /// Free ground between two lots, at least and at most.
+    /// Share of the buildings that stand against the next one, without a way between them.
+    pub(super) fn closeness(self) -> f32 {
+        match self {
+            Self::OldHomes => 0.65,
+            Self::Axis | Self::Trade | Self::Estate => 0.55,
+            Self::Station | Self::Homes => 0.5,
+            Self::Avenue => 0.4,
+            Self::NewHomes => 0.3,
+            Self::Ministries
+            | Self::Lowland
+            | Self::Works
+            | Self::Quiet
+            | Self::OpenRoad
+            | Self::Hamlet
+            | Self::Forest => 0.0,
+        }
+    }
+
+    /// Free ground between two lots that do not stand against each other, at least and at most.
     pub(super) fn gap(self) -> (f32, f32) {
         match self {
-            Self::Axis | Self::Trade => (PASSAGE, 4.5),
-            Self::Station | Self::Estate => (3.0, 7.0),
+            Self::Axis | Self::Trade | Self::OldHomes => (PASSAGE, 4.5),
+            Self::Station | Self::Homes | Self::Estate => (PASSAGE, 5.0),
+            Self::Avenue => (PASSAGE, 6.0),
+            Self::Lowland => (PASSAGE, 7.0),
+            Self::NewHomes => (PASSAGE, 8.0),
             Self::Ministries => (7.0, 12.0),
-            Self::Lowland => (4.0, 11.0),
-            Self::OldHomes => (PASSAGE, 7.0),
-            Self::Homes | Self::Avenue => (3.0, 8.0),
-            Self::NewHomes | Self::Works => (5.0, 12.0),
+            Self::Works => (5.0, 12.0),
             Self::Quiet | Self::OpenRoad => (4.0, 10.0),
+            Self::Hamlet | Self::Forest => (3.5, 8.0),
+        }
+    }
+
+    /// What people build where a larger building has no room, the largest first.
+    pub(super) fn smaller(self) -> &'static [BuildingKind] {
+        use BuildingKind::{Callbox, House, Kitchen, Shop, StiltHouse};
+        match self {
+            Self::Axis | Self::Avenue | Self::Trade | Self::Station => &[Shop, Callbox],
+            Self::Homes | Self::OldHomes => &[House, Shop, Kitchen],
+            Self::NewHomes | Self::Estate => &[House],
+            Self::Lowland => &[StiltHouse, Kitchen],
+            Self::Works => &[Kitchen, Callbox],
+            Self::Ministries | Self::Quiet | Self::OpenRoad | Self::Hamlet | Self::Forest => &[],
+        }
+    }
+
+    /// How often people fill the free ground between two buildings, from 0 to 1. A place that must
+    /// stay open, such as a lawn or a road between fields, has 0.
+    pub(super) fn fills(self) -> f32 {
+        match self {
+            Self::Axis | Self::Trade | Self::Station => 0.75,
+            Self::OldHomes | Self::Homes | Self::Avenue => 0.7,
+            Self::NewHomes | Self::Estate => 0.6,
+            Self::Lowland | Self::Works => 0.35,
+            // The tall grass of a street without neighbours takes the rest.
+            Self::Quiet => 0.18,
+            Self::Ministries | Self::OpenRoad | Self::Hamlet | Self::Forest => 0.0,
+        }
+    }
+
+    /// The small buildings between two others. Where none has room, a wall closes the
+    /// yard.
+    pub(super) fn fillers(self) -> &'static [BuildingKind] {
+        use BuildingKind::{Callbox, House, Kitchen, Shop, Stall, StiltHouse};
+        match self {
+            Self::Axis | Self::Avenue | Self::Trade | Self::Station => {
+                &[Stall, Callbox, Kitchen, Shop]
+            }
+            Self::Homes | Self::OldHomes => &[Stall, Callbox, Kitchen, Shop, House],
+            Self::NewHomes => &[House, House, Kitchen, Stall],
+            Self::Quiet => &[Kitchen, Stall],
+            Self::Lowland => &[StiltHouse, Kitchen],
+            Self::Works => &[Kitchen, Stall, Callbox],
+            Self::Estate | Self::Ministries | Self::OpenRoad | Self::Hamlet | Self::Forest => &[],
         }
     }
 
@@ -84,14 +154,16 @@ impl Life {
             Self::OldHomes => 0.3,
             Self::Homes | Self::OpenRoad => 0.55,
             Self::Quiet => 0.9,
+            Self::Hamlet => 0.8,
+            Self::Forest => 1.0,
         }
     }
 
     pub(super) fn build(self, rng: &mut Rng) -> BuildingKind {
         use BuildingKind::{
-            Bank, Bar, Callbox, Depot, GlassOffice, House, Kitchen, MinistryOffice, MinistrySlab,
-            Rooms, Scrapyard, Shop, Stall, StiltHouse, TallBuilding, TradingHouse, TwoStorey,
-            Unfinished, Villa, Warehouse,
+            Bank, Bar, Callbox, Depot, EarthHouse, GlassOffice, House, Kitchen, MinistryOffice,
+            MinistrySlab, Rooms, Scrapyard, Shop, Stall, StiltHouse, TallBuilding, TradingHouse,
+            TwoStorey, Unfinished, Villa, Warehouse,
         };
         // Out of 20 lots, how many have each kind.
         let shares: &[(BuildingKind, u8)] = match self {
@@ -175,6 +247,8 @@ impl Life {
                 (Callbox, 1),
                 (Scrapyard, 1),
             ],
+            // No shop: people grow and hunt what they eat, and sell it at the market of a town.
+            Self::Hamlet | Self::Forest => &[(EarthHouse, 20)],
             Self::Quiet | Self::OpenRoad => &[
                 (House, 10),
                 (Kitchen, 3),
@@ -193,6 +267,26 @@ impl Life {
             roll -= share;
         }
         House
+    }
+
+    /// The share of the drivers who find a place here beside those who always do, from 0 to 1.
+    pub(super) fn fills_its_kerbs(self) -> f32 {
+        match self {
+            Self::Station | Self::Trade => 1.0,
+            Self::Axis => 0.8,
+            Self::Avenue | Self::Homes | Self::NewHomes | Self::Estate => 0.5,
+            // Narrow lanes.
+            Self::OldHomes => 0.3,
+            // The guards let nobody park in front of a ministry.
+            Self::Ministries
+            | Self::Lowland
+            // The trucks take all the room there.
+            | Self::Works
+            | Self::Quiet
+            | Self::OpenRoad
+            | Self::Hamlet
+            | Self::Forest => 0.0,
+        }
     }
 
     /// What stands beside the road, if anything.
@@ -216,6 +310,7 @@ impl Life {
             Self::Lowland => (0.12, &[Tricycle, Car]),
             Self::Works => (0.9, &[Truck, Tanker, Truck, DumpTruck, Pickup, Truck, Tricycle]),
             Self::Quiet => (0.2, &[Car, Truck, Pickup, DumpTruck]),
+            Self::Hamlet | Self::Forest => (0.0, &[Tricycle]),
             Self::OpenRoad => (0.3, &[StationWagon, Truck, Minibus, Tanker, Taxi, DumpTruck]),
         };
         let kind = rng.choice(kinds).copied();
@@ -232,6 +327,8 @@ impl Life {
             Self::Lowland => &[BananaPlant, Palm, Bush, BananaPlant, LargeTree],
             Self::NewHomes | Self::Estate => &[SmallTree, Bush, Palm, SmallTree],
             Self::Homes | Self::OldHomes => &[BananaPlant, SmallTree, LargeTree, Bush, Palm],
+            Self::Hamlet => &[BananaPlant, Palm, BananaPlant, SmallTree, Bush],
+            Self::Forest => &[Bush, BananaPlant, Bush, Palm],
             Self::Quiet | Self::OpenRoad => {
                 &[LargeTree, Bush, Palm, BananaPlant, SmallTree, Bush, LargeTree]
             }

@@ -2,22 +2,21 @@
 
 use std::f32::consts::{FRAC_PI_2, PI};
 
-use benskin_sim::{
-    map::{BuildingKind, ObjectKind},
-    signs::Sign,
-};
+use benskin_sim::map::{BuildingKind, CHAIR};
 use bevy::prelude::*;
 
-use super::{Look, Part, clutter};
+use super::{Look, Part, clutter, objects::object};
 use crate::{
     parts,
     view::{CHARCOAL, RIPE_PLANTAIN},
 };
 
+/// Bare blocks, grey with dust.
+const CONCRETE: Color = Color::srgb_u8(0x8c, 0x86, 0x7a);
 /// How high the top of a plastic table is, in metres.
 const TABLE_TOP: f32 = 0.72;
 
-fn model(name: &'static str) -> Part {
+pub(super) fn model(name: &'static str) -> Part {
     Part::Model(name, Transform::IDENTITY)
 }
 
@@ -29,11 +28,18 @@ pub(super) fn at(name: &'static str, x: f32, z: f32, turn: f32) -> Part {
 
 /// A table with a chair on two sides.
 fn table(x: f32, chair: &'static str) -> [Part; 3] {
+    let (right, back) = CHAIR;
     [
         at("prop-plastic-table", x, 0.0, 0.0),
-        at(chair, x - 0.68, 0.1, FRAC_PI_2),
-        at(chair, x + 0.68, -0.1, -FRAC_PI_2),
+        at(chair, x - right, back, FRAC_PI_2),
+        at(chair, x + right, -back, -FRAC_PI_2),
     ]
+}
+
+/// The tables of a bar, with these chairs.
+fn tables(look: u8, chairs: [&'static str; 2]) -> impl Iterator<Item = Part> {
+    let places = BuildingKind::Terrace.tables(look).iter();
+    places.zip(chairs).flat_map(|(x, chair)| table(*x, chair))
 }
 
 /// A model on the plastic table at `x`, `z`.
@@ -85,57 +91,27 @@ impl Look {
     }
 }
 
-pub(super) fn unfinished() -> Vec<(Vec3, Vec3)> {
-    // They lie inside the parts of the model, at the same places.
-    let floors = [3.3, 6.5, 9.7].map(|y| (Vec3::new(0.0, y, 0.0), Vec3::new(10.9, 0.18, 8.8)));
-    let posts = [(-4.8, 3.65), (-4.8, -3.95), (4.8, 3.65), (4.8, -3.95)]
-        .map(|(x, z)| (Vec3::new(x, 4.9, z), Vec3::new(0.3, 9.6, 0.3)));
-    let walls = (Vec3::new(0.0, 1.6, -3.82), Vec3::new(9.1, 2.7, 0.1));
-    let tank = (Vec3::new(-0.7, 11.0, -2.35), Vec3::new(3.3, 2.3, 2.3));
-    floors.into_iter().chain(posts).chain([walls, tank]).collect()
+/// A house on a hill. Blocks of concrete under its base of stones reach the ground where it falls away.
+/// The stairs in front of the base are this much deeper than what is behind it, in metres.
+fn on_blocks(house: &'static str, stairs: f32) -> Vec<Part> {
+    let size = Vec3::new(7.3, 0.9, 5.9 - stairs / 2.0);
+    let middle = Vec3::new(0.0, -size.y / 2.0, -stairs);
+    vec![model(house), Part::Plain(middle, size, CONCRETE)]
 }
 
-/// The hall under its roof, the office, and the two towers of pipes that one knows it by from far.
-pub(super) fn power_station() -> Vec<(Vec3, Vec3, Option<Color>)> {
-    const SHEETS: Color = Color::srgb_u8(0xa1, 0xaa, 0xae);
-    const ROOF: Color = Color::srgb_u8(0x97, 0x9f, 0xa2);
-    const CREAM: Color = Color::srgb_u8(0xe7, 0xdc, 0xc6);
-    const PIPES: Color = Color::srgb_u8(0x6d, 0x2a, 0x1c);
-    // They lie inside the parts of the model, at the same places.
-    let tower = |x| (Vec3::new(x, 14.0, 6.2), Vec3::new(1.5, 27.6, 1.5), Some(PIPES));
-    vec![
-        (Vec3::new(0.0, 4.1, -4.1), Vec3::new(25.8, 7.8, 10.4), Some(SHEETS)),
-        (Vec3::new(0.0, 8.6, -4.1), Vec3::new(25.8, 1.2, 8.0), Some(ROOF)),
-        (Vec3::new(0.0, 10.2, -4.1), Vec3::new(20.8, 1.6, 1.3), Some(ROOF)),
-        (Vec3::new(0.0, 1.7, 7.3), Vec3::new(6.0, 3.1, 3.6), Some(CREAM)),
-        tower(-6.4),
-        tower(6.4),
-    ]
-}
-
-/// The fence, the hut, the gate and the sign of the scrapyard. Those of the fence lie between the two
-/// sides of its sheets, so that nobody in the yard sees them.
-pub(super) fn scrapyard() -> Vec<(Vec3, Vec3, Option<Color>)> {
-    const SHEETS: Color = Color::srgb_u8(0x75, 0x52, 0x40);
-    const HUT: Color = Color::srgb_u8(0x4f, 0x5c, 0x58);
-    const IRON: Color = Color::srgb_u8(0x6b, 0x42, 0x30);
-    const SIGN: Color = Color::srgb_u8(0xcf, 0xc4, 0xab);
-    const THIN: f32 = 0.008;
-    let fence =
-        |x, z, wide, deep| (Vec3::new(x, 0.93, z), Vec3::new(wide, 1.74, deep), Some(SHEETS));
-    let post = |x| (Vec3::new(x, 1.42, 3.457), Vec3::new(0.09, 2.8, 0.09), Some(IRON));
-    vec![
-        fence(0.0, -3.557, 8.96, THIN),
-        fence(-4.514, -0.043, THIN, 6.88),
-        fence(4.514, -0.043, THIN, 6.88),
-        fence(-3.56, 3.471, 1.84, THIN),
-        fence(3.56, 3.471, 1.84, THIN),
-        (Vec3::new(-2.82, 1.16, -2.293), Vec3::new(2.04, 2.04, 1.54), Some(HUT)),
-        post(-2.62),
-        post(2.62),
-        (Vec3::new(0.0, 2.8, 3.457), Vec3::new(5.3, 0.08, 0.06), Some(IRON)),
-        (Vec3::new(0.0, 3.17, 3.457), Vec3::new(2.2, 0.5, 0.02), Some(SIGN)),
-    ]
+/// The roof of a small market, with goods on its three front tables.
+fn market_shed() -> Vec<Part> {
+    /// How high the tables are, and how far they stand in front of the middle, in metres.
+    const TABLES: (f32, f32) = (0.93, 1.62);
+    let goods = [
+        ("prop-goods-tomatoes", -3.2),
+        ("prop-goods-peanuts", -2.4),
+        ("prop-goods-greens", 0.0),
+        ("prop-goods-avocados", 2.4),
+        ("prop-goods-tomatoes", 3.2),
+    ];
+    let on = |(name, x)| Part::Model(name, Transform::from_xyz(x, TABLES.0, TABLES.1));
+    [model("building-market-shed")].into_iter().chain(goods.map(on)).collect()
 }
 
 fn building(kind: BuildingKind, edition: u8) -> Vec<Part> {
@@ -197,13 +173,33 @@ fn building(kind: BuildingKind, edition: u8) -> Vec<Part> {
         (BuildingKind::Depot, _) => vec![model("building-warehouse-2")],
         (BuildingKind::BottlingWorks, _) => vec![model("building-bottling-works")],
         (BuildingKind::Factory, _) => vec![model("building-factory")],
+        (BuildingKind::HillHouse, 0) => on_blocks("building-hill-house", 0.32),
+        (BuildingKind::HillHouse, 1) => on_blocks("building-hill-house-2", 0.0),
+        (BuildingKind::HillHouse, _) => {
+            // Between the last step and the terrace, the model has a gap as wide as a hand.
+            let gap =
+                Part::Plain(Vec3::new(3.56, 2.08, 2.74), Vec3::new(0.38, 0.06, 0.16), CONCRETE);
+            on_blocks("building-hill-house-3", 0.25).into_iter().chain([gap]).collect()
+        }
+        (BuildingKind::HillMast, _) => vec![model("building-hill-mast")],
+        (BuildingKind::HillShed, _) => market_shed(),
         // `textured` names their models.
         (
             BuildingKind::MinistryTower
             | BuildingKind::MinistrySlab
             | BuildingKind::MinistryOffice
             | BuildingKind::CouncilHall
-            | BuildingKind::CarvedPoles,
+            | BuildingKind::CarvedPoles
+            | BuildingKind::EarthHouse
+            | BuildingKind::OpenHut
+            | BuildingKind::FisherStatue
+            | BuildingKind::RailwayStatue
+            | BuildingKind::TraderStatue
+            | BuildingKind::RunnerStatue
+            | BuildingKind::OldBaobab
+            | BuildingKind::KapokTree
+            | BuildingKind::CocoaTree
+            | BuildingKind::BananaTree,
             _,
         ) => Vec::new(),
         (BuildingKind::RailwayStation, _) => vec![model("building-station")],
@@ -211,6 +207,8 @@ fn building(kind: BuildingKind, edition: u8) -> Vec<Part> {
         (BuildingKind::MarketGate, _) => vec![model("building-market-gate")],
         (BuildingKind::CoveredMarket, _) => vec![model("building-covered-market")],
         (BuildingKind::LeleMonument, _) => vec![model("building-lele-monument")],
+        (BuildingKind::Cathedral, _) => vec![model("building-cathedral")],
+        (BuildingKind::RoundChurch, _) => vec![model("building-round-church")],
         (BuildingKind::TownHall, _) => vec![model("building-town-hall")],
         (BuildingKind::ParadeStand, _) => vec![model("building-parade-stand")],
         (BuildingKind::OldWagon, _) => vec![model("building-old-wagon")],
@@ -226,21 +224,27 @@ fn building(kind: BuildingKind, edition: u8) -> Vec<Part> {
         (BuildingKind::Floodlight, _) => vec![model("prop-floodlight")],
         (BuildingKind::Goal, _) => vec![model("prop-goal")],
         (BuildingKind::MarketShed, _) => vec![model("building-market-shed-2")],
+        (BuildingKind::RiderMonument, _) => vec![model("building-monument-rider")],
+        (BuildingKind::DrumMonument, _) => vec![model("building-monument-drums")],
+        (BuildingKind::ZebuStatue, _) => vec![model("building-zebu-statue")],
+        (BuildingKind::CattlePen, _) => vec![model("building-cattle-pen")],
+        (BuildingKind::CattleShed, _) => vec![model("building-cattle-shed")],
+        (BuildingKind::CattleRamp, _) => vec![model("building-cattle-ramp")],
+        (BuildingKind::CocoaDryer, _) => vec![model("building-cocoa-dryer")],
+        (BuildingKind::BananaShed, _) => vec![model("building-banana-shed")],
         (BuildingKind::PoliceHut, _) => vec![model("building-police-hut")],
         (BuildingKind::Terrace, 0) => {
             let mut parts = vec![
                 at("prop-parasol-red", -1.95, 0.0, 0.0),
                 at("prop-bottle-crates", 2.1, -0.3, 0.0),
             ];
-            parts.extend(table(-1.95, "prop-chair-red"));
-            parts.extend(table(0.25, "prop-chair-red"));
+            parts.extend(tables(0, ["prop-chair-red"; 2]));
             parts
         }
         (BuildingKind::Terrace, _) => {
             let mut parts =
                 vec![at("prop-parasol-green", 1.95, 0.0, 0.0), at("prop-grill", -2.2, 0.1, 0.0)];
-            parts.extend(table(1.95, "prop-chair-blue"));
-            parts.extend(table(-0.25, "prop-chair-white"));
+            parts.extend(tables(1, ["prop-chair-blue", "prop-chair-white"]));
             parts
         }
         (BuildingKind::Display, 0) => vec![
@@ -326,46 +330,4 @@ fn building(kind: BuildingKind, edition: u8) -> Vec<Part> {
             at("prop-goods-greens", 2.4, 0.2, 0.0),
         ],
     }
-}
-
-fn painted(sign: Sign) -> &'static str {
-    match sign {
-        Sign::Hair => "prop-sign-coiffure",
-        Sign::Tailor => "prop-sign-couture",
-        Sign::Photos => "prop-sign-photo",
-        Sign::Tyres => "prop-sign-pneus",
-        Sign::Menu => "prop-sign-menu",
-        Sign::ForSale => "prop-sign-a-vendre",
-        Sign::Market => "prop-sign-marche",
-        Sign::Milestone => "prop-sign-milestone",
-    }
-}
-
-fn object(kind: ObjectKind) -> Vec<Part> {
-    if kind == ObjectKind::CookingPot {
-        // The pot stands on the stones of the fire.
-        let pot = Transform::from_xyz(0.0, 0.17, 0.0);
-        return vec![model("prop-cooking-fire"), Part::Model("prop-cooking-pot", pot)];
-    }
-    vec![model(match kind {
-        // `flora.rs` grows them.
-        ObjectKind::LargeTree
-        | ObjectKind::SmallTree
-        | ObjectKind::Palm
-        | ObjectKind::BananaPlant
-        | ObjectKind::Bush => return Vec::new(),
-        ObjectKind::PowerPole => "prop-power-pole",
-        // `lamp_post.rs` makes it.
-        ObjectKind::BrokenLamp => return Vec::new(),
-        ObjectKind::Billboard => "prop-billboard",
-        ObjectKind::WashingLine => "prop-washing-line",
-        ObjectKind::CookingPot => "prop-cooking-pot",
-        ObjectKind::Sign(sign) => painted(sign),
-        ObjectKind::RoadSign => "prop-road-sign",
-        ObjectKind::TrafficCone => "prop-traffic-cone",
-        ObjectKind::RoadDivider => "prop-road-divider",
-        ObjectKind::Barrier => "prop-barrier",
-        ObjectKind::Drum => "prop-drum",
-        ObjectKind::Branch => "prop-branch",
-    })]
 }

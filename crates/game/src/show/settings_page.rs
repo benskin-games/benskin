@@ -20,6 +20,7 @@ use crate::{
     view::{CREAM, RIPE_PLANTAIN},
 };
 
+mod bar;
 mod beside_the_bike;
 mod controls;
 mod held;
@@ -32,6 +33,7 @@ mod rows;
 mod title;
 
 pub(crate) use crate::speech::in_language;
+pub use bar::BarPagePlugin;
 pub use input::Press;
 use input::drive;
 pub(crate) use input::{Pressable, pressed_at};

@@ -7,7 +7,7 @@
 use std::ops::Range;
 
 use avian3d::prelude::LinearVelocity;
-use benskin_sim::{relief::Surface, water::LEVEL};
+use benskin_sim::relief::Surface;
 use bevy::prelude::*;
 
 use crate::{
@@ -21,6 +21,7 @@ use crate::{
     sky::{self, Air},
     soil_look,
     stir::{Stirs, Waters},
+    washing::Washing,
     weather::Wetness,
 };
 
@@ -33,10 +34,13 @@ use pool::{Puffs, dust_of, smoke_of, thrown_at};
 /// How many puffs live at once when no tier says it.
 const PUFFS: u16 = 160;
 /// Drops that hit the ground each second in the heaviest rain, for each puff that may live.
-const SPLASHES: f32 = 2.2;
+const SPLASHES: f32 = 2.8;
+/// Clouds of the finest drops that a downpour throws up, each second, for each puff that may live.
+const MIST: f32 = 0.05;
+const MIST_SEEN: Range<f32> = 7.0..26.0;
 /// How far ahead of the camera drops are seen to hit the ground, in metres. The camera is 8 m
 /// behind the bike.
-const SPLASHES_SEEN: Range<f32> = 5.0..20.0;
+const SPLASHES_SEEN: Range<f32> = 5.0..18.0;
 /// Beyond this distance from the camera, nobody sees what a wheel throws up, in metres.
 const WHEELS_SEEN: f32 = 35.0;
 /// Above this height over the ground, the wheels are in the air, in metres.
@@ -58,6 +62,12 @@ const GUSTS_SEEN: Range<f32> = 10.0..34.0;
 /// Puffs of dust for each metre per second that a hit takes from the bike.
 const PUFFS_AT_A_HIT: f32 = 1.3;
 const MOST_AT_A_HIT: u16 = 16;
+/// How often a wet sponge throws drops each second, how hard, how far from the middle
+/// of the bike and how high above it the sponge is, in metres, and how fast it goes to and fro.
+const WASHED: f32 = 14.0;
+const SPONGE_THROWS: f32 = 0.5;
+const SPONGE_AT: Vec2 = Vec2::new(0.35, 0.1);
+const SPONGE_TURNS: f32 = 2.6;
 /// How thick this dust is, from 0 to 1, on a dry street.
 const HIT_DUST: f32 = 0.5;
 
@@ -69,7 +79,10 @@ impl Plugin for PuffsViewPlugin {
         app.init_resource::<Puffs>()
             .init_resource::<Seeds>()
             .add_systems(Startup, prepare)
-            .add_systems(Update, (blow, smoke, burst, draw).chain().after(sky::light_the_street));
+            .add_systems(
+                Update,
+                (blow, smoke, burst, rinse, draw).chain().after(sky::light_the_street),
+            );
     }
 }
 
@@ -89,12 +102,18 @@ fn blow(
     puffs.step(seconds);
     let soils = town.0.soils();
     // Drops hit the water of a river, not its bed.
-    let on_the_ground = |at: Vec2| Vec3::new(at.x, shape.0.height(at.x, at.y).max(LEVEL), at.y);
+    let on_the_ground =
+        |at: Vec2| Vec3::new(at.x, shape.0.height(at.x, at.y).max(waters.open_level(at)), at.y);
 
     let hits = SPLASHES * f32::from(puffs.most) * air.rain();
     for _ in 0..puffs.splashes.take(hits, seconds) {
         let at = puffs.place_ahead(&camera, SPLASHES_SEEN);
         puffs.splash(on_the_ground(at));
+    }
+    let clouds = MIST * f32::from(puffs.most) * air.rain().powi(2);
+    for _ in 0..puffs.mist.take(clouds, seconds) {
+        let at = puffs.place_ahead(&camera, MIST_SEEN);
+        puffs.mist(on_the_ground(at));
     }
     for _ in 0..puffs.gusts.take(GUSTS * air.dust(), seconds) {
         let at = puffs.place_ahead(&camera, GUSTS_SEEN);
@@ -172,6 +191,24 @@ fn burst(
         for _ in 0..count.min(MOST_AT_A_HIT) {
             puffs.dust(ground, knocked.away * knocked.shock.lost(), HIT_DUST * dry, earth);
         }
+    }
+}
+
+/// The water that runs down a bike while someone washes it.
+fn rinse(
+    time: Res<Time>,
+    washing: Option<Res<Washing>>,
+    bike: Option<Single<&Transform, With<Bike>>>,
+    mut puffs: ResMut<Puffs>,
+) {
+    let Some(bike) = bike.filter(|_| washing.is_some_and(|it| it.runs())) else { return };
+    // The sponge goes to and fro, on one side and then on the other.
+    let (along, side) = (time.elapsed_secs() * SPONGE_TURNS).sin_cos();
+    let along = along * bike::WHEELBASE / 2.0;
+    let side = SPONGE_AT.x.copysign(side);
+    for _ in 0..puffs.thrown.take(WASHED, time.delta_secs()) {
+        let at = bike.transform_point(Vec3::new(side, SPONGE_AT.y, along));
+        puffs.kick(at, SPONGE_THROWS, Color::WHITE);
     }
 }
 

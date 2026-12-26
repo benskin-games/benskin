@@ -1,6 +1,6 @@
 """Writes the streets of a drawn town for the game: TOWN=large_town python3 export.py > large-town.toml"""
 
-import math, random, sys, contextlib, io
+import heapq, math, random, sys, tomllib
 import plan as P
 
 rnd = random.Random(5)
@@ -167,13 +167,24 @@ def simple(pts, fixed, tol):
 LIFE, BIGLIFE = P.C["LIFE"], P.C["BIGLIFE"]
 PAVED = P.C.get("PAVED", ())
 QUALITY = P.C.get("QUALITY", {})
+# The lanes of the hill, by their two ends: all others climb between old houses.
+HILL = {
+    ((-350, -650), (-352, -600)): ("homes", 0.5),
+    ((-440, -520), (-400, -570)): ("quiet", 0.2),
+    ((-352, -600), (-160, -580)): ("trade", 0.3),
+    ((-352, -600), (-170, -265)): ("homes", 0.5),
+}
+# how far a small street may leave its drawn line, in metres: houses fill long pieces better
+BENDS = P.C.get("BENDS", 2.2)
+# who lives along a large road with this name, where its quarter does not say it
+LIVES = P.C.get("LIVES", {})
 out = []
 npieces = 0
 laid = set()
 for i, (c, pts, name) in enumerate(R):
     if len(pts) < 2:
         continue
-    p = simple(pts, keep[i], 1.6 if c else 2.2)
+    p = simple(pts, keep[i], 1.6 if c else BENDS)
     p = [q for k, q in enumerate(p) if k == 0 or q != p[k - 1]]
     if len(p) < 2:
         continue
@@ -181,10 +192,13 @@ for i, (c, pts, name) in enumerate(R):
     def life(q):
         e, k = P.quarter(q)
         if name == "hill":
-            return "old-homes"
+            return HILL.get((pts[0], pts[-1]), ("old-homes", 0))[0]
+        if name in LIVES:
+            return LIVES[name]
         if c == 0:
             return None
-        return BIGLIFE.get(k, "avenue" if c == 2 else "homes") if e < 1.05 else "open-road"
+        large = BIGLIFE.get(name, BIGLIFE.get(k, "avenue" if c == 2 else "homes"))
+        return large if e < P.C.get("OUTSIDE", 1.05) else "open-road"
 
     e, k = P.quarter(pts[len(pts) // 2])
     small = rnd.choice(LIFE[k])
@@ -192,6 +206,12 @@ for i, (c, pts, name) in enumerate(R):
     if k in PAVED and c == 0:
         qual = 0.75
     qual = QUALITY.get(name, qual)
+    if name == "hill" and (pts[0], pts[-1]) in HILL:
+        qual = HILL[pts[0], pts[-1]][1]
+    if tuple(round(v, 1) for v in p[0]) in P.C.get("QUIET", ()):
+        small = "quiet"
+    if tuple(round(v, 1) for v in p[0]) in P.C.get("AIRY", ()):
+        small = "new-homes"
     if name[:1] == "!":
         small, qual = name[1:].split()
         qual = float(qual)
@@ -210,8 +230,13 @@ for i, (c, pts, name) in enumerate(R):
     for l, q in runs:
         if l is None:
             continue
+        # a street never turns back on itself: the corner that it passed by comes first
+        for m in range(len(q) - 2):
+            one, two, three = q[m : m + 3]
+            if math.dist(one, three) + math.dist(three, two) < 1.01 * math.dist(one, two):
+                q[m + 1], q[m + 2] = three, two
         npieces += len(q) - 1
-        extra = ", main = true" if name in P.C.get("STRAIGHT", ()) else ""
+        extra = ", main = true" if name in P.C.get("MAIN", P.C.get("STRAIGHT", ())) else ""
         extra += ", paving = true" if (k in PAVED and c == 0) else ""
         nm = name if name not in ("", "x") else ""
         out.append(
@@ -225,9 +250,53 @@ for i, (c, pts, name) in enumerate(R):
                 "  # " + nm if nm and nm != "hill" else "",
             )
         )
+# a stub that nobody can reach leaves
+rows = [tomllib.loads("lanes = [\n" + line + "\n]")["lanes"][0]["points"] for line in out]
+reached = {tuple(rows[0][0])}
+while True:
+    more = {tuple(v) for row in rows if any(tuple(v) in reached for v in row) for v in row} - reached
+    if not more:
+        break
+    reached |= more
+out = [line for line, row in zip(out, rows) if tuple(row[0]) in reached]
 print("pieces", npieces, "lanes", len(out), file=sys.stderr)
 print(
     "# The streets of a town, lane by lane. x goes east and z goes south, in metres.\n# docs/how-to/draw-a-town.md says how it was drawn. A lane that starts or ends on another one has a corner there.\nlanes = ["
 )
 print("\n".join(out))
 print("]")
+# the large power lines follow the best roads from one place of POWER to the next
+ways = {}
+for line in out:
+    row = tomllib.loads("lanes = [\n" + line + "\n]")["lanes"][0]
+    for a, b in zip(row["points"], row["points"][1:]):
+        a, b = tuple(a), tuple(b)
+        ways.setdefault(a, []).append((b, math.dist(a, b) / (0.1 + row["quality"])))
+        ways.setdefault(b, []).append((a, math.dist(a, b) / (0.1 + row["quality"])))
+
+
+def follow(start, end):
+    best = {start: (0, None)}
+    todo = [(0, start)]
+    while todo:
+        cost, here = heapq.heappop(todo)
+        for there, more in ways[here]:
+            if there not in best or cost + more < best[there][0]:
+                best[there] = (cost + more, here)
+                heapq.heappush(todo, (cost + more, there))
+    way = [end]
+    while best[way[-1]][1]:
+        way.append(best[way[-1]][1])
+    return way[::-1]
+
+
+if P.C.get("POWER"):
+    print("\n# The large power lines. The first one starts at the power station, each other one at a line before it.\npower = [")
+    for stops in P.C["POWER"]:
+        # each stop is the corner that is nearest to it
+        stops = [min(ways, key=lambda v: math.dist(v, s)) for s in stops]
+        line = stops[:1]
+        for a, b in zip(stops, stops[1:]):
+            line += follow(a, b)[1:]
+        print("  [%s]," % ", ".join("[%.1f, %.1f]" % v for v in line))
+    print("]")

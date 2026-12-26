@@ -1,10 +1,10 @@
 """The large town. x goes east, z goes south, in metres."""
 # fmt: off
-MAIN=[(560,-1420),(690,-1200),(676,-1000),(650,-830),(572,-670),(552,-500),(550,-330),(556,-160),(606,-10),(672,110),(708,250),(706,390),(728,520),(752,630),(770,790)]
+LARGE=[(560,-1420),(690,-1200),(676,-1000),(650,-830),(572,-670),(552,-500),(550,-330),(556,-160),(606,-10),(672,110),(708,250),(706,390),(728,520),(752,630),(770,790)]
 BROOK=[(1520,-900),(1360,-850),(1230,-790),(1110,-700),(1020,-610),(968,-500),(945,-390),(872,-300),(788,-215),(712,-118),(662,-30),(634,48)]
 WEST=[(-420,-1420),(-330,-1230),(-268,-1090),(-226,-955),(-152,-835),(-98,-710),(-82,-570),(-98,-420),(-80,-290),(-92,-170),(-66,-60),(-74,50),(-108,170),(-150,290),(-182,400),(-178,500),(-200,610),(-190,790)]
 SH=[(-1500,770),(-1000,748),(-820,728),(-650,722),(-500,734),(-380,722),(-290,698),(-190,682),(-90,680),(20,692),(130,712),(260,722),(400,742),(520,752),(630,745),(700,722),(770,712),(840,722),(920,738),(1040,732),(1190,738),(1400,765),(2000,800)]
-RIVERS=[(MAIN,10),(BROOK,2.4),(WEST,2.4)] # points, width in metres
+RIVERS=[(LARGE,10),(BROOK,2.4),(WEST,2.4)] # points, width in metres
 SHORE=SH # [] without a sea
 ART={ # name: (class, points). class 2 = main road, 1 = second road
 'grand boulevard':(2,[(0,-330),(0,-150),(0,30),(0,230)]),
@@ -14,21 +14,21 @@ ART={ # name: (class, points). class 2 = main road, 1 = second road
 'route ouest':(2,[(0,-150),(-95,-168),(-200,-180),(-330,-172),(-450,-130),(-555,-40),(-628,90),(-645,240),(-610,380),(-570,500),(-600,640)]),
 'route de luniversite':(2,[(-200,-180),(-150,-265),(-138,-350),(-135,-460),(-160,-580),(-235,-680),(-345,-745),(-455,-830),(-560,-950),(-640,-1050)]),
 'avenue des ministeres':(2,[(45,-580),(155,-560),(275,-515),(400,-470),(480,-440),(551,-428),(640,-448),(760,-470),(870,-480),(962,-520),(1065,-570),(1185,-610)]),
-'route des usines':(2,[(400,-470),(412,-600),(372,-720),(392,-840),(472,-950),(565,-1015),(677,-1012),(800,-985),(960,-1000),(1185,-1010)]),
+'route des usines':(2,[(400,-470),(412,-600),(372,-720),(392,-840),(472,-950),(565,-1015),(625,-1017),(740,-1000),(800,-985),(960,-1000),(1002,-1001.9),(1138,-1007.9),(1185,-1010)]),
 'lien gare':(1,[(392,-840),(260,-895),(125,-930),(0,-930)]),
 'diagonale':(2,[(400,-470),(325,-365),(225,-270),(110,-195),(0,-150)]),
 'avenue neuve':(2,[(400,-470),(440,-340),(452,-220),(440,-92),(405,40),(345,150),(300,260),(200,350),(60,430)]),
-'avenue de lest':(2,[(0,-150),(130,-128),(280,-122),(440,-92),(573,-105),(650,-128),(712,-118),(810,-92),(940,-60),(1080,-22),(1185,12)]),
+'avenue de lest':(2,[(0,-150),(130,-128),(280,-122),(440,-92),(525,-98),(625,-119),(650,-128),(755,-107),(810,-92),(940,-60),(1080,-22),(1185,12)]),
 'rive est':(1,[(760,-470),(720,-360),(692,-240),(650,-128)]),
 'route du port':(2,[(940,-60),(902,60),(852,180),(832,300),(856,430),(925,535),(1000,650)]),
 'route de lhopital':(1,[(940,-60),(968,-170),(1012,-290),(1072,-400),(1065,-570)]),
 'route du stade':(1,[(345,150),(432,228),(505,325),(562,440),(556,560),(540,668)]),
 'pont du stade':(1,[(505,325),(620,318),(708,322),(832,300)]),
-'route des champs':(1,[(60,430),(-60,428),(-182,412),(-300,372),(-430,362),(-610,380)]),
-'route du vieux quartier':(1,[(0,30),(-73,34),(-190,18),(-330,34),(-480,52),(-628,90)]),
+'route des champs':(1,[(60,430),(-60,428),(-140,418),(-235,393),(-300,372),(-430,362),(-610,380)]),
+'route du vieux quartier':(1,[(0,30),(-40,31),(-125,26),(-190,18),(-330,34),(-480,52),(-628,90)]),
 'route des casses':(1,[(760,-470),(792,-640),(848,-780),(905,-890),(960,-1000)]),
 'piste ouest':(1,[(-345,-745),(-490,-650),(-585,-490),(-600,-290),(-555,-40)]),
-'pont du boulevard':(1,[(45,-580),(-82,-592),(-160,-580)]),
+'pont du boulevard':(1,[(45,-580),(-40,-590),(-125,-588),(-160,-580)]),
 }
 # key=(label, middle, radii, metres between streets along a road, the same between small streets,
 #      wobble 0 (planned) to 0.4 (nobody planned it), kind of houses). '' = no label. Overlap them: quarters must meet.
@@ -74,6 +74,9 @@ casse2=((950, -940), 24, 34, -0.4),
 eglise=((-118, -36), 26, 38, 0.1))
 HILLS=[((-281,-386),165)] # middle, radius: no street grows there by itself
 FIXED=[[(-268.0, -392.0), (-318.0, -412.0), (-366.0, -420.0), (-415.0, -408.0), (-465.0, -412.0)], [(-268.0, -392.0), (-215.0, -408.0), (-178.0, -400.0), (-137, -408)], [(-225.0, -335.0), (-270.0, -312.0), (-325.0, -325.0), (-360.0, -370.0), (-366.0, -420.0), (-340.0, -465.0), (-295.0, -485.0), (-245.0, -478.0)], [(-360.0, -370.0), (-398.0, -340.0), (-435.0, -300.0)], [(-325.0, -325.0), (-318.0, -285.0), (-310.0, -240.0)], [(-340.0, -465.0), (-375.0, -510.0), (-400.0, -570.0)], [(-295.0, -485.0), (-288.0, -535.0), (-270.0, -593.0)], [(-150, -265), (-190, -300), (-225.0, -335.0), (-268.0, -392.0), (-245.0, -478.0), (-205.0, -540.0)], [(-350.0, -650.0), (-352.0, -600.0)], [(-440.0, -520.0), (-484.0, -545.0), (-468.0, -588.0), (-400.0, -570.0)], [(-352.0, -600.0), (-270.0, -593.0), (-160, -580)], [(-352.0, -600.0), (-400.0, -570.0), (-440.0, -520.0), (-465.0, -465.0), (-465.0, -412.0), (-462.0, -360.0), (-435.0, -300.0), (-385.0, -255.0), (-310.0, -240.0), (-230.0, -245.0), (-170.0, -265.0)]] # lanes drawn by hand
+# where no small street goes (x from, to, z from, to): the quarry, the hospital and its wards, the school, the
+# port and its quay, the factories, the university, the power station, the mosque. The first one is a shed
+AREAS=[(354,378,456,486),(968,1184,-996,-764),(974,1040,-290,-177),(1052,1092,-253,-191),(837,941,-144,-80),(1005,1099,561,648),(904,1044,662,705),(424,536,-868,-600),(-456,-280,-1100,-860),(262,338,-836,-788),(886,950,90,168)]
 BOUNDS=(-752,1185,-1150,840)
 SEED=12
 VIEW=(-800,-1190,1230,840)
@@ -100,10 +103,12 @@ def draw_big(d,T,rect,oval,rnd):
     rect(B['eglise'][0],12,28,.1,(190,170,150))
 
 # for export.py: who lives along the small streets of each quarter, and along its large roads (the names of `Life` in the game)
-LIFE=dict(gare=['homes','old-homes','trade'],univ=['homes','quiet'],usines=['quiet','homes'],casses=['old-homes','quiet'],minist=['homes'],resid=['estate'],carr=['quiet'],vieux=['old-homes']*6+['trade','quiet'],centre=['homes','homes','trade'],neuf=['new-homes']*3+['homes'],hop=['homes'],mosq=['old-homes']*5+['trade'],march=['trade','old-homes','old-homes','homes'],stade=['homes'],pech=['old-homes'],port=['quiet'],bas=['lowland'],champs=['quiet'],cnord=['homes','homes','old-homes'],rive=['estate','homes'],nord=['homes','old-homes'],estmid=['homes'],sud=['old-homes','homes'],ouest=['old-homes'])
-BIGLIFE=dict(gare='station',centre='axis',minist='ministries',resid='estate',march='trade',cnord='avenue',champs='open-road',carr='open-road',usines='avenue',casses='homes')
+LIFE=dict(gare=['homes','old-homes','trade'],univ=['homes','quiet'],usines=['works','works'],casses=['old-homes','quiet'],minist=['homes'],resid=['estate'],carr=['quiet'],vieux=['old-homes']*6+['trade','quiet'],centre=['homes','homes','trade'],neuf=['new-homes']*3+['homes'],hop=['homes'],mosq=['old-homes']*5+['trade'],march=['trade','old-homes','old-homes','homes'],stade=['homes'],pech=['old-homes'],port=['quiet'],bas=['lowland'],champs=['quiet'],cnord=['homes','homes','old-homes'],rive=['estate','homes'],nord=['homes','old-homes'],estmid=['homes'],sud=['old-homes','homes'],ouest=['old-homes'])
+BIGLIFE=dict(gare='station',centre='axis',minist='ministries',resid='estate',march='trade',cnord='avenue',champs='open-road',carr='open-road',usines='works',casses='homes')
 PAVED=('resid','rive') # their small streets have paving stones
-QUALITY={'grand boulevard':.45,'diagonale':.25} # 0 is bare earth, 1 smooth asphalt
+QUALITY={'grand boulevard':.4,'diagonale':.25} # 0 is bare earth, 1 smooth asphalt
+# the large power lines, from place to place. The first one starts at the power station, each other one on a line before it
+POWER=[[(392,-840),(0,-930),(-7,-1030)],[(392,-840),(414,-484)],[(414,-484),(45,-580),(-160,-580)],[(414,-484),(760,-470),(1065,-570)],[(45,-580),(0,-330),(0,-150),(0,230),(60,430)],[(0,-150),(440,-92),(940,-60),(902,60),(832,300),(1000,650)],[(440,-92),(345,150),(505,325)],[(0,-150),(-330,-172),(-628,90),(-610,380)]]
 def edit(R,keep):
     # R: [class, points, name] of each street. keep: the corners of each one that must stay
     import sys
@@ -133,3 +138,27 @@ def edit(R,keep):
     own([(458.0,258.3),(385.0,330.0),(385.0,352.0),(385.0,400.0),(385.0,471.0),(385.0,500.0)],'trade',.6)
     own([(358.8,504.0),(385.0,500.0),(480.0,490.0),(563.2,456.1)],'old-homes',.05)
     own([(366.8,358.8),(385.0,352.0)],'old-homes',.25)
+    # bridges of planks, which the people of the old quarter built themselves
+    own([(-126.2,130.1),(-72.0,111.7)],'old-homes',.15)
+    own([(-93.9,-48.7),(0.0,-62.7)],'old-homes',.15)
+    own([(-178.9,152.9),(-80.9,176.3)],'old-homes',.15)
+    # behind the school
+    own([(968.0,-170.0),(900.0,-166.0),(820.0,-144.0)],'homes',.3)
+    for i,(c,q,n) in enumerate(R):
+        if c or n[:1]=='!' or not q: continue
+        if sorted((q[0],q[-1]))==[(0.0,-124.0),(42.6,-142.1)]: R[i]=(c,[],n);continue
+        parts=[[]]
+        for v in q:
+            if any(a<v[0]<b and e<v[1]<f for a,b,e,f in AREAS): parts.append([])
+            else: parts[-1].append(v)
+        if len(parts)==1: continue
+        R[i]=(c,[],n)
+        for part in parts:
+            if len(part)>1: R.append((c,part,n));keep.append(set(keep[i])&set(part)|{part[0],part[-1]})
+    # the factories: a lane past the power station, a loop for the trucks with a dark short cut through
+    # it, and two lanes where the workers live, one of them over the river. They come last, so that no other street changes.
+    own([(378.7,-800.7),(352.0,-790.0),(332.0,-797.0),(326.0,-815.0),(326.0,-840.0),(331.2,-865.5)],'works',.35)
+    own([(382.8,-680.4),(432.0,-672.0),(474.0,-690.0),(490.0,-735.0),(487.0,-790.0),(462.0,-832.0),(413.7,-879.1)],'works',.45)
+    own([(372.0,-760.4),(431.0,-752.0),(489.0,-757.0)],'quiet',.1)
+    own([(490.0,-735.0),(530.0,-727.0),(562.0,-713.0),(616.0,-686.5),(629.7,-655.3)],'homes',.3)
+    own([(412.0,-600.0),(470.0,-613.0),(530.0,-645.0),(540.0,-690.0),(530.0,-727.0)],'homes',.2)

@@ -65,6 +65,11 @@ do the owner of the bike and the mechanic at their work.
 Whoever jumped or fell walks back to their place, around whatever stands in the way. While a bike stands there, they
 wait beside it. Try it with `just demo crash market`.
 
+### People who walk through the town
+
+They follow the same rule. No child falls, and neither does a mother with her baby or a woman who expects one. The
+others of the group wait until whoever fell is back with them. See [People of the town](townsfolk.md).
+
 ### Who lies there
 
 | Who | Slides for 1.5 s, then lies there for | Gets up in |
@@ -118,6 +123,17 @@ street, or looks for a way between the houses. After three nights the power comp
 The cables of the pole come down with it, and a low wire that it held stops nobody until it stands.
 A pole turns solid only when no bike and no driver is under it.
 
+### Pay for the repair
+
+A driver within 5 m of the pole or its cables can pay the crew of the power company. He is on foot, or
+on the bike at rest. A button shows the price. The key R does the same, but it mends a small part of the
+bike first. The crew takes 12 seconds, and the street opens once the pole stands. The price is
+`repair` under `[poles]` in `data/tariffs.toml`. Whoever cannot pay takes another street.
+
+Each saved game keeps the poles that lie in the text `poles`: where each one stood, where it points, its
+height and the nights left. A pole that is paid for stands at the next start.
+Each map has its own part of that text. The nights pass on every map, also where the player is not.
+
 ## Where the code is
 
 | File in `crates/game/src` | Does |
@@ -133,7 +149,11 @@ A pole turns solid only when no bike and no driver is under it.
 | `show/air_wave.rs`, `air_wave.wesl` | Bends the picture for the shock wave |
 | `show/rocks.rs` | Rocks cars, trees, zebus and handcarts |
 | `play/fallen_poles.rs` | Lets a pole fall, and closes the street |
+| `play/fallen_poles/repair.rs` | Takes the money, and puts the pole up |
+| `play/fallen_poles/memory.rs` | Keeps the poles between two starts |
+| `play/fallen_poles/elsewhere.rs` | Keeps the poles of the other maps |
 | `show/poles_view.rs` | Shows the torn cables |
+| `show/poles_view/button.rs`, `show/pay_button.rs` | Show the button with the price |
 | `wares.rs` | Says how heavy each part of a stall is |
 | `show/tumble.rs` | Bends the bones of whoever falls |
 | `show/view/jolt.rs` | Shakes the camera |

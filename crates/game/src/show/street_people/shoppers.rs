@@ -15,10 +15,10 @@ use crate::{
     bike::{Bike, Driven},
     bystanders::{Astray, Bystander, ground_of},
     client::Passenger,
+    figure::someone,
     footing::Footing,
     ground::Shape,
     noise::Hears,
-    officers::someone,
     on_foot::Player,
     onlookers,
     pedestrians::Pedestrian,
@@ -195,7 +195,7 @@ fn come_and_go(
             Going::default(),
             DrawnNear(DRAWN),
             Hears::new(Hearer::Person, number.into()),
-            Bystander { can_fall: can_fall(model) },
+            Bystander { can_fall: can_fall(model), has_own_way: false },
         ));
         body.with_child((StandIn, plain.0.clone(), plain.1.clone()));
         let model = (model, Variant { coat: number / 10, number });

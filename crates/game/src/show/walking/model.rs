@@ -2,7 +2,10 @@
 
 use std::{f32::consts::FRAC_PI_2, time::Duration};
 
-use benskin_sim::{checkpoint::Officer, quality::Level};
+use benskin_sim::{
+    checkpoint::Officer,
+    quality::{Level, Platform},
+};
 use bevy::prelude::*;
 
 use super::clips::{
@@ -162,10 +165,10 @@ impl Model {
         }
     }
 
-    /// Whether it has a light copy, with fewer triangles. The driver and the small things
-    /// have none, and the light levels never show the animals of [`strays`](crate::strays).
+    /// Whether it has a light copy, with fewer triangles. The driver has none, and
+    /// the light levels never show the animals of [`strays`](crate::strays).
     pub(super) fn has_a_light_copy(self) -> bool {
-        !matches!(self, Self::Driver | Self::Football | Self::Tyre)
+        !matches!(self, Self::Driver)
             && !matches!(self, Self::Cat | Self::Duck | Self::Egret | Self::Donkey | Self::Camel)
     }
 
@@ -179,7 +182,11 @@ impl Model {
         {
             return format!("models/{}-fine.glb", self.name());
         }
-        let is_light = level.is_some_and(Level::is_light) && self.has_a_light_copy();
+        // The package of a phone leaves the other file out: see `scripts/pack-models.mjs`.
+        let is_on_a_phone =
+            matches!(self, Self::Neighbour(_)) && Platform::of_this_build() == Platform::Phone;
+        let is_light =
+            is_on_a_phone || level.is_some_and(Level::is_light) && self.has_a_light_copy();
         format!("models/{}{}.glb", self.name(), if is_light { "-light" } else { "" })
     }
 
@@ -255,7 +262,7 @@ impl Model {
             Self::Pedestrian(who) => Some(who.walking()),
             Self::Neighbour(who) => Some(who.walking()),
             Self::Accomplice | Self::Bandit | Self::Rider(_) => Some(("walk", 1.44)),
-            Self::Worker(Worker::Mechanic) => Some(("walk", MECHANIC_WALKS)),
+            Self::Worker(Worker::Mechanic | Worker::Washer) => Some(("walk", MECHANIC_WALKS)),
             Self::Worker(Worker::StallOwner) => Some(("walk", 1.36)),
             Self::Worker(_)
             | Self::Handcart
@@ -307,7 +314,7 @@ impl Model {
             Self::Worker(who) => match who {
                 Worker::StallOwner => &[ANGER],
                 Worker::NightGuard => &[SIT],
-                Worker::Mechanic => &[KNEEL, MEND],
+                Worker::Mechanic | Worker::Washer => &[KNEEL, MEND],
                 Worker::GrillCook | Worker::BikeOwner => &[],
             },
             Self::Driver => &[PAY, KNEEL, MEND],

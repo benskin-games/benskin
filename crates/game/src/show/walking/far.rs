@@ -20,7 +20,7 @@ use crate::{
 
 /// From the camera to those who are far, in metres: on the Medium level, and on the Strong one, where a
 /// street has more people.
-const FAR: f32 = 20.0;
+const FAR: f32 = 10.0;
 const FAR_WHEN_STRONG: f32 = 40.0;
 /// Someone who comes back is near only this much closer, so that nobody flickers, in metres.
 const COMES_BACK: f32 = 2.0;
@@ -39,7 +39,7 @@ pub(crate) fn is_far(level: Level, was_far: bool, distance: f32) -> bool {
 /// Whether someone at this distance wears the welded copy. On the highest level, nobody does.
 fn is_welded(level: Level, was_welded: bool, distance: f32) -> bool {
     let far = match level {
-        Level::Least | Level::Light => 14.0,
+        Level::Least | Level::Light => 11.0,
         Level::Medium => 22.0,
         Level::Strong => 70.0,
         Level::Full => return false,
@@ -65,8 +65,17 @@ pub(super) struct LightCopies {
 }
 
 impl LightCopies {
+    /// Starts to load the light copy of someone who comes, on a level that shows it to who is far away.
+    /// Until it is there, they would show all their triangles from afar.
+    pub(super) fn expect(&mut self, model: Model, level: Level, assets: &AssetServer) {
+        if model.has_a_light_copy() && is_far(level, false, f32::INFINITY) {
+            let load = || assets.load(model.file_on(Some(Level::Light)));
+            self.files.entry(model).or_insert_with(load);
+        }
+    }
+
     /// The mesh of the light copy, once it is loaded. The first ask starts to load it.
-    fn mesh(
+    pub(super) fn mesh(
         &mut self,
         &Body { model, ref part, .. }: &Body,
         (assets, files, shapes): (&AssetServer, &Assets<Gltf>, &Assets<GltfMesh>),
@@ -81,7 +90,11 @@ impl LightCopies {
     }
 
     /// The welded copy of this light copy. The first ask makes it.
-    fn weld(&mut self, light: &Handle<Mesh>, shapes: &mut Assets<Mesh>) -> Option<Handle<Mesh>> {
+    pub(super) fn weld(
+        &mut self,
+        light: &Handle<Mesh>,
+        shapes: &mut Assets<Mesh>,
+    ) -> Option<Handle<Mesh>> {
         if let Some(known) = self.welded.get(&light.id()) {
             return known.clone();
         }
@@ -91,17 +104,18 @@ impl LightCopies {
     }
 }
 
+/// Also for whoever is hidden: they would show all their triangles in the frame in which they come.
 pub(super) fn thin_out_the_far(
     tier: Option<Res<QualityChoice>>,
     assets: (Res<AssetServer>, Res<Assets<Gltf>>, Res<Assets<GltfMesh>>),
     (mut copies, mut shapes): (ResMut<LightCopies>, ResMut<Assets<Mesh>>),
     eye: Single<&GlobalTransform, Eye>,
-    mut bodies: Query<(&Body, &GlobalTransform, &InheritedVisibility, &mut Mesh3d)>,
+    mut bodies: Query<(&Body, &GlobalTransform, &mut Mesh3d)>,
 ) {
     let level = quality::now(tier);
-    for (body, place, is_seen, mut mesh) in &mut bodies {
+    for (body, place, mut mesh) in &mut bodies {
         let distance = eye.translation().distance(place.translation());
-        let next = if is_seen.get() && body.model.has_a_light_copy() {
+        let next = if body.model.has_a_light_copy() {
             let light = if level.is_light() {
                 Some(body.whole.clone())
             } else if is_far(level, mesh.0 != body.whole, distance) {
@@ -134,7 +148,7 @@ mod tests {
     fn the_middle_levels_thin_out_the_far() {
         let far = |level| is_far(level, false, 50.0);
         assert_eq!(Level::ALL.map(far), [false, false, true, true, false]);
-        assert!(!is_far(Level::Medium, false, 10.0) && !is_far(Level::Strong, false, 30.0));
+        assert!(!is_far(Level::Medium, false, 7.0) && !is_far(Level::Strong, false, 30.0));
     }
 
     #[test]
@@ -149,6 +163,6 @@ mod tests {
 
     #[test]
     fn nobody_flickers_at_the_limit() {
-        assert!(!is_far(Level::Medium, false, 19.0) && is_far(Level::Medium, true, 19.0));
+        assert!(!is_far(Level::Medium, false, 9.0) && is_far(Level::Medium, true, 9.0));
     }
 }

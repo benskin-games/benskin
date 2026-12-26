@@ -1,6 +1,9 @@
 //! The roads that shape the ground at one place, and which of them has paving stones there.
 
-use super::{Relief, patterns::ASPHALT_HALF_WIDTH};
+use super::{
+    Relief,
+    patterns::{ASPHALT_HALF_WIDTH, groove, ruts},
+};
 use crate::map::{HALF_WIDTH, smooth};
 
 /// Another street starts beside the road of the main street, between these distances.
@@ -16,11 +19,19 @@ pub(super) struct Road {
     pub(super) along: f32,
     /// Whether paving stones cover it.
     pub(super) paving: bool,
+    /// Whether it is a path: one groove in bare earth.
+    pub(super) is_path: bool,
     /// Where two roads meet, the better one goes on.
     quality: f32,
 }
 
 impl Road {
+    /// How deep wheels wore the earth here.
+    pub(super) fn worn(&self, seed: u32) -> f32 {
+        let rule = if self.is_path { groove } else { ruts };
+        rule(seed, self.across, self.along)
+    }
+
     /// About how far inside the road a place is, in metres. It is negative beside it.
     pub(super) fn inside(&self) -> f32 {
         let share = (self.share - 0.5) * EDGE_FROM_SHARE;
@@ -55,6 +66,7 @@ impl Relief {
             across: x,
             along: z,
             paving: false,
+            is_path: false,
             quality: f32::MAX,
         });
         let (from, to) = LEAVES_THE_MAIN_ROAD;
@@ -70,6 +82,7 @@ impl Relief {
                 across: place.across,
                 along,
                 paving: street.paving,
+                is_path: street.is_path(),
                 quality: street.quality,
             };
             (place.beyond < HALF_WIDTH).then_some(road)

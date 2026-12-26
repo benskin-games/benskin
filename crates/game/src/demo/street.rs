@@ -90,7 +90,7 @@ pub(super) const PEOPLE: &[Unit] = &[
 
 fn live(app: &mut App, scene: &mut Scene, hour: f32) {
     scene.hour = hour;
-    app.insert_resource(Townsfolk::default());
+    app.insert_resource(Townsfolk::default()).insert_resource(Cars::default());
 }
 
 fn animal(app: &mut App, beast: Beast, nature: Nature) {

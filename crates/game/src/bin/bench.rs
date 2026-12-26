@@ -7,7 +7,9 @@ use benskin::{
     SimulationPlugin,
     adapters::MemoryStore,
     air_wave::AirWavePlugin,
+    bar_view::BarViewPlugin,
     bench::RidePlugin,
+    beyond::BeyondPlugin,
     bike::{Bike, Fitted},
     bike_joined::BikeJoinedPlugin,
     bike_mirrors::BikeMirrorsPlugin,
@@ -25,10 +27,15 @@ use benskin::{
     daylight,
     driver_view::DriverViewPlugin,
     floored_view::FlooredViewPlugin,
+    focus_view::FocusViewPlugin,
     foot_down::FootDownViewPlugin,
+    forest_view::ForestViewPlugin,
+    foundations::FoundationsPlugin,
     groves_view::GrovesViewPlugin,
     kick_view::KickViewPlugin,
     kit_view::KitViewPlugin,
+    moving_view::MovingViewPlugin,
+    mud_view::MudViewPlugin,
     on_foot_view::OnFootViewPlugin,
     onlookers::OnlookersPlugin,
     onlookers_view::OnlookersViewPlugin,
@@ -50,9 +57,11 @@ use benskin::{
     street_people::StreetPeoplePlugin,
     theft::TheftPlugin,
     theft_view::TheftViewPlugin,
+    tired::TiredPlugin,
     town_view::TownViewPlugin,
     townsfolk::TownsfolkPlugin,
     townsfolk_view::TownsfolkViewPlugin,
+    travel,
     travel_view::TravelViewPlugin,
     view::ViewPlugin,
     walking::WalkingPlugin,
@@ -112,10 +121,11 @@ fn bench() -> Result<AppExit, Box<dyn std::error::Error>> {
         .add_plugins((
             ViewPlugin,
             (BikeViewPlugin, BikeMirrorsPlugin),
-            (BikeMotionPlugin, BikeJoinedPlugin),
+            (BikeMotionPlugin, BikeJoinedPlugin, MudViewPlugin),
             (BreakageViewPlugin, WaresViewPlugin),
             // One call takes 15 plugins at most.
-            (TownViewPlugin, WeedsPlugin, GrovesViewPlugin),
+            (TownViewPlugin, WeedsPlugin, ForestViewPlugin, GrovesViewPlugin, BeyondPlugin),
+            FoundationsPlugin,
             PropsViewPlugin,
             PurseViewPlugin,
             RunawayViewPlugin,
@@ -129,18 +139,26 @@ fn bench() -> Result<AppExit, Box<dyn std::error::Error>> {
         .add_plugins((
             StreetPeoplePlugin,
             KitViewPlugin,
+            MovingViewPlugin,
             KickViewPlugin,
             OnFootViewPlugin,
+            BarViewPlugin,
             PolesViewPlugin,
             TravelViewPlugin,
             YardsViewPlugin,
         ))
+        .add_plugins((TiredPlugin, FocusViewPlugin))
         .insert_resource(camera.unwrap_or_default());
     } else {
         app.add_plugins((MinimalPlugins, LogPlugin::default(), TransformPlugin));
     }
+    app.add_plugins((SimulationPlugin, YardsPlugin));
+    // Before the ride, which asks how long the main street is.
+    let region = travel::asked_region();
+    if let Some(region) = region {
+        travel::start_on(&mut app, region);
+    }
     app.add_plugins((
-        (SimulationPlugin, YardsPlugin),
         RidePlugin { in_the_market, ..default() },
         BenchPlugin::for_platform(options, platform.name())?,
     ))
@@ -200,6 +218,9 @@ fn bench() -> Result<AppExit, Box<dyn std::error::Error>> {
     if let Some(camera) = camera.filter(|_| has_picture) {
         let note = format!("seen from the camera {}", camera.name());
         app.world_mut().resource_mut::<Scene>().notes.push(note);
+    }
+    if let Some(region) = region {
+        app.world_mut().resource_mut::<Scene>().notes.push(format!("on the map {}", region.key()));
     }
     if let Some(hour) = daylight::asked_hour() {
         app.insert_resource(FirstHour(hour));

@@ -19,19 +19,19 @@ use crate::{
 };
 
 /// Height of the sign, in metres.
-const HEIGHT: f32 = 0.7;
+pub(super) const HEIGHT: f32 = 0.7;
 /// Room between the head and the sign, in metres. The driver in front is taller than the client,
 /// and would hide a lower sign.
 const GAP: f32 = 0.45;
 /// From the middle of a client to the middle of the sign, in metres.
-const ABOVE: f32 = client::SIZE.y / 2.0 + GAP + HEIGHT / 2.0;
+pub(super) const ABOVE: f32 = client::SIZE.y / 2.0 + GAP + HEIGHT / 2.0;
 /// How long the angry face stays after its client got off, in seconds.
 const ANGRY_SECONDS: f32 = 2.0;
 
 /// The side of the box in which the faces are drawn. `icons/mood-*.svg` in the `benskin-assets`
 /// repository has the same box and the same shapes: `x` goes right and `y` goes down.
 const BOX: f32 = 64.0;
-const MIDDLE: Vec2 = Vec2::splat(BOX / 2.0);
+pub(super) const MIDDLE: Vec2 = Vec2::splat(BOX / 2.0);
 /// Room between two layers of a face, in metres, so that they never flicker.
 const LAYER: f32 = 0.005;
 
@@ -47,7 +47,7 @@ pub struct AngryFace {
 
 /// Turns towards the camera.
 #[derive(Component)]
-struct FacesCamera;
+pub(super) struct FacesCamera;
 
 /// The two faces, shared by all clients.
 #[derive(Resource)]
@@ -204,7 +204,7 @@ fn angry_face() -> Mesh {
 }
 
 /// Corners around `middle`, clockwise from the top.
-fn ring(middle: Vec2, corners: u8, radius: impl Fn(u8) -> f32) -> Vec<Vec2> {
+pub(super) fn ring(middle: Vec2, corners: u8, radius: impl Fn(u8) -> f32) -> Vec<Vec2> {
     (0..corners)
         .map(|corner| {
             let turn = TAU * f32::from(corner) / f32::from(corners);
@@ -215,7 +215,7 @@ fn ring(middle: Vec2, corners: u8, radius: impl Fn(u8) -> f32) -> Vec<Vec2> {
 
 /// Flat shapes on top of each other. Every shape lists its corners clockwise.
 #[derive(Default)]
-struct Drawing {
+pub(super) struct Drawing {
     positions: Vec<[f32; 3]>,
     colors: Vec<[f32; 4]>,
     layer: f32,
@@ -223,7 +223,7 @@ struct Drawing {
 
 impl Drawing {
     /// Fills a shape that has no corner hidden from its middle, one layer above the last one.
-    fn fill(&mut self, corners: &[Vec2], color: Color) {
+    pub(super) fn fill(&mut self, corners: &[Vec2], color: Color) {
         let middle = corners.iter().sum::<Vec2>() / corners.len() as f32;
         let color = color.to_linear().to_f32_array();
         let place = |point: Vec2| {
@@ -239,19 +239,19 @@ impl Drawing {
     }
 
     /// Fills a shape, with a dark edge this wide on both sides of its outline.
-    fn outlined(&mut self, corners: &[Vec2], edge: f32, color: Color) {
+    pub(super) fn outlined(&mut self, corners: &[Vec2], edge: f32, color: Color) {
         self.fill(&grown(corners, edge), CHARCOAL);
         self.fill(&grown(corners, -edge), color);
     }
 
-    fn line(&mut self, points: &[Vec2], width: f32, color: Color) {
+    pub(super) fn line(&mut self, points: &[Vec2], width: f32, color: Color) {
         for (&from, &to) in points.iter().zip(points.iter().skip(1)) {
             let side = outwards(from, to) * width / 2.0;
             self.fill(&[from + side, to + side, to - side, from - side], color);
         }
     }
 
-    fn mesh(self) -> Mesh {
+    pub(super) fn mesh(self) -> Mesh {
         Mesh::new(PrimitiveTopology::TriangleList, RenderAssetUsages::default())
             .with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, self.positions)
             .with_inserted_attribute(Mesh::ATTRIBUTE_COLOR, self.colors)

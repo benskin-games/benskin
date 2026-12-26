@@ -7,12 +7,20 @@ use benskin_sim::{
 };
 use bevy::{ecs::system::RunSystemOnce, time::TimeUpdateStrategy};
 
-use super::*;
-use crate::{SimulationPlugin, bike::Bike, mirror::Eye, view::ViewPlugin};
+use super::{pace::Pace, *};
+use crate::{
+    SimulationPlugin,
+    bike::Bike,
+    groves_view::{Around, GrovesViewPlugin},
+    mirror::Eye,
+    view::ViewPlugin,
+};
 
 const FRAME: Duration = Duration::from_millis(25);
-/// Without optimisation, and with other tests on the same cores, other threads need longer for the same work.
-const PACE: u32 = if cfg!(debug_assertions) { 2 } else { 1 };
+/// Without optimisation, other threads need longer for the same work.
+const LONGER: u32 = if cfg!(debug_assertions) { 2 } else { 1 };
+/// The picture opens within this time, on a free machine.
+const OPENS: Duration = Duration::from_secs(120);
 /// The far town is looked at up to here, in metres. Without optimisation, other threads need many times
 /// longer to join it.
 const FAR_ENOUGH: f32 = if cfg!(debug_assertions) { 400.0 } else { near::AT_THE_START };
@@ -24,8 +32,7 @@ fn every_look_comes_and_goes_little_by_little() {
     for level in Level::ALL {
         for look in Look::all() {
             for drives in [false, matches!(look, Look::Vehicle(_))] {
-                let shown: Vec<_> = (0..3)
-                    .take(looks_of(look, drives))
+                let shown: Vec<_> = looks_of(look, drives)
                     .map(|detail| range(look, detail, level, drives))
                     .collect();
                 for pair in shown.windows(2) {
@@ -54,6 +61,7 @@ fn town_on(choice: QualityChoice) -> App {
         SimulationPlugin,
         ViewPlugin,
         TownViewPlugin,
+        GrovesViewPlugin,
     ))
     .insert_resource(choice)
     .insert_resource(TimeUpdateStrategy::ManualDuration(FRAME));
@@ -97,34 +105,36 @@ fn missing(app: &mut App) -> Vec<String> {
     app.world_mut().run_system_once(find).unwrap()
 }
 
-/// On a full turbo, with as much time for other threads as on a real ride.
+/// On a full turbo. Other threads can do as much work as on a real ride, however busy the machine is.
 #[test]
 fn nothing_appears_in_front_of_a_fast_bike() {
     use {Platform::*, Quality::*};
+    let pace = Pace::start();
     for (tier, platform) in [(Low, Phone), (Low, Computer), (High, Computer)] {
         let mut app = town_on(QualityChoice { tier, platform });
         app.update();
         put_the_bike(&mut app, WAY.0);
-        let start = Instant::now();
+        let mut waits = Duration::ZERO;
         while app.world().resource::<Veil>().is_closed() {
-            assert!(start.elapsed() < Duration::from_secs(120), "the picture stays dark");
-            app.update();
-            std::thread::sleep(FRAME);
+            assert!(waits < OPENS, "the picture stays dark");
+            pace.give(FRAME * LONGER, || app.update());
+            waits += FRAME * LONGER;
         }
-        println!("{tier:?} on a {platform:?}: the picture opens after {:?}", start.elapsed());
+        assert!(app.world().resource::<Around>().is_there(), "no plants when the picture opens");
+        println!("{tier:?} on a {platform:?}: the picture opens after {waits:?}, {pace:?}");
         app.update();
         let step = (WAY.1 - WAY.0).normalize() * turbo::TOP_SPEED * FRAME.as_secs_f32();
         for number in 0..(WAY.0.distance(WAY.1) / step.length()) as u16 {
-            let frame = Instant::now();
             let at = WAY.0 + step * f32::from(number);
             put_the_bike(&mut app, at);
-            app.update();
-            let missing = missing(&mut app);
+            let missing = pace.give(FRAME * LONGER, || {
+                app.update();
+                missing(&mut app)
+            });
             assert!(
                 missing.is_empty(),
                 "{tier:?} on a {platform:?}, the bike at {at}: {missing:?}"
             );
-            std::thread::sleep((FRAME * PACE).saturating_sub(frame.elapsed()));
         }
     }
 }

@@ -8,15 +8,14 @@ use benskin_sim::{map, tariffs::Tariffs, wallet::Wallet};
 use bevy::prelude::*;
 
 use crate::{
-    bike::Bike,
     busy::Paid,
     client::{Client, RideLost},
     ground::{Shape, Town},
     on_foot::OnFoot,
-    parts::Damage,
     runaway::{self, ChaseOver, Prices},
     seeds::Seeds,
     theft::night::Night,
+    tired::WokeUp,
     travel::{MapStage, OnEachMap},
     weather::{self, Day, DaysBefore},
 };
@@ -114,6 +113,9 @@ pub struct Kiosk;
 pub struct Evening {
     /// In FCFA.
     pub fee: i64,
+    /// Whether the driver slept. Only sleep makes him rested and sober: who works all night pays the
+    /// owner in the morning all the same.
+    pub slept: bool,
 }
 
 /// Counts the money, and lets the player deposit it.
@@ -191,31 +193,31 @@ fn deposit(
     }
 }
 
-/// The bike is repaired overnight, even on credit. The next morning comes at once, with its own
-/// weather. The day ends when its time is over, or when the driver [sleeps](Night), if they can.
+/// The next morning comes at once, with its own weather, and a broken bike stays broken. The day ends
+/// when the driver [sleeps](Night). Who rides through the whole night pays the owner in the morning
+/// too. Where nobody can sleep, the day ends when its time is over.
 pub(crate) fn end_the_day(
     (prices, seeds): (Res<Prices>, Res<Seeds>),
     night: Option<ResMut<Night>>,
     mut day: ResMut<Day>,
-    mut bike: Single<&mut Damage, With<Bike>>,
     mut purse: ResMut<Purse>,
     mut evening: MessageWriter<Evening>,
-    mut days: ResMut<DaysBefore>,
+    (mut days, woke_up): (ResMut<DaysBefore>, Option<ResMut<WokeUp>>),
 ) {
     let tariffs: &Tariffs = &prices.0;
-    let is_over = match night {
+    let rested = match night {
         Some(mut night) => take(&mut night.sleeps),
         None => day.second() >= tariffs.time.day,
     };
-    if !is_over {
+    if !rested && !day.is_the_next_morning() {
         return;
     }
+    if !rested && let Some(mut woke_up) = woke_up {
+        woke_up.0 = woke_up.now(&day);
+    }
     let mut fee = 0;
-    purse.update(|wallet| {
-        bike.0.repair_overnight(wallet, tariffs);
-        fee = wallet.end_the_day(tariffs);
-    });
-    evening.write(Evening { fee });
+    purse.update(|wallet| fee = wallet.end_the_day(tariffs));
+    evening.write(Evening { fee, slept: rested });
     info!("the day is over, and the owner takes {fee} FCFA");
     days.0 = days.0.saturating_add(1);
     *day = weather::morning_after(days.0, &seeds, tariffs);

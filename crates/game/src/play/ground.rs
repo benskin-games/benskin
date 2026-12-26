@@ -30,6 +30,7 @@ use grid::main_columns;
 pub use grid::{
     Grid, ROWS, SIDE_CELLS, WITH_A_STREET, columns, even, smooth_grid, stretches, yards, yards_grid,
 };
+pub(crate) use grid::{YARD_CELLS, squares};
 
 /// Length of a piece along its street, in metres.
 pub const PIECE_LENGTH: f32 = 20.0;
@@ -149,12 +150,7 @@ enum State {
 impl Stretch {
     fn new(pieces: Vec<Piece>) -> Self {
         let areas = pieces.iter().map(Piece::area);
-        let area = areas
-            .reduce(|one, other| Area {
-                low: (one.low.0.min(other.low.0), one.low.1.min(other.low.1)),
-                high: (one.high.0.max(other.high.0), one.high.1.max(other.high.1)),
-            })
-            .unwrap_or(Area::around((0.0, 0.0), (0.0, 0.0)));
+        let area = areas.reduce(Area::with).unwrap_or(Area::around((0.0, 0.0), (0.0, 0.0)));
         Self { pieces, area, state: State::Away }
     }
 

@@ -3,11 +3,15 @@
 use benskin_sim::map::BuildingKind;
 
 use self::homes::{FLATS, HOUSES, ROOMS, TWO_STOREYS, UNFINISHED, VILLAS};
+pub(super) use self::landmarks::ROUND_CHURCH;
 use super::{Block, Plan, UP};
 
+mod cattle;
+mod hill;
 mod homes;
 mod landmarks;
 mod ministries;
+mod village;
 mod works;
 
 /// How high the thin posts of a veranda reach, in metres.
@@ -36,7 +40,10 @@ pub(super) fn of(kind: BuildingKind, variant: u8) -> Option<&'static Plan> {
         BuildingKind::MarketShed => Some(&MARKET_SHED),
         BuildingKind::StadiumStand => Some(&STADIUM_STAND),
         _ => landmarks::of(kind)
+            .or_else(|| cattle::of(kind))
             .or_else(|| ministries::of(kind, variant))
+            .or_else(|| hill::of(kind, variant))
+            .or_else(|| village::of(kind, variant))
             .or_else(|| works::of(kind)),
     }
 }

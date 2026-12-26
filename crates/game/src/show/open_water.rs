@@ -6,10 +6,11 @@ use bevy::{
     pbr::{ExtendedMaterial, MaterialExtension},
     prelude::*,
     render::render_resource::AsBindGroup,
-    shader::ShaderRef,
+    shader::{ShaderRef, load_shader_library},
 };
 
 use crate::{
+    eddies::{Eddies, EddiesPlugin},
     water::{DRAWN_FIRST, Ripples, Surface},
     wet::{Gloss, embedded},
 };
@@ -33,17 +34,25 @@ pub(crate) struct Flows {
     #[texture(103)]
     #[sampler(104)]
     waves: Option<Handle<Image>>,
+    /// What stands in the water near the camera.
+    #[uniform(105)]
+    pub(crate) eddies: Eddies,
 }
 
 impl MaterialExtension for Flows {
+    fn vertex_shader() -> ShaderRef {
+        Self::fragment_shader()
+    }
+
     fn fragment_shader() -> ShaderRef {
         embedded(embedded_path!("open_water.wesl"))
     }
 }
 
-impl From<Ripples> for Flows {
-    fn from(Ripples { surface, gloss, mirror, waves }: Ripples) -> Self {
-        Self { surface, gloss, mirror, waves }
+impl Flows {
+    /// The same river in this weather, with these waves.
+    pub(crate) fn with(&self, Ripples { surface, gloss, mirror, waves }: Ripples) -> Self {
+        Self { surface, gloss, mirror, waves, ..self.clone() }
     }
 }
 
@@ -71,11 +80,15 @@ impl Plugin for OpenWaterPlugin {
     fn build(&self, app: &mut App) {
         // A test has nothing to draw with.
         if app.world().contains_resource::<AssetServer>() {
+            // The test of the settings page loads assets, but it has no shaders.
+            if app.world().contains_resource::<Assets<Shader>>() {
+                load_shader_library!(app, "eddies.wesl");
+            }
             embedded_asset!(app, "open_water.wesl");
             app.add_plugins(MaterialPlugin::<OpenWater>::default());
         } else {
             app.init_resource::<Assets<OpenWater>>();
         }
-        app.init_resource::<Rivers>();
+        app.init_resource::<Rivers>().add_plugins(EddiesPlugin);
     }
 }

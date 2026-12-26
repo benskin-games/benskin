@@ -1,8 +1,6 @@
 //! Holes in the road and speed bumps.
 
-use fastrand::Rng;
-
-use super::{Area, BuildingKind, Map};
+use super::{Area, BuildingKind, Lot, Map};
 use crate::hazard::Source;
 
 /// No hole has its middle closer to the goods of a trader, in metres.
@@ -11,6 +9,8 @@ const BESIDE_GOODS: f32 = 1.2;
 const PUDDLE_BESIDE_GOODS: f32 = 3.0;
 /// No hole of a street is closer than this to a river or its bridge, in metres.
 const NO_HOLE: f32 = 12.0;
+/// How far beside the middle of a road its holes lie, at most, as a share of half its width.
+const PITS: f32 = 0.45;
 
 /// A hole in a street that the map digs.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -57,8 +57,8 @@ pub struct SpeedBump {
     pub kind: BumpKind,
     /// Its middle, in the middle of the street.
     pub at: (f32, f32),
-    /// Whether its street goes along `x`.
-    pub is_across: bool,
+    /// The direction of its street, with the length 1.
+    pub ahead: (f32, f32),
 }
 
 impl SpeedBump {
@@ -68,21 +68,21 @@ impl SpeedBump {
     /// One that was built on a street along `z`, such as the main street.
     #[must_use]
     pub fn built(z: f32) -> Self {
-        Self { kind: BumpKind::Built, at: (0.0, z), is_across: false }
+        Self { kind: BumpKind::Built, at: (0.0, z), ahead: (0.0, 1.0) }
     }
 
     /// Distance from its middle to `x`, `z`: across the street, then along it.
     #[must_use]
     pub fn locate(&self, x: f32, z: f32) -> (f32, f32) {
-        let (dx, dz) = ((x - self.at.0).abs(), (z - self.at.1).abs());
-        if self.is_across { (dz, dx) } else { (dx, dz) }
+        let ((dx, dz), (ahead_x, ahead_z)) = ((x - self.at.0, z - self.at.1), self.ahead);
+        ((dx * ahead_z - dz * ahead_x).abs(), (dx * ahead_x + dz * ahead_z).abs())
     }
 
     /// The ground up to `around` metres before and behind it.
     #[must_use]
-    pub fn area(&self, around: f32) -> Area {
+    pub fn area(&self, around: f32) -> Lot {
         let (across, along) = (Self::WIDTH / 2.0, self.kind.length() / 2.0 + around);
-        Area::around(self.at, if self.is_across { (along, across) } else { (across, along) })
+        Lot::around(self.at, (along, across), self.ahead)
     }
 }
 
@@ -90,15 +90,13 @@ impl Map {
     /// The holes of every street but those of `skipped` areas: more of them on a worse road.
     #[must_use]
     pub fn pits(&self, skipped: &[Area]) -> Vec<Pit> {
-        let mut rng = Rng::with_seed(u64::from(self.seed) ^ 0x9175);
         let crossings = self.crossings();
         // Traders fill the holes under their goods.
         let goods = self.buildings().into_iter().filter(|it| it.kind == BuildingKind::Goods);
         let goods: Vec<_> = goods.map(|it| it.area).collect();
         let mut pits = Vec::new();
-        for (number, street) in self.streets.iter().enumerate() {
-            let mut own = self.numbers_of(street.from, 0x9175);
-            let rng = if number < self.older_streets { &mut rng } else { &mut own };
+        for street in &self.streets {
+            let mut rng = self.numbers_of(street.from, 0x9175);
             let steps = (street.length() / 12.0) as u16;
             // A rare hole even on the best road.
             let chance = 0.03 + 0.5 * (1.0 - street.quality).powi(2);
@@ -111,7 +109,7 @@ impl Map {
                     0.15..0.75 => Some(Source::Rain),
                     _ => None,
                 };
-                let across = 1.8 * (2.0 * rng.f32() - 1.0);
+                let across = PITS * street.half_width * (2.0 * rng.f32() - 1.0);
                 let at = street.point(along, across);
                 let free_of_goods = water.map_or(BESIDE_GOODS, |_| PUDDLE_BESIDE_GOODS);
                 let near = |other: &(f32, f32)| (other.0 - at.0).hypot(other.1 - at.1) < 12.0;

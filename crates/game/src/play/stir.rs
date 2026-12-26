@@ -2,14 +2,13 @@
 //! [`Stirs`]. `water.rs` shows the waves of it, and `puffs.rs` the drops.
 
 use avian3d::prelude::LinearVelocity;
-use benskin_sim::water::LEVEL;
 use bevy::{ecs::system::SystemParam, prelude::*};
 
 use crate::{
     bike::{self, Motorbike},
     cars::Car,
-    ground::Town,
     hazard::{PUDDLE_SIZE, Puddle},
+    river_level::RiverLevel,
     weather::Wetness,
 };
 
@@ -70,7 +69,7 @@ pub(crate) const FLOODED_FROM: f32 = 0.35;
 pub struct Waters<'w, 's> {
     puddles: Query<'w, 's, (&'static Transform, &'static Visibility), With<Puddle>>,
     wetness: Option<Res<'w, Wetness>>,
-    town: Option<Res<'w, Town>>,
+    rivers: RiverLevel<'w>,
 }
 
 impl Waters<'_, '_> {
@@ -95,12 +94,18 @@ impl Waters<'_, '_> {
     /// Who is on a bridge touches none.
     #[must_use]
     pub fn level(&self, point: Vec2) -> Option<f32> {
-        let is_open = |town: &Res<Town>| {
-            let waters = &town.0.waters;
-            waters.depth(point.x, point.y) > 0.0 && waters.bridge_at(point.x, point.y).is_none()
+        let is_open = || {
+            let waters = self.rivers.waters()?;
+            let is_free = waters.bridge_at(point.x, point.y).is_none();
+            (is_free && self.rivers.depth(point) > 0.0).then(|| self.rivers.surface(point))
         };
         let puddle = self.at(point).map(|puddle| puddle.translation.y);
-        puddle.or_else(|| self.town.as_ref().is_some_and(is_open).then_some(LEVEL))
+        puddle.or_else(is_open)
+    }
+
+    /// The height that the rivers and the sea have at this point, whether they reach it or not.
+    pub(crate) fn open_level(&self, point: Vec2) -> f32 {
+        self.rivers.surface(point)
     }
 
     /// Whether a foot can stir water at this point: in a puddle, a river or the sea, or anywhere on a

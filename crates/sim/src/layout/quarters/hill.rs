@@ -1,50 +1,15 @@
-//! The hill, north of the old quarter: many small houses close to each other, and lanes that bend.
+//! The hill, north of the old quarter: small houses on bases of stones, close to each other. One lane
+//! goes round half way up, others climb straight over the top, and the market is at the foot.
 
-use super::{Area, Point, Quarter, Rng, Zone, lane, winding};
-use crate::{
-    map::{Layout, Life, Place, PlaceKind},
-    soil::Soil,
-};
+use super::Standing;
+use crate::map::{BuildingKind, Hill};
 
-/// Its ground.
-const AREA: Area = Area { low: (-510.0, -620.0), high: (-110.0, -200.0) };
-/// The part where nobody planned the lanes.
-const LANES: Area = Area { low: (-510.0, -620.0), high: (-190.0, -200.0) };
-/// Where these lanes start: on the road over the hill, and on the boulevard.
-const INTO_THE_LANES: [(Point, Life); 3] = [
-    ((-190.0, -330.0), Life::OldHomes),
-    ((-190.0, -540.0), Life::OldHomes),
-    ((-350.0, -620.0), Life::OldHomes),
+/// The hill itself. Everybody finds their way by the mast on its top.
+pub(crate) const HILLS: [Hill; 1] =
+    [Hill { middle: (-281.0, -386.0), radius: 165.0, height: 12.0 }];
+
+/// The two roofs of the market, on both sides of its street.
+pub(super) const STANDING: [Standing; 2] = [
+    Standing { kind: BuildingKind::HillShed, at: (-292.0, -582.0), towards: (0.0852, -0.9964) },
+    Standing { kind: BuildingKind::HillShed, at: (-250.0, -605.0), towards: (-0.1174, 0.9931) },
 ];
-
-pub(super) fn quarter(rng: &mut Rng) -> Quarter {
-    let mut lanes = vec![
-        // Straight over the hill: shorter than the main street and the boulevard, but dark.
-        lane(
-            &[
-                (-120.0, -150.0),
-                (-150.0, -230.0),
-                (-190.0, -330.0),
-                (-174.0, -440.0),
-                (-190.0, -540.0),
-                (-150.0, -650.0),
-            ],
-            0.15,
-            Life::OldHomes,
-        ),
-        lane(&[(-350.0, -620.0), (-350.0, -650.0)], 0.3, Life::OldHomes),
-    ];
-    lanes.extend(winding(&LANES, &INTO_THE_LANES, rng, |rng| match rng.u8(0..10) {
-        0 | 1 => Life::Quiet,
-        _ => Life::OldHomes,
-    }));
-    let places = vec![
-        Place { kind: PlaceKind::Hill, at: (-190.0, -330.0) },
-        Place { kind: PlaceKind::SmallMarket, at: (-190.0, -540.0) },
-    ];
-    Quarter {
-        places,
-        zone: Zone { area: AREA, layout: Layout::Winding, soil: Soil::RedClay },
-        lanes,
-    }
-}
