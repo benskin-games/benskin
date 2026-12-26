@@ -1,7 +1,7 @@
 // Reads the memory of a running game from outside, on each system. Every reader returns
 // `{ pid, ram, graphics }` in bytes, or nothing while the game does not run. `graphics` is null where
 // the system does not say it. It is apart from `ram`, the number that has a limit. Linux and Android also
-// give two parts of `ram`: `files` and `shared`.
+// give two parts of `ram`: `files` and `shared`. With the driver of NVIDIA, `shared` is a part of `files`.
 
 import { execFile, spawn } from "node:child_process";
 import { readFileSync, readdirSync, readlinkSync } from "node:fs";
@@ -68,8 +68,14 @@ export function nvidiaBytes(table, pid) {
   return sizes.length > 0 ? sizes.reduce((sum, size) => sum + size) * KIB * KIB : null;
 }
 
+/** The RAM of a program on the driver of NVIDIA. Linux counts the pages of that driver twice: as files, and
+ * as shared. `/proc/PID/smaps_rollup` counts them once, but takes 12 ms, too long for each second. */
+export const countedOnce = ({ shared = 0, ...now }) => ({ ...now, ram: now.ram - shared });
+
 function linux(program) {
   let nvidia = true;
+  // The game that draws with that driver. `nvidia-smi` may miss it in one reading.
+  let drawsWithNvidia;
   return async () => {
     const pids = readdirSync("/proc").filter((entry) => /^\d+$/.test(entry) && fileOf(entry) === program);
     const found = largest(pids.map((pid) => ({ pid: Number(pid), ...ramIn(peek(`/proc/${pid}/status`)) })));
@@ -87,8 +93,9 @@ function linux(program) {
       } catch {
         nvidia = false;
       }
+      if (graphics !== null) drawsWithNvidia = found.pid;
     }
-    return { ...found, graphics };
+    return { ...(found.pid === drawsWithNvidia ? countedOnce(found) : found), graphics };
   };
 }
 
