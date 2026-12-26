@@ -185,16 +185,23 @@ fn drawn(app: &mut App, which: Which) -> Vec<Drawn> {
         Option<&Visibility>,
         Has<Bump>,
         Has<BesideWater>,
+        Option<&Name>,
     )>();
     let meshes = world.resource::<Assets<Mesh>>();
     let earth = &world.resource::<Earth>().0;
     looks
         .iter(world)
-        .filter(|((it, _), .., visibility, _, _)| {
-            *visibility != Some(&Visibility::Hidden) && !hidden.contains(it)
+        .filter(|((it, _), .., visibility, _, is_beside_water, name)| {
+            // The game joins the far banks that its own camera sees in one mesh, and hides each of them.
+            // A test looks from other places too, so it counts each one by its range instead.
+            let is_joined = name.is_some_and(|it| it.as_str() == "Banks from far");
+            let is_one_bank = which == Which::BanksAndWater && *is_beside_water && !is_joined;
+            let is_out = *visibility == Some(&Visibility::Hidden) && !is_one_bank;
+            let is_twice = which == Which::BanksAndWater && is_joined;
+            !is_out && !is_twice && !hidden.contains(it)
         })
         // A hump of asphalt has the material of the ground, and stands on it.
-        .filter(|(_, _, material, .., is_bump, is_beside_water)| {
+        .filter(|(_, _, material, .., is_bump, is_beside_water, _)| {
             let is_ground = !is_bump && material.is_some_and(|it| it.0 == *earth);
             match which {
                 Which::All => true,

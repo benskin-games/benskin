@@ -31,6 +31,8 @@ The moon and the lamps cast none. The browser draws one cascade at most.
 The level also sets how many cars drive around the player. It is 3 on Least, 4 on Light,
 8 on Medium, 12 on Strong and 16 on Full. Every level has the same parked vehicles.
 
+On Least and Light, a crash throws at most 4 fragments of the bike at a time. The levels above throw all of them.
+
 Everything also has a soft dark patch under it. It fades out with the distance: on Strong and Full
 twice as far away as on the levels below.
 
@@ -134,14 +136,14 @@ The level says from how far each one shows:
 
 | Level | Whole building | Main parts of a building | Whole goods, tree or pole | Main parts of them |
 |---|---|---|---|---|
-| Least | up to 20 m | up to 65 m | up to 8 m | up to 25 m |
-| Light | up to 22 m | up to 65 m | up to 10 m | up to 35 m |
+| Least | up to 20 m | up to 42 m | up to 8 m | up to 25 m |
+| Light | up to 22 m | up to 48 m | up to 10 m | up to 35 m |
 | Medium | up to 42 m | up to 130 m | up to 20 m | up to 85 m |
 | Strong | up to 140 m | up to 440 m | up to 80 m | up to 250 m |
 | Full | up to 280 m | up to 880 m | up to 160 m | up to 500 m |
 
 A house with two floors shows its whole model up to 15 m on Least and 16 m on Light. A shop or a bar
-does so up to 13 m and 14 m. An unfinished house and a stall do so up to 12 m and 13 m.
+does so up to 11 m and 12 m. An unfinished house and a stall do so up to 11 m and 12 m.
 The open roof of a market and the gate of the station do the same. On Medium, a stall shows its whole model up to 20 m, and a pole
 up to 30 m. The main parts keep the doors and the windows.
 
@@ -164,7 +166,7 @@ Least and Light always show it. Medium shows it more than 10 m from the camera, 
 40 m, and Full never does.
 
 Farther away still, people and animals keep only about half of the triangles of their light copy. The
-game joins the points that lie within about 6 cm. This starts at 14 m on Least and Light, at 22 m on
+game joins the points that lie within about 6 cm. This starts at 11 m on Least and Light, at 22 m on
 Medium and at 70 m on Strong.
 
 The road looks the same from far as from near, up to this distance. Farther away, it has its colours and its

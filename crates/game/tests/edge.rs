@@ -64,19 +64,29 @@ fn start(app: &mut App, x: f32, z: f32, turn: f32) {
     app.insert_resource(Controls { throttle: 1.0, steer: 0.0 });
 }
 
+/// The longest side of the map that is tried at one place only, in metres.
+const LONGEST_SIDE: f32 = 400.0;
+
 /// A place with a free way to an edge of the map, and the turn that faces the edge.
 type Way = (Vec2, f32);
 
 /// A way to each side of the border of the map, at this angle to the one or the other hand, and how
-/// many of these sides one cannot ride to. Nothing stands on the way. A side that lies in the sea or across a river does not count.
+/// many of these sides one cannot ride to. Nothing stands on the way. A side that lies in the sea or
+/// across a river does not count.
 fn ways(slant: f32) -> (Vec<Way>, usize) {
     let map = street::map();
     let (buildings, objects) = (map.buildings(), map.objects());
     let (vehicles, kept) = (map.vehicles(), clutter(&map));
     let pylons = HighVoltage::of(&map).pylons;
     let (mut ways, mut missing) = (Vec::new(), 0);
-    for (from, to) in map.outline() {
+    // A town can be one large square, so a long side counts as many.
+    let sides = map.outline().into_iter().flat_map(|(from, to)| {
         let (from, to) = (Vec2::from(from), Vec2::from(to));
+        let parts = (from.distance(to) / LONGEST_SIDE).ceil().max(1.0) as u8;
+        let at = move |part: u8| from.lerp(to, f32::from(part) / f32::from(parts));
+        (0..parts).map(move |part| (at(part), at(part + 1)))
+    });
+    for (from, to) in sides {
         let side = (to - from).normalize().perp();
         let middle = from.midpoint(to);
         let inside =

@@ -99,6 +99,20 @@ bike. A narrow bridge of planks for a path of 1 m has its own models, `building-
 `crates/game/src/play/deep_water.rs` does this.
 Thieves and clients who flee do not look at the water yet: they may walk through a river bed.
 
+## What the water sounds like
+
+The player hears the water around them, on the bike and on foot. It gets louder towards the water.
+
+| Sound | Heard from | How loud |
+|---|---|---|
+| Torrent | 45 m | The shallower the river, the louder. After a hard rain, every river sounds like one, also the deep one |
+| Calm river | 30 m | The deeper the river, the louder. A flood covers most of it |
+| Waves | 90 m | The same in each weather |
+
+The loudest river of each kind hides the others. The volume of the street in the settings also sets the
+water. The rule is in `crates/sim/src/water/murmur.rs`, and `crates/game/src/show/sound/water.rs`
+asks it where the player is.
+
 ## What dirty water does
 
 Wheels throw mud on the bike and on the shoes of everyone on it. It is only seen: it costs nothing and

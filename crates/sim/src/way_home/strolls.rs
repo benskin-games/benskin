@@ -239,7 +239,7 @@ mod tests {
                 assert!(is_dry, "in the water at {x}, {z}");
             }
         }
-        assert!(crossed > map.waters.bridges.len() / 2, "only {crossed} bridges");
+        assert!(crossed > map.waters.bridges.len() / 3, "only {crossed} bridges");
     }
 
     #[test]

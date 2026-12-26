@@ -73,7 +73,7 @@ const GRASSLAND: Point = (-90.0, -790.0);
 
 pub(super) fn plan() -> Plan {
     // Without its streets no test of the maps passes, so a broken file never leaves this computer.
-    let lanes = drawn::lanes(STREETS).unwrap_or_default();
+    let lanes = drawn::town(STREETS).map(|town| town.lanes).unwrap_or_default();
     let ends = || lanes.iter().flatten().flat_map(|it| [(it.from, it.to), (it.to, it.from)]);
     let gate = |at, to| {
         let next = ends().find_map(|(one, other)| (one == at).then_some(other));
@@ -81,7 +81,7 @@ pub(super) fn plan() -> Plan {
     };
     let gates = [gate(COAST, Region::FirstRoad), gate(GRASSLAND, Region::SecondRoad)];
     let zones = zones();
-    let bump = |z| SpeedBump { kind: BumpKind::Laid, at: (0.0, z), is_across: false };
+    let bump = |z| SpeedBump { kind: BumpKind::Laid, at: (0.0, z), ahead: (0.0, 1.0) };
     Plan {
         open: ground_beside(&lanes, 40.0, &zones.map(|zone| zone.area)),
         zones: zones.to_vec(),
@@ -160,7 +160,7 @@ mod tests {
 
     #[test]
     fn the_file_of_the_streets_is_whole() {
-        assert!(drawn::lanes(STREETS).is_ok_and(|lanes| lanes.len() > 200));
+        assert!(drawn::town(STREETS).is_ok_and(|town| town.lanes.len() > 200));
         assert_eq!(plan().gates.len(), 2);
     }
 

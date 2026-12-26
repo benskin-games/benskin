@@ -6,7 +6,6 @@ use fastrand::Rng;
 
 use super::{Area, Life, Plan, Point, Region, Street, Zone, lane};
 use crate::{
-    layout::{aside, dot, length, minus},
     map::Layout,
     region::Gate,
     soil::Soil,
@@ -209,6 +208,23 @@ fn winding(from: Point, to: Point, rng: &mut Rng) -> Vec<Point> {
         (from.0 + way.0 * share - way.1 * by, from.1 + way.1 * share + way.0 * by)
     });
     bends.collect()
+}
+
+fn minus(one: Point, other: Point) -> Point {
+    (one.0 - other.0, one.1 - other.1)
+}
+
+fn dot(one: Point, other: Point) -> f32 {
+    one.0 * other.0 + one.1 * other.1
+}
+
+fn length(of: Point) -> f32 {
+    dot(of, of).sqrt()
+}
+
+/// A number between `-most` and `most`.
+fn aside(rng: &mut Rng, most: f32) -> f32 {
+    most * (2.0 * rng.f32() - 1.0)
 }
 
 #[cfg(test)]

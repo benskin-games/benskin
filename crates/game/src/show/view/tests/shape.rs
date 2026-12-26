@@ -107,8 +107,8 @@ fn most_around(which: Which) -> (usize, Vec3) {
 }
 
 #[test]
-fn the_ground_takes_a_third_of_the_triangle_budget() {
-    const LIMIT: usize = 20_000;
+fn the_ground_takes_a_quarter_of_the_triangle_budget() {
+    const LIMIT: usize = 22_000;
     let (most, camera) = most_around(Which::Ground);
     assert!((1..=LIMIT).contains(&most), "{most} triangles at {camera}");
 }
@@ -146,7 +146,7 @@ fn every_camera_sees_the_whole_street_once() {
     let map = &app.world().resource::<Town>().0;
     let size = |areas: &[Area]| -> f32 { areas.iter().map(|it| it.size().0 * it.size().1).sum() };
     // The main street is also in the area of the centre, and the banks have a look of their own.
-    let whole = size(&map.ground) - 60.0 * 400.0 - size(map.waters.squares());
+    let whole = size(&map.ground) - size(map.waters.squares());
     for (x, z) in PLACES {
         go_to(&mut app, x, z);
         let ground: Vec<_> = drawn_ground(&mut app)
@@ -262,7 +262,12 @@ fn the_ground_around_the_bike_looks_as_high_as_it_is() {
                 let seen = around.iter().find_map(|corners| height_in(corners, at.xz())).unwrap();
                 let real = height(at.with_y(seen)).unwrap();
                 // The middle of the road shows the very triangles that the bike rides on.
-                let allowed = if at.x.abs() < NEAR_ROAD { 0.001 } else { 0.04 };
+                // The ruts of a street that leaves it lie across the triangles, which are wider there.
+                let allowed = match at.x.abs() {
+                    ..NEAR_ROAD => 0.001,
+                    ..20.0 => 0.06,
+                    _ => 0.13,
+                };
                 assert!((seen - real).abs() < allowed, "{seen} is not {real} at {at}");
                 widest = widest.max((seen - real).abs());
             }

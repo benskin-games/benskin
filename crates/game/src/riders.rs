@@ -40,6 +40,8 @@ use start::{clear, measure_the_road, spawn};
 const NEAR: Band = Band { enter: 70.0, leave: 85.0 };
 /// How far from the player the riders stay, along the street, in metres.
 const END: f32 = street::HALF_LENGTH - 10.0;
+/// The near end of the riders' part of the main street of the large town, along `z`, in metres.
+const NEAR_END: f32 = street::ENDS.1 - 10.0;
 /// A rider starts at least this far from the player, in metres.
 const OUT_OF_SIGHT: f32 = 150.0;
 /// The riders on the street.
@@ -61,7 +63,7 @@ impl Traffic {
     pub const EMPTY: Self = Self { seed: 0, from_the_front: 0, same_way: 0, clients: 0 };
 }
 
-/// The part of the main street and of the road out where the riders ride.
+/// The part of the main street where the riders ride.
 #[derive(Resource, Debug, Clone, Copy, PartialEq)]
 pub struct RidersRoad {
     /// Its far end, along `z`.
@@ -74,7 +76,7 @@ pub struct RidersRoad {
 
 impl RidersRoad {
     /// The street inside the neighbourhood, from one end to the other.
-    pub const STREET: Self = Self { far: -END, near: END, around_the_player: false };
+    pub const STREET: Self = Self { far: -END, near: NEAR_END, around_the_player: false };
 
     /// The part that the riders use while the player is at `player`: its far and its near end.
     fn now(&self, player: f32) -> (f32, f32) {
@@ -89,7 +91,7 @@ impl RidersRoad {
 
 impl Default for RidersRoad {
     fn default() -> Self {
-        Self { far: street::FAR_END + 10.0, near: END, around_the_player: true }
+        Self { far: street::ENDS.0 + 10.0, near: NEAR_END, around_the_player: true }
     }
 }
 
