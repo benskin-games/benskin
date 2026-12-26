@@ -16,7 +16,7 @@ use crate::{
     power::Pylon,
     quality::{self, QualityChoice},
     soup::Soup,
-    town_view::texel,
+    town_view::{fade, texel},
     work::Work,
 };
 
@@ -147,7 +147,11 @@ fn dress(
                 ChildOf(pylon),
                 Mesh3d(mesh.clone()),
                 MeshMaterial3d(paint.0.clone()),
-                VisibilityRange::abrupt(from, to),
+                VisibilityRange {
+                    start_margin: fade(from),
+                    end_margin: if to < OUT_OF_SIGHT { fade(to) } else { to..to },
+                    use_aabb: false,
+                },
             ));
             if number == 2 {
                 part.insert(NotShadowCaster);

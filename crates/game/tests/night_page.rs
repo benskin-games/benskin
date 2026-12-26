@@ -17,11 +17,14 @@ use benskin::{
     savings::SavingsPlugin,
     settings::{SettingsPlugin, Spoken},
     settings_page::{NightPagePlugin, SettingsPagePlugin},
-    theft::{TheftPlugin, night::NightPlugin},
+    theft::{
+        TheftPlugin,
+        night::{Morning, NightPlugin},
+    },
     view::ViewPlugin,
 };
 use benskin_sim::{
-    parts::Broken, relief::Relief, story::Language, tariffs::Tariffs, wallet::Wallet,
+    night::Bill, parts::Broken, relief::Relief, story::Language, tariffs::Tariffs, wallet::Wallet,
 };
 use bevy::{
     a11y::AccessibilityPlugin,
@@ -38,6 +41,13 @@ use bevy::{
     ui::UiPlugin,
     window::PrimaryWindow,
 };
+
+#[derive(Resource, Default)]
+struct Bills(Vec<Bill>);
+
+fn keep(mut mornings: MessageReader<Morning>, mut bills: ResMut<Bills>) {
+    bills.0.extend(mornings.read().map(|morning| morning.bill));
+}
 
 /// The bike rests in the street, with a broken wheel and a broken engine.
 fn start(money: Wallet) -> App {
@@ -61,7 +71,9 @@ fn start(money: Wallet) -> App {
         ))
         .add_plugins((TheftPlugin, NightPlugin, NightPagePlugin))
         .insert_resource(TimeUpdateStrategy::ManualDuration(Duration::from_micros(15_625)))
-        .insert_resource(Shape(Relief::flat()));
+        .insert_resource(Shape(Relief::flat()))
+        .init_resource::<Bills>()
+        .add_systems(Last, keep);
     app.world_mut().spawn((PrimaryWindow, Window::default()));
     app.finish();
     app.cleanup();
@@ -120,13 +132,16 @@ fn a_key_repairs_the_bike_once_before_the_night_and_the_morning_shows_it() {
     assert!(broken(&mut app).is_empty());
     assert_eq!(wallet(&app), Wallet { cash: 200, mobile: -7_650 });
     assert!(!shows(&mut app, "stays broken"));
-    let before = wallet(&app).total();
     tap(&mut app, KeyCode::Enter);
     assert!(shows(&mut app, "Day 2"));
     assert!(
         shows(&mut app, "Owner ") && shows(&mut app, "Repairs ") && shows(&mut app, "You owe ")
     );
-    assert!(wallet(&app).total() <= before - tariffs.costs.owner_fee);
+    let bills = &app.world().resource::<Bills>().0;
+    assert_eq!(
+        bills.iter().map(|bill| (bill.repairs, bill.total())).collect::<Vec<_>>(),
+        [(price, price + 200 - 7_650 - wallet(&app).total())]
+    );
 }
 
 #[test]

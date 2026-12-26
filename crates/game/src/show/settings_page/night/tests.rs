@@ -77,3 +77,34 @@ fn the_player_reads_how_well_the_driver_sleeps() {
     assert!(rest(Offer { sells: Some(Bed::Room), ..OFFER }).contains("room refills"));
     assert!(rest(Offer { hours: 2, ..OFFER }).contains("2 h of sleep"));
 }
+
+/// Both presses in one frame: the night would take the money before the counter does.
+#[test]
+fn the_night_waits_for_the_repair() {
+    let repair = Some(Repair { price: 1_100, can_pay: true });
+    let mut app = App::new();
+    app.add_message::<OnControls>()
+        .add_message::<EndsTheDay>()
+        .add_message::<Order>()
+        .insert_resource(Tells::Evening(Offer { repair, ..OFFER }, false))
+        .init_resource::<Page>()
+        .init_resource::<Repaired>()
+        .init_resource::<Controls>()
+        .init_resource::<Time<Virtual>>()
+        .add_systems(Update, answer);
+    let press = |app: &mut App, ask| {
+        app.world_mut().write_message(OnControls(Press::Night(ask)));
+    };
+    let count = |app: &App| {
+        let world = app.world();
+        (world.resource::<Messages<Order>>().len(), world.resource::<Messages<EndsTheDay>>().len())
+    };
+    for ask in [NightAsk::Repair, NightAsk::Repair, NightAsk::Sleep] {
+        press(&mut app, ask);
+    }
+    app.update();
+    assert_eq!(count(&app), (1, 0));
+    press(&mut app, NightAsk::Sleep);
+    app.update();
+    assert_eq!(count(&app).1, 1);
+}

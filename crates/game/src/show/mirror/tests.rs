@@ -116,6 +116,27 @@ fn the_mirrors_of_the_bike_show_a_rider_but_neither_the_driver_nor_his_joined_bi
 }
 
 #[test]
+fn the_water_shows_the_light_copy_of_the_joined_bike_once_there_is_one() {
+    for (shows_copies, has_a_copy) in [(true, true), (true, false), (false, false)] {
+        let mut world = World::new();
+        world.insert_resource(Mirror { shows_copies, ..default() });
+        let bike = world.spawn(Joined).id();
+        let mut shown = vec![bike];
+        if has_a_copy {
+            let copy = world.spawn((Joined, WaterCopy)).id();
+            world.entity_mut(bike).insert(Mirrored(Some(copy)));
+            shown.push(copy);
+        }
+        let mut seen = VisibleEntities::default();
+        seen.get_mut(TypeId::of::<Mesh3d>()).extend(shown.iter().copied());
+        let camera = world.spawn((GlobalTransform::IDENTITY, seen, UnderWater)).id();
+        world.run_system_once(save_triangles).unwrap();
+        let seen = world.get::<VisibleEntities>(camera).unwrap();
+        assert_eq!(seen.get(TypeId::of::<Mesh3d>()), [*shown.last().unwrap()]);
+    }
+}
+
+#[test]
 fn only_the_level_with_copies_leaves_the_water_out_while_the_mirrors_of_the_bike_show() {
     let draws_the_water = |shows_copies: bool, looks_back: bool| {
         let mut world = World::new();

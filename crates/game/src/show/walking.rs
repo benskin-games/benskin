@@ -8,8 +8,12 @@ use std::sync::PoisonError;
 
 use benskin_sim::chase::Beast;
 use bevy::{
-    asset::AssetLoadFailedEvent, gltf::Gltf, mesh::skinning::SkinnedMesh,
-    platform::collections::HashMap, prelude::*, world_serialization::WorldInstanceReady,
+    asset::AssetLoadFailedEvent,
+    gltf::{Gltf, GltfMeshName},
+    mesh::skinning::SkinnedMesh,
+    platform::collections::HashMap,
+    prelude::*,
+    world_serialization::WorldInstanceReady,
 };
 
 use crate::{
@@ -19,22 +23,27 @@ use crate::{
     onlookers,
     pedestrians::hand_over,
     quality::QualityChoice,
-    runaway, way_home,
+    runaway, townsfolk, way_home,
 };
 
+mod clips;
+mod coats;
 mod far;
 mod files;
 mod model;
 mod stepping;
+mod weld;
 
+pub(crate) use clips::{
+    ANGER, CARRIED, CATCH_BREATH, DRINK, KNEEL, MEND, PAY, RIDE, SIT, SIT_ORDER, STEER, STOP_ORDER,
+    WAIT, WALLOW,
+};
+use coats::wear_coats;
 pub(crate) use far::is_far;
 use far::{Body, LightCopies, thin_out_the_far};
 pub(crate) use files::Models;
 pub use model::Model;
-pub(crate) use model::{
-    ANGER, CARRIED, CATCH_BREATH, DRINK, KNEEL, MEND, Movement, PAY, RIDE, SIT, SIT_ORDER, STEER,
-    STOP_ORDER, WALLOW, ZEBU,
-};
+pub(crate) use model::{Movement, ZEBU};
 pub use stepping::Going;
 pub(crate) use stepping::{Rolls, looking};
 use stepping::{face_ahead, roll, step, turn_wheels};
@@ -115,7 +124,8 @@ impl Plugin for WalkingPlugin {
                     .after(stay_on_the_ground)
                     .after(runaway::run)
                     .after(way_home::go_home)
-                    .after(onlookers::watch),
+                    .after(onlookers::watch)
+                    .after(townsfolk::live),
             )
             .add_systems(
                 Update,
@@ -262,8 +272,13 @@ fn show(
     }
 }
 
-type Part =
-    (Has<AnimationPlayer>, Option<&'static Name>, Option<&'static Mesh3d>, Has<SkinnedMesh>);
+type Part = (
+    Has<AnimationPlayer>,
+    Option<&'static Name>,
+    Option<&'static Mesh3d>,
+    Has<SkinnedMesh>,
+    Option<&'static GltfMeshName>,
+);
 
 /// Once a model is there: finds what moves in it.
 fn bring_to_life(
@@ -278,7 +293,7 @@ fn bring_to_life(
     let Ok((model, body)) = models_there.get(there.entity) else { return };
     let mut what_moves = Shown::default();
     for part in children.iter_descendants(there.entity) {
-        let Ok((plays, name, mesh, has_bones)) = parts.get(part) else { continue };
+        let Ok((plays, name, mesh, has_bones, shape)) = parts.get(part) else { continue };
         if plays && let Some(ready) = models.ready.get(model) {
             let graph = AnimationGraphHandle(ready.graph.clone());
             commands.entity(part).insert((graph, AnimationTransitions::new()));
@@ -287,8 +302,10 @@ fn bring_to_life(
         if name.is_some_and(|name| name.starts_with("wheel_")) {
             what_moves.wheels.push(part);
         }
-        if let Some(mesh) = mesh.filter(|_| has_bones) {
-            commands.entity(part).insert(Body { model: *model, whole: mesh.0.clone() });
+        let shape = shape.filter(|_| !has_bones).map(|it| it.0.clone());
+        if let Some(mesh) = mesh.filter(|_| has_bones || shape.is_some()) {
+            let body = Body { model: *model, part: shape, whole: mesh.0.clone() };
+            commands.entity(part).insert(body);
         }
     }
     if what_moves.player.is_some() && body.is_some_and(|body| bodies.contains(body.parent())) {
@@ -329,34 +346,6 @@ fn choose_the_look(
             } else {
                 Visibility::Hidden
             });
-        }
-    }
-}
-
-/// Gives its coat to each model that is new.
-fn wear_coats(
-    mut commands: Commands,
-    mut models: ResMut<Models>,
-    assets: Res<AssetServer>,
-    mut materials: ResMut<Assets<StandardMaterial>>,
-    shown: Query<(Entity, &Model, &Variant), Added<Shown>>,
-    children: Query<&Children>,
-    painted: Query<&MeshMaterial3d<StandardMaterial>>,
-) {
-    for (entity, &model, variant) in &shown {
-        let coats = model.coats();
-        let coat = usize::from(variant.coat) % (coats.len() + 1);
-        let Some(texture) = coat.checked_sub(1).and_then(|at| coats.get(at)) else { continue };
-        for part in children.iter_descendants(entity) {
-            let Ok(paint) = painted.get(part) else { continue };
-            // All zebus of one coat share one material.
-            let made = models.coats.entry((model, coat)).or_insert_with(|| {
-                let mut material = materials.get(&paint.0).cloned().unwrap_or_default();
-                material.base_color = Color::WHITE;
-                material.base_color_texture = Some(assets.load(*texture));
-                materials.add(material)
-            });
-            commands.entity(part).insert(MeshMaterial3d(made.clone()));
         }
     }
 }

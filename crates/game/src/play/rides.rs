@@ -13,6 +13,7 @@ use crate::{
     bike::{self, Bike},
     bike_motion::OnStand,
     client::{self, Client, Passenger},
+    climbing::{Climbs, end_the_ride},
     ground::Town,
     knock::Knocked,
     purse::Purse,
@@ -129,12 +130,14 @@ pub(crate) fn send_the_first_client(
 fn pass_time(
     time: Res<Time>,
     bike: Single<(&Transform, &LinearVelocity), With<Bike>>,
-    mut clients: Query<(&mut Client, &mut Patience)>,
+    mut clients: Query<(Entity, &mut Client, &mut Patience)>,
+    climbers: Query<&Climbs>,
 ) {
     let moves = bike.1.dot(bike::heading(bike.0)).abs() > STOPPED;
-    for (mut client, mut patience) in &mut clients {
+    for (entity, mut client, mut patience) in &mut clients {
         patience.runs |= moves;
-        if patience.runs {
+        // Nobody blames the driver for the time that they need themselves.
+        if patience.runs && !climbers.iter().any(|climbs| climbs.seat == entity) {
             patience.deadline.pass(time.delta_secs(), client.comfort_mut());
         }
     }
@@ -158,21 +161,15 @@ pub(crate) fn arrive(
                 wallet.cash += paid;
                 wallet.pay(prices.0.costs.fuel_per_ride);
             });
-            commands.entity(entity).despawn();
+            end_the_ride(&mut commands, entity);
             got_off.write(GotOff { client: entity, who: who.copied(), to: Some(goes_to.0) });
             info!("the client pays {paid} FCFA");
         }
     }
 }
 
-type WhoWaves = (
-    Entity,
-    &'static mut Waving,
-    &'static Passenger,
-    &'static Transform,
-    &'static mut Visibility,
-    Option<&'static Asks>,
-);
+type WhoWaves =
+    (Entity, &'static mut Waving, &'static Passenger, &'static Transform, Option<&'static Asks>);
 
 type Ridden = (With<Bike>, Without<OnStand>, Without<Knocked>);
 
@@ -201,7 +198,7 @@ pub(crate) fn get_on(
     let next = waving.iter_mut().find(|(waits, waving, who, client, ..)| {
         waving.waits() && near(client) && meeting.lets_on(*waits, **who)
     });
-    let Some((_, mut waving, &who, waited, mut visibility, asks)) = next else { return };
+    let Some((waits, mut waving, &who, waited, asks)) = next else { return };
     if on_board > 0 {
         *stood = before + time.delta_secs();
         if *stood < pair::STANDS {
@@ -215,11 +212,12 @@ pub(crate) fn get_on(
         info!("a second client gets on");
     }
     taken.write(Taken { at: waited.translation, by: bike });
-    waving.leaves(&mut visibility);
+    waving.comes();
     *rides += 1;
     let mut rng = dice_at(seeds.of(Behaviour::Rides), *rides);
     let roll = rng.f32();
     let mut client = commands.spawn((client::seated(who), Seat::after(on_board), ChildOf(bike)));
+    let seat = client.id();
     let from = (place.translation.x, place.translation.z);
     let chosen = places.0.choose(from, rng.f32());
     if let Some(to) = asks.map(|asks| asks.0.into()).or(chosen) {
@@ -231,6 +229,9 @@ pub(crate) fn get_on(
     } else {
         client.insert(Travels::default());
     }
+    // They sit for the rules. The player sees them come.
+    let climbs = Climbs::client((seat, Some(who)), 0.0, place, waited.translation, false);
+    commands.entity(waits).insert(climbs);
 }
 
 #[cfg(test)]

@@ -13,7 +13,7 @@ use bevy::prelude::*;
 use super::{Page, PageInput, Press, controls::OnControls, in_language, input::drive, page::Shows};
 use crate::{
     bike::Controls,
-    counter::{self, Goods, Order},
+    counter::{self, Goods, Order, Served},
     money_plate::number,
     purse::Purse,
     settings::Spoken,
@@ -257,8 +257,13 @@ fn answer(
     (mut ends, mut orders): (MessageWriter<EndsTheDay>, MessageWriter<Order>),
     mut repaired: ResMut<Repaired>,
 ) {
+    let mut repairs = false;
     for OnControls(press) in presses.read() {
         let Press::Night(ask) = *press else { continue };
+        // The night comes before the counter in a frame, and would take the money for the repair.
+        if repairs {
+            continue;
+        }
         let pays = match (*tells, ask) {
             (_, NightAsk::Open) => {
                 let Some(here) = here.as_ref().filter(|here| here.can_stop()) else { continue };
@@ -269,12 +274,10 @@ fn answer(
                 }
                 continue;
             }
-            (Tells::Evening(offer, is_late), NightAsk::Repair) => {
-                if let Some(repair) = offer.repair.filter(|repair| repair.can_pay) {
+            (Tells::Evening(offer, _), NightAsk::Repair) => {
+                if offer.repair.is_some_and(|repair| repair.can_pay) {
                     orders.write(Order { goods: Goods::Repair, pays: Pays::Both });
-                    repaired.0 += repair.price;
-                    // Nobody pays twice before `look_again` sees the bike.
-                    *tells = Tells::Evening(Offer { repair: None, ..offer }, is_late);
+                    repairs = true;
                 }
                 continue;
             }
@@ -319,7 +322,13 @@ fn evening(
 }
 
 /// A repair changes the bike and the money while the page is open.
-fn look_again(here: Option<Here>, mut tells: ResMut<Tells>) {
+fn look_again(
+    here: Option<Here>,
+    mut served: MessageReader<Served>,
+    (mut tells, mut repaired): (ResMut<Tells>, ResMut<Repaired>),
+) {
+    let repairs = served.read().filter(|it| it.goods == Goods::Repair);
+    repaired.0 += repairs.map(|it| it.paid).sum::<i64>();
     if let (Tells::Evening(_, is_late), Some(here)) = (*tells, here) {
         tells.set_if_neq(Tells::Evening(here.offer(), is_late));
     }

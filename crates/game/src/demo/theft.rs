@@ -10,6 +10,7 @@ use bevy::prelude::*;
 use super::{Scene, Unit, place::Start, ready::is_ready, unit};
 use crate::{
     bike::{self, Bike},
+    climbing::Climbs,
     ground::Shape,
     on_foot::{self, ChangeSeat, OnFoot},
     street,
@@ -100,11 +101,16 @@ fn parks(app: &mut App, scene: &mut Scene, colleague: f32) {
         FixedUpdate,
         (
             get_off.run_if(resource_equals(Parked::Rides).and_then(is_ready)),
-            walk_away.run_if(resource_equals(Parked::GetsOff)),
+            walk_away.run_if(resource_equals(Parked::GetsOff).and_then(is_off)),
         )
             .chain()
             .before(bike::drive),
     );
+}
+
+/// Whether he stands beside the bike.
+fn is_off(climbers: Query<(), With<Climbs>>) -> bool {
+    climbers.is_empty()
 }
 
 /// How far the driver is.

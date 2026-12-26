@@ -5,6 +5,7 @@ use std::{path::PathBuf, str::FromStr};
 use benskin_sim::{
     parts::{Broken, Part},
     quality::Quality,
+    region::Region,
     shop::{Item, Kit},
     weather::Weather,
 };
@@ -23,7 +24,8 @@ const OPTIONS: &str = "\
 Options, after the unit:
   --hour 20.5          The hour, from 0 to 24
   --weather rain       dry, sun or rain. It stays
-  --at market          Start at a unit of `place`
+  --map mountain-town  Another map than the large town
+  --at market          Start at a unit of `place`, or at 0,160,0,20: x and z, then where to look
   --speed 40           The bike rides off by itself, in km/h
   --broken seat,wheel  Parts that are broken
   --kit umbrella       Things on the bike: umbrella, padlock, finish
@@ -48,6 +50,7 @@ pub(super) enum Command {
 pub(super) struct Options {
     hour: Option<f32>,
     weather: Option<Weather>,
+    pub(super) map: Option<Region>,
     at: Option<String>,
     speed: Option<f32>,
     broken: Option<Broken>,
@@ -112,6 +115,7 @@ impl Options {
                     options.hour = by_the_clock(number(option, value()?, 0.0, 24.0)?);
                 }
                 "--weather" => options.weather = Some(weather(value()?)?),
+                "--map" => options.map = Some(map(value()?)?),
                 "--at" => options.at = Some(place_name(value()?)?),
                 "--speed" => options.speed = Some(number(option, value()?, 1.0, 120.0)? / 3.6),
                 "--broken" => options.broken = Some(broken(value()?)?),
@@ -144,7 +148,7 @@ impl Options {
         scene.kit = self.kit.unwrap_or(scene.kit);
         scene.money = self.money.unwrap_or(scene.money);
         scene.busy |= self.busy;
-        if let Some(start) = self.at.as_deref().and_then(place::start) {
+        if let Some(start) = self.at.as_deref().and_then(|name| place::start(name, scene.region)) {
             scene.start = start;
         }
     }
@@ -171,10 +175,15 @@ fn weather(name: &str) -> Result<Weather, String> {
 
 fn place_name(name: &str) -> Result<String, String> {
     let names: Vec<_> = place::UNITS.iter().map(|unit| unit.name).collect();
-    if names.contains(&name) {
+    if place::start(name, Region::default()).is_some() {
         return Ok(name.into());
     }
-    Err(format!("--at needs one of {}, not {name}", names.join(", ")))
+    Err(format!("--at needs four numbers or one of {}, not {name}", names.join(", ")))
+}
+
+fn map(name: &str) -> Result<Region, String> {
+    let names = || Region::ALL.map(Region::key).join(", ");
+    Region::from_key(name).ok_or_else(|| format!("--map needs one of {}, not {name}", names()))
 }
 
 /// The name of a part on the command line.

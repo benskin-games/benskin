@@ -81,7 +81,9 @@ pub(crate) struct Sheet {
     pub(crate) film: f32,
     /// How hard it rains, from 0 to 1.
     pub(crate) rain: f32,
-    pub(crate) unused: Vec2,
+    /// How strong the wind is, from 0 to 1.
+    pub(crate) wind: f32,
+    pub(crate) unused: f32,
 }
 
 /// The waves and the mirror on any water. `water.rs` sets it.
