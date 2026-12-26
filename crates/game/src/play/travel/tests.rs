@@ -266,6 +266,18 @@ fn a_night_near_a_gate_ends_too() {
 }
 
 #[test]
+fn an_evening_after_a_damaged_number_of_days_stops_nothing() {
+    use crate::weather::{Day, DaysBefore};
+
+    let mut app = game();
+    app.world_mut().resource_mut::<DaysBefore>().0 = u32::MAX;
+    let evening = app.world().resource::<Day>().clone().at_hour(21.9);
+    app.insert_resource(evening);
+    (0..5).for_each(|_| app.update());
+    assert_eq!(*app.world().resource::<Journey>(), Journey::Rides);
+}
+
+#[test]
 fn a_bike_that_slept_where_a_house_grew_stands_on_the_street() {
     let map = street::map().after(Days { nights: 30, seed: 3 });
     let shape = Shape(street::relief());

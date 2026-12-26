@@ -106,7 +106,7 @@ fn prepare(
 ) {
     let days = today.days();
     if day.second() + PREPARED > prices.0.time.day {
-        let mut after = Days { nights: days.nights + 1, ..days };
+        let mut after = Days { nights: days.nights.saturating_add(1), ..days };
         if let Some(seeds) = &today.seeds {
             after.seed = seeds.of(Behaviour::Town);
         }
