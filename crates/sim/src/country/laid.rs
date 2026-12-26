@@ -4,8 +4,6 @@
 //! Each map keeps its own metres. Some are also turned in the country, so that a road goes straight on
 //! through every gate: both of its ends are the same point here, and look in opposite directions.
 
-use std::f32::consts::PI;
-
 use crate::region::Region;
 
 /// A point, `x` before `z`.
@@ -83,7 +81,7 @@ mod tests {
     /// Where a map with this gate lies when its road goes on from a gate at `end`, and leaves that
     /// other map in the direction `on`.
     fn joined(end: Point, on: Point, gate: &Gate) -> Laid {
-        use std::f32::consts::TAU;
+        use std::f32::consts::{PI, TAU};
         let turn = on.1.atan2(on.0) - gate.inwards.1.atan2(gate.inwards.0);
         let laid = Laid { at: (0.0, 0.0), turn: (turn + PI).rem_euclid(TAU) - PI };
         let (x, z) = laid.turned(gate.at);
