@@ -1,7 +1,7 @@
 //! The maps outside the large town. Each one has its own file, so that several people can build at
 //! the same time. `docs/reference/town-plan.md` says who has what.
 
-use super::{Field, Point, Standing, lane};
+use super::{Field, Point, Standing, drawn, lane};
 use crate::{
     map::{Area, Hill, Life, Lot, Map, Place, SpeedBump, Street, Zone},
     region::{Gate, Region, RegionKind},

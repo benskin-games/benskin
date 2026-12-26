@@ -167,6 +167,8 @@ def simple(pts, fixed, tol):
 LIFE, BIGLIFE = P.C["LIFE"], P.C["BIGLIFE"]
 PAVED = P.C.get("PAVED", ())
 QUALITY = P.C.get("QUALITY", {})
+# who lives along a large road with this name, where its quarter does not say it
+LIVES = P.C.get("LIVES", {})
 out = []
 npieces = 0
 laid = set()
@@ -182,6 +184,8 @@ for i, (c, pts, name) in enumerate(R):
         e, k = P.quarter(q)
         if name == "hill":
             return "old-homes"
+        if name in LIVES:
+            return LIVES[name]
         if c == 0:
             return None
         large = BIGLIFE.get(name, BIGLIFE.get(k, "avenue" if c == 2 else "homes"))

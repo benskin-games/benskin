@@ -7,11 +7,13 @@
 
 use fastrand::Rng;
 
+#[cfg(test)]
+use crate::map::beside::GOODS;
 use crate::{
     clutter::{Clutter, Kept},
     map::{
         Building, BuildingKind, Life, Lot, Map, Object, PASSAGE, Street,
-        beside::{BEHIND_GOODS, GOODS},
+        beside::{BEHIND_GOODS, goods_beside},
     },
     spots::ROOM,
 };
@@ -128,7 +130,8 @@ pub(crate) fn pitches(
     let vehicles = map.vehicles();
     let mut pitches = Vec::new();
     for street in map.streets.iter().filter(|it| it.life == Life::Trade) {
-        let ground = street.area(ROOM + DEPTH).grown(PASSAGE);
+        let across = goods_beside(street);
+        let ground = street.area(ROOM.max(across) + DEPTH).grown(PASSAGE);
         let shortcuts = map.shortcuts.iter().map(|it| it.free().grown(APART));
         // What stands there, with the room that it needs.
         let poles = objects.iter().filter_map(Object::solid);
@@ -170,7 +173,7 @@ pub(crate) fn pitches(
         rng.shuffle(&mut small);
         let kinds = [&large[..KINDS[0]], &small[..KINDS[1]]];
         for side in [-1.0, 1.0] {
-            pitches.extend(row(street, (side, GOODS), (kinds, &mut rng), &is_free, &continues));
+            pitches.extend(row(street, (side, across), (kinds, &mut rng), &is_free, &continues));
             let behind = (side, street.setback() + DEPTH / 2.0);
             pitches.extend(row(street, behind, (kinds, &mut rng), &is_unbuilt, &|_| false));
         }

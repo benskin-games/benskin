@@ -122,11 +122,17 @@ fn is_across(street: &Street) -> bool {
     street.ahead().1.abs() < street.ahead().0.abs()
 }
 
+/// Whether a street goes exactly along one axis.
+fn is_straight(street: &Street) -> bool {
+    street.from.0 == street.to.0 || street.from.1 == street.to.1
+}
+
 /// The lanes of the main roads: two for the main street with the road out, two for each heavy axis.
+/// No car drives on a large road at an angle: a lane follows one axis only.
 #[must_use]
 pub fn lanes(map: &Map) -> Vec<Lane> {
     let mut roads: Vec<(bool, f32, (f32, f32))> = Vec::new();
-    let drives = |it: &&Street| it.main || it.life == Life::Axis;
+    let drives = |it: &&Street| (it.main || it.life == Life::Axis) && is_straight(it);
     for street in map.streets.iter().filter(drives) {
         let is_across = is_across(street);
         let (from, to) = (street.from, street.to);
