@@ -141,23 +141,35 @@ impl Frames {
     }
 }
 
-/// Paints the album with the leaves and the bark of this sheet.
-pub(super) fn album(sheet: &Sheet) -> Image {
+/// How often the album is halved, so that a chip takes it whose pictures have this many texels along a
+/// side at most.
+fn halvings(largest: u32) -> u32 {
+    let fits = |times: &u32| ALBUM.max(FRAMES.high) >> times <= largest as usize;
+    (0..COPIES).find(fits).unwrap_or(COPIES - 1)
+}
+
+/// Paints the album with the leaves and the bark of this sheet, for a chip whose pictures have at most
+/// this many texels along a side.
+pub(super) fn album(sheet: &Sheet, largest: u32) -> Image {
+    let smaller = halvings(largest);
     let frames: Vec<(Sitter, Frame)> =
         FRAMES.all.iter().map(|(look, frame)| (*look, *frame)).collect();
     let pictures = work::on_all_cores(&frames, |&(look, frame)| {
         let plant = plant_of(look).unwrap_or_default();
-        let copies = |view| portrait(&plant, frame, view, sheet).with_smaller_copies(COPIES);
+        let copies = |view| {
+            let mut copies = portrait(&plant, frame, view, sheet).with_smaller_copies(COPIES);
+            copies.split_off(smaller as usize)
+        };
         let views: Vec<_> = (0..VIEWS).map(copies).collect();
         (frame, views)
     });
     let placed = pictures.iter().flat_map(|(frame, views)| {
         views.iter().enumerate().map(|(view, copies)| {
             let left = (frame.corner.x + frame.size.x * view as u32) as usize;
-            ((left, frame.corner.y as usize), copies.as_slice())
+            ((left >> smaller, frame.corner.y as usize >> smaller), copies.as_slice())
         })
     });
-    image_of((ALBUM, FRAMES.high), COPIES, placed)
+    image_of((ALBUM >> smaller, FRAMES.high >> smaller), COPIES - smaller, placed)
 }
 
 /// What lies to the right of someone who looks at this side of a plant.
@@ -244,6 +256,16 @@ mod tests {
                 assert!(area(one).intersect(area(two)).is_empty(), "{look:?} and {other:?}");
             }
         }
+    }
+
+    #[test]
+    fn the_album_fits_a_chip_that_takes_small_pictures() {
+        // The least that OpenGL ES 3.0 promises, and what every chip with Vulkan takes.
+        for largest in [2048, 4096] {
+            let side = ALBUM.max(FRAMES.high) >> halvings(largest);
+            assert!(side <= largest as usize, "{side} texels, but {largest} at most");
+        }
+        assert_eq!(halvings(4096), 0, "a chip with Vulkan shows the pictures at their full size");
     }
 
     #[test]

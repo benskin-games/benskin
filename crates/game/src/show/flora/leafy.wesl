@@ -89,9 +89,12 @@ fn vertex(packed: Vertex) -> VertexOutput {
         packed.instance_index, world_from_local[3]));
     if (vertex.color.a >= 1024.0) {
         out.color.a = 1.0;
+        let level = shows(vertex.color.a, distance(still.xz, view.lod_view_world_position.xz));
 @if(VISIBILITY_RANGE_DITHER)
-        out.visibility_range_dither =
-            shows(vertex.color.a, distance(still.xz, view.lod_view_world_position.xz));
+        out.visibility_range_dither = level;
+        // Without fades, one copy takes the place of the other where both are whole.
+@if(!VISIBILITY_RANGE_DITHER)
+        out.color.a = select(0.0, 1.0, level == 0);
     }
     return out;
 }
