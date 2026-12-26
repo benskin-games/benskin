@@ -188,3 +188,41 @@ fn a_driver_meets_a_check_behind_a_bend() {
         assert!(!is_met(spot, line, APPEARS.0 - 5.0, 1.0), "{spot:?} in sight");
     }
 }
+
+/// How many checks a driver meets on 10 km who turns by chance at each crossing.
+fn checks_met(region: Region) -> f32 {
+    let map = Map::of(region, SEED);
+    let (places, stops) = (Places::of(&map), map.stops());
+    let legs = legs(&map, &stops);
+    let mut luck = fastrand::Rng::with_seed(7);
+    let (mut last, mut here) = (usize::MAX, 0);
+    let (mut way_ridden, mut ridden, mut met) = (0.0, 0.0, 0.0);
+    while way_ridden < 400_000.0 {
+        let next: Vec<_> = legs.iter().filter(|leg| leg.0 == here).map(|leg| leg.1).collect();
+        let on: Vec<_> = next.iter().copied().filter(|it| *it != last).collect();
+        let there = luck.choice(if on.is_empty() { next } else { on }).unwrap();
+        let leg = Street::new(stops[here], stops[there], 1.0, Life::Homes);
+        for step in 1..=(leg.length() / 10.0) as u16 {
+            ridden += 10.0;
+            if ridden < places.apart {
+                continue;
+            }
+            let at = leg.point(f32::from(step) * 10.0, 0.0);
+            if let Some(spot) = luck.choice(places.ahead(at, leg.ahead())) {
+                ridden = 0.0;
+                met += crate::checkpoint::chance_on(spot.road);
+            }
+        }
+        way_ridden += leg.length();
+        (last, here) = (here, there);
+    }
+    met * 10_000.0 / way_ridden
+}
+
+/// A person chose this number: a map with more bends or longer streets brings no more checks.
+#[test]
+fn a_driver_meets_about_six_checks_on_ten_kilometres_of_every_map() {
+    let met = Region::ALL.map(|region| (region, checks_met(region)));
+    println!("{met:?}");
+    assert!(met.iter().all(|(_, checks)| (4.5..=7.5).contains(checks)), "{met:?}");
+}
