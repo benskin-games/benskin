@@ -42,7 +42,8 @@ little over the last 15% of that distance. So do its nearer looks, and the soft 
 
 The test `nothing_appears_in_front_of_a_fast_bike` rides 250 m with the speed of the turbo and fails when
 something in view has no model yet. On Strong and Full, houses and bridges more than 700 m away can still
-come after the start. The haze hides nearly all of them.
+come after the start. The haze hides nearly all of them. The test has a program of its own, `tests/ride_past`, because
+the tests of one program share the threads that load.
 
 ## What the player sees meanwhile
 
