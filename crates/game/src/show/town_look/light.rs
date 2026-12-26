@@ -164,7 +164,7 @@ impl Look {
         if matches!(self, Self::Vehicle(Truck | DumpTruck | Tanker | Bus)) && level.is_light() {
             // Its plain model has up to 9,000 triangles. Beside a market or a row of shops, that is too
             // much for a light level. Only somebody on foot comes this near.
-            let (whole, middle) = if level == Level::Least { (3.0, 30.0) } else { (3.5, 40.0) };
+            let (whole, middle) = if level == Level::Least { (3.0, 28.0) } else { (3.5, 30.0) };
             return Reach { whole, middle };
         }
         let is_yard = matches!(self, Self::Building(BuildingKind::Scrapyard, _));
