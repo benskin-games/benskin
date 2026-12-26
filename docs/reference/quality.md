@@ -47,10 +47,12 @@ nothing. The headlamp of the player always comes first among the lamps that ligh
 Every level shows the same water: muddy puddles, water in the ruts of a wet street, and rings of rain.
 The wheels of bikes and cars, hooves and the feet of everyone who walks push it, and their waves run out and meet each other. At a
 shore they turn back, so a wave only reaches another puddle through water. Before the rain and in its first
-half minute, gusts of wind run over the water and wrinkle it. The first drops of a rain leave single
-rings. In the downpour that follows, drops hit the water everywhere: it boils, turns brown and mirrors
-little. From Medium up, drops of four sizes hit it, and two on the levels below. Water never stands on a
-speed bump. The rules of the weather are the same on all levels.
+half minute, gusts of wind run over the water and wrinkle it.
+
+About half of all rains are torrential, by chance. The others are lighter: fewer drops fall, one sees
+further, and the drops leave single rings. In a downpour, drops hit the water everywhere: it boils, turns
+brown and mirrors little. From Medium up, drops of four sizes hit it, and two on the levels below. Water
+never stands on a speed bump. The rules of the weather are the same on all levels, and in every rain.
 
 | Level | Moving water around the player | What the water mirrors |
 |---|---|---|

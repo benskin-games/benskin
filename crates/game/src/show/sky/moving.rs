@@ -45,6 +45,8 @@ pub(super) struct Falling {
     shower: &'static Shower,
     color: Color,
     strength: fn(&Air) -> f32,
+    /// How many of its drops fall, from 0 to 1.
+    share: fn(&Air) -> f32,
 }
 
 /// The shower whose drops each tier counts.
@@ -56,11 +58,17 @@ pub(super) fn spawn_showers(
     mut meshes: ResMut<Assets<Mesh>>,
     mut materials: ResMut<Assets<InTheAir>>,
 ) {
-    let rain = Falling { shower: &RAIN, color: DROPS, strength: |air| 0.42 * air.rain };
+    let rain = Falling {
+        shower: &RAIN,
+        color: DROPS,
+        strength: |air| 0.42 * (3.0 * air.rain).min(1.0),
+        share: |air| air.rain,
+    };
     let dust = Falling {
         shower: &DUST,
         color: LATERITE_DUST,
-        strength: |air| 0.7 * air.wind * (1.0 - air.rain),
+        strength: |air| 0.7 * air.wind * (1.0 - (3.0 * air.rain).min(1.0)),
+        share: |_| 1.0,
     };
     for (name, falling) in [("Rain", rain), ("Dust", dust)] {
         let base = StandardMaterial {
@@ -73,7 +81,7 @@ pub(super) fn spawn_showers(
         let mut shower = commands.spawn((
             Name::new(name),
             Mesh3d(meshes.add(falling.shower.mesh())),
-            MeshMaterial3d(materials.add(InTheAir { base, extension: FadesNear {} })),
+            MeshMaterial3d(materials.add(InTheAir { base, extension: FadesNear::default() })),
             NotShadowCaster,
             not_mirrored(),
             Visibility::Hidden,
@@ -130,6 +138,7 @@ pub(super) fn move_showers(
             // Nothing lights these thin lines, so they take the light of the street from here.
             let color = falling.color.to_linear().to_vec3() * light.level();
             material.base.base_color = LinearRgba::from_vec3(color).with_alpha(strength).into();
+            material.extension.shown.x = (falling.share)(&air);
         }
     }
 }

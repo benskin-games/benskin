@@ -53,7 +53,7 @@ fn beaten(at: vec2<f32>, seconds: f32, rain: f32, fine: f32) -> vec3<f32> {
     let pours = smoothstep(0.3, 1.0, rain);
     let first = drop(at, seconds, 0.3, 2.6);
     let second = drop(at.yx + 17.3, seconds, 0.18, 3.4).yxz;
-    var hits = first * vec3(0.62, 0.62, 0.9) * rain + second * vec3(0.62, 0.62, 0.9) * pours;
+    var hits = first * vec3(0.62, 0.62, 0.9) * sqrt(rain) + second * vec3(0.62, 0.62, 0.9) * pours;
     if fine > 0.5 {
         hits += drop(at * mat2x2(0.8, 0.6, -0.6, 0.8) + 5.1, seconds, 0.53, 1.7) * vec3(0.6, 0.6, 1.0) * pours;
         hits += drop(at * mat2x2(0.6, -0.8, 0.8, 0.6) + 31.7, seconds, 0.16, 3.7) * vec3(0.5, 0.5, 0.8) * pours;

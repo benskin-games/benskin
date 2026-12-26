@@ -172,6 +172,16 @@ impl Air {
         }
     }
 
+    /// The same air while it rains this hard, from 0 to 1. Under a light rain, one sees further and it
+    /// is less dark. Before and after a rain, nothing changes.
+    pub(super) fn raining(self, rainfall: f32) -> Self {
+        if rainfall == 0.0 {
+            return self;
+        }
+        let light = Self { sunlight: 0.65, haze: 0.0045, rain: 0.0, ..self };
+        light.mix(self, rainfall)
+    }
+
     /// The same air under these clouds.
     pub(super) fn under(self, clouds: Clouds) -> Self {
         Self { low_clouds: clouds.low, high_clouds: clouds.high, ..self }
