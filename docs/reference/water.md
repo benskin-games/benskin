@@ -191,3 +191,6 @@ Banks and water have [their own limit](town-plan.md#limits) of triangles.
 `country::great_river` gives one river from its spring to the sea, in metres of the country. It runs from
 Grand Tchop through Fond Brousse to Big Wata. The deep river of each of these maps is a part of it. A test
 keeps the course and the maps together. Fond Brousse joins that test once its map lies at its new place.
+
+Between Fond Brousse and the first road, the river fills a lake. It is about 500 m long and up to 140 m wide.
+It is a wider part of the river: `Reach::half_width` grows there. The lake is not in any map of the game yet.
