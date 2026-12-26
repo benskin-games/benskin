@@ -1,22 +1,22 @@
 //! The vehicles that stand beside the roads of a map.
 
-use fastrand::Rng;
-
 use super::{BEHIND_GOODS, NEAR_A_STREET, POLE_FREE};
 use crate::{
     map::{
         AROUND_A_STOP, Area, Building, BuildingKind, HALF_WIDTH, Lot, Map, Object, PASSAGE,
-        StreetLamp, Vehicle,
+        StreetLamp, Vehicle, street::apart,
     },
-    region::Region,
     relief::Relief,
     warnings,
 };
 
 /// The way that stays free between a vehicle and a house, and between it and a pole, in metres.
-const BESIDE_A_VEHICLE: (f32, f32) = (1.2, 0.3);
+pub(super) const BESIDE_A_VEHICLE: (f32, f32) = (1.2, 0.3);
 /// Free ground between two vehicles, at least and at most, in metres.
 const VEHICLES_APART: (f32, f32) = (25.0, 60.0);
+/// Between the middles of two vehicles, in metres. Two that face each other across a street would leave
+/// no room for the traffic, and a simple computer would draw both in detail.
+const NOT_FACE_TO_FACE: f32 = 15.0;
 /// Where the ground bends under a vehicle, its driver goes on this much further, in metres.
 const VEHICLE_TRIES: [f32; 3] = [0.0, 3.0, -3.0];
 /// The most that a tyre of a parked vehicle is above or in the ground, in metres. A real tyre gives
@@ -53,15 +53,12 @@ type Around<'a> = (&'a [Building], &'a [StreetLamp], &'a [Object]);
 impl Map {
     /// Finds a place for each of [`Map::vehicles`].
     pub(in crate::map) fn place_vehicles(&self) -> Vec<Vehicle> {
-        let mut rng = Rng::with_seed(u64::from(self.seed) ^ PARKED);
         let (buildings, lamps, objects) = (self.buildings(), self.lamps(), self.objects());
         let (crossings, relief) = (self.crossings(), Relief::of(self));
         let mut vehicles: Vec<Vehicle> = Vec::new();
-        vehicles.extend(self.streets.iter().filter_map(warnings::broken_bus));
-        for (number, street) in self.streets.iter().enumerate() {
-            if self.has_own_numbers(number) {
-                rng = self.numbers_of(street.from, PARKED);
-            }
+        vehicles.extend(self.streets.iter().filter_map(|it| warnings::broken_bus(self.region, it)));
+        for street in &self.streets {
+            let mut rng = self.numbers_of(street.from, PARKED);
             let ground = street.area(0.0).grown(NEAR_A_STREET);
             let map = self.around(street);
             let buildings: Vec<_> =
@@ -77,7 +74,10 @@ impl Map {
                     let gap = least + (most - least) * rng.f32();
                     let is_free = |it: &Vehicle| {
                         map.can_park(&it.area, (&buildings, &lamps, &objects), &crossings)
-                            && vehicles.iter().all(|other| !other.area.overlaps(it.area.grown(3.0)))
+                            && vehicles.iter().all(|other| {
+                                apart(other.area.middle(), it.area.middle()) >= NOT_FACE_TO_FACE
+                                    && !other.area.overlaps(it.area.grown(3.0))
+                            })
                     };
                     let place = |kind, more| street.vehicle(kind, side, along + more, keeps_right);
                     let parks = kind.filter(|&kind| is_free(&place(kind, 0.0))).and_then(|kind| {
@@ -90,12 +90,9 @@ impl Map {
             }
         }
         self.fill_the_kerbs(&mut vehicles, (&buildings, &lamps, &objects), &crossings, &relief);
-        // Chosen last, so that no choice moves a vehicle.
+        // The place chooses it, so that no other vehicle changes it.
         for vehicle in &mut vehicles {
-            if self.region == Region::LargeTown {
-                rng = self.numbers_of(vehicle.area.middle(), PARKED);
-            }
-            vehicle.variant = rng.u8(..);
+            vehicle.variant = self.numbers_of(vehicle.area.middle(), PARKED).u8(..);
         }
         vehicles
     }
@@ -138,14 +135,17 @@ impl Map {
         crossings: &[(f32, f32)],
         relief: &Relief,
     ) {
-        let mut rng = Rng::with_seed(u64::from(self.seed) ^ AT_THE_KERB);
-        for (number, street) in self.streets.iter().enumerate() {
-            if self.has_own_numbers(number) {
-                rng = self.numbers_of(street.to, AT_THE_KERB);
-            }
+        // Where the next driver looks on each side, and how many looked. A row goes on around a bend.
+        let (mut lane, mut next) = (None, [(0.0, 0); 2]);
+        for street in &self.streets {
+            let mut rng = self.numbers_of(street.from, AT_THE_KERB);
             let share = street.life.fills_its_kerbs();
             let next_row = if street.main { NEXT_ROW_ON_MAIN } else { NEXT_ROW };
-            let one_side = if rng.bool() { 1.0 } else { -1.0 };
+            if lane != Some(street.lane) {
+                lane = Some(street.lane);
+                next = [(); 2].map(|()| (next_row.1 * rng.f32(), 0));
+            }
+            let one_side = if street.lane % 2 == 0 { 1.0 } else { -1.0 };
             let sides: &[f32] = if share >= BUSY { &[-1.0, 1.0] } else { &[one_side] };
             let ground = street.area(0.0).grown(NEAR_A_STREET);
             let map = self.around(street);
@@ -153,9 +153,8 @@ impl Map {
                 buildings.iter().filter(|it| it.area.overlaps(ground)).copied().collect();
             let objects: Vec<_> =
                 objects.iter().filter(|it| ground.contains(it.at.0, it.at.1)).copied().collect();
-            for &side in sides {
-                let mut along = next_row.1 * rng.f32();
-                let mut looked = 0;
+            for (&side, next) in sides.iter().zip(&mut next) {
+                let (mut along, mut looked) = *next;
                 while along < street.length() {
                     let kind = street.life.parked(&mut rng).filter(|_| rng.f32() < share);
                     let keeps_right = rng.f32() >= WRONG_WAY;
@@ -171,6 +170,7 @@ impl Map {
                     let (least, most) = if ends { next_row } else { NEXT_DRIVER };
                     along += least + (most - least) * rng.f32();
                 }
+                *next = (along - street.length(), looked);
             }
         }
     }
@@ -216,9 +216,10 @@ mod tests {
             let count = vehicles.iter().filter(|it| streets.clone().any(|one| near(it, one)));
             100.0 * count.count() as f32 / metres
         };
-        println!("{} vehicles, {} on 100 m of trade", vehicles.len(), beside(Life::Trade));
-        assert!(beside(Life::Trade) >= 1.5, "{}", beside(Life::Trade));
-        assert!(beside(Life::Quiet) < beside(Life::Trade));
+        let (axis, trade, quiet) = (beside(Life::Axis), beside(Life::Trade), beside(Life::Quiet));
+        println!("{} vehicles, on 100 m: {axis}, {trade}, {quiet}", vehicles.len());
+        // The goods of the traders take most of the room beside a street of shops.
+        assert!(axis >= 1.5 && trade >= 0.5 && quiet < trade, "{axis} {trade} {quiet}");
         for (number, one) in vehicles.iter().enumerate() {
             let rest = &vehicles[number + 1..];
             assert!(rest.iter().all(|it| !it.area.overlaps(one.area.grown(1.0))), "{one:?}");

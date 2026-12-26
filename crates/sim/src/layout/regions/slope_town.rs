@@ -104,7 +104,7 @@ pub(super) const FIELDS: [Field; 3] = [
 
 /// The streets, lane by lane. A test checks that the file is valid.
 fn lanes() -> Vec<Vec<Street>> {
-    drawn::lanes(STREETS).unwrap_or_default()
+    drawn::town(STREETS).map(|town| town.lanes).unwrap_or_default()
 }
 
 pub(super) fn plan() -> Plan {
@@ -122,7 +122,7 @@ pub(super) fn plan() -> Plan {
         lit: vec![(0.0, 90.0), (0.0, -160.0), (0.0, 140.0), (128.0, 350.0), (150.0, 650.0)],
         // Whoever comes down has to brake.
         bumps: [115.0, -60.0, -180.0]
-            .map(|z| SpeedBump { kind: BumpKind::Laid, at: (0.0, z), is_across: false })
+            .map(|z| SpeedBump { kind: BumpKind::Laid, at: (0.0, z), ahead: (0.0, 1.0) })
             .to_vec(),
         gates: vec![Gate::new(GATE[0], GATE[1], Region::FirstRoad)],
         lanes,
@@ -146,7 +146,7 @@ mod tests {
 
     #[test]
     fn the_file_of_the_streets_is_valid() {
-        assert!(drawn::lanes(STREETS).is_ok_and(|lanes| lanes.len() > 200));
+        assert!(drawn::town(STREETS).is_ok_and(|town| town.lanes.len() > 200));
     }
 
     #[test]

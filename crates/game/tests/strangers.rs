@@ -262,7 +262,8 @@ fn the_second_bike_comes_close_and_leaves_once_the_bandit_is_gone() {
     let second = *world.query_filtered::<&Transform, With<SecondBike>>().single(world).unwrap();
     let away = second.translation.distance(bike.translation);
     assert!((3.0..5.0).contains(&away), "{away} m away");
-    ride_to(&mut app, Vec2::new(3.6, -400.0));
+    // The side of the road, which bends to the right up there.
+    ride_to(&mut app, Vec2::new(7.8, -400.0));
     stay(&mut app, 14 * SECOND);
     assert_eq!((count::<Client>(&mut app), count::<SecondBike>(&mut app)), (0, 0));
 }

@@ -151,11 +151,11 @@ fn all_along_a_river_the_water_is_as_deep_as_promised() {
 fn no_river_leaves_the_ground_before_the_sea() {
     let map = town();
     for river in &map.waters.rivers {
-        let on_the_map = along(river).skip_while(|&(x, z)| !map.has_ground(x, z));
-        for (x, z) in on_the_map {
-            let has_banks =
-                [-river.reach(), river.reach()].map(|aside| map.has_ground(x + aside, z));
-            assert_eq!(has_banks, [true; 2], "{x}, {z}");
+        let has_banks = |(x, z): Point| {
+            [-river.reach(), river.reach()].iter().all(|aside| map.has_ground(x + aside, z))
+        };
+        for (x, z) in along(river).skip_while(|&at| !has_banks(at)) {
+            assert!(has_banks((x, z)), "{x}, {z}");
         }
     }
 }

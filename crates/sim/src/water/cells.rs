@@ -46,11 +46,11 @@ impl Waters {
         let corners = [(low.0, low.1), (low.0, high.1), (high.0, high.1), (high.0, low.1)];
         let mut pieces = vec![corners.map(|(x, z)| [f64::from(x), 0.0, f64::from(z)]).to_vec()];
         for course in self.courses() {
-            let near = course.within(square);
+            let bed = course.level_bed(corners);
+            let near = if bed.is_some() { Vec::new() } else { course.within(square) };
             if near.is_empty() {
-                // Far out in the sea, the ground is level.
                 let (x, z) = square.middle();
-                let bed = f64::from(course.height(x, z));
+                let bed = f64::from(bed.unwrap_or_else(|| course.height(x, z)));
                 pieces = pieces.iter().flat_map(|piece| sunk(piece, |_| bed)).collect();
             }
             for course in near {

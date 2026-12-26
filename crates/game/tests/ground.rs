@@ -255,7 +255,8 @@ fn the_bike_pitches_down_into_a_dip_and_up_out_of_it() {
 fn ride_over_a_pothole(hole: Option<Hole>, throttle: f32) -> Ride {
     let mut app = new_app(Shape(Relief::flat().with_holes(hole.into_iter().collect())));
     app.world_mut().spawn(pothole(0.0, -30.0));
-    ride(&mut app, throttle, -45.0)
+    // The next speed bump of the main street is at -46.
+    ride(&mut app, throttle, -43.0)
 }
 
 #[test]

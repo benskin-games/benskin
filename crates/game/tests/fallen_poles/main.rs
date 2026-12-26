@@ -24,7 +24,7 @@ use benskin::{
 };
 use benskin_sim::{
     fallen_pole::{Down, Fall, NIGHTS},
-    map::{HALF_WIDTH, Life, ObjectKind, Street},
+    map::{HALF_WIDTH, Lot, Object, ObjectKind, Street},
     region::Region,
     relief::Relief,
 };
@@ -54,19 +54,32 @@ fn simulation_with(more: impl FnOnce(&mut App)) -> App {
     app
 }
 
-/// A pole beside the road out, where nothing else stands, with its street.
+/// A pole beside the main street, where nothing else stands in the way, with its street.
 fn a_pole() -> (Vec3, Street) {
     let map = street::map();
-    let street = map.streets.iter().find(|it| it.main && it.life == Life::OpenRoad).copied();
-    let Some(street) = street else { unreachable!("the map has a road out of town") };
-    let is_on_it = |at: (f32, f32)| {
-        let place = street.locate(at.0, at.1);
-        place.across.abs() < 8.0 && (90.0..street.length() - 90.0).contains(&place.along)
-    };
-    let mut poles = map.objects().into_iter().filter(|it| it.kind == ObjectKind::PowerPole);
-    let pole = poles.find(|it| is_on_it(it.at));
-    let Some((x, z)) = pole.map(|it| it.at) else { unreachable!("poles stand beside it") };
-    (Vec3::new(x, 0.0, z), street)
+    let objects = map.objects();
+    let poles: Vec<_> = objects.iter().filter(|it| it.kind == ObjectKind::PowerPole).collect();
+    let mut taken: Vec<Lot> = map.buildings().iter().map(|it| it.area).collect();
+    taken.extend(map.vehicles().iter().map(|it| it.area));
+    taken.extend(objects.iter().filter_map(Object::solid));
+    taken.extend(map.bumps.iter().map(|it| it.area(0.0)));
+    for street in map.streets.iter().filter(|it| it.main) {
+        for pole in &poles {
+            let place = street.locate(pole.at.0, pole.at.1);
+            if place.across.abs() > 8.0 || !(15.0..street.length() - 15.0).contains(&place.along) {
+                continue;
+            }
+            // From the middle of the road to the pole and a little further.
+            let across = place.across * 0.5;
+            let middle = street.point(place.along - 2.0, across);
+            let way = Lot::around(middle, (14.0, across.abs() + 1.0), street.ahead());
+            let others = taken.iter().filter(|it| !it.contains(pole.at.0, pole.at.1));
+            if others.into_iter().all(|it| !it.overlaps(way)) {
+                return (Vec3::new(pole.at.0, 0.0, pole.at.1), *street);
+            }
+        }
+    }
+    unreachable!("no pole of the main street stands free")
 }
 
 fn put(app: &mut App, at: Vec3, ahead: Vec3, speed: f32) {
@@ -174,7 +187,7 @@ fn it_turns_solid_only_when_nobody_is_under_it() {
 #[test]
 fn other_riders_stop_before_it() {
     let mut app = simulation_with(|app| {
-        app.insert_resource(Traffic { from_the_front: 4, ..Traffic::EMPTY });
+        app.insert_resource(Traffic { same_way: 4, ..Traffic::EMPTY });
         app.add_plugins(RidersPlugin);
     });
     ride_into(&mut app, FAST, 150);

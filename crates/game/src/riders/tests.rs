@@ -47,3 +47,8 @@ fn riders_hear_the_horn_from_the_bike_of_the_player_only() {
         assert_eq!(bike.honks, bike.entity == player);
     }
 }
+
+#[test]
+fn the_riders_know_the_ends_of_the_main_street() {
+    assert_eq!(street::map().main_street(), Some(street::ENDS));
+}

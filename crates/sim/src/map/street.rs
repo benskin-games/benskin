@@ -5,7 +5,6 @@ use fastrand::Rng;
 use super::{
     Building, BuildingKind, HALF_WIDTH, Life, Lot, Object, ObjectKind, PARKED, Vehicle, VehicleKind,
 };
-use crate::warnings;
 
 /// From the middle of a street to a power pole.
 pub(crate) const POLE_ASIDE: f32 = 6.6;
@@ -240,7 +239,9 @@ impl Street {
     ) -> Vehicle {
         let (length, width, _) = kind.size();
         let middle = if self.main { PARKED.0 } else { PARKED.1 };
-        let area = self.lot(side, along, middle - width / 2.0, (length, width));
+        // A wide one stands further from a small street, off its asphalt.
+        let near = (middle - width / 2.0).max(HALF_WIDTH + 0.1);
+        let area = self.lot(side, along, near, (length, width));
         let way = if keeps_right { side } else { -side };
         let towards = (way * self.ahead.0, way * self.ahead.1);
         Vehicle { kind, area, towards, variant: 0 }
@@ -254,31 +255,29 @@ impl Street {
     }
 
     /// Power poles on one side of most streets. In a street of traders, some lamps are left on the
-    /// other side, broken. A large sign stands where a good road begins.
-    pub(super) fn poles_and_signs(&self) -> Vec<Object> {
+    /// other side, broken.
+    pub(super) fn poles(&self) -> Vec<Object> {
         let mut objects = Vec::new();
         let mut add = |kind, side: f32, along: f32, across: f32| {
             let at = self.place(side, along, across);
             objects.push(Object { kind, at, towards: self.towards(side) });
         };
         if self.has_poles() {
-            let count = (self.length() / POLE_SPACING) as u16;
-            for number in 0..count {
-                let along = (f32::from(number) + 0.5) * POLE_SPACING;
+            for (number, along) in self.each(POLE_SPACING) {
                 add(ObjectKind::PowerPole, 1.0, along, POLE_ASIDE);
                 if self.life == Life::Trade && number % 2 == 1 {
                     add(ObjectKind::BrokenLamp, -1.0, along, POLE_ASIDE);
                 }
             }
         }
-        if self.main && self.life == Life::OpenRoad {
-            // It looks at those who come from the start.
-            let towards = (-self.ahead.0, -self.ahead.1);
-            let at = self.place(1.0, 30.0, 14.0);
-            objects.push(Object { kind: ObjectKind::Billboard, at, towards });
-        }
-        objects.extend(warnings::beside(self));
         objects
+    }
+
+    /// The places along it that are this far from each other. They go on around the bends of its lane.
+    pub(crate) fn each(&self, spacing: f32) -> impl Iterator<Item = (u16, f32)> {
+        let first = (self.before / spacing - 0.5).ceil().max(0.0) as u16;
+        let along = move |number| (number, (f32::from(number) + 0.5) * spacing - self.before);
+        (first..).map(along).take_while(|(_, along)| *along <= self.length())
     }
 
     /// The row of palms and round bushes that gardeners planted along each side of it.

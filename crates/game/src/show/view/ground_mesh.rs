@@ -16,8 +16,7 @@ use crate::{
     ground_look,
 };
 
-/// The light sees each slope of the ground this many times steeper than it is. The real slopes are
-/// too gentle to show a hole.
+/// The light sees each slope this many times steeper: the real ones are too gentle to show a hole.
 const SHOWN_SLOPE: f32 = 8.0;
 /// No slope looks steeper than this. A slope that turns away from the sun would look black.
 pub(super) const STEEPEST_SHOWN: f32 = 0.45;
@@ -33,14 +32,17 @@ pub(super) const OUT_OF_SIGHT: f32 = 2_000.0;
 pub(super) const NEAR_ROAD: f32 = 3.0;
 // Where the corners of the drawn ground are: distances from the middle of the street, in metres.
 const NEAR_SIDES: [f32; 9] = [NEAR_ROAD, 3.5, 4.0, 5.0, 6.0, 8.0, 11.5, 19.0, 30.0];
-/// The near sides, where another street leaves the main one. Twelve cells, so that level ground there
-/// becomes blocks: see [`LEVEL_BLOCKS`].
-const NEAR_STREET: [f32; 13] =
-    [NEAR_ROAD, 3.5, 4.0, 5.0, 6.0, 7.0, 8.0, 11.5, 15.0, 16.5, 19.0, 24.0, 30.0];
+/// The near sides where another street leaves the main one: 16 cells, for [`LEVEL_BLOCKS`].
+const NEAR_STREET: [f32; 17] = [
+    NEAR_ROAD, 3.5, 4.0, 5.0, 6.0, 7.0, 8.0, 9.75, 11.5, 13.25, 15.0, 17.0, 19.0, 21.5, 24.25,
+    27.0, 30.0,
+];
 const MIDDLE_COLUMNS: [f32; 14] =
     [0.0, 0.5, 1.0, 1.5, 2.0, 2.5, 3.0, 4.0, 5.0, 6.0, 8.0, 11.5, 19.0, 30.0];
-const MIDDLE_STREET: [f32; 16] =
-    [0.0, 0.5, 1.0, 1.5, 2.0, 2.5, 3.0, 4.0, 5.0, 6.0, 8.0, 11.5, 15.0, 19.0, 24.0, 30.0];
+const MIDDLE_STREET: [f32; 19] = [
+    0.0, 0.5, 1.0, 1.5, 2.0, 2.5, 3.0, 4.0, 5.0, 6.0, 8.0, 11.5, 13.25, 15.0, 16.5, 19.0, 21.5,
+    24.0, 30.0,
+];
 // The same across the other streets.
 const NEAR_OTHER: [f32; 15] =
     [0.0, 0.5, 1.0, 1.5, 2.0, 2.5, 3.0, 3.5, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0];
@@ -61,7 +63,7 @@ const LEVEL_BLOCKS: [u32; 3] = [4, 2, 1];
 const HILL_STEP: f32 = 20.0;
 /// Length of a cell of a stretch seen from far, in metres.
 const FAR_STEP: f32 = 34.0;
-// How far around a corner the light looks for the slope there: half a cell, in metres.
+// How far around a corner the light looks for the slope there: half a cell.
 pub(super) const NEAR_REACH: f32 = 0.125;
 const MIDDLE_REACH: f32 = 0.33;
 const FAR_REACH: f32 = 2.5;
