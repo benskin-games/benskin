@@ -172,6 +172,8 @@ pub(super) fn plan() -> Plan {
         kiosk: Some(KIOSK),
         workshop: Some(WORKSHOP),
         hills: Vec::new(),
+        // They have mouths and a sea: see `layout::waters`.
+        rivers: Vec::new(),
     }
 }
 

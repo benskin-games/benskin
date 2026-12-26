@@ -18,8 +18,12 @@ pub(super) fn raise(places: &[Place], buildings: &mut Vec<Building>) {
 
 /// Puts what the quarters have at one spot each.
 pub(super) fn raise_the_standing(region: Region, buildings: &mut Vec<Building>) {
-    for Standing { kind, at, towards } in layout::standing(region) {
+    for (number, Standing { kind, at, towards }) in layout::standing(region).enumerate() {
         put(kind, at, towards, buildings);
+        // Small stands side by side sell different things.
+        if let Some(new) = buildings.last_mut().filter(|it| it.kind == BuildingKind::Stall) {
+            new.variant = u8::from(number % 3 == 1);
+        }
     }
 }
 

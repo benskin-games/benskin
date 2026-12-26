@@ -51,6 +51,7 @@ lane of your own, use `own` in `edit`. Then write the file again and check it.
 - To put a building at one spot, or plants in rows, write a list of `Standing` or of `Field` in the file
   of the quarter. Then name the list in `standing()` or `plants()` of `layout/quarters.rs`. The front of
   each building looks at a street less than 20 m away. Plants without room do not grow.
+  A new plant for fields is a `Crop`.
 - Your models [load by themselves](loading.md) when the player comes near. That page says what a new one needs.
 - Buildings that no quarter has yet need a `BuildingKind`. Send the model first, in its own pull
   request, so that the quarters only meet for a short time.
@@ -91,8 +92,8 @@ larger one. So each town is a map of its own. The road to the others leaves at t
 | Large town | None: `layout/large_town.rs` | This page | Up to 7 minutes from end to end |
 | First road | `first_road.rs` | Hills, coffee, villages beside the road, trucks | 4 km of bends |
 | Mountain town, Nkongsamba | `mountain_town.rs` | Cooler and greener, below a mountain, with a railway station | 1 km wide |
-| Second road | `second_road.rs` | High grassland, fog in the morning | 4 km of bends |
-| Market town, Mbouda | `market_town.rs` | A large weekly market, with cattle | 1 km wide |
+| Second road | `second_road.rs` | High grassland with hills and two villages, fog in the morning | 4 km of bends |
+| Market town, Mbouda | `market_town.rs` | A large weekly market, with cattle, below the Bamboutos | 1 km wide |
 | Forest village | `forest_village.rs` | [Groups of houses in the forest](forest-village.md), joined by paths of one metre | 1,940 m by 1,960 m, larger than the town |
 
 The two roads and the two towns are there with the least that a rider needs to go through them. Only the builder of a
@@ -129,6 +130,22 @@ because it is level again before the edge of the map.
 | Second village | 690, 560 | The largest one, where the road turns back |
 | Third village | -430, 30 | The last one before the mountains |
 | Second pass | 270, -340 | A hill of 9 m, and Nkongsamba behind it |
+
+### The road to Mbouda
+
+Eight hills, none steeper than 12%, and two villages, one in each large bend. The first village has a
+small market with cattle. Between the bends, an earth track goes straight over the back of a hill:
+shorter, but slower for a careful rider.
+
+Fog lies on this road in the morning, and a little of it in Mbouda. It lifts from 7:30 to 9:30:
+`crates/sim/src/fog.rs`.
+
+### The land beyond the ground
+
+A rider reaches the ground of a map, up to a bank of grass around it. Beyond it, 520 metres of
+grassland go on with the hills of the map: `crates/game/src/show/beyond.rs` draws them for every map
+but the large town. So a hill may cross the edge of the ground. The bank follows the hills and goes
+round the corners of the ground in a bend: `crates/game/src/play/edge/line.rs`.
 
 ### How two maps join
 

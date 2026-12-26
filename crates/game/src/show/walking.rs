@@ -30,6 +30,7 @@ mod clips;
 mod coats;
 mod far;
 mod files;
+mod in_water;
 mod model;
 mod stepping;
 mod weld;
@@ -137,6 +138,8 @@ impl Plugin for WalkingPlugin {
                     choose_the_look,
                     thin_out_the_far,
                     wear_coats,
+                    in_water::show,
+                    in_water::keep_the_coat,
                     hand_over,
                     face_ahead,
                     step,

@@ -19,9 +19,10 @@ pub struct Mountain {
     pub crater: f32,
 }
 
-/// The mountains around Nkongsamba. Each stands on the side of the road that suits the game, and is as
+/// The mountains around Nkongsamba, then those of Mbouda, which are too far apart to see each other.
+/// Each stands on the side of the road that suits the game, and is as
 /// high above the town as the real one, or up to a third more.
-pub const MOUNTAINS: [Mountain; 4] = [
+pub const MOUNTAINS: [Mountain; 6] = [
     // Nlonako: the wooded back behind the town, straight ahead on the main street.
     Mountain { middle: (1.5, -7.0), radius: 5.2, height: 1_150.0, crater: 0.06 },
     // One of its shoulders.
@@ -30,6 +31,10 @@ pub const MOUNTAINS: [Mountain; 4] = [
     Mountain { middle: (13.5, 5.5), radius: 9.0, height: 1_600.0, crater: 0.24 },
     // Koupé, beside the road from the coast.
     Mountain { middle: (-13.0, -6.0), radius: 5.5, height: 1_250.0, crater: 0.0 },
+    // The Bamboutos: the broad back of an old volcano, in front of who comes up from the valley.
+    Mountain { middle: (48.0, -30.0), radius: 10.0, height: 1_340.0, crater: 0.2 },
+    // Its long shoulder, behind the market.
+    Mountain { middle: (52.0, -51.0), radius: 7.0, height: 760.0, crater: 0.05 },
 ];
 
 impl Region {
@@ -41,8 +46,9 @@ impl Region {
             Self::FirstRoad => Some((-4.0, 2.5)),
             Self::MountainTown => Some((0.0, 0.0)),
             Self::SecondRoad => Some((5.5, -1.5)),
-            // Low land near the coast, a plateau that shows other mountains, and high trees.
-            Self::LargeTown | Self::MarketTown | Self::ForestVillage => None,
+            Self::MarketTown => Some((58.0, -40.0)),
+            // Low land near the coast, and high trees.
+            Self::LargeTown | Self::ForestVillage => None,
         }
     }
 }

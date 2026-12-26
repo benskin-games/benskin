@@ -6,7 +6,7 @@ use crate::{
     map::{Area, Hill, Life, Lot, Map, Place, SpeedBump, Street, Zone},
     region::{Gate, Region, RegionKind},
     shortcut,
-    water::Waters,
+    water::{River, Waters},
 };
 
 mod first_road;
@@ -33,6 +33,8 @@ pub(super) struct Plan {
     /// Where they repair the bike: 16 m west of such a street.
     pub(super) workshop: Option<Point>,
     pub(super) hills: Vec<Hill>,
+    /// Its rivers. Roads that cross them get a bridge. No hill reaches one.
+    pub(super) rivers: Vec<River>,
 }
 
 /// The map of this region.
@@ -51,7 +53,7 @@ pub(crate) fn map(region: Region, seed: u32) -> Map {
     streets.sort_by_key(|street| !street.main);
     let waters = match region {
         Region::ForestVillage => forest_village::waters(&streets),
-        _ => Waters::default(),
+        _ => Waters::new(plan.rivers, &[]).with_bridges(&streets, &[]),
     };
     let waters = waters.on(ground.iter().flat_map(Area::squares));
     let mut map = Map {
@@ -158,31 +160,6 @@ fn ground_beside(lanes: &[Vec<Street>], reach: f32, taken: &[Area]) -> Vec<Area>
         }
     }
     areas
-}
-
-/// A road between two towns: a gate at each end of these points.
-fn road_plan(points: &[Point], quality: f32, zone: Zone, ends: (Region, Region)) -> Plan {
-    let road = lane(points, quality, Life::OpenRoad);
-    let gates = match points {
-        [first, second, .., before, last] => {
-            vec![Gate::new(*first, *second, ends.0), Gate::new(*last, *before, ends.1)]
-        }
-        _ => Vec::new(),
-    };
-    let lanes = vec![road];
-    let open = ground_beside(&lanes, BESIDE_A_ROAD, &[zone.area]);
-    Plan {
-        zones: vec![zone],
-        open,
-        places: Vec::new(),
-        lanes,
-        lit: Vec::new(),
-        bumps: Vec::new(),
-        gates,
-        kiosk: None,
-        workshop: None,
-        hills: Vec::new(),
-    }
 }
 
 /// How far the ground goes on both sides of a road between two towns, in metres.
