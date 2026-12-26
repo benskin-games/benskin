@@ -10,7 +10,7 @@ This page says how the large town is divided, so that several people can build a
 | Size of one map | Under 2,000 m on each side. The town uses 1,960 m by 1,960 m | `map/tests/streets.rs` |
 | Houses and objects in view on the lowest level | 21,000 triangles | `town_view/tests.rs` |
 | Ground on the lowest level | 23,000 triangles, for the whole map together | `view/tests/shape.rs` |
-| Rivers and sea with their banks, around the bike | 10,000 triangles | `view/tests/shape.rs` |
+| Rivers and sea with their banks, around the bike | 10,200 triangles | `view/tests/shape.rs` |
 | Time lost on the way around a police check | 32 to 48 seconds on average | `spots/tests.rs` |
 | Crossings, bends and ends of streets | About 900, or the start of the game gets slow | Nothing yet |
 
