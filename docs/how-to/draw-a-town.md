@@ -16,6 +16,7 @@ The large town is the example: `scripts/town/large_town.py`. For a town on a mou
    - `RIVERS`, `SHORE` and `HILLS`: the land. Give each river few points, so that every bend is wide.
    - `ART`: 10 to 20 large roads. They follow the land, bend, and meet as a Y or a star. Only the roads in
      `STRAIGHT` stay straight: the main street, at `x` = 0.
+   - `LAKE`, if there is one: the shore, then the islands. Each is a ring of points.
    - `Q`: the quarters. Let them overlap, or green holes stay between them.
    - `BIG`: large places where no small street goes. `FIXED`: lanes that you draw by hand.
 3. Draw the picture:
@@ -34,6 +35,8 @@ The large town is the example: `scripts/town/large_town.py`. For a town on a mou
    roads. The names are those of `Life` in the game, such as `old-homes`. `PAVED` and `QUALITY` are for paving
    stones and for the state of a road. A name in `BIGLIFE` can also be that of one large road. `MAIN` names the
    main street, if `STRAIGHT` has other roads too.
+   A quarter over a lake has the life `stilts`: its streets are boardwalks. `WALKS` says for a large one how
+   far the planks go to each side of its middle, in metres.
    `QUIET` names short lanes by their first corner: nobody has room for a row of houses there.
    `AIRY` names lanes the same way whose houses stand less close, where a phone would draw too much.
 2. Write what only your town needs, such as a roundabout, in the function `edit`. That of the large town
@@ -72,7 +75,10 @@ Each line is one lane, from one end to the other:
 | `quality` | Its road: 0 is bare earth with ruts, 1 is smooth asphalt |
 | `main` | Optional. The other streets give way to it |
 | `paving` | Optional. Paving stones cover it |
+| `walk` | Optional, for a boardwalk. Half the width of its planks in metres. Without it, 1.25 |
 | `points` | Its corners in metres, `x` to the east and `z` to the south |
+
+`lake`, before or after the lanes, has the shore of a lake and then its islands, each as a list of corners.
 
 Where two lanes meet, both have exactly the same corner there. `export.py` takes care of that.
 

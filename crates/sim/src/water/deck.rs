@@ -195,6 +195,11 @@ impl Waters {
         self.decks.at(x, z).is_some()
     }
 
+    /// Whether no deck has a part in this lot.
+    pub(crate) fn is_free_of_decks(&self, lot: &Lot) -> bool {
+        self.decks.over(lot).is_empty()
+    }
+
     /// Whether a house here has its porch on a boardwalk.
     fn is_beside_a_boardwalk(&self, lot: &Lot) -> bool {
         let near = self.decks.over(&lot.grown(PORCH));
@@ -221,10 +226,15 @@ impl Waters {
     /// they stand on a deck.
     #[must_use]
     pub fn has_a_stand(&self, x: f32, z: f32, room: f32) -> bool {
+        !self.is_near(x, z, room) || self.has_planks_around(x, z, room)
+    }
+
+    /// Whether a deck lies here and this far around, in metres.
+    #[must_use]
+    pub fn has_planks_around(&self, x: f32, z: f32, room: f32) -> bool {
         let sides = [(0.0, 0.0), (room, 0.0), (-room, 0.0), (0.0, room), (0.0, -room)];
-        !self.is_near(x, z, room)
-            || (!self.decks.all().is_empty()
-                && sides.iter().all(|(dx, dz)| self.has_a_deck_at(x + dx, z + dz)))
+        !self.decks.all().is_empty()
+            && sides.iter().all(|(dx, dz)| self.has_a_deck_at(x + dx, z + dz))
     }
 }
 

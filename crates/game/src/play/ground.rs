@@ -24,10 +24,12 @@ use crate::{
 };
 
 mod banks;
+pub(crate) mod decks;
 mod grid;
 mod quays;
 
 pub use banks::{Banks, Span};
+pub use decks::Decks;
 use grid::main_columns;
 pub use grid::{
     Grid, ROWS, SIDE_CELLS, WITH_A_STREET, columns, even, smooth_grid, stretches, yards, yards_grid,
@@ -203,8 +205,9 @@ impl Plugin for GroundPlugin {
             .init_resource::<Town>()
             .makes_ahead::<Floors>()
             .makes_ahead::<banks::Shores>()
+            .makes_ahead::<decks::Planks>()
             .on_each_map(MapStage::Now, || {
-                (spawn, banks::spawn, quays::spawn).in_set(crate::Builds::Ground)
+                (spawn, banks::spawn, quays::spawn, decks::spawn).in_set(crate::Builds::Ground)
             })
             .on_each_map(MapStage::After, || load_around_the_bike)
             .add_systems(FixedUpdate, load_around_the_bike.before(bike::drive));

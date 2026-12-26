@@ -78,6 +78,7 @@ impl Relief {
         let bridge = self.waters.bridge_at(x, z).map(|bridge| bridge.kind);
         // The quay has stones like those of a paved street.
         let bridge = bridge.or(self.waters.has_a_quay_at(x, z).then_some(BridgeKind::Paving));
+        let bridge = bridge.or(self.waters.has_a_deck_at(x, z).then_some(BridgeKind::Wood));
         let (beside, away) = KEPT_BESIDE_A_ROAD;
         Cover {
             asphalt: match bridge {

@@ -24,6 +24,7 @@ pub mod counter_page;
 pub mod crossing_view;
 pub mod cut;
 pub mod dashboard;
+pub mod decks_view;
 pub(crate) mod dome;
 pub mod driver_view;
 pub mod duck;
