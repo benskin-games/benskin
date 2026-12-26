@@ -3,7 +3,7 @@
 
 use super::{Field, Point, Standing, drawn, lane};
 use crate::{
-    map::{Area, Days, Hill, Life, Lot, Map, Place, SpeedBump, Street, Zone},
+    map::{Area, Days, Hill, Land, Life, Lot, Map, Place, SpeedBump, Street, Zone},
     region::{Gate, Region, RegionKind},
     shortcut,
     water::{River, Waters},
@@ -34,7 +34,8 @@ pub(super) struct Plan {
     /// Where they repair the bike: 16 m west of such a street.
     pub(super) workshop: Option<Point>,
     pub(super) hills: Vec<Hill>,
-    /// Its rivers. Roads that cross them get a bridge. No hill reaches one.
+    pub(super) land: Option<Land>,
+    /// Its rivers. Roads that cross them get a bridge.
     pub(super) rivers: Vec<River>,
 }
 
@@ -73,6 +74,7 @@ pub(crate) fn map(region: Region, seed: u32) -> Map {
         kiosk: plan.kiosk,
         workshop: plan.workshop,
         hills: plan.hills,
+        land: plan.land,
         days: Days::default(),
         sees: Default::default(),
     };

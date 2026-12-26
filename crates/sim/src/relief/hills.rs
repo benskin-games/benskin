@@ -28,24 +28,25 @@ impl Relief {
     pub fn smooth(&self) -> Self {
         let hills = Self::flat().on_hills(self.hills.clone());
         let behind = self.behind.each(Self::smooth);
-        Self { waters: self.waters.clone(), behind, ..hills }
+        Self { waters: self.waters.clone(), land: self.land.clone(), behind, ..hills }
     }
 
     /// How far the hills lift the ground here, in metres. Everything uneven comes on top.
     #[must_use]
     pub fn lifted(&self, x: f32, z: f32) -> f32 {
-        self.behind.mixed((x, z), || self.own_lifted(x, z), |it, x, z| it.lifted(x, z))
+        self.behind.mixed_heights((x, z), || self.own_lifted(x, z), |it, x, z| it.lifted(x, z))
     }
 
     fn own_lifted(&self, x: f32, z: f32) -> f32 {
-        self.hills.iter().map(|hill| hill.lifts(x, z)).sum()
+        let land = self.land.as_ref().map_or(0.0, |land| land.lifts(x, z));
+        land + self.hills.iter().map(|hill| hill.lifts(x, z)).sum::<f32>()
     }
 
     /// The same on the ground as it is built off the roads: flat triangles, [`FLAT`] metres wide. The
     /// banks and the water lie on them, so that no gap opens to the ground beside.
     #[must_use]
     pub fn lifted_flat(&self, x: f32, z: f32) -> f32 {
-        if self.hills.is_empty() && self.behind.is_empty() {
+        if self.is_level() {
             return 0.0;
         }
         let (low_x, low_z) = ((x / FLAT).floor() * FLAT, (z / FLAT).floor() * FLAT);
@@ -120,7 +121,7 @@ impl Relief {
     /// positive when it climbs. The bumps of the road do not count.
     #[must_use]
     pub fn steep(&self, x: f32, z: f32, towards: (f32, f32)) -> f32 {
-        if self.hills.is_empty() && self.behind.is_empty() {
+        if self.is_level() {
             return 0.0;
         }
         rise((x, z), towards, |x, z| self.lifted(x, z))
@@ -141,11 +142,19 @@ impl Relief {
         (rise / length).atan()
     }
 
-    /// Whether a hill lifts any ground of `area`.
+    /// Whether the ground of `area` is anywhere higher or lower than zero, apart from its bumps.
     #[must_use]
     pub fn is_hilly(&self, area: &Area) -> bool {
         self.hills.iter().any(|hill| hill.touches(area))
-            || self.behind.parts(area).any(|(_, it, area)| it.is_hilly(&area))
+            || self.land.as_ref().is_some_and(|land| land.touches(area))
+            || self
+                .behind
+                .parts(area)
+                .any(|(join, it, area)| join.rise() != 0.0 || it.is_hilly(&area))
+    }
+
+    fn is_level(&self) -> bool {
+        self.hills.is_empty() && self.land.is_none() && self.behind.is_empty()
     }
 }
 

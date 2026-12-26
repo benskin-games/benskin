@@ -72,11 +72,10 @@ impl Map {
     /// Whether a hill is too steep here for a house without a base of stones. The town on the slope of the
     /// mountain has a base of lava under each house, so it is never too steep there.
     pub(super) fn is_steep(&self, lot: &Lot) -> bool {
-        if self.hills.is_empty() || self.region != Region::LargeTown {
+        if self.region != Region::LargeTown {
             return false;
         }
-        let up = |(x, z): (f32, f32)| self.hills.iter().map(|hill| hill.lifts(x, z)).sum::<f32>();
-        let ups = lot.corners().map(up);
+        let ups = lot.corners().map(|(x, z)| self.lifts(x, z));
         ups.into_iter().fold(f32::MIN, f32::max) - ups.into_iter().fold(f32::MAX, f32::min)
             > MOST_FALL
     }

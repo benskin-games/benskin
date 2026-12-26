@@ -130,7 +130,10 @@ fn assert_same_ground(one: &Map, other: &Map) {
             let ((x, z), (to_x, to_z)) = (place(along), there.back(place(along)));
             assert!(one.has_ground(x, z), "no ground at {along}, {across}");
             assert!(other.has_ground(to_x, to_z), "no ground at {along}, {across} there");
-            let heights = [grounds[0].height(x, z), grounds[1].height(to_x, to_z)];
+            let heights = [
+                one.region.zero() + grounds[0].height(x, z),
+                other.region.zero() + grounds[1].height(to_x, to_z),
+            ];
             assert!((heights[0] - heights[1]).abs() < 0.005, "{heights:?} at {along}, {across}");
             let thick = [grass[0].thickness(x, z), grass[1].thickness(to_x, to_z)];
             assert!((thick[0] - thick[1]).abs() < 0.02, "{thick:?} at {along}, {across}");
@@ -169,11 +172,14 @@ fn a_river_goes_on_behind_a_gate() {
             wet.push((one.region, other.region, border > 0 && border < both));
         }
     }
-    // The great river crosses two borders. The town at the end of the second road has another one.
-    use Region::{FirstRoad, ForestVillage, LargeTown, MarketTown, SecondRoad};
+    // The great river crosses two borders. The mountain town and the one at the end of the second road
+    // have others.
+    use Region::{FirstRoad, ForestVillage, LargeTown, MarketTown, MountainTown, SecondRoad};
     let crosses = [
         (LargeTown, FirstRoad, true),
+        (FirstRoad, MountainTown, false),
         (FirstRoad, ForestVillage, true),
+        (MountainTown, SecondRoad, false),
         (SecondRoad, MarketTown, false),
     ];
     assert_eq!(wet, crosses);

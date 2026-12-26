@@ -1,9 +1,9 @@
 //! The ground without its bumps: yards, and streets as they look from far.
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 
 use benskin_sim::{
-    map::{Area, Hill, Map},
+    map::{Area, Map},
     relief::Relief,
 };
 use bevy::prelude::*;
@@ -14,39 +14,64 @@ use crate::{
     ground_look,
 };
 
+/// Side of a part of the land under a whole map, in metres.
+const PART: f32 = 240.0;
+
 /// The squares on level ground, by their middle, row by row. Those on the hills come from
 /// [`hill_looks`].
 pub(super) fn off_the_hills(map: &Map, squares: &[(f32, f32)]) -> Vec<(f32, f32)> {
-    squares.iter().copied().filter(|&middle| hill_under(middle, map).is_none()).collect()
+    squares.iter().copied().filter(|&middle| slope_under(middle, map).is_none()).collect()
 }
 
-/// These squares on each hill, around its middle: with their shape, and as they look from far. Yards
-/// and streets change at the same distance, so their corners always meet: else the sky shows between
-/// the two.
+/// These squares on each hill and on each part of the land, around its middle: with their shape, and as
+/// they look from far. Yards and streets change at the same distance, so their corners always meet:
+/// else the sky shows between the two.
 pub(super) fn hill_looks(
     relief: &Relief,
     map: &Map,
     squares: &[(f32, f32)],
     known: &mut KnownCorners,
 ) -> Vec<((f32, f32), [Mesh; 2])> {
-    let on = |(number, hill): (usize, &Hill)| {
-        let own = squares.iter().copied().filter(|&it| hill_under(it, map) == Some(number));
-        let own: Vec<_> = own.collect();
-        let (x, z) = hill.middle;
+    let mut slopes: BTreeMap<Slope, Vec<(f32, f32)>> = BTreeMap::new();
+    for &square in squares {
+        if let Some(slope) = slope_under(square, map) {
+            slopes.entry(slope).or_default().push(square);
+        }
+    }
+    let on = |(slope, own): (Slope, Vec<(f32, f32)>)| {
+        let (x, z) = match slope {
+            Slope::Hill(number) => map.hills[number].middle,
+            Slope::Land(row, column) => {
+                ((column as f32 + 0.5) * PART, (row as f32 + 0.5) * PART)
+            }
+        };
         let looks = [YARD_CELLS, 1].map(|cells| {
             let (corners, triangles) = ground::smooth_grid(relief, &own, cells);
             level(relief, corners, triangles, known).translated_by(-Vec3::new(x, 0.0, z))
         });
-        (!own.is_empty()).then_some((hill.middle, looks))
+        ((x, z), looks)
     };
-    map.hills.iter().enumerate().filter_map(on).collect()
+    slopes.into_iter().map(on).collect()
 }
 
-/// The number of the first hill that lifts this square of the ground.
-fn hill_under(middle: (f32, f32), map: &Map) -> Option<usize> {
+/// What a square of the ground belongs to when it is not level.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+enum Slope {
+    /// The hill with this number.
+    Hill(usize),
+    /// The part of the land in this row and column.
+    Land(i32, i32),
+}
+
+/// The first hill that lifts this square of the ground, or the part of the land.
+fn slope_under(middle: (f32, f32), map: &Map) -> Option<Slope> {
     let half = PIECE_LENGTH / 2.0;
     let square = Area::around(middle, (half, half));
-    map.hills.iter().position(|hill| hill.touches(&square))
+    let hill = map.hills.iter().position(|hill| hill.touches(&square)).map(Slope::Hill);
+    hill.or_else(|| {
+        let part = |at: f32| (at / PART).floor() as i32;
+        map.land.as_ref().map(|_| Slope::Land(part(middle.1), part(middle.0)))
+    })
 }
 
 /// Pieces of streets, or yards, without a hanging edge and without bumps, by their middle, row by row.

@@ -4,7 +4,7 @@
 //! as a sine, so the same seed gives the same street everywhere. Lengths are in metres.
 
 use crate::{
-    map::{Area, Behind, BumpKind, Hill, Map, STRIP, SpeedBump, Street, WORN, quality, smooth},
+    map::{Area, Behind, BumpKind, Hill, Land, Map, STRIP, SpeedBump, Street, WORN, quality, smooth},
     water::{Quay, Waters},
 };
 
@@ -97,6 +97,7 @@ pub struct Relief {
     waters: Waters,
     /// What lifts the ground.
     hills: Vec<Hill>,
+    land: Option<Land>,
     /// Small parts of the ground of a whole map, which answer faster.
     nearby: Option<Nearby>,
     /// The ground of the maps behind the gates.
@@ -121,7 +122,8 @@ impl Relief {
     pub fn of(map: &Map) -> Self {
         let uneven = Self::uneven(map.seed, map.bumps.clone()).on_hills(map.hills.clone());
         let nearby = Some(Nearby::default());
-        Self { streets: map.streets.clone(), waters: map.waters.clone(), nearby, ..uneven }
+        let (streets, waters) = (map.streets.clone(), map.waters.clone());
+        Self { streets, waters, land: map.land.clone(), nearby, ..uneven }
     }
 
     /// The same ground inside `area`, faster to ask: it forgets what is too far to matter there.
@@ -164,7 +166,7 @@ impl Relief {
         if let Some(near) = self.near(x, z) {
             return near.height(x, z);
         }
-        self.behind.mixed((x, z), || self.own_height(x, z), |it, x, z| it.height(x, z))
+        self.behind.mixed_heights((x, z), || self.own_height(x, z), |it, x, z| it.height(x, z))
     }
 
     fn own_height(&self, x: f32, z: f32) -> f32 {
@@ -184,7 +186,7 @@ impl Relief {
         if let Some(near) = self.near(x, z) {
             return near.ground(x, z);
         }
-        self.behind.mixed((x, z), || self.own_ground(x, z), |it, x, z| it.ground(x, z))
+        self.behind.mixed_heights((x, z), || self.own_ground(x, z), |it, x, z| it.ground(x, z))
     }
 
     fn own_ground(&self, x: f32, z: f32) -> f32 {
@@ -195,7 +197,7 @@ impl Relief {
     /// Height the ground would have without its holes: at the centre of a hole, that of its rim.
     #[must_use]
     pub fn rim(&self, x: f32, z: f32) -> f32 {
-        self.behind.mixed((x, z), || self.own_rim(x, z), |it, x, z| it.rim(x, z))
+        self.behind.mixed_heights((x, z), || self.own_rim(x, z), |it, x, z| it.rim(x, z))
     }
 
     fn own_rim(&self, x: f32, z: f32) -> f32 {
