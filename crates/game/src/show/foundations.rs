@@ -247,7 +247,7 @@ fn stones() -> Image {
 
 #[cfg(test)]
 mod tests {
-    use benskin_sim::region::Region;
+    use benskin_sim::{map::BuildingKind, region::Region};
 
     use super::*;
     use crate::travel::land;
@@ -280,7 +280,10 @@ mod tests {
         const STEP: f32 = 0.36;
         for region in Region::ALL {
             let (town, shape) = on(region);
-            for building in town.0.buildings().iter().filter(|it| !standing::leans(it)) {
+            // The crane has no door, and its arm is over the sea.
+            let has_a_door =
+                |it: &&Building| !standing::leans(it) && it.kind != BuildingKind::QuayCrane;
+            for building in town.0.buildings().iter().filter(has_a_door) {
                 let foot = standing::building(building, &shape).translation.y;
                 let step = foot - standing::before_the_entrance(building, &shape);
                 assert!(step < STEP, "{region:?}: {step} m up to the door of {building:?}");

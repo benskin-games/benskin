@@ -21,6 +21,7 @@ impl Look {
     pub(crate) fn textured(self) -> Vec<Worn> {
         let files = match self {
             Self::Vehicle(kind) => Some(vehicle_look::models(kind)),
+            Self::Quay(_) => port::models(self),
             Self::Building(BuildingKind::Scrapyard, _) => {
                 Some(["building-scrapyard", "building-scrapyard-simple"])
             }

@@ -83,8 +83,12 @@ pub(super) async fn make(look: Look, raw: Raw) -> Made {
     if look.is_textured() {
         return with_its_texture(raw.textured, far.simpler_inside(most_far, FAR)).await;
     }
-    // A bridge hangs over the water, and its patch would lie on its road.
-    let patch = if matches!(look, Look::Bridge(_)) { None } else { patch::patch_under(&tree) };
+    // A bridge hangs over the water, and its patch would lie on its road. A quay stands in it.
+    let patch = if matches!(look, Look::Bridge(_) | Look::Quay(_)) {
+        None
+    } else {
+        patch::patch_under(&tree)
+    };
     work::pause().await;
     let middle = if let Some(stand_ins) = stand_ins_of(look) {
         let left = most.saturating_sub(stand_ins.len());
