@@ -28,6 +28,7 @@ pub mod wares;
 pub mod way_home;
 pub mod yards;
 
+pub use play::bargain;
 pub(crate) use play::floor;
 
 pub use play::climbing;
@@ -52,6 +53,7 @@ pub(crate) use play::{footing, standing, work};
 pub(crate) use show::bike_in_water;
 pub use show::floored_view;
 pub use show::kick_view;
+pub use show::price_tag;
 pub use show::sitting;
 pub use show::{
     air_wave, beyond, bike_joined, bike_view, bumps_view, cables, camera, cars_view, chase_view,
@@ -172,7 +174,7 @@ pub fn add_game_plugins(app: &mut App, store: impl ports::TextStore) {
         // One call takes 15 plugins at most.
         (
             (runaway_view::RunawayViewPlugin, cut::CutPlugin),
-            purse_view::PurseViewPlugin,
+            (purse_view::PurseViewPlugin, price_tag::PriceTagPlugin),
             parts_view::PartsViewPlugin,
             police::PolicePlugin,
             police_view::PoliceViewPlugin,

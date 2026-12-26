@@ -14,6 +14,7 @@ pub(crate) fn dress_of(model: &str) -> Option<Dress> {
     if model.starts_with("monument-") {
         return None;
     }
+    let model = if model.starts_with("hill-house") { "hill-house" } else { model };
     let (model, is_second) = match model.strip_suffix("-2") {
         Some(first) => (first, true),
         None => (model, false),

@@ -745,9 +745,11 @@ printed street map. It uses no map data from the real world. `crates/game/src/sh
 It never shows the police or the bandits: [strangers](#strangers) look like any client on it. A client who plans to flee has a place to go too, so the
 map gives nobody away.
 
-A client goes to the front of a real building, 90 to 150 m away along the streets. On the road out,
-it is the building whose distance comes nearest to 120 m. The first client of a game goes straight
-on. Every client pays the same fare.
+The red line is the normal way of the client on the bike. While the bike is empty, it is the one of the
+nearest person who waves. The large map also shows what each one pays: see [what a ride pays](#what-a-ride-pays).
+
+A client goes to the front of a real building. The ride takes from 10 seconds to 3 minutes on the normal way,
+and short rides are more frequent. The first client of a game goes straight on.
 
 The client is there within 15 m, and pays when the bike stops. A driver who rides more than 40 m
 past has to come back.
@@ -759,6 +761,36 @@ by 96 pixels.
 `bike-parts.png` holds eleven drawings of `icons/bike*.svg` side by side, each 128 by 128 pixels, in white
 instead of `wall_cream`, because the game gives the colour.
 The three `picture-*.png` beside them are drawings for [the first start](quality.md#pick-a-tier).
+
+## What a ride pays
+
+Someone who waves shows the price and the length of the normal way over their head, from 45 m on. The price
+follows the weather and the hour until they sit. Then it stays.
+
+The normal way is the one that most riders take: quick, and around dark or bad streets when that costs
+little. The price only counts that way, and never the one that the player rides. A player who knows a
+shorter one is paid the same for less time.
+
+| Part of the price | What it counts on the normal way |
+|---|---|
+| Start | The same for every ride |
+| Distance | Each kilometre |
+| Accidents | Bad surface and busy streets |
+| Thieves | Streets without light. By day it is much less |
+| Police | Each place where a check can stand. The map does not show them |
+
+Then the whole price moves by 20% at most, up or down:
+
+| It goes up | It goes down |
+|---|---|
+| Rain | The quiet hours after noon |
+| The rush in the morning and in the evening | A client who has time |
+| A client in a hurry | A client who bargains well |
+| A client who bargains badly | |
+
+A calm client adds a tip. The formula has no longest ride, so it also fits a ride between two towns.
+The amounts are in `[income]` of `data/tariffs.toml`, the rule is in `crates/sim/src/fare.rs`, and the normal
+way in `crates/sim/src/destination/normal.rs`. `just ride` prints the price of rides of several lengths.
 
 ## The state of the bike
 
@@ -783,7 +815,7 @@ The bike has two seats. The rule is in `crates/sim/src/pair.rs`.
 | What | With two clients |
 |---|---|
 | How the second one gets on | The bike stands still next to someone who waves for one second. Riding on refuses them |
-| Place, fare and patience | Each client has their own. The player chooses the order of the two stops |
+| Place, [price](#what-a-ride-pays) and patience | Each client has their own. The player chooses the order of the two stops |
 | The first client | Waits 10 seconds more while the second one gets on |
 | Patience of each client | 60% of the usual one, until one of them gets off |
 | Brakes | 80% of their strength |
@@ -799,7 +831,8 @@ Whoever got off walks beside the road to the door nearest to the place they aske
 inside. A client who got off because of the ride takes the nearest door. So does one who fled, once
 they are out of breath. Nobody vanishes in sight: the game only removes someone in the street more
 than 45 m from the bike and behind the camera. The door of each building is in
-`crates/game/src/show/town_look.rs`: a new model needs its own.
+`crates/game/src/show/town_look.rs`: a new model needs its own. A house with stairs
+in front also needs `Look::stairs`, the height of each corner of that way.
 
 ## Strangers
 
@@ -836,7 +869,7 @@ road what the ride will be. The rule is in `crates/sim/src/moving.rs`.
 | What | How it works |
 |---|---|
 | The way | Across the town, 350 to 2,000 m: the longest takes over three minutes |
-| The fare | Grows with the way. Each thing adds `piece`, and a pig `animal`: see `[moving]` in `data/tariffs.toml` |
+| The fare | The [price of the normal way](#what-a-ride-pays). Each thing adds `piece`, and a pig `animal`: see `[moving]` in `data/tariffs.toml` |
 | The bike | Brakes, pulls and grips less with each thing. A pig counts as four, and sticks out on both sides |
 | The ropes | Each hard jolt loosens them. The load leans first, and then the thing on top falls |
 | A pig | Struggles every 14 s, pulls the bike to one side and loosens the ropes. Below 5 m/s, it does so much less |

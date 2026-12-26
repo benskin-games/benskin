@@ -13,6 +13,7 @@ use super::{
     large::Tool,
     paper::{self, Look, Paper},
     signs::{self, Sign},
+    usual,
 };
 use crate::{
     dashboard::{Dashboard, MapPlace, Size},
@@ -21,7 +22,7 @@ use crate::{
     look::Device,
     settings_page::{Page, Press, TEXT_FONT, TITLE_FONT, button_node, side},
     ui::{BODY, PLATE, SMALL},
-    view::{CHARCOAL, CREAM, RIPE_PLANTAIN},
+    view::{BIKE_RED, CHARCOAL, CREAM, RIPE_PLANTAIN},
 };
 
 // Sizes are in logical pixels.
@@ -42,7 +43,7 @@ const BLUE: Color = Color::srgb_u8(0x5b, 0x8f, 0xd6);
 pub(super) const MOST_VISITED: usize = 48;
 
 /// Something in the middle of the map, before it moves.
-fn in_the_middle(size: Vec2) -> Node {
+pub(super) fn in_the_middle(size: Vec2) -> Node {
     Node {
         position_type: PositionType::Absolute,
         left: percent(50),
@@ -56,7 +57,7 @@ fn in_the_middle(size: Vec2) -> Node {
     }
 }
 
-fn font(assets: &AssetServer, title: bool) -> TextFont {
+pub(super) fn font(assets: &AssetServer, title: bool) -> TextFont {
     let (file, size) = if title { (TITLE_FONT, BODY) } else { (TEXT_FONT, SMALL) };
     TextFont { font: assets.load(file).into(), font_size: FontSize::Px(size), ..default() }
 }
@@ -101,6 +102,7 @@ pub(super) fn build(
         .with_children(|plate| {
             let whole = Node { width: percent(100), height: percent(100), ..default() };
             plate.spawn((MaterialNode(paper), whole));
+            usual::build_line(plate);
             for (number, street) in town.0.streets.iter().enumerate() {
                 let Some(name) = street.name else { continue };
                 let text = (Text::new(name), font(&assets, false), TextColor(CREAM));
@@ -131,6 +133,7 @@ pub(super) fn build(
                 let place = in_the_middle(Vec2::splat(LARGE_ICON));
                 draw(sign, &assets, LARGE_ICON, plate.spawn((sign, place, Visibility::Hidden)));
             }
+            usual::build_prices(plate, &assets);
         });
 }
 
@@ -259,13 +262,15 @@ pub(super) fn build_over(mut commands: Commands, assets: Res<AssetServer>) {
                 });
             }
             let line = Node { width: px(26), height: px(8), ..default() };
-            legend.spawn((
-                Node { align_items: AlignItems::Center, column_gap: px(6), ..default() },
-                children![
-                    (line, BackgroundColor(BLUE)),
-                    (words(Says::Ridden, false, CREAM), TextLayout::no_wrap())
-                ],
-            ));
+            for (says, color) in [(Says::Ridden, BLUE), (Says::Usual, BIKE_RED)] {
+                legend.spawn((
+                    Node { align_items: AlignItems::Center, column_gap: px(6), ..default() },
+                    children![
+                        (line.clone(), BackgroundColor(color)),
+                        (words(says, false, CREAM), TextLayout::no_wrap())
+                    ],
+                ));
+            }
         });
         for size in [Vec2::new(26.0, 3.0), Vec2::new(3.0, 26.0)] {
             over.spawn((Aim, in_the_middle(size), BackgroundColor(CREAM), Visibility::Hidden));

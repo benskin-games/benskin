@@ -62,6 +62,8 @@ fn shelter_keeps_clients_patient_even_when_a_refusal_takes_no_time() {
 fn rain_makes_the_road_rougher_even_with_an_umbrella() {
     let mut tariffs = Tariffs::shipped().unwrap();
     tariffs.time.saved_by_rain = 0;
+    // Clients pay more in the rain, which hides the road here.
+    tariffs.income.variation.rain = 0.0;
     let dry = average_net_in(Weather::Dry, with_an_umbrella(), &tariffs, DAYS);
     let rain = average_net_in(Weather::Rain, with_an_umbrella(), &tariffs, DAYS);
     assert!(rain < dry, "{rain} in the rain, {dry} on a dry day");

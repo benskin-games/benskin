@@ -188,14 +188,12 @@ fn place(map: &Map) -> Vec<Kept> {
     let mut kept = Vec::new();
     let washes = wash::beside(map, &buildings).into_iter().map(|it| (it, Clutter::Wash));
     for (building, kind) in wanted(map, &buildings).into_iter().chain(washes) {
-        if kind == Clutter::Wash && !wash::is_apart(&kept, building) {
-            continue;
-        }
         let back = if kind == Clutter::Wash { wash::BACK } else { BACK };
         let places = [1.0, -1.0].into_iter().flat_map(|side| back.map(|back| (side, back)));
         let is_free = |it: &Kept| {
             let ground = it.area.grown(FREE);
-            ground.corners().iter().all(|&(x, z)| map.has_ground(x, z))
+            (kind != Clutter::Wash || wash::is_apart(&kept, &it.area))
+                && ground.corners().iter().all(|&(x, z)| map.has_ground(x, z))
                 && map.streets.iter().all(|street| !street.area(ROOM).overlaps(ground))
                 && map.waters.leaves(&ground)
                 && !taken.iter().any(|other| other.overlaps(ground))

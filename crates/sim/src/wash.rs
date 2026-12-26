@@ -6,7 +6,7 @@
 use crate::{
     Outcome,
     clutter::{Clutter, Kept},
-    map::{Building, BuildingKind, Map},
+    map::{Building, BuildingKind, Lot, Map},
     tariffs::Tariffs,
 };
 
@@ -68,9 +68,9 @@ pub(crate) fn beside<'a>(map: &Map, buildings: &'a [Building]) -> Vec<&'a Buildi
     HOSTS.into_iter().flat_map(of).collect()
 }
 
-/// Whether nobody washes bikes near this building yet.
-pub(crate) fn is_apart(kept: &[Kept], building: &Building) -> bool {
-    let (x, z) = building.area.middle();
+/// Whether nobody washes bikes near this place yet.
+pub(crate) fn is_apart(kept: &[Kept], place: &Lot) -> bool {
+    let (x, z) = place.middle();
     let mut others = kept.iter().filter(|it| it.kind == Clutter::Wash);
     others.all(|it| it.area.distance(x, z) >= APART)
 }
