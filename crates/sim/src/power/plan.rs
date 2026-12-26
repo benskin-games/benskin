@@ -349,6 +349,12 @@ fn service(building: &Building) -> Option<End> {
         (BuildingKind::LaneHouse, _) => (2.4, 0.8),
         (BuildingKind::PassageHouse, _) => (2.7, 0.6),
         (BuildingKind::BalconyHouse, _) => (5.3, 1.3),
+        (BuildingKind::CopyShop, _) => (3.2, 0.6),
+        (BuildingKind::StudentRooms, _) => (5.6, 2.4),
+        (BuildingKind::Pharmacy, _) => (3.6, 1.6),
+        (BuildingKind::PartsShop, _) => (2.4, 0.1),
+        (BuildingKind::MechanicShed, _) => (3.2, 0.7),
+        (BuildingKind::DockerBar, _) => (2.6, 0.1),
         _ => return None,
     };
     let ((x, z), (ahead_x, ahead_z)) = (building.area.middle(), building.towards);
