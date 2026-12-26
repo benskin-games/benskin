@@ -89,3 +89,24 @@ fn a_street_that_goes_the_other_way_wears_out_at_the_same_place() {
     let same = turned.quality_at(street.length() - along);
     assert!((street.quality_at(along) - same).abs() < 1e-4);
 }
+
+#[test]
+fn a_track_has_more_holes_than_the_road_before_it() {
+    let mut map = Map::of(Region::MountainTown, 0);
+    let ends = dead_ends(&map);
+    let (mut worn, mut kept) = (0, 0);
+    for seed in 0..8 {
+        map.seed = seed;
+        let pits = map.pits(&[]);
+        for (street, end) in &ends {
+            // The holes that the same street would have if its road did not wear out.
+            let mut one = *street;
+            one.stops = None;
+            let whole = Map { streets: vec![one], ..map.clone() };
+            let near = |it: &&crate::map::Pit| apart(it.at, *end) < 50.0;
+            worn += pits.iter().filter(near).count();
+            kept += whole.pits(&[]).iter().filter(near).count();
+        }
+    }
+    assert!(2 * worn > 3 * kept, "{worn} holes, {kept} without a track");
+}

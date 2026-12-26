@@ -35,7 +35,8 @@ impl Stops {
 }
 
 impl Street {
-    /// The quality of its road this far from its start, in metres.
+    /// The quality of its road this far from its start, in metres: for the ground and its holes. What a
+    /// whole street costs a rider, and so the fare, comes from `quality`: a worn-out end changes no price.
     pub(crate) fn quality_at(&self, along: f32) -> f32 {
         let Some(Stops { from, to, over }) = self.stops else { return self.quality };
         let share = (along / self.length()).clamp(0.0, 1.0);
