@@ -175,7 +175,11 @@ pub fn stretches(map: &Map) -> Vec<Stretch> {
 fn ends_of_the_strip(map: &Map) -> (f32, f32) {
     let main = map.streets.iter().filter(|street| street.main);
     let ends = main.flat_map(|street| [street.from.1, street.to.1]);
-    ends.fold((0.0f32, 0.0f32), |(far, near), z| (far.min(z), near.max(z)))
+    let (far, near) = ends.fold((0.0f32, 0.0f32), |(far, near), z| (far.min(z), near.max(z)));
+    // It takes whole squares of the ground, also where the street ends within one.
+    let first = map.ground.first().map_or(0.0, |area| area.low.1);
+    let squares = |z: f32| (z - first) / PIECE_LENGTH;
+    (first + squares(far).floor() * PIECE_LENGTH, first + squares(near).ceil() * PIECE_LENGTH)
 }
 
 /// The squares beside the strip of the main street, by their middle, row by row: `z` changes last.

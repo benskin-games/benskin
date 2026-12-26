@@ -14,8 +14,8 @@ pub(crate) mod regions;
 mod waters;
 
 pub(crate) use quarters::{Field, Standing};
-pub(crate) use waters::BEACH;
-use waters::waters;
+pub(crate) use regions::hamlets;
+pub(crate) use waters::{BEACH, waters};
 
 type Point = (f32, f32);
 

@@ -103,11 +103,15 @@ pub enum BuildingKind {
     Goal,
     /// The roof of a small market, over tables of concrete.
     MarketShed,
+    /// A house of the forest: walls of earth on poles, under a roof of raffia.
+    EarthHouse,
+    /// The open hut where the men of a forest village sit: a roof of raffia over two benches and a fire.
+    OpenHut,
 }
 
 impl BuildingKind {
     /// Every kind.
-    pub const ALL: [Self; 47] = [
+    pub const ALL: [Self; 49] = [
         Self::House,
         Self::Villa,
         Self::Kitchen,
@@ -155,6 +159,8 @@ impl BuildingKind {
         Self::Floodlight,
         Self::Goal,
         Self::MarketShed,
+        Self::EarthHouse,
+        Self::OpenHut,
     ];
 
     /// Its size along the street, across it, and its height, in metres: that of its model.
@@ -208,6 +214,8 @@ impl BuildingKind {
             Self::Floodlight => (4.1, 1.8, 22.2),
             Self::Goal => (7.6, 2.0, 2.6),
             Self::MarketShed => (15.4, 8.0, 4.6),
+            Self::EarthHouse => (8.0, 6.0, 4.1),
+            Self::OpenHut => (7.4, 5.8, 3.8),
         }
     }
 

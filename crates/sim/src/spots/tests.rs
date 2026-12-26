@@ -142,7 +142,7 @@ fn bent() -> Map {
         parts.collect::<Vec<_>>()
     });
     let empty = Map { places: Vec::new(), shortcuts: Vec::new(), ..Map::first(SEED) };
-    Map { streets: parts.collect(), first_streets: 0, older_streets: 0, ..empty }
+    Map { streets: parts.collect(), ..empty }
 }
 
 #[test]

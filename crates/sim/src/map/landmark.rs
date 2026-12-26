@@ -23,6 +23,21 @@ pub(super) fn raise_the_standing(region: Region, buildings: &mut Vec<Building>) 
     }
 }
 
+/// In the forest, the house nearest to the middle of each group is the open hut where the men sit.
+pub(super) fn open_the_huts(region: Region, buildings: &mut [Building]) {
+    let kind = BuildingKind::OpenHut;
+    let (width, depth, height) = kind.size();
+    for &(x, z) in layout::hamlets(region) {
+        let away = |it: &Building| it.area.distance(x, z);
+        let houses = buildings.iter_mut().filter(|it| it.kind == BuildingKind::EarthHouse);
+        let Some(house) = houses.min_by(|a, b| away(a).total_cmp(&away(b))) else { continue };
+        let (ahead_x, ahead_z) = house.towards;
+        let half = (width / 2.0, depth / 2.0);
+        let area = Lot::around(house.area.middle(), half, (ahead_z, -ahead_x));
+        *house = Building { kind, area, height, variant: 0, ..*house };
+    }
+}
+
 fn put(kind: BuildingKind, middle: (f32, f32), towards: (f32, f32), buildings: &mut Vec<Building>) {
     let (width, depth, height) = kind.size();
     let area = Lot::around(middle, (width / 2.0, depth / 2.0), (towards.1, -towards.0));
