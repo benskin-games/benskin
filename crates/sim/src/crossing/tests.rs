@@ -7,6 +7,8 @@ use crate::{
     slip::DRY,
 };
 
+mod falls;
+
 const STEP: f32 = 1.0 / 64.0;
 const SEEDS: u64 = 40;
 const LINES: [f32; 5] = [-3.0, -1.5, 0.0, 1.5, 3.0];
@@ -107,12 +109,24 @@ fn a_player_who_brakes_in_time_never_reaches_anyone() {
 }
 
 #[test]
-fn nobody_is_hurt_by_a_bike_that_never_brakes() {
-    for speed in [CAREFUL, 9.0, TOP_SPEED] {
+fn everyone_gets_away_from_a_bike_that_never_brakes_below_40_km_h() {
+    for speed in [CAREFUL, 9.0, 10.5] {
         for (name, ride) in rides(speed, false) {
             assert!(ride.touched.iter().all(|who| who.is_solid()), "{name}: {ride:?}");
         }
     }
+}
+
+#[test]
+fn at_full_speed_some_grown_ups_fall_and_never_a_child() {
+    let mut fell = 0;
+    for (name, ride) in rides(TOP_SPEED, false) {
+        let ok = |who: &Who| who.is_solid() || who.may_fall();
+        assert!(ride.touched.iter().all(ok), "{name}: {ride:?}");
+        fell += u32::from(ride.touched.contains(&Who::Adult));
+    }
+    println!("{fell} adults fell");
+    assert!(fell > 0);
 }
 
 #[test]

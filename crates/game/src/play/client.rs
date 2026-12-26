@@ -2,6 +2,7 @@
 
 use avian3d::prelude::*;
 use benskin_sim::{
+    climb::Side,
     comfort::{self, Comfort, Mood},
     hurry::Hurry,
     pair,
@@ -11,6 +12,7 @@ use bevy::prelude::*;
 
 use crate::{
     bike::{self, Bike},
+    climbing::end_the_ride,
     parts::Damage,
     rides::Travels,
     second_client::Seat,
@@ -74,6 +76,12 @@ impl Passenger {
             }
             Self::Grandfather => Hurry::Unhurried,
         }
+    }
+
+    /// The side of the bike where they get on and off, when it has to be that one: whoever wears a long
+    /// skirt sits with both legs on the left.
+    pub(crate) fn only_side(self) -> Option<Side> {
+        matches!(self, Self::MarketTrader | Self::Businesswoman).then_some(Side::Left)
     }
 
     /// The one who waits at this turn. Everyone comes equally often, in an order that nobody can
@@ -161,6 +169,7 @@ pub(crate) fn feel_the_road(
     }
 }
 
+/// Whoever falls with the bike keeps their body until [`way_home`](crate::way_home) lets them walk.
 pub(crate) fn get_off(
     mut commands: Commands,
     clients: Query<(Entity, &Client, Option<&Passenger>)>,
@@ -169,7 +178,7 @@ pub(crate) fn get_off(
 ) {
     for (entity, client, who) in &clients {
         if client.mood() == Mood::WantsOff {
-            commands.entity(entity).despawn();
+            end_the_ride(&mut commands, entity);
             lost.write(RideLost);
             got_off.write(GotOff { client: entity, who: who.copied(), to: None });
             info!("the client asked to get off: this ride is lost");

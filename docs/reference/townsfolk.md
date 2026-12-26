@@ -1,0 +1,60 @@
+# People of the town
+
+Who lives beside the streets, and what they do. The rule is in `crates/sim/src/townsfolk.rs`.
+`play/townsfolk.rs` moves the people, and `show/townsfolk_view.rs` draws them.
+
+The sellers and the buyers of the markets are other people: see `show/street_people.rs`.
+
+## What they do
+
+People are out alone or in groups of two and three.
+
+| They | How |
+|---|---|
+| Come out of a door | The nearest one to the place where they go |
+| Walk to another place | 9 to 42 m away, around the walls. They like busy places and shops best |
+| Buy | At the front of a shop, a kitchen or a callbox, 8 to 24 seconds |
+| Meet and talk | In a circle beside the street, 15 to 60 seconds, and their hands move |
+| Rest | Alone, 4 to 18 seconds |
+| Carry a load on their head | Some women and the porter, from the `Medium` level up |
+| Go home | Into a door within 32 m |
+
+## How they keep out of the way
+
+- They pass others on foot at 0.6 m or more. Between two walls, a group walks in a line.
+- They wait at the kerb until no vehicle can reach them before they are across.
+- They jump aside when a vehicle would reach them in 1.4 seconds. Grown-ups see a bike faster than 8 m/s later than
+  that, and from about 12 m/s it [knocks them over](crashes.md#people-who-walk-through-the-town).
+- They make room for a bike that hardly moves.
+- They hear noises as everyone does: see [Noises](noise.md).
+
+## How many are out
+
+A place has people when its turn comes. A busy street has more turns than a quiet one. The hour and the rain
+change the number:
+
+| When | Share of the people |
+|---|---|
+| 7 in the morning, noon, 17:30 | 95% to 100% |
+| 10 in the morning, 15:00 | 80% |
+| 21:00 | 35%, and at least 45% on streets that stay open late |
+| Rain | 40% of the others |
+
+The [level](quality.md) sets the limit. A group has one to three people.
+
+| Level | Groups at most | Up to | Kinds of people |
+|---|---|---|---|
+| Least | 5 | 40 m | 7 |
+| Light | 7 | 45 m | 7 |
+| Medium | 20 | 65 m | 13 |
+| Strong | 70 | 90 m | 21 |
+| Full | 120 | 110 m | 21 |
+
+Nobody stands within 25 m of a police check, so nobody hides it.
+
+## Try it
+
+`just demo people morning`, `evening` or `night`. Add `--at market` or another place.
+
+180 people take about 0.3 ms in each step of the rules on a slow server core. Far from the player, their
+feet follow the ground only in one step out of eight, because the ground takes the most time.
