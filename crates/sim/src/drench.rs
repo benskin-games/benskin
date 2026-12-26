@@ -27,15 +27,17 @@ pub enum Answer {
 /// What someone with this `roll` between 0 and 1 says in this weather. The lower the roll, the less
 /// they like to be wet.
 ///
-/// As many refuse as in the simulated days: [`Weather::refuses`] decides it.
+/// `heavy` is the share of the heaviest rain that falls. In the heaviest, as many refuse as in the
+/// simulated days, where [`Weather::refuses`] decides it. A light rain keeps fewer people away.
 #[must_use]
-pub fn answer(weather: Weather, sheltered: bool, roll: f32) -> Answer {
-    if weather != Weather::Rain || sheltered {
+pub fn answer(weather: Weather, heavy: f32, sheltered: bool, roll: f32) -> Answer {
+    let heavy = heavy.clamp(0.0, 1.0);
+    if weather != Weather::Rain || sheltered || heavy <= 0.0 {
         Answer::GetsOn
-    } else if weather.refuses(sheltered, roll) {
+    } else if weather.refuses(sheltered, roll / heavy) {
         Answer::Refuses
     } else {
-        Answer::Hesitates(THINKS * (1.0 - roll).clamp(0.0, 1.0))
+        Answer::Hesitates(THINKS * heavy * (1.0 - roll).clamp(0.0, 1.0))
     }
 }
 
@@ -57,6 +59,12 @@ impl Drench {
     #[must_use]
     pub fn ducks(self) -> f32 {
         self.ducks
+    }
+
+    /// The same person after they fell into deep water: soaked at once.
+    #[must_use]
+    pub fn plunged(self) -> Self {
+        Self { wet: 1.0, ..self }
     }
 
     /// The same person after `seconds` of this weather. `heavy` is the share of the heaviest rain that
@@ -92,24 +100,33 @@ mod tests {
     fn an_umbrella_or_a_dry_sky_brings_everyone_on_at_once() {
         for roll in rolls() {
             for weather in EVERY_WEATHER {
-                assert_eq!(answer(weather, true, roll), Answer::GetsOn);
+                assert_eq!(answer(weather, 1.0, true, roll), Answer::GetsOn);
             }
-            assert_eq!(answer(Weather::Dry, false, roll), Answer::GetsOn);
+            assert_eq!(answer(Weather::Dry, 1.0, false, roll), Answer::GetsOn);
         }
     }
 
     #[test]
     fn in_the_rain_the_game_and_the_simulated_days_lose_the_same_people() {
         for roll in rolls() {
-            let refuses = answer(Weather::Rain, false, roll) == Answer::Refuses;
+            let refuses = answer(Weather::Rain, 1.0, false, roll) == Answer::Refuses;
             assert_eq!(refuses, Weather::Rain.refuses(false, roll), "{roll}");
         }
     }
 
     #[test]
+    fn a_light_rain_keeps_fewer_people_away() {
+        let refuse = |heavy| {
+            let says = |roll: &f32| answer(Weather::Rain, heavy, false, *roll) == Answer::Refuses;
+            rolls().filter(says).count()
+        };
+        assert!(refuse(0.0) == 0 && 0 < refuse(0.4) && refuse(0.4) < refuse(1.0) / 2);
+    }
+
+    #[test]
     fn whoever_minds_the_rain_more_thinks_longer_and_nobody_thinks_for_ever() {
         let thinks: Vec<f32> = rolls()
-            .filter_map(|roll| match answer(Weather::Rain, false, roll) {
+            .filter_map(|roll| match answer(Weather::Rain, 1.0, false, roll) {
                 Answer::Hesitates(seconds) => Some(seconds),
                 _ => None,
             })
@@ -140,6 +157,12 @@ mod tests {
         assert_eq!((soaked.wet(), soaked.ducks()), (1.0, 1.0));
         let sheltered = after(30.0, Weather::Rain, 1.0, true, soaked);
         assert!(sheltered.wet() < 0.8 && sheltered.ducks() == 0.0);
+    }
+
+    #[test]
+    fn deep_water_soaks_at_once_and_nobody_ducks_under_it() {
+        let plunged = Drench::default().plunged();
+        assert_eq!((plunged.wet(), plunged.ducks()), (1.0, 0.0));
     }
 
     #[test]

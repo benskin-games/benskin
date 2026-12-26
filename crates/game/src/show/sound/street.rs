@@ -172,11 +172,13 @@ fn start(mut commands: Commands, files: Res<Files>, assets: Res<AssetServer>) {
     commands.spawn((Name::new("Radio"), Radio::default()));
 }
 
+type Rides = (&'static Transform, &'static LinearVelocity, &'static Fitted);
+
 fn follow(
     time: Res<Time<Real>>,
     (controls, day, town): (Res<Controls>, Res<Day>, Res<Town>),
     (volumes, quiet): (Res<Volumes>, Res<Quiet>),
-    bike: Option<Single<(&Transform, &LinearVelocity, &Fitted), With<Bike>>>,
+    bike: Option<Single<Rides, With<Bike>>>,
     walker: Query<(), With<OnFoot>>,
     mut loops: Query<(&mut Loop, Option<&mut AudioSink>)>,
 ) {

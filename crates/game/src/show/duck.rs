@@ -54,12 +54,13 @@ pub(crate) fn bent_on_the_bike(drenched: Option<&Drenched>) -> f32 {
     drenched.map_or(0.0, |it| BENT * it.ducks())
 }
 
+type Person = (Entity, &'static ChildOf, Has<Astride>, Option<&'static Model>);
 type APerson = Or<(Added<Astride>, Added<Shown>)>;
 type InTheRain = Or<(With<Drenched>, With<Waving>, With<WalksHome>)>;
 
 fn find_the_bones(
     mut commands: Commands,
-    people: Query<(Entity, &ChildOf, Has<Astride>, Option<&Model>), APerson>,
+    people: Query<Person, APerson>,
     bodies: Query<(), InTheRain>,
     children: Query<&Children>,
     names: Query<&Name>,

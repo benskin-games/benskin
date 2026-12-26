@@ -82,7 +82,9 @@ fn minds(app: &mut App, scene: &mut Scene, roll: f32) {
     clients::waits(app, Passenger::Businesswoman);
 }
 
-fn soak(mut commands: Commands, people: Query<Entity, Or<(With<Bike>, With<Client>)>>) {
+type OnTheBike = Or<(With<Bike>, With<Client>)>;
+
+fn soak(mut commands: Commands, people: Query<Entity, OnTheBike>) {
     let soaked = Drench::default().after(Weather::Rain, 1.0, false, 60.0);
     for person in &people {
         commands.entity(person).insert(Drenched(soaked));

@@ -15,6 +15,7 @@ use crate::{
     bike::{self, Bike, Fitted},
     bike_motion::OnStand,
     client::Client,
+    deep_water::Sinks,
     on_foot::OnFoot,
     riders::Waving,
     rides::{NEXT_TO, STOPPED, get_on},
@@ -115,7 +116,7 @@ pub(crate) fn think(
         }
         let seed = seeds.of(Behaviour::MindsTheRain);
         let roll = all.0.unwrap_or_else(|| dice_at(seed, waving.number_of_turn()).f32());
-        let answer = answer(weather, sheltered, roll);
+        let answer = answer(weather, HEAVY, sheltered, roll);
         commands.entity(who).insert(MindsTheRain { answer, stood: 0.0 });
     }
 }
@@ -140,30 +141,36 @@ fn wet_who_came(
     }
 }
 
-type WhoGetsWet = (&'static mut Drenched, Has<OnFoot>, Has<WalksHome>, Has<Bike>);
+type WhoGetsWet =
+    (&'static mut Drenched, Has<OnFoot>, Has<WalksHome>, Has<Bike>, Has<Sinks>, Has<Client>);
 
 /// The umbrella is on the bike, so it only helps those who sit there. While the driver walks, the bike
-/// keeps his clothes for the moment when he gets on again. In the morning everyone is dry.
+/// keeps his clothes for the moment when he gets on again. Deep water soaks whoever falls into it, and
+/// with the bike everyone on it. In the morning everyone is dry.
 fn wet(
     (time, day, days): (Res<Time>, Res<Day>, Res<DaysBefore>),
-    fitted: Single<&Fitted, With<Bike>>,
+    bike: Single<(&Fitted, Has<Sinks>), With<Bike>>,
     mut people: Query<WhoGetsWet>,
 ) {
     let weather = day.weather();
+    let (fitted, bike_sinks) = *bike;
     let shelters = fitted.0.shelters_from(weather);
+    let is_morning = days.is_changed() && !days.is_added();
     let mut on_foot = None;
-    for (mut drenched, is_the_driver, walks_home, _) in &mut people {
+    for (mut drenched, is_the_driver, walks_home, _, sinks, rides) in &mut people {
         let sheltered = shelters && !is_the_driver && !walks_home;
-        let before =
-            if days.is_changed() && !days.is_added() { Drench::default() } else { drenched.0 };
-        let next = before.after(weather, HEAVY, sheltered, time.delta_secs());
+        let before = if is_morning { Drench::default() } else { drenched.0 };
+        let mut next = before.after(weather, HEAVY, sheltered, time.delta_secs());
+        if sinks || (rides && bike_sinks) {
+            next = next.plunged();
+        }
         drenched.set_if_neq(Drenched(next));
         if is_the_driver {
             on_foot = Some(next);
         }
     }
     let Some(driver) = on_foot else { return };
-    for (mut drenched, .., is_the_bike) in &mut people {
+    for (mut drenched, _, _, is_the_bike, ..) in &mut people {
         if is_the_bike {
             drenched.set_if_neq(Drenched(driver));
         }

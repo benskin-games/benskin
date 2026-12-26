@@ -474,7 +474,7 @@ The rain also shows on those who are in it:
 
 | What | How it works |
 |---|---|
-| Clothes | They get darker and shine. They are soaked after 20 s, and dry 90 s after the rain, or 40 s in a strong sun |
+| Clothes | They get darker and shine. They are soaked after 20 s, and dry 90 s after the rain, or 40 s in a strong sun. A fall into deep water soaks at once |
 | Backs and heads | The driver, his client and the people who wait duck under the drops |
 | Drops on the picture | Small ones stay, and large ones run down. None is in the middle, nor on the signs for the thumbs. The lightest quality level has none, and the picture mode hides them |
 | Sound | Under the umbrella, the rain is half as loud |
