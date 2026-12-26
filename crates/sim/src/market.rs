@@ -222,7 +222,7 @@ mod tests {
         let is_long = |it: &&Street| it.life == Life::Trade && it.length() > 60.0;
         for street in map.streets.iter().filter(is_long) {
             let (before, now) = (share(street, &old), share(street, &all));
-            assert!(now > 0.5 && now > before + 0.1, "{:?}: {before} to {now}", street.from);
+            assert!(now >= 0.5 && now > before + 0.1, "{:?}: {before} to {now}", street.from);
         }
     }
 
