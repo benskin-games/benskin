@@ -14,15 +14,15 @@ const fn hill(middle: (f32, f32), radius: f32, height: f32) -> Hill {
 /// than the hill quarter, whose road pieces still meet: so a high hill has to be a wide one.
 pub(crate) const HILLS: [Hill; 5] = [
     // The boulevard to the bus station.
-    hill((60.0, -580.0), 130.0, 7.0),
+    hill((45.0, -580.0), 115.0, 5.7),
     // The housing estate.
     hill((740.0, -640.0), 125.0, 6.5),
     // In the west, beyond the old quarter.
-    hill((-640.0, 0.0), 95.0, 4.0),
+    hill((-640.0, 0.0), 95.0, 3.9),
     // East of the stadium.
-    hill((590.0, 300.0), 95.0, 4.0),
+    hill((590.0, 300.0), 95.0, 3.9),
     // South of the market.
-    hill((180.0, 560.0), 95.0, 4.0),
+    hill((180.0, 560.0), 95.0, 3.9),
 ];
 
 #[cfg(test)]

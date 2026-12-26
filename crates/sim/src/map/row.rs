@@ -13,7 +13,7 @@ use super::{
 const NEXT_TRY: f32 = 1.0;
 /// Between a bar or a shop and what stands in front of it. It is less than what a bike needs, so
 /// the goods of a shop belong to it.
-const DOORSTEP: f32 = 0.15;
+pub(super) const DOORSTEP: f32 = 0.15;
 /// How far past the end of a street the middle of its last building may be, in metres.
 const PAST_THE_END: f32 = 6.5;
 /// Between two houses that stand against each other, at least and at most, in metres. Nobody gets
