@@ -19,6 +19,8 @@ const MB = 1_000_000;
 const LOADING = 60;
 /** Less than this says nothing about a leak. In seconds. */
 const ENOUGH = 120;
+/** Shorter than this, the streets that load on the way may look like a leak. In seconds. */
+const SURE = 600;
 /** What a phone is sold with in GB, and the least it then reports in MiB, as in crates/bench/src/budget.rs. */
 const RAM_OF_PHONES = [[12, 9_216], [6, 4_800]];
 
@@ -73,6 +75,17 @@ export function growth(samples) {
   return (shared / mean(later.map(({ seconds }) => (seconds - time) ** 2))) * 60;
 }
 
+/** How the memory changed after the first minute, in words. */
+export function change(samples) {
+  const each = growth(samples);
+  if (each === undefined) return "To see whether memory grows, follow the game for 3 minutes or more.";
+  const later = samples.filter(({ seconds }) => seconds - samples[0].seconds >= LOADING).map(({ ram }) => ram);
+  const between = `between ${mb(Math.min(...later))} and ${mb(Math.max(...later))}`;
+  const slope = `${each < 0 ? "-" : "+"}${mb(Math.abs(each))} a minute`;
+  const sure = samples.at(-1).seconds - samples[0].seconds >= SURE;
+  return `After the first minute, it was ${between}, ${slope}.${sure ? "" : " New streets load as you ride, so only 10 minutes or more show a leak."}`;
+}
+
 /** One line: the time, the memory, how full the limit is, the graphics card, and the size of the window. */
 export function line({ seconds, ram, graphics, window, limit, of }, peak) {
   const clock = `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, "0")}`;
@@ -89,16 +102,13 @@ export function summary(samples) {
   const highest = samples.reduce((most, sample) => (sample.ram > most.ram ? sample : most));
   const over = samples.filter(({ ram, limit }) => ram > limit).length;
   const cards = samples.map(({ graphics }) => graphics).filter((graphics) => graphics !== null);
-  const each = growth(samples);
   const { parts } = samples.findLast((sample) => sample.parts) ?? {};
   const grows = growing(samples, growth);
   return [
     `Peak: ${mb(highest.ram)}, with a limit of ${mb(highest.limit)} (${highest.of}).`,
     over > 0 ? `OVER THE LIMIT in ${over} of ${samples.length} samples.` : "It stayed under the limit.",
     cards.length > 0 ? `Graphics memory, which has no limit: peak ${mb(Math.max(...cards))}.` : "This system does not say how much graphics memory the game holds.",
-    each === undefined
-      ? "To see whether memory grows, follow the game for 3 minutes or more."
-      : `After the first minute, it changed by ${each < 0 ? "-" : "+"}${mb(Math.abs(each))} a minute.`,
+    change(samples),
     ...(grows.length > 0 ? [`What grew: ${grows.join(", ")}.`] : []),
     ...(parts ? ["What it held at the end:", ...lines(parts).map((text) => `  ${text}`)] : ["The game did not say what takes the memory. This version may be too old."]),
   ].join("\n");
@@ -163,7 +173,7 @@ async function main() {
       }
       const graphics = now.graphics === null ? null : now.graphics / MB;
       const bytes = game?.ask();
-      const parts = bytes && partsOf(bytes, now.ram / MB);
+      const parts = bytes && partsOf(bytes, now.ram / MB, now);
       const sample = { seconds: (asked - start) / 1_000, ram: now.ram / MB, graphics, parts, window: windowOf(bytes), ...limitNow() };
       samples.push(sample);
       peak = Math.max(peak, sample.ram);
