@@ -53,6 +53,7 @@ pub(crate) mod landmark_look;
 pub mod lens_drops;
 pub(crate) mod limb;
 pub mod mini_map;
+pub mod minister_view;
 pub(crate) mod ministry_look;
 pub(crate) mod mirror;
 pub(crate) mod mirror_copies;

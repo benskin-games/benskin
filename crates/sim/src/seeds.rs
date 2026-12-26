@@ -68,6 +68,10 @@ pub enum Behaviour {
     Town = 2612,
     /// Who minds the rain, and how much.
     MindsTheRain = 1512,
+    /// When the fish that speaks shows itself.
+    TalkingFish = 1959,
+    /// Who tells of that fish, and when.
+    Legend = 1960,
 }
 
 impl Behaviour {
@@ -84,6 +88,7 @@ impl Behaviour {
             | Self::PlacesOfCrossings
             | Self::HomesOfBeasts
             | Self::Town
+            | Self::TalkingFish
             | Self::Weather => true,
             Self::Strays
             | Self::Drinkers
@@ -107,7 +112,8 @@ impl Behaviour {
             | Self::Lightning
             | Self::Onlookers
             | Self::Beasts
-            | Self::MindsTheRain => false,
+            | Self::MindsTheRain
+            | Self::Legend => false,
         }
     }
 }

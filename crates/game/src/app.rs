@@ -27,6 +27,7 @@ use crate::{
     lamp_button::LampButtonPlugin,
     look::LookPlugin,
     mini_map::MiniMapPlugin,
+    minister::{KeepRiversPlugin, RiverTalkPlugin},
     money_plate::MoneyPlatePlugin,
     on_foot_view::SeatButtonPlugin,
     photo::{self, PhotoPlugin},
@@ -119,13 +120,14 @@ pub(crate) fn build<Store: TextStore>(store: impl Fn(&str) -> Store) -> App {
             SeedsPlugin::new(games.store(Kept::Seed), unforeseen).asked(asked_seed()),
             SavingsPlugin::new(games.store(Kept::Savings)),
             KeepRespectPlugin::new(games.store(Kept::Riders)),
+            KeepRiversPlugin::new(games.store(Kept::Rivers)),
         ),
         CounterPagePlugin,
         (
             YardsMemoryPlugin::new(games.store(Kept::Yards)),
             FallenPolesMemoryPlugin::new(games.store(Kept::Poles)),
         ),
-        (SpeechPlugin, StrangersTalkPlugin, SpeechBubblePlugin),
+        (SpeechPlugin, StrangersTalkPlugin, RiverTalkPlugin, SpeechBubblePlugin),
         MiniMapPlugin::new(games.store(Kept::Map)),
     ));
     if photo::platform_offers() {

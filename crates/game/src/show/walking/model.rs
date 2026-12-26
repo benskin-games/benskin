@@ -147,6 +147,7 @@ impl Model {
                 Passenger::GoatOwner => "passenger-goat-owner",
                 Passenger::ManInCap => "bandit-cap-disguised",
                 Passenger::ManInOpenShirt => "bandit-shirt-disguised",
+                Passenger::Fisherman => Neighbour::Fisherman.name(),
             },
             Self::Pedestrian(who) => who.name(),
             Self::Neighbour(who) => who.name(),
@@ -380,5 +381,6 @@ fn steps(who: Passenger) -> (f32, f32) {
         Passenger::GoatOwner => (1.37, 4.85),
         Passenger::ManInCap => (1.42, 4.95),
         Passenger::ManInOpenShirt => (1.49, 5.2),
+        Passenger::Fisherman => (1.43, 4.86),
     }
 }

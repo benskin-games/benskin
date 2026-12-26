@@ -32,13 +32,22 @@ pub enum Kept {
     Riders,
     /// [The poles that lie across a street](crate::fallen_poles).
     Poles,
+    /// [What the rivers remember](crate::minister).
+    Rivers,
     /// [What decides everything that is left to chance](crate::seeds).
     Seed,
 }
 
 impl Kept {
-    const ALL: [Self; 6] =
-        [Self::Savings, Self::Yards, Self::Map, Self::Riders, Self::Poles, Self::Seed];
+    const ALL: [Self; 7] = [
+        Self::Savings,
+        Self::Yards,
+        Self::Map,
+        Self::Riders,
+        Self::Poles,
+        Self::Rivers,
+        Self::Seed,
+    ];
 
     /// The name of the text in this game. Players have these texts: another name would lose them. The
     /// first game has the names from before there were several.
@@ -49,6 +58,7 @@ impl Kept {
             Self::Map => "map",
             Self::Riders => "riders",
             Self::Poles => "poles",
+            Self::Rivers => "rivers",
             Self::Seed => "seed",
         };
         if game == 0 { name.into() } else { format!("{name}-{}", game + 1) }

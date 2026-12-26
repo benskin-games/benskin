@@ -26,6 +26,7 @@ mod bike;
 mod clients;
 mod command;
 mod crash;
+mod fish;
 mod place;
 mod police;
 mod ready;
@@ -73,6 +74,7 @@ const MODULES: &[Module] = &[
     Module { name: "client", what: "Who rides or waits", units: clients::UNITS },
     Module { name: "crash", what: "The bike rides into something by itself", units: crash::UNITS },
     Module { name: "crossing", what: "Who crosses the street", units: street::CROSSINGS },
+    Module { name: "fish", what: "The former minister in the river", units: fish::UNITS },
     Module { name: "people", what: "Those who live in the town", units: street::PEOPLE },
     Module { name: "place", what: "Where the ride starts", units: place::UNITS },
     Module { name: "police", what: "A check, 60 m ahead", units: police::UNITS },
