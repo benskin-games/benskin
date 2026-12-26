@@ -297,7 +297,7 @@ mod tests {
 
     #[test]
     fn the_quarter_of_the_ministries_is_clean_and_a_ministry_alone_is_not() {
-        use crate::map::{Life, Street};
+        use crate::map::Life;
         let map = Map::first(21);
         let kept = clutter(&map);
         for street in map.streets.iter().filter(|street| street.life == Life::Ministries) {
@@ -305,15 +305,17 @@ mod tests {
                 |it: &&Kept| street.area(15.0).contains(it.area.middle().0, it.area.middle().1);
             assert_eq!(kept.iter().find(near), None, "beside {street:?}");
         }
-        let alone = |it: &&Building| {
-            let (x, z) = it.area.middle();
-            let is_near = |street: &&Street| street.area(30.0).contains(x, z);
-            it.kind == BuildingKind::MinistryOffice
-                && map.streets.iter().filter(is_near).all(|it| it.life != Life::Ministries)
-        };
+        // The same offices, but no gardener works in their street.
+        let mut map = map;
+        for street in map.streets.iter_mut().filter(|it| it.life == Life::Ministries) {
+            street.life = Life::Homes;
+        }
+        let kept = clutter(&map);
         let buildings = map.buildings();
-        let ministry = buildings.iter().find(alone).expect("a ministry alone");
-        assert!(kept.iter().any(|it| it.area.grown(1.0).overlaps(ministry.area)));
+        let mut offices = buildings.iter().filter(|it| it.kind == BuildingKind::MinistryOffice);
+        let has_things =
+            |office: &Building| kept.iter().any(|it| it.area.grown(1.0).overlaps(office.area));
+        assert!(offices.any(has_things), "nothing beside a ministry alone");
     }
 
     #[test]

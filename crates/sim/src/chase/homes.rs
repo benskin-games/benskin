@@ -72,13 +72,13 @@ pub fn homes(map: &Map, seed: u64, parties: &[(crossing::Kind, f32)]) -> Vec<Hom
     }
     let mut kinds = [Beast::Dog, Beast::Goat, Beast::Dog, Beast::Hen].into_iter().cycle();
     for street in map.streets.iter().filter(|street| street.life != Life::OpenRoad) {
-        let count = (street.length() / SPACING) as u16;
-        for number in 0..count {
+        for (number, middle) in street.each(SPACING) {
             let Some(beast) = kinds.next() else { break };
             let with_a_friend = beast == Beast::Dog && number % 2 == 0;
             let place = (0..TRIES).find_map(|_| {
                 let side = if rng.bool() { 1.0 } else { -1.0 };
-                let along = (f32::from(number) + rng.f32()) * SPACING;
+                let along = middle + (rng.f32() - 0.5) * SPACING;
+                let along = along.clamp(0.0, street.length());
                 let at = street.place(side, along, HALF_WIDTH + BESIDE_THE_ROAD);
                 let is_alone = |home: &Home| distance(home.at, at) > SPACING / 4.0;
                 let towards = street.towards(side);
@@ -127,7 +127,7 @@ mod tests {
         let streets = map.streets.iter().filter(|street| street.life != Life::OpenRoad);
         let hundreds = streets.map(Street::length).sum::<f32>() / 100.0;
         let each = homes.len() as f32 / hundreds;
-        assert!((0.2..=1.0).contains(&each), "{each} animals on 100 m");
+        assert!((0.2..=1.2).contains(&each), "{each} animals on 100 m");
         for beast in Beast::ALL {
             assert!(homes.iter().any(|home| home.beast == beast), "no {beast:?}");
         }

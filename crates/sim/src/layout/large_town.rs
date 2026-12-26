@@ -112,7 +112,7 @@ fn zones() -> Vec<Zone> {
         zone((190.0, -1160.0), (570.0, -620.0), Layout::Grid, Soil::RedClay),
         zone((190.0, -620.0), (570.0, -240.0), Layout::Grid, Soil::Laterite),
         // The new quarter.
-        zone((190.0, -240.0), (590.0, 240.0), Layout::Grid, Soil::RedClay),
+        zone((190.0, -240.0), (570.0, 240.0), Layout::Grid, Soil::RedClay),
         // The stadium, then the village of the fishermen.
         zone((330.0, 240.0), (710.0, 560.0), Layout::Mixed, Soil::Laterite),
         zone((330.0, 560.0), (710.0, 800.0), Layout::Winding, Soil::ValleyClay),
@@ -121,8 +121,8 @@ fn zones() -> Vec<Zone> {
         zone((570.0, -740.0), (990.0, -340.0), Layout::Grid, Soil::RedClay),
         zone((990.0, -740.0), (1190.0, -340.0), Layout::Winding, Soil::RedClay),
         // The hospital, the mosque and the port.
-        zone((590.0, -340.0), (1190.0, 0.0), Layout::Mixed, Soil::Laterite),
-        zone((590.0, 0.0), (1190.0, 240.0), Layout::Winding, Soil::Laterite),
+        zone((570.0, -340.0), (1190.0, 0.0), Layout::Mixed, Soil::Laterite),
+        zone((570.0, 0.0), (1190.0, 240.0), Layout::Winding, Soil::Laterite),
         zone((710.0, 240.0), (1190.0, 380.0), Layout::Winding, Soil::Laterite),
         zone((710.0, 380.0), (1190.0, 800.0), Layout::Grid, Soil::Laterite),
     ]
@@ -130,7 +130,7 @@ fn zones() -> Vec<Zone> {
 
 /// The speed bumps. Two of them lie on the main street, where the people who live there built them.
 fn bumps() -> Vec<SpeedBump> {
-    // Half way between two corners of a street.
+    // Half way between two places on the same straight part of a street.
     let laid = |from: Point, to: Point| {
         let (x, z) = (to.0 - from.0, to.1 - from.1);
         let long = x.hypot(z);
@@ -145,7 +145,7 @@ fn bumps() -> Vec<SpeedBump> {
         SpeedBump::built(-105.0),
         // On the avenue to the east, before the traders of the centre and after them.
         laid((73.8, -136.3), (130.0, -128.0)),
-        laid((194.3, -125.5), (280.0, -122.0)),
+        laid((194.3, -125.5), (238.2, -124.6)),
         // Before and after the police.
         laid((1.4, -352.5), (4.8, -409.3)),
         laid((17.4, -480.3), (45.0, -580.0)),
@@ -168,7 +168,7 @@ pub(super) fn plan() -> Plan {
             (0.0, -930.0),
         ],
         bumps: bumps(),
-        gates: vec![Gate::new(TOLL, (960.0, -1000.0), Region::FirstRoad)],
+        gates: vec![Gate::new(TOLL, (1138.0, -1007.9), Region::FirstRoad)],
         kiosk: Some(KIOSK),
         workshop: Some(WORKSHOP),
         hills: Vec::new(),

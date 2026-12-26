@@ -11,7 +11,7 @@ use crate::{
 const STEP: f32 = 1.0 / 64.0;
 const SHORE: Option<f32> = Some(1.5);
 /// A puddle of the main street.
-const WATER: Place = (2.2, -48.0);
+const WATER: Place = (2.2, -80.0);
 
 fn grounds() -> Grounds {
     Grounds::of(&Map::first(56), [])

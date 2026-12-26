@@ -255,6 +255,6 @@ mod tests {
         assert!((places.metres((0.0, 0.0), (0.0, -100.0)) - 100.0).abs() < 0.01);
         // A road that bends is longer than the straight line between its ends.
         let around = places.metres((0.0, -150.0), (440.0, -92.0));
-        assert!((445.0..480.0).contains(&around), "{around}");
+        assert!((442.0..460.0).contains(&around), "{around}");
     }
 }

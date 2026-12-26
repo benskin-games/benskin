@@ -31,7 +31,7 @@ fn the_centre_has_a_good_street_and_a_bad_one() {
         map.zones[0].area.contains(x, z) && map.quality(x, z) < 0.15
     }));
     // The main street is as worn as ever.
-    assert!((map.quality(0.0, 0.0) - 0.45).abs() < 0.01);
+    assert!((map.quality(0.0, 0.0) - WORN).abs() < 0.01);
 }
 
 #[test]
@@ -53,8 +53,8 @@ fn the_quality_never_changes_with_a_step() {
     }
 }
 
-/// How many of the `stops` a rider reaches from the crossroads.
-fn reached(map: &Map, stops: &[(f32, f32)]) -> usize {
+/// Which of the `stops` a rider reaches from the crossroads.
+fn reached(map: &Map, stops: &[(f32, f32)]) -> Vec<(f32, f32)> {
     let mut seen = vec![(0.0, -150.0)];
     let mut at = 0;
     while let Some(&stop) = seen.get(at) {
@@ -63,14 +63,14 @@ fn reached(map: &Map, stops: &[(f32, f32)]) -> usize {
         seen.extend(new);
         at += 1;
     }
-    seen.len()
+    seen
 }
 
 #[test]
 fn every_stop_is_reached_from_the_crossroads() {
     let map = map();
     let stops = map.stops();
-    assert_eq!(reached(&map, &stops), stops.len());
+    assert_eq!(reached(&map, &stops).len(), stops.len());
 }
 
 #[test]
@@ -80,14 +80,15 @@ fn two_ways_lead_to_each_quarter() {
     let mut roads: Vec<_> =
         map.streets.iter().filter(|it| it.life == Life::OpenRoad).map(|it| it.lane).collect();
     roads.dedup();
-    let toll = map.places.iter().find(|it| it.kind == PlaceKind::Toll).unwrap().at;
     for closed in roads {
         let streets = map.streets.iter().filter(|street| street.lane != closed);
         let without = Map { streets: streets.copied().collect(), ..map.clone() };
-        let stops = without.stops();
-        // The road out has one end, where the map ends.
-        let out = map.streets.iter().any(|it| it.lane == closed && it.passes(toll));
-        assert!(out || reached(&without, &stops) == stops.len(), "without the road {closed}");
+        let reached = reached(&without, &without.stops());
+        for place in &map.places {
+            let is_on_it = map.streets.iter().any(|it| it.lane == closed && it.passes(place.at));
+            let gets_there = || without.next_stops(place.at).iter().any(|it| reached.contains(it));
+            assert!(is_on_it || gets_there(), "no way to {place:?} without the road {closed}");
+        }
     }
 }
 
@@ -126,7 +127,12 @@ fn a_runner_in_a_lane_stays_between_its_houses() {
         // Close to a crossing or a bend, the runner may be on the other street.
         let mut places =
             (1..20u8).map(|step| street.point(street.length() * f32::from(step) / 20.0, 1.0));
-        let far = |at: &(f32, f32)| stops.iter().all(|it| apart(*it, *at) > 15.0);
+        // A main street comes first for whoever is near it.
+        let far = |at: &(f32, f32)| {
+            let main = map.streets.iter().filter(|it| it.main);
+            stops.iter().all(|it| apart(*it, *at) > 15.0)
+                && !main.map(|it| it.area(12.0)).any(|it| it.contains(at.0, at.1))
+        };
         let Some((x, z)) = places.find(far) else { continue };
         let Bounds { middle, half, ahead } = map.open_street(x, z);
         assert_eq!((half.1, ahead), (SETBACK, street.ahead()));

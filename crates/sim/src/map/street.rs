@@ -241,7 +241,7 @@ impl Street {
     }
 
     /// The places along it that are this far from each other. They go on around the bends of its lane.
-    pub(super) fn each(&self, spacing: f32) -> impl Iterator<Item = (u16, f32)> {
+    pub(crate) fn each(&self, spacing: f32) -> impl Iterator<Item = (u16, f32)> {
         let first = (self.before / spacing - 0.5).ceil().max(0.0) as u16;
         let along = move |number| (number, (f32::from(number) + 0.5) * spacing - self.before);
         (first..).map(along).take_while(|(_, along)| *along <= self.length())
