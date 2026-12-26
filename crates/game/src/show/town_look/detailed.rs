@@ -7,7 +7,7 @@ use super::{Look, Part, Reach, Worn};
 use benskin_sim::{map::BuildingKind, quality::Level};
 
 /// Each plain model with a detailed one, that one, and its light copy, which wears the same picture.
-const DETAILED: [[&str; 3]; 16] = [
+const DETAILED: [[&str; 3]; 18] = [
     ["building-shop", "building-shop-fine", "building-shop-fine-light"],
     ["building-shop-planks", "building-shop-planks-fine", "building-shop-planks-fine-light"],
     [
@@ -24,6 +24,12 @@ const DETAILED: [[&str; 3]; 16] = [
     ["building-veranda", "building-veranda-fine", "building-veranda-fine-light"],
     ["building-tin-house", "building-tin-house-fine", "building-tin-house-fine-light"],
     ["building-two-storey", "building-two-storey-fine", "building-two-storey-fine-light"],
+    ["building-balcony-house", "building-balcony-house-fine", "building-balcony-house-fine-light"],
+    [
+        "building-balcony-house-2",
+        "building-balcony-house-2-fine",
+        "building-balcony-house-2-fine-light",
+    ],
     ["building-plank-house", "building-plank-house-fine", "building-plank-house-fine-light"],
     ["building-plank-house-2", "building-plank-house-2-fine", "building-plank-house-2-fine-light"],
     [
@@ -48,6 +54,15 @@ const TOGETHER: [Together; 5] = [
     (BuildingKind::Villa, 3, ["building-villa-guarded-fine", "building-villa-guarded-fine-light"]),
     (BuildingKind::YardWall, 0, ["building-yard-wall-fine", "building-yard-wall-fine-light"]),
 ];
+
+/// The houses of the hill, by the number of their look, each with its own foundation of stones.
+const ON_THE_HILL: [[&str; 2]; 3] = [
+    ["building-hill-house-fine", "building-hill-house-fine-light"],
+    ["building-hill-house-2-fine", "building-hill-house-2-fine-light"],
+    ["building-hill-house-3-fine", "building-hill-house-3-fine-light"],
+];
+/// How far their foundation reaches below the ground, in metres. Their models start at its foot.
+const FOUNDATION: f32 = 0.9;
 
 /// The models of the stalls, by the number of their look.
 const STALLS: [&str; 2] = ["building-stall-food", "building-stall-cloth"];
@@ -77,6 +92,10 @@ impl Look {
         let (Self::Building(kind, edition) | Self::Detailed(kind, edition)) = self else {
             return None;
         };
+        if kind == BuildingKind::HillHouse {
+            let files = *ON_THE_HILL.get(usize::from(edition))?;
+            return Some(Worn { files, place: Transform::from_xyz(0.0, -FOUNDATION, 0.0) });
+        }
         let whole = TOGETHER.into_iter().find(|it| (it.0, it.1) == (kind, edition));
         whole
             .map(|it| Worn { files: it.2, place: Transform::IDENTITY })
@@ -144,6 +163,9 @@ mod tests {
         let shown: Vec<_> = Look::all().filter_map(Look::in_detail).collect();
         for [plain, whole, _] in DETAILED {
             assert!(shown.iter().any(|it| it.files[0] == whole), "no building shows {plain}");
+        }
+        for [whole, _] in ON_THE_HILL {
+            assert!(shown.iter().any(|it| it.files[0] == whole), "no house shows {whole}");
         }
         for (kind, edition, [whole, _]) in TOGETHER {
             assert!(

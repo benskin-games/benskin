@@ -14,7 +14,7 @@ use bevy::{
 };
 
 use super::{squeeze, veil::Veil};
-use crate::work::{Steps, pause};
+use crate::work::{Steps, Work, now, pause};
 
 /// Bytes of one texel.
 const TEXEL: usize = 4;
@@ -27,6 +27,9 @@ const FROM_THE_SIDE: u16 = 8;
 pub(super) struct Shrinking {
     waiting: Vec<(Handle<Image>, Handle<Image>)>,
     working: Vec<(Handle<Image>, Steps<Image>)>,
+    /// Large pictures take whole seconds. So they have threads of their own, a few at a time: the shared
+    /// threads are few, and the town would wait behind them.
+    large: Vec<(Handle<Image>, Work<Image>)>,
 }
 
 impl Shrinking {
@@ -43,6 +46,7 @@ impl Shrinking {
     pub(super) fn replace(&mut self, shown: Handle<Image>, loaded: Handle<Image>) {
         self.waiting.retain(|it| it.1 != shown);
         self.working.retain(|it| it.0 != shown);
+        self.large.retain(|it| it.0 != shown);
         self.waiting.push((loaded, shown));
     }
 }
@@ -57,23 +61,37 @@ pub(super) fn shrink(
         return;
     }
     let squeezes = formats.is_some_and(|it| it.0.contains(CompressedImageFormats::BC));
-    let Shrinking { waiting, working } = &mut *shrinking;
+    let Shrinking { waiting, working, large } = &mut *shrinking;
     waiting.retain(|(loaded, shown)| {
         let Some(image) = images.get(loaded) else { return true };
+        let is_large = image.width() >= squeeze::LARGE;
+        if is_large && large.len() >= large_at_once() {
+            return true;
+        }
         // The material keeps the loaded picture until its copies are ready.
         let image = if loaded == shown { Some(image.clone()) } else { images.remove(loaded) };
-        if let Some(image) = image {
-            working.push((shown.clone(), Steps::start(ready(image, squeezes))));
+        match image {
+            Some(image) if is_large => {
+                large.push((shown.clone(), Work::aside(move || now(ready(image, squeezes)))));
+            }
+            Some(image) => {
+                working.push((shown.clone(), Steps::start(with_smaller_copies(image))));
+            }
+            None => {}
         }
         false
     });
 }
 
-/// The picture with its smaller copies, squeezed when it is a large one and the graphics chip can read that.
+/// How many large pictures get their copies at the same time: a quarter of the cores.
+fn large_at_once() -> usize {
+    std::thread::available_parallelism().map_or(1, |cores| cores.get() / 4).clamp(1, 4)
+}
+
+/// A large picture with its smaller copies, squeezed when the graphics chip can read that.
 async fn ready(image: Image, squeezes: bool) -> Image {
-    let is_large = image.width() >= squeeze::LARGE;
     let image = with_smaller_copies(image).await;
-    if squeezes && is_large { squeeze::squeezed(image).await } else { image }
+    if squeezes { squeeze::squeezed(image).await } else { image }
 }
 
 /// Puts each finished picture in the place of the one without copies.
@@ -83,10 +101,16 @@ pub(super) fn show(
     mut materials: ResMut<Assets<StandardMaterial>>,
     mut veil: ResMut<Veil>,
 ) {
+    let Shrinking { working, large, .. } = shrinking.bypass_change_detection();
     // One at a time: in a browser, this makes the copies.
-    let Some((_, steps)) = shrinking.bypass_change_detection().working.first_mut() else { return };
-    let Some(image) = veil.go_on(steps) else { return };
-    let (shown, _) = shrinking.working.remove(0);
+    let (shown, image) = if let Some(at) = large.iter().position(|(_, work)| work.is_ready()) {
+        let (shown, work) = large.swap_remove(at);
+        (shown, work.finish())
+    } else {
+        let Some((_, steps)) = working.first_mut() else { return };
+        let Some(image) = veil.go_on(steps) else { return };
+        (working.remove(0).0, image)
+    };
     if images.insert(shown.id(), image).is_err() {
         return;
     }
@@ -169,7 +193,6 @@ mod tests {
     use bevy::render::render_resource::{Extent3d, TextureDimension};
 
     use super::*;
-    use crate::work::now;
 
     fn picture(side: u32, texel: impl Fn(u32) -> [u8; TEXEL]) -> Image {
         let size = Extent3d { width: side, height: side, depth_or_array_layers: 1 };
