@@ -181,7 +181,7 @@ pub(crate) fn holder_of(entity: Entity, places: &Places) -> Transform {
 }
 
 /// The clips have moved the bones already: each one turns from there to where the body has it.
-fn bend(models: Query<(&Tumble, &Bones)>, mut places: Places) {
+pub(crate) fn bend(models: Query<(&Tumble, &Bones)>, mut places: Places) {
     for (tumble, bones) in &models {
         let Some(bones) = bones.0 else { continue };
         let clip = bones.map(|bone| place_of(bone, &places));
