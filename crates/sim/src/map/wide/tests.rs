@@ -24,13 +24,11 @@ fn both(one: Region, other: Region) -> [Map; 2] {
     [wide(&one, &other), wide(&other, &one)]
 }
 
-/// The two maps of every open gate.
+/// The two maps of every gate.
 fn pairs() -> Vec<[Map; 2]> {
     let maps = Region::ALL.map(|region| Map::of(region, 21));
     let gates = maps.iter().flat_map(|map| map.gates.iter().map(|gate| (map.region, gate.to)));
-    let once = gates.filter(|(one, other)| {
-        Seam::is_open(*one, *other) && Seam::between(*one, *other).narrow == *one
-    });
+    let once = gates.filter(|(one, other)| Seam::between(*one, *other).narrow == *one);
     once.map(|(one, other)| both(one, other)).collect()
 }
 

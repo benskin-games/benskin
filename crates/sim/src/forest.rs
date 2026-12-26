@@ -101,11 +101,18 @@ impl Forest {
     #[must_use]
     pub fn of(map: &Map) -> Option<Self> {
         let own = Self::on(map.alone());
-        let behind = Behind::some(map, Self::on);
-        if behind.is_empty() {
-            return own;
+        if own.is_none() && map.joins().all(|(_, there)| Self::on(there).is_none()) {
+            return None;
         }
-        let none = || Self {
+        let or_none = |forest: Option<Self>, map: &Map| forest.unwrap_or_else(|| Self::none(map));
+        // A map without a forest answers too, so that this one ends at the gate on both maps.
+        let behind = Behind::of(map, |there| or_none(Self::on(there), there));
+        Some(Self { behind, ..or_none(own, map) })
+    }
+
+    /// No tree and no high grass anywhere.
+    fn none(map: &Map) -> Self {
+        Self {
             seed: map.seed,
             area: NOWHERE,
             streets: Vec::new(),
@@ -113,8 +120,7 @@ impl Forest {
             plants: Vec::new(),
             waters: Waters::default(),
             behind: Behind::default(),
-        };
-        Some(Self { behind, ..own.unwrap_or_else(none) })
+        }
     }
 
     /// The forest of one map alone: only a village stands in the middle of it.

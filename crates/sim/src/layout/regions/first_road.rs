@@ -37,8 +37,8 @@ const ROAD: [Point; 24] = [
     (600.0, -390.0),
 ];
 
-/// The way to the slope of the great mountain. It leaves the road after the first village.
-const TO_THE_SLOPE: [Point; 3] = [ROAD[4], (-205.0, 690.0), (-250.0, 625.0)];
+/// The way to the slope of the great mountain. It leaves the road above the third village.
+const TO_THE_SLOPE: [Point; 3] = [ROAD[18], (-318.0, -208.0), (-360.0, -250.0)];
 
 /// How much is left of the asphalt of the road.
 const QUALITY: f32 = 0.8;
@@ -90,6 +90,10 @@ const PASSES: [Area; 2] = [
     Area { low: (150.0, -460.0), high: (390.0, -220.0) },
 ];
 
+/// More ground beside the third village, across from the way to the slope: its gate is near, so both maps
+/// show all of it.
+const FORK: Area = Area { low: (-290.0, -140.0), high: (-170.0, -60.0) };
+
 /// One for each village and each pass.
 const HILLS: [Hill; 5] = [
     Hill { middle: (-470.0, 770.0), radius: 118.0, height: 8.0 },
@@ -99,8 +103,18 @@ const HILLS: [Hill; 5] = [
     Hill { middle: (270.0, -340.0), radius: 118.0, height: 9.0 },
 ];
 
-/// The path that leaves the road for the village in the forest.
-const PATH: (Point, Point) = ((0.0, 790.0), (0.0, 850.0));
+/// The path that leaves the road for the village in the forest. It goes around the end of the lake, and
+/// then straight to its gate for 200 m, so that the ground is the same on both maps there.
+const PATH: [Point; 8] = [
+    ROAD[5],
+    (0.0, 850.0),
+    (60.0, 872.0),
+    (150.0, 876.0),
+    (235.0, 880.0),
+    (275.0, 893.0),
+    (288.09, 918.0),
+    (288.09, 1_123.15),
+];
 
 /// What people built at a spot of its own.
 pub(super) const STANDING: [Standing; 1] =
@@ -142,12 +156,14 @@ pub(super) fn plan() -> Plan {
     let mut lanes = vec![road, lane(&TO_THE_SLOPE, QUALITY, Life::OpenRoad)];
     let own = VILLAGES.iter().flat_map(|village| village.lanes);
     lanes.extend(own.map(|points| lane(points, 0.15, Life::OldHomes)));
-    let (leaves, ends) = PATH;
-    lanes.push(vec![Street::new(leaves, ends, 0.35, Life::Forest).path()]);
+    let parts =
+        PATH.windows(2).map(|ends| Street::new(ends[0], ends[1], 0.35, Life::Forest).path());
+    lanes.push(parts.collect());
 
-    let wide: Vec<Area> = VILLAGES.iter().map(|it| it.area).chain(PASSES).collect();
+    let wide: Vec<Area> = VILLAGES.iter().map(|it| it.area).chain(PASSES).chain([FORK]).collect();
     let mut open = ground_beside(&lanes, super::BESIDE_A_ROAD, &wide);
     open.extend(PASSES);
+    open.push(FORK);
     let [first, second, .., before, last] = ROAD;
     Plan {
         zones: VILLAGES
@@ -161,7 +177,7 @@ pub(super) fn plan() -> Plan {
         gates: vec![
             Gate::new(first, second, Region::LargeTown),
             Gate::new(last, before, Region::MountainTown),
-            Gate::new(ends, leaves, Region::ForestVillage),
+            Gate::new(PATH[7], PATH[6], Region::ForestVillage),
             Gate::new(TO_THE_SLOPE[2], TO_THE_SLOPE[1], Region::SlopeTown),
         ],
         kiosk: None,
