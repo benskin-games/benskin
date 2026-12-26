@@ -145,6 +145,7 @@ impl Model {
                 Passenger::Businesswoman => "passenger-businesswoman",
                 Passenger::Groom => "passenger-groom",
                 Passenger::GoatOwner => "passenger-goat-owner",
+                Passenger::ExpectantMother => "passenger-pregnant-woman",
                 Passenger::ManInCap => "bandit-cap-disguised",
                 Passenger::ManInOpenShirt => "bandit-shirt-disguised",
             },
@@ -378,6 +379,7 @@ fn steps(who: Passenger) -> (f32, f32) {
         Passenger::Businesswoman => (1.29, 4.55),
         Passenger::Groom => (1.51, 5.29),
         Passenger::GoatOwner => (1.37, 4.85),
+        Passenger::ExpectantMother => (1.37, 4.71),
         Passenger::ManInCap => (1.42, 4.95),
         Passenger::ManInOpenShirt => (1.49, 5.2),
     }

@@ -151,7 +151,7 @@ fn at_the_gate(region: Region, kind: BuildingKind) -> Start {
     })
 }
 
-fn before(region: Region, place: fn(&Map) -> Option<(f32, f32)>) -> Start {
+pub(super) fn before(region: Region, place: fn(&Map) -> Option<(f32, f32)>) -> Start {
     let map = Map::of(region, street::SEED);
     place(&map).map_or_else(Start::default, |at| on_the_street(&map, at.into()))
 }
