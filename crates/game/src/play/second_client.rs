@@ -11,6 +11,7 @@ use crate::{
     bargain::{Agreed, Bargain, Wish},
     bike::Bike,
     client::{self, Client, Passenger},
+    drenched::MindsTheRain,
     moving::{Beyond, Brings, Moves},
     riders::Waving,
     rides, runaway,
@@ -106,6 +107,7 @@ type WhoAsks = (
     Has<Asks>,
     Option<&'static mut Agreed>,
     Option<&'static Brings>,
+    Option<&'static MindsTheRain>,
 );
 
 type RidesAlone = Or<(With<OnBoard>, With<Moves>)>;
@@ -125,9 +127,10 @@ pub(crate) fn ask(
 ) {
     let clients = seated.iter().count();
     let listens = has_a_free_seat(clients) && alone.is_empty();
-    for (entity, waving, who, place, asks, agreed, brings) in &mut waving {
+    for (entity, waving, who, place, asks, agreed, brings, minds) in &mut waving {
         let luggage = brings.and_then(Brings::luggage);
         let listens = listens && !who.is_stranger() && (clients == 0 || luggage.is_none());
+        let listens = listens && !minds.is_some_and(MindsTheRain::refuses);
         let away = place.translation.distance(bike.translation);
         if asks && (!listens || !waving.waits() || away > GIVES_UP) {
             commands.entity(entity).remove::<(Asks, Agreed, Beyond)>();

@@ -13,6 +13,7 @@ use benskin::{
     knock::Knocked,
     on_foot::{ChangeSeat, OnFoot},
     parts::Obstructs,
+    play::groves::GrassNearby,
     riders::{self, OtherRider, RidersPlugin, Traffic},
     way_home::WalksHome,
 };
@@ -40,6 +41,8 @@ fn before_a_wall(speed: f32, turned: f32, obstacle: Obstacle) -> App {
     app.finish();
     app.cleanup();
     app.update();
+    // High grass grows on this line, and these hits need their full speed.
+    app.world_mut().remove_resource::<GrassNearby>();
     let world = app.world_mut();
     let turned = Quat::from_rotation_y(turned);
     world.spawn((
@@ -166,6 +169,8 @@ fn two_bikes_that_meet_head_on_both_fall_and_both_ride_on() {
     app.finish();
     app.cleanup();
     app.update();
+    // High grass grows on this line, and these hits need their full speed.
+    app.world_mut().remove_resource::<GrassNearby>();
     let world = app.world_mut();
     let rider = riders::from_the_front(&Shape(Relief::flat()), 1, 0, 0.0);
     let turned = Quat::from_rotation_y(std::f32::consts::PI);

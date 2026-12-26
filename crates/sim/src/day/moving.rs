@@ -15,12 +15,6 @@ use crate::{
 
 /// Keeps the people who move house apart from the other luck of a day.
 const MOVING_SEED: u64 = 0x3B0F_11E5_5EED_0225;
-
-/// Who moves house on this day, and how their ride goes.
-pub(super) fn dice(seed: u64) -> Rng {
-    Rng::with_seed(seed ^ MOVING_SEED)
-}
-
 /// How often such a client waits beside a market.
 const AT_THE_MARKET: f32 = 0.3;
 /// The road shakes the load once in this many metres, and at most this hard, in metres per second.
@@ -52,6 +46,11 @@ pub(super) struct Moved {
     pub(super) earned: i64,
     /// How long it took, in seconds.
     pub(super) seconds: u32,
+}
+
+/// Who moves house on this day, and how their ride goes.
+pub(super) fn dice(seed: u64) -> Rng {
+    Rng::with_seed(seed ^ MOVING_SEED)
 }
 
 impl Moves {

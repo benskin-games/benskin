@@ -41,6 +41,12 @@ pub enum TariffError {
     /// Nobody moves things for free, and a lost one always costs something.
     #[error("each price in moving must be greater than zero")]
     FreeMove,
+    /// Nobody puts up a pole for nothing.
+    #[error("the price in poles must be greater than zero")]
+    FreePole,
+    /// A crew that needs no time would divide by zero, and a closed street always costs time.
+    #[error("time.raise_pole and time.around_pole must be greater than zero")]
+    PoleInNoTime,
 }
 
 /// Every number the game balance depends on.
@@ -65,6 +71,8 @@ pub struct Tariffs {
     pub yards: YardTariffs,
     /// Money around someone who moves house.
     pub moving: MovingTariffs,
+    /// What a driver pays for a pole that he knocked over.
+    pub poles: PoleTariffs,
     /// Durations in seconds.
     pub time: Durations,
 }
@@ -201,6 +209,14 @@ pub struct YardTariffs {
     pub bench: i64,
 }
 
+/// What a driver pays for a pole that he knocked over.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PoleTariffs {
+    /// The crew of the power company puts it up at once.
+    pub repair: i64,
+}
+
 /// Durations in seconds.
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -259,6 +275,10 @@ pub struct Durations {
     pub shortcut: u32,
     /// Lost when a shortcut is closed, and the driver has to turn back.
     pub turn_back: u32,
+    /// How long the crew needs to put up a pole.
+    pub raise_pole: u32,
+    /// The way around a street that a pole closes.
+    pub around_pole: u32,
 }
 
 impl Tariffs {
@@ -302,6 +322,12 @@ impl Tariffs {
         }
         if !tariffs.moving.is_valid() {
             return Err(TariffError::FreeMove);
+        }
+        if tariffs.poles.repair <= 0 {
+            return Err(TariffError::FreePole);
+        }
+        if tariffs.time.raise_pole == 0 || tariffs.time.around_pole == 0 {
+            return Err(TariffError::PoleInNoTime);
         }
         Ok(tariffs)
     }
@@ -377,6 +403,23 @@ mod tests {
     fn refuses_a_move_that_costs_nothing() {
         let text = include_str!("../../../data/tariffs.toml").replace("\npiece = ", "\npiece = -");
         assert!(matches!(Tariffs::from_toml(&text), Err(TariffError::FreeMove)));
+    }
+
+    #[test]
+    fn refuses_a_pole_that_costs_nothing() {
+        let text = include_str!("../../../data/tariffs.toml").replace("repair = 700", "repair = 0");
+        assert!(matches!(Tariffs::from_toml(&text), Err(TariffError::FreePole)));
+    }
+
+    #[test]
+    fn refuses_a_pole_that_takes_no_time() {
+        let shipped = include_str!("../../../data/tariffs.toml");
+        for (time, none) in
+            [("raise_pole = 12", "raise_pole = 0"), ("around_pole = 30", "around_pole = 0")]
+        {
+            let tariffs = Tariffs::from_toml(&shipped.replace(time, none));
+            assert!(matches!(tariffs, Err(TariffError::PoleInNoTime)), "{none}");
+        }
     }
 
     #[test]

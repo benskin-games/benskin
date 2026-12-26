@@ -125,6 +125,12 @@ impl Street {
         Self { lane, before, ..self }
     }
 
+    /// The same street from its end to its start.
+    pub(crate) fn turned(self) -> Self {
+        let (x, z) = self.ahead;
+        Self { from: self.to, to: self.from, ahead: (-x, -z), ..self }
+    }
+
     /// The direction from its start to its end, with the length 1.
     #[must_use]
     pub fn ahead(&self) -> (f32, f32) {

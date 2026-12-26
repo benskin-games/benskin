@@ -9,7 +9,7 @@ use bevy::{
     transform::TransformSystems,
 };
 
-use crate::travel::Stays;
+use crate::{mirror::not_mirrored, travel::Stays};
 
 use super::Patches;
 
@@ -51,6 +51,8 @@ fn prepare(mut commands: Commands, mut meshes: ResMut<Assets<Mesh>>, patches: Re
             // A mesh with nothing in it makes the engine warn, so a hidden square waits for the first patch.
             super::look(meshes.add(Rectangle::default()), &patches),
             NoFrustumCulling,
+            // The water does not show the ground that they lie on.
+            not_mirrored(),
             Visibility::Hidden,
         ));
     }

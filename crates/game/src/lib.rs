@@ -32,9 +32,11 @@ pub use play::bargain;
 pub(crate) use play::floor;
 
 pub use play::climbing;
+pub use play::drenched;
 pub use play::games;
 pub use play::seeds;
 pub use play::soiled;
+pub use show::{duck, lens_drops, rain_sign, wet_clothes};
 
 // The modules that moved keep their names here.
 pub use play::bystanders;
@@ -53,14 +55,14 @@ pub use show::kick_view;
 pub use show::price_tag;
 pub use show::sitting;
 pub use show::{
-    air_wave, bike_joined, bike_view, bumps_view, cables, camera, cars_view, chase_view, coats,
-    counter_page, crossing_view, cut, dashboard, driver_view, finish, first_start, foot_down,
-    forest_view, hud, kit_view, lamp_button, lamps, mini_map, money_plate, moving_view, officers,
-    on_foot_view, onlookers_view, parts_view, passenger_view, pedestrians, photo, poles_view,
-    police_view, props, puffs, purse_view, quality, rider_models, riders_fall, riders_view, rocks,
-    runaway_view, settings, settings_page, shake, showers, sign, sky, sound, speech_bubble,
-    startle, strays, street_people, textures, theft_view, thrown, town_detail, town_look,
-    town_view, travel_view, view, walking, watering_view, weeds, yards_view,
+    air_wave, beyond, bike_joined, bike_view, bumps_view, cables, camera, cars_view, chase_view,
+    coats, counter_page, crossing_view, cut, dashboard, driver_view, finish, first_start,
+    foot_down, forest_view, hud, kit_view, lamp_button, lamps, mini_map, money_plate, moving_view,
+    officers, on_foot_view, onlookers_view, parts_view, passenger_view, pedestrians, photo,
+    poles_view, police_view, props, puffs, purse_view, quality, rider_models, riders_fall,
+    riders_view, rocks, runaway_view, settings, settings_page, shake, showers, sign, sky, sound,
+    speech_bubble, startle, strays, street_people, textures, theft_view, thrown, town_detail,
+    town_look, town_view, travel_view, view, walking, watering_view, weeds, yards_view,
 };
 pub(crate) use show::{
     banks_view, bounce, dome, figure, flora, glow, ground_look, ground_photos, horizon, mirror,
@@ -70,6 +72,7 @@ pub(crate) use show::{
 pub use show::{bike_mirrors, bike_plate, pitch_view};
 
 pub use show::climbing_view;
+pub use show::foundations;
 pub(crate) use show::limb;
 
 pub(crate) use show::lamp_post;
@@ -127,7 +130,7 @@ impl Plugin for SimulationPlugin {
             (street::StreetPlugin, power::PowerPlugin),
             town::TownPlugin,
             way_home::WayHomePlugin,
-            (weather::WeatherPlugin, travel::TravelPlugin),
+            (weather::WeatherPlugin, drenched::DrenchedPlugin, travel::TravelPlugin),
         ))
         .add_plugins((
             on_foot::OnFootPlugin,
@@ -192,9 +195,14 @@ pub fn add_game_plugins(app: &mut App, store: impl ports::TextStore) {
             street_people::StreetPeoplePlugin,
             (yards::YardsPlugin, yards_view::YardsViewPlugin, poles_view::PolesViewPlugin),
             moving_view::MovingViewPlugin,
+            beyond::BeyondPlugin,
+            foundations::FoundationsPlugin,
             strays::StraysPlugin,
             (onlookers::OnlookersPlugin, onlookers_view::OnlookersViewPlugin),
             (townsfolk::TownsfolkPlugin, townsfolk_view::TownsfolkViewPlugin),
+            // Without an umbrella, the rain is felt.
+            (duck::DuckPlugin, wet_clothes::WetClothesPlugin),
+            (lens_drops::LensDropsPlugin, rain_sign::RainSignPlugin),
         ),
         quality::QualityPlugin::new(store),
     ));

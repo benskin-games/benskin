@@ -302,6 +302,23 @@ The bar on the button shows what is left. It is yellow when the turbo can start,
 yellow edge while it pushes. The turbo costs no money. A faster bike turns wider, brakes longer, hits
 harder and shakes the client more. Only the player has one, and the numbers are in `crates/sim/src/turbo.rs`.
 
+## Grass
+
+Grass holds a bike back, so the road is always the faster way. The bikes of other riders follow the same
+rule. The thicker the grass, the stronger it is.
+
+| What | On the road | In thick short grass | In the highest grass |
+|---|---|---|---|
+| Top speed | 50 km/h | 42 km/h | 25 km/h |
+| Top speed with the turbo | 68 km/h | 56 km/h | 34 km/h |
+| Sharpest turn | 100% | 90% | 70% |
+| Speed of the hands on the handlebar | 100% | 86% | 60% |
+
+A bike also gains speed more slowly in it, and rolls out sooner. No grass stops a bike: even a tired engine
+gets out of the highest one on the steepest hill. What grows between the trees of the forest counts too, but its
+paths are free. The numbers are in `crates/sim/src/grass.rs`, and they are
+choices for the game, not measurements.
+
 ## A slow driver
 
 A tired or a drunk driver answers late. The bike then does what the player asked a moment ago: the
@@ -464,10 +481,34 @@ The rule is in `crates/sim/src/night.rs`. `play/theft/night.rs` applies it, and
 
 | Thing | What the player sees | What it does |
 |---|---|---|
-| Umbrella | It opens by itself in the rain and in a strong sun, and closes after them | The client keeps the patience of a dry day. While it is open, a fast bike turns wider |
+| Umbrella | It opens by itself in the rain and in a strong sun, and closes after them | [Nobody minds the rain](#rain-without-an-umbrella), and the client keeps the patience of a dry day. While it is open, a fast bike turns wider |
 | Luxurious finish | A red seat with a backrest, lamps that shine, and caps on the wheels | Nothing more yet |
 
 The game loads the model of a thing only when the bike has it.
+
+## Rain without an umbrella
+
+People who wait make up their mind once the bike is within 30 m. Their answer comes from the seed of the
+game, so the same person says the same thing again.
+
+| Answer | How many | What the player sees | What ends it |
+|---|---|---|---|
+| Refuses | 4 of 10 in the heaviest rain, fewer in a light one | A red sign with spikes and an umbrella. They stop waving, and shake their head at a bike that stops | The end of the rain, or an umbrella on the bike |
+| Hesitates | The others | A yellow sign with an umbrella | The bike stands beside them for up to 1.8 s, depending on the person |
+
+The rain also shows on those who are in it, less in a light rain than in a torrential one:
+
+| What | How it works |
+|---|---|
+| Clothes | They get darker and shine. They are soaked after 20 s of the heaviest rain, and dry 90 s after the rain, or 40 s in a strong sun. A fall into deep water soaks at once |
+| Backs and heads | The driver, his client and the people who wait duck under the drops |
+| Drops on the picture | Small ones stay, and large ones run down. None is in the middle, nor on the signs for the thumbs. The lightest quality level has none, and the picture mode hides them |
+| Sound | Under the umbrella, the rain is half as loud |
+
+A client without an umbrella also loses patience sooner, as before. The rule is in
+`crates/sim/src/drench.rs`. `play/drenched.rs` applies it, and `show` draws it in `wet_clothes.rs`,
+`duck.rs`, `rain_sign.rs` and `lens_drops.rs`. To try it: `just demo weather refuses`, `hesitates` or
+`soaked`, and `just demo bike umbrella`.
 
 ## The counter of the repair shop
 
@@ -520,7 +561,7 @@ games never look alike. `crates/sim/src/seeds.rs` lists the behaviours.
 | Kind | Behaviours | When the player comes back to the game |
 |---|---|---|
 | Lasting | The weather of each day, who crosses the main street and where, the homes of the animals, the animals of each puddle, the looks of the riders, when a thief comes | The same |
-| Passing | The clients, where they go and who flees, the bandits, how riders and cars drive, the police, which parts break, what each animal does, dust and sounds, who shops at a market | Drawn again |
+| Passing | The clients, where they go, who flees and who minds the rain, the bandits, how riders and cars drive, the police, which parts break, what each animal does, dust and sounds, who shops at a market | Drawn again |
 
 The map is the same in every game, so that players learn the town.
 
@@ -865,6 +906,7 @@ The game draws these buttons, and the map.
 | The hint to swap the thumbs | Once, for three seconds, when the bike stops, the device is touch, and the player knows the other gestures |
 | A word above each hint | With the hint, on touch only: a gamepad has no thumb that slides |
 | A yellow worried face | Above the head of each client who is not calm |
+| An umbrella on a yellow or a red sign | Above someone who [minds the rain](#rain-without-an-umbrella) |
 | A red angry face with spikes | For two seconds above the empty seat, when a client gets off because of the ride |
 | What someone says, in a cream bubble beside their head | For 2 to 6 seconds: see [who speaks](#who-speaks) |
 | A client who leans out of the bike | For three seconds or more before they can jump off with the fare |
@@ -882,7 +924,7 @@ The files are in `crates/game/assets/sounds`, where `SOURCES.txt` says where eac
 |---|---|
 | Engine | Always. Its pitch follows the speed and the throttle |
 | Street by day, market, street at night | By the hour, and near a street of traders |
-| Rain | While it rains |
+| Rain | While it rains. It is softer under the umbrella |
 | Wind | With the speed, and before the rain |
 | Radio | Near a bar. Eight tunes follow each other, one for each style. A tune loads when the bike comes within 120 m of a bar |
 | Horn | The player sounds it. Riders who hear it give way more often |
