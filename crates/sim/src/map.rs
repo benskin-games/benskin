@@ -49,7 +49,7 @@ pub(crate) const PASSAGE: f32 = 2.5;
 /// Lamps, poles and houses keep their place, and the asphalt stays free.
 pub(crate) const PARKED: (f32, f32) = (9.0, 5.25);
 /// Where a driver deposits money in the large town. It is off the road on purpose: a deposit costs a detour.
-pub const KIOSK: (f32, f32) = (16.0, -137.0);
+pub const KIOSK: (f32, f32) = (16.0, -126.0);
 /// Where a driver repairs the bike in the large town: after the worst potholes, and off the road like the kiosk.
 pub const WORKSHOP: (f32, f32) = (-16.0, -240.0);
 /// Free ground around each of the two, on each side of its middle: up to the road, and so that a

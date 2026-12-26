@@ -225,6 +225,15 @@ for i, (c, pts, name) in enumerate(R):
                 "  # " + nm if nm and nm != "hill" else "",
             )
         )
+# a stub that nobody can reach leaves
+rows = [tomllib.loads("lanes = [\n" + line + "\n]")["lanes"][0]["points"] for line in out]
+reached = {tuple(rows[0][0])}
+while True:
+    more = {tuple(v) for row in rows if any(tuple(v) in reached for v in row) for v in row} - reached
+    if not more:
+        break
+    reached |= more
+out = [line for line, row in zip(out, rows) if tuple(row[0]) in reached]
 print("pieces", npieces, "lanes", len(out), file=sys.stderr)
 print(
     "# The streets of a town, lane by lane. x goes east and z goes south, in metres.\n# docs/how-to/draw-a-town.md says how it was drawn. A lane that starts or ends on another one has a corner there.\nlanes = ["

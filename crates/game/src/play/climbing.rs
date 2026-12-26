@@ -15,7 +15,7 @@ use crate::{
     bike_motion::OnStand,
     busy::{self, Busy},
     client::{self, Client, Passenger},
-    ground::Shape,
+    floor::Floor,
     knock::Knocked,
     on_foot::{self, OnFoot},
     riders::Waving,
@@ -118,7 +118,7 @@ type Comes = (With<Waving>, Without<Bike>);
 
 /// Who walks to the bike to get on. The driver has a body, so `on_foot` walks him.
 fn come(
-    (time, shape): (Res<Time>, Res<Shape>),
+    (time, floor): (Res<Time>, Floor),
     bike: Single<&Transform, With<Bike>>,
     mut people: Query<(&Climbs, &mut Transform, &Passenger), Comes>,
 ) {
@@ -127,7 +127,7 @@ fn come(
         let walks = way_home::walking_speed(Some(who));
         let step = way.clamp_length_max(walks * HURRIES * time.delta_secs());
         let Vec2 { x, y: z } = place.translation.xz() + step;
-        place.translation = Vec3::new(x, shape.0.height(x, z) + client::SIZE.y / 2.0, z);
+        place.translation = floor.body((x, z)).translation;
     }
 }
 

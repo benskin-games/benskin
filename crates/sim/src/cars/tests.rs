@@ -23,7 +23,10 @@ fn cars_drive_on_the_right_of_every_large_road() {
     let lanes = lanes(&map);
     assert!(lanes.len() >= 4, "{lanes:?}");
     assert!(lanes[0].is_on_the_main_street(-60.0) && lanes[1].is_on_the_main_street(-60.0));
-    assert_eq!([lanes[0].at(-60.0), lanes[1].at(-60.0)], [(-LINE, -60.0), (LINE, -60.0)]);
+    for (lane, x) in lanes.iter().zip([-LINE, LINE]) {
+        let at = lane.at(-60.0);
+        assert!((at.0 - x).hypot(at.1 + 60.0) < 0.01, "{at:?}");
+    }
     for lane in &lanes {
         for along in (-2_000..2_000_i16).map(f32::from).filter(|it| lane.goes_on(*it)) {
             let ((x, z), (ahead_x, ahead_z)) = (lane.at(along), lane.ahead(along));

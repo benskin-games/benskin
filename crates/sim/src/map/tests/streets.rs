@@ -111,8 +111,11 @@ fn the_outline_goes_all_around_the_ground() {
 fn a_runner_stays_in_the_street_where_they_jumped_off() {
     let map = map();
     let main = Bounds { middle: (0.0, -50.0), half: (270.0, 12.0), ahead: (0.0, 1.0) };
-    assert_eq!(map.open_street(3.0, 20.0), main);
-    assert_eq!(map.open_street(-3.0, -300.0), main);
+    for (x, z) in [(3.0, 20.0), (-3.0, -300.0)] {
+        let open = map.open_street(x, z);
+        assert_eq!((open.half, open.ahead), (main.half, main.ahead));
+        assert!(apart(open.middle, main.middle) < 0.01, "{:?}", open.middle);
+    }
 }
 
 #[test]

@@ -7,7 +7,9 @@ use std::sync::OnceLock;
 
 use super::{Point, Standing, drawn, drawn::Town, regions::Plan};
 use crate::{
-    map::{Area, BuildingKind, BumpKind, Layout, Place, PlaceKind, SpeedBump, Zone},
+    map::{
+        Area, BuildingKind, BumpKind, KIOSK, Layout, Place, PlaceKind, SpeedBump, WORKSHOP, Zone,
+    },
     region::{Gate, Region},
     soil::Soil,
     warnings::Warned,
@@ -30,7 +32,7 @@ pub(super) const LANDMARKS: [Standing; 5] = [
 
 /// The road works, the bus and the signs.
 pub(super) const WARNED: Warned =
-    Warned { works: (280.0, -122.0), bus: (17.4, -480.3), bad_road: (385.9, -455.9) };
+    Warned { works: (280.0, -122.0), bus: (36.0, -830.0), bad_road: (385.9, -455.9) };
 
 const fn standing(kind: BuildingKind, at: Point, towards: Point) -> Standing {
     Standing { kind, at, towards }
@@ -120,7 +122,8 @@ fn zones() -> Vec<Zone> {
         zone((990.0, -740.0), (1190.0, -340.0), Layout::Winding, Soil::RedClay),
         // The hospital, the mosque and the port.
         zone((590.0, -340.0), (1190.0, 0.0), Layout::Mixed, Soil::Laterite),
-        zone((590.0, 0.0), (1190.0, 380.0), Layout::Winding, Soil::Laterite),
+        zone((590.0, 0.0), (1190.0, 240.0), Layout::Winding, Soil::Laterite),
+        zone((710.0, 240.0), (1190.0, 380.0), Layout::Winding, Soil::Laterite),
         zone((710.0, 380.0), (1190.0, 800.0), Layout::Grid, Soil::Laterite),
     ]
 }
@@ -165,9 +168,9 @@ pub(super) fn plan() -> Plan {
             (0.0, -930.0),
         ],
         bumps: bumps(),
-        gates: vec![Gate::new(TOLL, (TOLL.0 - 1.0, TOLL.1), Region::FirstRoad)],
-        kiosk: Some((16.0, -137.0)),
-        workshop: Some((-16.0, -240.0)),
+        gates: vec![Gate::new(TOLL, (960.0, -1000.0), Region::FirstRoad)],
+        kiosk: Some(KIOSK),
+        workshop: Some(WORKSHOP),
         hills: Vec::new(),
     }
 }
