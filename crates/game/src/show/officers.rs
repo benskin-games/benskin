@@ -18,6 +18,7 @@ use crate::{
     ground::Shape,
     noise::Hears,
     police::{BESIDE, CAR, Check},
+    standing,
     view::{CREAM, UNIFORM, painted},
     walking::{DrawnNear, Going, Model, SIT_ORDER, STOP_ORDER, StandIn, Standing, Variant},
 };
@@ -85,11 +86,12 @@ fn arrive(
             .with_child(officer);
         if who == Officer::Honest {
             // Its front looks at the player, who sees it from far: it is one mesh there.
+            let car = (CAR.0 * check.side(), CAR.1);
             let ahead =
                 Transform::from_rotation(Quat::from_rotation_y(PI) * Model::PoliceCar.ahead());
             commands
                 .spawn((Name::new("Police car"), ChildOf(entity), body(CAR.0, CAR.1)))
-                .insert(DrawnNear(f32::MAX))
+                .insert((DrawnNear(f32::MAX), standing::service_car(line, car, &shape)))
                 .with_child((StandIn, Mesh3d(meshes.add(plain_car())), paint))
                 .with_child((Model::PoliceCar, Variant::default(), ahead));
         } else if who == Officer::Impostor {
