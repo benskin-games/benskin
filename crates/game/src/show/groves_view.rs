@@ -179,7 +179,7 @@ fn tufts(
             let seed = u64::from(column.cast_unsigned()) << 32 | u64::from(row.cast_unsigned());
             let mut rng = fastrand::Rng::with_seed(seed ^ 0x6a55);
             rng.u64(..);
-            let aside = Vec2::new(rng.f32() - 0.5, rng.f32() - 0.5) * TUFT_EVERY;
+            let aside = Vec2::new(rng.f32() - 0.5, rng.f32() - 0.5) * TUFT_EVERY * 1.5;
             let seed = rng.u64(..);
             let copies = copies(steps, place.distance(at), scale);
             let copies =

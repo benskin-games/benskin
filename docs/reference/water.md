@@ -48,7 +48,7 @@ Thieves and clients who flee do not look at the water yet: they may walk through
 | File in `crates/game/src/` | What it does |
 |---|---|
 | `play/ground/banks.rs` | What the bike touches: the banks, the beds, the roads and rails of bridges |
-| `show/banks_view.rs` | The banks and the water in parts of 120 m, with a simple copy from far |
+| `show/banks_view.rs` | The banks and the water in parts of 120 m, with a simple copy from far. All copies that show are one mesh of ground and one of water |
 | `show/open_water.wesl` | The brown river that flows, the sea, its foam, the wet sand |
 | `show/town_look/bridges.rs` | Which model a bridge has |
 | `show/mini_map/waters.rs` | Water and beach on the small map |

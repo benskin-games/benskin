@@ -33,7 +33,7 @@ pub(super) struct Reach {
 }
 
 /// How far from the camera the high grass is this thick, in metres, how many places of the net lie
-/// from one tuft to the next, and how many flat pictures each tuft has.
+/// from one tuft to the next, and how many pictures each tuft has. A single one is flat.
 pub(super) type Blades = (f32, (i32, u8));
 
 const BEST: Seen = Seen::Near(Detail::Best);
@@ -48,7 +48,7 @@ pub(super) fn reach(level: Level) -> Reach {
         Level::Least => Reach {
             trees: &[(10.0, SOME), (28.0, FAR), (62.0, AFAR), (135.0, FLAT)],
             bushes: &[(12.0, FAR), (40.0, AFAR)],
-            grass: &[(18.0, (2, 1)), (45.0, (4, 1))],
+            grass: &[(9.0, (2, 3)), (18.0, (2, 1)), (45.0, (4, 1))],
             shadows: 0.0,
             parts: 1,
             lead: Lead::SHORT,
@@ -57,7 +57,7 @@ pub(super) fn reach(level: Level) -> Reach {
         Level::Light => Reach {
             trees: &[(11.0, SOME), (31.0, FAR), (67.0, AFAR), (157.0, FLAT)],
             bushes: &[(14.0, FAR), (45.0, AFAR)],
-            grass: &[(20.0, (2, 1)), (55.0, (4, 1))],
+            grass: &[(10.0, (2, 3)), (20.0, (2, 1)), (55.0, (4, 1))],
             shadows: 0.0,
             parts: 1,
             lead: Lead::SHORT,
@@ -66,7 +66,7 @@ pub(super) fn reach(level: Level) -> Reach {
         Level::Medium => Reach {
             trees: &[(8.0, GOOD), (20.0, SOME), (42.0, FAR), (75.0, AFAR), (250.0, FLAT)],
             bushes: &[(5.0, GOOD), (13.0, SOME), (26.0, FAR), (62.0, AFAR)],
-            grass: &[(13.0, (1, 2)), (36.0, (2, 1)), (76.0, (4, 1))],
+            grass: &[(5.0, (1, 5)), (13.0, (1, 3)), (36.0, (2, 1)), (76.0, (4, 1))],
             shadows: 32.0,
             parts: 6,
             lead: Lead::SHORT,
@@ -75,7 +75,7 @@ pub(super) fn reach(level: Level) -> Reach {
         Level::Strong => Reach {
             trees: &[(20.0, GOOD), (55.0, SOME), (130.0, FAR), (180.0, AFAR), (400.0, FLAT)],
             bushes: &[(18.0, GOOD), (45.0, SOME), (90.0, FAR), (180.0, AFAR)],
-            grass: &[(35.0, (1, 2)), (80.0, (2, 1)), (180.0, (4, 1))],
+            grass: &[(12.0, (1, 6)), (32.0, (1, 3)), (80.0, (2, 1)), (180.0, (4, 1))],
             shadows: 70.0,
             parts: 6,
             lead: Lead::MIDDLE,
@@ -91,7 +91,7 @@ pub(super) fn reach(level: Level) -> Reach {
                 (720.0, FLAT),
             ],
             bushes: &[(10.0, BEST), (28.0, GOOD), (70.0, SOME), (140.0, FAR), (280.0, AFAR)],
-            grass: &[(45.0, (1, 2)), (100.0, (2, 1)), (280.0, (4, 1))],
+            grass: &[(15.0, (1, 7)), (42.0, (1, 3)), (100.0, (2, 1)), (280.0, (4, 1))],
             shadows: 165.0,
             parts: 8,
             lead: Lead::LONG,
