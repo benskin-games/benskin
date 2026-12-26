@@ -15,15 +15,19 @@ use bevy::{
     window::PrimaryWindow,
 };
 
-use super::{Found, LARGE_ICON, OnTop, paper};
+use super::{
+    Found, LARGE_ICON, OnTop,
+    country::{Country, north},
+    paper,
+};
 use crate::{ground::Town, on_foot::Player, settings_page::Page};
 
 /// Pixels for each metre when it opens: a few streets around the driver.
 const OPENS_AT: f32 = 1.4;
-/// From the whole road out of town on a computer to one house.
-const SCALES: std::ops::RangeInclusive<f32> = 0.3..=5.0;
-/// One press on a zoom button.
-const ZOOM_STEP: f32 = 1.5;
+/// From the whole country to one house.
+const SCALES: std::ops::RangeInclusive<f32> = 0.08..=5.0;
+/// One press on a zoom button: four of them go from a street to the whole country.
+const ZOOM_STEP: f32 = 2.0;
 /// One notch of a mouse wheel.
 const ZOOM_NOTCH: f32 = 1.15;
 /// Pixels of a touchpad for the same as one notch.
@@ -67,7 +71,11 @@ impl Large {
 
     fn stay_on(&mut self, map: &Map) {
         let area = paper::area(map);
-        self.at = self.at.clamp(area.low.into(), area.high.into());
+        self.stay_in(Rect::from_corners(area.low.into(), area.high.into()));
+    }
+
+    fn stay_in(&mut self, reach: Rect) {
+        self.at = self.at.clamp(reach.min, reach.max);
     }
 }
 
@@ -153,7 +161,7 @@ type Buttons<'a> =
 
 /// Does what the player asks the large map.
 pub(super) fn steer(
-    (page, town, time): (Res<Page>, Res<Town>, Res<Time<Real>>),
+    (page, town, country, time): (Res<Page>, Res<Town>, Res<Country>, Res<Time<Real>>),
     hands: Hands,
     window: Single<&Window, With<PrimaryWindow>>,
     player: Player,
@@ -173,8 +181,12 @@ pub(super) fn steer(
         return;
     }
     let mut next = *large;
-    let middle = window.size() / 2.0;
     let cursor = window.cursor_position();
+    // The map may be turned in the country, and the top of the screen is always the north. So whatever
+    // is on the screen turns into the directions of the map.
+    let middle = window.size() / 2.0;
+    let turn = Vec2::from_angle(Vec2::NEG_Y.angle_to(north(town.0.region)));
+    let from_middle = |at: Vec2| turn.rotate(at - middle);
 
     let mut now = BTreeMap::new();
     for (pointer, at) in hands.pointers(cursor) {
@@ -201,7 +213,7 @@ pub(super) fn steer(
         .filter_map(|(pointer, (at, _))| Some((gesture.down.get(pointer)?.0, *at)))
         .collect();
     if let Some((from, to, times)) = pinch(&stay) {
-        next.drag(from - middle, to - middle, times);
+        next.drag(from_middle(from), from_middle(to), times);
     }
     if now.len() > 1 {
         // Two fingers zoom. Neither of them taps any more.
@@ -209,7 +221,7 @@ pub(super) fn steer(
     }
     let lifted = gesture.down.iter().filter(|(pointer, _)| !now.contains_key(pointer));
     let taps = lifted.filter(|(_, (_, travelled))| *travelled < TAP);
-    let mut picks: Vec<Vec2> = taps.map(|(_, (at, _))| next.place(*at - middle)).collect();
+    let mut picks: Vec<Vec2> = taps.map(|(_, (at, _))| next.place(from_middle(*at))).collect();
     gesture.down = now;
 
     let notches = match hands.scroll.unit {
@@ -217,20 +229,23 @@ pub(super) fn steer(
         MouseScrollUnit::Pixel => hands.scroll.delta.y / NOTCH_PIXELS,
     };
     if notches != 0.0 {
-        let under = cursor.map_or(Vec2::ZERO, |at| at - middle);
+        let under = cursor.map_or(Vec2::ZERO, from_middle);
         next.drag(under, under, ZOOM_NOTCH.powf(notches));
     }
     let (moves, zooms) = hands.moves();
     if moves != Vec2::ZERO || zooms != 0.0 {
         next.aims = true;
-        let step = moves * MOVES * time.delta_secs();
+        let step = turn.rotate(moves) * MOVES * time.delta_secs();
         next.drag(step, Vec2::ZERO, ZOOMS.powf(zooms * time.delta_secs()));
     }
     if hands.picks() {
         next.aims = true;
         picks.push(next.at);
     }
-    next.stay_on(&town.0);
+    match country.reach() {
+        Some(reach) => next.stay_in(reach),
+        None => next.stay_on(&town.0),
+    }
     large.set_if_neq(next);
     for at in picks {
         pick(&mut found, &town.0, at, LARGE_ICON / next.scale);

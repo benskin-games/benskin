@@ -5,8 +5,7 @@ use super::{
     ObjectKind, Street, StreetLamp, building::GOODS_SIZE, landmark, street::apart,
 };
 use crate::{
-    arena::Arena, clutter::WASHING_LINE, layout, shortcut::Shortcut, signs, spots::ROOM, warnings,
-    yards,
+    clutter::WASHING_LINE, layout, shortcut::Shortcut, signs, spots::ROOM, warnings, yards,
 };
 
 /// From the middle of a street to the middle of the goods that traders put on it.
@@ -192,7 +191,7 @@ impl Map {
             && leaves_the_stops
             && !self.waters.is_near(x, z, room + 1.0)
             && self.leaves_the_shortcuts((x, z), room)
-            && Arena::of(&self.places).is_none_or(|it| it.leaves_a_way((x, z), room))
+            && landmark::leaves_a_way(&self.places, (x, z), room)
             && buildings.iter().all(|it| it.area.distance(x, z) >= room && leaves_a_way(it))
             && lamps.iter().all(|it| far(it.at, room + 0.5))
             && objects.iter().all(|it| far(it.at, room + it.kind.room()))

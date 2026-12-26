@@ -4,9 +4,9 @@
 
 use std::{collections::BTreeMap, sync::Arc};
 
-use bevy::{light::NotShadowCaster, prelude::*};
+use bevy::{ecs::system::SystemParam, light::NotShadowCaster, prelude::*};
 
-use super::far::{FarTown, Region, far_range, middle_of};
+use super::far::{FarTown, REGION, Region, far_range, middle_of};
 use crate::{
     finish::TownPaint,
     mirror::Eye,
@@ -26,6 +26,28 @@ pub(super) struct Whole(pub(super) Arc<Mesh>);
 /// These parts of the town together, in one mesh.
 #[derive(Component)]
 pub(super) struct Together(Vec<Entity>);
+
+/// The shapes of the town as one sees them from afar, for whoever needs the outline of its houses.
+#[derive(SystemParam)]
+pub(crate) struct FarShapes<'w, 's>(Query<'w, 's, (&'static FarTown, &'static Whole)>);
+
+impl FarShapes<'_, '_> {
+    /// How many parts of the town are there.
+    pub(crate) fn count(&self) -> usize {
+        self.0.iter().len()
+    }
+
+    /// The parts that reach into the square of this half width around `middle`, each with its place.
+    pub(crate) fn near(&self, middle: Vec2, half: f32) -> Vec<(Vec3, Arc<Mesh>)> {
+        let is_near = |at: Vec3| (at.xz() - middle).abs().max_element() < half + REGION;
+        self.0
+            .iter()
+            .map(|(town, whole)| (town.0, middle_of(town.0), whole))
+            .filter(|(region, at, _)| region.is_none() || is_near(*at))
+            .map(|(_, at, whole)| (at, Arc::clone(&whole.0)))
+            .collect()
+    }
+}
 
 type Parts<'w, 's> = Query<
     'w,

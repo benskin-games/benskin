@@ -31,6 +31,20 @@ const ONLY_LIGHT = [
   "passenger-pastor", "passenger-pensioner", "passenger-pregnant-woman", "passenger-quarry-worker",
   "passenger-student-woman", "passenger-supporter", "passenger-tailor", "passenger-tea-picker",
   "passenger-teacher", "passenger-welder", "passenger-wholesaler", "street-porter", "street-refuse-collector",
+  // The quarry, the hospital, the school, the port and the scrapyards.
+  "building-classrooms", "building-container-stack-2", "building-container-stack",
+  "building-customs-house", "building-docker-bar", "building-hospital-emergency",
+  "building-hospital-gate", "building-hospital-walkway", "building-hospital-ward",
+  "building-log-pile", "building-lycee-gate", "building-mechanic-shed", "building-open-container",
+  "building-parts-shop", "building-pharmacy", "building-port-gate", "building-port-goods",
+  "building-quarry-breakers", "building-quarry-conveyor", "building-quarry-corner",
+  "building-quarry-crusher", "building-quarry-face", "building-quarry-screen",
+  "building-quarry-weighbridge", "building-quay-crane", "building-scrap-fence",
+  "building-scrap-gate", "building-wreck-stack", "building-yard-crane", "prop-container-lifter",
+  "prop-digger", "prop-engine-row", "prop-flag-mast", "prop-forklift", "prop-panel-rack",
+  "prop-port-truck-2", "prop-port-truck", "prop-quarry-boulders", "prop-quarry-gravel",
+  "prop-quarry-sand", "prop-school-bell", "prop-scrap-heap", "prop-stretcher", "prop-wheel-loader",
+  "prop-wreck-car", "prop-wreck-hatchback", "prop-wreck-minibus",
 ];
 
 /** The files that the game never opens on a phone, below the folder of the assets. */

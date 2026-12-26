@@ -59,6 +59,14 @@ impl Groves {
         self.grass().groves()
     }
 
+    /// The groves, if they are ready.
+    pub(crate) fn ready(&self) -> Option<&Arc<grove::Groves>> {
+        match self {
+            Self::Here(grass) => Some(grass.groves()),
+            Self::Growing(_) => None,
+        }
+    }
+
     /// The grass. Waits for it when it is not ready.
     fn grass(&mut self) -> &Grass {
         if let Self::Growing(work) = self

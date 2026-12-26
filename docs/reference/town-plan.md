@@ -51,6 +51,8 @@ lane of your own, use `own` in `edit`. Then write the file again and check it.
 - To put a building at one spot, or plants in rows, write a list of `Standing` or of `Field` in the file
   of the quarter. Then name the list in `standing()` or `plants()` of `layout/quarters.rs`. The front of
   each building looks at a street less than 20 m away. Plants without room do not grow.
+- What stands in one list of `Standing` may touch, as the covered way between two wards does. It only
+  takes the place of the houses that the streets brought.
   A new plant for fields is a `Crop`.
 - Your models [load by themselves](loading.md) when the player comes near. That page says what a new one needs.
 - Buildings that no quarter has yet need a `BuildingKind`. Send the model first, in its own pull
@@ -223,6 +225,16 @@ A saved game goes on in the town where the bike slept. The driver's room, where 
 free, is in the large town only.
 
 To look at a map, start the game on it with its key: `BENSKIN_MAP=mountain-town just play`.
+
+### Where a map lies in the country
+
+`Region::laid` in `crates/sim/src/country/laid.rs` holds one table: where the zero of each map is, and how far
+the map is turned. It is in metres from the middle of the large town, with `x` to the east and `z` to
+the south. `out` goes from a place on a map to the country, and `back` the other way.
+
+At each gate, both ends of the road are one point of the country, and the road goes straight on. So whoever
+moves a gate changes the table too. The failing test says which numbers fit. A second test keeps the maps
+off each other. It lists the pairs that still overlap: take a pair out once its roads are repaired.
 
 ### Rules for a map
 

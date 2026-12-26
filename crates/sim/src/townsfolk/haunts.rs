@@ -138,8 +138,8 @@ fn crowd(life: Life) -> f32 {
         Life::Homes => 0.6,
         // The gates are closed, and people come for the stalls beside them.
         Life::Lowland | Life::Works => 0.4,
-        Life::NewHomes | Life::Estate | Life::Hamlet => 0.35,
-        Life::Quiet => 0.15,
+        Life::NewHomes | Life::Estate | Life::Hamlet | Life::Port => 0.35,
+        Life::Quiet | Life::Quarry => 0.15,
         Life::OpenRoad => 0.04,
         Life::Forest => 0.0,
     }

@@ -2,6 +2,10 @@
 
 use super::Lot;
 
+mod all;
+mod around;
+mod size;
+
 /// Size along the street and across it of what traders put on the road.
 pub(super) const GOODS_SIZE: (f32, f32) = (6.0, 1.6);
 
@@ -127,6 +131,100 @@ pub enum BuildingKind {
     Goal,
     /// The roof of a small market, over tables of concrete.
     MarketShed,
+    /// The wall of a quarry, cut in two steps.
+    QuarryFace,
+    /// The end of a quarry: its wall goes around the pit in an arc.
+    QuarryCorner,
+    /// The ramp, the hopper and the jaws that break the stones of a quarry, with their long belt.
+    StoneCrusher,
+    /// The tower that sorts those stones and throws them on two heaps.
+    StoneScreen,
+    /// A belt on wheels that throws gravel on a tall heap.
+    Conveyor,
+    /// The scales for trucks at the gate of a quarry, with a hut.
+    Weighbridge,
+    /// The roofs under which families break stones by hand.
+    StoneBreakers,
+    /// Gravel that a truck tipped.
+    GravelHeap,
+    /// Sand that a truck tipped.
+    SandHeap,
+    /// Rocks that are too large for the crusher.
+    Boulders,
+    /// An old excavator that rests on its bucket.
+    Digger,
+    /// An old wheel loader with gravel in its bucket.
+    WheelLoader,
+    /// The main block of the hospital: four floors with galleries, and a tower with a green cross.
+    Hospital,
+    /// The way in for emergencies, under a wide roof where bikes and the ambulance stop.
+    Emergency,
+    /// A long low house of the hospital, with beds.
+    Ward,
+    /// Six metres of the covered way from one house of the hospital to the next.
+    Walkway,
+    /// The gate of the hospital, with the house of its guard.
+    HospitalGate,
+    /// A pharmacy with its green cross.
+    Pharmacy,
+    /// The lycée: two floors of classrooms behind galleries.
+    Lycee,
+    /// A row of three classrooms.
+    Classrooms,
+    /// The gate of the lycée, between two giant pencils.
+    LyceeGate,
+    /// The flag in the yard of a school.
+    FlagMast,
+    /// An old wheel rim that a pupil strikes for the break.
+    SchoolBell,
+    /// A bed on wheels that waits in front of the hospital.
+    Stretcher,
+    /// A yellow car without wheels in front or glass, on blocks.
+    WreckCar,
+    /// A small blue car on its sills, with an open door.
+    WreckHatchback,
+    /// An empty minibus that lost its doors.
+    WreckMinibus,
+    /// Three flat cars, one on the other.
+    WreckStack,
+    /// Engines for sale, on a cloth.
+    EngineRow,
+    /// Doors and bonnets for sale, in a rack.
+    PanelRack,
+    /// A heap of rusty metal.
+    ScrapHeap,
+    /// A piece of the fence around a scrapyard, of sheets, bonnets and doors.
+    ScrapFence,
+    /// The gate of a scrapyard, with a car on top.
+    ScrapGate,
+    /// A shop of cheap parts, in an old container.
+    PartsShop,
+    /// The open shed of a mechanic.
+    MechanicShed,
+    /// The high crane that takes containers off the ships.
+    QuayCrane,
+    /// The crane on tyres that stands over the containers of the yard.
+    YardCrane,
+    /// Containers over and beside each other.
+    Containers,
+    /// A container that people empty: its doors are open.
+    OpenContainer,
+    /// Trunks from the forest that wait for a ship.
+    Logs,
+    /// The customs house, with a gallery.
+    CustomsHouse,
+    /// The gate of the port: a wide roof over two lanes, with a barrier in each.
+    PortGate,
+    /// Sacks, barrels and crates on the ground.
+    PortGoods,
+    /// A container that became a bar for the dockers.
+    DockerBar,
+    /// A long truck with containers. It stands along the street and looks to its right.
+    PortTruck,
+    /// The machine that carries a container in front of it.
+    ContainerLifter,
+    /// A small machine that carries barrels.
+    Forklift,
     /// The landmark of the market town: a painted rider climbs a road with his luggage piled high.
     RiderMonument,
     /// One giant drum with three small ones around it, near the market of that town.
@@ -168,221 +266,6 @@ pub enum BuildingKind {
 /// Where the chair on the right of a plastic table stands, seen from the table: along the front, and
 /// towards the wall, in metres. The one on the left stands opposite. Both look at the table.
 pub const CHAIR: (f32, f32) = (0.68, 0.1);
-
-impl BuildingKind {
-    /// Every kind.
-    pub const ALL: [Self; 77] = [
-        Self::House,
-        Self::Villa,
-        Self::Kitchen,
-        Self::Shop,
-        Self::Bar,
-        Self::Callbox,
-        Self::Stall,
-        Self::Bank,
-        Self::TwoStorey,
-        Self::TallBuilding,
-        Self::Unfinished,
-        Self::Rooms,
-        Self::TradingHouse,
-        Self::GlassOffice,
-        Self::Scrapyard,
-        Self::Goods,
-        Self::Terrace,
-        Self::Display,
-        Self::PoliceHut,
-        Self::Monument,
-        Self::Veranda,
-        Self::YardWall,
-        Self::StiltHouse,
-        Self::MarketHall,
-        Self::StationGate,
-        Self::WaterTower,
-        Self::ChiefHall,
-        Self::PowerStation,
-        Self::TransformerYard,
-        Self::FuelTanks,
-        Self::Warehouse,
-        Self::Depot,
-        Self::BottlingWorks,
-        Self::Factory,
-        Self::HillHouse,
-        Self::HillMast,
-        Self::HillShed,
-        Self::MinistryTower,
-        Self::MinistrySlab,
-        Self::MinistryOffice,
-        Self::CouncilHall,
-        Self::CarvedPoles,
-        Self::RailwayStation,
-        Self::GoodsShed,
-        Self::MarketGate,
-        Self::CoveredMarket,
-        Self::LeleMonument,
-        Self::TownHall,
-        Self::Cathedral,
-        Self::RoundChurch,
-        Self::ParadeStand,
-        Self::OldWagon,
-        Self::StadiumStand,
-        Self::StadiumTerrace,
-        Self::StadiumGate,
-        Self::StadiumWall,
-        Self::Floodlight,
-        Self::Goal,
-        Self::MarketShed,
-        Self::RiderMonument,
-        Self::DrumMonument,
-        Self::ZebuStatue,
-        Self::CattlePen,
-        Self::CattleShed,
-        Self::CattleRamp,
-        Self::CocoaDryer,
-        Self::BananaShed,
-        Self::FisherStatue,
-        Self::RailwayStatue,
-        Self::TraderStatue,
-        Self::RunnerStatue,
-        Self::OldBaobab,
-        Self::KapokTree,
-        Self::CocoaTree,
-        Self::BananaTree,
-        Self::EarthHouse,
-        Self::OpenHut,
-    ];
-
-    /// Where the plastic tables of a bar stand, along its front, in metres from the middle. This is
-    /// for one of the two looks of a [`Terrace`](Self::Terrace). Other kinds have none.
-    #[must_use]
-    pub fn tables(self, look: u8) -> &'static [f32] {
-        match (self, look % 2) {
-            (Self::Terrace, 0) => &[-1.95, 0.25],
-            (Self::Terrace, _) => &[1.95, -0.25],
-            _ => &[],
-        }
-    }
-
-    /// Its size along the street, across it, and its height, in metres: that of its model.
-    #[must_use]
-    pub fn size(self) -> (f32, f32, f32) {
-        match self {
-            Self::House => (7.8, 7.6, 4.2),
-            Self::Villa => (12.7, 12.4, 8.3),
-            Self::Kitchen => (4.1, 3.7, 2.8),
-            Self::Shop => (6.0, 5.7, 3.6),
-            Self::Bar => (6.5, 6.4, 3.9),
-            Self::Callbox => (2.1, 2.0, 2.7),
-            Self::Stall => (3.3, 2.3, 2.4),
-            Self::Bank => (9.4, 9.0, 8.6),
-            Self::TwoStorey => (9.2, 8.7, 7.7),
-            Self::TallBuilding => (12.3, 10.2, 17.7),
-            Self::Unfinished => (11.0, 8.9, 12.3),
-            Self::Rooms => (17.8, 6.6, 3.7),
-            Self::TradingHouse => (16.0, 11.0, 10.5),
-            Self::GlassOffice => (13.8, 11.8, 31.8),
-            Self::Scrapyard => (9.4, 9.4, 3.3),
-            Self::Goods => (GOODS_SIZE.0, GOODS_SIZE.1, 1.0),
-            Self::Terrace => (5.6, 1.7, 0.9),
-            Self::Display => (4.0, 0.9, 0.9),
-            Self::PoliceHut => (5.27, 4.35, 4.4),
-            Self::Monument => (9.52, 9.52, 14.6),
-            Self::Veranda => (12.2, 8.48, 4.15),
-            Self::YardWall => (2.04, 0.46, 2.67),
-            Self::StiltHouse => (6.9, 7.0, 6.0),
-            Self::MarketHall => (28.7, 14.9, 17.7),
-            Self::StationGate => (15.6, 2.9, 18.4),
-            Self::WaterTower => (10.6, 10.5, 25.2),
-            Self::ChiefHall => (13.0, 13.0, 15.0),
-            Self::PowerStation => (30.0, 20.4, 28.8),
-            Self::TransformerYard => (16.8, 12.4, 7.3),
-            Self::FuelTanks => (19.2, 12.4, 7.7),
-            Self::Warehouse => (24.9, 15.1, 8.6),
-            Self::Depot => (17.1, 20.8, 8.7),
-            Self::BottlingWorks => (27.2, 16.2, 16.0),
-            Self::Factory => (23.2, 15.2, 18.5),
-            Self::HillHouse => (8.0, 7.3, 5.7),
-            Self::HillMast => (9.4, 9.2, 38.1),
-            Self::HillShed => (9.8, 6.6, 3.9),
-            Self::MinistryTower => (22.8, 21.0, 58.0),
-            Self::MinistrySlab => (38.0, 21.5, 24.5),
-            Self::MinistryOffice => (26.6, 21.5, 14.4),
-            Self::CouncilHall => (22.8, 23.3, 15.6),
-            Self::CarvedPoles => (10.1, 10.1, 10.6),
-            Self::RailwayStation => (15.5, 12.5, 7.4),
-            Self::GoodsShed => (27.2, 14.7, 6.9),
-            Self::MarketGate => (9.6, 7.4, 10.6),
-            Self::CoveredMarket => (30.9, 14.1, 6.5),
-            Self::LeleMonument => (6.1, 6.1, 7.7),
-            Self::TownHall => (28.1, 11.8, 7.2),
-            Self::Cathedral => (23.0, 28.1, 21.8),
-            Self::RoundChurch => (27.6, 25.46, 18.1),
-            Self::ParadeStand => (23.3, 9.6, 8.0),
-            Self::OldWagon => (17.0, 2.6, 3.6),
-            Self::StadiumStand => (46.4, 13.1, 9.9),
-            Self::StadiumTerrace => (32.2, 6.9, 4.5),
-            Self::StadiumGate => (14.4, 6.2, 8.2),
-            Self::StadiumWall => (8.0, 0.43, 2.86),
-            Self::Floodlight => (4.1, 1.8, 22.2),
-            Self::Goal => (7.6, 2.0, 2.6),
-            Self::MarketShed => (15.4, 8.0, 4.6),
-            Self::RiderMonument => (8.8, 8.8, 5.7),
-            Self::DrumMonument => (9.1, 9.1, 9.3),
-            Self::ZebuStatue => (6.1, 4.7, 8.1),
-            Self::CattlePen => (8.1, 6.6, 1.6),
-            Self::CattleShed => (13.3, 8.0, 4.4),
-            Self::CattleRamp => (5.9, 2.6, 2.6),
-            Self::CocoaDryer => (9.7, 3.3, 3.0),
-            Self::BananaShed => (14.2, 8.7, 5.4),
-            Self::FisherStatue => (5.2, 3.9, 6.0),
-            Self::RailwayStatue => (2.5, 2.2, 4.6),
-            Self::TraderStatue => (2.6, 2.6, 5.2),
-            Self::RunnerStatue => (4.1, 1.4, 5.0),
-            Self::OldBaobab => (13.2, 11.6, 12.7),
-            Self::KapokTree => (9.9, 9.0, 9.0),
-            Self::CocoaTree => (4.3, 1.2, 4.5),
-            Self::BananaTree => (3.7, 1.8, 3.6),
-            Self::EarthHouse => (8.0, 6.0, 4.1),
-            Self::OpenHut => (7.4, 5.8, 3.8),
-        }
-    }
-
-    /// Whether people build against its walls. The builder of a quarter chose the ground around the
-    /// others.
-    pub(super) fn has_neighbours(self) -> bool {
-        matches!(
-            self,
-            Self::House
-                | Self::Villa
-                | Self::Kitchen
-                | Self::Shop
-                | Self::Bar
-                | Self::Callbox
-                | Self::Stall
-                | Self::Bank
-                | Self::TwoStorey
-                | Self::TallBuilding
-                | Self::Unfinished
-                | Self::Rooms
-                | Self::TradingHouse
-                | Self::GlassOffice
-                | Self::Scrapyard
-                | Self::StiltHouse
-                | Self::HillHouse
-                | Self::Terrace
-                | Self::Display
-                | Self::YardWall
-        )
-    }
-
-    /// What stands in front of it, on its own ground.
-    pub(super) fn front(self) -> Option<Self> {
-        match self {
-            Self::Bar => Some(Self::Terrace),
-            Self::Shop => Some(Self::Display),
-            _ => None,
-        }
-    }
-}
 
 /// A building, or goods as large as a box.
 #[derive(Debug, Clone, Copy, PartialEq)]

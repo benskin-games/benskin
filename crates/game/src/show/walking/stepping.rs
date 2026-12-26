@@ -3,7 +3,7 @@
 use std::{f32::consts::FRAC_PI_2, time::Duration};
 
 use avian3d::prelude::LinearVelocity;
-use bevy::{animation::RepeatAnimation, prelude::*};
+use bevy::{animation::RepeatAnimation, ecs::system::SystemParam, prelude::*};
 
 use super::{
     ANGER, CATCH_BREATH, DRINK, EitherLook, KNEEL, Keeps, Model, Models, PAY, SIT_ORDER,
@@ -11,7 +11,7 @@ use super::{
     model::{HEAD_GOES_DOWN, STANDS},
 };
 pub(crate) use crate::bike::looking;
-use crate::{floored::Floored, hazard::Goat};
+use crate::{floored::Floored, hazard::Goat, mirror::Eye};
 
 /// How long one movement melts into the next.
 const MELTS: Duration = Duration::from_millis(250);
@@ -79,6 +79,27 @@ type WhoSteps = (
     &'static mut Shown,
 );
 
+/// Tells who was in the last picture: of the player, of a mirror, of the water, or as a shadow.
+#[derive(SystemParam)]
+pub(super) struct Pictures<'w, 's> {
+    cameras: Query<'w, 's, (), Eye>,
+    parts: Query<'w, 's, (&'static ViewVisibility, Option<&'static Children>)>,
+}
+
+impl Pictures<'_, '_> {
+    /// Whether one of these skins was there, or its copy in the water. Without a camera, everyone counts
+    /// as seen, and so does a model without a skin.
+    pub(super) fn show(&self, skins: &[Entity]) -> bool {
+        let is_in = |part: Entity| self.parts.get(part).is_ok_and(|(seen, _)| seen.get());
+        let copies = |skin: Entity| self.parts.get(skin).ok().and_then(|(_, copies)| copies);
+        self.cameras.is_empty()
+            || skins.is_empty()
+            || skins.iter().any(|&skin| {
+                is_in(skin) || copies(skin).is_some_and(|copies| copies.iter().any(is_in))
+            })
+    }
+}
+
 /// Plays the movement that fits the speed. Those whom nobody sees stand still, after a first movement:
 /// without one, they would come into view with their arms stretched out, as in their file.
 ///
@@ -89,13 +110,14 @@ pub(super) fn step(
     models: Res<Models>,
     bodies: Query<&Going>,
     mut shown: Query<WhoSteps>,
+    pictures: Pictures,
     mut players: Query<(&mut AnimationPlayer, &mut AnimationTransitions)>,
 ) {
     for (model, variant, standing, keeps, body, visible, mut shown) in &mut shown {
         let Some(bones) = shown.player else { continue };
         let Ok((mut player, mut transitions)) = players.get_mut(bones) else { continue };
         let Ok(going) = bodies.get(body.parent()) else { continue };
-        if !visible.get() && shown.plays.is_some() {
+        if shown.plays.is_some() && !(visible.get() && pictures.show(&shown.skins)) {
             if !player.all_paused() {
                 player.pause_all();
                 commands.entity(bones).try_remove::<AnimationGraphHandle>();

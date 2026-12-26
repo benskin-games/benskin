@@ -12,7 +12,7 @@ mod wash;
 
 pub use bar::BarTariffs;
 pub use damage::{PoleTariffs, YardTariffs};
-pub use income::{Income, Variation};
+pub use income::{Income, Standards, Variation};
 pub use moving::MovingTariffs;
 pub use wash::WashTariffs;
 
@@ -29,7 +29,9 @@ pub enum TariffError {
     #[error("no price in income may be negative, and its coin must be greater than zero")]
     WrongFare,
     /// The moment never makes a ride free.
-    #[error("income.variation.most must be at least 0 and less than 1")]
+    #[error(
+        "the shares in income.variation.most and income.standards must be at least 0 and less than 1"
+    )]
     WrongVariation,
     /// Rain shortens a ride, but the ride must still take time.
     #[error("time.saved_by_rain must be less than time.ride")]
@@ -272,6 +274,10 @@ impl Tariffs {
         if !(0.0..1.0).contains(&tariffs.income.variation.most) {
             return Err(TariffError::WrongVariation);
         }
+        let Standards { offices, villas, banks } = tariffs.income.standards;
+        if ![offices, villas, banks].iter().all(|share| (0.0..1.0).contains(share)) {
+            return Err(TariffError::WrongVariation);
+        }
         let ShopTariffs { umbrella, padlock, finish } = tariffs.shop;
         if [umbrella, padlock, finish].iter().any(|price| price.is_negative()) {
             return Err(TariffError::NegativePrice);
@@ -346,8 +352,11 @@ mod tests {
 
     #[test]
     fn refuses_a_moment_that_makes_a_ride_free() {
-        let text = include_str!("../../../data/tariffs.toml").replace("most = 0.2", "most = 1.0");
-        assert!(matches!(Tariffs::from_toml(&text), Err(TariffError::WrongVariation)));
+        let shipped = include_str!("../../../data/tariffs.toml");
+        for (share, wrong) in [("most = 0.2", "most = 1.0"), ("villas = 0.4", "villas = -0.1")] {
+            let tariffs = Tariffs::from_toml(&shipped.replace(share, wrong));
+            assert!(matches!(tariffs, Err(TariffError::WrongVariation)), "{wrong}");
+        }
     }
 
     #[test]
