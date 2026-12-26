@@ -126,7 +126,7 @@ fn show(
     let (mut visibility, mut back, children) = plate.into_inner();
     let seen = if strength > 0.0 { Visibility::Inherited } else { Visibility::Hidden };
     visibility.set_if_neq(seen);
-    if strength == 0.0 && name.is_empty() {
+    if strength == 0.0 {
         return;
     }
     back.set_if_neq(BackgroundColor(CHARCOAL.with_alpha(PLATE * strength)));
@@ -141,7 +141,8 @@ fn show(
 }
 
 /// Where a name of this size lies on a screen: in its corner, above everything that is there already.
-/// `covered` is the width that the settings page takes on the left.
+/// The smallest phone has no room above a large map and the speed. There it covers the last of the
+/// `others` for its few seconds. `covered` is the width that the settings page takes on the left.
 fn area(screen: Vec2, size: Vec2, on_the_left: bool, covered: f32, others: &[Rect]) -> Rect {
     let left =
         if on_the_left { covered + side(screen.x) } else { screen.x - side(screen.x) - size.x };
@@ -156,7 +157,10 @@ fn area(screen: Vec2, size: Vec2, on_the_left: bool, covered: f32, others: &[Rec
             }
         }
     }
-    Rect::new(left, bottom - size.y, left + size.x, bottom)
+    match others.split_last() {
+        Some((_, first)) if bottom < size.y => area(screen, size, on_the_left, covered, first),
+        _ => Rect::new(left, bottom - size.y, left + size.x, bottom),
+    }
 }
 
 fn place(
@@ -226,7 +230,10 @@ mod tests {
                     let whole = Rect::from_corners(Vec2::ZERO, screen);
                     assert!(whole.contains(name.min) && whole.contains(name.max), "{at}");
                     assert_eq!(name.center().x < screen.x / 2.0, left, "{at}");
-                    assert!(others.iter().all(|it| name.intersect(*it).is_empty()), "{at}");
+                    // Only the smallest phone with the largest map has no room.
+                    let clear = if screen.y < 375.0 && size > 100 { 1 } else { others.len() };
+                    let mut clear = others[..clear].iter();
+                    assert!(clear.all(|it| name.intersect(*it).is_empty()), "{at}");
                 }
             }
         }

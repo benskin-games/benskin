@@ -39,6 +39,7 @@ fn wake_up(
     mut commands: Commands,
     pages: Query<(Entity, &Visibility), With<Asleep>>,
     mut children: Query<&mut Children>,
+    mut texts: Query<&mut Text>,
 ) {
     for (page, _) in pages.iter().filter(|(_, look)| **look != Visibility::Hidden) {
         commands.entity(page).remove::<(Asleep, ChildOf)>();
@@ -48,6 +49,10 @@ fn wake_up(
         for part in parts {
             if let Ok(mut children) = children.get_mut(part) {
                 children.set_changed();
+            }
+            // The engine does not measure a text that changes while its page sleeps.
+            if let Ok(mut text) = texts.get_mut(part) {
+                text.set_changed();
             }
         }
     }
@@ -136,5 +141,23 @@ mod tests {
         app.update();
         app.update();
         assert!(app.world().get::<ComputedNode>(new).unwrap().size.y > 0.0);
+    }
+
+    #[test]
+    fn a_text_that_changed_while_the_page_slept_has_its_size_when_it_opens() {
+        let (mut app, page, _) = closed_page();
+        let text =
+            app.world_mut().spawn((Text::default(), TextLayout::no_wrap(), ChildOf(page))).id();
+        // The page was open once, and closed again.
+        for look in [Visibility::Inherited, Visibility::Hidden] {
+            show(&mut app, page, look);
+            wait(&mut app);
+        }
+        app.world_mut().get_mut::<Text>(text).unwrap().0 = "Big Wata".into();
+        app.update();
+        show(&mut app, page, Visibility::Inherited);
+        app.update();
+        app.update();
+        assert!(app.world().get::<ComputedNode>(text).unwrap().size.x > 0.0);
     }
 }
