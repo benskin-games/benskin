@@ -3,7 +3,7 @@
 //! Only hard jolts count, so a bad road taken slowly is bearable. It takes a bad road and a
 //! careless driver together to lose a client on the way. Waiting adds to the jolts: a client
 //! complains during one visit to the shop, and does not stay for a second one. So does a ride that
-//! takes too long: see [`crate::hurry`].
+//! takes too long: see [`crate::hurry`]. An animal that bites makes them angry at once.
 
 use crate::fare::Fare;
 
@@ -18,6 +18,9 @@ const SHORT_RIDE: f32 = 160.0;
 const WAITING: f32 = 0.1;
 /// Patience lost per second of a chase after someone else, which this client never asked for.
 const CHASING: f32 = 0.25;
+/// Share of a client's own patience that a bite takes. A calm client complains at once, and only one
+/// who already complains gets off.
+const BITE: f32 = 0.5;
 
 /// Whether a client minds this sudden speed change, in metres per second.
 #[must_use]
@@ -105,6 +108,11 @@ impl Comfort {
     /// Takes the client along on a chase after someone else.
     pub fn chase(&mut self, seconds: f32) {
         self.discomfort += seconds * CHASING;
+    }
+
+    /// Lets an animal bite the driver, right in front of the client.
+    pub fn bite(&mut self) {
+        self.discomfort += self.patience * BITE;
     }
 
     /// Lets the client sit through a ride that takes too long. `share` is the part of an ordinary
@@ -260,6 +268,26 @@ mod tests {
         client.goes(1_400.0);
         client.jolt(12.0);
         assert_eq!(client.mood(), Mood::WantsOff);
+    }
+
+    #[test]
+    fn a_bite_makes_anyone_angry_and_a_second_one_loses_them() {
+        for share in [0.5, 0.6, 0.7, 1.0] {
+            let mut client = Comfort::with_patience(share);
+            client.bite();
+            assert_eq!(client.mood(), Mood::Worried, "with {share}");
+            client.bite();
+            assert_eq!(client.mood(), Mood::WantsOff, "with {share}");
+        }
+    }
+
+    #[test]
+    fn a_bite_alone_never_loses_a_client_who_was_calm() {
+        let mut client = Comfort::default();
+        client.wait(49);
+        assert_eq!(client.mood(), Mood::Calm);
+        client.bite();
+        assert_eq!(client.mood(), Mood::Worried);
     }
 
     #[test]

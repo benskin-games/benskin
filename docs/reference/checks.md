@@ -34,9 +34,13 @@ takes much longer than the others, correct the seconds in that script.
 ## The saved build
 
 Each run starts from a saved build of Bevy and the other dependencies, so that it builds only our own
-crates. `main` saves one for `check`, and the nightly ride saves one for `ride`. It holds `Cargo.lock` too,
-so every run of a week uses the same versions. The first run of a week, or after a change of the root
-`Cargo.toml` or of `vendor`, takes about 10 minutes longer. `scripts/kept-build.sh` says why.
+crates. It holds `Cargo.lock` too, so every run of a week uses the same versions. `scripts/kept-build.sh`
+says why.
+
+The `save-build` workflow saves one build for `check` and one for `ride`, without running a test. It runs
+on `main` when the root `Cargo.toml`, the `Cargo.toml` of a crate or `vendor` changed, and each evening
+for the day after. Until it ends, each part of `check` builds Bevy itself and takes 20 to 28 minutes. To
+save a build at once, start `save-build` by hand on `main`. It stops early when the build is there.
 
 ## On `main` and at night
 

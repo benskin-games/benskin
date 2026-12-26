@@ -248,11 +248,9 @@ fn lay_them(
         lay(entity, half.map(round));
     }
     for (entity, pile) in &piles {
-        commands.entity(entity).insert(HasPatch);
         // An animal has its own.
-        if !pile.0.iter().any(|piece| piece.is_alive()) {
-            commands.entity(entity).with_child(round(UNDER_A_PILE));
-        }
+        let is_alive = pile.0.iter().any(|piece| piece.is_alive());
+        lay(entity, (!is_alive).then(|| round(UNDER_A_PILE)));
     }
     for bike in &bikes {
         let (name, patch, mut place) = round(Vec2::new(0.55, bike::SIZE.z * 0.62));

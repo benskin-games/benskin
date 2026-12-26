@@ -111,8 +111,8 @@ impl Moves {
     }
 }
 
-/// Someone who still has everything is calm, and tips.
+/// A careful ride leaves them calm, so they tip. A thing that is lost only costs its own share, as in
+/// the game.
 fn received(fare: Fare, missing: &[Piece], tariffs: &Tariffs) -> i64 {
-    let mood = if missing.is_empty() { Mood::Calm } else { Mood::Worried };
-    paid(mood.payment(fare), missing, &tariffs.moving)
+    paid(Mood::Calm.payment(fare), missing, &tariffs.moving)
 }
