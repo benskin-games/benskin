@@ -3,6 +3,8 @@
 
 mod buttons;
 
+use std::f32::consts::PI;
+
 use bevy::prelude::*;
 
 pub use self::buttons::TheftButtonsPlugin;
@@ -10,12 +12,13 @@ use crate::{
     bike,
     bike_mirrors::Glass,
     bike_view::{BETWEEN_THE_AXLES, BikeModel},
+    figure::{bike_and_rider, someone},
     on_foot::{HEIGHT, Player},
     passenger_view::BEHIND,
     quality::QualityChoice,
     rider_models::{Bikes, RiderKind, STOLEN},
     theft::{BikeStand, Lent, StolenBike, Thief},
-    view::{CREAM, DRIVER_SIZE, RIPE_PLANTAIN, bike_mesh_in},
+    view::{CREAM, RIPE_PLANTAIN},
     walking::{DrawnNear, Going, Keeps, Model, RIDE, StandIn},
 };
 
@@ -48,11 +51,6 @@ impl Plugin for TheftViewPlugin {
     }
 }
 
-/// A box in the size of a person stands in for a model.
-fn someone(meshes: &mut Assets<Mesh>) -> Mesh3d {
-    Mesh3d(meshes.add(Cuboid::from_size(DRIVER_SIZE.with_y(HEIGHT))))
-}
-
 fn dress_the_thief(
     mut commands: Commands,
     mut meshes: ResMut<Assets<Mesh>>,
@@ -61,7 +59,13 @@ fn dress_the_thief(
 ) {
     for thief in &thieves {
         let feet = Transform::from_xyz(0.0, -HEIGHT / 2.0, 0.0);
-        let stand_in = (StandIn, someone(&mut meshes), MeshMaterial3d(materials.add(CREAM)));
+        let stand_in = (
+            StandIn,
+            Mesh3d(meshes.add(someone(0.0, CREAM))),
+            MeshMaterial3d(materials.add(Color::WHITE)),
+            // Models look towards `z`, and those who walk towards `-z`.
+            feet.with_rotation(Quat::from_rotation_y(PI)),
+        );
         commands
             .entity(thief)
             .insert((Going::default(), DrawnNear(THIEF_NEAR)))
@@ -81,7 +85,7 @@ fn dress_the_stolen_bike(
         let Some(ridden) = bikes.ridden(STOLEN) else { continue };
         let stand_in = (
             StandIn,
-            Mesh3d(meshes.add(bike_mesh_in(RIPE_PLANTAIN))),
+            Mesh3d(meshes.add(bike_and_rider(RIPE_PLANTAIN, CREAM))),
             MeshMaterial3d(materials.add(Color::WHITE)),
         );
         // He covers his face now. He sits as a passenger does, but on the seat of the driver.
@@ -128,9 +132,9 @@ fn dress_the_stands(
             let beside = Transform::from_xyz(x - 0.6, 0.0, -0.45).with_rotation(turned);
             let stand_in = (
                 StandIn,
-                someone(&mut meshes),
-                MeshMaterial3d(materials.add(CREAM)),
-                Transform::from_xyz(0.0, HEIGHT / 2.0, 0.0),
+                Mesh3d(meshes.add(someone(0.0, CREAM))),
+                MeshMaterial3d(materials.add(Color::WHITE)),
+                Transform::from_rotation(Quat::from_rotation_y(PI)),
             );
             let feet = Transform::from_rotation(who.ahead());
             let near = (Going::default(), DrawnNear(COLLEAGUES_NEAR));

@@ -179,6 +179,11 @@ Some kinds have several looks on the same ground. The `variant` of the building 
 A parked vehicle has the paint of its model or one of its coats: another texture for the same mesh.
 The `variant` of the vehicle picks it, from the list in `crates/game/src/show/coats.rs`. Taxis are yellow.
 
+`crates/sim/src/map/beside/parking.rs` places the parked vehicles in two rounds. The first round puts one here and
+there along every street. The second one fills the streets where people live and trade with short rows, three
+vehicles at most. `Life::fills_its_kerbs` says how full each kind of street gets. Quiet streets have rows on
+one side only, and the main street has few, so police checks, crossing people and animals always find room.
+
 ## Electric network
 
 `Network::of` in `crates/sim/src/power.rs` finds the poles of the map and hangs the cables. It
@@ -233,8 +238,10 @@ narrowest: a passage with a bench. The others are yards, with a pot on its fire,
 
 ## Cars that drive
 
-A taxi, a minibus and a car drive slowly on the main roads: the main street, the road out and the
-heavy axis. They appear 155 metres from the bike and go away at 180 metres. They keep to the
+Taxis, minibuses, cars, a pickup and a truck drive slowly on the main roads: the main street, the road out and the
+heavy axis. The [quality level](quality.md) sets how many. They appear 155 metres from the bike and go away at 180 metres. At the
+start of a game, and after a jump to another place, they appear from 45 metres on. So the road is
+never empty. They keep to the
 right and never overtake. A driver stops for anything solid in front of the car, and for people and
 animals on the road. A car of the heavy axis lets the main street go first. The rule is in
 `crates/sim/src/cars.rs`.

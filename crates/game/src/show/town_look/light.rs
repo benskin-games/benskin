@@ -168,8 +168,8 @@ impl Look {
                 // player show in a small picture.
                 Level::Least if is_yard => Reach { whole: 0.1, middle: 26.0 },
                 Level::Light if is_yard => Reach { whole: 0.2, middle: 30.0 },
-                Level::Least => Reach { whole: 6.0, middle: 30.0 },
-                Level::Light => Reach { whole: 6.5, middle: 40.0 },
+                Level::Least => Reach { whole: 6.0, middle: 28.0 },
+                Level::Light => Reach { whole: 6.5, middle: 30.0 },
                 Level::Medium => Reach { whole: 25.0, middle: 110.0 },
                 Level::Strong => Reach { whole: 60.0, middle: 250.0 },
                 Level::Full => Reach { whole: 120.0, middle: 500.0 },
@@ -233,11 +233,15 @@ impl Look {
         }
         let is_tall = matches!(self, Self::Building(BuildingKind::TwoStorey, _));
         // A roof on many posts has up to 3,000 triangles, and trucks stand beside the market.
-        // The bars, the stones and the stairs of a house on the hill have as many.
+        // The bars, the stones and the stairs of a house on the hill have as many. Rows of cars wait
+        // at the gate of the station.
         let is_open = matches!(
             self,
             Self::Building(
-                BuildingKind::Unfinished | BuildingKind::MarketShed | BuildingKind::HillHouse,
+                BuildingKind::Unfinished
+                    | BuildingKind::MarketShed
+                    | BuildingKind::HillHouse
+                    | BuildingKind::StationGate,
                 _
             )
         );
