@@ -5,6 +5,9 @@ use std::ops::RangeInclusive;
 use super::strips::Strips;
 use crate::map::{Area, Lot};
 
+mod level;
+mod parts;
+
 pub(crate) type Point = (f32, f32);
 
 /// The most that a bend uses of the way to the next point.
@@ -255,14 +258,6 @@ impl Course {
         }
     }
 
-    /// The bed of the sea where all of these places are far out. It is level there, and the strips
-    /// along the shore would not cover it: they cross each other far outside a bend.
-    pub(super) fn level_bed(&self, places: [Point; 4]) -> Option<f32> {
-        let bed = *self.heights.last()?;
-        let is_far_out = |&(x, z): &Point| self.aside(x, z) > self.reach();
-        (!self.has_an_end() && places.iter().all(is_far_out)).then_some(bed)
-    }
-
     /// Whether the ground is level again on the right of the line. The sea has no other side.
     fn has_an_end(&self) -> bool {
         self.heights.last().is_some_and(|it| *it == 0.0)
@@ -314,6 +309,15 @@ impl Course {
         (first - away).max(away - last).max(0.0)
     }
 
+    /// Whether water is less than this many metres away and, with its banks, at least so `wide` there.
+    pub(super) fn is_near_wide(&self, x: f32, z: f32, metres: f32, wide: f32) -> bool {
+        self.is_near(x, z, metres)
+            && self.nearest(x, z).is_some_and(|(at, ..)| {
+                let (first, last) = self.sides(at, (x, z));
+                last - first >= wide
+            })
+    }
+
     /// Whether some of a rectangle is not level.
     pub(super) fn is_in(&self, area: &Lot) -> bool {
         let (width, length) = area.size();
@@ -334,7 +338,8 @@ impl Course {
     pub(super) fn touches(&self, square: &Area) -> bool {
         let (x, z) = square.middle();
         let half = square.size().0.hypot(square.size().1) / 2.0;
-        self.distance(x, z) < half && self.is_in(&Lot::from(square))
+        // Along a shore that opens quickly, the distance changes faster than one walks.
+        self.distance(x, z) < 2.5 * half && self.is_in(&Lot::from(square))
     }
 
     /// The straight parts that matter in `area`, as lines without a gap.

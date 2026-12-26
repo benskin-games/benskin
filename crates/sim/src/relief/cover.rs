@@ -5,7 +5,10 @@ use super::{
     patterns::{ASPHALT_EDGE, ASPHALT_HALF_WIDTH, by_quality, dust, patch},
     road::{Road, paving},
 };
-use crate::{map::smooth, water::BridgeKind};
+use crate::{
+    map::smooth,
+    water::{BridgeKind, Built},
+};
 
 /// What covers the ground, in values that change little by little from place to place. A picture
 /// can draw the edges between two surfaces from few of them.
@@ -74,27 +77,28 @@ impl Relief {
             let ahead = f32::midpoint(whole, none) - along;
             asphalt = asphalt.max(ahead.min(ASPHALT_HALF_WIDTH - 0.5 - across));
         }
-        // A bridge has the same road from one rail to the other. Under planks there is no tar.
-        let bridge = self.waters.bridge_at(x, z).map(|bridge| bridge.kind);
-        // The quay has stones like those of a paved street.
-        let bridge = bridge.or(self.waters.has_a_quay_at(x, z).then_some(BridgeKind::Paving));
+        // A bridge has the same road from one rail to the other, and it ends there little by little, so
+        // that the picture draws the edge where the rail is. Under planks there is no tar.
+        let built = self.waters.built_near(x, z, EDGE_SEEN);
+        let paving = paving(&roads);
+        let road = match built {
+            Some(Built { kind: BridgeKind::Wood, inside: 0.0.., .. }) => (-EDGE_SEEN, -1.0),
+            Some(Built { kind: BridgeKind::Wood, .. }) | None => (asphalt, paving),
+            Some(Built { kind, inside, most }) => {
+                let stones = if kind == BridgeKind::Paving { inside } else { -1.0 };
+                let paving = if inside >= 0.0 { stones } else { paving.max(stones) };
+                (asphalt.max(inside).min(most), paving.min(most))
+            }
+        };
         let (beside, away) = KEPT_BESIDE_A_ROAD;
         Cover {
-            asphalt: match bridge {
-                Some(BridgeKind::Wood) => -EDGE_SEEN,
-                Some(_) => EDGE_SEEN,
-                None => asphalt.min(EDGE_SEEN),
-            },
+            asphalt: road.0.min(EDGE_SEEN),
             dust: dust(seed, x, z),
             across: nearest,
             side,
             along,
             kept: smooth(KEPT.0, KEPT.1, quality) * smooth(beside, away, second),
-            paving: match bridge {
-                Some(BridgeKind::Paving) => 1.0,
-                Some(_) => -1.0,
-                None => paving(&roads),
-            },
+            paving: road.1.clamp(-1.0, 1.0),
         }
     }
 }

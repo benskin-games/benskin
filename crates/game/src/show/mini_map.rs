@@ -249,7 +249,7 @@ fn save(
     let known = &found.0;
     let rare = (known.shortcuts(), known.visited().len(), known.picked());
     let at_once = std::mem::replace(&mut *kept, rare) != rare;
-    let at_once = at_once || matches!(*journey, Journey::Leaves(..));
+    let at_once = at_once || matches!(*journey, Journey::Leaves(..) | Journey::RidesOver(_));
     *waits |= found.is_changed() && !found.is_added();
     let now = time.elapsed_secs();
     if !*waits || !at_once && last.is_some_and(|last| now - last < SAVES_EVERY) {

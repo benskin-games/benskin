@@ -12,12 +12,24 @@ use bevy::{
 use super::pool::{Puff, Puffs};
 use crate::{mirror::Eye, sky::StreetLight, travel::Stays};
 
-/// Width and height of the picture of one puff, in pixels.
-const PICTURE: u32 = 32;
+/// Side of the picture of one puff, in pixels. There are two side by side: a round drop and a cloud.
+const PICTURE: u32 = 64;
+/// The lumps of the cloud: where each one is and how wide, as shares of the half side.
+const LUMPS: [(Vec2, f32); 7] = [
+    (Vec2::new(-0.05, 0.05), 0.55),
+    (Vec2::new(0.38, 0.2), 0.42),
+    (Vec2::new(-0.4, 0.25), 0.4),
+    (Vec2::new(0.1, -0.42), 0.4),
+    (Vec2::new(-0.35, -0.3), 0.34),
+    (Vec2::new(0.45, -0.25), 0.3),
+    (Vec2::new(0.05, 0.52), 0.34),
+];
+/// What gets this wide is a cloud, in metres.
+const CLOUD: f32 = 0.4;
 
 /// Half the width of a cloud, and how far from the camera it shows in full, in metres.
 const LARGE: f32 = 0.25;
-const CLEAR: f32 = 3.0;
+const CLEAR: f32 = 5.0;
 
 /// The one mesh that shows every puff.
 #[derive(Component)]
@@ -49,15 +61,30 @@ pub(super) fn prepare(
     ));
 }
 
-/// A white spot that fades towards its edge.
+/// How much shows here of a spot that fades towards its edge, from 0 to 1.
+fn spot(from_middle: f32) -> f32 {
+    let share = 1.0 - from_middle.min(1.0);
+    share * share * (3.0 - 2.0 * share)
+}
+
+/// A white drop, and a white cloud without a round edge.
 fn picture() -> Image {
     let middle = (PICTURE as f32 - 1.0) / 2.0;
-    let pixels = (0..PICTURE * PICTURE).flat_map(|pixel| {
-        let at = Vec2::new((pixel % PICTURE) as f32, (pixel / PICTURE) as f32);
-        let share = 1.0 - (at.distance(Vec2::splat(middle)) / middle).min(1.0);
-        [255, 255, 255, (share * share * (3.0 - 2.0 * share) * 255.0) as u8]
+    let pixels = (0..2 * PICTURE * PICTURE).flat_map(|pixel| {
+        let (x, y) = (pixel % (2 * PICTURE), pixel / (2 * PICTURE));
+        let at = Vec2::new((x % PICTURE) as f32, y as f32) / middle - 1.0;
+        let shows = if x < PICTURE {
+            spot(at.length())
+        } else {
+            let holes: f32 = LUMPS
+                .iter()
+                .map(|&(lump, wide)| 1.0 - 0.6 * spot(at.distance(lump) / wide))
+                .product();
+            (1.0 - holes) * (4.0 * (1.0 - at.length())).clamp(0.0, 1.0)
+        };
+        [255, 255, 255, (shows * 255.0) as u8]
     });
-    let size = Extent3d { width: PICTURE, height: PICTURE, depth_or_array_layers: 1 };
+    let size = Extent3d { width: 2 * PICTURE, height: PICTURE, depth_or_array_layers: 1 };
     let format = TextureFormat::Rgba8UnormSrgb;
     let usage = RenderAssetUsages::RENDER_WORLD;
     Image::new(size, TextureDimension::D2, pixels.collect(), format, usage)
@@ -93,12 +120,20 @@ pub(super) fn mesh_of(puffs: &[Puff], camera: &Transform, light: Vec3) -> Mesh {
         let flight = puff.velocity * puff.streak / 2.0;
         let (over, along) = (flight.dot(right), flight.dot(up));
         let long = over.hypot(along);
-        let (sin, cos) = if long > 0.001 { (over / long, along / long) } else { (0.0, 1.0) };
+        let is_cloud = puff.is_wide(CLOUD);
+        let (sin, cos) = if long > 0.001 {
+            (over / long, along / long)
+        } else if is_cloud {
+            // Each cloud is turned its own way, or one would see the same one many times.
+            (puff.life * 97.0).sin_cos()
+        } else {
+            (0.0, 1.0)
+        };
         let (thick, tall) = (right * cos - up * sin, right * sin + up * cos);
         for (x, y) in [(-1.0, -1.0), (1.0, -1.0), (1.0, 1.0), (-1.0, 1.0)] {
             positions.push(puff.at + thick * x * half + tall * y * (half + long));
             colors.push(color.extend(alpha).to_array());
-            uvs.push([(x + 1.0) / 2.0, (1.0 - y) / 2.0]);
+            uvs.push([(x + 1.0) / 4.0 + if is_cloud { 0.5 } else { 0.0 }, (1.0 - y) / 2.0]);
         }
         indices.extend([0, 1, 2, 0, 2, 3].map(|corner| first + corner));
     }
