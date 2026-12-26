@@ -1,4 +1,4 @@
-# Rivers, the sea and bridges
+# Rivers, the sea, bridges and the quay
 
 This page says where water lies in the large town, what it does to the player, and how to add more.
 The rules are in `crates/sim/src/water.rs`, and the places in `crates/sim/src/layout/waters.rs`.
@@ -156,6 +156,15 @@ have drivers who never wash the bike, always do, or do it when it pays.
 `just demo bike muddy` shows a muddy bike, and `just demo weather rain --speed 40` how it gets muddy.
 `just demo bike washed` pays a man beside the road who washes it, and `just demo place washer` starts beside him.
 
+## The quay
+
+The port has a quay of 100 by 27 m: `QUAYS` in `layout/waters.rs`. It is level ground over the beach and
+the sea, with a wall at three sides. An edge on the wall stops a bike. Its back must lie on dry land,
+and at least 0.5 m of water must be in front of it.
+
+A ship of 77 m lies beside it. The bike cannot get on board. Only something whose middle is on the
+quay may stand there, such as the large crane, whose arm reaches over the ship.
+
 ## How it is drawn
 
 | File in `crates/game/src/` | What it does |
@@ -165,6 +174,8 @@ have drivers who never wash the bike, always do, or do it when it pays.
 | `show/banks_view/coast.rs` | The beach from far, and the sea to the horizon |
 | `show/open_water.wesl` | The brown river that flows, the sea, its foam, the wet sand |
 | `show/eddies.rs`, `show/eddies.wesl` | The water behind posts, below the mouth of the brook, and brown water in the sea |
+| `play/ground/quays.rs` | The quay, its edge and the ship: what the bike touches |
+| `show/town_view/quays.rs` | The pieces of the wall, and the model of the ship |
 | `show/town_look/bridges.rs` | Which model a bridge has, and where its posts are |
 | `show/mini_map/waters.rs` | Water and beach on the small map |
 

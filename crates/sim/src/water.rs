@@ -10,6 +10,7 @@ mod cells;
 mod course;
 mod flood;
 mod murmur;
+mod quay;
 mod stream;
 mod strips;
 mod wild;
@@ -19,6 +20,7 @@ pub use cells::Cell;
 use course::{Course, Point};
 pub use flood::{FASTER, RISES};
 pub use murmur::Murmur;
+pub use quay::{Quay, WallPiece};
 pub use stream::{Meeting, Mouth, Reach, Stream};
 
 /// The height of every river and of the sea. The ground beside them is at 0.
@@ -162,6 +164,8 @@ pub struct Waters {
     pub rivers: Vec<River>,
     /// The bridges.
     pub bridges: Vec<Bridge>,
+    /// The quays.
+    pub quays: Vec<Quay>,
     /// The line where the sea starts. The sea is on the right of who follows it.
     sea: Option<Course>,
     /// Where the ground is cut along the water: squares of the ground, level at their border.
@@ -194,6 +198,11 @@ impl Waters {
             })
             .collect();
         Self { bridges, ..self }
+    }
+
+    /// The same waters with these quays.
+    pub(crate) fn with_quays(self, quays: &[Quay]) -> Self {
+        Self { quays: quays.to_vec(), ..self }
     }
 
     /// The same waters, which know in which of these squares of the ground they are.
@@ -263,6 +272,24 @@ impl Waters {
         self.bridges.iter().find(|bridge| bridge.area().contains(x, z))
     }
 
+    /// Whether this place is on a quay.
+    #[must_use]
+    pub fn has_a_quay_at(&self, x: f32, z: f32) -> bool {
+        self.quays.iter().any(|quay| quay.area.contains(x, z))
+    }
+
+    /// Whether the people of a quay need this place, so that nothing grows there.
+    #[must_use]
+    pub fn is_worked_on(&self, x: f32, z: f32) -> bool {
+        self.quays.iter().any(|quay| quay.area.distance(x, z) < Quay::WORKED_ON)
+    }
+
+    /// Whether people built something over the ground here: a bridge or a quay.
+    #[must_use]
+    pub fn is_built_over(&self, x: f32, z: f32) -> bool {
+        self.bridge_at(x, z).is_some() || self.has_a_quay_at(x, z)
+    }
+
     /// Whether a bank, a bed or a beach is within this many metres of a place.
     #[must_use]
     pub fn is_near(&self, x: f32, z: f32, metres: f32) -> bool {
@@ -275,13 +302,15 @@ impl Waters {
         self.rivers.iter().any(|river| river.course.distance(x, z) < metres)
     }
 
-    /// Whether this lot stays on level ground, off every bank, beach and bridge.
+    /// Whether this lot stays on level ground, off every bank, beach and bridge. A crane whose middle
+    /// is on a quay stands there with its arm over the sea.
     #[must_use]
     pub fn leaves(&self, lot: &Lot) -> bool {
         let area = lot.grown(KEEPS_AWAY);
         let round = lot.size().0.hypot(lot.size().1) / 2.0 + KEEPS_AWAY;
         let (x, z) = lot.middle();
-        !self.is_near(x, z, round)
+        self.has_a_quay_at(x, z)
+            || !self.is_near(x, z, round)
             || !(self.courses().any(|course| course.is_in(&area))
                 || self.bridges.iter().any(|bridge| bridge.area().overlaps(area)))
     }
@@ -302,6 +331,10 @@ impl Waters {
             // Which side of the shore a place is on depends on all of it, but only near it.
             sea: self.sea.clone(),
             bridges: self.bridges.iter().filter(|it| near(&it.area())).copied().collect(),
+            quays: {
+                let around = area.grown(Quay::WORKED_ON);
+                self.quays.iter().filter(|it| it.area.overlaps(&around)).copied().collect()
+            },
             squares: self
                 .squares
                 .iter()
