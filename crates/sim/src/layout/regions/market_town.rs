@@ -71,12 +71,12 @@ const fn at(kind: BuildingKind, x: f32, z: f32, towards: Point) -> Standing {
 }
 
 /// The roofs and the stands of the market, then the animals, then the high houses of the centre.
-pub(super) const STANDING: [Standing; 119] = {
+pub(super) const STANDING: [Standing; 122] = {
     use BuildingKind::{
-        BananaShed, Bank, CattlePen, CattleRamp, CattleShed, CocoaDryer, DrumMonument, MarketShed,
-        RiderMonument, Stall, TallBuilding, ZebuStatue,
+        BananaShed, BananaTree, Bank, CattlePen, CattleRamp, CattleShed, CocoaDryer, CocoaTree,
+        DrumMonument, MarketShed, RiderMonument, Stall, TallBuilding, TraderStatue, ZebuStatue,
     };
-    let mut all = [at(Bank, 16.4, 121.0, LEFT); 119];
+    let mut all = [at(Bank, 16.4, 121.0, LEFT); 122];
     let mut number = 0;
     let mut lane = 0;
     while lane < 2 * LANES.len() {
@@ -114,10 +114,15 @@ pub(super) const STANDING: [Standing; 119] = {
         at(RiderMonument, 0.0, -150.0, (0.0, 1.0)),
         // On the corner where the main street comes to the market.
         at(DrumMonument, 17.2, 163.0, LEFT),
+        // Where the street behind the market comes to it.
+        at(TraderStatue, 281.0, 156.0, LEFT),
         // The farms behind the brook.
         at(BananaShed, 880.0, 351.0, (0.0, -1.0)),
         at(CocoaDryer, 850.0, 326.0, (0.0, 1.0)),
         at(CocoaDryer, 864.0, 322.0, (0.0, 1.0)),
+        // Each beside the building that takes its fruit.
+        at(BananaTree, 868.0, 351.0, (0.0, -1.0)),
+        at(CocoaTree, 838.0, 326.0, (0.0, 1.0)),
     ];
     let mut other = 0;
     while other < rest.len() {

@@ -87,6 +87,7 @@ pub(super) fn standing() -> impl Iterator<Item = Standing> {
         hill::STANDING.as_slice(),
         plantation::STANDING.as_slice(),
         ministries::STANDING.as_slice(),
+        fishers::STANDING.as_slice(),
     ];
     lists.into_iter().flatten().copied()
 }

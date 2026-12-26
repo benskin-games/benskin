@@ -40,10 +40,12 @@ pub enum Tree {
     Cocoa,
     /// Four banana plants, as they stand in a field.
     Bananas,
+    /// The crown over the high trunk of a kapok tree. It only grows there: see `landmark_look`.
+    Kapok,
 }
 
 impl Tree {
-    /// Every one of them.
+    /// Every one of them that stands on its own trunk.
     pub(super) const ALL: [Self; 14] = [
         Self::Mango,
         Self::Almond,
@@ -64,7 +66,7 @@ impl Tree {
     /// The plain tree or plant in whose place it stands.
     pub(super) fn kind(self) -> ObjectKind {
         match self {
-            Self::Mango | Self::Almond | Self::Flamboyant => ObjectKind::LargeTree,
+            Self::Mango | Self::Almond | Self::Flamboyant | Self::Kapok => ObjectKind::LargeTree,
             Self::Ashoka | Self::Papaya | Self::Eucalyptus | Self::Cocoa => ObjectKind::SmallTree,
             Self::Coconut | Self::Traveller => ObjectKind::Palm,
             Self::Bamboo | Self::Maize | Self::Raffia | Self::Bananas => ObjectKind::BananaPlant,
@@ -92,6 +94,7 @@ impl Look {
     /// What shows in its place on this level.
     pub(crate) fn on(self, level: Level) -> Self {
         match self {
+            Self::Tree(Tree::Kapok) => self,
             Self::Tree(tree) if matches!(level, Level::Least | Level::Light) => {
                 Self::Object(tree.kind())
             }

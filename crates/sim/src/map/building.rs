@@ -125,6 +125,20 @@ pub enum BuildingKind {
     CocoaDryer,
     /// The open shed where a plantation washes and packs its bananas.
     BananaShed,
+    /// The statue of the large town: a fisherman throws his net from his boat.
+    FisherStatue,
+    /// The statue of the mountain town: a man who laid the rails, with his hammer.
+    RailwayStatue,
+    /// The statue of the market town: a trader with a basin on her head.
+    TraderStatue,
+    /// A tree older than the road beside it, with a trunk as wide as a hut.
+    OldBaobab,
+    /// The highest tree of the forest: its roots stand like walls around its foot.
+    KapokTree,
+    /// A cocoa tree full of ripe pods.
+    CocoaTree,
+    /// A banana plant with its bunch.
+    BananaTree,
     /// A house of the forest: walls of earth on poles, under a roof of raffia.
     EarthHouse,
     /// The open hut where the men of a forest village sit: a roof of raffia over two benches and a fire.
@@ -137,7 +151,7 @@ pub const CHAIR: (f32, f32) = (0.68, 0.1);
 
 impl BuildingKind {
     /// Every kind.
-    pub const ALL: [Self; 60] = [
+    pub const ALL: [Self; 67] = [
         Self::House,
         Self::Villa,
         Self::Kitchen,
@@ -196,6 +210,13 @@ impl BuildingKind {
         Self::CattleRamp,
         Self::CocoaDryer,
         Self::BananaShed,
+        Self::FisherStatue,
+        Self::RailwayStatue,
+        Self::TraderStatue,
+        Self::OldBaobab,
+        Self::KapokTree,
+        Self::CocoaTree,
+        Self::BananaTree,
         Self::EarthHouse,
         Self::OpenHut,
     ];
@@ -273,6 +294,13 @@ impl BuildingKind {
             Self::CattleRamp => (5.9, 2.6, 2.6),
             Self::CocoaDryer => (9.7, 3.3, 3.0),
             Self::BananaShed => (14.2, 8.7, 5.4),
+            Self::FisherStatue => (5.2, 3.9, 6.0),
+            Self::RailwayStatue => (2.5, 2.2, 4.6),
+            Self::TraderStatue => (2.6, 2.6, 5.2),
+            Self::OldBaobab => (13.2, 11.6, 12.7),
+            Self::KapokTree => (9.9, 9.0, 9.0),
+            Self::CocoaTree => (4.3, 1.2, 4.5),
+            Self::BananaTree => (3.7, 1.8, 3.6),
             Self::EarthHouse => (8.0, 6.0, 4.1),
             Self::OpenHut => (7.4, 5.8, 3.8),
         }
