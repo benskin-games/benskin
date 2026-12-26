@@ -30,6 +30,7 @@ bevy = { version = "=0.20.1", default-features = false, features = [
     "bevy_ui_render",
     "bevy_audio",
     "vorbis",
+    "jpeg",
 ] }
 benskin-bake = { path = "crates/bake" }
 benskin-bench = { path = "crates/bench" }

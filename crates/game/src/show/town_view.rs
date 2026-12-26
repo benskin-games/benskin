@@ -58,6 +58,7 @@ mod parts;
 mod pictures;
 mod quays;
 mod ranges;
+mod squeeze;
 mod veil;
 
 pub(crate) use alone::Alone;
@@ -222,7 +223,7 @@ fn dress(
             continue;
         }
         let at = wholes.place_of(entity).unwrap_or(foot.translation);
-        if !drives && !far.makes_room(look, region(&town.0, at)) {
+        if !drives && !far.makes_room(look.plain(), region(&town.0, at)) {
             continue;
         }
         let place = place_of(look) * as_it_grew(look, foot.translation, &solid, &mut shapes);

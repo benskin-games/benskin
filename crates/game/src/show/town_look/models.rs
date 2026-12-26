@@ -50,7 +50,9 @@ impl Look {
     /// What it is made of. Its front looks towards `+z`.
     pub(crate) fn parts(self) -> Vec<Part> {
         match self {
-            Self::Building(kind, edition) => building(kind, edition),
+            Self::Building(kind, edition) | Self::Detailed(kind, edition) => {
+                building(kind, edition)
+            }
             Self::Object(kind) => object(kind),
             // `flora.rs` grows it.
             Self::Tree(_) => Vec::new(),

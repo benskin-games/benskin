@@ -56,7 +56,28 @@ pub(super) struct Made {
 }
 
 /// Makes the meshes of `look`, with pauses.
-pub(super) async fn make(look: Look, raw: Raw) -> Made {
+pub(super) async fn make(look: Look, mut raw: Raw) -> Made {
+    let detailed = raw.textured.take_if(|_| look != look.plain());
+    let made = make_plain(look.plain(), raw).await;
+    match detailed {
+        Some(detailed) => in_detail(made, detailed).await,
+        None => made,
+    }
+}
+
+/// A building with its detailed model and the light copy of it. Its largest parts and the patch under it
+/// come from the plain model.
+async fn in_detail(plain: Made, detailed: RawTextured) -> Made {
+    let RawTextured { mut whole, mut light, paint, .. } = detailed;
+    for mesh in [&mut whole, &mut light] {
+        work::pause().await;
+        smooth::round_off(mesh, ROUND);
+    }
+    let [.., far] = plain.meshes;
+    Made { meshes: [whole, light, far], source: None, paint: Some(paint), ..plain }
+}
+
+async fn make_plain(look: Look, raw: Raw) -> Made {
     if look.is_plant() {
         return grown(look).await;
     }

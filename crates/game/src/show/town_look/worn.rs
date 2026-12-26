@@ -5,7 +5,7 @@ use std::f32::consts::FRAC_PI_2;
 use benskin_sim::{clutter::Clutter, map::BuildingKind, quality::Platform};
 use bevy::prelude::*;
 
-use super::{Look, Part, hospital, port, quarry, scrap, village};
+use super::{Look, Part, detailed, hospital, port, quarry, scrap, village};
 use crate::{goods_look, landmark_look, ministry_look, mosque_look, vehicle_look, village_look};
 
 /// A model that wears a texture, and where it stands in its look.
@@ -19,6 +19,9 @@ impl Look {
     /// Its models when a texture gives their colours, as for a vehicle or a ministry. They all wear the
     /// same one. Empty for a look with plain colours.
     pub(crate) fn textured(self) -> Vec<Worn> {
+        if matches!(self, Self::Detailed(..)) {
+            return detailed::detailed(&self.parts()).into_iter().collect();
+        }
         let files = match self {
             Self::Vehicle(kind) => Some(vehicle_look::models(kind)),
             Self::Quay(_) => port::models(self),
