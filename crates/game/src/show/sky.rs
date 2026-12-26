@@ -43,6 +43,8 @@ const PALEST_SHADOWS: f32 = 0.02;
 /// Share of that distance that the most detailed step covers.
 const FIRST_CASCADE: f32 = 0.4;
 const SHADOW_MAP: usize = 1024;
+/// In how many steps of detail the shadows of a day without a strong sun lie. Each one draws the town again.
+const EVERYDAY_CASCADES: usize = 2;
 /// The sharpest shadows reach this far at most, in metres, however far the others do.
 const SHARPEST_SHADOWS: f32 = 24.0;
 
@@ -233,7 +235,8 @@ pub(crate) fn reach_of_the_shadows(
     let reach = f32::from(if is_hard { settings.shadow_distance } else { everyday });
     for mut shadows in &mut suns {
         if shadows.bounds.last().is_none_or(|last| (last - reach).abs() > 0.01) {
-            *shadows = near_shadows(settings.cascades, reach);
+            let steps = if is_hard { settings.cascades } else { EVERYDAY_CASCADES };
+            *shadows = near_shadows(steps, reach);
         }
     }
 }

@@ -54,12 +54,13 @@ fn layer(under: Stones, place: vec2<f32>, size: f32, share: f32, usual: vec3<f32
         return under;
     }
     let to_sun = lights.directional_lights[0].direction_to_light;
-    let away = -to_sun.xz / max(to_sun.y, 0.45) * 0.16;
+    let away = -to_sun.xz / max(to_sun.y, 0.8) * 0.16;
     let at = place / size;
-    let square = floor(at);
+    // No stone or shade reaches past the middle of the next square, so the four nearest squares are enough.
+    let square = floor(at - 0.5);
     var it = under;
-    for (var number = 0; number < 9; number++) {
-        let other = square + vec2(f32(number % 3), f32(number / 3)) - 1.0;
+    for (var number = 0; number < 4; number++) {
+        let other = square + vec2(f32(number % 2), f32(number / 2));
         let own = dice(other + size * 977.0);
         if own.x > share {
             continue;

@@ -66,7 +66,11 @@ const PAVED_FROM: f32 = 0.75;
 // How dark the shade between grains is, in how many steps a ray looks for it, and how deep it lies
 // in earth, asphalt and paving stones, in metres.
 const GRAIN_SHADE: f32 = 0.6;
-const GRAIN_STEPS: i32 = 6;
+const GRAIN_STEPS: i32 = 4;
+// Where a pixel is wider than this, in metres, nobody sees the shade of a grain.
+const GRAIN_SHOWS: f32 = 0.014;
+// So far inside the asphalt, in metres, nothing of the earth below shows.
+const BURIED: f32 = 1.55;
 const DEEP: vec3<f32> = vec3<f32>(0.05, 0.018, 0.025);
 // How much of the large stains stays on the finest ground: its grain shows instead.
 const STAINS_LEFT: f32 = 0.45;
@@ -91,9 +95,11 @@ fn photo(layer: i32, wide: f32, place: vec2<f32>, right: vec2<f32>, down: vec2<f
 // many metres lie between the lowest and the highest grain.
 fn between_grains(layer: i32, wide: f32, place: vec2<f32>, deep: f32, right: vec2<f32>, down: vec2<f32>) -> f32 {
     let to_sun = lights.directional_lights[0].direction_to_light;
-    if water.rich < 0.5 || water.paving.a < 0.5 || to_sun.y < 0.05 {
+    let pixel = max(length(right), length(down));
+    if water.rich < 0.5 || water.paving.a < 0.5 || to_sun.y < 0.05 || pixel > GRAIN_SHOWS {
         return 1.0;
     }
+    let dark = GRAIN_SHADE * (1.0 - smoothstep(0.5 * GRAIN_SHOWS, GRAIN_SHOWS, pixel));
     let way = to_sun.xz / max(to_sun.y, 0.3) * deep;
     let here = photo(layer, wide, place, right, down).y;
     var over = 0.0;
@@ -101,7 +107,7 @@ fn between_grains(layer: i32, wide: f32, place: vec2<f32>, deep: f32, right: vec
         let up = f32(step) / f32(GRAIN_STEPS);
         over = max(over, photo(layer, wide, place + way * up, right, down).y - here - up);
     }
-    return 1.0 - GRAIN_SHADE * smoothstep(0.0, 0.22, over);
+    return 1.0 - dark * smoothstep(0.0, 0.22, over);
 }
 
 // The colour of the ground at `place`, and how many metres its grain stands up. `wet` is how wet the earth of a hole is, or -1 where a
@@ -173,7 +179,7 @@ fn ground(place: vec2<f32>, wet: f32, worn: f32) -> vec4<f32> {
     // Light does not reach between the grains.
     color *= mix(1.0, 0.7 + 0.8 * grit.y, 0.7 * gritty);
     leans = grit.zw * gritty * 1.1;
-    if water.rich > 0.5 {
+    if water.rich > 0.5 && inside < BURIED {
         // Once more and smaller, for the ground beside the wheels.
         let close = photo(EARTH, EARTH_WIDE * 0.37, turned, turn(step_right), turn(step_down));
         color *= mix(1.0, close.x, 0.55 * gritty);
@@ -209,7 +215,7 @@ fn ground(place: vec2<f32>, wet: f32, worn: f32) -> vec4<f32> {
     var moss = 0.0;
     var lawn = 0.0;
     var lying = Stones(stone.rgb, 0.0, vec2(0.0), 1.0);
-    if water.rich > 0.5 {
+    if water.rich > 0.5 && inside < BURIED {
         // Moss covers what nobody rides on, first where water stays: on clay, not on sand.
         let quiet = (1.0 - packed) * smoothstep(3.6, 5.4, across + (wide.r - 0.5) * 2.0);
         moss = smoothstep(0.5, 0.6, (1.0 - broad.r) * 0.6 + (1.0 - wide.r) * 0.25 + fine.r * 0.15) * (1.0 - soft) * quiet;
