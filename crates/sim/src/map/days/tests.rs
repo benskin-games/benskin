@@ -1,4 +1,4 @@
-use super::{super::BuildingKind, *};
+use super::*;
 use crate::region::Region;
 
 fn after(nights: u32, seed: u64) -> Map {
@@ -29,11 +29,6 @@ fn after_a_week_some_roads_are_better_and_others_are_worse() {
             })
         };
         let (better, worse, all) = (by(0.2).count(), by(-0.1).count(), drawn.streets.len());
-        eprintln!(
-            "seed {seed}: {better} better, {worse} worse of {all}, mean {} -> {}",
-            mean(&drawn),
-            mean(&now)
-        );
         assert!(better * 12 > all && worse * 12 > all, "{better} and {worse} of {all}");
     }
 }
@@ -76,15 +71,7 @@ fn each_night_goes_on_from_the_one_before() {
 fn after_a_week_some_buildings_are_better_and_others_are_worse() {
     let drawn = Map::first(21).buildings();
     let now = after(7, 2).buildings();
-    let of = |list: &[Building], kind| list.iter().filter(|it| it.kind == kind).count();
-    for kind in BuildingKind::ALL {
-        let (before, after) = (of(&drawn, kind), of(&now, kind));
-        if before != after {
-            eprintln!("{kind:?}: {before} -> {after}");
-        }
-    }
     let new = now.iter().filter(|it| !drawn.contains(it)).count();
-    eprintln!("{new} new of {}", now.len());
     assert!(new * 100 > now.len() * 4, "{new} of {}", now.len());
 }
 

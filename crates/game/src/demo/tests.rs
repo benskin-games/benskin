@@ -104,12 +104,13 @@ fn every_part_client_party_and_place_has_a_unit() {
 #[test]
 fn the_options_change_what_the_unit_chose() {
     let line = "bike seat --hour 20.5 --weather rain --at market --speed 36 --broken wheel,tail-lamp \
-                --kit padlock --money -500 --busy";
+                --kit padlock --money -500 --busy --nights 3";
     let (mut app, scene) = started(line);
     assert_eq!((scene.hour, scene.money, scene.busy), (20.5, -500, true));
     assert!((scene.speed.unwrap() - 10.0).abs() < 1e-3);
     app.update();
     let world = app.world_mut();
+    assert_eq!(world.resource::<crate::ground::Town>().0.days.nights, 3);
     let (place, damage) =
         world.query_filtered::<(&Transform, &Damage), With<Bike>>().single(world).unwrap();
     assert!(place.translation.xz().distance(scene.start.at) < 0.5, "{place:?}");

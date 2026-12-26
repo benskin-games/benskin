@@ -25,6 +25,10 @@ const TRADE: [Stage; 4] = [
     &[(BuildingKind::Shop, 1), (BuildingKind::Shop, 2)],
     &[(BuildingKind::Shop, 0), (BuildingKind::Shop, 3)],
 ];
+/// Nobody takes one floor of concrete off a house. It decays to a bare frame, and later somebody
+/// builds a house of planks on the ground.
+const FRAME: Stage = &[(BuildingKind::Unfinished, 0)];
+
 /// How many looks these kinds have.
 fn looks(kind: BuildingKind) -> u8 {
     match kind {
@@ -39,6 +43,9 @@ fn looks(kind: BuildingKind) -> u8 {
 /// What this building can become.
 fn next(building: &Building, way: Way) -> Option<Stage> {
     let is = (building.kind, building.variant % looks(building.kind));
+    if building.kind == BuildingKind::Unfinished && way == Way::Worse {
+        return Some(if FRAME.contains(&is) { HOMES[0] } else { FRAME });
+    }
     let ladders: [&[Stage]; 2] = [&HOMES, &TRADE];
     ladders.into_iter().find_map(|ladder| {
         let at = ladder.iter().position(|stage| stage.contains(&is))?;
