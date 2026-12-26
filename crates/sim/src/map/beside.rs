@@ -66,7 +66,7 @@ impl Map {
     pub(super) fn place_buildings(&self) -> Vec<Building> {
         let mut buildings = self.houses();
         buildings.extend(self.fillings(&buildings));
-        buildings
+        self.aged(buildings)
     }
 
     /// The buildings without what fills the ground between them.

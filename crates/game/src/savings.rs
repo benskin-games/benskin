@@ -41,7 +41,7 @@ use crate::{
         night::{Place, Slept},
     },
     tired::WokeUp,
-    travel::{self, GoThere},
+    travel::{self, GoThere, nights},
     washing::Washing,
     weather::{self, Day, DaysBefore, FirstHour},
 };
@@ -176,7 +176,8 @@ impl Savings {
 #[derive(Resource)]
 struct Store(Arc<dyn TextStore>);
 
-/// Brings back what the player had at the last start, and saves each change.
+/// Brings back what the player had at the last start, and saves each change. It comes after
+/// [`SeedsPlugin`](crate::seeds::SeedsPlugin): the town of a game depends on its seed.
 pub struct SavingsPlugin {
     store: Arc<dyn TextStore>,
 }
@@ -191,9 +192,7 @@ impl SavingsPlugin {
 impl Plugin for SavingsPlugin {
     fn build(&self, app: &mut App) {
         let saved = self.store.load().map(|text| Savings::from_text(&text)).unwrap_or_default();
-        if saved.goes_on_in() != Region::default() {
-            travel::start_on(app, saved.goes_on_in());
-        }
+        nights::go_on(app, saved.goes_on_in(), saved.days);
         app.insert_resource(saved)
             .init_resource::<HowDrunk>()
             .insert_resource(Purse::with(saved.wallet))
@@ -286,7 +285,8 @@ fn wake_up(
         || travel::first_place(&town.0, &shape, None),
         |place| {
             let Vec2 { x, y: z } = place.at();
-            bike::standing(&shape, x, z).with_rotation(place.rotation())
+            let slept = bike::standing(&shape, x, z).with_rotation(place.rotation());
+            nights::woken(&town.0, &shape, &slept)
         },
     );
 }

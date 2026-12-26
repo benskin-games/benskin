@@ -121,6 +121,39 @@ These streets have no place for a first check:
 Other riders only use the main street. A client can wait anywhere: while the player rides through the
 lanes, the next one waits beside a lane, 60 to 150 metres away.
 
+## How a town changes
+
+A town changes each night. `crates/sim/src/map/days.rs` has the rule. The seed of the game decides, so each
+game has a town of its own, and the same game finds it again. The player has no influence on it.
+
+Every lane gets a turn of 10 nights, and the lanes do not change in step:
+
+| Turn | Its road | The buildings beside it |
+|---|---|---|
+| It gets better | Workers come in one night. The quality goes up by 0.25 to 0.4 | 35% take a step up, 5% a step down |
+| It stays | It wears a little | 10% take a step up, 10% a step down |
+| It gets worse | The quality goes down by 0.025 to 0.045 each night | 5% take a step up, 35% a step down |
+
+A road that is better than it was drawn is more likely to get worse, and the other way round. So a town never
+becomes all mud or all asphalt. After 365 nights it stays as it is. Paths, paving stones, the ministries, the hamlet and the forest keep their
+roads.
+
+A building takes one step on one of these ladders:
+
+- **Homes:** planks, bricks of earth, plaster, a house with an unfinished upper floor, two floors.
+- **Trade:** a stand, a kitchen, a shop of planks or in a container, a shop with walls.
+
+A house with an unfinished floor first decays to a bare frame. Later somebody builds a house of planks there.
+
+Its front stays in line. A larger building may take the ground of a stand, a booth or a yard wall. It stays
+as it is when it has no room, or when a bike would get caught beside it.
+
+The town changes when the driver sleeps. Who rides through the whole night stays in the old town, and finds
+the new one after the next sleep or behind the next gate.
+
+The picture is dark while the new town takes the place of the old one. A bike that slept where a house grew
+stands on the nearest street in the morning. `crates/game/src/play/travel/nights.rs` does this.
+
 ## What the streets are made of
 
 `BuildingKind` and `ObjectKind`, in `crates/sim/src/map/`, list what may stand there. `size` gives

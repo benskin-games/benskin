@@ -22,14 +22,14 @@ impl Elsewhere {
 }
 
 /// Each map keeps its own poles. What lay on the last one left with it, and the crew has the time to
-/// put up a pole that is paid for.
+/// put up a pole that is paid for. The same map comes again after a night, with other houses.
 pub(super) fn change_the_map(
     town: Res<Town>,
     mut poles: ResMut<FallenPoles>,
     mut elsewhere: ResMut<Elsewhere>,
 ) {
     let here = town.0.region;
-    let Some(last) = elsewhere.here.replace(here).filter(|last| *last != here) else { return };
+    let Some(last) = elsewhere.here.replace(here) else { return };
     let texts = std::mem::take(&mut elsewhere.texts);
     elsewhere.texts = texts.with(last, &memory::to_text(&poles.0));
     poles.0 = memory::read(elsewhere.texts.of(here), &town.0);
