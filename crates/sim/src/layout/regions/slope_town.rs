@@ -73,7 +73,7 @@ pub(super) const STANDING: [Standing; 9] = {
     let mut number = 0;
     while number < 8 {
         let side = if number % 2 == 0 { 1.0 } else { -1.0 };
-        let at = at_the_market(27.0 + 31.0 * (number / 2) as f32, 12.2 * side);
+        let at = at_the_market(27.0 + 31.0 * (number / 2) as f32, 12.6 * side);
         let towards = (side * ALONG_THE_MARKET.1, -side * ALONG_THE_MARKET.0);
         all[number] = Standing { kind: MarketShed, at, towards };
         number += 1;
