@@ -2,7 +2,7 @@
 //!
 //! Every house stands on level ground: it starts where the slope beside its street ends.
 
-use super::{NARROWS, Relief, SIDE_STREET, mix};
+use super::{Relief, SIDE_STREET, ends::NARROWS, mix};
 use crate::map::{HALF_WIDTH, Life, MAIN_SETBACK, Street, Vehicle, smooth};
 
 /// The ground beside a street goes down to level ground between these distances from its middle.
