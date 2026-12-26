@@ -316,6 +316,6 @@ fn the_covered_way_of_the_hospital_joins_its_wards_and_the_yard_behind_the_gate_
 fn nobody_parks_in_the_way_of_the_ambulance() {
     let map = map();
     let gate = map.buildings().into_iter().find(|it| it.kind == BuildingKind::HospitalGate);
-    let front = gate.unwrap().area.grown(10.0);
+    let front = gate.unwrap().area.grown(12.0);
     assert!(map.vehicles().iter().all(|it| !it.area.overlaps(front)));
 }
