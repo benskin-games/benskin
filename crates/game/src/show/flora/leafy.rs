@@ -13,25 +13,37 @@ use super::{
     portrait,
     room::{Shapes, Solid, measure},
     sheet::{self, Sheet},
+    touch::{PLACES, TouchPlugin},
 };
 use crate::{
     ground::Town,
+    quality::{self, QualityChoice},
     town_look::Look,
     travel::{MapStage, OnEachMap},
     work::Work,
 };
-use benskin_sim::quality::Platform;
+use benskin_sim::quality::{Level, Platform};
 
 /// Leaves, grass and bark.
 pub(crate) type Leafy = ExtendedMaterial<StandardMaterial, Wind>;
 
-/// Moves the corners of a plant, and darkens what lies in the shade. `leafy.wesl` does it.
+/// Moves the corners of a plant in the wind and where somebody touches it, and darkens what lies in the
+/// shade. `leafy.wesl` does it.
 #[derive(Asset, AsBindGroup, TypePath, Debug, Clone, Default)]
 pub(crate) struct Wind {
     /// The share of the sunlight that the shade takes away, from 0 to 1. Then how the map lies in the
     /// country, as in [`Laid`](benskin_sim::country::Laid): how far it is turned, and where its zero is.
     #[uniform(100)]
     pub(crate) shade: Vec4,
+    /// 1 where bark has a relief, then nothing.
+    #[uniform(100)]
+    pub(super) bark: Vec4,
+    /// The middle of what the player bends, how far it reaches, and how far a plant is that still bends.
+    #[uniform(100)]
+    pub(super) around: Vec4,
+    /// Where the player was, and how far a plant is bent there: `touch.rs`.
+    #[uniform(100)]
+    pub(super) trail: [Vec4; PLACES],
 }
 
 impl MaterialExtension for Wind {
@@ -86,6 +98,7 @@ impl Plugin for FloraPlugin {
             embedded_asset!(app, "leafy.wesl");
             embedded_asset!(app, "portrait.wesl");
             load_shader_library!(app, "breeze.wesl");
+            load_shader_library!(app, "wood.wesl");
             app.add_plugins((
                 MaterialPlugin::<Leafy>::default(),
                 MaterialPlugin::<Portrait>::default(),
@@ -94,9 +107,11 @@ impl Plugin for FloraPlugin {
             app.init_resource::<Assets<Leafy>>().init_resource::<Assets<Portrait>>();
         }
         app.init_resource::<PlantPaint>()
+            .add_plugins(TouchPlugin)
             .init_resource::<Shapes>()
             .init_resource::<Solid>()
             .add_systems(PreUpdate, hang_pictures.run_if(|it: Res<Album>| !it.is_painted()))
+            .add_systems(Update, carve)
             .on_each_map(MapStage::Now, || (measure, lay_the_wind));
     }
 }
@@ -115,6 +130,22 @@ fn lay_the_wind(
     }
     if let Some(mut paint) = portraits.get_mut(&paint.portraits) {
         lie(&mut paint.extension.shade);
+    }
+}
+
+/// Gives the bark a relief on a computer, on the levels that can pay for it.
+fn carve(
+    choice: Option<Res<QualityChoice>>,
+    paint: Res<PlantPaint>,
+    mut leaves: ResMut<Assets<Leafy>>,
+) {
+    let has_room = Platform::of_this_build() == Platform::Computer;
+    let carved = f32::from(u8::from(has_room && quality::now(choice) >= Level::Strong));
+    let is_new = |leaf: &Leafy| leaf.extension.bark.x.to_bits() != carved.to_bits();
+    if leaves.get(&paint.leaves).is_some_and(is_new)
+        && let Some(mut leaf) = leaves.get_mut(&paint.leaves)
+    {
+        leaf.extension.bark.x = carved;
     }
 }
 
