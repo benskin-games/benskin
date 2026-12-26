@@ -115,7 +115,7 @@ pub(crate) struct Finish {
 pub(crate) struct Show {
     /// How much of the detail shows, from 0 to 1, then the dust on the walls, linear.
     both: Vec4,
-    /// The share of the sunlight that the shade takes away, from 0 to 1, then nothing.
+    /// The share of the sunlight that the shade takes away, from 0 to 1, then 1 to leave the facades out.
     pub(crate) shade: Vec4,
 }
 

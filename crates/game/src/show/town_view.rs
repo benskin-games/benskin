@@ -40,7 +40,7 @@ mod cloth;
 mod coarse;
 mod copies;
 mod crowns;
-mod facades;
+pub(crate) mod facades;
 mod far;
 mod far_groups;
 mod files;

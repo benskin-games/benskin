@@ -18,7 +18,7 @@ import bevy_pbr::render::pbr_functions::visibility_range_dither;
 struct Finish {
     // How much of the detail shows, from 0 to 1, then the dust that the rain splashes up a wall, linear.
     show: vec4<f32>,
-    // The share of the sunlight that the shade takes away, from 0 to 1, then nothing.
+    // The share of the sunlight that the shade takes away, from 0 to 1, then 1 to leave the facades out.
     shade: vec4<f32>,
 };
 
@@ -334,10 +334,10 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     var plain = pbr_input.material.base_color.rgb;
     var pane = 0.0;
 @if(VERTEX_UVS_B) {
-    let shown = textureSample(facades, photo_sampler, vec2(in.uv_b.x, fract(in.uv_b.y)), max(i32(in.uv_b.y), 0));
-    if in.uv_b.x >= 0.0 {
-        plain *= shown.rgb;
-        pane = shown.a;
+    if finish.shade.y < 0.5 {
+        let shown = textureSample(facades, photo_sampler, vec2(in.uv_b.x, fract(in.uv_b.y)), max(i32(in.uv_b.y), 0));
+        plain *= select(vec3(1.0), shown.rgb, in.uv_b.x >= 0.0);
+        pane = select(0.0, shown.a, in.uv_b.x >= 0.0);
     }
 }
     pbr_input.material.base_color = vec4(plain, 1.0);

@@ -170,6 +170,27 @@ impl Facades {
     }
 }
 
+/// Whether the far houses show their pictures. Without them their sides are white: this only measures
+/// what the pictures cost a graphics chip.
+#[derive(Resource, Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct ShowsFacades(pub(crate) bool);
+
+impl Default for ShowsFacades {
+    fn default() -> Self {
+        Self(true)
+    }
+}
+
+fn follow_the_switch(
+    shows: Res<ShowsFacades>,
+    paint: Res<TownPaint>,
+    mut paints: ResMut<Assets<Finished>>,
+) {
+    if let Some(mut paint) = paints.get_mut(&paint.0) {
+        paint.extension.show.shade.y = if shows.0 { 0.0 } else { 1.0 };
+    }
+}
+
 /// Makes the sheet, and lets the material of the town show it.
 fn make_the_sheet(
     mut facades: ResMut<Facades>,
@@ -238,7 +259,8 @@ fn put(mut arrived: ResMut<Arrived>, images: Res<RenderAssets<GpuImage>>, queue:
 }
 
 pub(super) fn add_to(app: &mut App) {
-    app.init_resource::<Facades>();
+    app.init_resource::<Facades>().init_resource::<ShowsFacades>();
+    app.add_systems(Update, follow_the_switch.run_if(resource_changed::<ShowsFacades>));
     app.add_systems(Startup, make_the_sheet.run_if(resource_exists::<Assets<Image>>));
     let Some(render) = app.get_sub_app_mut(RenderApp) else { return };
     render
