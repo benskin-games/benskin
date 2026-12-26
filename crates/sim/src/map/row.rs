@@ -124,7 +124,7 @@ impl Map {
 
     /// Whether this is ground beside the streets, where a building may stand.
     pub(super) fn has_a_lot(&self, area: &Lot) -> bool {
-        let on_the_ground = self.holds(&area.grown(PASSAGE));
+        let on_the_ground = self.holds(area, PASSAGE);
         let off_the_streets =
             self.streets.iter().all(|street| !street.area(street.setback() - 0.1).overlaps(area));
         let leaves_the_stops =

@@ -219,6 +219,6 @@ impl Map {
                 let free = if has_traders { before_the_goods } else { MAIN_SETBACK };
                 !street.area(free).overlaps(goods)
             })
-            && self.holds(goods)
+            && self.holds(goods, 0.0)
     }
 }

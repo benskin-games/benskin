@@ -298,19 +298,25 @@ impl Map {
         self.zones.iter().any(|zone| zone.area.contains(x, z))
     }
 
-    /// Whether the whole lot is on the ground. It may lie on several areas that touch each other, but
-    /// in the large town: there all houses stay where they are until its streets are drawn again.
-    fn holds(&self, lot: &Lot) -> bool {
-        let corners = lot.corners();
-        self.ground.iter().any(|area| corners.iter().all(|&(x, z)| area.contains(x, z)))
-            || self.region != Region::LargeTown
-                && corners.iter().zip(corners.iter().cycle().skip(1)).all(|(from, to)| {
-                    let (x, z) = (to.0 - from.0, to.1 - from.1);
-                    let steps = (x.hypot(z) / BORDER_STEP).ceil().max(1.0);
-                    (0..steps as u16)
-                        .map(|step| f32::from(step) / steps)
-                        .all(|share| self.has_ground(from.0 + x * share, from.1 + z * share))
-                })
+    /// Whether the whole lot is on the ground, with this much more ground around it. It may lie on
+    /// several areas that touch each other, but in the large town: there all houses stay where they are
+    /// until its streets are drawn again.
+    fn holds(&self, lot: &Lot, around: f32) -> bool {
+        let is_in = |area: &Area| lot.corners().iter().all(|&(x, z)| area.contains(x, z));
+        if self.ground.iter().any(|area| is_in(&area.grown(-around))) {
+            return true;
+        }
+        if self.region == Region::LargeTown {
+            return false;
+        }
+        let corners = lot.grown(around).corners();
+        corners.iter().zip(corners.iter().cycle().skip(1)).all(|(from, to)| {
+            let (x, z) = (to.0 - from.0, to.1 - from.1);
+            let steps = (x.hypot(z) / BORDER_STEP).ceil().max(1.0);
+            (0..steps as u16)
+                .map(|step| f32::from(step) / steps)
+                .all(|share| self.has_ground(from.0 + x * share, from.1 + z * share))
+        })
     }
 
     /// The border of the ground, as straight lines from one corner to the next.

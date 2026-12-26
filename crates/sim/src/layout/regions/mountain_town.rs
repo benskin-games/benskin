@@ -85,7 +85,7 @@ pub(super) fn plan() -> Plan {
         zones: zones.to_vec(),
         // The central market.
         places: vec![Place { kind: PlaceKind::SmallMarket, at: MARKET }],
-        lit: vec![LELE, MARKET, (0.0, -62.0), (0.0, 170.0)],
+        lit: vec![LELE, MARKET, (0.0, -62.0), (0.0, 180.0)],
         // Before the crossroads, on both sides.
         bumps: vec![bump(-22.0), bump(56.0)],
         gates: gates.into_iter().flatten().collect(),

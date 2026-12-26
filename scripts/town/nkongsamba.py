@@ -79,7 +79,12 @@ BIGLIFE=dict(centre='avenue',march='trade',poola='estate')
 BENDS=4
 PAVED=()
 QUALITY={'avenue de Lele':.6,'nationale':.85,'avenue du plateau':.7}
+# the ground lies in squares of 20 m, and the main street ends with one of them
+ENDS={(0,-230):(0,-240),(0,170):(0,180)}
 def edit(R,keep):
+    for i,(c,q,n) in enumerate(R):
+        q[:]=[ENDS.get(p,p) for p in q]
+        keep[i]={ENDS.get(p,p) for p in keep[i]}
     # what we drew by hand keeps every bend
     for i,(c,q,n) in enumerate(R):
         if n=='hill': keep[i]|=set(q)
