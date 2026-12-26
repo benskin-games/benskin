@@ -173,7 +173,7 @@ mod tests {
     fn a_way_to_another_town_says_its_name() {
         let to = |town| way(5_100.0, town, Language::Fr);
         assert_eq!(to(None), "5.1\u{a0}km");
-        assert_eq!(to(Some(Region::MarketTown)), "Mbouda · 5.1\u{a0}km");
-        assert_eq!(to(Some(Region::LargeTown)), "Grande ville · 5.1\u{a0}km");
+        assert_eq!(to(Some(Region::MarketTown)), "Grand Tchop · 5.1\u{a0}km");
+        assert_eq!(to(Some(Region::LargeTown)), "Big Wata · 5.1\u{a0}km");
     }
 }

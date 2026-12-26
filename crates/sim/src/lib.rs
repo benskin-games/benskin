@@ -20,6 +20,7 @@ pub mod crash;
 pub mod crossing;
 pub mod day;
 pub mod destination;
+pub mod dirt;
 pub mod fallen_pole;
 pub mod fare;
 pub mod floors;

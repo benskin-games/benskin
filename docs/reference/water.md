@@ -43,12 +43,35 @@ bike. A narrow bridge of planks for a path of 1 m has its own models, `building-
 `crates/game/src/play/deep_water.rs` does this.
 Thieves and clients who flee do not look at the water yet: they may walk through a river bed.
 
+## What dirty water does
+
+Wheels throw mud on the bike and on the shoes of everyone on it. It is only seen: it costs nothing and
+bothers no client. Puddles dirty most, then soaked earth, and wet asphalt least. More speed throws
+more. Feet that walk through water get dirty too.
+
+The mud has the colour of [the earth](soils.md) that lies there. It is dark while the street is wet,
+and gets as light as dust when it dries. It goes away in two ways, both free:
+
+- a few metres through a brook or along the edge of the sea rinse it off;
+- the bike and all shoes are clean again in the morning.
+
+A client keeps the mud on the shoes when they get off, and gets more of it on foot. The bikes and shoes of the other riders stay
+clean.
+
+| File | What it does |
+|---|---|
+| `crates/sim/src/dirt.rs` | The rule and its numbers, which are guesses |
+| `crates/game/src/play/soiled.rs` | Who gets dirty, and where |
+| `crates/game/src/show/mud_view.rs` and `muddy.wesl` | The look. It adds no draw call |
+
+`just demo bike muddy` shows a muddy bike, and `just demo weather rain --speed 40` how it gets muddy.
+
 ## How it is drawn
 
 | File in `crates/game/src/` | What it does |
 |---|---|
 | `play/ground/banks.rs` | What the bike touches: the banks, the beds, the roads and rails of bridges |
-| `show/banks_view.rs` | The banks and the water in parts of 120 m, with a simple copy from far |
+| `show/banks_view.rs` | The banks and the water in parts of 120 m, with a simple copy from far. All copies that show are one mesh of ground and one of water |
 | `show/open_water.wesl` | The brown river that flows, the sea, its foam, the wet sand |
 | `show/town_look/bridges.rs` | Which model a bridge has |
 | `show/mini_map/waters.rs` | Water and beach on the small map |

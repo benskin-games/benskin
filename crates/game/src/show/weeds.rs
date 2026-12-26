@@ -5,6 +5,7 @@
 use std::collections::BTreeMap;
 
 use benskin_sim::{
+    grove::Groves,
     map::{Area, Map, STRIP},
     quality::Level,
     verge::Verge,
@@ -32,9 +33,14 @@ const LINGERS: f32 = 0.3;
 /// It fades over this way of the camera, as a share of its side.
 const FADES: f32 = 0.75;
 
-/// The grass of the shader: wild grass in the lower part, and a lawn above it.
-pub(crate) fn planted(verge: &Verge, x: f32, z: f32) -> f32 {
-    (verge.grass(x, z) * WILD).max(verge.tended(x, z))
+/// The grass of the shader: wild grass in the lower part, and a lawn above it. Short grass covers the
+/// ground under the high grass of the groves too, and thins out with it.
+pub(crate) fn planted((verge, groves): (&Verge, &Groves), x: f32, z: f32) -> f32 {
+    let tended = verge.tended(x, z);
+    let wild = verge.grass(x, z);
+    // The question about the high grass is slow.
+    let wild = if tended < WILD && wild < 1.0 { wild.max(groves.high_grass(x, z)) } else { wild };
+    (wild * WILD).max(tended)
 }
 
 /// How many plants a level can pay for.

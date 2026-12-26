@@ -25,6 +25,13 @@ fn every_key_leads_back_to_its_map() {
 }
 
 #[test]
+fn every_town_has_a_name_and_no_road_has_one() {
+    for region in Region::ALL {
+        assert_eq!(region.name().is_some(), region.kind() == RegionKind::Town, "{region:?}");
+    }
+}
+
+#[test]
 fn every_gate_has_one_that_leads_back() {
     for region in Region::ALL {
         let map = Map::of(region, SEED);
