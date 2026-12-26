@@ -185,3 +185,9 @@ Banks and water have [their own limit](town-plan.md#limits) of triangles.
 4. Keep 1.5 m between the bank and each building. The map leaves out what stands in the water.
 5. Run `cargo test -p benskin-sim`. The tests check that rivers stay on the ground, end in the sea, and
    that no street turns off on a bridge.
+
+## The great river of the country
+
+`country::great_river` gives one river from its spring to the sea, in metres of the country. It runs from
+Grand Tchop through Fond Brousse to Big Wata. The deep river of each of these maps is a part of it. A test
+keeps the course and the maps together. Fond Brousse joins that test once its map lies at its new place.

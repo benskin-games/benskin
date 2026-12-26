@@ -5,7 +5,7 @@ use std::ops::RangeInclusive;
 use super::strips::Strips;
 use crate::map::{Area, Lot};
 
-pub(super) type Point = (f32, f32);
+pub(crate) type Point = (f32, f32);
 
 /// The most that a bend uses of the way to the next point.
 const BENDS_OVER: f32 = 90.0;
@@ -54,7 +54,7 @@ pub(super) fn length(one: Point, other: Point) -> f32 {
 }
 
 /// The same way with a wide bend at each point but the two ends.
-pub(super) fn bent(points: &[Point]) -> Vec<Point> {
+pub(crate) fn bent(points: &[Point]) -> Vec<Point> {
     let mut line = Vec::from_iter(points.first().copied());
     for corner in points.windows(3) {
         let (before, at, after) = (corner[0], corner[1], corner[2]);
@@ -77,7 +77,7 @@ pub(super) fn bent(points: &[Point]) -> Vec<Point> {
 }
 
 /// The same line, with a point at least about every `STEP` metres.
-pub(super) fn with_more_points(line: &[Point]) -> Vec<Point> {
+pub(crate) fn with_more_points(line: &[Point]) -> Vec<Point> {
     let mut more = Vec::from_iter(line.first().copied());
     for ends in line.windows(2) {
         let steps = (length(ends[0], ends[1]) / (1.4 * STEP)).ceil().max(1.0) as u16;
