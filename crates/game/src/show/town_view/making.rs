@@ -228,3 +228,25 @@ async fn with_its_texture(raw: Option<RawTextured>, far: Soup) -> Made {
     }
     made
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_detailed_building_keeps_its_own_light_copy() {
+        let boxes = |size| Soup::boxed(Vec3::ZERO, Vec3::splat(size), [1.0; 4]);
+        let mut plain = work::now(with_its_texture(None, boxes(1.0)));
+        plain.middle = Some(boxes(1.0));
+        let detailed = RawTextured {
+            whole: boxes(2.0).mesh(),
+            light: boxes(2.0).mesh(),
+            paint: StandardMaterial::default(),
+            picture: None,
+            rolling: None,
+        };
+        let made = work::now(in_detail(plain, detailed));
+        // `loading.rs` puts the middle shape in the place of the light copy.
+        assert!(made.middle.is_none(), "the plain model would take its place");
+    }
+}
