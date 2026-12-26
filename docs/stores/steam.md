@@ -21,11 +21,11 @@ stays under 300. Steam forbids links in both texts, and dates in the short one.
 
 ### Short description, fr (300)
 
-> Une comédie de moto-taxi au Cameroun. Transportez vos clients entre les trous et les chèvres, devinez en trois secondes quel policier est un voleur, et gardez assez d'argent pour le soir.
+> Une comédie de moto-taxi inspirée du Cameroun. Transportez vos clients entre les trous et les chèvres, devinez en trois secondes quel policier est un voleur, et gardez assez d'argent pour le soir.
 
 ### Short description, en (300)
 
-> A moto-taxi comedy set in Cameroon. Carry clients between potholes and goats, tell in three seconds which officer is a thief, and keep enough money for the evening.
+> A moto-taxi comedy inspired by Cameroon. Carry clients between potholes and goats, tell in three seconds which officer is a thief, and keep enough money for the evening.
 
 ### About this game
 
