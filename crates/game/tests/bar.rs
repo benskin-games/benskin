@@ -15,7 +15,7 @@ use benskin::{
     reaction::Reactions,
     savings::SavingsPlugin,
     town::Built,
-    weather::Day,
+    weather::{Day, DaysBefore},
 };
 use benskin_sim::{
     drink::{Drink, Drunk, REFUSED_FROM, SIPS},
@@ -158,6 +158,18 @@ fn a_drink_costs_money_and_time_and_makes_him_slow() {
     evening.sip();
     assert!(evening.drunk().beers() > 0.2);
     assert!(evening.0.world().resource::<Reactions>().now().late() > 0.0);
+}
+
+#[test]
+fn whoever_works_through_the_night_is_still_drunk_in_the_morning() {
+    let mut evening = Evening::new();
+    evening.0.insert_resource(HowDrunk(Drunk::after(4.0)));
+    let mut day = evening.0.world_mut().resource_mut::<Day>();
+    // 31 is 7:00 of the next day.
+    *day = day.clone().at_hour(31.0);
+    evening.wait(0.2);
+    assert_eq!(evening.0.world().resource::<DaysBefore>().0, 1, "another day came");
+    assert!(evening.drunk().beers() > 3.0);
 }
 
 #[test]

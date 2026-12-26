@@ -1,7 +1,8 @@
-//! Where the bike sleeps, and whether it is still there in the morning.
+//! Where the bike sleeps, whether it is still there in the morning, and how well the driver sleeps.
 //!
-//! The driver may end the day anywhere. Home is safe but far, a guard is safe but wants money, and
-//! the street is free but risky. There is one chance for the whole night. The game shows the
+//! The driver may end the day anywhere. Home is safe but far, a rented room and a guard are safe but
+//! want money, and the street is free but risky. Behind a gate he sleeps well. Beside his bike he
+//! does not, and [is tired](crate::fatigue) the next day. There is one chance for the whole night. The game shows the
 //! [`Risk`] before the driver decides.
 
 use crate::{
@@ -19,6 +20,8 @@ const PADLOCK: f32 = 0.25;
 pub enum Bed {
     /// Behind the gate of the driver's yard.
     Home,
+    /// Behind the gate of a house where the driver rents a room for one night.
+    Room,
     /// Where someone looks after it all night, for money.
     Guarded,
     /// At any other place of the town.
@@ -53,6 +56,17 @@ impl Bed {
         if kit.has(Item::Padlock) { alone * PADLOCK } else { alone }
     }
 
+    /// How much of his fatigue a driver loses here in a whole night, from 0 to 1. He sleeps on the
+    /// bike when it is not behind a gate, and without a guard he keeps an eye open.
+    #[must_use]
+    pub fn rests(self) -> f32 {
+        match self {
+            Self::Home | Self::Room => 1.0,
+            Self::Guarded => 0.75,
+            Self::Street(_) => 0.6,
+        }
+    }
+
     /// The same in one word.
     #[must_use]
     pub fn risk(self, kit: Kit) -> Risk {
@@ -74,7 +88,11 @@ impl Bed {
     /// What this night costs, in FCFA.
     #[must_use]
     pub fn price(self, tariffs: &Tariffs) -> i64 {
-        if self == Self::Guarded { tariffs.theft.night_guard } else { 0 }
+        match self {
+            Self::Room => tariffs.theft.night_room,
+            Self::Guarded => tariffs.theft.night_guard,
+            Self::Home | Self::Street(_) => 0,
+        }
     }
 
     /// Pays for the night. Returns `false`, and takes nothing, when the driver has less than the
@@ -92,6 +110,8 @@ pub struct Bill {
     pub owner: i64,
     /// The guard.
     pub guard: i64,
+    /// The room for one night.
+    pub room: i64,
     /// The repairs that the driver chose.
     pub repairs: i64,
     /// The old bike that the owner lends after a theft.
@@ -102,7 +122,7 @@ impl Bill {
     /// Everything together.
     #[must_use]
     pub fn total(self) -> i64 {
-        self.owner + self.guard + self.repairs + self.lent_bike
+        self.owner + self.guard + self.room + self.repairs + self.lent_bike
     }
 }
 
@@ -116,7 +136,7 @@ mod tests {
 
     #[test]
     fn nobody_steals_a_bike_at_home_or_under_the_eyes_of_a_guard() {
-        for bed in [Bed::Home, Bed::Guarded] {
+        for bed in [Bed::Home, Bed::Room, Bed::Guarded] {
             assert_eq!(bed.risk(Kit::default()), Risk::None);
             assert!(!bed.is_robbed(Kit::default(), 0.0));
         }
@@ -143,6 +163,15 @@ mod tests {
                 assert!(bed.risk(locked) > Risk::None);
             }
         }
+    }
+
+    #[test]
+    fn a_room_costs_more_than_a_guard_and_nobody_sleeps_better_outside() {
+        let tariffs = Tariffs::shipped().expect("shipped tariffs are valid");
+        assert!(Bed::Room.price(&tariffs) > Bed::Guarded.price(&tariffs));
+        let outside = street(true, Company::Colleagues).rests();
+        assert!(outside < Bed::Guarded.rests() && Bed::Guarded.rests() < Bed::Room.rests());
+        assert_eq!(Bed::Room.rests(), Bed::Home.rests());
     }
 
     #[test]

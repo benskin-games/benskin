@@ -27,6 +27,7 @@ use benskin::{
     daylight,
     driver_view::DriverViewPlugin,
     floored_view::FlooredViewPlugin,
+    focus_view::FocusViewPlugin,
     foot_down::FootDownViewPlugin,
     forest_view::ForestViewPlugin,
     foundations::FoundationsPlugin,
@@ -56,6 +57,7 @@ use benskin::{
     street_people::StreetPeoplePlugin,
     theft::TheftPlugin,
     theft_view::TheftViewPlugin,
+    tired::TiredPlugin,
     town_view::TownViewPlugin,
     townsfolk::TownsfolkPlugin,
     townsfolk_view::TownsfolkViewPlugin,
@@ -145,6 +147,7 @@ fn bench() -> Result<AppExit, Box<dyn std::error::Error>> {
             TravelViewPlugin,
             YardsViewPlugin,
         ))
+        .add_plugins((TiredPlugin, FocusViewPlugin))
         .insert_resource(camera.unwrap_or_default());
     } else {
         app.add_plugins((MinimalPlugins, LogPlugin::default(), TransformPlugin));

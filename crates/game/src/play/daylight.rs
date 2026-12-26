@@ -1,5 +1,5 @@
 //! The light of the day as a pure function of one number: the hour, from the first ride in the
-//! morning to the night.
+//! morning, through the night, to the next morning. After midnight the hours go on: 26 is 2:00.
 
 use std::f32::consts::PI;
 
@@ -7,14 +7,19 @@ use bevy::{camera::Exposure, prelude::*};
 
 /// The hour when the day starts.
 pub const MORNING: f32 = 7.0;
-/// The hour when the day ends. The night then stays.
+/// The hour when the working day ends.
 pub const NIGHT: f32 = 22.0;
+/// The hour when the night ends and the next day starts: 7:00 again.
+pub const NIGHT_ENDS: f32 = MORNING + 24.0;
 
 /// The sun climbs no higher than this, in degrees: the higher it is, the flatter a hole looks.
 const HIGHEST_SUN: f32 = 40.5;
 
 /// The hour when the sun is gone and the moon takes its place in the sky.
 const SUN_TO_MOON: f32 = 18.5;
+
+/// The hour when the sun takes it back: 5:45.
+const MOON_TO_SUN: f32 = 29.75;
 
 /// From this hour, the sun that the player sees goes down faster than its light.
 const SINKS_FROM: f32 = 15.0;
@@ -91,8 +96,11 @@ const FULL_NIGHT: Moment = Moment {
     sun_is_up: 0.0,
 };
 
-const MOMENTS: [Moment; 11] = [
-    Moment { hour: MORNING, sun: Color::srgb(1.0, 0.96, 0.9), sunlight: 0.7, skylight: 0.3, ..DAY },
+const EARLY: Moment =
+    Moment { hour: MORNING, sun: Color::srgb(1.0, 0.96, 0.9), sunlight: 0.7, skylight: 0.3, ..DAY };
+
+const MOMENTS: [Moment; 16] = [
+    EARLY,
     DAY,
     MIDDAY,
     Moment { hour: 14.0, ..MIDDAY },
@@ -146,13 +154,44 @@ const MOMENTS: [Moment; 11] = [
         ..FULL_NIGHT
     },
     FULL_NIGHT,
+    Moment { hour: 28.5, ..FULL_NIGHT },
+    Moment {
+        hour: 29.25,
+        sky: Color::srgb_u8(0x3c, 0x42, 0x66),
+        sunlight: 0.14,
+        skylight: 0.3,
+        ..FULL_NIGHT
+    },
+    // The moon is gone, and the sun comes up.
+    Moment {
+        hour: MOON_TO_SUN,
+        sky: Color::srgb_u8(0x8a, 0x76, 0x8a),
+        sun: Color::srgb(1.0, 0.7, 0.5),
+        sunlight: 0.0,
+        glow: Color::srgb(0.9, 0.86, 1.0),
+        skylight: 0.4,
+        lamps: 0.6,
+        evening: 1.0,
+        ..DAY
+    },
+    Moment {
+        hour: 30.25,
+        sky: Color::srgb_u8(0xdc, 0xb8, 0x9c),
+        sun: Color::srgb(1.0, 0.82, 0.6),
+        sunlight: 0.45,
+        glow: Color::srgb(1.0, 0.93, 0.95),
+        skylight: 0.36,
+        evening: 1.0,
+        ..DAY
+    },
+    Moment { hour: NIGHT_ENDS, ..EARLY },
 ];
 
 impl Daylight {
-    /// The light at this hour. Before the morning and after the night, it no longer changes.
+    /// The light at this hour. Before the morning and after the next one, it no longer changes.
     #[must_use]
     pub fn at(hour: f32) -> Self {
-        let hour = hour.clamp(MORNING, NIGHT);
+        let hour = hour.clamp(MORNING, NIGHT_ENDS);
         let after = MOMENTS.iter().position(|moment| moment.hour > hour);
         let [.., last] = &MOMENTS;
         let (from, to) = match after {
@@ -162,7 +201,10 @@ impl Daylight {
         let share =
             if to.hour > from.hour { (hour - from.hour) / (to.hour - from.hour) } else { 0.0 };
         let mix = |from: f32, to: f32| from + (to - from) * share;
-        let blend = |from: Color, to: Color| from.to_linear().mix(&to.to_linear(), share);
+        // A mix of a colour with itself differs from it in the last digit.
+        let blend = |from: Color, to: Color| {
+            if from == to { from.into() } else { from.to_linear().mix(&to.to_linear(), share) }
+        };
         Self {
             sky: blend(from.sky, to.sky),
             to_the_sun: to_the_sun(hour),
@@ -206,6 +248,7 @@ impl Daylight {
 /// side of each bump and hole, and shows its shape.
 fn to_the_sun(hour: f32) -> Vec3 {
     // The moon stands still. It takes the place of the sun while neither of them shines.
+    let hour = if hour < MOON_TO_SUN { hour } else { hour - 24.0 };
     let (aside, up) = if hour < SUN_TO_MOON {
         let share = (hour - 5.5) / 13.0;
         (50.0 - 100.0 * share, (16.0 + 29.0 * (PI * share).sin().max(0.0)).min(HIGHEST_SUN))
@@ -216,15 +259,19 @@ fn to_the_sun(hour: f32) -> Vec3 {
     Vec3::new(aside.sin() * up.cos(), up.sin(), aside.cos() * up.cos())
 }
 
-/// Where the player sees the sun or the moon. In the evening the sun goes down behind the horizon,
+/// Where the player sees the sun or the moon. In the morning the sun comes up from behind the horizon,
+/// and in the evening it goes down there,
 /// but its light stays a little higher: with light along the ground, all of the street would be in
 /// the shade.
 fn to_its_disc(hour: f32) -> Vec3 {
     let light = to_the_sun(hour);
-    if !(SINKS_FROM..SUN_TO_MOON).contains(&hour) {
+    let share = if (SINKS_FROM..SUN_TO_MOON).contains(&hour) {
+        (hour - SINKS_FROM) / (SUN_TO_MOON - SINKS_FROM)
+    } else if (MOON_TO_SUN..NIGHT_ENDS).contains(&hour) {
+        (NIGHT_ENDS - hour) / (NIGHT_ENDS - MOON_TO_SUN)
+    } else {
         return light;
-    }
-    let share = (hour - SINKS_FROM) / (SUN_TO_MOON - SINKS_FROM);
+    };
     let up = light.y.asin() + (-0.06 - light.y.asin()) * share * share;
     (light.xz().normalize() * up.cos()).extend(up.sin()).xzy()
 }
@@ -236,9 +283,7 @@ pub fn asked_hour() -> Option<f32> {
     let asked = asked()?;
     let hour = read_hour(&asked);
     if hour.is_none() {
-        warn!(
-            "the hour {asked:?} is not a number from {MORNING} to {NIGHT}: the day starts at {MORNING}"
-        );
+        warn!("the hour {asked:?} is not a number from 0 to 24: the day starts at {MORNING}");
     }
     hour
 }
@@ -261,113 +306,16 @@ fn hour_in_address(search: &str) -> Option<&str> {
 }
 
 fn read_hour(text: &str) -> Option<f32> {
-    text.trim().parse().ok().filter(|hour| (MORNING..=NIGHT).contains(hour))
+    text.trim().parse().ok().and_then(by_the_clock)
+}
+
+/// The hour of the day that a clock with 24 hours shows, or `None` for no hour at all. The hours
+/// before the morning belong to the night of the day before.
+#[must_use]
+pub fn by_the_clock(hour: f32) -> Option<f32> {
+    let is_night = hour < MORNING;
+    (0.0..=24.0).contains(&hour).then_some(if is_night { hour + 24.0 } else { hour })
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    /// Every half minute of the day.
-    fn hours() -> impl Iterator<Item = f32> {
-        (0..=1_800u16).map(|step| MORNING + f32::from(step) / 120.0)
-    }
-
-    #[test]
-    fn the_day_passes_without_a_jump() {
-        let lights: Vec<_> = hours().map(Daylight::at).collect();
-        // What a surface that faces each way receives, in red, green and blue.
-        let seen = |light: &Daylight, normal: Vec3| {
-            let sun = light.illuminance() * light.to_the_sun.dot(normal).max(0.0) / PI
-                * Exposure::default().exposure();
-            light.sun.to_vec3() * sun + light.glow.to_vec3() * light.skylight
-        };
-        for (at, pair) in lights.windows(2).enumerate() {
-            let sky = (pair[0].sky.to_vec3() - pair[1].sky.to_vec3()).abs().max_element();
-            let lamps = (pair[0].lamps - pair[1].lamps).abs();
-            assert!(sky < 0.02 && lamps < 0.02, "step {at}");
-            for normal in [Vec3::Y, Vec3::X, Vec3::NEG_X, Vec3::Z, Vec3::NEG_Z] {
-                let change = seen(&pair[0], normal) - seen(&pair[1], normal);
-                assert!(change.abs().max_element() < 0.05, "step {at} towards {normal}: {change}");
-            }
-        }
-    }
-
-    #[test]
-    fn nothing_shines_when_the_moon_takes_the_place_of_the_sun() {
-        assert_eq!(Daylight::at(SUN_TO_MOON).sunlight, 0.0);
-    }
-
-    #[test]
-    fn the_sun_goes_down_behind_the_horizon_without_a_jump() {
-        let evening: Vec<_> = hours()
-            .filter(|hour| (14.0..SUN_TO_MOON).contains(hour))
-            .map(|hour| Daylight::at(hour).to_its_disc)
-            .collect();
-        assert!(evening.iter().all(|way| (way.length() - 1.0).abs() < 1e-4));
-        assert!(evening.windows(2).all(|pair| pair[0].angle_between(pair[1]) < 0.01));
-        assert!(evening.last().unwrap().y < 0.0);
-        let at_eighteen = Daylight::at(18.0).to_its_disc.y;
-        assert!((0.02..0.2).contains(&at_eighteen), "{at_eighteen}");
-    }
-
-    #[test]
-    fn the_moon_casts_no_shadow() {
-        for light in hours().filter(|hour| *hour >= 19.0).map(Daylight::at) {
-            assert_eq!(light.sun_is_up, 0.0, "{light:?}");
-        }
-    }
-
-    #[test]
-    fn by_day_the_ground_and_the_sky_keep_their_approved_colours() {
-        for hour in [9.0, 12.0, 16.0] {
-            let light = Daylight::at(hour);
-            assert!((light.level() - 1.0).abs() < 0.01, "{light:?}");
-            assert_eq!(light.sun, LinearRgba::WHITE);
-            assert_eq!(light.sky, SKY_DAY.to_linear());
-            assert_eq!(light.lamps, 0.0);
-        }
-    }
-
-    #[test]
-    fn the_night_is_dark_and_never_black() {
-        let light = Daylight::at(NIGHT);
-        assert_eq!(light.sky, SKY_NIGHT.to_linear());
-        assert_eq!(light.lamps, 1.0);
-        for light in hours().map(Daylight::at) {
-            assert!(light.level() >= 0.2, "{light:?}");
-        }
-        assert!(light.level() < 0.4, "{light:?}");
-    }
-
-    #[test]
-    fn shadows_grow_longer_until_the_sun_sets() {
-        let length = |hour| {
-            let sun = Daylight::at(hour).to_the_sun;
-            sun.xz().length() / sun.y
-        };
-        assert!(length(12.0) < 1.2);
-        assert!(length(17.0) < length(18.0) && length(18.0) > 2.5, "{}", length(18.0));
-    }
-
-    #[test]
-    fn outside_the_day_the_light_stays_the_same() {
-        assert_eq!(Daylight::at(3.0), Daylight::at(MORNING));
-        assert_eq!(Daylight::at(30.0), Daylight::at(NIGHT));
-    }
-
-    #[test]
-    fn a_player_can_ask_for_an_hour_of_the_day_only() {
-        assert_eq!(read_hour("19.5"), Some(19.5));
-        for refused in ["", "noon", "6", "23", "NaN"] {
-            assert_eq!(read_hour(refused), None, "{refused}");
-        }
-    }
-
-    #[test]
-    fn the_address_of_the_page_can_hold_an_hour() {
-        assert_eq!(hour_in_address("?a=1&hour=20"), Some("20"));
-        assert_eq!(hour_in_address("?hours=20"), None);
-        assert_eq!(hour_in_address(""), None);
-    }
-}
+mod tests;

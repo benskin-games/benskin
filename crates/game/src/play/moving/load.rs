@@ -82,7 +82,7 @@ pub(super) fn tie_on(
 }
 
 /// This thing, on its way from the rack to the road.
-pub(super) fn falling(
+pub(crate) fn falling(
     piece: Piece,
     of: Entity,
     from: &Transform,
