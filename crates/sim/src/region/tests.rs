@@ -27,9 +27,9 @@ fn every_key_leads_back_to_its_map() {
 }
 
 #[test]
-fn every_town_has_a_name_and_no_road_has_one() {
+fn every_town_and_village_has_a_name_and_no_road_has_one() {
     for region in Region::ALL {
-        assert_eq!(region.name().is_some(), region.kind() == RegionKind::Town, "{region:?}");
+        assert_eq!(region.name().is_some(), region.kind() != RegionKind::Road, "{region:?}");
     }
 }
 

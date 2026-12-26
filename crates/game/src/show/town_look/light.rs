@@ -59,7 +59,7 @@ impl Look {
             Self::Object(ObjectKind::LargeTree) => [333, 108],
             Self::Object(ObjectKind::SmallTree) => [130, 72],
             Self::Object(ObjectKind::Bush) => [100, 36],
-            Self::Object(ObjectKind::Crop(Crop::Tea)) => [76, 28],
+            Self::Object(ObjectKind::Crop(Crop::Tea | Crop::Coffee)) => [76, 28],
             // This look replaces the whole one on the light levels: see `reach`.
             Self::Building(BuildingKind::Villa, 2..) => [560, 30],
             // The leaves of its gate are small parts.
@@ -141,7 +141,7 @@ impl Look {
         let by_level = |far: [f32; 5]| Some(far[level as usize]);
         match self {
             // A field has hundreds of them.
-            Self::Object(ObjectKind::Crop(Crop::Tea)) => {
+            Self::Object(ObjectKind::Crop(Crop::Tea | Crop::Coffee)) => {
                 by_level([70.0, 90.0, 250.0, 250.0, 250.0])
             }
             // Without its goods, a street of traders looks deserted from here.

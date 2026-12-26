@@ -215,7 +215,7 @@ impl Look {
             .flat_map(|kind| (0..Self::editions(kind)).map(move |it| Self::Building(kind, it)));
         buildings
             .chain(ObjectKind::ALL.map(Self::Object))
-            .chain([Self::Object(ObjectKind::Crop(Crop::Tea))])
+            .chain([Crop::Tea, Crop::Coffee].map(|it| Self::Object(ObjectKind::Crop(it))))
             .chain(Tree::ALL.into_iter().chain([Tree::Kapok]).map(Self::Tree))
             .chain(Clutter::ALL.map(Self::Beside))
             .chain(VehicleKind::ALL.map(Self::Vehicle))
