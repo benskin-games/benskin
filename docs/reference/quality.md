@@ -184,7 +184,7 @@ Least and Light always show it. Medium shows it more than 10 m from the camera, 
 40 m, and Full never does.
 
 On a computer, people near the camera wear a fine copy with all their fingers, their ears and the coils of
-their hair. Strong shows it nearer than 15 m, and Full nearer than 30 m. The driver always wears it there.
+their hair. Strong shows it nearer than 25 m, and Full nearer than 30 m. The driver always wears it there.
 
 Farther away still, people and animals keep only about half of the triangles of their light copy. The
 game joins the points that lie within about 6 cm. This starts at 11 m on Least and Light, at 22 m on

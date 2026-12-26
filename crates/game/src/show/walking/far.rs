@@ -26,7 +26,7 @@ use crate::{
 const FAR: f32 = 10.0;
 const FAR_WHEN_STRONG: f32 = 40.0;
 /// Whoever is nearer than this wears their fine copy, in metres: on the Strong level, and on the Full one.
-const FINE_WHEN_STRONG: f32 = 15.0;
+const FINE_WHEN_STRONG: f32 = 25.0;
 const FINE_WHEN_FULL: f32 = 30.0;
 /// Someone who comes back is near only this much closer, so that nobody flickers, in metres.
 const COMES_BACK: f32 = 2.0;
@@ -228,9 +228,9 @@ mod tests {
     fn only_the_best_levels_show_fine_people_and_only_near() {
         let fine = |distance| Level::ALL.map(|level| is_fine(level, false, distance));
         assert_eq!(fine(5.0), [false, false, false, true, true]);
-        assert_eq!(fine(20.0), [false, false, false, false, true]);
+        assert_eq!(fine(28.0), [false, false, false, false, true]);
         assert_eq!(fine(50.0), [false; 5]);
-        assert!(is_fine(Level::Strong, true, 16.0), "nobody flickers at the limit");
+        assert!(is_fine(Level::Strong, true, 26.0), "nobody flickers at the limit");
     }
 
     #[test]
