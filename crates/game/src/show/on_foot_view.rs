@@ -10,7 +10,7 @@ use crate::{
     knock::Knocked,
     on_foot::{self, OnFoot, Seat},
     parts::Damage,
-    settings_page::{Page, Press, riding},
+    settings_page::{Corner, Page, Press, riding},
     ui::PLATE,
     view::{CHARCOAL, CREAM, DRIVER_SIZE},
     walking::{Going, KNEEL, MEND, Model, PAY, StandIn, Standing},
@@ -19,6 +19,7 @@ use crate::{
 // Sizes are in logical pixels.
 pub(crate) const BUTTON: f32 = 60.0;
 const ICON: f32 = 48.0;
+const SEAT_ICON: f32 = 32.0;
 /// Between two buttons.
 pub(crate) const GAP: f32 = 12.0;
 /// Away from a notch or a rounded corner.
@@ -125,23 +126,26 @@ pub(crate) fn button(press: Press, name: &'static str, down: f32, aside: f32) ->
 }
 
 fn build_the_buttons(mut commands: Commands, assets: Res<AssetServer>) {
-    let icon = |file: &'static str| {
+    let icon = |file: &'static str, size: f32| {
         let node = Node {
             position_type: PositionType::Absolute,
-            width: px(ICON),
-            height: px(ICON),
+            width: px(size),
+            height: px(size),
             ..default()
         };
         (node, ImageNode::new(assets.load(file)))
     };
-    let sign = |seat, file| (Sign(seat), Visibility::Hidden, icon(file));
+    let sign = |seat, file| (Sign(seat), Visibility::Hidden, icon(file, SEAT_ICON));
     commands.spawn((
-        button(Press::ChangeSeat, "Get off or on", 0.0, 0.0),
+        Press::ChangeSeat,
+        Name::new("Get off or on"),
+        Corner::Seat.button(),
+        Visibility::Hidden,
         children![sign(Seat::GetOff, "icons/get-off.png"), sign(Seat::GetOn, "icons/get-on.png")],
     ));
     commands.spawn((
         button(Press::Mend, "Mend a small part", BUTTON + GAP, 0.0),
-        children![icon("icons/map-repair-shop.png")],
+        children![icon("icons/map-repair-shop.png", ICON)],
     ));
 }
 
