@@ -146,6 +146,39 @@ fn assert_same_ground(one: &Map, other: &Map) {
     }
 }
 
+/// The water around each gate, with its bridges and the ground under it.
+#[test]
+fn a_river_goes_on_behind_a_gate() {
+    const STEP: u16 = 4;
+    let mut wet = Vec::new();
+    for [one, other] in pairs() {
+        let gate = one.alone().gate_to(other.region).unwrap().at;
+        let there = other.region.laid().seen_from(one.region.laid());
+        let (mut both, mut border) = (0, 0);
+        for number in 0..150 * 150_u16 {
+            let step = |number: u16| f32::from(number * STEP) - SAME;
+            let (x, z) = (gate.0 + step(number / 150), gate.1 + step(number % 150));
+            let (to_x, to_z) = there.back((x, z));
+            let depths = [one.waters.depth(x, z), other.waters.depth(to_x, to_z)];
+            assert!((depths[0] - depths[1]).abs() < 0.3, "{depths:?} m at {x}, {z}");
+            both += u32::from(depths[0] > 0.1);
+            let is_there = one.joins().any(|(join, _)| join.over_there((x, z)).is_some());
+            border += u32::from(depths[0] > 0.1 && is_there);
+        }
+        if both > 0 {
+            wet.push((one.region, other.region, border > 0 && border < both));
+        }
+    }
+    // The great river crosses two borders. The town at the end of the second road has another one.
+    use Region::{FirstRoad, ForestVillage, LargeTown, MarketTown, SecondRoad};
+    let crosses = [
+        (LargeTown, FirstRoad, true),
+        (FirstRoad, ForestVillage, true),
+        (SecondRoad, MarketTown, false),
+    ];
+    assert_eq!(wet, crosses);
+}
+
 #[test]
 fn a_map_that_shows_the_next_one_stays_the_same_map() {
     let own = Map::of(Region::MountainTown, 21);

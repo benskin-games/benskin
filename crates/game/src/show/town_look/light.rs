@@ -101,6 +101,8 @@ impl Look {
             // faculty loses the sheets of its roof.
             Self::Building(BuildingKind::Faculty, _) => [1500, 108],
             Self::Building(BuildingKind::CampusGate, _) => [400, 84],
+            // Its long sides are many roofs behind each other, each of them a small part.
+            Self::Building(BuildingKind::Cathedral, _) => [400, 90],
             // Its rows of doors show from far.
             Self::Building(BuildingKind::StudentRooms, _) => [400, 40],
             // Its posts and its rail tell it from a plain house.
@@ -148,7 +150,6 @@ impl Look {
                 BuildingKind::RailwayStation
                 | BuildingKind::GoodsShed
                 | BuildingKind::CoveredMarket
-                | BuildingKind::Cathedral
                 | BuildingKind::RoundChurch
                 | BuildingKind::TownHall
                 | BuildingKind::ParadeStand,
@@ -193,6 +194,9 @@ impl Look {
             // much for a light level. Only somebody on foot comes this near.
             let (whole, middle) = if level == Level::Least { (3.0, 28.0) } else { (3.5, 30.0) };
             return Reach { whole, middle };
+        }
+        if matches!(self, Self::Detailed(..)) {
+            return super::detailed::REACH;
         }
         if self.is_spread_goods() {
             return goods_look::reach(level);

@@ -53,9 +53,8 @@ fn who_leaves_a_boardwalk_between_two_houses_falls_into_deep_water() {
     let beside = walks.flat_map(|street| {
         let steps = (street.length() / 2.0) as u16;
         (0..steps).flat_map(move |step| {
-            [-1.0, 1.0].map(|side| {
-                street.point(2.0 * f32::from(step), side * (street.half_width + 1.0))
-            })
+            [-1.0, 1.0]
+                .map(|side| street.point(2.0 * f32::from(step), side * (street.half_width + 1.0)))
         })
     });
     let (mut all, mut deep) = (0, 0);
@@ -71,9 +70,8 @@ fn who_leaves_a_boardwalk_between_two_houses_falls_into_deep_water() {
 fn each_house_over_the_water_stands_on_its_planks() {
     let map = town();
     for house in map.buildings() {
-        let is_dry = |&(x, z): &Point| {
-            map.waters.bed(x, z) == 0.0 || map.waters.has_a_deck_at(x, z)
-        };
+        let is_dry =
+            |&(x, z): &Point| map.waters.bed(x, z) == 0.0 || map.waters.has_a_deck_at(x, z);
         assert!(house.area.corners().iter().all(is_dry), "{house:?}");
     }
     let yards = map.waters.decks().iter().filter(|it| it.kind == DeckKind::Yard).count();
@@ -88,8 +86,10 @@ fn the_boards_cover_every_deck_once() {
         corners[1..]
             .windows(2)
             .map(|it| {
-                let (one, other) = ((it[0].0 - corners[0].0, it[0].1 - corners[0].1),
-                    (it[1].0 - corners[0].0, it[1].1 - corners[0].1));
+                let (one, other) = (
+                    (it[0].0 - corners[0].0, it[0].1 - corners[0].1),
+                    (it[1].0 - corners[0].0, it[1].1 - corners[0].1),
+                );
                 (one.1 * other.0 - one.0 * other.1) / 2.0
             })
             .sum()

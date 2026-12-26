@@ -49,7 +49,7 @@ impl Waters {
         let wide = |piece: Vec<[f32; 3]>| piece.iter().map(|at| at.map(f64::from)).collect();
         let mut pieces: Vec<Vec<Corner>> = pieces.into_iter().map(wide).collect();
         for course in self.courses() {
-            let bed = course.level_bed(corners);
+            let bed = course.level_bed(square, corners);
             let near = if bed.is_some() { Vec::new() } else { course.within(square) };
             if near.is_empty() {
                 let (x, z) = square.middle();

@@ -139,7 +139,8 @@ impl Decks {
     fn boards(&self, number: usize) -> impl Iterator<Item = Board> + use<> {
         let Deck { area, kind } = self.all()[number];
         let before = self.over(&area).into_iter().take_while(|&it| it < number);
-        let pieces = before.fold(vec![around(&area)], |left, it| without(left, &self.all()[it].area));
+        let pieces =
+            before.fold(vec![around(&area)], |left, it| without(left, &self.all()[it].area));
         pieces.into_iter().map(move |piece| Board {
             corners: piece.into_iter().map(|(x, z)| (x as f32, z as f32)).collect(),
             ahead: area.ahead(),
@@ -159,10 +160,10 @@ impl Decks {
         let corners = area.corners();
         let mut edges = Vec::new();
         for (from, to) in corners.into_iter().zip(corners.into_iter().cycle().skip(1)) {
-            let parts = others
-                .iter()
-                .fold(vec![(0.0, 1.0)], |left, lot| uncovered(left, (from, to), lot));
-            let at = |share: f32| (from.0 + (to.0 - from.0) * share, from.1 + (to.1 - from.1) * share);
+            let parts =
+                others.iter().fold(vec![(0.0, 1.0)], |left, lot| uncovered(left, (from, to), lot));
+            let at =
+                |share: f32| (from.0 + (to.0 - from.0) * share, from.1 + (to.1 - from.1) * share);
             let ends = parts.into_iter().map(|(start, end)| (at(start), at(end)));
             edges.extend(ends.filter(|(from, to)| length(*from, *to) > SHORTEST));
         }

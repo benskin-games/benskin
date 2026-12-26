@@ -96,9 +96,8 @@ impl Lake {
         let (left, columns) = ends(|it| it.0, BORDERS.0);
         let (top, rows) = ends(|it| it.1, BORDERS.1);
         let (columns, rows) = (columns as u16 + 1, rows as u16 + 1);
-        let corner = |column: u16, row: u16| {
-            (left + f32::from(column) * STEP, top + f32::from(row) * STEP)
-        };
+        let corner =
+            |column: u16, row: u16| (left + f32::from(column) * STEP, top + f32::from(row) * STEP);
         let outs = (0..rows)
             .flat_map(|row| (0..columns).map(move |column| (column, row)))
             .map(|(column, row)| out(shores, corner(column, row)));
@@ -290,12 +289,15 @@ mod tests {
             let mut size = 0.0;
             for piece in &pieces {
                 let count = piece.len() as f32;
-                let middle: [f32; 3] =
-                    std::array::from_fn(|part| piece.iter().map(|it| it[part]).sum::<f32>() / count);
+                let middle: [f32; 3] = std::array::from_fn(|part| {
+                    piece.iter().map(|it| it[part]).sum::<f32>() / count
+                });
                 assert!((lake.height(middle[0], middle[2]) - middle[1]).abs() < 1e-3, "{piece:?}");
                 for ends in piece[1..].windows(2) {
-                    let (one, other) = ([ends[0][0] - piece[0][0], ends[0][2] - piece[0][2]],
-                        [ends[1][0] - piece[0][0], ends[1][2] - piece[0][2]]);
+                    let (one, other) = (
+                        [ends[0][0] - piece[0][0], ends[0][2] - piece[0][2]],
+                        [ends[1][0] - piece[0][0], ends[1][2] - piece[0][2]],
+                    );
                     // Counter-clockwise from above.
                     let twice = one[1] * other[0] - one[0] * other[1];
                     assert!(twice > 0.0, "{piece:?}");

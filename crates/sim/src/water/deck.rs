@@ -137,7 +137,10 @@ fn walk<'a>(lake: &'a Lake, street: &'a Street) -> impl Iterator<Item = Deck> + 
 fn landings(lake: &Lake, streets: &[Street]) -> Vec<Deck> {
     let ends = |it: &Street| [(it.from, it.ahead()), (it.to, it.ahead())];
     let is_alone = |at: Point| {
-        streets.iter().filter(|it| it.passes(at) || super::course::length(it.from, at) < SAME).count()
+        streets
+            .iter()
+            .filter(|it| it.passes(at) || super::course::length(it.from, at) < SAME)
+            .count()
             == 1
     };
     let stilts = streets.iter().filter(|it| it.life == Life::Stilts);
@@ -209,8 +212,7 @@ impl Waters {
     pub fn holds_up(&self, lot: &Lot) -> bool {
         let planks = || {
             let (x, z) = lot.middle();
-            self.has_a_deck_at(x, z)
-                && lot.corners().iter().all(|&(x, z)| self.has_a_deck_at(x, z))
+            self.has_a_deck_at(x, z) && lot.corners().iter().all(|&(x, z)| self.has_a_deck_at(x, z))
         };
         self.leaves(lot) || planks()
     }

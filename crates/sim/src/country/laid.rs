@@ -19,6 +19,9 @@ pub struct Laid {
 }
 
 impl Laid {
+    /// How the metres of the country lie in themselves.
+    pub(crate) const COUNTRY: Self = Self { at: (0.0, 0.0), turn: 0.0 };
+
     /// This place of the map, in the country.
     #[must_use]
     pub fn out(self, place: Point) -> Point {

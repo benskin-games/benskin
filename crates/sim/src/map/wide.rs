@@ -80,6 +80,8 @@ impl Map {
             wide.gates.retain(|it| *it != join.gate);
             wide.gates.extend(end_of_the_road(join, there));
         }
+        let squares = wide.ground.iter().flat_map(Area::squares);
+        wide.waters = own.waters.and_behind(&next).on(squares);
         let soils = own.soils().and_behind(&next);
         wide.sees = Sees::Behind(Arc::clone(&own), next, soils);
         Self { sees: Sees::More(Arc::new(wide)), ..Self::clone(&own) }

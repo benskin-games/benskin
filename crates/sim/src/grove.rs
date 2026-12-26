@@ -45,6 +45,9 @@ const BESIDE_A_TRUNK: f32 = 2.2;
 const ROOTS: f32 = -0.45;
 /// Trees follow a river: up to the first distance from its bank, they stand this thick.
 const ALONG_A_RIVER: (f32, f32) = (5.0, 0.7);
+/// The shore of a lake is open, so that a rider sees the water: up to the first distance from its bank,
+/// only this share of the trees and bushes stands there.
+const ALONG_A_LAKE: (f32, f32) = (55.0, 0.07);
 /// Free ground around the way of a shortcut, and around the middle of a market.
 const BESIDE_A_WAY: f32 = 1.2;
 const AROUND_A_MARKET: f32 = 22.0;
@@ -306,6 +309,10 @@ impl Groves {
         let border = self.border.iter().map(|it| it.distance(x, z)).fold(f32::MAX, f32::min);
         let belt = 0.95 * (1.0 - smooth(BELT.0, BELT.1, border));
         let (near, along) = ALONG_A_RIVER;
+        let (shore, few) = ALONG_A_LAKE;
+        if self.waters.is_beside_a_lake(x, z, shore) {
+            return (few * grove).max(belt);
+        }
         let river = if self.waters.is_beside_a_river(x, z, near) { along } else { 0.0 };
         grove.max(belt).max(river)
     }
