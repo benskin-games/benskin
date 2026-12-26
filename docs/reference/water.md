@@ -111,8 +111,8 @@ asks it where the player is.
 
 ## What dirty water does
 
-Wheels throw mud on the bike and on the shoes of everyone on it. It is only seen: it costs nothing and
-bothers no client. Puddles dirty most, then soaked earth, and wet asphalt least. More speed throws
+Wheels throw mud on the bike and on the shoes of everyone on it. It changes no ride. In rich
+quarters, clients [pay more for a clean bike](layout.md#what-rich-quarters-add). Puddles dirty most, then soaked earth, and wet asphalt least. More speed throws
 more. Feet that walk through water get dirty too.
 
 The mud has the colour of [the earth](soils.md) that lies there. It is dark while the street is wet,
@@ -141,7 +141,7 @@ meanwhile. Who rides off keeps the rest of the mud, and gets no money back. Who 
 during a wash finds the bike clean at the next start.
 
 The price is `bike` under `[wash]` in `data/tariffs.toml`, and the time is `wash` under `[time]`. The simulated days
-have no wash, because mud changes no ride.
+have drivers who never wash the bike, always do, or do it when it pays.
 
 | File | What it does |
 |---|---|
@@ -161,7 +161,7 @@ have no wash, because mud changes no ride.
 | File in `crates/game/src/` | What it does |
 |---|---|
 | `play/ground/banks.rs` | What the bike touches: the banks, the beds, the roads and rails of bridges |
-| `show/banks_view.rs` | The banks and the water in parts of 120 m, with a simple copy from far. All copies that show are one mesh of ground and one of water |
+| `show/banks_view.rs` | The banks and the water in parts of 120 m, with a simple copy from far. All copies that show are one mesh of ground and one of water. On Least and Light, so are the near ones |
 | `show/banks_view/coast.rs` | The beach from far, and the sea to the horizon |
 | `show/open_water.wesl` | The brown river that flows, the sea, its foam, the wet sand |
 | `show/eddies.rs`, `show/eddies.wesl` | The water behind posts, below the mouth of the brook, and brown water in the sea |

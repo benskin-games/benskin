@@ -24,7 +24,7 @@ use crate::{
     quality::QualityChoice,
     seeds::{Behaviour, Seeds},
     stir::Wades,
-    walking::{Going, Model, Variant},
+    walking::{DrawnNear, Going, Model, Variant},
     work::Work,
 };
 
@@ -206,6 +206,7 @@ fn bring(commands: &mut Commands, shape: &Shape, seeds: &Seeds, number: u16, hom
             place(shape, &animal),
             Hears::new(animal.kind(), number.into()),
             wades(animal.kind()),
+            DrawnNear(band(animal.kind()).leave),
             Stray { animal, near: false },
             Going::default(),
             Visibility::Hidden,

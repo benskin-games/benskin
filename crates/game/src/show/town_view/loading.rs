@@ -238,7 +238,7 @@ pub(super) fn take(
         if let Some(source) = made.source.take() {
             better.know(look, source);
         }
-        if look.shows_from_afar() && !look.is_plant() {
+        if look.shows_from_afar() && !look.stands_alone() {
             loading.far_is_done = false;
             far.know(look, std::mem::take(&mut made.far), time.elapsed_secs());
         }

@@ -101,6 +101,9 @@ pub fn main() -> AppExit {
         Ok(Command::Show { name, unit, options }) => {
             let store = |name: &str| copy_of(name, options.tier.map(|tier| tier.name()));
             let mut app = app::build(store);
+            if let Some(platform) = options.platform {
+                app.world_mut().resource_mut::<crate::quality::QualityChoice>().platform = platform;
+            }
             stage(&mut app, unit, options.map, |scene| options.change(scene));
             app.add_systems(
                 Startup,

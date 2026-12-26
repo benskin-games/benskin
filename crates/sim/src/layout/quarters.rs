@@ -7,8 +7,15 @@ use super::Point;
 use crate::map::{Area, BuildingKind, Crop, Object, ObjectKind};
 
 mod hill;
+mod hospital;
 mod ministries;
+mod moved;
 mod plantation;
+mod port;
+mod quarry;
+
+#[cfg(test)]
+pub(crate) use port::inside as inside_the_port;
 
 pub(crate) use hill::HILLS;
 
@@ -18,7 +25,8 @@ pub(crate) struct Standing {
     pub(crate) kind: BuildingKind,
     /// The middle of its ground.
     pub(crate) at: Point,
-    /// Which way its front looks: towards a street that is less than 20 m away.
+    /// Which way its front looks: towards a street that is less than 20 m away, but for what stands
+    /// inside the port.
     pub(crate) towards: (f32, f32),
 }
 
@@ -63,7 +71,13 @@ pub(super) fn standing() -> impl Iterator<Item = Standing> {
         plantation::STANDING.as_slice(),
         ministries::STANDING.as_slice(),
     ];
-    lists.into_iter().flatten().copied()
+    lists
+        .into_iter()
+        .flatten()
+        .copied()
+        .chain(hospital::standing())
+        .chain(port::standing())
+        .chain(quarry::standing())
 }
 
 /// The plants of all fields, row by row. A quarter adds its fields here.

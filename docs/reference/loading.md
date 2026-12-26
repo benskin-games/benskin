@@ -37,6 +37,7 @@ little over the last 15% of that distance. So do its nearer looks, and the soft 
 | Goods in front of a shop | 25 m | 35 m | 130 m | 250 m |
 | Cones, pots and branches | 25 m | 35 m | 130 m | 250 m |
 | Trees | 250 m | 250 m | 250 m | 250 m |
+| Open gates, fences and wrecks | 220 m | 220 m | 380 m | 380 m |
 | What people keep beside their houses | - | - | 85 m | 130 m |
 | The goods of a market | - | - | 200 m | 200 m |
 

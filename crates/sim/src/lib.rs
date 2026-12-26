@@ -1,6 +1,7 @@
 //! Rules of Benskin, free of any engine so thousands of days can run in a second.
 
 pub mod night;
+pub mod standards;
 
 pub mod grass;
 
@@ -56,6 +57,7 @@ pub mod region;
 pub mod relief;
 pub mod riding;
 pub mod runaway;
+pub mod scrapyards;
 pub mod seeds;
 pub mod shock;
 pub mod shop;

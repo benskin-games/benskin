@@ -36,6 +36,7 @@ pub(crate) use play::floor;
 pub use play::climbing;
 pub use play::drenched;
 pub use play::games;
+pub use play::good_name;
 pub use play::seeds;
 pub use play::soiled;
 pub use play::washing;

@@ -10,7 +10,7 @@ use benskin_sim::{
     },
     crash::Obstacle,
     crossing as people,
-    map::{Area, VehicleKind},
+    map::VehicleKind,
 };
 use bevy::prelude::*;
 
@@ -100,10 +100,7 @@ pub(crate) fn road(shape: &Shape, town: &Town, at: (f32, f32)) -> f32 {
 /// A car on its lane at this place along it, with its tyres on the road or on a speed bump.
 fn place_on(kind: VehicleKind, lane: &Lane, along: f32, shape: &Shape, town: &Town) -> Transform {
     let at = lane.at(along);
-    // Each tyre asks for many heights, and the ground of a whole town answers slowly.
-    let half = kind.size().0;
-    let shape = Shape(shape.0.within(&Area::around(at, (half, half))));
-    standing::on_its_tyres(kind, at, lane.ahead(along), |at| road(&shape, town, at))
+    standing::on_its_tyres(kind, at, lane.ahead(along), |at| road(shape, town, at))
 }
 
 /// Lets some cars drive on the main roads.

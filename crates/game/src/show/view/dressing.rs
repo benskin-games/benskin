@@ -138,17 +138,30 @@ pub(super) fn dress_the_map(
         commands.entity(entity).insert(look.unwrap_or_else(|| far_look(&shape, stretch)));
     }
     if let Some(entity) = yards.iter().next() {
-        let look = Mesh3d(meshes.add(level));
         commands.entity(entity).insert((
-            look,
+            FarGround { part: None, area: None, mesh: Arc::new(level.clone()) },
+            Mesh3d(meshes.add(level)),
             MeshMaterial3d(earth.0.clone()),
             NotShadowCaster,
             not_mirrored(),
         ));
         for hill in hills {
-            show_on_a_hill(&mut commands.entity(entity), &mut meshes, &earth, hill);
+            let far = from_far(&hill);
+            let area = Some(Area::around(hill.0, (0.0, 0.0)));
+            let mut look = commands.spawn((
+                Name::new("Yards on a hill"),
+                FarGround { part: None, area, mesh: Arc::new(far) },
+                Transform::default(),
+                Visibility::default(),
+            ));
+            show_on_a_hill(&mut look, &mut meshes, &earth, hill);
         }
     }
+}
+
+/// The ground of a hill with few triangles, with its corners where they are on the map.
+fn from_far(((x, z), [_, far]): &((f32, f32), [Mesh; 2])) -> Mesh {
+    far.clone().translated_by(Vec3::new(*x, 0.0, *z))
 }
 
 /// Shows ground on a hill with its shape from near, and with fewer triangles from far.
@@ -220,18 +233,15 @@ pub(super) fn join_the_far_look(
         let level = off_the_hills(&town.0, &level);
         let level = (!level.is_empty()).then(|| level_mesh(&shape.0, &level));
         let near = joined(of(true).map(|(_, _, look, _)| look.hanging.clone()).chain(level));
-        let from_far = hills
-            .iter()
-            .map(|((x, z), [_, far])| far.clone().translated_by(Vec3::new(*x, 0.0, *z)));
-        let distant = joined(near.clone().into_iter().chain(from_far));
-        for (old, _) in ground.iter().filter(|(_, ground)| ground.part == part) {
+        let distant = joined(near.clone().into_iter().chain(hills.iter().map(from_far)));
+        for (old, _) in ground.iter().filter(|(_, ground)| ground.part == Some(part)) {
             commands.entity(old).despawn();
         }
         let areas = far.iter().filter_map(|&(it, _)| Some(stretches.get(it).ok()?.1.area()));
         if let Some((mesh, area)) = distant.zip(areas.reduce(Area::with)) {
             let mut look = commands.spawn((
                 Name::new("Far ground"),
-                FarGround { part, area, mesh: Arc::new(mesh) },
+                FarGround { part: Some(part), area: Some(area), mesh: Arc::new(mesh) },
                 Transform::default(),
                 Visibility::default(),
             ));

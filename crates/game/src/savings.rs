@@ -6,6 +6,7 @@
 mod mud;
 mod names;
 mod place;
+mod told;
 
 use std::sync::Arc;
 
@@ -22,12 +23,13 @@ use benskin_sim::{
 use bevy::prelude::*;
 
 pub(crate) use self::names::{item_name, part_name};
-use self::{mud::Mud, place::place};
+use self::{mud::Mud, place::place, told::Told};
 use crate::{
     bike::{self, Bike, Fitted},
     client::{self, Client},
     drunk::HowDrunk,
     games::OpenGame,
+    good_name::Driving,
     ground::{Shape, Town},
     parts::Damage,
     ports::TextStore,
@@ -71,6 +73,8 @@ pub(crate) struct Savings {
     slept: Option<Place>,
     /// How drunk the driver is, in hundredths of a beer.
     drunk: u32,
+    /// What the last clients say about the driver.
+    told: Told,
 }
 
 impl Savings {
@@ -89,6 +93,7 @@ impl Savings {
             text += &format!("broken {}\n", part_name(part));
         }
         text += &self.mud.to_text();
+        text += &self.told.to_text();
         if let Loan::OldBike { waits } = self.loan {
             text += "lent bike\n";
             for item in Item::ALL.into_iter().filter(|&item| waits.has(item)) {
@@ -128,6 +133,7 @@ impl Savings {
                 "map" => saved.region = Region::from_key(value).unwrap_or_default(),
                 "has" => saved.kit = item(value).map_or(saved.kit, |item| saved.kit.with(item)),
                 "mud" => saved.mud = Mud::from_text(value),
+                "driving" => saved.told = Told::from_text(value),
                 "tired" => saved.tired = Fatigue::of_minutes(value.parse().unwrap_or_default()),
                 "slept" => saved.slept = place(value),
                 "drunk" => saved.drunk = value.parse().unwrap_or_default(),
@@ -198,6 +204,7 @@ impl Plugin for SavingsPlugin {
             .insert_resource(Purse::with(saved.wallet))
             .insert_resource(DaysBefore(saved.days))
             .init_resource::<DriverShoes>()
+            .init_resource::<Driving>()
             .insert_resource(WokeUp(saved.tired))
             .insert_resource(Store(Arc::clone(&self.store)))
             // The day and the bike are there by then.
@@ -248,7 +255,7 @@ fn bring_back(
     asked_hour: Option<Res<FirstHour>>,
     (mut day, mut drunk): (ResMut<Day>, ResMut<HowDrunk>),
     bike: Single<(&mut Fitted, &mut Damage, &mut Lent, &mut Soiled), With<Bike>>,
-    mut shoes: ResMut<DriverShoes>,
+    (mut shoes, mut driving): (ResMut<DriverShoes>, ResMut<Driving>),
 ) {
     let (mut fitted, mut damage, mut lent, mut soiled) = bike.into_inner();
     fitted.0 = saved.kit;
@@ -256,6 +263,7 @@ fn bring_back(
     lent.0 = saved.loan;
     soiled.0 = saved.mud.dirt();
     shoes.0 = soiled.0;
+    driving.0 = saved.told.record();
     drunk.0 = Drunk::after(saved.drunk as f32 / 100.0);
     if asked_hour.is_none() {
         *day = weather::morning_after(saved.days, &seeds, &prices.0);
@@ -297,12 +305,12 @@ fn is_first_ride(slept: Option<Res<Slept>>, clients: Query<(), With<Client>>) ->
 }
 
 type When<'w> = (Res<'w, Purse>, Res<'w, DaysBefore>, Res<'w, Day>);
-type Who<'w> = (Res<'w, Town>, Res<'w, HowDrunk>, Res<'w, WokeUp>);
+type Who<'w> = (Res<'w, Town>, Res<'w, HowDrunk>, Res<'w, WokeUp>, Res<'w, Driving>);
 
 /// During a chase the player rides the bike of a colleague. The game saves nothing until it is clear
 /// which bike the player has.
 fn save(
-    ((purse, days, day), (town, drunk, woke_up)): (When, Who),
+    ((purse, days, day), (town, drunk, woke_up, driving)): (When, Who),
     bike: Single<(&Fitted, &Damage, &Lent, &Soiled), With<Bike>>,
     stolen: Query<&StolenBike>,
     (slept, washing): (Option<Res<Slept>>, Res<Washing>),
@@ -326,6 +334,7 @@ fn save(
         region: town.0.region,
         slept: slept.and_then(|slept| slept.0),
         drunk: (drunk.0.beers() * 100.0) as u32,
+        told: Told::of(driving.0),
     };
     if now.without_the_hour() == known.without_the_hour() {
         return;
@@ -354,6 +363,7 @@ mod tests {
             region: Region::MarketTown,
             slept: Some(Place { x: -1_250, z: 30, turn: 91, region: Region::MountainTown }),
             drunk: 250,
+            told: Told::from_text("83"),
         };
         assert_eq!(Savings::from_text(&saved.to_text()), saved);
         let full = Savings {

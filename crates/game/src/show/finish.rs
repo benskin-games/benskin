@@ -77,7 +77,7 @@ impl ModelDetail {
     /// Whether the relief shows on this level.
     #[must_use]
     pub fn has_relief(self, level: Level) -> bool {
-        self.relief.unwrap_or(level >= Level::Medium)
+        self.relief.unwrap_or(level >= Level::Light)
     }
 
     /// Whether round things have more triangles on this level.
@@ -100,7 +100,7 @@ const RED_DUST: Vec3 = Vec3::new(0.45, 0.19, 0.08);
 #[derive(Asset, AsBindGroup, TypePath, Debug, Clone, Default)]
 pub(crate) struct Finish {
     #[uniform(100)]
-    show: Show,
+    pub(crate) show: Show,
     /// Photos of real walls, roofs and boards, one on each layer: `wall_photos.rs`.
     #[texture(101, dimension = "2d_array")]
     #[sampler(102)]
@@ -109,14 +109,16 @@ pub(crate) struct Finish {
 
 /// The browser needs the size of a uniform to be a multiple of 16 bytes: here, four numbers.
 #[derive(ShaderType, Debug, Clone, Copy)]
-struct Show {
+pub(crate) struct Show {
     /// How much of the detail shows, from 0 to 1, then the dust on the walls, linear.
     both: Vec4,
+    /// The share of the sunlight that the shade takes away, from 0 to 1, then nothing.
+    pub(crate) shade: Vec4,
 }
 
 impl Default for Show {
     fn default() -> Self {
-        Self { both: RED_DUST.extend(0.0).wxyz() }
+        Self { both: RED_DUST.extend(0.0).wxyz(), shade: Vec4::ZERO }
     }
 }
 
@@ -271,7 +273,7 @@ mod tests {
     #[test]
     fn the_level_decides_the_detail_until_the_player_does() {
         let usual = ModelDetail::default();
-        assert!(!usual.has_relief(Level::Light) && usual.has_relief(Level::Medium));
+        assert!(!usual.has_relief(Level::Least) && usual.has_relief(Level::Light));
         assert!(!usual.is_round(Level::Medium) && usual.is_round(Level::Strong));
         let asked = ModelDetail { relief: Some(true), round: Some(false) };
         assert!(asked.has_relief(Level::Least) && !asked.is_round(Level::Full));

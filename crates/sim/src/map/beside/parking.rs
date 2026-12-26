@@ -7,7 +7,7 @@ use crate::{
         StreetLamp, Vehicle, street::apart,
     },
     relief::Relief,
-    warnings,
+    scrapyards, warnings,
 };
 
 /// The way that stays free between a vehicle and a house, and between it and a pole, in metres.
@@ -108,6 +108,7 @@ impl Map {
             // A bike that slips behind the goods must be able to come out again.
             let way = if it.kind == BuildingKind::Goods { BEHIND_GOODS } else { from_a_house };
             !it.area.overlaps(area.grown(way))
+                && !it.area.grown(it.kind.free_around()).overlaps(area)
         };
         let clear = area.grown(from_a_pole);
         let near_a_crossing = area.grown(POLE_FREE);
@@ -120,6 +121,7 @@ impl Map {
             && self.counters().all(|it| !area.overlaps(Area::around(it, AROUND_A_STOP)))
             && buildings.iter().all(leaves_a_way)
             && self.shortcuts.iter().all(|it| !it.free().overlaps(area))
+            && scrapyards::yards(&self.places).iter().all(|it| it.is_clear_of(area))
             && lamps.iter().all(|it| !clear.contains(it.at.0, it.at.1))
             && objects.iter().filter_map(Object::solid).all(|it| !clear.overlaps(it))
             // The slowest question comes last.

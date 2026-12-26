@@ -1,7 +1,12 @@
 //! What someone who waves pays, over their head, with the length of the normal way. So the player
-//! compares clients before one gets on.
+//! compares clients before one gets on. In a rich quarter it also says what they add for a clean bike
+//! and a good driver, or why they add little.
 
-use benskin_sim::{region::Region, story::Language};
+use benskin_sim::{
+    region::Region,
+    standards::{Bonus, Lacks},
+    story::Language,
+};
 use bevy::prelude::*;
 
 use crate::{
@@ -18,7 +23,7 @@ use crate::{
 };
 
 // Sizes are in logical pixels.
-const WIDTH: f32 = 320.0;
+const WIDTH: f32 = 440.0;
 const HEIGHT: f32 = 30.0;
 /// Between the head and the tag, in metres.
 const ABOVE: f32 = 0.55;
@@ -27,10 +32,11 @@ const ABOVE: f32 = 0.55;
 #[derive(Component)]
 struct Tag(Entity);
 
-/// The price, and the length of the way.
+/// The price, what the client adds to it, and the length of the way.
 #[derive(Component, Clone, Copy)]
 enum Part {
     Price,
+    Bonus,
     Way,
 }
 
@@ -86,7 +92,11 @@ fn hang(
                     ..default()
                 },
                 BackgroundColor(CHARCOAL.with_alpha(PLATE)),
-                children![part(Part::Price, RIPE_PLANTAIN), part(Part::Way, CREAM)],
+                children![
+                    part(Part::Price, RIPE_PLANTAIN),
+                    part(Part::Bonus, RIPE_PLANTAIN),
+                    part(Part::Way, CREAM)
+                ],
             )],
         ));
     }
@@ -121,18 +131,29 @@ fn write(
     children: Query<&Children>,
     mut texts: Query<(&Part, &mut Text)>,
 ) {
+    let language = language.as_deref().map_or(Language::Fr, |it| it.0);
     for (entity, tag) in &tags {
         let Ok((agreed, beyond)) = agreed.get(tag.0) else { continue };
         for child in children.iter_descendants(entity) {
             let Ok((part, mut text)) = texts.get_mut(child) else { continue };
             text.set_if_neq(Text(match part {
                 Part::Price => price(agreed),
-                Part::Way => {
-                    let language = language.as_deref().map_or(Language::Fr, |it| it.0);
-                    way(agreed.metres(), beyond.map(|it| it.0), language)
-                }
+                Part::Bonus => bonus(agreed.bonus(), language),
+                Part::Way => way(agreed.metres(), beyond.map(|it| it.0), language),
             }));
         }
+    }
+}
+
+/// What the client adds, or what keeps them from it. Nothing where nobody looks at the bike.
+fn bonus(bonus: Bonus, language: Language) -> String {
+    match bonus.lacks {
+        Some(Lacks::CleanBike) => in_language(language, "moto sale", "dirty bike").into(),
+        Some(Lacks::GoodRecord) => {
+            in_language(language, "clients mécontents", "unhappy clients").into()
+        }
+        None if bonus.share < 0.005 => String::new(),
+        None => format!("+{:.0}\u{a0}%", bonus.share * 100.0),
     }
 }
 
@@ -167,6 +188,15 @@ mod tests {
         assert_eq!(length(83.0), "80\u{a0}m");
         assert_eq!(length(998.0), "1.0\u{a0}km");
         assert_eq!(length(4_260.0), "4.3\u{a0}km");
+    }
+
+    #[test]
+    fn a_bonus_says_how_much_or_what_is_missing() {
+        let says = |share, lacks| bonus(Bonus { share, lacks }, Language::Fr);
+        assert_eq!(says(0.0, None), "");
+        assert_eq!(says(0.36, None), "+36\u{a0}%");
+        assert_eq!(says(0.1, Some(Lacks::CleanBike)), "moto sale");
+        assert_eq!(says(0.1, Some(Lacks::GoodRecord)), "clients mécontents");
     }
 
     #[test]
