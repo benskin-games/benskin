@@ -8,7 +8,7 @@ use benskin::{
     bike::{Bike, Controls},
     client::{Client, Passenger},
     ground::Shape,
-    moving::{Everyone, Fallen, Moves, Pile},
+    moving::{Event, Everyone, Fallen, Happened, Moves, Pile},
     purse::Purse,
     riders::{RidersPlugin, Traffic, Waving},
     rides::GoesTo,
@@ -171,6 +171,31 @@ fn a_thing_that_fell_is_picked_up_at_a_stop_beside_it() {
     hold(&mut app, STAY, LONG_STOP);
     assert_eq!(count::<Fallen>(&mut app), 0);
     assert_eq!(moves(&mut app).on_the_rack(), Luggage::Suitcases.pieces());
+}
+
+#[test]
+fn the_load_leans_before_anything_falls_and_a_stop_ties_the_ropes() {
+    let mut app = moving_house(Luggage::Household);
+    let told = |app: &mut App| -> Vec<Event> {
+        let mut messages = app.world_mut().resource_mut::<Messages<Happened>>();
+        messages.drain().map(|it| it.event).collect()
+    };
+    for speed in [2.0, 0.0].into_iter().cycle().take(40) {
+        put_the_bike(&mut app, Vec2::new(0.0, -10.0), speed);
+        hold(&mut app, Controls { throttle: 0.3, steer: 0.0 }, 1);
+        if told(&mut app).contains(&Event::Leans) {
+            break;
+        }
+    }
+    assert!(moves(&mut app).loose() >= 0.5, "{}", moves(&mut app).loose());
+    assert_eq!(count::<Fallen>(&mut app), 0, "it only leans");
+    let mut tied = false;
+    for _ in 0..3 * LONG_STOP {
+        hold(&mut app, STAY, 1);
+        tied |= told(&mut app).contains(&Event::Tied);
+    }
+    assert!(tied);
+    assert_eq!(moves(&mut app).loose(), 0.0);
 }
 
 /// The money for a move that ends at once, after this many things fell.

@@ -132,7 +132,7 @@ impl Moves {
         Some(piece)
     }
 
-    /// The driver puts it back on the rack.
+    /// The driver puts it back on the rack: on top, for he does not unpack the rest at the roadside.
     fn put_back(&mut self, piece: Piece) {
         if let Some(at) = self.missing.iter().position(|&it| it == piece) {
             self.missing.remove(at);
