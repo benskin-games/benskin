@@ -331,7 +331,7 @@ steel frame of the transformer yard, beside the power station. `crates/sim/src/p
 Each pylon looks for the nearest free place by itself, 135 m from the last one at most. It keeps off
 roads, houses, trees, shortcuts and parked vehicles. The wires hang over every roof, tree and street pole. A
 test checks this, so a tall new building under the line makes it fail. On a hill the pylons and their wires
-stand higher. `crates/game/src/show/pylons.rs` draws them.
+stand higher. `crates/game/src/show/pylons.rs` draws them: up to 700 m away on a light level.
 
 ## Shortcuts
 
