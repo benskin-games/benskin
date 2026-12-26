@@ -108,7 +108,7 @@ impl Look {
             // Through the doors below the glass.
             (BuildingKind::Cathedral, _) => &[(2.6, 9.0)],
             // Through the porch.
-            (BuildingKind::RoundChurch, _) => &[(1.88, 7.2)],
+            (BuildingKind::RoundChurch, _) => &[(1.95, 7.2)],
             (BuildingKind::TownHall, _) => &[(0.0, 4.2)],
             // The middle one of its three ways in.
             (BuildingKind::CoveredMarket, _) => &[(-1.72, 3.2)],

@@ -206,7 +206,7 @@ impl BuildingKind {
             Self::LeleMonument => (6.1, 6.1, 7.7),
             Self::TownHall => (28.1, 11.8, 7.2),
             Self::Cathedral => (23.0, 28.1, 21.8),
-            Self::RoundChurch => (27.6, 25.4, 18.1),
+            Self::RoundChurch => (27.6, 25.42, 18.1),
             Self::ParadeStand => (23.3, 9.6, 8.0),
             Self::OldWagon => (17.0, 2.6, 3.6),
             Self::StadiumStand => (46.4, 13.1, 9.9),
