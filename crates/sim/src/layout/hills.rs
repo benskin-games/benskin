@@ -52,6 +52,15 @@ mod tests {
     }
 
     #[test]
+    fn every_hill_stays_away_from_the_water() {
+        let map = Map::first(21);
+        for hill in &HILLS {
+            let (x, z) = hill.middle;
+            assert!(!map.waters.is_near(x, z, hill.radius + 6.0), "{hill:?}");
+        }
+    }
+
+    #[test]
     fn no_hill_leaves_a_step_at_the_edge_of_the_ground() {
         let map = Map::first(21);
         let relief = Relief::of(&map);
