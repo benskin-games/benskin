@@ -9,6 +9,8 @@ const BESIDE_GOODS: f32 = 1.2;
 const PUDDLE_BESIDE_GOODS: f32 = 3.0;
 /// No hole of a street is closer than this to a river or its bridge, in metres.
 const NO_HOLE: f32 = 12.0;
+/// How far beside the middle of a road its holes lie, at most, as a share of half its width.
+const PITS: f32 = 0.45;
 
 /// A hole in a street that the map digs.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -107,7 +109,7 @@ impl Map {
                     0.15..0.75 => Some(Source::Rain),
                     _ => None,
                 };
-                let across = 1.8 * (2.0 * rng.f32() - 1.0);
+                let across = PITS * street.half_width * (2.0 * rng.f32() - 1.0);
                 let at = street.point(along, across);
                 let free_of_goods = water.map_or(BESIDE_GOODS, |_| PUDDLE_BESIDE_GOODS);
                 let near = |other: &(f32, f32)| (other.0 - at.0).hypot(other.1 - at.1) < 12.0;

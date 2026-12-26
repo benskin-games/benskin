@@ -51,8 +51,8 @@ is that of the file without `-small`: `zebu-black` for `zebu-black-small.png`. T
 `assets/textures/manifest.toml` at the start. A texture that it does not name keeps the small size
 that its model holds. A model also shows that one until a larger size than 64 px is there.
 
-`just play` brings 104 textures of people, animals, vehicles and ministries, at 2048 px. That is
-about 340 MB, once.
+`just play` brings 113 textures of people, animals, vehicles, ministries and earth houses, at 2048 px. That is
+about 350 MB, once.
 [large-textures.txt](../../scripts/large-textures.txt) names the commit and the SHA-256 of each. A
 model that changes needs its new line there, and a test says so. Without a network, the game plays
 with the small textures.

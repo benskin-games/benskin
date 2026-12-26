@@ -22,7 +22,7 @@ use crate::{
     mirror::Eye,
     onlookers,
     pedestrians::hand_over,
-    quality::QualityChoice,
+    quality::{self, QualityChoice},
     runaway, townsfolk, way_home,
 };
 
@@ -30,6 +30,7 @@ mod clips;
 mod coats;
 mod far;
 mod files;
+mod in_water;
 mod model;
 mod stepping;
 mod weld;
@@ -137,6 +138,8 @@ impl Plugin for WalkingPlugin {
                     choose_the_look,
                     thin_out_the_far,
                     wear_coats,
+                    in_water::show,
+                    in_water::keep_the_coat,
                     hand_over,
                     face_ahead,
                     step,
@@ -152,16 +155,18 @@ impl Plugin for WalkingPlugin {
 fn load(
     assets: Res<AssetServer>,
     tier: Option<Res<QualityChoice>>,
-    mut models: ResMut<Models>,
+    (mut models, mut copies): (ResMut<Models>, ResMut<LightCopies>),
     new: Query<&Model, Added<Model>>,
 ) {
-    let level = tier.map(|tier| tier.level());
+    let level = tier.as_ref().map(|tier| tier.level());
+    let shown = quality::now(tier);
     let models = &mut *models;
     let mut wanted =
         std::mem::take(models.wanted.get_mut().unwrap_or_else(PoisonError::into_inner));
     wanted.extend(&new);
     for model in wanted {
         models.files.entry(model).or_insert_with(|| assets.load(model.file_on(level)));
+        copies.expect(model, shown, &assets);
     }
 }
 

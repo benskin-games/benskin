@@ -1,4 +1,5 @@
-//! On the lowest levels, the parts of the player's bike go to the graphics chip as one mesh.
+//! On the lowest levels, and on every level while it is muddy, the parts of the player's bike go to the
+//! graphics chip as one mesh.
 //!
 //! Each part keeps its entity, its name and its movement: the joined mesh follows every part as a
 //! skin follows bones. So a part still turns, bends, hides and breaks by itself.
@@ -6,21 +7,27 @@
 use benskin_sim::quality::Level;
 use bevy::{
     camera::visibility::{NoFrustumCulling, RenderLayers, VisibilitySystems},
+    math::Affine3A,
     mesh::{
         MeshVertexAttributeId, VertexAttributeValues,
         skinning::{SkinnedMesh, SkinnedMeshInverseBindposes},
     },
     prelude::*,
+    transform::TransformSystems,
 };
 
 use crate::{
+    bike::Bike,
     bike_in_water,
     bike_view::{BikeModel, HasParts},
+    mud_view::{self, Muddy},
     quality::QualityChoice,
+    soiled::Soiled,
     travel::Stays,
 };
 
-/// Joins the parts of the bike on the levels that need few draw calls.
+/// Joins the parts of the bike on the levels that need few draw calls, and shows the mud on it. It needs
+/// `MudViewPlugin`.
 pub struct BikeJoinedPlugin;
 
 impl Plugin for BikeJoinedPlugin {
@@ -30,6 +37,7 @@ impl Plugin for BikeJoinedPlugin {
             (sort_the_parts, join.run_if(resource_changed::<Groups>), bike_in_water::show)
                 .chain()
                 .after(VisibilitySystems::VisibilityPropagate)
+                .after(TransformSystems::Propagate)
                 .before(VisibilitySystems::CheckVisibility)
                 .run_if(resource_exists::<QualityChoice>),
         );
@@ -73,6 +81,8 @@ impl Groups {
     }
 }
 
+/// The model whose parts show.
+type TheModel = (With<BikeModel>, With<HasParts>);
 type Part =
     (&'static Mesh3d, &'static MeshMaterial3d<StandardMaterial>, &'static InheritedVisibility);
 type OneByOne = (Without<SkinnedMesh>, Without<Joined>);
@@ -82,13 +92,14 @@ fn sort_the_parts(
     quality: Res<QualityChoice>,
     meshes: Res<Assets<Mesh>>,
     mut changes: MessageReader<AssetEvent<Mesh>>,
-    models: Query<Entity, (With<BikeModel>, With<HasParts>)>,
-    children: Query<&Children>,
-    parts: Query<Part, OneByOne>,
+    models: Query<Entity, TheModel>,
+    (children, parts): (Query<&Children>, Query<Part, OneByOne>),
+    muddy: Query<&Soiled, With<Bike>>,
     mut groups: ResMut<Groups>,
 ) {
     let mut now = Groups::default();
-    if quality.level() <= Level::Medium {
+    let is_muddy = muddy.iter().any(|soiled| mud_view::is_dirty(&soiled.0));
+    if quality.level() <= Level::Medium || is_muddy {
         for model in &models {
             now.0.extend(groups_in(children.iter_descendants(model), &parts, &meshes));
         }
@@ -108,11 +119,11 @@ fn sort_the_parts(
 fn join(
     mut commands: Commands,
     groups: Res<Groups>,
-    mut meshes: ResMut<Assets<Mesh>>,
-    mut poses: ResMut<Assets<SkinnedMeshInverseBindposes>>,
+    (mut meshes, mut poses): (ResMut<Assets<Mesh>>, ResMut<Assets<SkinnedMeshInverseBindposes>>),
     materials: Query<&MeshMaterial3d<StandardMaterial>>,
-    joined: Query<Entity, With<Joined>>,
-    together: Query<Entity, With<DrawnTogether>>,
+    (looks, mut paints): (Res<Assets<StandardMaterial>>, ResMut<Assets<Muddy>>),
+    (models, places): (Query<Entity, TheModel>, Query<&GlobalTransform>),
+    (joined, together): (Query<Entity, With<Joined>>, Query<Entity, With<DrawnTogether>>),
 ) {
     for entity in &joined {
         commands.entity(entity).despawn();
@@ -121,9 +132,18 @@ fn join(
         // The part may have left with its bike.
         commands.entity(part).try_remove::<(DrawnTogether, RenderLayers)>();
     }
+    let model = models.iter().next().and_then(|model| places.get(model).ok());
+    let from_the_world = model.map_or(Affine3A::IDENTITY, |model| model.affine().inverse());
     for group in &groups.0 {
-        let Some(mesh) = joined_mesh(&group.parts, &meshes) else { continue };
+        let Some(mut mesh) = joined_mesh(&group.parts, &meshes) else { continue };
         let joints: Vec<_> = group.parts.iter().map(|&(part, _)| part).collect();
+        let on_the_model: Vec<_> = joints
+            .iter()
+            .map(|&part| {
+                places.get(part).map_or(Affine3A::IDENTITY, |it| from_the_world * it.affine())
+            })
+            .collect();
+        mud_view::mark_the_bike(&mut mesh, &on_the_model);
         // Every part keeps its vertices in its own space, so nothing has to be undone.
         let poses = poses.add(vec![Mat4::IDENTITY; joints.len()]);
         let Some(material) = joints.first().and_then(|&part| materials.get(part).ok()) else {
@@ -137,7 +157,7 @@ fn join(
             Name::new("Joined bike parts"),
             Joined,
             Mesh3d(meshes.add(mesh)),
-            material.clone(),
+            mud_view::of_the_bike(&material.0, &looks, &mut paints),
             SkinnedMesh { inverse_bindposes: poses, joints },
             // The player's bike is in nearly every picture, and its bounds change as it moves.
             NoFrustumCulling,
@@ -157,7 +177,8 @@ fn groups_in(
     for entity in entities {
         let Ok((mesh, material, visibility)) = parts.get(entity) else { continue };
         let Some(shape) = meshes.get(mesh) else { continue };
-        if !visibility.get() || shape.indices().is_none() {
+        // A shape that is only on the graphics chip cannot be read.
+        if !visibility.get() || !shape.try_indices().is_ok_and(|order| !order.is_empty()) {
             continue;
         }
         let attributes = shape.attributes().map(|(attribute, _)| attribute.id).collect();

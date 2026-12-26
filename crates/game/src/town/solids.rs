@@ -11,6 +11,7 @@ use super::{FOOT, arena, campus};
 use crate::parts::{WORKSHOP_BEHIND, WORKSHOP_SIZE};
 
 mod plans;
+mod roots;
 
 /// A solid part, seen from the origin of its building.
 pub(crate) type Solid = (Vec3, Quat, Collider);
@@ -48,15 +49,29 @@ pub(crate) fn of(kind: BuildingKind, variant: u8, height: f32) -> Vec<Solid> {
         BuildingKind::Floodlight => arena::mast(),
         BuildingKind::MarketHall => market_hall(height),
         BuildingKind::Monument => monument(height),
+        BuildingKind::RiderMonument => on_a_round_foot((4.4, 0.14), 3.65, height),
+        BuildingKind::DrumMonument => drums(height),
         BuildingKind::CouncilHall => council_hall(height),
         // The kerb, the plants, and the feet of the poles.
         BuildingKind::CarvedPoles => [(5.0, 0.5), (4.6, 1.8), (2.4, height)]
             .map(|(far, top)| round(Vec2::ZERO, far, top))
             .to_vec(),
+        // The wave under the boat, and the foot of the statue at the market.
+        BuildingKind::FisherStatue => vec![round(Vec2::new(-0.6, 0.0), 1.7, height)],
+        BuildingKind::TraderStatue => vec![round(Vec2::ZERO, 1.07, height)],
+        BuildingKind::OldBaobab => roots::baobab(height),
+        BuildingKind::KapokTree => roots::kapok(height),
+        // Their leaves give way.
+        BuildingKind::CocoaTree => vec![round(Vec2::ZERO, 0.2, height)],
+        BuildingKind::BananaTree => vec![round(Vec2::new(-0.13, 0.0), 0.25, height)],
         BuildingKind::Scrapyard => {
             let mut parts = built(&plans::SCRAPYARD, height);
             parts.extend(plans::OLD_BIKES.map(|(from, to)| old_bike(from.into(), to.into())));
             parts
+        }
+        BuildingKind::RoundChurch => {
+            let floor = round_floor(Vec2::new(1.87, -0.85), 11.1, 23, 0.59);
+            built(&plans::ROUND_CHURCH, height).into_iter().chain(floor).collect()
         }
         BuildingKind::WaterTower => {
             const FLOOR: (Vec2, f32, f32) = (Vec2::new(-0.06, 0.0), 3.4, 0.35);
@@ -202,12 +217,37 @@ fn round(at: Vec2, radius: f32, top: f32) -> Solid {
 
 /// The round steps, the foot of the monument, and three stones.
 fn monument(height: f32) -> Vec<Solid> {
-    const STEPS: (f32, f32) = (4.6, 0.33);
-    const FEET: f32 = 2.45;
     const STONES: [(f32, f32); 3] = [(-3.76, -0.53), (0.33, 3.59), (1.4, -3.61)];
-    let stones = STONES.map(|at| round(at.into(), 0.3, 0.7));
-    let steps = round_floor(Vec2::ZERO, STEPS.0, 23, STEPS.1);
-    steps.into_iter().chain([round(Vec2::ZERO, FEET, height)]).chain(stones).collect()
+    let mut parts = on_a_round_foot((4.6, 0.33), 2.45, height);
+    parts.extend(STONES.map(|at| round(at.into(), 0.3, 0.7)));
+    parts
+}
+
+/// A monument on a round foot, with a step around it of this radius and height.
+fn on_a_round_foot(step: (f32, f32), foot: f32, height: f32) -> Vec<Solid> {
+    let step = round_floor(Vec2::ZERO, step.0, 23, step.1);
+    step.into_iter().chain([round(Vec2::ZERO, foot, height)]).collect()
+}
+
+/// The four drums as one block with twelve corners, on a round foot with a step around it.
+fn drums(height: f32) -> Vec<Solid> {
+    const AROUND: [(f32, f32); 12] = [
+        (3.77, 0.47),
+        (2.32, 2.98),
+        (1.38, 3.53),
+        (-1.16, 3.53),
+        (-2.81, 2.57),
+        (-3.16, 1.97),
+        (-3.16, 1.0),
+        (-1.85, -1.0),
+        (0.2, -2.25),
+        (1.75, -2.25),
+        (3.37, -1.31),
+        (3.77, -0.61),
+    ];
+    let mut parts = on_a_round_foot((4.57, 0.14), 3.85, 0.48);
+    parts.extend(slab(&AROUND.map(|it| (it.into(), it.into())), 0.0, height));
+    parts
 }
 
 /// The walls, the floor, the ramps and the posts of the house with a veranda, where the model has

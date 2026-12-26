@@ -306,7 +306,7 @@ mod tests {
         assert_eq!(found.0.picked(), Some((0.0, 40.0)));
         pick(&mut found, &map, Vec2::new(4.0, 44.0), 10.0);
         assert_eq!(found.0.picked(), None);
-        pick(&mut found, &map, Vec2::new(-700.0, 0.0), 10.0);
+        pick(&mut found, &map, Vec2::new(-1_000.0, 0.0), 10.0);
         assert_eq!(found.0.picked(), None, "nobody rides there");
     }
 

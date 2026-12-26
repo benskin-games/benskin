@@ -1,8 +1,16 @@
 //! Where the streets meet, and how a rider goes from one place to the next.
 
+use fastrand::Rng;
+
 use super::{Map, ON_IT, apart};
 
 impl Map {
+    /// Random numbers that belong to one place, so that nothing new elsewhere changes them.
+    pub(super) fn numbers_of(&self, place: (f32, f32), what: u64) -> Rng {
+        let own = u64::from(place.0.to_bits()) << 32 | u64::from(place.1.to_bits());
+        Rng::with_seed(own ^ u64::from(self.seed) ^ what)
+    }
+
     /// Every place where streets cross or one leaves another, once. Where a lane only bends, a rider
     /// has nothing to choose.
     #[must_use]

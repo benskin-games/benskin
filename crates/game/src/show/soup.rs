@@ -232,7 +232,7 @@ impl Soup {
             }
         }
         let order = (0..corners.len() as u32).collect();
-        Mesh::new(PrimitiveTopology::TriangleList, RenderAssetUsages::default())
+        Mesh::new(PrimitiveTopology::TriangleList, RenderAssetUsages::RENDER_WORLD)
             .with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, corners)
             .with_inserted_attribute(Mesh::ATTRIBUTE_NORMAL, normals)
             .with_inserted_attribute(Mesh::ATTRIBUTE_COLOR, colors)
@@ -240,7 +240,8 @@ impl Soup {
     }
 
     /// The mesh. The colours are in its corners. Their opacity says what each triangle is made of,
-    /// and the texture coordinates are its place on the surface: `finish.wesl` reads both.
+    /// and the texture coordinates are its place on the surface: `finish.wesl` reads both. Its corners
+    /// leave RAM once the graphics chip has them.
     pub(crate) fn mesh(&self) -> Mesh {
         type Corner = ([u32; 3], [u32; 3], [u32; 4], [u32; 2]);
         let mut known: HashMap<Corner, u32> = HashMap::new();
@@ -271,7 +272,7 @@ impl Soup {
                 }));
             }
         }
-        Mesh::new(PrimitiveTopology::TriangleList, RenderAssetUsages::default())
+        Mesh::new(PrimitiveTopology::TriangleList, RenderAssetUsages::RENDER_WORLD)
             .with_inserted_indices(Indices::U32(order))
             .with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, corners)
             .with_inserted_attribute(Mesh::ATTRIBUTE_NORMAL, normals)

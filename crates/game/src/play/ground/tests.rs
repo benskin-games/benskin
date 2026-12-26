@@ -1,4 +1,4 @@
-use benskin_sim::map::Hill;
+use benskin_sim::{map::Hill, region::Region};
 
 use super::*;
 
@@ -22,7 +22,7 @@ fn little_ground_is_made_at_once() {
         let made = |stretch: &&Stretch| stretch.area.distance(x, z) < stretch.prepared_at();
         let made: usize = stretches.iter().filter(made).map(|stretch| stretch.pieces.len()).sum();
         println!("{made} pieces at {x}, {z}");
-        assert!(made <= 40, "{made} pieces at {x}, {z}");
+        assert!(made <= 52, "{made} pieces at {x}, {z}");
     }
 }
 
@@ -35,8 +35,22 @@ fn the_whole_map_has_ground_exactly_once() {
     let covered: f32 = squares.iter().map(|it| it.size().0 * it.size().1).sum();
     let map = street::map();
     let ground: f32 = map.ground.iter().map(|it| it.size().0 * it.size().1).sum();
-    // The main street is also in the area of the centre.
-    assert_eq!(covered, ground - 60.0 * 400.0);
+    assert_eq!(covered, ground);
+}
+
+#[test]
+fn the_main_street_of_every_map_ends_where_a_square_of_the_ground_ends() {
+    for region in Region::ALL {
+        let map = Map::of(region, street::SEED);
+        let (far, near) = grid::ends_of_the_strip(&map);
+        let beside = map.ground.iter().filter(|it| it.contains(0.0, far) || it.contains(0.0, near));
+        for area in beside {
+            for end in [far, near] {
+                let pieces = (end - area.low.1) / PIECE_LENGTH;
+                assert!((pieces - pieces.round()).abs() < 1e-3, "{region:?}: a hole at z = {end}");
+            }
+        }
+    }
 }
 
 #[test]

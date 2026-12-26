@@ -73,6 +73,21 @@ impl BridgeLook {
         Vec3::new(bridge.half_length / self.half_and_foot().0, 1.0, 1.0)
     }
 
+    /// The posts of its model that stand in the water: where they are along the bridge and across it,
+    /// and half their width.
+    pub(crate) fn posts(self) -> (&'static [f32], &'static [f32], f32) {
+        match self {
+            Self::Tar => (&[-3.15, 3.15], &[-4.05, -2.02, 0.0, 2.02, 4.05], 0.31),
+            // Two piers as long as the bridge is wide.
+            Self::Stone => (&[-2.84, 2.84], &[-3.45, 3.45], 0.79),
+            Self::Wood => (&[-6.1, -3.06, 0.0, 3.05, 6.09], &[-1.75, 0.0, 1.75], 0.13),
+            Self::WoodShort => (&[-3.0, 3.0], &[-1.75, 0.0, 1.75], 0.13),
+            Self::Path => (&[-6.4, -3.2, 0.0, 3.2, 6.4], &[-0.65, 0.65], 0.1),
+            Self::PathLong => (&[-9.6, -6.4, -3.2, 0.0, 3.2, 6.4, 9.6], &[-0.65, 0.65], 0.1),
+            Self::StoneShort | Self::TarShort => (&[], &[], 0.0),
+        }
+    }
+
     /// The size of a plain box in its place: nobody rides through it, so it is low.
     pub(super) fn size(self) -> Vec3 {
         Vec3::new(2.0 * self.half_and_foot().0, 0.02, 2.0)
@@ -102,7 +117,7 @@ mod tests {
     fn every_bridge_of_the_map_is_about_as_long_as_its_model() {
         for bridge in &street::map().waters.bridges {
             let look = BridgeLook::of(bridge);
-            assert!((0.95..1.3).contains(&look.stretched(bridge).x), "{bridge:?} is {look:?}");
+            assert!((0.95..1.5).contains(&look.stretched(bridge).x), "{bridge:?} is {look:?}");
         }
     }
 }

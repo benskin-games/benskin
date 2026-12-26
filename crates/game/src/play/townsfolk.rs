@@ -3,32 +3,37 @@
 //!
 //! They are not in `SimulationPlugin`: without this plugin, nobody strolls.
 
+mod bodies;
+
 use std::time::Duration;
 
 use benskin_sim::{
-    noise::Hearer,
     slip,
-    townsfolk::{Company, Does, Haunt, Haunts, Seen, Vehicle, Walker, share_outside, wanted},
+    townsfolk::{Company, Does, Haunt, HauntKind, Haunts, Seen, Vehicle, Walker, wanted},
     weather::Weather,
 };
 use bevy::{platform::collections::HashMap, prelude::*};
 
 use crate::{
     bike,
+    bystanders::{self, Astray, BystandersPlugin},
     cars::Car,
     crossing::RealBike,
     floor::Floor,
+    floored::Floored,
     footing::Footing,
     games::OpenGame,
     ground::Town,
     noise::{self, Hears},
     on_foot::{OnFoot, Player},
     seeds::{Behaviour, ReadSeeds, Seeds},
-    stir::Wades,
+    town::Things,
     travel::{MapStage, OnEachMap},
     way_home::{self, WaysHome},
     weather::Day,
 };
+
+use bodies::bodies;
 
 /// How often the game looks who is out.
 const LOOKS_EVERY: Duration = Duration::from_millis(250);
@@ -139,6 +144,9 @@ pub struct TownsfolkPlugin;
 
 impl Plugin for TownsfolkPlugin {
     fn build(&self, app: &mut App) {
+        if !app.is_plugin_added::<BystandersPlugin>() {
+            app.add_plugins(BystandersPlugin);
+        }
         app.init_resource::<Townsfolk>()
             .init_resource::<Seeds>()
             .init_resource::<Life>()
@@ -146,7 +154,11 @@ impl Plugin for TownsfolkPlugin {
             .add_systems(OpenGame, begin_again.after(ReadSeeds))
             .add_systems(
                 FixedUpdate,
-                (choose, come, think, live).chain().after(noise::listen).after(way_home::go_home),
+                (choose, come, think, live)
+                    .chain()
+                    .after(noise::listen)
+                    .after(way_home::go_home)
+                    .after(bystanders::go),
             );
     }
 }
@@ -177,6 +189,7 @@ fn choose(
     day: Option<Res<Day>>,
     player: Player,
     mut life: ResMut<Life>,
+    things: Option<Res<Things>>,
     mut there: Everyone,
 ) {
     life.until_next_look -= time.delta_secs();
@@ -186,7 +199,7 @@ fn choose(
     }
     life.until_next_look = LOOKS_EVERY.as_secs_f32();
     let share = |haunt: &Haunt| match &day {
-        Some(day) => share_outside(day.hour(), day.weather() == Weather::Rain, haunt.is_late),
+        Some(day) => haunt.share(day.hour(), day.weather() == Weather::Rain),
         None => 1.0,
     };
     let is_out = |number| there.iter().any(|it| it.1.haunt == number);
@@ -194,16 +207,31 @@ fn choose(
     for (entity, mut company) in &mut there {
         let at = Vec2::from(company.rule.members()[0].at);
         let away = at.distance(here);
-        let shall_stay = wanted.contains(&company.haunt);
+        if is_broken(things.as_deref(), &life.haunts.all()[company.haunt]) {
+            company.rule.get_up();
+        }
+        // Nobody vanishes from the ground.
+        let shall_stay = wanted.contains(&company.haunt) || company.rule.misses_someone();
         if away > folk.reach * LEAVES || (!shall_stay && is_behind(&player, at)) {
             leave(&mut commands, entity, &company);
         } else if !shall_stay && away < folk.reach {
             company.rule.go_home();
         }
     }
-    let is_new = |number: &usize| there.iter().all(|it| it.1.haunt != *number);
+    let is_new = |number: &usize| {
+        let haunt = &life.haunts.all()[*number];
+        there.iter().all(|it| it.1.haunt != *number) && !is_broken(things.as_deref(), haunt)
+    };
     // The first of them is the last in the queue, because it comes next.
-    life.queue = wanted.into_iter().rev().filter(is_new).collect();
+    let queue = wanted.into_iter().rev().filter(is_new).collect();
+    life.queue = queue;
+}
+
+/// Whether a bike rode into this table today. The trader puts it back overnight.
+fn is_broken(things: Option<&Things>, haunt: &Haunt) -> bool {
+    let (x, z) = haunt.at;
+    haunt.kind == HauntKind::Table
+        && things.is_some_and(|things| things.broken().any(|it| it.contains(x, z)))
 }
 
 fn leave(commands: &mut Commands, entity: Entity, company: &Together) {
@@ -244,8 +272,14 @@ fn come(
             continue;
         }
         life.number = life.number.wrapping_add(1);
-        let place = number as u64 ^ u64::from(count) << 32;
+        // By where it is and not by its number, so a new quarter changes nobody elsewhere.
+        let place = u64::from(haunt.at.0.to_bits()) << 32 | u64::from(haunt.at.1.to_bits());
+        let place = place ^ u64::from(count) << 32;
         let id = (life.number, seed ^ place.wrapping_mul(0x9E37_79B9_7F4A_7C15));
+        // Nobody walks to a table or into a field: its people come when nobody looks.
+        if haunt.kind.is_apart() && !jumped && !is_unseen {
+            continue;
+        }
         let company = if jumped || is_unseen {
             Company::at(id, &haunt, hour, ways.ways(), &taken)
         } else {
@@ -266,32 +300,6 @@ fn come(
     }
 }
 
-fn bodies(commands: &mut Commands, company: &Company, floor: &Floor) -> Vec<Entity> {
-    let members = company.members();
-    let body = |(at, member): (usize, &benskin_sim::townsfolk::Member)| {
-        let hearer = if member.who.is_young() { Hearer::Child } else { Hearer::Person };
-        let person = Townsperson {
-            who: member.who,
-            number: member.number,
-            towards: member.towards.into(),
-            does: company.does(),
-            has_company: members.len() > 1,
-        };
-        let ears = Hears::new(hearer, u64::from(member.number) << 2 | at as u64);
-        commands
-            .spawn((
-                Name::new("Townsperson"),
-                person,
-                ears,
-                Wades { strength: 0.35, stride: 0.5 },
-                floor.body(member.at),
-                Visibility::default(),
-            ))
-            .id()
-    };
-    members.iter().enumerate().map(body).collect()
-}
-
 /// The first one who wants to go on finds out where.
 fn think(ways: Res<WaysHome>, life: Res<Life>, mut there: Query<&mut Together>) {
     if !there.iter().any(|it| it.rule.wants_to_go()) {
@@ -310,7 +318,8 @@ type OnWheels<'w, 's> = (
 type Bikes = (RealBike, Without<Townsperson>, Without<Car>);
 type Others = (Or<(With<Hears>, With<OnFoot>)>, NotThem);
 type NotThem = (Without<Townsperson>, Without<ChildOf>, Without<Car>);
-type Body = (&'static mut Townsperson, &'static mut Transform, &'static Hears);
+type Body =
+    (&'static mut Townsperson, &'static mut Transform, &'static Hears, Has<Floored>, Has<Astray>);
 
 /// Everyone goes on with what they do.
 pub(crate) fn live(
@@ -358,24 +367,32 @@ pub(crate) fn live(
         let is_turn = steps.wrapping_add(company.rule.number()).is_multiple_of(FEELS_EVERY);
         let feels = is_turn || at.xz().distance(here) < SEES_FEET;
         let grip = if feels { slip::on_foot(ground.grip(at)) } else { 1.0 };
+        let company = &mut *company;
+        for (number, body) in company.bodies.iter().enumerate() {
+            let astray = bodies.get(*body).ok().filter(|it| it.4);
+            company.rule.strays(number, astray.map(|it| it.1.translation.xz().into()));
+        }
         company.rule.step(seconds, hurry * grip, seen);
         let does = company.rule.does();
         for (member, body) in company.rule.members().iter().zip(&company.bodies) {
-            let Ok((mut person, mut place, _)) = bodies.get_mut(*body) else { continue };
-            if place.translation.xz() != Vec2::from(member.at) {
+            let Ok((mut person, mut place, _, is_down, is_astray)) = bodies.get_mut(*body) else {
+                continue;
+            };
+            if !is_astray && place.translation.xz() != Vec2::from(member.at) {
                 (place.translation.x, place.translation.z) = member.at;
                 if feels {
                     *place = floor.body(member.at);
                 }
             }
-            person.set_if_neq(Townsperson { does, towards: member.towards.into(), ..*person });
+            let towards = if is_down { person.towards } else { member.towards.into() };
+            person.set_if_neq(Townsperson { does, towards, ..*person });
         }
         if does == Does::IsHome {
             let (least, most) = PAUSE;
             let share = company.haunt as f32 * 0.618 % 1.0;
             let next = time.elapsed_secs() + least + (most - least) * share;
             life.past.entry(company.haunt).or_default().1 = next;
-            leave(&mut commands, entity, &company);
+            leave(&mut commands, entity, company);
         }
     }
 }

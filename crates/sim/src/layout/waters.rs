@@ -32,8 +32,8 @@ const BROOK: [Point; 12] = [
     (1360.0, -850.0),
     (1230.0, -790.0),
     (1110.0, -700.0),
-    (1020.0, -610.0),
-    (968.0, -500.0),
+    (1002.0, -610.0),
+    (982.0, -500.0),
     (945.0, -390.0),
     (872.0, -300.0),
     (788.0, -215.0),
@@ -94,9 +94,9 @@ pub(crate) const BEACH: Area = Area { low: (-770.0, 675.0), high: (1190.0, 800.0
 /// The rivers, the sea, and a bridge for each of these streets that crosses a river.
 pub(crate) fn waters(streets: &[Street]) -> Waters {
     let rivers = vec![
-        River::through(&LARGE, 5.0, 3.2, 3.2),
-        River::through(&BROOK, 1.0, 0.35, 3.7),
-        River::through(&NARROW, 1.0, 2.2, 1.6),
+        River::with_mouth(&LARGE, (5.0, 3.2, 3.2), (23.0, 330.0)),
+        River::with_mouth(&BROOK, (1.0, 0.35, 3.7), (2.0, 60.0)),
+        River::with_mouth(&NARROW, (1.0, 2.2, 1.6), (7.0, 170.0)),
     ];
     Waters::new(rivers, &SHORE).with_bridges(streets, &[])
 }

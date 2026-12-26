@@ -107,9 +107,13 @@ impl MaterialExtension for Water {
 /// Rain or dust in the air.
 pub(crate) type InTheAir = ExtendedMaterial<StandardMaterial, FadesNear>;
 
-/// Hides what is next to the camera. `shower.wesl` does it.
+/// Hides what is next to the camera, and some of the drops of a light rain. `shower.wesl` does it.
 #[derive(Asset, AsBindGroup, TypePath, Debug, Clone, Default)]
-pub(crate) struct FadesNear {}
+pub(crate) struct FadesNear {
+    /// The share of the streaks that show, from 0 to 1, then nothing. A browser needs four numbers.
+    #[uniform(100)]
+    pub(crate) shown: Vec4,
+}
 
 impl MaterialExtension for FadesNear {
     fn fragment_shader() -> ShaderRef {
@@ -138,6 +142,7 @@ impl Plugin for WetPlugin {
                 load_shader_library!(app, "street_water.wesl");
                 load_shader_library!(app, "beams.wesl");
                 load_shader_library!(app, "ground.wesl");
+                load_shader_library!(app, "runoff.wesl");
             }
             embedded_asset!(app, "wet.wesl");
             embedded_asset!(app, "shower.wesl");

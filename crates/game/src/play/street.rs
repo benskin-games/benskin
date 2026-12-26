@@ -19,11 +19,10 @@ use crate::{
     weather::Water,
 };
 
-/// Half the length of the main street inside the neighbourhood, in metres. A road goes on after its
-/// far end.
+/// How far the main street of the large town goes at most from its middle, in metres.
 pub const HALF_LENGTH: f32 = 300.0;
-/// The end of the road out of the neighbourhood, along `z`, in metres.
-pub const FAR_END: f32 = -860.0;
+/// The two ends of the main street of the large town, along `z`, in metres. Bent roads go on there.
+pub const ENDS: (f32, f32) = (-330.0, 230.0);
 /// Width of the ground on both sides of the main street, in metres.
 pub const WIDTH: f32 = 60.0;
 

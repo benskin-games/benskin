@@ -46,6 +46,11 @@ impl Texts {
         self
     }
 
+    /// Changes what the game keeps about each map, also about one that only a newer version knows.
+    pub fn change(&mut self, change: impl Fn(&str) -> String) {
+        self.parts.values_mut().for_each(|text| *text = change(text));
+    }
+
     /// All of it in one text.
     #[must_use]
     pub fn to_text(&self) -> String {

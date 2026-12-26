@@ -172,6 +172,33 @@ impl Plant {
         self.order.extend([a, b, c, a, c, d]);
     }
 
+    /// A picture of grass like a piece of a cone: narrow at its foot, and as wide as it is long at its
+    /// tip. It bends outwards along these places.
+    pub(super) fn fan(&mut self, path: &[Vec3], aside: Vec3, paint: Paint, rng: &mut Rng) {
+        const NARROW: f32 = 0.3;
+        let when = rng.f32();
+        let long: f32 = path.windows(2).map(|it| it[0].distance(it[1])).sum();
+        let (mut before, mut gone): (Option<[u32; 2]>, f32) = (None, 0.0);
+        for (step, &at) in path.iter().enumerate() {
+            if step > 0 {
+                gone += at.distance(path[step - 1]);
+            }
+            let along = gone / long;
+            let half = aside * long / 2.0 * (NARROW + (1.0 - NARROW) * along);
+            let sways = along * long * LEAF_BENDS;
+            let color = paint.color * (0.45 + 0.6 * along);
+            let row = [(-1.0, 0.0), (1.0, 1.0)].map(|(side, across)| {
+                let place = paint.cell.place(across, along);
+                let normal = Vec3::Y + half * side * 0.6;
+                self.corner(at + half * side, normal, color, place, [sways, when])
+            });
+            if let Some([a, b]) = before {
+                self.order.extend([a, b, row[1], a, row[1], row[0]]);
+            }
+            before = Some(row);
+        }
+    }
+
     /// A long leaf along these places. `up` is where its upper side looks at its foot.
     pub(super) fn strip(&mut self, path: &[Vec3], up: Vec3, strip: Strip, rng: &mut Rng) {
         let Strip { paint, wide, fold } = strip;
@@ -258,7 +285,7 @@ impl Plant {
     }
 
     pub(super) fn mesh(self) -> Mesh {
-        Mesh::new(PrimitiveTopology::TriangleList, RenderAssetUsages::default())
+        Mesh::new(PrimitiveTopology::TriangleList, RenderAssetUsages::RENDER_WORLD)
             .with_inserted_indices(Indices::U32(self.order))
             .with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, self.corners)
             .with_inserted_attribute(Mesh::ATTRIBUTE_NORMAL, self.normals)

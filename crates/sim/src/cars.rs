@@ -10,8 +10,20 @@ mod lane;
 
 pub use lane::{Lane, appears, lanes};
 
-/// What drives, one of each. Each one leaves half of the road free.
-pub const DRIVES: [VehicleKind; 3] = [VehicleKind::Taxi, VehicleKind::Minibus, VehicleKind::Car];
+/// What drives, in this order, again and again. Each one leaves half of the road free. Those that
+/// a low level shows come first, and most cars of a town are taxis.
+pub const DRIVES: [VehicleKind; 10] = [
+    VehicleKind::Taxi,
+    VehicleKind::Minibus,
+    VehicleKind::Car,
+    VehicleKind::Taxi,
+    VehicleKind::Taxi,
+    VehicleKind::Pickup,
+    VehicleKind::Hatchback,
+    VehicleKind::Taxi,
+    VehicleKind::StationWagon,
+    VehicleKind::Truck,
+];
 
 /// From the middle of the road to the middle of a car.
 pub const LINE: f32 = 2.2;
@@ -54,8 +66,12 @@ pub const LOST: f32 = 180.0;
 const LOST_WHEN_STUCK: f32 = 90.0;
 /// How long a car waits before it may go away sooner.
 const PATIENCE: f32 = 20.0;
-/// Two cars never appear closer to each other than this.
-const APART: f32 = 40.0;
+/// Nearer than this to the player, no car appears even when the street fills at once.
+const FILLS_FROM: f32 = 45.0;
+/// Two cars in one lane never appear closer to each other than this, in metres.
+const APART: f32 = 25.0;
+/// Nor to a car that comes the other way, in metres.
+const APART_FROM_OPPOSITE: f32 = 9.0;
 /// No car drives this close to the end of a road.
 const BEFORE_THE_END: f32 = 10.0;
 

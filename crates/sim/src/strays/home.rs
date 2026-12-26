@@ -1,5 +1,7 @@
 //! Where the animals beside the streets live.
 
+use std::f32::consts::SQRT_2;
+
 use fastrand::Rng;
 
 use super::Kind;
@@ -97,7 +99,7 @@ fn wanted(
     };
     match kind {
         Kind::Cat => fronts(&[BuildingKind::Kitchen, BuildingKind::Stall, BuildingKind::Bar]),
-        Kind::Duck => fronts(&[BuildingKind::House, BuildingKind::Rooms]),
+        Kind::Duck => fronts(&[BuildingKind::House, BuildingKind::EarthHouse, BuildingKind::Rooms]),
         Kind::Egret => in_the_grass(&[Life::Homes, Life::NewHomes, Life::Quiet]),
         Kind::Donkey => in_the_grass(&[Life::Quiet, Life::OldHomes]),
         Kind::Camel => in_the_grass(&[Life::OpenRoad]),
@@ -136,7 +138,8 @@ struct Ground<'a> {
 
 impl<'a> Ground<'a> {
     fn around(map: &'a Map, taken: &[Lot], kind: Kind, middle: Place) -> Self {
-        let reach = kind.strolls() + kind.size()[0] + ROOM;
+        // Its places can be in the corners of a square.
+        let reach = kind.strolls() * SQRT_2 + kind.size()[0] + ROOM;
         let taken =
             taken.iter().filter(|it| it.distance(middle.0, middle.1) < reach).copied().collect();
         Self { map, kind, middle, taken }
@@ -177,11 +180,12 @@ impl<'a> Ground<'a> {
     fn is_free(&self, from: Place, to: Place) -> bool {
         let [long, _, wide] = self.kind.size();
         let ground = way(from, to, long, wide).grown(ROOM);
-        let road = HALF_WIDTH + OFF_THE_ROAD;
         let is_on_the_map = |(x, z): Place| self.map.has_ground(x, z);
         ground.corners().into_iter().all(is_on_the_map)
             && !self.taken.iter().any(|lot| lot.overlaps(ground))
-            && !self.map.streets.iter().any(|street| street.area(0.0).grown(road).overlaps(ground))
+            && !self.map.streets.iter().any(|street| {
+                street.area(0.0).grown(street.half_width + OFF_THE_ROAD).overlaps(ground)
+            })
     }
 }
 

@@ -1,5 +1,7 @@
 //! Looks at what each level of quality draws of those who cross.
 
+use bevy::camera::visibility::RenderLayers;
+
 use super::*;
 
 /// Lets a new choice of quality reach every model.
@@ -28,12 +30,13 @@ fn only_the_lowest_tier_draws_plain_shapes_far_away() {
     assert_eq!(plain_shapes(&mut app), 0);
 }
 
-/// The triangles of the models of each body of this kind.
+/// The triangles of the models of each body of this kind that the camera of the player shows. The water
+/// has copies of its own, on another layer.
 pub fn triangles(app: &mut App, who: Who) -> Vec<usize> {
     let world = app.world_mut();
     let mut bodies = world.query::<(Entity, &Crosser)>();
     let mut children = world.query::<&Children>();
-    let mut meshes = world.query_filtered::<&Mesh3d, Without<StandIn>>();
+    let mut meshes = world.query_filtered::<(&Mesh3d, Option<&RenderLayers>), Without<StandIn>>();
     let children = children.query(world);
     let shapes = world.resource::<Assets<Mesh>>();
     bodies
@@ -42,7 +45,11 @@ pub fn triangles(app: &mut App, who: Who) -> Vec<usize> {
         .map(|(body, _)| {
             children
                 .iter_descendants(body)
-                .filter_map(|part| shapes.get(&meshes.get(world, part).ok()?.0)?.indices())
+                .filter_map(|part| meshes.get(world, part).ok())
+                .filter(|(_, layers)| {
+                    layers.is_none_or(|it| it.intersects(&RenderLayers::layer(0)))
+                })
+                .filter_map(|(mesh, _)| shapes.get(&mesh.0)?.indices())
                 .map(|corners| corners.len() / 3)
                 .sum()
         })
@@ -94,6 +101,25 @@ fn the_middle_tier_draws_whoever_is_far_away_with_fewer_triangles() {
         app.update();
     }
     assert_eq!(plain_shapes(&mut app), 0);
+}
+
+/// Whoever comes into view must not show all their triangles in the first frame.
+#[test]
+fn whoever_is_hidden_and_far_away_wears_fewer_triangles_already() {
+    let mut app = loaded_from_the_start(at_the_best());
+    let world = app.world_mut();
+    let mut bodies = world.query_filtered::<(&Crosser, &mut Visibility), With<Crosser>>();
+    for (crosser, mut visibility) in bodies.iter_mut(world) {
+        if crosser.who == Who::Handcart {
+            *visibility = Visibility::Hidden;
+        }
+    }
+    app.insert_resource(on_a_phone(Quality::Medium));
+    let start = Instant::now();
+    while triangles(&mut app, Who::Handcart)[0] > 1_600 + 2_800 {
+        assert!(start.elapsed() < LONGEST_LOAD, "they keep all their triangles while hidden");
+        app.update();
+    }
 }
 
 /// Whether each part of this model wears a picture, and one that says how it shines.

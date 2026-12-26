@@ -23,7 +23,7 @@ stones do.
 
 ## Pave a street
 
-In `crates/sim/src/layout.rs` or `layout/outskirts.rs`, put the lane in `paved(...)`. The stones lie
+In a drawn town, name the quarter in `PAVED`. In another map, put the lane in `paved(...)`. The stones lie
 along `x` and `z`, so this looks right on straight streets of a grid.
 
 ## The photos
