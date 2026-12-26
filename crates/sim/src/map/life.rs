@@ -5,7 +5,8 @@ use fastrand::Rng;
 use super::{BuildingKind, ObjectKind, PASSAGE, VehicleKind};
 
 /// Who lives and works along a street. Packed streets are next to almost empty ones.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Deserialize)]
+#[serde(rename_all = "kebab-case")]
 pub enum Life {
     /// A heavy axis: tall buildings and banks, next to small shops.
     Axis,

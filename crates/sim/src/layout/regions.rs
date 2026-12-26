@@ -15,29 +15,29 @@ mod mountain_town;
 mod second_road;
 
 /// Everything that one file says about its map.
-struct Plan {
+pub(super) struct Plan {
     /// Its neighbourhoods. A road has one zone too: it gives the ground its earth.
-    zones: Vec<Zone>,
+    pub(super) zones: Vec<Zone>,
     /// The ground outside of them. No two areas overlap.
-    open: Vec<Area>,
-    places: Vec<Place>,
+    pub(super) open: Vec<Area>,
+    pub(super) places: Vec<Place>,
     /// Its streets, lane by lane.
-    lanes: Vec<Vec<Street>>,
+    pub(super) lanes: Vec<Vec<Street>>,
     /// The crossroads with street lamps.
-    lit: Vec<Point>,
-    bumps: Vec<SpeedBump>,
-    gates: Vec<Gate>,
+    pub(super) lit: Vec<Point>,
+    pub(super) bumps: Vec<SpeedBump>,
+    pub(super) gates: Vec<Gate>,
     /// Where a driver deposits money: 16 m east of a street along `z`, which it looks at.
-    kiosk: Option<Point>,
+    pub(super) kiosk: Option<Point>,
     /// Where they repair the bike: 16 m west of such a street.
-    workshop: Option<Point>,
-    hills: Vec<Hill>,
+    pub(super) workshop: Option<Point>,
+    pub(super) hills: Vec<Hill>,
 }
 
-/// The map of this region, or `None` for the large town, which [`Map::first`] lays.
-pub(crate) fn map(region: Region, seed: u32) -> Option<Map> {
+/// The map of this region.
+pub(crate) fn map(region: Region, seed: u32) -> Map {
     let plan = match region {
-        Region::LargeTown => return None,
+        Region::LargeTown => super::large_town::plan(),
         Region::FirstRoad => first_road::plan(),
         Region::MountainTown => mountain_town::plan(),
         Region::SecondRoad => second_road::plan(),
@@ -54,8 +54,6 @@ pub(crate) fn map(region: Region, seed: u32) -> Option<Map> {
         ground,
         places: plan.places,
         streets,
-        first_streets: 0,
-        older_streets: 0,
         lit: plan.lit,
         bumps: plan.bumps,
         shortcuts: Vec::new(),
@@ -65,11 +63,17 @@ pub(crate) fn map(region: Region, seed: u32) -> Option<Map> {
         workshop: plan.workshop,
         hills: plan.hills,
     };
+    if region == Region::LargeTown {
+        // One piece, so that a house may stand where two parts of the town meet.
+        map.ground = vec![super::large_town::GROUND];
+        let squares = map.ground.iter().flat_map(Area::squares);
+        map.waters = super::waters(&map.streets).on(squares);
+    }
     // They go where the houses leave room. Nobody lives in rows along the open road.
     if region.kind() != RegionKind::Road {
         map.shortcuts = shortcut::places::find(&map);
     }
-    Some(map)
+    map
 }
 
 /// What the file of this map puts at one spot each. The large town has its quarters for that.

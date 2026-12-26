@@ -18,6 +18,8 @@ use crate::{
 /// The lowest and the highest place of a foot, from the ground that the player sees, in metres. The
 /// ground has bumps that no table and no car can follow. Beside a wheel, nobody sees this much.
 const FEET: std::ops::Range<f32> = -0.1..0.1;
+/// The same for a vehicle: none of its tyres is in the ground. On a hump, one of them hangs over it.
+const TYRES: std::ops::Range<f32> = -0.06..0.15;
 /// What is this close to the lowest point of a model touches the ground, in metres.
 const FOOT: f32 = 0.04;
 /// How far the wheels of a model may be from where the rule has them, in metres. A tyre has few
@@ -57,7 +59,7 @@ fn feet(mesh: &Mesh) -> Vec<Vec3> {
 }
 
 /// The ground that the player sees and that the bike rides on.
-struct Seen {
+pub(super) struct Seen {
     shape: Shape,
     waters: Waters,
     pieces: Vec<Piece>,
@@ -65,7 +67,7 @@ struct Seen {
 }
 
 impl Seen {
-    fn new() -> Self {
+    pub(super) fn new() -> Self {
         let pieces = stretches(&street::map()).into_iter().flat_map(|it| it.pieces).collect();
         Self {
             shape: Shape::default(),
@@ -75,7 +77,7 @@ impl Seen {
         }
     }
 
-    fn height(&mut self, x: f32, z: f32) -> f32 {
+    pub(super) fn height(&mut self, x: f32, z: f32) -> f32 {
         // The yards between the streets are level, up to the beach. In the sea, a boat floats.
         let Some(at) = self.pieces.iter().position(|it| it.area().contains(x, z)) else {
             return self.waters.bed(x, z).max(standing::boats::AFLOAT);
@@ -113,7 +115,8 @@ fn everything_stands_on_the_ground_that_the_player_sees() {
             let above = foot.y - ground.height(foot.x, foot.z);
             (low, high) = (low.min(above), high.max(above));
         }
-        if low < FEET.start || high > FEET.end {
+        let feet = if matches!(look, Look::Vehicle(_)) { TYRES } else { FEET };
+        if low < feet.start || high > feet.end {
             wrong.push(format!("{look:?} at {}: {low:.2} to {high:.2}", place.translation));
         }
     }

@@ -348,7 +348,7 @@ mod tests {
 
     #[test]
     fn the_quarter_of_the_ministries_is_clean_and_a_ministry_alone_is_not() {
-        use crate::map::Life;
+        use crate::map::{Life, Street};
         let map = Map::first(21);
         let kept = clutter(&map);
         for street in map.streets.iter().filter(|street| street.life == Life::Ministries) {
@@ -357,7 +357,10 @@ mod tests {
             assert_eq!(kept.iter().find(near), None, "beside {street:?}");
         }
         let alone = |it: &&Building| {
-            it.kind == BuildingKind::MinistryOffice && it.area.contains(139.0, -560.0)
+            let (x, z) = it.area.middle();
+            let is_near = |street: &&Street| street.area(30.0).contains(x, z);
+            it.kind == BuildingKind::MinistryOffice
+                && map.streets.iter().filter(is_near).all(|it| it.life != Life::Ministries)
         };
         let buildings = map.buildings();
         let ministry = buildings.iter().find(alone).expect("a ministry alone");

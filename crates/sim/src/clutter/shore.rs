@@ -5,8 +5,8 @@ use fastrand::Rng;
 use super::{Clutter, Kept};
 use crate::map::{Lot, Map, PlaceKind};
 
-/// How far along the shore the boats lie, on each side of the village, in metres.
-const ALONG: f32 = 92.0;
+/// How far from the middle of the village the boats lie, in metres. The shore is about 80 metres away.
+const AROUND: f32 = 130.0;
 /// From one place on the beach to the next.
 const STEP: f32 = 7.5;
 /// What lies on the beach, one place after the other. Where there is nothing, people walk to the
@@ -52,7 +52,7 @@ fn along_the_shore(map: &Map, village: (f32, f32), rng: &mut Rng) -> Vec<Kept> {
         while left < length {
             let at = (from.0 + along.0 * left, from.1 + along.1 * left);
             left += STEP;
-            if (at.0 - village.0).hypot(at.1 - village.1) > ALONG {
+            if (at.0 - village.0).hypot(at.1 - village.1) > AROUND {
                 continue;
             }
             let place = |away: f32| (at.0 + out.0 * away, at.1 + out.1 * away);

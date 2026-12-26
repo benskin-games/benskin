@@ -66,14 +66,16 @@ are off the road. A client who runs away stays in the street where they jumped o
 
 ## The fishing village
 
-It lies in the south-east, on pale sand, between `x` = 400 and 640. Its look comes from photos of
+It lies in the south-east, on pale sand, around `x` = 530 and `z` = 640. Its look comes from photos of
 Londji near Kribi, and of Limbe: long low houses of old boards, some of cement blocks, with ribbed sheets.
 
-| Way | Quality | What stands there |
-|---|---|---|
-| Around, along the shore | 0.4 to 0.55 | Homes, the lighthouse, the bar, the fish shelter and a smoking shed |
-| Straight through | 0.05 | Homes close together. Shorter, but full of holes |
-| Behind the first row | 0.1 | More homes |
+| Way | What stands there |
+|---|---|
+| The coast road | Homes, the lighthouse, the bar, the fish shelter and a smoking shed |
+| The path between that road and the beach | Homes close together. It is full of holes |
+| The lanes north of the road | More homes |
+
+Its streets have the life `Life::Fishers`. They are in `data/towns/large-town.toml`, like all others.
 
 `crates/sim/src/clutter/shore.rs` puts the boats and the nets along the shore. A boat on the beach has
 its stern at the water, and lies along the slope. Others float in front of it. Boats are the only things

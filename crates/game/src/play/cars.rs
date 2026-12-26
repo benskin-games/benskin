@@ -87,11 +87,14 @@ impl Car {
     }
 }
 
+/// The height of what a car drives on: the road, or a speed bump on it.
+pub(crate) fn road(shape: &Shape, town: &Town, at: (f32, f32)) -> f32 {
+    shape.0.height(at.0, at.1) + bumps::above_the_road(&town.0.bumps, at)
+}
+
 /// A car on its lane at this place along it, with its tyres on the road or on a speed bump.
 fn place_on(kind: VehicleKind, lane: &Lane, along: f32, shape: &Shape, town: &Town) -> Transform {
-    let height =
-        |at: (f32, f32)| shape.0.height(at.0, at.1) + bumps::above_the_road(&town.0.bumps, at);
-    standing::on_its_tyres(kind, lane.at(along), lane.ahead(), height)
+    standing::on_its_tyres(kind, lane.at(along), lane.ahead(along), |at| road(shape, town, at))
 }
 
 /// Lets some cars drive on the main roads.
@@ -149,12 +152,13 @@ pub fn put(car: &mut EntityWorldMut, lane: Lane, along: f32) {
         let quality = world.resource::<Town>().0.quality(lane.at(along).0, lane.at(along).1);
         Driver::on_the_way(quality)
     });
-    let Some(mut it) = car.get_mut::<Car>() else { return };
-    (it.lane, it.driver) = (Some(lane), driver);
-    let kind = it.kind;
+    let Some(kind) = car.get::<Car>().map(Car::kind) else { return };
     let place = car.world_scope(|world| {
         place_on(kind, &lane, along, world.resource::<Shape>(), world.resource::<Town>())
     });
+    if let Some(mut it) = car.get_mut::<Car>() {
+        (it.lane, it.driver) = (Some(lane), driver);
+    }
     car.insert((place, Visibility::Inherited)).remove::<ColliderDisabled>();
 }
 
@@ -174,7 +178,7 @@ fn come_and_go(
         .collect();
     let mut is_taken = false;
     for (entity, mut car, place, mut velocity) in &mut cars {
-        if let Some(lane) = car.lane {
+        if let Some(lane) = &car.lane {
             let at = place.translation.xz();
             let is_over = !lane.goes_on(lane.locate(at.into()).0);
             if is_over || car.driver.is_lost(at.distance(player)) {
@@ -186,7 +190,7 @@ fn come_and_go(
             let rng = dice.of(seeds.with(Behaviour::Cars, cars_of_the_game.seed));
             // One at a time: the next one must see where this one is.
             if let Some((lane, along)) = rule::appears(all, player.into(), &here, rng) {
-                let lane = all[lane];
+                let lane = all[lane].clone();
                 commands.entity(entity).queue(move |mut car: EntityWorldMut| {
                     put(&mut car, lane, along);
                 });
@@ -231,7 +235,7 @@ fn drive(
         .collect();
     let ground = footing.now();
     for (entity, mut car, mut place, mut velocity, hears) in &mut cars {
-        let Some(lane) = car.lane else { continue };
+        let Some(lane) = car.lane.clone() else { continue };
         if let Some(seconds) = careful_for(hears, seconds) {
             car.driver.hears(seconds);
         }
@@ -264,7 +268,7 @@ fn drive(
             InFront { gap: hit.distance, speed: other.unwrap_or_default().dot(way) }
         }));
 
-        if !lane.is_across {
+        if lane.is_on_the_main_street(along) {
             let people = crossings.iter().flat_map(Crossing::on_the_road);
             in_front.extend(people.filter_map(|(member, z)| {
                 let [length, _, width] = member.who.size();
@@ -272,13 +276,16 @@ fn drive(
                 stops_for(member.who, ahead(z) - width / 2.0, aside)
             }));
         } else {
-            let meets = |it: &&(f32, f32)| (it.1 - at.z).abs() < ON_THE_STREET;
-            for &(x, z) in lanes.crossings.iter().filter(meets) {
+            for &(x, z) in &lanes.crossings {
+                let (place, aside) = lane.locate((x, z));
+                if aside > ON_THE_STREET {
+                    continue;
+                }
                 let comes = on_the_main_street.iter().map(|&(other, speed)| Crosses {
                     before: (z - other) * speed.signum(),
                     speed: speed.abs(),
                 });
-                in_front.extend(gives_way(ahead(x), comes));
+                in_front.extend(gives_way(ahead(place), comes));
             }
         }
 
@@ -293,7 +300,9 @@ fn drive(
 
 /// A car on the main street, as those who cross see it: like a wide bike.
 pub(crate) fn seen(car: &Car, place: &Transform, along: f32, grip: f32) -> Option<people::Bike> {
-    let lane = car.lane.filter(|lane| !lane.is_across)?;
+    let on_the_main_street =
+        |lane: &&Lane| lane.is_on_the_main_street(lane.locate(place.translation.xz().into()).0);
+    let lane = car.lane.as_ref().filter(on_the_main_street)?;
     let half = car.half();
     Some(people::Bike {
         across: place.translation.x,

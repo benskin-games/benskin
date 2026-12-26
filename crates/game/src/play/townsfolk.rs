@@ -16,11 +16,11 @@ use bevy::{platform::collections::HashMap, prelude::*};
 use crate::{
     bike,
     cars::Car,
-    client,
     crossing::RealBike,
+    floor::Floor,
     footing::Footing,
     games::OpenGame,
-    ground::{Shape, Town},
+    ground::Town,
     noise::{self, Hears},
     on_foot::{OnFoot, Player},
     seeds::{Behaviour, ReadSeeds, Seeds},
@@ -222,7 +222,7 @@ fn is_behind(player: &Player, at: Vec2) -> bool {
 fn come(
     mut commands: Commands,
     (time, folk, seeds): (Res<Time>, Res<Townsfolk>, Res<Seeds>),
-    (ways, shape): (Res<WaysHome>, Res<Shape>),
+    (ways, floor): (Res<WaysHome>, Floor),
     day: Option<Res<Day>>,
     player: Player,
     mut life: ResMut<Life>,
@@ -258,7 +258,7 @@ fn come(
         };
         taken.push(rule.goal());
         life.past.insert(number, (count + 1, now));
-        let bodies = bodies(&mut commands, &rule, &shape);
+        let bodies = bodies(&mut commands, &rule, &floor);
         commands.spawn((Name::new("Townsfolk"), Together { rule, haunt: number, bodies }));
         if !jumped {
             break;
@@ -266,7 +266,7 @@ fn come(
     }
 }
 
-fn bodies(commands: &mut Commands, company: &Company, shape: &Shape) -> Vec<Entity> {
+fn bodies(commands: &mut Commands, company: &Company, floor: &Floor) -> Vec<Entity> {
     let members = company.members();
     let body = |(at, member): (usize, &benskin_sim::townsfolk::Member)| {
         let hearer = if member.who.is_young() { Hearer::Child } else { Hearer::Person };
@@ -284,17 +284,12 @@ fn bodies(commands: &mut Commands, company: &Company, shape: &Shape) -> Vec<Enti
                 person,
                 ears,
                 Wades { strength: 0.35, stride: 0.5 },
-                standing(member.at, shape),
+                floor.body(member.at),
                 Visibility::default(),
             ))
             .id()
     };
     members.iter().enumerate().map(body).collect()
-}
-
-/// The middle of the body of someone who stands here.
-fn standing((x, z): (f32, f32), shape: &Shape) -> Transform {
-    Transform::from_xyz(x, shape.0.height(x, z) + client::SIZE.y / 2.0, z)
 }
 
 /// The first one who wants to go on finds out where.
@@ -320,7 +315,7 @@ type Body = (&'static mut Townsperson, &'static mut Transform, &'static Hears);
 /// Everyone goes on with what they do.
 pub(crate) fn live(
     mut commands: Commands,
-    (time, shape, footing): (Res<Time>, Res<Shape>, Footing),
+    (time, floor, footing): (Res<Time>, Floor, Footing),
     mut life: ResMut<Life>,
     (bikes, cars): OnWheels,
     others: Query<&Transform, Others>,
@@ -370,7 +365,7 @@ pub(crate) fn live(
             if place.translation.xz() != Vec2::from(member.at) {
                 (place.translation.x, place.translation.z) = member.at;
                 if feels {
-                    *place = standing(member.at, &shape);
+                    *place = floor.body(member.at);
                 }
             }
             person.set_if_neq(Townsperson { does, towards: member.towards.into(), ..*person });
