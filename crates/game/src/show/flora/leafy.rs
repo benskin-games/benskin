@@ -92,6 +92,7 @@ impl Plugin for FloraPlugin {
             embedded_asset!(app, "leafy.wesl");
             embedded_asset!(app, "portrait.wesl");
             load_shader_library!(app, "breeze.wesl");
+            load_shader_library!(app, "wood.wesl");
             app.add_plugins((
                 MaterialPlugin::<Leafy>::default(),
                 MaterialPlugin::<Portrait>::default(),

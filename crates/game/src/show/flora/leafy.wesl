@@ -7,6 +7,7 @@
 // the corner colours says between which distances a copy shows: `Span` in `flora/span.rs` writes it.
 
 import benskin::show::flora::breeze::{blown, early, shows};
+import benskin::show::flora::wood::worn;
 import benskin::show::sun_map::under_the_sun;
 import bevy_pbr::render::{
     forward_io::{Vertex, VertexOutput, FragmentOutput, decompress_vertex},
@@ -61,13 +62,20 @@ fn touched(at: vec3<f32>) -> vec3<f32> {
     return at + vec3(push.x, -0.72, push.y) * bends * most;
 }
 
+// Below this, the second number of `uv_b` says that it is wood: `Paint::wood`.
+const WOOD: f32 = -0.5;
+
 @vertex
 fn vertex(packed: Vertex) -> VertexOutput {
     var out: VertexOutput;
     let vertex = decompress_vertex(packed, packed.instance_index);
     let world_from_local = mesh_functions::get_world_from_local(packed.instance_index);
     let still = mesh_functions::mesh_position_local_to_world(world_from_local, vec4(vertex.position, 1.0));
-    let moved = touched(blown(still.xyz, vertex.uv_b.y, vertex.uv_b.x));
+    var moved = blown(still.xyz, max(vertex.uv_b.y, 0.0), vertex.uv_b.x);
+    // Nobody bends a trunk.
+    if (vertex.uv_b.y > WOOD) {
+        moved = touched(moved);
+    }
     out.world_position = vec4(moved, 1.0);
     out.position = position_world_to_clip(moved);
     out.world_normal = mesh_functions::mesh_normal_local_to_world(vertex.normal, packed.instance_index);
@@ -94,6 +102,12 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     visibility_range_dither(in.position, in.visibility_range_dither);
 
     var pbr_input = pbr_input_from_standard_material(in, is_front);
+    if (in.uv_b.y < WOOD) {
+        // Where it is without the wind, or the spots would wander over the bark.
+        let at = 2.0 * in.world_position.xyz - blown(in.world_position.xyz, 0.0, in.uv_b.x);
+        let bark = pbr_input.material.base_color;
+        pbr_input.material.base_color = vec4(worn(bark.rgb, at, normalize(in.world_normal), in.uv_b.y > -1.5), bark.a);
+    }
     pbr_input.material.base_color = alpha_discard(
         pbr_input.material.flags, pbr_input.material.alpha_cutoff, pbr_input.material.base_color);
     var out: FragmentOutput;

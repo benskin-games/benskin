@@ -36,6 +36,18 @@ pub(super) struct Paint {
     pub(super) color: Vec3,
 }
 
+impl Paint {
+    /// What `leafy.wesl` reads from a stem: -1 for wood that may lose its bark, -2 for a trunk that only
+    /// gets mould, and 0 for a green stem.
+    fn wood(self) -> f32 {
+        match self.cell {
+            Cell::Bark | Cell::PaleBark => -1.0,
+            Cell::PalmBark => -2.0,
+            _ => 0.0,
+        }
+    }
+}
+
 /// A leaf that is one long strip.
 #[derive(Debug, Clone, Copy)]
 pub(super) struct Strip {
@@ -130,7 +142,7 @@ impl Plant {
                         out,
                         paint.color * shade,
                         place,
-                        [bends(at.y), 0.0],
+                        [bends(at.y), paint.wood()],
                     )
                 })
                 .collect();
