@@ -6,7 +6,7 @@
 use avian3d::prelude::*;
 use benskin_sim::{
     chase::{self as rule, Animal, Beast, Event, Home, Kind, Nature, Phase, Prey},
-    map::Lot,
+    map::{Lot, Lots},
 };
 use benskin_streaming::domain::near::Band;
 use bevy::prelude::*;
@@ -23,12 +23,21 @@ use crate::{
     on_foot::{self, OnFoot, Player},
     seeds::{Behaviour, Seeds},
     stir::Wades,
-    travel::{GoThere, MapStage, OnEachMap},
+    travel::{GoThere, MakesAhead, MapStage, OfAMap, OnEachMap, ThisMap},
 };
 
 /// Distance to the player under which an animal is there and acts, and distance over which nobody
 /// sees it, in metres.
 const NEAR: Band = Band { enter: 80.0, leave: 95.0 };
+/// What an animal cannot walk through: every house, vehicle and trunk of a map.
+struct Walls(Lots);
+
+impl OfAMap for Walls {
+    fn of(town: &Town, _: &Shape) -> Self {
+        Self(rule::walls(&town.0))
+    }
+}
+
 /// How fast an animal turns, per second.
 const TURNING: f32 = 12.0;
 
@@ -135,7 +144,8 @@ pub struct ChasePlugin;
 
 impl Plugin for ChasePlugin {
     fn build(&self, app: &mut App) {
-        app.init_resource::<Beasts>()
+        app.makes_ahead::<Walls>()
+            .init_resource::<Beasts>()
             .add_message::<Chased>()
             .add_message::<Bitten>()
             .add_message::<Befriended>()
@@ -161,7 +171,7 @@ fn clear(mut commands: Commands, all: Query<Entity, With<Chaser>>) {
 pub(crate) fn spawn(
     mut commands: Commands,
     (beasts, seeds): (Res<Beasts>, Res<Seeds>),
-    town: Res<Town>,
+    (map, town): (ThisMap, Res<Town>),
     shape: Res<Shape>,
     crossings: Query<&Crossing>,
 ) {
@@ -170,19 +180,17 @@ pub(crate) fn spawn(
     let seed = seeds.with(Behaviour::Beasts, seed);
     let mut parties: Vec<_> = crossings.iter().map(|it| (it.kind(), it.along())).collect();
     parties.sort_by(|one, other| one.1.total_cmp(&other.1));
-    let walls = rule::walls(&town.0);
+    let Walls(walls) = map.part();
     for (number, home) in (1..).zip(rule::homes(&town.0, homes, &parties)) {
+        let walls = walls.near(home.at, rule::farthest());
         commands.spawn(chaser(&shape, home, seed ^ number, &walls));
     }
 }
 
-/// An animal at home.
+/// An animal at home. `walls` are the houses and trunks around it.
 pub fn chaser(shape: &Shape, home: Home, seed: u64, walls: &[Lot]) -> impl Bundle {
-    let (x, z) = home.at;
-    let within_reach = |wall: &&Lot| wall.distance(x, z) < rule::farthest();
     let animal = Animal::new(home, seed);
     let place = place(shape, &animal);
-    let walls = walls.iter().filter(within_reach).copied().collect();
     let name = Name::new(format!("{:?} {:?}", home.nature, home.beast));
     let (strength, stride) = match home.beast {
         Beast::Dog => (0.3, 0.4),
@@ -190,7 +198,7 @@ pub fn chaser(shape: &Shape, home: Home, seed: u64, walls: &[Lot]) -> impl Bundl
         Beast::Hen => (0.12, 0.15),
     };
     let wades = Wades { strength, stride };
-    (name, Chaser { animal, walls, near: false }, wades, place, Visibility::Hidden)
+    (name, Chaser { animal, walls: walls.to_vec(), near: false }, wades, place, Visibility::Hidden)
 }
 
 /// Where a body is and looks. Its middle is half its height above the ground.

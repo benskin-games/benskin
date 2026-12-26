@@ -9,6 +9,13 @@ use bevy::math::Vec2;
 use super::reach::Ring;
 use crate::flora::Copse;
 
+/// Slices go to the graphics chip together up to this many bytes in a frame of 60 in a second. More
+/// makes the frame too long.
+const TOGETHER: f32 = 2.0 * 1024.0 * 1024.0;
+/// Where frames take longer, more go in each, or the plants would come after the bike. Up to so many times
+/// as many.
+const MOST_LATE: f32 = 3.0;
+
 /// How the plants further away share their meshes. Those with a shadow have a mesh of their own.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(super) enum Cut {
@@ -16,7 +23,7 @@ pub(super) enum Cut {
     Slices(u8),
     /// Nine squares: a small one around the middle, up to this far from it in metres, and the eight
     /// around it. The camera is often some metres behind the middle, so it stands in most slices, but
-    /// only in one or two squares. A phone draws half as many plants this way, for about three more
+    /// only in one or two squares. A camera draws half as many plants this way, for about four more
     /// draw calls.
     Squares(f32),
 }
@@ -43,11 +50,19 @@ impl Cut {
         }
     }
 
-    /// How many meshes go to the graphics chip in one frame. Three squares are less work than one slice
-    /// of a better level.
-    pub(super) fn at_once(self) -> usize {
+    /// How many of the next meshes, of these sizes in bytes, go to the graphics chip in a frame that
+    /// takes so many seconds.
+    pub(super) fn at_once(self, sizes: impl Iterator<Item = usize>, frame: f32) -> usize {
         match self {
-            Self::Slices(_) => 1,
+            // A large slice goes alone, and small ones go together.
+            Self::Slices(_) => {
+                let most = TOGETHER * (frame * 60.0).clamp(1.0, MOST_LATE);
+                let sums = sizes.scan(0, |sum, size| {
+                    *sum += size;
+                    Some(*sum)
+                });
+                sums.take_while(|sum| *sum as f32 <= most).count().max(1)
+            }
             Self::Squares(_) => 3,
         }
     }
@@ -71,10 +86,13 @@ impl Cut {
 /// with a shadow count once more for each step of the shadows.
 pub(super) fn in_view(level: Level, ring: &Ring, copses: &[Copse]) -> usize {
     let each: Vec<usize> = copses.iter().map(Copse::triangles).collect();
-    let (near, far) = each.split_at(usize::from(ring.casters));
+    let (near, rest) = each.split_at(usize::from(ring.casters));
+    let (far, portraits) = rest.split_at(ring.cut.count());
     let settings = level.settings();
     let shadows = if settings.shadows { settings.cascades } else { 0 };
-    near.iter().sum::<usize>() * (1 + shadows) + ring.cut.in_view(far)
+    near.iter().sum::<usize>() * (1 + shadows)
+        + ring.cut.in_view(far)
+        + Cut::Slices(ring.portraits).in_view(portraits)
 }
 
 #[cfg(test)]
@@ -93,6 +111,17 @@ mod tests {
         assert_eq!(cut.part_of(Vec2::new(60.0, 9.0)), cut.part_of(Vec2::splat(20.0)));
         around.sort_unstable();
         assert_eq!(around, (0..cut.count()).collect::<Vec<_>>());
+    }
+
+    #[test]
+    fn small_slices_go_together_and_a_large_one_goes_alone() {
+        let together = TOGETHER as usize;
+        let at_once = |sizes: &[usize]| Cut::Slices(6).at_once(sizes.iter().copied(), 1.0 / 120.0);
+        assert_eq!(at_once(&[together / 4; 6]), 4);
+        assert_eq!(at_once(&[together * 3, 1]), 1);
+        assert_eq!(at_once(&[1, together * 3]), 1);
+        let late = Cut::Slices(6).at_once([together / 2; 6].into_iter(), 1.0 / 30.0);
+        assert_eq!(late, 4, "a slow device never falls behind");
     }
 
     #[test]

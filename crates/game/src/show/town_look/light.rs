@@ -6,8 +6,8 @@ use benskin_sim::{
     quality::Level,
 };
 
-use super::{Look, Reach, Tree};
-use crate::{goods_look, landmark_look, ministry_look, vehicle_look, village_look};
+use super::{Look, Reach, Tree, hospital, port, quarry, scrap, village};
+use crate::{goods_look, landmark_look, ministry_look, mosque_look, vehicle_look, village_look};
 
 impl Look {
     /// Whether anybody would miss it from far. The goods in front of a shop are too small, and the
@@ -15,7 +15,10 @@ impl Look {
     pub(crate) fn shows_from_afar(self) -> bool {
         !matches!(
             self,
-            Self::Building(BuildingKind::Display, _)
+            Self::Building(
+                BuildingKind::Display | BuildingKind::SchoolBell | BuildingKind::Stretcher,
+                _,
+            )
                 // A rider sees what is under its roof, so no box can lie there.
                 | Self::Building(BuildingKind::OpenHut, _)
                 | Self::Lamp
@@ -37,12 +40,28 @@ impl Look {
 
     /// The most triangles that it takes from some way off, and from far.
     pub(crate) fn most_from_afar(self) -> [usize; 2] {
+        if let Self::Building(kind, _) = self
+            && let Some(most) = mosque_look::most_from_afar(kind)
+        {
+            return most;
+        }
+        if let Some(most) = scrap::most_from_afar(self) {
+            return most;
+        }
+        if village::models(self).is_some() {
+            return village::most_from_afar(self);
+        }
+        if port::models(self).is_some() {
+            return port::most_from_afar(self);
+        }
         match self {
             Self::Building(BuildingKind::EarthHouse | BuildingKind::OpenHut, _) => {
                 village_look::MOST_FROM_AFAR
             }
             // Its light copy is a file. From far, its fence, its hut, its gate and its sign are boxes.
             Self::Building(BuildingKind::Scrapyard, _) => [2_950, 132],
+            Self::Building(kind, _) if hospital::models(kind).is_some() => hospital::MOST,
+            Self::Building(kind, _) if kind.is_of_a_quarry() => quarry::most_from_afar(kind),
             Self::Building(kind, _) if landmark_look::models(kind).is_some() => {
                 landmark_look::MOST_FROM_AFAR
             }
@@ -56,10 +75,10 @@ impl Look {
             // Without most of its leaves, a palm is a post.
             Self::Object(ObjectKind::Palm) => [480, 150],
             Self::Object(ObjectKind::BananaPlant) => [426, 126],
-            Self::Object(ObjectKind::LargeTree) => [333, 108],
-            Self::Object(ObjectKind::SmallTree) => [130, 72],
-            Self::Object(ObjectKind::Bush) => [100, 36],
-            Self::Object(ObjectKind::Crop(Crop::Tea | Crop::Coffee)) => [76, 28],
+            Self::Object(ObjectKind::LargeTree) => [400, 108],
+            Self::Object(ObjectKind::SmallTree) => [190, 72],
+            Self::Object(ObjectKind::Bush) => [170, 36],
+            Self::Object(ObjectKind::Crop(Crop::Tea | Crop::Coffee)) => [110, 28],
             // This look replaces the whole one on the light levels: see `reach`.
             Self::Building(BuildingKind::Villa, 2..) => [560, 30],
             // The leaves of its gate are small parts.
@@ -69,6 +88,14 @@ impl Look {
             Self::Building(BuildingKind::RiderMonument | BuildingKind::DrumMonument, _) => {
                 [400, 96]
             }
+            // With fewer, its ribs close to a block around the foot.
+            Self::Building(BuildingKind::MushroomRoofs, _) => [500, 60],
+            // The last number is that of their boxes: see `frame`. With fewer than the first, the
+            // faculty loses the sheets of its roof.
+            Self::Building(BuildingKind::Faculty, _) => [1500, 108],
+            Self::Building(BuildingKind::CampusGate, _) => [400, 84],
+            // Its rows of doors show from far.
+            Self::Building(BuildingKind::StudentRooms, _) => [400, 40],
             // Its posts and its rail tell it from a plain house.
             Self::Building(BuildingKind::Veranda, _) => [240, 30],
             Self::Building(BuildingKind::HillHouse, _) => [240, 36],
@@ -103,6 +130,12 @@ impl Look {
             // Its board, its open front and its roof tell a shop from a house.
             Self::Building(BuildingKind::Shop | BuildingKind::Bar, _) => [230, 18],
             Self::Building(BuildingKind::Callbox | BuildingKind::Stall, _) => [110, 16],
+            // Its two towers show from far away.
+            Self::Building(BuildingKind::PowerStation, _) => [500, 90],
+            // Without its posts and its wires, the yard is a plain slab.
+            Self::Building(BuildingKind::TransformerYard, _) => [420, 60],
+            Self::Building(BuildingKind::FuelTanks | BuildingKind::BottlingWorks, _) => [320, 60],
+            Self::Building(BuildingKind::Factory, _) => [260, 50],
             // Openwork, posts and rails are small parts, and they are what one knows each of them by.
             Self::Building(
                 BuildingKind::RailwayStation
@@ -134,47 +167,12 @@ impl Look {
         }
     }
 
-    /// From where nobody sees it any more, in metres. Nothing for what the mesh of its part of the town
-    /// shows from there on.
-    pub(crate) fn last_seen(self, level: Level) -> Option<f32> {
-        use ObjectKind::{Branch, Bush, CookingPot, PowerPole, TrafficCone};
-        let by_level = |far: [f32; 5]| Some(far[level as usize]);
-        match self {
-            // A field has hundreds of them.
-            Self::Object(ObjectKind::Crop(Crop::Tea | Crop::Coffee)) => {
-                by_level([70.0, 90.0, 250.0, 250.0, 250.0])
-            }
-            // Without its goods, a street of traders looks deserted from here.
-            Self::Beside(Clutter::Market(_)) => by_level([50.0, 60.0, 200.0, 200.0, 200.0]),
-            Self::Ware(_) if self.is_spread_goods() => by_level([30.0, 40.0, 60.0, 90.0, 120.0]),
-            Self::Beside(_) => by_level([40.0, 50.0, 85.0, 130.0, 130.0]),
-            Self::Lamp => by_level([110.0, 130.0, 200.0, 380.0, 380.0]),
-            // From here, a bush is about 5 pixels high.
-            Self::Object(Bush) => by_level([90.0, 110.0, 250.0, 250.0, 250.0]),
-            Self::Object(TrafficCone | CookingPot | Branch) => {
-                by_level([25.0, 35.0, 130.0, 250.0, 250.0])
-            }
-            // Its goods have many triangles, and they are as small as a cone.
-            Self::Building(BuildingKind::Display, _) => by_level([25.0, 35.0, 130.0, 250.0, 250.0]),
-            // The trunk under it shows as far as a building.
-            Self::Tree(Tree::Kapok) => None,
-            // Each kind of tree in a view is a draw call.
-            _ if self.is_plant() => by_level([140.0, 200.0, 250.0, 250.0, 250.0]),
-            Self::Object(PowerPole) => by_level([90.0, 110.0, 180.0, 250.0, 250.0]),
-            // Each kind of sign in a view is a draw call, and a full street has many.
-            _ if !self.shows_from_afar() => by_level([35.0, 45.0, 120.0, 250.0, 250.0]),
-            _ => None,
-        }
-    }
-
     /// How far its nearer looks show.
     pub(crate) fn reach(self, level: Level) -> Reach {
         let reach = self.reach_from_afar(level);
         match self.last_seen(level) {
             // No farther look takes over.
-            Some(middle) if !self.is_plant() && !self.is_spread_goods() => {
-                Reach { middle, ..reach }
-            }
+            Some(middle) if !self.stands_alone() => Reach { middle, ..reach },
             Some(last) => Reach { middle: reach.middle.min(last * 0.8), ..reach },
             None => reach,
         }
@@ -192,6 +190,27 @@ impl Look {
         if self.is_spread_goods() {
             return goods_look::reach(level);
         }
+        if crate::flora::has_portrait(self) {
+            // Then a picture of the same leaves takes over, for a few triangles. That of a very high tree
+            // is not as sharp.
+            let high = if matches!(self, Self::Tree(Tree::Kapok)) { 2.5 } else { 1.0 };
+            let (whole, middle) = match level {
+                Level::Least => (8.0, 18.0),
+                Level::Light => (10.0, 20.0),
+                Level::Medium => (12.0, 26.0),
+                Level::Strong => (30.0, 62.0),
+                Level::Full => (60.0, 160.0),
+            };
+            return Reach { whole: whole * high, middle: middle * high };
+        }
+        if let Self::Building(kind, _) = self
+            && kind.is_of_a_quarry()
+        {
+            return quarry::reach(kind, level);
+        }
+        if let Some(reach) = scrap::reach(self, level) {
+            return reach;
+        }
         let is_yard = matches!(self, Self::Building(BuildingKind::Scrapyard, _));
         if is_yard || matches!(self, Self::Vehicle(_)) {
             return match level {
@@ -205,6 +224,22 @@ impl Look {
                 Level::Strong => Reach { whole: 60.0, middle: 250.0 },
                 Level::Full => Reach { whole: 120.0, middle: 500.0 },
             };
+        }
+        if village::models(self).is_some() {
+            return village::reach(self, level);
+        }
+        if let Self::Building(kind, _) = self
+            && let Some(reach) = mosque_look::reach(kind, level)
+        {
+            return reach;
+        }
+        if let Self::Building(kind, _) = self
+            && hospital::models(kind).is_some()
+        {
+            return hospital::reach(kind, level);
+        }
+        if port::models(self).is_some() {
+            return port::reach(self, level);
         }
         if matches!(self, Self::Building(BuildingKind::EarthHouse | BuildingKind::OpenHut, _)) {
             return village_look::reach(level);
@@ -278,7 +313,8 @@ impl Look {
                     | BuildingKind::StadiumGate
                     | BuildingKind::HillHouse
                     | BuildingKind::Stall
-                    | BuildingKind::StationGate,
+                    | BuildingKind::StationGate
+                    | BuildingKind::FuelTanks,
                 _
             )
         );

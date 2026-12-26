@@ -237,10 +237,12 @@ fn close_the_eyes(
     mut passed: Local<f32>,
     mut lids: Query<(&mut Node, &mut Visibility), With<Lid>>,
 ) {
-    let seconds = if riding(page) { time.delta_secs() } else { 0.0 };
+    let is_riding = riding(page);
+    let seconds = if is_riding { time.delta_secs() } else { 0.0 };
     let (now, closed) = blink(reactions.feels(), *passed, seconds);
     *passed = now;
-    let seen = if closed > 0.0 { Visibility::Inherited } else { Visibility::Hidden };
+    // Over a page, they would stay where they are.
+    let seen = if closed > 0.0 && is_riding { Visibility::Inherited } else { Visibility::Hidden };
     for (mut lid, mut visibility) in &mut lids {
         visibility.set_if_neq(seen);
         if closed > 0.0 {

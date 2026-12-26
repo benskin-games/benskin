@@ -9,7 +9,7 @@ use benskin_sim::{
     crash::Obstacle,
     power::{
         Cable, CableKind, End, IN_THE_WAY, Network, POINTS, hang,
-        high::{FEET, HighVoltage, WIRES},
+        high::{FEET, HighVoltage},
     },
 };
 use bevy::prelude::*;
@@ -18,7 +18,7 @@ use crate::{
     ground::{Shape, Town},
     parts::Obstructs,
     standing,
-    travel::{MapStage, OnEachMap},
+    travel::{MakesAhead, MapStage, OfAMap, OnEachMap, Over, RidesOver, ThisMap},
 };
 
 /// Only the bike of the player is on this layer.
@@ -62,7 +62,7 @@ impl Power {
     fn new(network: Network, town: &Town, shape: &Shape) -> Self {
         let poles =
             network.poles.iter().map(|it| standing::upright(it.at, it.towards, shape)).collect();
-        let buildings = town.0.buildings();
+        let buildings = town.0.shown().buildings();
         let houses = network.cables.iter().map(|cable| {
             let End::House { at, .. } = cable.to else { return 0.0 };
             let house = buildings.iter().find(|it| it.area.contains(at.0, at.1));
@@ -115,17 +115,15 @@ impl Power {
     }
 }
 
-/// The points of each wire of the high voltage, for the spans that start or end this close to a place.
+/// The points of each wire of the high voltage, for those that start or end this close to a place.
 pub(crate) fn high_wires(
     high: &HighVoltage,
     at: Vec2,
     reach: f32,
 ) -> impl Iterator<Item = [Vec3; POINTS]> {
-    let is_near = move |it: (f32, f32)| Vec2::from(it).distance(at) < reach;
-    high.spans
-        .iter()
-        .filter(move |span| span.iter().any(|it| is_near(it.at)))
-        .flat_map(|span| WIRES.map(|wire| HighVoltage::wire(span, wire).map(Vec3::from)))
+    let is_near = move |it: &[f32; 3]| Vec3::from(*it).xz().distance(at) < reach;
+    let near = high.wires.iter().filter(move |ends| ends.iter().any(is_near));
+    near.map(|ends| HighVoltage::hanging(*ends).map(Vec3::from))
 }
 
 /// Hangs the cables of the town.
@@ -133,7 +131,9 @@ pub(crate) struct PowerPlugin;
 
 impl Plugin for PowerPlugin {
     fn build(&self, app: &mut App) {
-        app.on_each_map(MapStage::Now, || build.in_set(crate::Builds::Power));
+        app.makes_ahead::<Lines>()
+            .on_each_map(MapStage::Now, || build.in_set(crate::Builds::Power))
+            .add_systems(RidesOver, keep_the_pylons);
     }
 }
 
@@ -141,30 +141,61 @@ impl Plugin for PowerPlugin {
 #[derive(Component)]
 pub struct LowWire(pub usize);
 
-fn build(mut commands: Commands, town: Res<Town>, shape: Res<Shape>) {
-    let power = Power::new(Network::of(&town.0), &town, &shape);
-    for (number, cable) in power.network.cables.iter().enumerate() {
-        if cable.kind != CableKind::Low {
-            continue;
-        }
-        let points = power.points(number, 0.0, |pole| power.standing(pole));
-        let middle = points[POINTS / 2];
-        let solids: Vec<_> =
-            points.windows(2).filter_map(|two| solid(two[0], two[1], middle, &shape)).collect();
-        if solids.is_empty() {
-            continue;
-        }
+/// The network of a town, and the solid part of each low wire: its number, its middle and its shape.
+struct Lines(Power, Vec<(usize, Vec3, Collider)>);
+
+impl OfAMap for Lines {
+    fn of(town: &Town, shape: &Shape) -> Self {
+        let power = Power::new(Network::of(town.0.shown()), town, shape);
+        let cables = power.network.cables.iter().enumerate();
+        let low = cables.filter(|(_, cable)| cable.kind == CableKind::Low);
+        let solids = low.filter_map(|(number, _)| {
+            let points = power.points(number, 0.0, |pole| power.standing(pole));
+            let middle = points[POINTS / 2];
+            let solids: Vec<_> =
+                points.windows(2).filter_map(|two| solid(two[0], two[1], middle, shape)).collect();
+            (!solids.is_empty()).then(|| (number, middle, Collider::compound(solids)))
+        });
+        let solids = solids.collect();
+        Self(power, solids)
+    }
+}
+
+/// The pylons of the high voltage show from far away: those that both maps have stay.
+fn keep_the_pylons(over: Res<Over>, pylons: Query<Entity, With<Pylon>>) {
+    pylons.iter().for_each(|pylon| over.keep(pylon));
+}
+
+/// How far a pylon may be from its place after a ride over a gate, in metres.
+const SAME: f32 = 1.0;
+
+fn build(
+    mut commands: Commands,
+    map: ThisMap,
+    shape: Res<Shape>,
+    before: Query<(Entity, &Transform), With<Pylon>>,
+) {
+    let Lines(power, solids) = map.part();
+    for (number, middle, solid) in solids {
         commands.spawn((
             Name::new("Low wire"),
             LowWire(number),
             Obstructs(Obstacle::Wood),
             RigidBody::Static,
-            Collider::compound(solids),
+            solid,
             CollisionLayers::new(WIRE_LAYER, PLAYER_LAYER),
             Transform::from_translation(middle),
         ));
     }
-    for pylon in &power.network.high.pylons {
+    let near = |one: Vec2, other: (f32, f32)| one.distance(other.into()) < SAME;
+    let pylons = &power.network.high.pylons;
+    for (old, place) in &before {
+        if !pylons.iter().any(|it| near(place.translation.xz(), it.at)) {
+            commands.entity(old).despawn();
+        }
+    }
+    let is_there = |at| before.iter().any(|(_, place)| near(place.translation.xz(), at));
+    for pylon in pylons.iter().filter(|it| !is_there(it.at)) {
         let along = Vec3::new(pylon.towards.0, 0.0, pylon.towards.1);
         let turn = Quat::from_rotation_arc(Vec3::X, along);
         let place = Transform::from_xyz(pylon.at.0, 0.0, pylon.at.1).with_rotation(turn);

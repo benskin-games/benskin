@@ -3,7 +3,7 @@
 
 use std::collections::BTreeMap;
 
-use benskin_sim::map::Building;
+use benskin_sim::map::{Building, Map};
 use bevy::{
     asset::RenderAssetUsages,
     camera::visibility::VisibilityRange,
@@ -19,7 +19,7 @@ use crate::{
     mirror::not_mirrored,
     standing,
     town_view::with_smaller_copies,
-    travel::{MapStage, OnEachMap},
+    travel::{MakesAhead, MapStage, OfAMap, OnEachMap, ThisMap},
     work::now,
 };
 
@@ -43,7 +43,7 @@ pub struct FoundationsPlugin;
 
 impl Plugin for FoundationsPlugin {
     fn build(&self, app: &mut App) {
-        app.on_each_map(MapStage::After, || spawn);
+        app.makes_ahead::<Walls>().on_each_map(MapStage::After, || spawn);
     }
 }
 
@@ -138,10 +138,11 @@ impl Bases {
 /// The bases of a town, by the square that they stand in.
 fn parts(town: &Town, shape: &Shape) -> BTreeMap<(i32, i32), Bases> {
     let mut parts: BTreeMap<_, Bases> = BTreeMap::new();
-    if town.0.hills.is_empty() {
+    let has_hills = |map: &Map| !map.hills.is_empty();
+    if !has_hills(&town.0) && !town.0.shown().joins().any(|(_, map)| has_hills(map)) {
         return parts;
     }
-    for building in town.0.buildings() {
+    for building in town.0.shown().buildings() {
         if let Some(base) = Base::of(&building, shape) {
             let part = (Vec2::from(building.area.middle()) / PART).floor().as_ivec2();
             parts.entry((part.x, part.y)).or_default().add(&base, middle(part.into()));
@@ -154,27 +155,43 @@ fn middle((x, z): (i32, i32)) -> Vec2 {
     (Vec2::new(x as f32, z as f32) + 0.5) * PART
 }
 
+/// The meshes of all bases of a town, by the square that they stand in, and what they are made of.
+struct Walls {
+    parts: Vec<((i32, i32), Mesh)>,
+    stones: Option<Image>,
+}
+
+impl OfAMap for Walls {
+    fn of(town: &Town, shape: &Shape) -> Self {
+        let parts = parts(town, shape).into_iter().map(|(part, bases)| (part, bases.mesh()));
+        let parts: Vec<_> = parts.collect();
+        let stones = (!parts.is_empty()).then(stones);
+        Self { parts, stones }
+    }
+}
+
 fn spawn(
     mut commands: Commands,
-    (town, shape): (Res<Town>, Res<Shape>),
+    map: ThisMap,
     mut meshes: ResMut<Assets<Mesh>>,
     mut materials: ResMut<Assets<StandardMaterial>>,
     images: Option<ResMut<Assets<Image>>>,
 ) {
-    let parts = parts(&town, &shape);
+    let Walls { parts, stones } = map.part();
     if parts.is_empty() {
         return;
     }
+    let stones = images.zip(stones).map(|(mut images, stones)| images.add(stones));
     let paint = materials.add(StandardMaterial {
-        base_color_texture: images.map(|mut images| images.add(stones())),
+        base_color_texture: stones,
         perceptual_roughness: 0.95,
         reflectance: 0.2,
         ..default()
     });
-    for (part, bases) in parts {
+    for (part, mesh) in parts {
         commands.spawn((
             Name::new("Foundations"),
-            Mesh3d(meshes.add(bases.mesh())),
+            Mesh3d(meshes.add(mesh)),
             MeshMaterial3d(paint.clone()),
             Transform::from_translation(middle(part).extend(0.0).xzy()),
             VisibilityRange::abrupt(0.0, OUT_OF_SIGHT),
@@ -231,7 +248,7 @@ fn stones() -> Image {
 
 #[cfg(test)]
 mod tests {
-    use benskin_sim::region::Region;
+    use benskin_sim::{map::BuildingKind, region::Region};
 
     use super::*;
     use crate::travel::land;
@@ -264,7 +281,10 @@ mod tests {
         const STEP: f32 = 0.36;
         for region in Region::ALL {
             let (town, shape) = on(region);
-            for building in town.0.buildings().iter().filter(|it| !standing::leans(it)) {
+            // The crane has no door, and its arm is over the sea.
+            let has_a_door =
+                |it: &&Building| !standing::leans(it) && it.kind != BuildingKind::QuayCrane;
+            for building in town.0.buildings().iter().filter(has_a_door) {
                 let foot = standing::building(building, &shape).translation.y;
                 let step = foot - standing::before_the_entrance(building, &shape);
                 assert!(step < STEP, "{region:?}: {step} m up to the door of {building:?}");
@@ -274,7 +294,8 @@ mod tests {
 
     #[test]
     fn a_level_town_has_no_bases() {
-        let (town, shape) = on(Region::LargeTown);
+        // Alone, because the first road behind its gate has hills.
+        let (town, shape) = (Town(crate::street::map()), Shape(crate::street::relief()));
         assert!(parts(&town, &shape).is_empty());
     }
 

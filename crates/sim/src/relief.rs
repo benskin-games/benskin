@@ -4,10 +4,11 @@
 //! as a sine, so the same seed gives the same street everywhere. Lengths are in metres.
 
 use crate::{
-    map::{Area, BumpKind, Hill, Map, STRIP, SpeedBump, Street, WORN, quality, smooth},
-    water::{Bridge, BridgeKind, Waters},
+    map::{Area, Behind, BumpKind, Hill, Map, STRIP, SpeedBump, Street, WORN, quality, smooth},
+    water::{Bridge, Waters},
 };
 
+mod cover;
 mod ends;
 mod hills;
 mod hole;
@@ -16,14 +17,12 @@ mod patterns;
 mod road;
 mod sides;
 
+pub use cover::Cover;
 pub use hole::Hole;
 use nearby::Nearby;
 pub(crate) use patterns::noise;
-use patterns::{
-    ASPHALT_EDGE, ASPHALT_HALF_WIDTH, RUT_DEPTH, asphalt, asphalt_side, by_quality, dust, mix,
-    patch,
-};
-use road::{Road, paving};
+use patterns::{RUT_DEPTH, asphalt, asphalt_side, by_quality, dust, mix};
+use road::paving;
 
 /// Distance between two swells of the ground.
 const SWELL_LENGTH: f32 = 11.0;
@@ -82,34 +81,6 @@ pub enum Surface {
     Paving,
 }
 
-/// What covers the ground, in values that change little by little from place to place. A picture
-/// can draw the edges between two surfaces from few of them.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct Cover {
-    /// About how far inside the asphalt this place is, in metres. It is negative outside, and never
-    /// further from 0 than [`Cover::FAR_INSIDE`].
-    pub asphalt: f32,
-    /// More than 0 where bare earth is dust, less where it is red. From -1 to 1.
-    pub dust: f32,
-    /// Distance from the middle of the nearest road, up to [`Cover::FAR_ACROSS`].
-    pub across: f32,
-    /// The same, but negative on one side of the road.
-    pub side: f32,
-    /// Place along the nearest road.
-    pub along: f32,
-    /// How well the road is cared for, from 0 to 1. It is 0 where two roads meet.
-    pub kept: f32,
-    /// About how far inside a road of paving stones this place is, in metres, from -1 to 1.
-    pub paving: f32,
-}
-
-impl Cover {
-    /// The highest `asphalt`.
-    pub const FAR_INSIDE: f32 = EDGE_SEEN;
-    /// The highest `across`.
-    pub const FAR_ACROSS: f32 = 8.0;
-}
-
 /// The ground of one street.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct Relief {
@@ -125,6 +96,8 @@ pub struct Relief {
     hills: Vec<Hill>,
     /// Small parts of the ground of a whole map, which answer faster.
     nearby: Option<Nearby>,
+    /// The ground of the maps behind the gates.
+    behind: Behind<Relief>,
 }
 
 impl Relief {
@@ -168,6 +141,7 @@ impl Relief {
             waters: self.waters.within(&asked),
             hills: self.hills.iter().filter(|hill| hill.touches(&asked)).copied().collect(),
             nearby: None,
+            behind: self.behind.within(&asked, Self::within),
             ..self.clone()
         }
     }
@@ -178,16 +152,20 @@ impl Relief {
         Self { holes, nearby: self.nearby.map(|_| Nearby::default()), ..self }
     }
 
-    /// Height of what one stands on: the ground, or a bridge over it.
+    /// Height of what one stands on: the ground, or a bridge or a quay over it.
     #[must_use]
     pub fn height(&self, x: f32, z: f32) -> f32 {
         if let Some(near) = self.near(x, z) {
             return near.height(x, z);
         }
-        if self.waters.bridge_at(x, z).is_some() {
+        self.behind.mixed((x, z), || self.own_height(x, z), |it, x, z| it.height(x, z))
+    }
+
+    fn own_height(&self, x: f32, z: f32) -> f32 {
+        if self.waters.is_built_over(x, z) {
             return Bridge::HEIGHT;
         }
-        self.ground(x, z)
+        self.own_ground(x, z)
     }
 
     /// Height of the ground, also under a bridge.
@@ -196,13 +174,21 @@ impl Relief {
         if let Some(near) = self.near(x, z) {
             return near.ground(x, z);
         }
-        self.waters.bed(x, z) + self.rim(x, z)
+        self.behind.mixed((x, z), || self.own_ground(x, z), |it, x, z| it.ground(x, z))
+    }
+
+    fn own_ground(&self, x: f32, z: f32) -> f32 {
+        self.waters.bed(x, z) + self.own_rim(x, z)
             - self.holes.iter().map(|hole| hole.drop(x, z)).sum::<f32>()
     }
 
     /// Height the ground would have without its holes: at the centre of a hole, that of its rim.
     #[must_use]
     pub fn rim(&self, x: f32, z: f32) -> f32 {
+        self.behind.mixed((x, z), || self.own_rim(x, z), |it, x, z| it.rim(x, z))
+    }
+
+    fn own_rim(&self, x: f32, z: f32) -> f32 {
         let (level, rough) = LEVEL_AROUND_WATER;
         self.holes.iter().filter(|hole| hole.holds_water).fold(
             self.unbroken(x, z),
@@ -223,6 +209,13 @@ impl Relief {
         if let Some(near) = self.near(x, z) {
             return near.surface(x, z);
         }
+        match self.behind.at(x, z) {
+            Some((it, (x, z))) => it.surface(x, z),
+            None => self.own_surface(x, z),
+        }
+    }
+
+    fn own_surface(&self, x: f32, z: f32) -> Surface {
         if self.holes.iter().any(|hole| hole.distance_squared(x, z) < 1.0) {
             return Surface::WetEarth;
         }
@@ -243,67 +236,19 @@ impl Relief {
         if let Some(near) = self.near(x, z) {
             return near.cover(x, z);
         }
-        let far = Cover::FAR_ACROSS;
-        let bare = Cover {
-            asphalt: -EDGE_SEEN,
-            dust: 1.0,
-            across: far,
-            side: far,
-            along: 0.0,
-            kept: 0.0,
-            paving: -1.0,
-        };
-        let Some(seed) = self.seed else { return bare };
-        let quality = self.quality(x, z);
-        let from = by_quality(ASPHALT, quality) + ASPHALT_EDGE / 2.0;
-        let (mut asphalt, mut nearest, mut second) = (-EDGE_SEEN, far, far);
-        let (mut side, mut along) = (bare.side, bare.along);
-        let roads: Vec<_> = self.roads(x, z).collect();
-        for road in &roads {
-            let patch = (patch(seed, road.across, road.along) - from) * EDGE_FROM_NOISE;
-            let patch = match road {
-                Road { paving: true, .. } => EDGE_SEEN,
-                Road { is_path: true, .. } => -EDGE_SEEN,
-                _ => patch,
-            };
-            asphalt = asphalt.max(patch.min(road.inside()));
-            // Beside another road, the middle of this one goes away little by little.
-            let across = road.across.abs() + (1.0 - road.share) * far;
-            if across < nearest {
-                (side, along) = (across.copysign(road.across), road.along);
-            }
-            (nearest, second) = (nearest.min(across), second.min(across.max(nearest)));
-        }
-        for (across, along) in self.built_bumps(x, z) {
-            let (whole, none) = ASPHALT_AROUND_A_BUMP;
-            let ahead = f32::midpoint(whole, none) - along;
-            asphalt = asphalt.max(ahead.min(ASPHALT_HALF_WIDTH - 0.5 - across));
-        }
-        // A bridge has the same road from one rail to the other. Under planks there is no tar.
-        let bridge = self.waters.bridge_at(x, z).map(|bridge| bridge.kind);
-        let (beside, away) = KEPT_BESIDE_A_ROAD;
-        Cover {
-            asphalt: match bridge {
-                Some(BridgeKind::Wood) => -EDGE_SEEN,
-                Some(_) => EDGE_SEEN,
-                None => asphalt.min(EDGE_SEEN),
-            },
-            dust: dust(seed, x, z),
-            across: nearest,
-            side,
-            along,
-            kept: smooth(KEPT.0, KEPT.1, quality) * smooth(beside, away, second),
-            paving: match bridge {
-                Some(BridgeKind::Paving) => 1.0,
-                Some(_) => -1.0,
-                None => paving(&roads),
-            },
+        match self.behind.at(x, z) {
+            Some((it, (x, z))) => it.cover(x, z),
+            None => self.own_cover(x, z),
         }
     }
 
     /// How wet the earth of the holes is: 1 inside a hole, 0 away from them, half on the rim.
     #[must_use]
     pub fn wet_earth(&self, x: f32, z: f32) -> f32 {
+        self.behind.mixed((x, z), || self.own_wet_earth(x, z), |it, x, z| it.wet_earth(x, z))
+    }
+
+    fn own_wet_earth(&self, x: f32, z: f32) -> f32 {
         let wet = self.holes.iter().map(|hole| {
             let from_the_middle = hole.distance_squared(x, z).sqrt();
             0.5 + (1.0 - from_the_middle) / (2.0 * WET_AROUND)
@@ -314,6 +259,10 @@ impl Relief {
     /// How much cars wore the ground here into a rut, from 0 to 1.
     #[must_use]
     pub fn worn(&self, x: f32, z: f32) -> f32 {
+        self.behind.mixed((x, z), || self.own_worn(x, z), |it, x, z| it.worn(x, z))
+    }
+
+    fn own_worn(&self, x: f32, z: f32) -> f32 {
         let Some(seed) = self.seed else { return 0.0 };
         self.on_the_roads(x, z, |road| road.worn(seed)) / RUT_DEPTH
     }

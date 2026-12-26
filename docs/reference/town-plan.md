@@ -9,7 +9,7 @@ This page says how the large town is divided, so that several people can build a
 |---|---|---|
 | Size of one map | Under 2,000 m on each side. The town uses 1,960 m by 1,960 m | `map/tests/streets.rs` |
 | Houses and objects in view on the lowest level | 21,000 triangles | `town_view/tests.rs` |
-| Ground on the lowest level | 22,000 triangles, for the whole map together | `view/tests/shape.rs` |
+| Ground on the lowest level | 24,000 triangles, for the whole map together | `view/tests/shape.rs` |
 | Rivers and sea with their banks, around the bike | 10,000 triangles | `view/tests/shape.rs` |
 | Time lost on the way around a police check | 32 to 48 seconds on average | `spots/tests.rs` |
 | Crossings, bends and ends of streets | About 900, or the start of the game gets slow | Nothing yet |
@@ -28,7 +28,7 @@ spot has a file of its own in `crates/sim/src/layout/quarters/`.
 | Hill | -290, -430 | A hill 12 metres high, houses on bases of stones, dark lanes, a mast on the top, a small market |
 | University | -370, -980 | Lecture halls, lawns, students in a hurry |
 | Ministries | 420, -470 | Large buildings, an avenue with a roundabout, guards |
-| Factories | 480, -730 | Warehouses, a brewery, trucks, the power station at 300, -812 |
+| Factories | 420, -760 | Warehouses, a bottling works, a loop for trucks, the power station at 308, -820 |
 | Stadium | 450, 390 | The stadium, bars, a small market |
 | Plantations | -350, 330 | Bananas, cocoa, the cattle market |
 | Fishermen | 540, 670 | A village, boats, the beach |
@@ -51,6 +51,8 @@ lane of your own, use `own` in `edit`. Then write the file again and check it.
 - To put a building at one spot, or plants in rows, write a list of `Standing` or of `Field` in the file
   of the quarter. Then name the list in `standing()` or `plants()` of `layout/quarters.rs`. The front of
   each building looks at a street less than 20 m away. Plants without room do not grow.
+- What stands in one list of `Standing` may touch, as the covered way between two wards does. It only
+  takes the place of the houses that the streets brought.
   A new plant for fields is a `Crop`.
 - Your models [load by themselves](loading.md) when the player comes near. That page says what a new one needs.
 - Buildings that no quarter has yet need a `BuildingKind`. Send the model first, in its own pull
@@ -69,7 +71,7 @@ lane of your own, use `own` in `edit`. Then write the file again and check it.
 
 ## Large power lines
 
-The power comes from the power station of the factories, at 300, -812. The first lines start on the road 96 m from
+The power comes from the power station of the factories, at 308, -820. The first lines start on the road 86 m from
 it, at 392, -840. `Map::power_lines` has the lines.
 `POWER` in `large_town.py` lists the places that they join, and their poles follow the best roads from one to the
 next. Every other street takes its power from the nearest of these.
@@ -213,9 +215,9 @@ A `Gate` is the end of a road, with the map behind it. A rider who comes closer 
 leaves. They come in at the gate of the other map that leads back, 25 metres inside and looking into
 the map.
 
-`crates/game/src/play/travel.rs` changes the map while the picture is dark. Everything with a
-`Transform` leaves with the old map, unless it has the component `Stays`. Then the systems that build a
-map run again. So add such a system with `on_each_map`, and never only to `Startup`. A gate does not
+`crates/game/src/play/travel.rs` changes the map. At an [open gate](#open-gates) the player sees
+nothing of it. At the others the picture is dark. Everything with a `Transform` leaves with the old map,
+unless it has the component `Stays`. Then the systems that build a map run again. So add such a system with `on_each_map`, and never only to `Startup`. A gate does not
 take a player who runs after someone or stands at a police check. It takes a client only when they move
 to a town behind it, with the component `Beyond`: see [moving house](layout.md#moving-house-and-pigs-from-the-market).
 
@@ -223,6 +225,29 @@ A saved game goes on in the town where the bike slept. The driver's room, where 
 free, is in the large town only.
 
 To look at a map, start the game on it with its key: `BENSKIN_MAP=mountain-town just play`.
+
+### Open gates
+
+Around an open gate, both maps show the same things, so the player rides on without a dark picture.
+`Seam::is_open` in `crates/sim/src/country/seam.rs` lists these gates: Big Wata to the first road, the
+first road to Vieux Kwat, and the second road to Grand Tchop. At the other gates, the two maps still
+overlap in the country, so the picture goes dark. Open a gate once its maps lie apart.
+
+| Rule | Where |
+|---|---|
+| A map also shows 450 m of the maps behind its open gates. `Map::shown` gives both together, and the map itself only holds its own things | `map/wide.rs` |
+| The ground of one map ends at the border and that of the other starts there. The border is a line across the road, or a wedge | `Seam::between` |
+| The next map takes over 15 m behind the gate. If it is not ready 380 m behind it, the picture goes dark | `play/travel/over.rs` |
+| Animals of the street and people who cross stay 130 m away from the gate | `Map::quiet_ground` |
+| The things around the gate have four kinds of earth at most, on both maps together | `Soils::and_behind` |
+
+So whoever draws, or bumps into, what stands on a map asks `shown()`. Whoever decides something, such as
+where a client waits, asks the map itself.
+
+A place that is remembered in metres must move when the next map takes over. Add a system to the
+schedule `RidesOver`, and ask `Over::place` for the new one. `Over::keep` lets an entity go on instead
+of being made again. A shader that needs a pattern in the ground uses the metres of the country, from
+`country.wesl`, so that the pattern does not jump.
 
 ### Where a map lies in the country
 

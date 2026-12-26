@@ -10,12 +10,14 @@ use benskin_sim::{quality::Level, relief::Relief};
 use bevy::{camera::visibility::VisibilityRange, light::NotShadowCaster, prelude::*};
 
 use crate::{
-    flora::{FloraPlugin, Leafy, Nursery, PlantPaint},
+    flora::{FloraPlugin, Net, Nursery, PlantPaint},
     ground::{self, Piece, Shape, Town},
     mirror::{Eye, not_mirrored},
     play::groves::Groves,
     quality::{self, QualityChoice},
-    travel::{MapStage, OnEachMap},
+    travel::{
+        Journey, MakesAhead, MapStage, OfAMap, OnEachMap, Over, RidesOver, ThisMap, rides_over,
+    },
     work::Work,
 };
 
@@ -24,7 +26,7 @@ mod grown;
 mod middle;
 mod reach;
 
-use grown::{Grown, Part, Soil};
+use grown::{Grown, Kind, Part, Soil};
 use reach::{Reach, reach};
 
 /// Draws the groves.
@@ -36,7 +38,9 @@ impl Plugin for GrovesViewPlugin {
             app.add_plugins(FloraPlugin);
         }
         app.init_resource::<Around>()
+            .makes_ahead::<Field>()
             .on_each_map(MapStage::After, || prepare)
+            .add_systems(RidesOver, keep)
             .add_systems(Update, (grow, show).chain().run_if(resource_exists::<Field>));
     }
 }
@@ -45,7 +49,7 @@ impl Plugin for GrovesViewPlugin {
 #[derive(Resource)]
 struct Field(Arc<Vec<Piece>>, Arc<Relief>);
 
-/// The plants around the camera.
+/// The plants around the camera. All places in it are places of the country.
 #[derive(Resource, Default)]
 pub struct Around {
     /// The level they grew for.
@@ -103,32 +107,54 @@ impl Around {
 #[derive(Component)]
 pub(crate) struct Trees;
 
-fn prepare(mut commands: Commands, town: Res<Town>, shape: Res<Shape>, mut around: ResMut<Around>) {
+impl OfAMap for Field {
+    fn of(town: &Town, shape: &Shape) -> Self {
+        let pieces =
+            ground::stretches(town.0.shown()).into_iter().flat_map(|it| it.pieces).collect();
+        Self(Arc::new(pieces), Arc::new(shape.0.clone()))
+    }
+}
+
+fn prepare(
+    mut commands: Commands,
+    map: ThisMap,
+    mut around: ResMut<Around>,
+    journey: Option<Res<Journey>>,
+) {
+    commands.insert_resource(map.part::<Field>());
+    if rides_over(journey) {
+        return;
+    }
     // The plants of the last map left with it. The shapes that they grew from stay.
     let (level, nursery) = (around.level, around.nursery.take());
     let mut rings = Vec::new();
     rings.resize_with(around.rings.len(), Shown::default);
     *around = Around { level, nursery, rings, ..default() };
-    let pieces = ground::stretches(&town.0).into_iter().flat_map(|it| it.pieces).collect();
-    commands.insert_resource(Field(Arc::new(pieces), Arc::new(shape.0.clone())));
+}
+
+/// The plants around a rider who comes over a gate stay: the same ones grow on both maps.
+fn keep(over: Res<Over>, around: Res<Around>) {
+    let rings = around.rings.iter().flat_map(|it| it.waiting.iter().chain(&it.here));
+    rings.chain(&around.old).for_each(|&it| over.keep(it));
 }
 
 /// Starts the next plants of each ring when the camera has moved.
 fn grow(
-    (field, mut groves): (Res<Field>, ResMut<Groves>),
+    (field, town, mut groves): (Res<Field>, Res<Town>, ResMut<Groves>),
     choice: Option<Res<QualityChoice>>,
     (time, camera): (Res<Time>, Single<&Transform, Eye>),
     mut around: ResMut<Around>,
 ) {
     let around = &mut *around;
-    let at = camera.translation.xz();
+    let net = Net::over(town.0.region);
+    let at = net.out(camera.translation.xz());
     let before = std::mem::replace(&mut around.camera, at);
     let velocity = (at - before) / time.delta_secs().max(1e-3);
     let level = quality::now(choice);
     if around.level != Some(level) {
         around.start_again(level);
     }
-    let Reach { rings, trees, bushes, .. } = reach(level);
+    let Reach { rings, trees, casts, bushes, .. } = reach(level);
     // The last ring finds the share for all of them.
     for (number, ring) in rings.iter().enumerate().rev() {
         let (share, shown) = (around.share, &mut around.rings[number]);
@@ -144,7 +170,7 @@ fn grow(
         let share = if is_last { around.next } else { share };
         (shown.middle, shown.share) = (Some(middle), share);
         let nursery = around.nursery.get_or_insert_with(|| {
-            Arc::new(Nursery::of(level, trees.iter().chain(bushes).map(|it| it.1)))
+            Arc::new(Nursery::of(level, trees.iter().chain(casts).chain(bushes).map(|it| it.1)))
         });
         let soil = Soil {
             groves: groves.get().clone(),
@@ -152,6 +178,7 @@ fn grow(
             pieces: field.0.clone(),
             level,
             nursery: nursery.clone(),
+            net,
         };
         shown.growing = Some(Work::start(move || soil.grow(middle, number, share)));
     }
@@ -167,7 +194,7 @@ fn dithered() -> VisibilityRange {
 /// ring are there, they take the place of the ones before.
 fn show(
     mut commands: Commands,
-    paint: Res<PlantPaint>,
+    (paint, time, town): (Res<PlantPaint>, Res<Time>, Res<Town>),
     mut meshes: ResMut<Assets<Mesh>>,
     mut around: ResMut<Around>,
 ) {
@@ -194,20 +221,25 @@ fn show(
                 continue;
             }
             has_time = false;
-            let left = shown.ready.len().saturating_sub(ring.cut.at_once());
+            let left = {
+                let sizes = shown.ready.iter().rev().map(|it| it.bytes);
+                shown.ready.len().saturating_sub(ring.cut.at_once(sizes, time.delta_secs()))
+            };
             for part in shown.ready.drain(left..) {
-                let material: MeshMaterial3d<Leafy> = MeshMaterial3d(paint.0.clone());
                 let mut trees = commands.spawn((
                     Name::new("Groves"),
                     Trees,
                     Mesh3d(meshes.add(part.mesh)),
-                    material,
-                    Transform::from_xyz(middle.x, 0.0, middle.y),
+                    Net::over(town.0.region).place(middle),
                     Visibility::Hidden,
                     not_mirrored(),
                     dithered(),
                 ));
-                if !part.has_shadow {
+                match part.kind {
+                    Kind::Portraits => trees.insert(MeshMaterial3d(paint.portraits.clone())),
+                    _ => trees.insert(MeshMaterial3d(paint.leaves.clone())),
+                };
+                if part.kind != Kind::Casters {
                     trees.insert(NotShadowCaster);
                 }
                 shown.waiting.push(trees.id());

@@ -2,7 +2,7 @@
 
 use std::ops::Range;
 
-use benskin_sim::quality::Level;
+use benskin_sim::{cars::SHOWS, quality::Level};
 use bevy::{
     camera::visibility::VisibilityRange,
     prelude::{DetectChanges, Res},
@@ -26,16 +26,22 @@ const PATCHES_SHOW_FURTHER: f32 = 2.0;
 
 /// From how far one of the three looks shows, and up to how far.
 pub(super) fn range(look: Look, detail: u8, level: Level, drives: bool) -> VisibilityRange {
-    let Reach { mut whole, middle } = look.reach(level);
+    let Reach { mut whole, mut middle } = look.reach(level);
     if drives {
         // Only the whole model has wheels that turn.
         whole = whole.max(ROLLS_WITHIN);
+        // The last look needs its own room before a car is gone.
+        middle = middle.min(SHOWS * FADES);
     }
     let (start_margin, end_margin) = match detail {
         0 => (0.0..0.0, fade(whole)),
         1 => (fade(whole), fade(middle)),
         // What is in no mesh of the far town ends where that does.
-        _ => (fade(middle), fade(look.last_seen(level).unwrap_or(far_until(level)))),
+        _ => {
+            let last = look.last_seen(level).unwrap_or(far_until(level));
+            // A car comes and goes farther away than this.
+            (fade(middle), fade(if drives { last.min(SHOWS) } else { last }))
+        }
     };
     VisibilityRange { start_margin, end_margin, use_aabb: false }
 }
@@ -45,8 +51,8 @@ pub(super) fn looks_of(look: Look, drives: bool) -> Range<u8> {
     // `food.rs` shows food from near.
     let first = u8::from(is_only_food(look));
     // The kiosk and the workshop are not on the list of what stands on the map.
-    let shows_alone = drives || look.is_plant() || look.is_spread_goods();
-    let is_joined = !shows_alone && !matches!(look, Look::Kiosk | Look::Workshop);
+    let is_joined =
+        !drives && !look.stands_alone() && !matches!(look, Look::Kiosk | Look::Workshop);
     first..if is_joined { 2 } else { 3 }
 }
 

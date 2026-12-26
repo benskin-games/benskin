@@ -1,6 +1,6 @@
 //! The plates that hold the small map and the large one.
 
-use benskin_sim::pair::SEATS;
+use benskin_sim::{known::Known, pair::SEATS};
 use bevy::{
     asset::RenderAssetUsages,
     prelude::*,
@@ -9,18 +9,20 @@ use bevy::{
 };
 
 use super::{
-    Aim, Found, OnTop, Over, Plate, Says, SmallMapArea, StreetName,
+    Aim, Found, OnTop, Over, Plate, Says, SmallMapArea,
     large::Tool,
+    nearby::{self, Names, Trades},
     paper::{self, Look, Paper},
     signs::{self, Sign},
     usual,
 };
 use crate::{
     dashboard::{Dashboard, MapPlace, Size},
-    ground::Town,
+    ground::{Shape, Town},
     hud::{Learned, thumbs_need_the_corners},
     look::Device,
     settings_page::{Page, Press, TEXT_FONT, TITLE_FONT, button_node, side},
+    travel::{OfAMap, ThisMap},
     ui::{BODY, PLATE, SMALL},
     view::{BIKE_RED, CHARCOAL, CREAM, RIPE_PLANTAIN},
 };
@@ -41,6 +43,8 @@ pub(super) const NAME: Vec2 = Vec2::new(260.0, 28.0);
 const BLUE: Color = Color::srgb_u8(0x5b, 0x8f, 0xd6);
 /// The driver keeps this many visited places on the screen at most.
 pub(super) const MOST_VISITED: usize = 48;
+/// Every graphics chip takes a picture with sides of this many pixels.
+const ON_EACH_CHIP: u32 = 2_048;
 /// The large town has fewer houses that rent rooms for a night.
 const MOST_ROOMS: usize = 32;
 
@@ -72,22 +76,46 @@ fn bush() -> Image {
     Image::new_fill(default(), TextureDimension::D2, &[red, green, blue, 0], format, usage)
 }
 
+/// The drawing of a map without what the driver found there, which shows until the one with that is done,
+/// and the signs on it.
+pub(super) struct Drawn {
+    sheet: Image,
+    trades: Vec<Sign>,
+    washers: Vec<Sign>,
+}
+
+impl Drawn {
+    fn signs(town: &Town, sheet: Image) -> Self {
+        let washers = signs::washers(&town.0).into_iter().map(|at| Sign::Washer(at.into()));
+        Self { sheet, trades: signs::trades(&town.0), washers: washers.collect() }
+    }
+}
+
+impl OfAMap for Drawn {
+    fn of(town: &Town, _: &Shape) -> Self {
+        let fine = paper::fine_within(ON_EACH_CHIP, &town.0);
+        Self::signs(town, paper::draw_at(fine, &town.0, &Known::default()))
+    }
+}
+
 /// Builds the drawing of this map, in place of the one of the last map.
 pub(super) fn build(
     mut commands: Commands,
     assets: Res<AssetServer>,
     last: Query<Entity, With<Plate>>,
-    (town, found): (Res<Town>, Res<Found>),
+    (town, found, map): (Res<Town>, Res<Found>, ThisMap),
     mut papers: ResMut<Assets<Paper>>,
     mut images: ResMut<Assets<Image>>,
 ) {
     last.iter().for_each(|plate| commands.entity(plate).despawn());
     let area = paper::area(&town.0);
     let look = Look { low: area.low.into(), size: area.size().into(), ..default() };
+    // Without a drawing that is ready, there is nothing but bush until it is done.
+    let ready = map.ready_part::<Drawn>();
+    let Drawn { sheet, trades, washers } = ready.unwrap_or_else(|| Drawn::signs(&town, bush()));
     let paper = papers.add(Paper {
         look,
-        // Until the drawing is done, there is nothing but bush.
-        sheet: images.add(bush()),
+        sheet: images.add(sheet),
         ridden: images.add(paper::ridden(&town.0, &found.0)),
         // Nothing, until the large map opens.
         seen: images.add(bush()),
@@ -107,28 +135,12 @@ pub(super) fn build(
             let whole = Node { width: percent(100), height: percent(100), ..default() };
             plate.spawn((MaterialNode(paper), whole));
             usual::build_line(plate);
-            for (number, street) in town.0.streets.iter().enumerate() {
-                let Some(name) = street.name else { continue };
-                let text = (Text::new(name), font(&assets, false), TextColor(CREAM));
-                let around = Node {
-                    padding: UiRect::axes(px(5), px(0)),
-                    border_radius: BorderRadius::all(px(4)),
-                    ..default()
-                };
-                plate.spawn((
-                    StreetName(number),
-                    in_the_middle(NAME),
-                    Visibility::Hidden,
-                    children![(
-                        around,
-                        BackgroundColor(CHARCOAL.with_alpha(0.8)),
-                        children![(text, TextLayout::no_wrap())]
-                    )],
-                ));
-            }
-            let signs = signs::trades(&town.0)
+            let names = Names(vec![None; town.0.streets.len()]);
+            plate.spawn((names, nearby::layer()));
+            let trades = trades.into_iter().map(|sign| (sign, None));
+            plate.spawn((Trades(trades.collect()), nearby::layer()));
+            let signs = washers
                 .into_iter()
-                .chain(signs::washers(&town.0).into_iter().map(|at| Sign::Washer(at.into())))
                 .chain((0..MOST_VISITED).map(Sign::Visited))
                 .chain((0..MOST_ROOMS).map(Sign::Room))
                 .chain([Sign::Counter, Sign::Home, Sign::RepairShop, Sign::Asked])
@@ -136,14 +148,43 @@ pub(super) fn build(
                 .chain([Sign::Picked, Sign::Bike, Sign::Driver]);
             for sign in signs {
                 let place = in_the_middle(Vec2::splat(LARGE_ICON));
-                draw(sign, &assets, LARGE_ICON, plate.spawn((sign, place, Visibility::Hidden)));
+                draw_sign(
+                    sign,
+                    &assets,
+                    LARGE_ICON,
+                    plate.spawn((sign, place, Visibility::Hidden)),
+                );
             }
             usual::build_prices(plate, &assets);
         });
 }
 
+/// The name of a street, before it moves to the street.
+pub(super) fn name_of_a_street(name: &str, assets: &AssetServer) -> impl Bundle {
+    let text = (Text::new(name), font(assets, false), TextColor(CREAM));
+    let around = Node {
+        padding: UiRect::axes(px(5), px(0)),
+        border_radius: BorderRadius::all(px(4)),
+        ..default()
+    };
+    (
+        in_the_middle(NAME),
+        Visibility::Hidden,
+        children![(
+            around,
+            BackgroundColor(CHARCOAL.with_alpha(0.8)),
+            children![(text, TextLayout::no_wrap())]
+        )],
+    )
+}
+
 /// Puts the picture of this sign into its place, which is this wide.
-fn draw(sign: Sign, assets: &AssetServer, width: f32, mut place: EntityCommands) {
+pub(super) fn draw_sign(
+    sign: Sign,
+    assets: &AssetServer,
+    width: f32,
+    mut place: EntityCommands,
+) -> Entity {
     match sign.icon() {
         Some(file) => {
             place.insert(ImageNode::new(assets.load(file)).with_color(sign.tint()));
@@ -152,6 +193,7 @@ fn draw(sign: Sign, assets: &AssetServer, width: f32, mut place: EntityCommands)
             place.with_child(crate::wash_button::drop_of_water(width));
         }
     }
+    place.id()
 }
 
 /// Builds the words and the buttons on top of the large map.
@@ -263,7 +305,7 @@ pub(super) fn build_over(mut commands: Commands, assets: Res<AssetServer>) {
             ] {
                 let line = Node { align_items: AlignItems::Center, column_gap: px(6), ..default() };
                 legend.spawn(line).with_children(|line| {
-                    draw(sign, &assets, IN_A_LINE, line.spawn(icon()));
+                    draw_sign(sign, &assets, IN_A_LINE, line.spawn(icon()));
                     line.spawn((words(says, false, CREAM), TextLayout::no_wrap()));
                 });
             }

@@ -201,3 +201,45 @@ fn a_street_fills_at_once_when_the_player_is_suddenly_there() {
     let away = |it: &(f32, f32)| it.0.hypot(it.1);
     assert!(others.iter().all(|it| away(it) >= FILLS_FROM - 0.1 && away(it) <= APPEARS + 0.1));
 }
+
+/// Every map of the game.
+fn maps() -> impl Iterator<Item = Map> {
+    crate::region::Region::ALL.into_iter().map(|region| Map::of(region, 21))
+}
+
+#[test]
+fn a_car_always_has_a_way_on_at_the_end_of_its_road() {
+    for map in maps() {
+        let lanes = lanes(&map);
+        for (number, lane) in lanes.iter().enumerate() {
+            for seed in 0..3 {
+                let mut rng = Rng::with_seed(seed);
+                let mut lane = lane.clone();
+                let mut places = (-4_000..4_000_i16).map(f32::from).filter(|it| lane.goes_on(*it));
+                let first = if lane.towards > 0.0 { places.next() } else { places.next_back() };
+                let mut along = first.unwrap();
+                let (mut before, mut turned) = (lane.at(along), 0);
+                for _ in 0..5_000 {
+                    if let Some(next) = turns(&lanes, &lane, along, &mut rng) {
+                        lane = next;
+                        turned += 1;
+                    }
+                    along = lane.locate(before).0 + lane.towards * 0.5;
+                    let at = lane.at(along);
+                    let place = format!("{:?}, lane {number}, seed {seed}, at {at:?}", map.region);
+                    assert!(lane.goes_on(along), "it comes to an end: {place}");
+                    let step = (at.0 - before.0).hypot(at.1 - before.1);
+                    assert!((0.2..0.8).contains(&step), "a step of {step} m: {place}");
+                    let off = |it: &Street| {
+                        let spot = it.locate(at.0, at.1);
+                        spot.across.abs().max(spot.beyond)
+                    };
+                    let off = map.streets.iter().map(off).fold(f32::MAX, f32::min);
+                    assert!(off < HALF_WIDTH + 1.0, "{off} m from the middle: {place}");
+                    before = at;
+                }
+                assert!(turned > 0, "{:?}, lane {number}, seed {seed}", map.region);
+            }
+        }
+    }
+}

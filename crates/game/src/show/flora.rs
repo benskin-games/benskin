@@ -23,9 +23,11 @@ mod forest;
 mod garden;
 mod leafy;
 mod leaves;
+mod net;
 mod palms;
 mod plant;
 mod plots;
+mod portrait;
 mod room;
 mod sheet;
 mod span;
@@ -33,7 +35,8 @@ mod trees;
 
 pub(crate) use copse::{Copse, Nursery, Seen};
 pub(crate) use forest::{Stand, Thicket};
-pub(crate) use leafy::{FloraPlugin, Leafy, PlantPaint};
+pub(crate) use leafy::{Album, FloraPlugin, Leafy, PlantPaint, Portrait};
+pub(crate) use net::{Net, holds};
 use plant::Plant;
 pub(crate) use room::{Shapes, Solid, as_it_grew};
 pub(crate) use sheet::Cell;
@@ -84,6 +87,30 @@ fn way_to_grow(look: Look) -> Option<Grow> {
         Look::Beside(Clutter::Bougainvillea) => trees::bougainvillea,
         _ => return None,
     })
+}
+
+/// Whether it is a piece of a field, whose rows go on in the next one, or grows flat along a wall. It
+/// may not turn to the camera.
+fn is_field(look: Look) -> bool {
+    matches!(
+        look,
+        Look::Object(ObjectKind::Crop(_))
+            | Look::Tree(Tree::Maize)
+            | Look::Beside(Clutter::Bougainvillea)
+    )
+}
+
+/// Whether pictures of this plant take over from far.
+pub(crate) fn has_portrait(look: Look) -> bool {
+    look.is_plant() && !is_field(look)
+}
+
+/// The mesh of this plant for the pictures of it, if it has some. It has the material of the
+/// portraits.
+pub(crate) fn portrait(look: Look) -> Option<Mesh> {
+    let mut plant = Plant::default();
+    plant.portrait(portrait::frame(look)?, Vec3::ZERO, Quat::IDENTITY, 1.0);
+    Some(plant.mesh())
 }
 
 fn grown(look: Look, detail: Detail) -> Option<Plant> {

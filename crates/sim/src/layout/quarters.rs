@@ -6,9 +6,20 @@ use std::f32::consts::FRAC_PI_8;
 use super::Point;
 use crate::map::{Area, BuildingKind, Crop, Object, ObjectKind};
 
+mod campus;
+mod fishers;
 mod hill;
+mod hospital;
+mod industry;
 mod ministries;
+mod mosque;
+mod moved;
 mod plantation;
+mod port;
+mod quarry;
+
+#[cfg(test)]
+pub(crate) use port::inside as inside_the_port;
 
 pub(crate) use hill::HILLS;
 
@@ -18,7 +29,8 @@ pub(crate) struct Standing {
     pub(crate) kind: BuildingKind,
     /// The middle of its ground.
     pub(crate) at: Point,
-    /// Which way its front looks: towards a street that is less than 20 m away.
+    /// Which way its front looks: towards a street that is less than 20 m away, but for what stands
+    /// inside the port.
     pub(crate) towards: (f32, f32),
 }
 
@@ -59,11 +71,21 @@ impl Field {
 /// What stands at one spot in each quarter. A quarter adds its list here.
 pub(super) fn standing() -> impl Iterator<Item = Standing> {
     let lists = [
+        campus::STANDING.as_slice(),
+        fishers::STANDING.as_slice(),
         hill::STANDING.as_slice(),
+        industry::STANDING.as_slice(),
         plantation::STANDING.as_slice(),
         ministries::STANDING.as_slice(),
+        mosque::STANDING.as_slice(),
     ];
-    lists.into_iter().flatten().copied()
+    lists
+        .into_iter()
+        .flatten()
+        .copied()
+        .chain(hospital::standing())
+        .chain(port::standing())
+        .chain(quarry::standing())
 }
 
 /// The plants of all fields, row by row. A quarter adds its fields here.

@@ -74,7 +74,7 @@ fn dressed_street_at(hour: f32) -> App {
 }
 
 /// Places all over the map: streets, crossings, a yard and the road out.
-const PLACES: [(f32, f32); 40] = [
+const PLACES: [(f32, f32); 43] = [
     (0.0, 0.0),
     (0.0, 90.0),
     (0.0, -30.0),
@@ -104,6 +104,10 @@ const PLACES: [(f32, f32); 40] = [
     // the plantations and the village of the fishermen.
     (-190.0, -540.0),
     (-350.0, -760.0),
+    // In front of the faculty, among the lecture halls, and where the students live.
+    (-390.0, -882.0),
+    (-428.0, -960.0),
+    (-316.0, -904.0),
     (400.0, -470.0),
     (400.0, -830.0),
     // In front of the stadium, on its pitch, and among the traders of its market.
@@ -111,18 +115,21 @@ const PLACES: [(f32, f32); 40] = [
     (472.0, 392.0),
     (400.0, 445.0),
     (-310.0, 330.0),
-    (400.0, 650.0),
+    (520.0, 690.0),
     // The bridge of stone over the large river, a bridge over the brook, and the beach.
     (-408.0, 427.0),
     (-87.0, -650.0),
     (0.0, 672.0),
     // The quarters in the east: the hospital, the mosque, the port, the quarry, the scrapyards.
-    (940.0, -280.0),
-    (940.0, 40.0),
-    (860.0, 440.0),
-    (1010.0, -560.0),
-    (890.0, -900.0),
+    (995.6, -250.4),
+    (861.9, 153.4),
+    (1000.0, 650.0),
+    (1002.0, -1001.9),
+    (897.5, -876.0),
 ];
+
+/// For so many frames in a row, no ground is still to come: the camera stands still by then.
+const SETTLED: u16 = 60;
 
 /// Puts the bike there, and waits until the ground around it shows itself.
 fn go_to(app: &mut App, x: f32, z: f32) {
@@ -139,13 +146,11 @@ fn go_to(app: &mut App, x: f32, z: f32) {
     }
     let world = app.world_mut();
     let mut waiting = world.query::<&Dressing>();
-    let mut is_dressed = false;
+    // The camera follows the bike for some frames, and more ground can appear in each of them.
+    let mut quiet = 0;
     for _ in 0..5_000 {
-        // The bike can settle right at the limit where more ground appears, so one look is not enough:
-        // that ground may come in the frame after it.
-        let was_dressed = is_dressed;
-        is_dressed = waiting.iter(app.world()).count() == 0;
-        if was_dressed && is_dressed {
+        quiet = if waiting.iter(app.world()).count() == 0 { quiet + 1 } else { 0 };
+        if quiet > SETTLED {
             return;
         }
         std::thread::sleep(Duration::from_millis(1));

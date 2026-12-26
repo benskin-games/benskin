@@ -38,7 +38,7 @@ const OVER_THE_MIDDLE: f32 = 80.0;
 
 /// The room that holds the bubble.
 #[derive(Component)]
-struct Room;
+pub(crate) struct Room;
 /// The bubble itself.
 #[derive(Component)]
 struct Bubble;
@@ -48,6 +48,16 @@ struct Tail;
 /// The words.
 #[derive(Component)]
 struct Words;
+
+/// The part of the screen that a bubble takes now, if someone speaks.
+pub(crate) fn taken(node: &Node, visibility: Visibility) -> Option<Rect> {
+    match (node.left, node.top, node.width) {
+        (Val::Px(left), Val::Px(top), Val::Px(width)) if visibility != Visibility::Hidden => {
+            Some(Rect::new(left, top, left + width, top + HEIGHT))
+        }
+        _ => None,
+    }
+}
 
 /// Which side of the speaker the bubble is on.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

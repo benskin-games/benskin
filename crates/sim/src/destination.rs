@@ -14,9 +14,11 @@ mod far;
 pub(crate) use far::{ACROSS_THE_TOWN, TO_THE_NEXT_TOWN};
 mod normal;
 mod strangers;
+mod urgent;
 
 use normal::NormalWays;
 pub use normal::Way;
+pub use urgent::{SMOOTHLY, is_urgent};
 
 /// How long a careful driver takes for the shortest and for the longest ride that a client asks for
 /// on the street, in seconds.
@@ -41,6 +43,8 @@ pub struct Destinations {
     fronts: Vec<Beside>,
     /// The lit crossroads.
     lit: Vec<Beside>,
+    /// Where an ambulance stops, in a town with a hospital.
+    emergency: Option<Beside>,
 }
 
 /// A place beside a street.
@@ -62,8 +66,12 @@ impl Destinations {
         let ways = (0..stops.len()).map(|from| ways_from(from, &next)).collect();
         let (streets, fronts, lit) = (map.streets.clone(), Vec::new(), Vec::new());
         let normal = NormalWays::of(map, &stops, &next);
-        let mut places = Self { streets, stops, ways, normal, fronts, lit };
-        let buildings = map.buildings().into_iter().filter(|it| has_a_door(it.kind));
+        let mut places = Self { streets, stops, ways, normal, fronts, lit, emergency: None };
+        let buildings = map.buildings();
+        let emergency = buildings.iter().find(|it| it.kind == BuildingKind::Emergency);
+        let emergency = emergency.and_then(|it| front(map, it.area.middle()));
+        places.emergency = emergency.map(|at| places.beside(at));
+        let buildings = buildings.iter().filter(|it| has_a_door(it.kind));
         let fronts = buildings.filter_map(|it| front(map, it.area.middle()));
         places.fronts = fronts.map(|at| places.beside(at)).collect();
         places.lit = map.lit.iter().map(|&at| places.beside(at)).collect();
@@ -213,17 +221,57 @@ fn apart(street: &Street, one: (f32, f32), other: (f32, f32)) -> f32 {
 }
 
 /// Whether someone can live, work or shop there.
-fn has_a_door(kind: BuildingKind) -> bool {
+pub(crate) fn has_a_door(kind: BuildingKind) -> bool {
     use BuildingKind::{
-        BananaTree, CarvedPoles, CattlePen, CattleRamp, CocoaDryer, CocoaTree, Display,
-        FisherStatue, Floodlight, Goal, Goods, HillMast, KapokTree, OldBaobab, PoliceHut,
-        RailwayStatue, RunnerStatue, StadiumStand, StadiumTerrace, StadiumWall, Terrace,
-        TraderStatue, Unfinished, WaterTower, ZebuStatue,
+        BananaTree, BeachTerrace, CampusGate, CarvedPoles, CattlePen, CattleRamp, CocoaDryer,
+        CocoaTree, ContainerLifter, Containers, Display, EngineRow, FishShelter, FisherStatue,
+        FlagMast, Floodlight, Forklift, FuelTanks, Goal, Goods, HillMast, KapokTree, Lighthouse,
+        Logs, MechanicShed, Mosque, MosqueWash, NoticeBoard, OldBaobab, OpenContainer, PanelRack,
+        PartsShop, PoliceHut, PortGate, PortGoods, PortTruck, QuayCrane, RailwayStatue,
+        RunnerStatue, SchoolBell, ScrapFence, ScrapGate, ScrapHeap, Smokehouse, StadiumStand,
+        StadiumTerrace, StadiumWall, Stretcher, Terrace, TraderStatue, TransformerYard, Unfinished,
+        Walkway, WaterTower, WreckCar, WreckHatchback, WreckMinibus, WreckStack, YardCrane,
+        ZebuStatue,
     };
+    // People get off at the gate of the mosque.
     let is_a_part = matches!(
         kind,
-        CarvedPoles | StadiumStand | StadiumTerrace | StadiumWall | Floodlight | Goal | HillMast
+        StadiumStand
+            | StadiumTerrace
+            | StadiumWall
+            | Floodlight
+            | Goal
+            | CarvedPoles
+            | Walkway
+            | FlagMast
+            | SchoolBell
+            | Stretcher
+            | HillMast
+            | CampusGate
+            | NoticeBoard
+            | Mosque
+            | MosqueWash
     );
+    let of_the_fishers = matches!(kind, FishShelter | Smokehouse | Lighthouse);
+    let is_a_plant = matches!(kind, FuelTanks | TransformerYard);
+    // No client walks through a fence to the shop behind it.
+    let is_scrap = matches!(
+        kind,
+        ScrapFence
+            | ScrapGate
+            | ScrapHeap
+            | PartsShop
+            | MechanicShed
+            | EngineRow
+            | PanelRack
+            | WreckCar
+            | WreckHatchback
+            | WreckMinibus
+            | WreckStack
+    );
+    let is_a_load = matches!(kind, Containers | OpenContainer | Logs | PortGoods);
+    let is_a_machine =
+        matches!(kind, QuayCrane | YardCrane | PortTruck | ContainerLifter | Forklift);
     let is_for_cattle = matches!(kind, ZebuStatue | CattlePen | CattleRamp | CocoaDryer);
     let is_a_statue = matches!(kind, FisherStatue | RailwayStatue | TraderStatue | RunnerStatue);
     let is_a_tree = matches!(kind, OldBaobab | KapokTree | CocoaTree | BananaTree);
@@ -231,7 +279,15 @@ fn has_a_door(kind: BuildingKind) -> bool {
         && !is_for_cattle
         && !is_a_statue
         && !is_a_tree
-        && !matches!(kind, Goods | Terrace | Display | PoliceHut | Unfinished | WaterTower)
+        && !of_the_fishers
+        && !is_a_plant
+        && !is_a_load
+        && !is_a_machine
+        && !is_scrap
+        && !kind.is_of_a_quarry()
+        // The bars on the beach stand far from any road, and the door at the gate of the port is that
+        // of the customs beside it.
+        && !matches!(kind, BeachTerrace | PortGate | Goods | Terrace | Display | PoliceHut | Unfinished | WaterTower)
 }
 
 /// The side of the road in front of a building.
@@ -270,6 +326,13 @@ mod tests {
             });
             assert!(on_a_road, "{x}, {z}");
         }
+    }
+
+    #[test]
+    fn nobody_rides_to_a_building_of_the_fishers_without_a_door() {
+        use BuildingKind::{FishShelter, FishersBar, Lighthouse, Smokehouse};
+        assert!(![FishShelter, Smokehouse, Lighthouse].into_iter().any(has_a_door));
+        assert!(has_a_door(FishersBar));
     }
 
     #[test]

@@ -3,6 +3,8 @@ use super::*;
 mod beside;
 mod hill;
 mod newer;
+mod quarters;
+mod rows;
 mod streets;
 
 fn map() -> Map {

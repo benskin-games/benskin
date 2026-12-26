@@ -64,7 +64,7 @@ impl Mud<'_, '_> {
     fn rinses(&self, at: Vec2) -> bool {
         self.town.as_ref().is_some_and(|town| {
             let waters = &town.0.waters;
-            waters.depth(at.x, at.y) > 0.0 && waters.bridge_at(at.x, at.y).is_none()
+            waters.depth(at.x, at.y) > 0.0 && !waters.is_built_over(at.x, at.y)
         })
     }
 
@@ -74,7 +74,7 @@ impl Mud<'_, '_> {
         if wetness <= 0.0 && !in_a_puddle {
             return None;
         }
-        let soils = self.town.as_ref()?.0.soils();
+        let soils = self.town.as_ref()?.0.shown().soils();
         let surface = self.shape.as_ref()?.0.surface(at.x, at.y);
         let drinks = soils.drinks(at.x, at.y);
         Some((Ground { in_a_puddle, surface, wetness, drinks }, soils))

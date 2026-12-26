@@ -2,13 +2,18 @@
 //! power poles and the holes of the roads. Only what is around the driver exists. `town_view.rs` shows it.
 
 mod arena;
+mod campus;
+mod over;
+mod quarry;
 
 use avian3d::prelude::*;
 use benskin_sim::{
     breakage::{gives_way, is_loose},
     clutter::{Clutter, Kept, clutter},
     crash::Obstacle,
+    hazard::Source,
     map::{Building, BuildingKind, Lot, Object, ObjectKind, Pit, StreetLamp, Vehicle, VehicleKind},
+    soil::Soils,
 };
 use benskin_streaming::domain::near::Band;
 use bevy::prelude::*;
@@ -22,7 +27,7 @@ use crate::{
     power::PoleNumber,
     quality::{self, QualityChoice},
     standing, street,
-    travel::{MapStage, OnEachMap},
+    travel::{MakesAhead, MapStage, OfAMap, OnEachMap, RidesOver, ThisMap, rides_over},
     wares::{self, CONE},
     weather::{self, DaysBefore, Water, Wetness},
 };
@@ -43,6 +48,8 @@ const KEPT_HERE: Band = Band { enter: 140.0, leave: 155.0 };
 const FOOT: f32 = 0.5;
 /// The most things that appear in one step, the nearest first, so that no frame is late.
 const AT_ONCE: usize = 8;
+/// The game looks again for what is near after the player moved this far, in metres.
+const AGAIN: f32 = 1.0;
 
 /// A building. Its origin is on the ground in its middle, and its front looks towards `+z`.
 #[derive(Component)]
@@ -68,9 +75,9 @@ pub struct Parked(pub VehicleKind);
 pub struct Beside(pub Clutter);
 
 /// Whether this is only there for the eye. The player pays at the water of a washer, so that stands
-/// there on every level.
+/// there on every level. So does a boat, which is as large as a house.
 pub(crate) fn is_scenery(kind: Clutter) -> bool {
-    kind != Clutter::Wash
+    kind != Clutter::Wash && !kind.is_boat()
 }
 
 /// Something that may stand on the map.
@@ -90,7 +97,7 @@ impl Thing {
     fn band(&self) -> Band {
         match self {
             Self::Hole(_) => HOLES_HERE,
-            Self::Kept(it) if !it.kind.gives_way() => KEPT_HERE,
+            Self::Kept(it) if !it.kind.gives_way() && !it.kind.is_boat() => KEPT_HERE,
             Self::Kept(_) | Self::Object(_) | Self::Pole(..) | Self::Vehicle(_) => SMALL_HERE,
             Self::Building(it) if it.height < 2.0 => SMALL_HERE,
             Self::Building(_) | Self::Lamp(_) => HERE,
@@ -106,6 +113,8 @@ pub(crate) struct Things {
     broken: Vec<(Vec2, Thing)>,
     /// Whether the player already sees the map. Then only a few things appear in each step.
     started: bool,
+    /// Where the player was when everything near was there, and whether on the lowest level.
+    complete: Option<(Vec2, bool)>,
 }
 
 impl Things {
@@ -151,6 +160,7 @@ impl Things {
 /// The traders put everything back overnight.
 fn put_back(mut things: ResMut<Things>) {
     let back = std::mem::take(&mut things.broken);
+    things.complete = None;
     things.all.extend(back.into_iter().map(|(at, thing)| (at, thing, None)));
 }
 
@@ -160,7 +170,9 @@ pub struct TownPlugin;
 impl Plugin for TownPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<Things>()
-            .on_each_map(MapStage::Now, || list)
+            .makes_ahead::<All>()
+            .add_systems(RidesOver, over::go_on)
+            .on_each_map(MapStage::Now, || list.run_if(not(rides_over)))
             .on_each_map(MapStage::After, || {
                 appear.after(ground::load_around_the_bike).before(weather::fill_puddles)
             })
@@ -171,35 +183,53 @@ impl Plugin for TownPlugin {
     }
 }
 
-fn list(town: Res<Town>, mut things: ResMut<Things>) {
-    let buildings = town.0.buildings().into_iter().map(|building| {
-        let (x, z) = building.area.middle();
-        (Vec2::new(x, z), Thing::Building(building), None)
-    });
-    let lamps = town.0.lamps().into_iter().map(|lamp| {
-        let (x, z) = lamp.at;
-        (Vec2::new(x, z), Thing::Lamp(lamp), None)
-    });
-    let mut poles = (0..).map(PoleNumber);
-    let objects = town.0.objects().into_iter().map(|it| {
-        let pole = (it.kind == ObjectKind::PowerPole).then(|| poles.next()).flatten();
-        let thing = pole.map_or(Thing::Object(it), |pole| Thing::Pole(it, pole));
-        (Vec2::from(it.at), thing, None)
-    });
-    let vehicles = town
-        .0
-        .vehicles()
-        .into_iter()
-        .map(|it| (Vec2::from(it.area.middle()), Thing::Vehicle(it), None));
-    let holes = street::pits(&town.0).into_iter().map(|pit| {
-        let (x, z) = pit.at;
-        (Vec2::new(x, z), Thing::Hole(pit), None)
-    });
-    let kept = clutter(&town.0)
-        .into_iter()
-        .map(|it| (Vec2::from(it.area.middle()), Thing::Kept(it), None));
-    let all = buildings.chain(lamps).chain(objects).chain(vehicles).chain(holes).chain(kept);
-    *things = Things { all: all.collect(), ..default() };
+/// All things of a map, none of which is there yet.
+struct All(Vec<(Vec2, Thing, Option<Entity>)>);
+
+impl OfAMap for All {
+    fn of(town: &Town, _: &Shape) -> Self {
+        let shown = town.0.shown();
+        let buildings = shown.buildings().into_iter().map(|building| {
+            let (x, z) = building.area.middle();
+            (Vec2::new(x, z), Thing::Building(building), None)
+        });
+        let lamps = shown.lamps().into_iter().map(|lamp| {
+            let (x, z) = lamp.at;
+            (Vec2::new(x, z), Thing::Lamp(lamp), None)
+        });
+        // The network has them in the same order.
+        let mut poles = (0..).map(PoleNumber);
+        let objects = shown.objects().into_iter().map(|it| {
+            let pole = (it.kind == ObjectKind::PowerPole).then(|| poles.next()).flatten();
+            let thing = pole.map_or(Thing::Object(it), |pole| Thing::Pole(it, pole));
+            (Vec2::from(it.at), thing, None)
+        });
+        let vehicles = shown
+            .vehicles()
+            .into_iter()
+            .map(|it| (Vec2::from(it.area.middle()), Thing::Vehicle(it), None));
+        let holes = street::pits(shown).into_iter().map(|pit| {
+            let (x, z) = pit.at;
+            (Vec2::new(x, z), Thing::Hole(pit), None)
+        });
+        let kept = clutter(shown)
+            .into_iter()
+            .map(|it| (Vec2::from(it.area.middle()), Thing::Kept(it), None));
+        let all = buildings.chain(lamps).chain(objects).chain(vehicles).chain(holes).chain(kept);
+        Self(all.collect())
+    }
+}
+
+/// The water in a hole of the road.
+fn water_at(Vec2 { x, y: z }: Vec2, source: Source, shape: &Shape, soils: &Soils) -> Water {
+    Water { hole: street::dip(x, z), rim: shape.0.rim(x, z), source, drinks: soils.drinks(x, z) }
+}
+
+fn list(map: ThisMap, mut things: ResMut<Things>) {
+    let All(all) = map.part();
+    // A player who comes from another map gets the first things in the dark, and the others while
+    // they ride: all at once would hold a frame back.
+    *things = Things { all, started: things.started, ..default() };
 }
 
 fn appear(
@@ -212,6 +242,10 @@ fn appear(
 ) {
     let player = player.place().translation.xz();
     let is_light = quality::now(choice).is_light();
+    let is_complete = |(at, light): (Vec2, bool)| light == is_light && at.distance(player) < AGAIN;
+    if things.complete.is_some_and(is_complete) {
+        return;
+    }
     let started = std::mem::replace(&mut things.started, true);
     let mut missing = Vec::new();
     for (number, (at, thing, entity)) in things.all.iter_mut().enumerate() {
@@ -226,7 +260,9 @@ fn appear(
             _ => {}
         }
     }
-    if started && missing.len() > AT_ONCE {
+    let waits = started && missing.len() > AT_ONCE;
+    things.complete = (!waits).then_some((player, is_light));
+    if waits {
         missing.select_nth_unstable_by(AT_ONCE, |one, other| one.0.total_cmp(&other.0));
         missing.truncate(AT_ONCE);
     }
@@ -322,9 +358,10 @@ fn spawn(
                 ))
                 .id()
         }
-        Thing::Kept(Kept { kind, area, towards }) => {
+        Thing::Kept(it) => {
+            let kind = &it.kind;
             let (width, depth, height) = kind.size();
-            let place = standing::low(area, *towards, shape);
+            let place = standing::kept(it, shape);
             let mut kept = commands.spawn((Name::new("Clutter"), Beside(*kind), Streamed, place));
             if kind.gives_way() {
                 // For `wares`. The physics asks for it as soon as the collider is there.
@@ -347,9 +384,7 @@ fn spawn(
             commands.spawn(pothole(x, z)).insert((place, Streamed)).id()
         }
         Thing::Hole(Pit { water: Some(source), .. }) => {
-            let hole = street::dip(x, z);
-            let drinks = town.0.soils().drinks(x, z);
-            let water = Water { hole, rim: shape.0.rim(x, z), source: *source, drinks };
+            let water = water_at(at, *source, shape, &town.0.shown().soils());
             let place = water.place(wet);
             commands
                 .spawn(puddle(x, z))

@@ -2,8 +2,8 @@
 //! bridges.
 //!
 //! The banks lie in square parts of the map. Near the player, each shows the very pieces that the
-//! bike rides on, and further away a level copy with few triangles. All copies that show are one mesh,
-//! because the graphics chip draws each mesh by itself.
+//! bike rides on, and further away a level copy with few triangles. All level copies that show are one
+//! mesh, because the graphics chip draws each mesh by itself. The light levels join the near ones too.
 
 use std::collections::BTreeMap;
 
@@ -11,11 +11,11 @@ use benskin_sim::{map::Area, quality::Level, water::Waters};
 use bevy::{camera::visibility::VisibilityRange, light::NotShadowCaster, prelude::*};
 
 use crate::{
-    ground::Town,
+    ground::{Shape, Town},
     mirror::{Eye, not_mirrored},
     open_water::Rivers,
     quality::{self, QualityChoice},
-    travel::{MapStage, OnEachMap},
+    travel::{MakesAhead, MapStage, OfAMap, OnEachMap, ThisMap},
     view::Earth,
 };
 
@@ -41,14 +41,15 @@ struct Part {
     is_far: bool,
 }
 
-/// The far copy of the ground or of the water in one part, with its corners where they are on the map.
+/// The look of the ground or of the water in one part, with its corners where they are on the map.
 #[derive(Component)]
-struct Far {
+struct Look {
     mesh: Mesh,
     is_water: bool,
+    is_far: bool,
 }
 
-/// All far copies of the ground or of the water that show now, in one mesh.
+/// All looks of the ground or of the water that show now, in one mesh.
 #[derive(Component)]
 struct Joined {
     these: Vec<Entity>,
@@ -83,7 +84,7 @@ pub(crate) struct BanksViewPlugin;
 
 impl Plugin for BanksViewPlugin {
     fn build(&self, app: &mut App) {
-        app.on_each_map(MapStage::After, || dress).add_systems(
+        app.makes_ahead::<Banks>().on_each_map(MapStage::After, || dress).add_systems(
             Update,
             (
                 follow_the_level.run_if(resource_exists_and_changed::<QualityChoice>),
@@ -106,23 +107,67 @@ fn parts(waters: &Waters, side: f32) -> Vec<(Vec2, Vec<Area>)> {
     parts.into_iter().map(|(part, squares)| (middle(part), squares)).collect()
 }
 
+/// Ground or water with its corners around a middle.
+struct Made {
+    middle: Vec2,
+    part: Option<Part>,
+    ground: Option<Mesh>,
+    water: Option<Mesh>,
+}
+
+impl Made {
+    fn new(sheets: (Sheet, Sheet), middle: Vec2, part: Option<Part>) -> Self {
+        let (ground, water) = sheets;
+        Self { middle, part, ground: ground.mesh(middle), water: water.mesh(middle) }
+    }
+}
+
+/// Everything that this module shows of a map, and the sea beyond it.
+struct Banks {
+    parts: Vec<Made>,
+    sea: Option<(Made, f32)>,
+}
+
+impl OfAMap for Banks {
+    fn of(town: &Town, _: &Shape) -> Self {
+        let waters = &town.0.waters;
+        let [near, far] = [false, true].map(|is_far| Some(Part { is_far }));
+        let around =
+            |middle: Vec2, side: f32| Area::around(middle.into(), (side / 2.0, side / 2.0));
+        let mut all = Vec::new();
+        for (middle, squares) in parts(waters, PART) {
+            let these = waters.within(&around(middle, PART + 40.0));
+            all.push(Made::new(sheet::near(&these, &squares), middle, near));
+            all.push(Made::new(sheet::far(waters, &these, &squares), middle, far));
+        }
+        for (squares, area) in sheet::upstream(&town.0) {
+            let middle = area.middle().into();
+            all.push(Made::new(sheet::near(waters, &squares), middle, near));
+            all.push(Made::new(sheet::far(waters, waters, &squares), middle, far));
+        }
+        let sea = coast::beyond_the_coast(&town.0)
+            .map(|(ground, water, starts)| (Made::new((ground, water), Vec2::ZERO, None), starts));
+        Self { parts: all, sea }
+    }
+}
+
 fn dress(
     mut commands: Commands,
-    town: Res<Town>,
+    map: ThisMap,
     mut meshes: ResMut<Assets<Mesh>>,
     (earth, rivers): (Res<Earth>, Res<Rivers>),
     choice: Option<Res<QualityChoice>>,
 ) {
-    let waters = &town.0.waters;
+    let Banks { parts, sea } = map.part();
     let level = quality::now(choice);
-    let mut show = |ground: Sheet, water: Sheet, middle: Vec2, part: Option<Part>| {
+    let mut show = |Made { middle, part, ground, water }| {
         let place = Transform::from_xyz(middle.x, 0.0, middle.y);
         let mut parent = commands.spawn((Name::new("Banks"), place, Visibility::default()));
-        for (sheet, is_water) in [(ground, false), (water, true)] {
-            let Some(mesh) = sheet.mesh(middle) else { continue };
-            let far = part.filter(|it| it.is_far).map(|_| {
+        for (mesh, is_water) in [(ground, false), (water, true)] {
+            let Some(mesh) = mesh else { continue };
+            let look = part.map(|Part { is_far }| {
                 let mesh = mesh.clone().translated_by(place.translation);
-                Far { mesh, is_water }
+                Look { mesh, is_water, is_far }
             });
             parent.with_children(|parent| {
                 let mesh = Mesh3d(meshes.add(mesh));
@@ -135,31 +180,18 @@ fn dress(
                 if let Some(part) = part {
                     shown.insert((part, part.range(level)));
                 }
-                if let Some(far) = far {
-                    shown.insert((far, Visibility::default()));
+                if let Some(look) = look {
+                    shown.insert((look, Visibility::default()));
                 }
             });
         }
         parent.id()
     };
-    let around = |middle: Vec2, side: f32| Area::around(middle.into(), (side / 2.0, side / 2.0));
-    for (middle, squares) in parts(waters, PART) {
-        let near = waters.within(&around(middle, PART + 40.0));
-        let (ground, water) = sheet::near(&near, &squares);
-        show(ground, water, middle, Some(Part { is_far: false }));
-        let (ground, water) = sheet::far(waters, &near, &squares);
-        show(ground, water, middle, Some(Part { is_far: true }));
+    for part in parts {
+        show(part);
     }
-    for (squares, area) in sheet::upstream(&town.0) {
-        let middle = area.middle().into();
-        let (ground, water) = sheet::near(waters, &squares);
-        show(ground, water, middle, Some(Part { is_far: false }));
-        let (ground, water) = sheet::far(waters, waters, &squares);
-        show(ground, water, middle, Some(Part { is_far: true }));
-    }
-    let sea = coast::beyond_the_coast(&town.0)
-        .map(|(ground, water, starts)| (show(ground, water, Vec2::ZERO, None), starts));
     if let Some((sea, starts)) = sea {
+        let sea = show(sea);
         commands.entity(sea).insert(OpenSea(starts));
     }
 }
@@ -174,28 +206,34 @@ fn follow_the_level(
     }
 }
 
-/// Shows one mesh of the ground and one of the water for all far copies that the camera would see.
-/// They have few triangles, so a new mesh takes no time.
+/// Shows one mesh of the ground and one of the water for all far copies that the camera would see, and
+/// on the light levels for the near ones too. They have few triangles, so a new mesh takes no time.
 fn join_what_is_far(
     mut commands: Commands,
     mut meshes: ResMut<Assets<Mesh>>,
     (earth, rivers, choice): (Res<Earth>, Res<Rivers>, Option<Res<QualityChoice>>),
     eye: Query<&Transform, Eye>,
-    mut copies: Query<(Entity, &Far, &GlobalTransform, &mut Visibility)>,
+    mut copies: Query<(Entity, &Look, &GlobalTransform, &mut Visibility)>,
     shown: Query<(Entity, &Joined)>,
 ) {
     let Ok(eye) = eye.single() else { return };
-    let (near, last) = Part::ends(quality::now(choice));
+    let level = quality::now(choice);
+    let (near, last) = Part::ends(level);
     for is_water in [false, true] {
         let old = shown.iter().find(|(_, it)| it.is_water == is_water);
         let before = old.map_or(&[][..], |(_, it)| &it.these);
-        let shows = |copy: Entity, at: &GlobalTransform| {
+        let shows = |copy: Entity, is_far: bool, at: &GlobalTransform| {
             let away = eye.translation.distance(at.translation());
-            let stays = if before.contains(&copy) { STAYS } else { 0.0 };
-            away > near + FOR_SURE - stays && away < last
+            let for_sure = if before.contains(&copy) { FOR_SURE - STAYS } else { FOR_SURE };
+            if is_far {
+                away > near + for_sure && away < last
+            } else {
+                level.is_light() && away < near - for_sure
+            }
         };
-        let these =
-            copies.iter().filter(|(copy, far, at, _)| far.is_water == is_water && shows(*copy, at));
+        let these = copies.iter().filter(|(copy, look, at, _)| {
+            look.is_water == is_water && shows(*copy, look.is_far, at)
+        });
         let these: Vec<Entity> = these.map(|(copy, ..)| copy).collect();
         if these == before {
             continue;
@@ -209,8 +247,8 @@ fn join_what_is_far(
             let _ = all.merge(&mesh);
             all
         });
-        for (copy, far, _, mut visibility) in &mut copies {
-            if far.is_water == is_water {
+        for (copy, look, _, mut visibility) in &mut copies {
+            if look.is_water == is_water {
                 let is_alone = !these.contains(&copy);
                 let shows = if is_alone { Visibility::Inherited } else { Visibility::Hidden };
                 visibility.set_if_neq(shows);
@@ -252,22 +290,22 @@ mod tests {
         world.insert_resource(Rivers(Handle::default()));
         world.insert_resource(QualityChoice { tier: Quality::Low, platform: Platform::Phone });
         let camera = world.spawn((Camera3d::default(), Transform::default())).id();
-        for (part, is_water) in (0..8i16).flat_map(|part| [(part, false), (part, true)]) {
+        let kinds = [(false, false), (false, true), (true, false), (true, true)];
+        for (part, (is_far, is_water)) in (0..8i16).flat_map(|part| kinds.map(|it| (part, it))) {
             let place = GlobalTransform::from_xyz(f32::from(part) * PART, 0.0, 0.0);
-            let far = Far { mesh: Mesh::from(Cuboid::from_length(1.0)), is_water };
-            world.spawn((far, place, Visibility::default()));
+            let look = Look { mesh: Mesh::from(Cuboid::from_length(1.0)), is_water, is_far };
+            world.spawn((look, Part { is_far }, place, Visibility::default()));
         }
-        let range = Part { is_far: true }.range(Level::Light);
         for x in (-500..1_300i16).step_by(7).map(f32::from) {
             world.entity_mut(camera).insert(Transform::from_xyz(x, 4.0, 0.0));
             world.run_system_once(join_what_is_far).unwrap();
             let eye = Vec3::new(x, 4.0, 0.0);
-            let mut copies =
-                world.query_filtered::<(Entity, &GlobalTransform, &Visibility), With<Far>>();
+            let mut copies = world.query::<(Entity, &Part, &GlobalTransform, &Visibility)>();
             let mut joined = world.query::<&Joined>();
             let joined: Vec<Entity> =
                 joined.iter(&world).flat_map(|it| it.these.iter().copied()).collect();
-            for (copy, place, visibility) in copies.iter(&world) {
+            for (copy, part, place, visibility) in copies.iter(&world) {
+                let range = part.range(Level::Light);
                 let is_seen = range.is_visible_at_all(eye.distance(place.translation()));
                 let alone = usize::from(is_seen && *visibility != Visibility::Hidden);
                 let together = joined.iter().filter(|it| **it == copy).count();

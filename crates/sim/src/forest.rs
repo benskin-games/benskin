@@ -5,7 +5,7 @@
 use fastrand::Rng;
 
 use crate::{
-    map::{Area, Life, Lot, Map, Street, smooth},
+    map::{Area, Behind, Life, Lot, Map, Street, smooth},
     region::RegionKind,
     water::Waters,
 };
@@ -89,12 +89,36 @@ pub struct Forest {
     built: Vec<Lot>,
     plants: Vec<(f32, f32)>,
     waters: Waters,
+    /// The forests of the maps behind the gates.
+    behind: Behind<Self>,
 }
 
+/// No place is in it.
+const NOWHERE: Area = Area { low: (f32::MAX, f32::MAX), high: (f32::MIN, f32::MIN) };
+
 impl Forest {
-    /// The forest of this map, if it has one: only a village stands in the middle of it.
+    /// The forest of this map, or behind its gates, if there is one.
     #[must_use]
     pub fn of(map: &Map) -> Option<Self> {
+        let own = Self::on(map.alone());
+        let behind = Behind::some(map, Self::on);
+        if behind.is_empty() {
+            return own;
+        }
+        let none = || Self {
+            seed: map.seed,
+            area: NOWHERE,
+            streets: Vec::new(),
+            built: Vec::new(),
+            plants: Vec::new(),
+            waters: Waters::default(),
+            behind: Behind::default(),
+        };
+        Some(Self { behind, ..own.unwrap_or_else(none) })
+    }
+
+    /// The forest of one map alone: only a village stands in the middle of it.
+    fn on(map: &Map) -> Option<Self> {
         let area = map.zones.first()?.area;
         (map.region.kind() == RegionKind::Village).then(|| Self {
             seed: map.seed,
@@ -103,6 +127,7 @@ impl Forest {
             built: map.buildings().into_iter().map(|it| it.area).collect(),
             plants: map.objects().into_iter().map(|it| it.at).collect(),
             waters: map.waters.clone(),
+            behind: Behind::default(),
         })
     }
 
@@ -118,6 +143,7 @@ impl Forest {
             built: self.built.iter().filter(|it| it.overlaps(near)).copied().collect(),
             plants: self.plants.iter().filter(|it| near.contains(it.0, it.1)).copied().collect(),
             waters: self.waters.within(&near),
+            behind: self.behind.within(area, Self::within),
         }
     }
 
@@ -135,7 +161,16 @@ impl Forest {
         let is_here = |(x, z): (f32, f32)| {
             (area.low.0..area.high.0).contains(&x) && (area.low.1..area.high.1).contains(&z)
         };
-        all.filter(|it| is_here(it.at) && part.has_room(it)).collect()
+        let mut trees: Vec<_> = all.filter(|it| is_here(it.at) && part.has_room(it)).collect();
+        for (join, there, part) in self.behind.parts(area) {
+            trees.retain(|it| join.over_there(it.at).is_none());
+            let near = there.trees(&part).into_iter().map(|it| {
+                let turn = join.turned_on(it.turn);
+                Tree { at: join.laid().out(it.at), turn, ..it }
+            });
+            trees.extend(near.filter(|it| is_here(it.at) && join.over_there(it.at).is_some()));
+        }
+        trees
     }
 
     fn has_room(&self, tree: &Tree) -> bool {
@@ -154,6 +189,10 @@ impl Forest {
     /// How thick and high the grass and the bushes are, from 0 for free ground to 1.
     #[must_use]
     pub fn undergrowth(&self, x: f32, z: f32) -> f32 {
+        self.behind.mixed((x, z), || self.own_undergrowth(x, z), Self::undergrowth)
+    }
+
+    fn own_undergrowth(&self, x: f32, z: f32) -> f32 {
         if !self.area.contains(x, z) || self.waters.depth(x, z) > 0.0 {
             return 0.0;
         }
@@ -175,6 +214,10 @@ impl Forest {
     /// How much light reaches the ground, from 0 in the deep forest to 1 on a path or in a yard.
     #[must_use]
     pub fn light(&self, x: f32, z: f32) -> f32 {
+        self.behind.mixed((x, z), || self.own_light(x, z), Self::light)
+    }
+
+    fn own_light(&self, x: f32, z: f32) -> f32 {
         let (from, to) = LIGHT_BESIDE_A_PATH;
         let ways = self.streets.iter().map(|street| {
             let place = street.locate(x, z);

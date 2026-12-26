@@ -13,6 +13,7 @@ use super::{
 };
 use crate::way_home::{End, Stroll, Ways};
 
+mod over;
 mod places;
 
 /// How far they go from one place to the next, at least and at most, in metres.
@@ -151,7 +152,7 @@ impl Company {
             let people = match haunt.kind {
                 HauntKind::Table => guests(&mut dice),
                 HauntKind::Field => vec![Walker::Picker],
-                _ => together(&mut dice, hour),
+                _ => together(&mut dice, hour, haunt.is_by_a_school),
             };
             people.into_iter().map(someone).collect()
         };

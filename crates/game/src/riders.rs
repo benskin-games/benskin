@@ -23,7 +23,7 @@ use crate::{
     rivals::{Respected, Taken},
     seeds::{Behaviour, Seeds},
     street,
-    travel::{GoThere, MapStage, OnEachMap},
+    travel::{GoThere, MakesAhead, MapStage, OnEachMap},
 };
 
 mod choosing;
@@ -207,6 +207,7 @@ impl Plugin for RidersPlugin {
             .add_message::<Touched>()
             .add_message::<Taken>()
             .add_observer(touch)
+            .makes_ahead::<clients::Lanes>()
             .on_each_map(MapStage::After, || (measure_the_road, (spawn, find_the_lanes)).chain())
             .add_systems(OpenGame, (clear, spawn).chain().after(GoThere))
             .add_systems(

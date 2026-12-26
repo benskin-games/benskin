@@ -103,8 +103,9 @@ def draw_big(d,T,rect,oval,rnd):
     rect(B['eglise'][0],12,28,.1,(190,170,150))
 
 # for export.py: who lives along the small streets of each quarter, and along its large roads (the names of `Life` in the game)
-LIFE=dict(gare=['homes','old-homes','trade'],univ=['homes','quiet'],usines=['quiet','homes'],casses=['old-homes','quiet'],minist=['homes'],resid=['estate'],carr=['quiet'],vieux=['old-homes']*6+['trade','quiet'],centre=['homes','homes','trade'],neuf=['new-homes']*3+['homes'],hop=['homes'],mosq=['old-homes']*5+['trade'],march=['trade','old-homes','old-homes','homes'],stade=['homes'],pech=['old-homes'],port=['quiet'],bas=['lowland'],champs=['quiet'],cnord=['homes','homes','old-homes'],rive=['estate','homes'],nord=['homes','old-homes'],estmid=['homes'],sud=['old-homes','homes'],ouest=['old-homes'])
-BIGLIFE=dict(gare='station',centre='axis',minist='ministries',resid='estate',march='trade',cnord='avenue',champs='open-road',carr='open-road',usines='avenue',casses='homes')
+# The order counts: with it, the lane that ends at the port has old homes, which leave room for its containers.
+LIFE=dict(gare=['homes','old-homes','trade'],univ=['students','students'],usines=['works','works'],casses=['old-homes','quiet'],minist=['homes'],resid=['estate'],carr=['quiet'],vieux=['old-homes']*6+['trade','quiet'],centre=['homes','homes','trade'],neuf=['new-homes']*3+['homes'],hop=['homes'],mosq=['crafts']*3+['old-homes']+['crafts']*2,march=['trade','old-homes','old-homes','homes'],stade=['homes'],pech=['fishers'],port=['port'],bas=['lowland'],champs=['quiet'],cnord=['homes','homes','old-homes'],rive=['estate','homes'],nord=['homes','old-homes'],estmid=['homes'],sud=['old-homes','homes'],ouest=['old-homes'])
+BIGLIFE=dict(univ='campus',gare='station',centre='axis',minist='ministries',resid='estate',march='trade',cnord='avenue',champs='open-road',carr='open-road',usines='works',casses='homes',pech='fishers')
 PAVED=('resid','rive') # their small streets have paving stones
 QUALITY={'grand boulevard':.4,'diagonale':.25} # 0 is bare earth, 1 smooth asphalt
 # the large power lines, from place to place. The first one starts at the power station, each other one on a line before it
@@ -142,8 +143,11 @@ def edit(R,keep):
     own([(-126.2,130.1),(-72.0,111.7)],'old-homes',.15)
     own([(-93.9,-48.7),(0.0,-62.7)],'old-homes',.15)
     own([(-178.9,152.9),(-80.9,176.3)],'old-homes',.15)
-    # behind the school
-    own([(968.0,-170.0),(900.0,-166.0),(820.0,-144.0)],'homes',.3)
+    # behind the school, whose classrooms look at it: `hospital.rs`
+    own([(958.4,-132.2),(860.0,-156.0),(820.0,-144.0)],'homes',.3)
+    # and the corner of the road beside the pharmacy of the hospital
+    for i,(c,q,n) in enumerate(R):
+        if n=='route de lhopital': keep[i].add(min(q,key=lambda v:math.dist(v,(968.0,-170.0))))
     for i,(c,q,n) in enumerate(R):
         if c or n[:1]=='!' or not q: continue
         if sorted((q[0],q[-1]))==[(0.0,-124.0),(42.6,-142.1)]: R[i]=(c,[],n);continue
@@ -155,3 +159,32 @@ def edit(R,keep):
         R[i]=(c,[],n)
         for part in parts:
             if len(part)>1: R.append((c,part,n));keep.append(set(keep[i])&set(part)|{part[0],part[-1]})
+    # What the quarters add comes last: a new road before the others would give them new ruts
+    def late(q,life,quality): own(q,life,quality);R[-1]=(0,q,'!'+R[-1][2])
+    # the coast road at the port
+    PIER=(907.7,637.6)
+    i=next(i for i,(c,q,n) in enumerate(R) if n=='corniche' and any(math.dist(v,PIER)<7 for v in q))
+    c,q,n=R[i];k=min(range(len(q)),key=lambda k:math.dist(q[k],PIER));R[i]=(c,q[:k+1],n)
+    late([q[k],(1000.0,650.0),(1103.7,653.7),q[-1]],'port',.33);R[-1]=(0,R[-1][1],'!!='+R[-1][2][2:])
+    late([(1137.9,468.7),(1038.0,414.8)],'port',.27)
+    # around the pit of the quarry, and through it: `quarry.rs` has the same corners
+    late([(1150.0,-800.0),(1006.0,-806.0),(1002.0,-1001.9)],'quarry',.15)
+    late([(1150.0,-800.0),(1143.0,-936.0),(1138.0,-1007.9)],'quarry',.05)
+    # behind the wards of the hospital
+    late([(1070.3,-164.4),(1103.4,-261.0),(1056.4,-359.3)],'homes',.34)
+    late([(1103.4,-261.0),(1180.0,-234.4)],'old-homes',.2)
+    # the factories: a lane past the power station, a loop for the trucks with a dark short cut through
+    # it, and two lanes where the workers live, one of them over the river
+    late([(378.7,-800.7),(352.0,-790.0),(332.0,-797.0),(326.0,-815.0),(326.0,-840.0),(331.2,-865.5)],'works',.35)
+    late([(382.8,-680.4),(432.0,-672.0),(474.0,-690.0),(490.0,-735.0),(487.0,-790.0),(462.0,-832.0),(413.7,-879.1)],'works',.45)
+    late([(372.0,-760.4),(431.0,-752.0),(489.0,-757.0)],'quiet',.1)
+    late([(490.0,-735.0),(530.0,-727.0),(562.0,-713.0),(616.0,-686.5),(629.7,-655.3)],'homes',.3)
+    late([(412.0,-600.0),(470.0,-613.0),(530.0,-645.0),(540.0,-690.0),(530.0,-727.0)],'homes',.2)
+    # the paths of the university: from the avenue to the faculty, around its lawns and across them
+    late([(-418.7,-798.3),(-404.0,-842.0),(-390.0,-882.0)],'campus',.5)
+    late([(-390.0,-882.0),(-418.0,-906.0),(-428.0,-960.0),(-416.0,-1022.0),(-378.0,-1058.0)],'campus',.5)
+    late([(-390.0,-882.0),(-345.0,-880.0),(-316.0,-904.0),(-305.0,-960.0),(-322.0,-1022.0),(-378.0,-1058.0)],'students',.4)
+    late([(-390.0,-882.0),(-385.0,-965.0),(-378.0,-1058.0)],'quiet',.1)
+    late([(-479.7,-923.8),(-428.0,-960.0)],'students',.15)
+    # the path of the fishermen between the coast road and the beach
+    late([(420.0,668.0),(432.0,694.0),(470.0,706.0),(520.0,710.0),(570.0,703.0),(606.2,681.8)],'fishers',.08)

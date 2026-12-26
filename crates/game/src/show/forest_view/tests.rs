@@ -7,8 +7,10 @@ use super::*;
 /// a third of them at once.
 const MOST_TRIANGLES: usize = 60_000;
 
-fn all_around(level: Level, (x, z): (f32, f32)) -> usize {
+fn all_around(level: Level, at: (f32, f32)) -> usize {
     let map = Map::of(Region::ForestVillage, 21);
+    let net = Net::over(map.region);
+    let (x, z) = net.out(at.into()).into();
     let forest = Forest::of(&map).expect("the village stands in a forest");
     let relief = Relief::of(&map);
     let stands: Vec<_> = details(level).iter().map(|it| (it.1, Stand::grown(it.1))).collect();
@@ -18,8 +20,8 @@ fn all_around(level: Level, (x, z): (f32, f32)) -> usize {
         let area = area_of(square);
         let detail = detail_at(level, area.distance(x, z), None)?;
         let stand = &stands.iter().find(|it| it.0 == detail)?.1;
-        let near = relief.within(&area.grown(SQUARE));
-        Some(grown(&forest, &near, &[], (square, area), stand, detail).triangles())
+        let near = relief.within(&net.part(&area).grown(SQUARE));
+        Some(grown(&forest, &near, &[], (net, square), stand, detail).triangles())
     });
     counts.sum()
 }

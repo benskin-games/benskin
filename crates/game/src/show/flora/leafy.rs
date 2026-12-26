@@ -2,17 +2,24 @@
 
 use bevy::{
     asset::{AssetPath, embedded_asset, embedded_path},
+    light::NotShadowCaster,
     pbr::{ExtendedMaterial, MaterialExtension},
     prelude::*,
-    render::render_resource::AsBindGroup,
-    shader::ShaderRef,
+    render::{render_resource::AsBindGroup, renderer::RenderDevice},
+    shader::{ShaderRef, load_shader_library},
 };
 
 use super::{
+    portrait,
     room::{Shapes, Solid, measure},
-    sheet,
+    sheet::{self, Sheet},
 };
-use crate::travel::{MapStage, OnEachMap};
+use crate::{
+    ground::Town,
+    town_look::Look,
+    travel::{MapStage, OnEachMap},
+    work::Work,
+};
 use benskin_sim::quality::Platform;
 
 /// Leaves, grass and bark.
@@ -21,7 +28,8 @@ pub(crate) type Leafy = ExtendedMaterial<StandardMaterial, Wind>;
 /// Moves the corners of a plant, and darkens what lies in the shade. `leafy.wesl` does it.
 #[derive(Asset, AsBindGroup, TypePath, Debug, Clone, Default)]
 pub(crate) struct Wind {
-    /// The share of the sunlight that the shade takes away, from 0 to 1, then nothing.
+    /// The share of the sunlight that the shade takes away, from 0 to 1. Then how the map lies in the
+    /// country, as in [`Laid`](benskin_sim::country::Laid): how far it is turned, and where its zero is.
     #[uniform(100)]
     pub(crate) shade: Vec4,
 }
@@ -38,9 +46,35 @@ impl MaterialExtension for Wind {
     }
 }
 
-/// The one material of all plants.
-#[derive(Resource)]
-pub(crate) struct PlantPaint(pub(crate) Handle<Leafy>);
+/// The pictures of plants that stand far away.
+pub(crate) type Portrait = ExtendedMaterial<StandardMaterial, Turning>;
+
+/// Turns a picture of a plant to the camera, and darkens it in the shade. `portrait.wesl` does it.
+#[derive(Asset, AsBindGroup, TypePath, Debug, Clone, Default)]
+pub(crate) struct Turning {
+    /// As in [`Wind`].
+    #[uniform(100)]
+    pub(crate) shade: Vec4,
+}
+
+impl MaterialExtension for Turning {
+    fn vertex_shader() -> ShaderRef {
+        Self::fragment_shader()
+    }
+
+    fn fragment_shader() -> ShaderRef {
+        ShaderRef::Path(
+            AssetPath::from_path_buf(embedded_path!("portrait.wesl")).with_source("embedded"),
+        )
+    }
+}
+
+/// The two materials of all plants.
+#[derive(Resource, Clone)]
+pub(crate) struct PlantPaint {
+    pub(crate) leaves: Handle<Leafy>,
+    pub(crate) portraits: Handle<Portrait>,
+}
 
 /// Paints the picture of the leaves.
 pub(crate) struct FloraPlugin;
@@ -50,14 +84,104 @@ impl Plugin for FloraPlugin {
         // A test has nothing to draw with.
         if app.world().contains_resource::<AssetServer>() {
             embedded_asset!(app, "leafy.wesl");
-            app.add_plugins(MaterialPlugin::<Leafy>::default());
+            embedded_asset!(app, "portrait.wesl");
+            load_shader_library!(app, "breeze.wesl");
+            app.add_plugins((
+                MaterialPlugin::<Leafy>::default(),
+                MaterialPlugin::<Portrait>::default(),
+            ));
         } else {
-            app.init_resource::<Assets<Leafy>>();
+            app.init_resource::<Assets<Leafy>>().init_resource::<Assets<Portrait>>();
         }
         app.init_resource::<PlantPaint>()
             .init_resource::<Shapes>()
             .init_resource::<Solid>()
-            .on_each_map(MapStage::Now, || measure);
+            .add_systems(PreUpdate, hang_pictures.run_if(|it: Res<Album>| !it.is_painted()))
+            .on_each_map(MapStage::Now, || (measure, lay_the_wind));
+    }
+}
+
+/// The gusts cross the country, so that no leaf jumps when the next map takes over.
+fn lay_the_wind(
+    town: Res<Town>,
+    paint: Res<PlantPaint>,
+    mut leaves: ResMut<Assets<Leafy>>,
+    mut portraits: ResMut<Assets<Portrait>>,
+) {
+    let laid = town.0.region.laid();
+    let lie = |shade: &mut Vec4| *shade = Vec4::new(shade.x, laid.turn, laid.at.0, laid.at.1);
+    if let Some(mut paint) = leaves.get_mut(&paint.leaves) {
+        lie(&mut paint.extension.shade);
+    }
+    if let Some(mut paint) = portraits.get_mut(&paint.portraits) {
+        lie(&mut paint.extension.shade);
+    }
+}
+
+/// The pictures of whole plants. Another thread paints them while the first plants grow.
+#[derive(Resource)]
+pub(crate) enum Album {
+    /// What to paint them with.
+    Planned(Sheet),
+    InWork(Work<Image>),
+    Done,
+}
+
+impl Album {
+    pub(crate) fn is_painted(&self) -> bool {
+        matches!(self, Self::Done)
+    }
+}
+
+/// Until the pictures are there, nothing of them shows. Without a graphics chip, as in a test, nobody
+/// paints them.
+fn hang_pictures(
+    mut album: ResMut<Album>,
+    chip: Option<Res<RenderDevice>>,
+    paint: Res<PlantPaint>,
+    mut images: ResMut<Assets<Image>>,
+    mut portraits: ResMut<Assets<Portrait>>,
+) {
+    let is_ready = match &*album {
+        Album::Planned(_) => true,
+        Album::InWork(work) => work.is_ready(),
+        Album::Done => false,
+    };
+    if !is_ready {
+        return;
+    }
+    let work = match std::mem::replace(&mut *album, Album::Done) {
+        Album::InWork(work) => work,
+        Album::Planned(sheet) => {
+            if let Some(chip) = chip {
+                let largest = chip.limits().max_texture_dimension_2d;
+                *album = Album::InWork(Work::start(move || portrait::album(&sheet, largest)));
+            }
+            return;
+        }
+        Album::Done => return,
+    };
+    let picture = images.add(work.finish());
+    if let Some(mut portrait) = portraits.get_mut(&paint.portraits) {
+        portrait.base.base_color = Color::WHITE;
+        portrait.base.base_color_texture = Some(picture);
+    }
+}
+
+impl PlantPaint {
+    /// Gives a plant of the town its material. From far, that is the one of the pictures, if this plant
+    /// has some.
+    pub(crate) fn put_on<'a, 'w>(
+        &self,
+        thing: &'a mut EntityCommands<'w>,
+        look: Look,
+        is_far: bool,
+    ) -> &'a mut EntityCommands<'w> {
+        if is_far && portrait::frame(look).is_some() {
+            thing.insert((MeshMaterial3d(self.portraits.clone()), NotShadowCaster))
+        } else {
+            thing.insert(MeshMaterial3d(self.leaves.clone()))
+        }
     }
 }
 
@@ -67,9 +191,14 @@ impl FromWorld for PlantPaint {
             Platform::Computer => 2048,
             Platform::Phone | Platform::Browser => 1024,
         };
-        let picture = world.get_resource_mut::<Assets<Image>>();
-        let picture = picture.map(|mut images| images.add(sheet::picture(side)));
-        let base = StandardMaterial {
+        let picture = world.get_resource_mut::<Assets<Image>>().map(|mut images| {
+            let picture = sheet::picture(side);
+            (Sheet::of(&picture), images.add(picture))
+        });
+        let (sheet, picture) = picture.unzip();
+        world.insert_resource(sheet.map_or(Album::Done, Album::Planned));
+        let base = |color: Color, picture: Option<Handle<Image>>| StandardMaterial {
+            base_color: color,
             base_color_texture: picture,
             alpha_mode: AlphaMode::AlphaToCoverage,
             perceptual_roughness: 0.85,
@@ -78,7 +207,11 @@ impl FromWorld for PlantPaint {
             cull_mode: None,
             ..default()
         };
-        let paint = Leafy { base, extension: Wind::default() };
-        Self(world.resource_mut::<Assets<Leafy>>().add(paint))
+        let leaves = Leafy { base: base(Color::WHITE, picture), extension: Wind::default() };
+        let portraits = Portrait { base: base(Color::NONE, None), extension: Turning::default() };
+        Self {
+            leaves: world.resource_mut::<Assets<Leafy>>().add(leaves),
+            portraits: world.resource_mut::<Assets<Portrait>>().add(portraits),
+        }
     }
 }

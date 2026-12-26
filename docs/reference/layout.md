@@ -947,7 +947,8 @@ The bike has two seats. The rule is in `crates/sim/src/pair.rs`.
 
 Whoever got off walks beside the road to the door nearest to the place they asked for, and goes
 inside. A client who got off because of the ride takes the nearest door. So does one who fled, once
-they are out of breath. Nobody vanishes in sight: the game only removes someone in the street more
+they are out of breath. They walk around a car that stands in their way, and wait for one that
+comes. Nobody vanishes in sight: the game only removes someone in the street more
 than 45 m from the bike and behind the camera. The door of each building is in
 `crates/game/src/show/town_look.rs`: a new model needs its own. A house with stairs
 in front also needs `Look::stairs`, the height of each corner of that way.
