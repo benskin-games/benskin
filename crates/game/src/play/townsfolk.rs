@@ -23,12 +23,11 @@ use crate::{
     floored::Floored,
     footing::Footing,
     games::OpenGame,
-    ground::Town,
     noise::{self, Hears},
     on_foot::{OnFoot, Player},
     seeds::{Behaviour, ReadSeeds, Seeds},
     town::Things,
-    travel::{MapStage, OnEachMap},
+    travel::{MakesAhead, MapStage, OnEachMap, ThisMap},
     way_home::{self, WaysHome},
     weather::Day,
 };
@@ -150,6 +149,7 @@ impl Plugin for TownsfolkPlugin {
         app.init_resource::<Townsfolk>()
             .init_resource::<Seeds>()
             .init_resource::<Life>()
+            .makes_ahead::<Haunts>()
             .on_each_map(MapStage::Now, || find_the_haunts)
             .add_systems(OpenGame, begin_again.after(ReadSeeds))
             .add_systems(
@@ -166,12 +166,12 @@ impl Plugin for TownsfolkPlugin {
 /// Each map has other people. Those of the last one stay behind.
 fn find_the_haunts(
     mut commands: Commands,
-    town: Res<Town>,
+    map: ThisMap,
     mut life: ResMut<Life>,
     there: Query<(Entity, &Together)>,
 ) {
     there.iter().for_each(|(entity, company)| leave(&mut commands, entity, company));
-    *life = Life { haunts: Haunts::of(&town.0), ..default() };
+    *life = Life { haunts: map.part(), ..default() };
 }
 
 /// Another game has other people.

@@ -41,8 +41,9 @@ use crate::{
 
 /// How long the picture takes to go dark before a gate, and to come back after it, in seconds.
 const FADES: f32 = 0.7;
-/// The work on the next map starts this far from the gate, in metres: 10 seconds at a good speed.
-const PREPARED: f32 = 150.0;
+/// The work on the next map starts this far from the gate, in metres: 21 seconds on
+/// a full turbo. A computer needs 3 of them for a town, and a slow phone about 12.
+const PREPARED: f32 = 400.0;
 
 /// When a system builds its part of a map. The parts of one follow each other, in the order of the
 /// schedules that start the game.
@@ -119,9 +120,12 @@ impl Journey {
 /// The ground of a map, and its shape.
 type Land = (Map, Relief);
 
+/// A map with all the parts that another thread makes.
+type Prepared = (Land, Ready);
+
 /// A map on one day of the game, while another thread makes it.
 #[derive(Default)]
-struct Making(Option<(Region, Days, Work<Land>)>);
+struct Making(Option<(Region, Days, Work<Prepared>)>);
 
 /// The map behind the gate that the player comes near to. The town of the next morning has
 /// [a place of its own](nights), so that a night near a gate ends too.
@@ -194,6 +198,7 @@ impl Plugin for TravelPlugin {
         }
         app.init_resource::<Journey>()
             .init_resource::<Next>()
+            .init_resource::<Kinds>()
             // Who is on the street of a game depends on its seed and on its map.
             .configure_sets(OpenGame, (ReadSeeds, GoThere).chain())
             .add_systems(PreUpdate, change_the_map.run_if(is_dark))
@@ -216,13 +221,13 @@ type Ridden = (With<Bike>, Without<OnStand>, Without<Knocked>);
 fn prepare(
     town: Res<Town>,
     today: Today,
-    mut next: ResMut<Next>,
+    (kinds, mut next): (Res<Kinds>, ResMut<Next>),
     bike: Single<&Transform, With<Bike>>,
 ) {
     let at = bike.translation.xz();
     let near = town.0.gates.iter().find(|gate| at.distance(gate.at.into()) < PREPARED);
     let Some(to) = near.map(|gate| gate.to) else { return };
-    next.make(to, today.days());
+    next.make(to, today.days(), &kinds);
 }
 
 /// A gate takes a driver who is alone on the bike, or whose client goes to a town behind it: any other
@@ -256,6 +261,12 @@ fn pass_time(time: Res<Time>, mut journey: ResMut<Journey>) {
     journey.set_changed();
 }
 
+/// Whether the map behind this gate is ready, for the measurements.
+#[cfg(feature = "bench")]
+pub(crate) fn is_ready(world: &World, gate: &Gate) -> bool {
+    world.resource::<Next>().has(gate.to, nights::today(world))
+}
+
 fn is_dark(journey: Res<Journey>) -> bool {
     matches!(*journey, Journey::Leaves(_, since) if since >= FADES)
 }
@@ -280,7 +291,7 @@ pub(crate) struct GoThere;
 pub(crate) fn open_on(world: &mut World, region: Region) {
     let (days, town) = (nights::today(world), &world.resource::<Town>().0);
     if (town.region, town.days) != (region, days) {
-        go_to(world, land_after(region, days), Arrives::Anywhere);
+        go_to(world, (land_after(region, days), Ready::default()), Arrives::Anywhere);
         world.insert_resource(Journey::Rides);
     }
 }
@@ -297,7 +308,7 @@ enum Arrives {
 }
 
 /// Puts the player on this map. A client who wanted to go to a place on the old map stays there.
-fn go_to(world: &mut World, (map, relief): Land, arrives: Arrives) {
+fn go_to(world: &mut World, ((map, relief), ready): Prepared, arrives: Arrives) {
     type Left = (Entity, Has<OnFoot>, Has<Client>, Has<Beyond>);
     let mut left = world.query_filtered::<Left, Or<(OfTheMap, With<Client>)>>();
     let goes_on = |&(_, walks, sits, beyond): &(Entity, bool, bool, bool)| match arrives {
@@ -316,6 +327,7 @@ fn go_to(world: &mut World, (map, relief): Land, arrives: Arrives) {
     let to = map.region;
     world.insert_resource(Town(map));
     world.insert_resource(Shape(relief));
+    world.insert_resource(ready);
     let first = {
         let (town, shape) = (world.resource::<Town>(), world.resource::<Shape>());
         let from = if let Arrives::From(region) = arrives { Some(region) } else { None };
@@ -336,6 +348,7 @@ fn go_to(world: &mut World, (map, relief): Land, arrives: Arrives) {
     for schedule in MapStage::ALL {
         world.run_schedule(schedule);
     }
+    world.remove_resource::<Ready>();
     info!("the player is on the map {} now", to.key());
 }
 
@@ -350,7 +363,10 @@ pub(crate) fn first_place(map: &Map, shape: &Shape, from: Option<Region>) -> Tra
 }
 
 pub(crate) mod nights;
+mod ready;
 use nights::Today;
+use ready::{Kinds, Ready};
+pub(crate) use ready::{MakesAhead, OfAMap, ThisMap};
 
 #[cfg(test)]
 mod tests;

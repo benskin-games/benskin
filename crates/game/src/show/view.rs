@@ -28,7 +28,7 @@ use crate::{
     sky::SkyPlugin,
     small::SmallPlugin,
     textures::TextureTier,
-    travel::{MapStage, OnEachMap},
+    travel::{MakesAhead, MapStage, OnEachMap},
     water::{self, Pool, WaterPlugin},
     way_home::WalksHome,
     wet::{self, Wet, WetPlugin},
@@ -128,6 +128,8 @@ impl Plugin for ViewPlugin {
                     .after(PageInput)
                     .run_if(settings_page::riding),
             )
+            .makes_ahead::<dressing::FarGrounds>()
+            .makes_ahead::<ground_look::Covers>()
             .on_each_map(MapStage::After, || (dress_the_map, ground_look::cover_the_ground))
             .add_systems(
                 Update,

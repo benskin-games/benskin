@@ -1,6 +1,9 @@
 //! Gives the ground its meshes, near the player first.
 
-use std::{collections::BTreeMap, sync::Arc};
+use std::{
+    collections::{BTreeMap, HashMap},
+    sync::Arc,
+};
 
 use benskin_sim::map::Area;
 use bevy::{camera::visibility::VisibilityRange, light::NotShadowCaster, prelude::*};
@@ -16,6 +19,7 @@ use crate::{
     ground::{self, Ground, Shape, Stretch, Town, Yards},
     mirror::{Eye, not_mirrored},
     quality::QualityChoice,
+    travel::{OfAMap, ThisMap},
     work::Work,
 };
 
@@ -84,27 +88,58 @@ pub(super) fn dress_the_ground(
     }
 }
 
+/// A stretch, by the bits of its middle. No two stretches have the same one.
+type Middle = [u32; 2];
+
+fn middle_of(stretch: &Stretch) -> Middle {
+    let (x, z) = stretch.area().middle();
+    [x.to_bits(), z.to_bits()]
+}
+
+fn far_look(shape: &Shape, stretch: &Stretch) -> FarLook {
+    let (x, z) = stretch.area().middle();
+    FarLook {
+        hanging: far_mesh(&shape.0, stretch).translated_by(Vec3::new(x, 0.0, z)),
+        part: (Vec2::new(x, z) / FAR_PART).round().as_ivec2().into(),
+    }
+}
+
+/// How the whole ground of a map looks from far: each stretch, the level yards, and those on hills.
+pub(super) struct FarGrounds {
+    stretches: HashMap<Middle, FarLook>,
+    level: Mesh,
+    hills: Vec<((f32, f32), [Mesh; 2])>,
+}
+
+impl OfAMap for FarGrounds {
+    fn of(town: &Town, shape: &Shape) -> Self {
+        let yards = ground::yards(&town.0);
+        let stretches = ground::stretches(&town.0);
+        let looks = stretches.iter().map(|it| (middle_of(it), far_look(shape, it)));
+        let mut known = KnownCorners::default();
+        Self {
+            stretches: looks.collect(),
+            level: level_mesh(&shape.0, &off_the_hills(&town.0, &yards), &mut known),
+            hills: hill_looks(&shape.0, &town.0, &yards, &mut known),
+        }
+    }
+}
+
 /// The far look of each stretch, and the yards. They never go away.
 pub(super) fn dress_the_map(
     mut commands: Commands,
-    shape: Res<Shape>,
+    (map, shape): (ThisMap, Res<Shape>),
     mut meshes: ResMut<Assets<Mesh>>,
     earth: Res<Earth>,
     stretches: Query<(Entity, &Stretch)>,
     yards: Query<Entity, With<Yards>>,
-    town: Res<Town>,
 ) {
+    let FarGrounds { stretches: mut looks, level, hills } = map.part();
     for (entity, stretch) in &stretches {
-        let (x, z) = stretch.area().middle();
-        let look = FarLook {
-            hanging: far_mesh(&shape.0, stretch).translated_by(Vec3::new(x, 0.0, z)),
-            part: (Vec2::new(x, z) / FAR_PART).round().as_ivec2().into(),
-        };
-        commands.entity(entity).insert(look);
+        let look = looks.remove(&middle_of(stretch));
+        commands.entity(entity).insert(look.unwrap_or_else(|| far_look(&shape, stretch)));
     }
-    for entity in &yards {
-        let (yards, mut known) = (ground::yards(&town.0), KnownCorners::default());
-        let level = level_mesh(&shape.0, &off_the_hills(&town.0, &yards), &mut known);
+    if let Some(entity) = yards.iter().next() {
         commands.entity(entity).insert((
             FarGround { part: None, area: None, mesh: Arc::new(level.clone()) },
             Mesh3d(meshes.add(level)),
@@ -112,7 +147,7 @@ pub(super) fn dress_the_map(
             NotShadowCaster,
             not_mirrored(),
         ));
-        for hill in hill_looks(&shape.0, &town.0, &yards, &mut known) {
+        for hill in hills {
             let far = from_far(&hill);
             let area = Some(Area::around(hill.0, (0.0, 0.0)));
             let mut look = commands.spawn((

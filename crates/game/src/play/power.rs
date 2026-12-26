@@ -9,7 +9,7 @@ use benskin_sim::{
     crash::Obstacle,
     power::{
         Cable, CableKind, End, IN_THE_WAY, Network, POINTS, hang,
-        high::{FEET, HighVoltage, WIRES},
+        high::{FEET, HighVoltage},
     },
 };
 use bevy::prelude::*;
@@ -18,7 +18,7 @@ use crate::{
     ground::{Shape, Town},
     parts::Obstructs,
     standing,
-    travel::{MapStage, OnEachMap},
+    travel::{MakesAhead, MapStage, OfAMap, OnEachMap, ThisMap},
 };
 
 /// Only the bike of the player is on this layer.
@@ -115,17 +115,15 @@ impl Power {
     }
 }
 
-/// The points of each wire of the high voltage, for the spans that start or end this close to a place.
+/// The points of each wire of the high voltage, for those that start or end this close to a place.
 pub(crate) fn high_wires(
     high: &HighVoltage,
     at: Vec2,
     reach: f32,
 ) -> impl Iterator<Item = [Vec3; POINTS]> {
-    let is_near = move |it: (f32, f32)| Vec2::from(it).distance(at) < reach;
-    high.spans
-        .iter()
-        .filter(move |span| span.iter().any(|it| is_near(it.at)))
-        .flat_map(|span| WIRES.map(|wire| HighVoltage::wire(span, wire).map(Vec3::from)))
+    let is_near = move |it: &[f32; 3]| Vec3::from(*it).xz().distance(at) < reach;
+    let near = high.wires.iter().filter(move |ends| ends.iter().any(is_near));
+    near.map(|ends| HighVoltage::hanging(*ends).map(Vec3::from))
 }
 
 /// Hangs the cables of the town.
@@ -133,7 +131,8 @@ pub(crate) struct PowerPlugin;
 
 impl Plugin for PowerPlugin {
     fn build(&self, app: &mut App) {
-        app.on_each_map(MapStage::Now, || build.in_set(crate::Builds::Power));
+        app.makes_ahead::<Lines>()
+            .on_each_map(MapStage::Now, || build.in_set(crate::Builds::Power));
     }
 }
 
@@ -141,25 +140,35 @@ impl Plugin for PowerPlugin {
 #[derive(Component)]
 pub struct LowWire(pub usize);
 
-fn build(mut commands: Commands, town: Res<Town>, shape: Res<Shape>) {
-    let power = Power::new(Network::of(&town.0), &town, &shape);
-    for (number, cable) in power.network.cables.iter().enumerate() {
-        if cable.kind != CableKind::Low {
-            continue;
-        }
-        let points = power.points(number, 0.0, |pole| power.standing(pole));
-        let middle = points[POINTS / 2];
-        let solids: Vec<_> =
-            points.windows(2).filter_map(|two| solid(two[0], two[1], middle, &shape)).collect();
-        if solids.is_empty() {
-            continue;
-        }
+/// The network of a town, and the solid part of each low wire: its number, its middle and its shape.
+struct Lines(Power, Vec<(usize, Vec3, Collider)>);
+
+impl OfAMap for Lines {
+    fn of(town: &Town, shape: &Shape) -> Self {
+        let power = Power::new(Network::of(&town.0), town, shape);
+        let cables = power.network.cables.iter().enumerate();
+        let low = cables.filter(|(_, cable)| cable.kind == CableKind::Low);
+        let solids = low.filter_map(|(number, _)| {
+            let points = power.points(number, 0.0, |pole| power.standing(pole));
+            let middle = points[POINTS / 2];
+            let solids: Vec<_> =
+                points.windows(2).filter_map(|two| solid(two[0], two[1], middle, shape)).collect();
+            (!solids.is_empty()).then(|| (number, middle, Collider::compound(solids)))
+        });
+        let solids = solids.collect();
+        Self(power, solids)
+    }
+}
+
+fn build(mut commands: Commands, map: ThisMap, shape: Res<Shape>) {
+    let Lines(power, solids) = map.part();
+    for (number, middle, solid) in solids {
         commands.spawn((
             Name::new("Low wire"),
             LowWire(number),
             Obstructs(Obstacle::Wood),
             RigidBody::Static,
-            Collider::compound(solids),
+            solid,
             CollisionLayers::new(WIRE_LAYER, PLAYER_LAYER),
             Transform::from_translation(middle),
         ));

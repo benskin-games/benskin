@@ -24,7 +24,7 @@ use crate::{
     power::PoleNumber,
     quality::{self, QualityChoice},
     standing, street,
-    travel::{MapStage, OnEachMap},
+    travel::{MakesAhead, MapStage, OfAMap, OnEachMap, ThisMap},
     wares::{self, CONE},
     weather::{self, DaysBefore, Water, Wetness},
 };
@@ -167,6 +167,7 @@ pub struct TownPlugin;
 impl Plugin for TownPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<Things>()
+            .makes_ahead::<All>()
             .on_each_map(MapStage::Now, || list)
             .on_each_map(MapStage::After, || {
                 appear.after(ground::load_around_the_bike).before(weather::fill_puddles)
@@ -178,35 +179,47 @@ impl Plugin for TownPlugin {
     }
 }
 
-fn list(town: Res<Town>, mut things: ResMut<Things>) {
-    let buildings = town.0.buildings().into_iter().map(|building| {
-        let (x, z) = building.area.middle();
-        (Vec2::new(x, z), Thing::Building(building), None)
-    });
-    let lamps = town.0.lamps().into_iter().map(|lamp| {
-        let (x, z) = lamp.at;
-        (Vec2::new(x, z), Thing::Lamp(lamp), None)
-    });
-    let mut poles = (0..).map(PoleNumber);
-    let objects = town.0.objects().into_iter().map(|it| {
-        let pole = (it.kind == ObjectKind::PowerPole).then(|| poles.next()).flatten();
-        let thing = pole.map_or(Thing::Object(it), |pole| Thing::Pole(it, pole));
-        (Vec2::from(it.at), thing, None)
-    });
-    let vehicles = town
-        .0
-        .vehicles()
-        .into_iter()
-        .map(|it| (Vec2::from(it.area.middle()), Thing::Vehicle(it), None));
-    let holes = street::pits(&town.0).into_iter().map(|pit| {
-        let (x, z) = pit.at;
-        (Vec2::new(x, z), Thing::Hole(pit), None)
-    });
-    let kept = clutter(&town.0)
-        .into_iter()
-        .map(|it| (Vec2::from(it.area.middle()), Thing::Kept(it), None));
-    let all = buildings.chain(lamps).chain(objects).chain(vehicles).chain(holes).chain(kept);
-    *things = Things { all: all.collect(), ..default() };
+/// All things of a map, none of which is there yet.
+struct All(Vec<(Vec2, Thing, Option<Entity>)>);
+
+impl OfAMap for All {
+    fn of(town: &Town, _: &Shape) -> Self {
+        let buildings = town.0.buildings().into_iter().map(|building| {
+            let (x, z) = building.area.middle();
+            (Vec2::new(x, z), Thing::Building(building), None)
+        });
+        let lamps = town.0.lamps().into_iter().map(|lamp| {
+            let (x, z) = lamp.at;
+            (Vec2::new(x, z), Thing::Lamp(lamp), None)
+        });
+        let mut poles = (0..).map(PoleNumber);
+        let objects = town.0.objects().into_iter().map(|it| {
+            let pole = (it.kind == ObjectKind::PowerPole).then(|| poles.next()).flatten();
+            let thing = pole.map_or(Thing::Object(it), |pole| Thing::Pole(it, pole));
+            (Vec2::from(it.at), thing, None)
+        });
+        let vehicles = town
+            .0
+            .vehicles()
+            .into_iter()
+            .map(|it| (Vec2::from(it.area.middle()), Thing::Vehicle(it), None));
+        let holes = street::pits(&town.0).into_iter().map(|pit| {
+            let (x, z) = pit.at;
+            (Vec2::new(x, z), Thing::Hole(pit), None)
+        });
+        let kept = clutter(&town.0)
+            .into_iter()
+            .map(|it| (Vec2::from(it.area.middle()), Thing::Kept(it), None));
+        let all = buildings.chain(lamps).chain(objects).chain(vehicles).chain(holes).chain(kept);
+        Self(all.collect())
+    }
+}
+
+fn list(map: ThisMap, mut things: ResMut<Things>) {
+    let All(all) = map.part();
+    // A player who comes from another map gets the first things in the dark, and the others while
+    // they ride: all at once would hold a frame back.
+    *things = Things { all, started: things.started, ..default() };
 }
 
 fn appear(
