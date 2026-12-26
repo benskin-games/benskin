@@ -173,7 +173,7 @@ show no stones beside the roads. They come and go little by little.
 
 On Least and Light, the parts of the map more than 250 m away show no buildings. Bushes
 show up to 90 m on Least and up to 110 m on Light. A vehicle shows its plain model
-up to 6 m on Least and 7 m on Light. Trucks, tankers and buses have too many triangles for that, and
+up to 5 m on Least and 5.8 m on Light. Trucks, tankers and buses have too many triangles for that, and
 always show their light copy on these two levels. The light copy goes up to 30 m and 40 m. Farther
 away, a vehicle is plain boxes.
 

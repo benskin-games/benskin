@@ -170,8 +170,8 @@ impl Look {
                 // player show in a small picture.
                 Level::Least if is_yard => Reach { whole: 0.1, middle: 26.0 },
                 Level::Light if is_yard => Reach { whole: 0.2, middle: 30.0 },
-                Level::Least => Reach { whole: 6.0, middle: 30.0 },
-                Level::Light => Reach { whole: 7.0, middle: 40.0 },
+                Level::Least => Reach { whole: 5.0, middle: 30.0 },
+                Level::Light => Reach { whole: 5.8, middle: 40.0 },
                 Level::Medium => Reach { whole: 25.0, middle: 110.0 },
                 Level::Strong => Reach { whole: 60.0, middle: 250.0 },
                 Level::Full => Reach { whole: 120.0, middle: 500.0 },
