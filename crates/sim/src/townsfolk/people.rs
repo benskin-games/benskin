@@ -43,12 +43,22 @@ pub enum Walker {
     Pupil,
     /// A child.
     Child,
+    /// A woman who picks tea.
+    Picker,
 }
 
 impl Walker {
     /// Everyone.
-    pub const ALL: [Self; 7] =
-        [Self::Woman, Self::Man, Self::Elder, Self::Mother, Self::Seller, Self::Pupil, Self::Child];
+    pub const ALL: [Self; 8] = [
+        Self::Woman,
+        Self::Man,
+        Self::Elder,
+        Self::Mother,
+        Self::Seller,
+        Self::Pupil,
+        Self::Child,
+        Self::Picker,
+    ];
 
     /// How fast they walk, in metres per second.
     #[must_use]
@@ -61,6 +71,8 @@ impl Walker {
             Self::Seller => 1.2,
             Self::Pupil => 1.35,
             Self::Child => 1.1,
+            // The rows are narrow, and her eyes are on the leaves.
+            Self::Picker => 0.8,
         }
     }
 

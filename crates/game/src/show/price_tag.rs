@@ -1,6 +1,7 @@
 //! What someone who waves pays, over their head, with the length of the normal way. So the player
 //! compares clients before one gets on.
 
+use benskin_sim::{region::Region, story::Language};
 use bevy::prelude::*;
 
 use crate::{
@@ -8,14 +9,16 @@ use crate::{
     client,
     mini_map::price,
     mirror::Eye,
+    moving::Beyond,
     second_client::Asks,
-    settings_page::{Page, TITLE_FONT, riding},
+    settings::Spoken,
+    settings_page::{Page, TITLE_FONT, in_language, riding},
     ui::{PLATE, SMALL},
     view::{CHARCOAL, CREAM, RIPE_PLANTAIN},
 };
 
 // Sizes are in logical pixels.
-const WIDTH: f32 = 200.0;
+const WIDTH: f32 = 320.0;
 const HEIGHT: f32 = 30.0;
 /// Between the head and the tag, in metres.
 const ABOVE: f32 = 0.55;
@@ -112,21 +115,37 @@ fn follow(
 }
 
 fn write(
-    agreed: Query<&Agreed>,
+    agreed: Query<(&Agreed, Option<&Beyond>)>,
+    language: Option<Res<Spoken>>,
     tags: Query<(Entity, &Tag)>,
     children: Query<&Children>,
     mut texts: Query<(&Part, &mut Text)>,
 ) {
     for (entity, tag) in &tags {
-        let Ok(agreed) = agreed.get(tag.0) else { continue };
+        let Ok((agreed, beyond)) = agreed.get(tag.0) else { continue };
         for child in children.iter_descendants(entity) {
             let Ok((part, mut text)) = texts.get_mut(child) else { continue };
             text.set_if_neq(Text(match part {
                 Part::Price => price(agreed),
-                Part::Way => length(agreed.metres()),
+                Part::Way => {
+                    let language = language.as_deref().map_or(Language::Fr, |it| it.0);
+                    way(agreed.metres(), beyond.map(|it| it.0), language)
+                }
             }));
         }
     }
+}
+
+/// The length of the way, and the town where it ends when that is another one.
+fn way(metres: f32, town: Option<Region>, language: Language) -> String {
+    let length = length(metres);
+    town.map_or_else(
+        || length.clone(),
+        |town| {
+            let name = town.name().unwrap_or(in_language(language, "Grande ville", "Large town"));
+            format!("{name} · {length}")
+        },
+    )
 }
 
 /// A length as the player reads it: to 10 m, and from 1 km on to 100 m.
@@ -148,5 +167,13 @@ mod tests {
         assert_eq!(length(83.0), "80\u{a0}m");
         assert_eq!(length(998.0), "1.0\u{a0}km");
         assert_eq!(length(4_260.0), "4.3\u{a0}km");
+    }
+
+    #[test]
+    fn a_way_to_another_town_says_its_name() {
+        let to = |town| way(5_100.0, town, Language::Fr);
+        assert_eq!(to(None), "5.1\u{a0}km");
+        assert_eq!(to(Some(Region::MarketTown)), "Grand Tchop · 5.1\u{a0}km");
+        assert_eq!(to(Some(Region::LargeTown)), "Big Wata · 5.1\u{a0}km");
     }
 }

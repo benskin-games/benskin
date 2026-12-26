@@ -143,7 +143,7 @@ The level says from how far each one shows:
 | Full | up to 280 m | up to 880 m | up to 160 m | up to 500 m |
 
 A house with two floors shows its whole model up to 15 m on Least and 16 m on Light. A shop or a bar
-does so up to 13 m and 14 m. An unfinished house and a stall do so up to 12 m and 13 m.
+does so up to 13 m and 14 m. An unfinished house and a stall do so up to 12 m on both.
 The open roof of a market and the gate of the station do the same. On Medium, a stall shows its whole model up to 20 m, and a pole
 up to 30 m. The main parts keep the doors and the windows.
 
