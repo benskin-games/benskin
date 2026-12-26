@@ -23,8 +23,8 @@ const CLOSED_IN: f32 = 0.42;
 // Where the sharp shadows of the engine reach further than this, they do the work near the player, and
 // this shade takes over between the two distances below. All in metres.
 const FAR_REACHING: f32 = 100.0;
-const SHARP_UNTIL: f32 = 35.0;
-const SOFT_FROM: f32 = 60.0;
+const SHARP_UNTIL: f32 = 30.0;
+const SOFT_FROM: f32 = 48.0;
 
 fn hash(at: vec2<f32>) -> f32 {
     var p = fract(vec3<f32>(at.xyx) * vec3<f32>(0.1031, 0.1030, 0.0973));

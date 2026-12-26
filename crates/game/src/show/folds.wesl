@@ -1,4 +1,5 @@
-// The soft shade in the folds of the picture: `folds.rs`. Three passes over the whole picture.
+// The soft shade in the folds of the picture: `folds.rs`. Three passes look at one pixel in four, and
+// the last one darkens the whole picture.
 
 import bevy_core_pipeline::fullscreen_vertex_shader::FullscreenVertexOutput;
 import bevy_render::view::View;
@@ -9,7 +10,8 @@ import bevy_render::view::View;
 @group(0) @binding(1) var depth: texture_depth_multisampled_2d;
 @else
 @group(0) @binding(1) var depth: texture_depth_2d;
-// What the pass before wrote: how open each place is, from 0 to 1, and how far away it is, in metres.
+// What the pass before wrote, at half the width and height: how open each place is, from 0 to 1, and how
+// far away it is, in metres.
 @group(0) @binding(2) var last: texture_2d<f32>;
 
 const PI: f32 = 3.14159265;
@@ -19,8 +21,10 @@ const REACH: f32 = 1.6;
 // From very close, that would be the whole picture. It never is more than this share of its height.
 const WIDEST: f32 = 0.22;
 // In so many directions, and so many steps along each, to both sides.
-const SLICES: i32 = 4;
-const STEPS: i32 = 7;
+const SLICES: i32 = 3;
+const STEPS: i32 = 5;
+// One pixel of the small pictures stands for so many of the whole one, in each direction.
+const COARSE: i32 = 2;
 // How dark the deepest fold gets: the light of the sun and of lamps reaches in too.
 const STRENGTH: f32 = 0.85;
 // The shade fades out between these distances from the camera, in metres.
@@ -43,11 +47,19 @@ fn metres(depth: f32) -> f32 {
     return select(SKY, view.clip_from_view[3][2] / depth, depth > 0.0);
 }
 
-// Where this pixel is, seen from the camera.
+// Takes the distances out of the depth of the camera, which is slow to read.
+@fragment
+fn take_the_distance(in: FullscreenVertexOutput) -> @location(0) vec4<f32> {
+    let far = metres(depth_at(vec2<i32>(in.position.xy) * COARSE, 0));
+    return vec4(1.0, min(far, SKY), 0.0, 0.0);
+}
+
+// Where this pixel of a small picture is, seen from the camera.
 fn place(at: vec2<i32>) -> vec3<f32> {
-    let share = (vec2<f32>(at) + 0.5 - view.viewport.xy) / view.viewport.zw;
+    let inside = clamp(at, vec2(0), vec2<i32>(textureDimensions(last)) - 1);
+    let share = (vec2<f32>(inside * COARSE) + 0.5 - view.viewport.xy) / view.viewport.zw;
     let clip = vec2(share.x * 2.0 - 1.0, 1.0 - share.y * 2.0);
-    let far = metres(depth_at(at, 0));
+    let far = textureLoad(last, inside, 0).y;
     return vec3(clip / vec2(view.clip_from_view[0][0], view.clip_from_view[1][1]) * far, -far);
 }
 
@@ -82,7 +94,8 @@ fn measure(in: FullscreenVertexOutput) -> @location(0) vec4<f32> {
     }
     let normal = looks(at, here);
     let to_the_eye = normalize(-here);
-    let height = view.viewport.w;
+    // In pixels of the small picture.
+    let height = view.viewport.w / f32(COARSE);
     let reach = min(REACH * view.clip_from_view[1][1] * 0.5 * height / far, WIDEST * height);
     // What is thinner than a few pixels has no folds that anybody sees.
     let turn = grain(in.position.xy);
@@ -133,45 +146,49 @@ fn smooth_out(in: FullscreenVertexOutput) -> @location(0) vec4<f32> {
     let most = vec2<i32>(textureDimensions(last)) - 1;
     let here = textureLoad(last, at, 0).xy;
     var sum = vec2(0.0);
-    for (var row = -3; row <= 3; row++) {
-        for (var column = -3; column <= 3; column++) {
+    for (var row = -2; row <= 2; row++) {
+        for (var column = -2; column <= 2; column++) {
             let it = textureLoad(last, clamp(at + vec2(column, row), vec2(0), most), 0).xy;
-            let near = exp(-f32(row * row + column * column) / 9.0);
+            let near = exp(-f32(row * row + column * column) / 5.0);
             sum += vec2(it.x, 1.0) * near * alike(here.y, it.y);
         }
     }
     return vec4(sum.x / sum.y, here.y, 0.0, 0.0);
 }
 
-struct Sampled {
-    @builtin(position) position: vec4<f32>,
-    @if(MANY_SAMPLES)
-    @builtin(sample_index) number: u32,
-}
-
-// Each sample on its own: at an edge, one lies on the post and the next one on the wall behind it.
-@fragment
-fn darken(in: Sampled) -> @location(0) vec4<f32> {
-    let at = vec2<i32>(in.position.xy);
-    var number = 0;
-    @if(MANY_SAMPLES) {
-        number = i32(in.number);
-    }
-    let far = metres(depth_at(at, number));
-    if far > FADES.y {
-        return vec4(1.0);
-    }
+// How dark the surface at this distance gets, from the small picture around this pixel.
+fn left_at(at: vec2<i32>, far: f32) -> f32 {
     let most = vec2<i32>(textureDimensions(last)) - 1;
+    // Where this pixel lies between the middles of the four closest small ones.
+    let between = vec2<f32>(at) / f32(COARSE);
+    let first = vec2<i32>(floor(between));
+    let share = between - floor(between);
     var sum = vec2(0.0);
-    for (var side = 0; side < 5; side++) {
-        let offset = vec2(i32(side == 1) - i32(side == 2), i32(side == 3) - i32(side == 4));
-        let it = textureLoad(last, clamp(at + offset, vec2(0), most), 0).xy;
+    for (var corner = 0; corner < 4; corner++) {
+        let step = vec2(corner & 1, corner >> 1);
+        let it = textureLoad(last, clamp(first + step, vec2(0), most), 0).xy;
+        let near = mix(1.0 - share, share, vec2<f32>(step));
         // Nothing nearby is alike: then the place is thin, and takes no shade.
-        sum += vec2(it.x, 1.0) * alike(far, it.y) * select(0.2, 1.0, side == 0);
+        sum += vec2(it.x, 1.0) * alike(far, it.y) * (near.x * near.y + 0.02);
     }
     let open = (sum.x + 0.001) / (sum.y + 0.001);
     let strength = STRENGTH * (1.0 - smoothstep(FADES.x, FADES.y, far));
-    let left = 1.0 - strength * (1.0 - clamp(open, 0.0, 1.0));
+    return 1.0 - strength * (1.0 - clamp(open, 0.0, 1.0));
+}
+
+// At an edge, one sample lies on the post and another one on the wall behind it: two of them are
+// enough to keep the edge soft, and much cheaper than all eight.
+@fragment
+fn darken(in: FullscreenVertexOutput) -> @location(0) vec4<f32> {
+    let at = vec2<i32>(in.position.xy);
+    let far = metres(depth_at(at, 0));
+    var left = left_at(at, far);
+    @if(MANY_SAMPLES) {
+        let other = metres(depth_at(at, 1));
+        if abs(other - far) > 0.02 * far {
+            left = 0.5 * (left + left_at(at, other));
+        }
+    }
     // Light that jumps between two surfaces gets warm: the earth is red.
     return vec4(pow(vec3(left), vec3(1.0, 1.06, 1.12)), 1.0);
 }

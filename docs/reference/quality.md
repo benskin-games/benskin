@@ -19,7 +19,7 @@ A browser on a computer counts as a browser. The code asks for the level, never 
 | Light | off | off | 1024 | 1 | - | 2 | 2 | 2 | 100 | 150 | 4 |
 | Medium | 2 samples | under a strong sun, and in the evening | 2048 | 2 | 25 m | 4 | 6 | 5 | 170 | 250 | 8 |
 | Strong | 4 samples | under a strong sun, and in the evening | 4096 | 4 | 50 m | 6 | 10 | 7 | 260 | 400 | 14 |
-| Full | 8 samples | on every dry day | 4096 | 4 | 150 m | 10 | 16 | 8 | 380 | 600 | 24 |
+| Full | 8 samples | on every dry day | 4096 | 4 | 50 m | 10 | 16 | 8 | 380 | 600 | 24 |
 
 Some graphics chips do not offer 2 samples: Medium then turns
 anti-aliasing off. Where a chip does not offer 8, Full takes 4.
@@ -42,7 +42,7 @@ White clouds make the shade paler, and the clouds of the rain leave none.
 
 The column "Shadows" above is about the sharp shadows of the engine, near the player. On Full they fall on
 every dry day, also from people, vehicles and cables. The soft shade steps back for them near the player,
-and takes over again between 35 and 60 m.
+and takes over again between 30 and 48 m.
 
 ## The soft shade where things meet
 

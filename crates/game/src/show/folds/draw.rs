@@ -1,4 +1,5 @@
-//! The three passes: measure the folds, smooth out the grain of that, and darken the picture.
+//! The four passes: take the distances, measure the folds, smooth out the grain of that, and darken the
+//! picture. Only the last one has the full size.
 
 use bevy::{
     core_pipeline::{FullscreenShader, core_3d::CORE_3D_DEPTH_FORMAT},
@@ -25,6 +26,8 @@ use super::Folds;
 
 /// How open each place is, then how far away it is, in metres.
 const OPEN_AND_FAR: TextureFormat = TextureFormat::Rg16Float;
+/// The small pictures have one pixel for so many of the whole one, in each direction: `COARSE` in the shader.
+const COARSE: u32 = 2;
 
 /// What all passes share.
 #[derive(Resource)]
@@ -41,9 +44,10 @@ impl Passes {
     }
 }
 
-/// One pass over the whole picture.
+/// One pass.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 enum Pass {
+    Distance,
     Measure,
     Smooth,
     /// Onto a picture of this format.
@@ -59,7 +63,7 @@ pub(super) struct Key {
 
 /// The pipelines of one camera, in the order of the passes.
 #[derive(Component)]
-pub(super) struct Chosen([CachedRenderPipelineId; 3]);
+pub(super) struct Chosen([CachedRenderPipelineId; 4]);
 
 /// What was in the picture does not matter: the pass writes all of it.
 fn onto(picture: &CachedTexture) -> RenderPassColorAttachment<'_> {
@@ -109,6 +113,7 @@ impl SpecializedRenderPipeline for Passes {
             },
         };
         let (entry, format, blend) = match pass {
+            Pass::Distance => ("take_the_distance", OPEN_AND_FAR, None),
             Pass::Measure => ("measure", OPEN_AND_FAR, None),
             Pass::Smooth => ("smooth_out", OPEN_AND_FAR, None),
             Pass::Darken(format) => ("darken", format, Some(times)),
@@ -148,8 +153,9 @@ pub(super) fn choose_the_pipelines(
 ) {
     for (camera, view, msaa) in &cameras {
         let samples = msaa.samples();
-        let chosen = [Pass::Measure, Pass::Smooth, Pass::Darken(view.target_format)]
-            .map(|pass| pipelines.specialize(&cache, &passes, Key { pass, samples }));
+        let chosen =
+            [Pass::Distance, Pass::Measure, Pass::Smooth, Pass::Darken(view.target_format)]
+                .map(|pass| pipelines.specialize(&cache, &passes, Key { pass, samples }));
         commands.entity(camera).insert(Chosen(chosen));
     }
 }
@@ -161,10 +167,16 @@ pub(super) fn prepare_the_pictures(
     cameras: Query<(Entity, &ViewTarget), With<Folds>>,
 ) {
     for (camera, target) in &cameras {
-        let between = ["folds: measured", "folds: smooth"].map(|label| {
+        let whole = target.main_texture().size();
+        let size = Extent3d {
+            width: whole.width.div_ceil(COARSE),
+            height: whole.height.div_ceil(COARSE),
+            ..whole
+        };
+        let between = ["folds: one", "folds: other"].map(|label| {
             let picture = TextureDescriptor {
                 label: Some(label),
-                size: target.main_texture().size(),
+                size,
                 mip_level_count: 1,
                 sample_count: 1,
                 dimension: TextureDimension::D2,
@@ -197,7 +209,7 @@ pub(super) fn darken(
 ) {
     let (target, depth, offset, msaa, chosen, between, _): QueryItem<Seen> = view.into_inner();
     let ready = chosen.0.map(|id| cache.get_render_pipeline(id));
-    let ([Some(measure), Some(smooth), Some(darken)], Some(uniform)) =
+    let ([Some(distance), Some(measure), Some(smooth), Some(darken)], Some(uniform)) =
         (ready, uniforms.uniforms.binding())
     else {
         return;
@@ -211,14 +223,15 @@ pub(super) fn darken(
     }
     let depth = depth.create_view(&TextureViewDescriptor::default());
     let layout = cache.get_bind_group_layout(passes.reads(msaa.samples()));
-    let [measured, smoothed] = &between.0;
+    let [one, other] = &between.0;
     let diagnostics = ctx.diagnostic_recorder();
     let diagnostics = diagnostics.as_deref();
     let span = diagnostics.time_span(ctx.command_encoder(), "folds");
     for (pipeline, reads, writes) in [
-        (measure, smoothed, onto(measured)),
-        (smooth, measured, onto(smoothed)),
-        (darken, smoothed, target.get_color_attachment()),
+        (distance, other, onto(one)),
+        (measure, one, onto(other)),
+        (smooth, other, onto(one)),
+        (darken, one, target.get_color_attachment()),
     ] {
         let entries = (uniform.clone(), &depth, &reads.default_view);
         let entries = BindGroupEntries::sequential(entries);

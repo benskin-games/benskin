@@ -238,7 +238,7 @@ impl Level {
             },
             Self::Full => RenderSettings {
                 msaa_samples: 8,
-                shadow_distance: 150,
+                shadow_distance: 50,
                 street_lamps: 10,
                 bulbs: 16,
                 beams: 8,
