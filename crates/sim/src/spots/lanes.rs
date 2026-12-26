@@ -4,6 +4,9 @@ use std::collections::BTreeMap;
 
 use crate::map::{Map, Street};
 
+/// Two lanes are one road where they turn less than this from each other: a cosine.
+const GOES_ON: f32 = 0.8;
+
 /// A lane from its start to its end.
 #[derive(Debug, Clone, PartialEq)]
 pub(super) struct Lane {
@@ -21,21 +24,69 @@ pub(super) struct OnLane {
 }
 
 impl Lane {
-    /// Each lane of the map.
+    /// Each lane of the map. A road that changes its number where a new quarter starts is one lane.
     pub(super) fn all(map: &Map) -> Vec<Self> {
-        let mut lanes: BTreeMap<u16, Self> = BTreeMap::new();
+        let mut numbered: BTreeMap<u16, Vec<Street>> = BTreeMap::new();
         for street in &map.streets {
-            lanes
-                .entry(street.lane)
-                .or_insert_with(|| Self { parts: Vec::new() })
-                .parts
-                .push(*street);
+            numbered.entry(street.lane).or_default().push(*street);
         }
-        let mut lanes: Vec<_> = lanes.into_values().collect();
-        for lane in &mut lanes {
-            lane.parts.sort_by(|one, other| one.before.total_cmp(&other.before));
+        let mut lanes: Vec<Self> = Vec::new();
+        for mut parts in numbered.into_values() {
+            parts.sort_by(|one, other| one.before.total_cmp(&other.before));
+            let mut lane = Self { parts };
+            // Each end goes on in at most one other lane.
+            while let Some(at) = lanes.iter().position(|it| lane.goes_on_in(it)) {
+                lane = lane.joined(lanes.swap_remove(at));
+            }
+            lanes.push(lane);
         }
         lanes
+    }
+
+    /// The same lane from its end to its start.
+    fn turned(&self) -> Self {
+        let length = self.length();
+        let turned = |part: &Street| {
+            let before = length - part.before - part.length();
+            part.turned().part_of(part.lane, before)
+        };
+        Self { parts: self.parts.iter().rev().map(turned).collect() }
+    }
+
+    /// Whether this lane ends where the other one starts, as one road of the same kind.
+    fn leads_to(&self, other: &Self) -> bool {
+        let (Some(last), Some(first)) = (self.parts.last(), other.parts.first()) else {
+            return false;
+        };
+        let (one, two) = (last.ahead(), first.ahead());
+        (last.to.0 - first.from.0).hypot(last.to.1 - first.from.1) < 0.05
+            && one.0 * two.0 + one.1 * two.1 > GOES_ON
+            && (last.quality - first.quality).abs() < 0.15
+    }
+
+    fn goes_on_in(&self, other: &Self) -> bool {
+        let (turned, other_turned) = (self.turned(), other.turned());
+        self.leads_to(other)
+            || other.leads_to(self)
+            || self.leads_to(&other_turned)
+            || turned.leads_to(other)
+    }
+
+    /// The two lanes as one.
+    fn joined(self, other: Self) -> Self {
+        let [first, second] = if self.leads_to(&other) {
+            [self, other]
+        } else if other.leads_to(&self) {
+            [other, self]
+        } else if self.leads_to(&other.turned()) {
+            [self, other.turned()]
+        } else {
+            [self.turned(), other]
+        };
+        let length = first.length();
+        let mut parts = first.parts;
+        parts.extend(second.parts.into_iter().map(|it| it.part_of(it.lane, length + it.before)));
+        Self { parts }
     }
 
     /// Its straight parts.
@@ -71,6 +122,12 @@ impl Lane {
     pub(super) fn towards(&self, along: f32, way: (f32, f32)) -> f32 {
         let ahead = self.part(along).ahead();
         (ahead.0 * way.0 + ahead.1 * way.1).signum()
+    }
+
+    /// Whether one straight part goes from one of these places to the other.
+    pub(super) fn is_straight(&self, one: f32, other: f32) -> bool {
+        let (start, end) = (one.min(other), one.max(other));
+        self.parts.iter().any(|it| it.before <= start && end <= it.before + it.length())
     }
 
     /// Whether its road stays this close to the straight line between two of its places, so that

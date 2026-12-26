@@ -9,6 +9,7 @@ use super::{
 use crate::{
     checkpoint::WARNED,
     map::{HALF_WIDTH, Life, Map},
+    region::Region,
 };
 
 /// The last crossing before a check, and the next one after it.
@@ -49,13 +50,16 @@ pub(crate) fn legs(map: &Map, stops: &[(f32, f32)]) -> Vec<(usize, usize, f32)> 
 /// The crossings of the map, and the ways between them.
 pub(super) struct Ways {
     pub(super) lanes: Vec<Lane>,
+    /// Whether a check only stands on a straight road. The streets of the large town are still those of
+    /// before, and more places would bring more checks there.
+    only_straight: bool,
     #[cfg(test)]
     pub(super) crossings: Vec<(f32, f32)>,
     /// For each lane, how far from its start its crossings are.
     turns: Vec<Vec<(f32, (f32, f32))>>,
-    stops: Vec<(f32, f32)>,
+    pub(super) stops: Vec<(f32, f32)>,
     /// For each stop, those that follow it, and the seconds that a careful driver takes.
-    next: Vec<Vec<(usize, f32)>>,
+    pub(super) next: Vec<Vec<(usize, f32)>>,
 }
 
 impl Ways {
@@ -74,6 +78,7 @@ impl Ways {
         let turns = turns.collect();
         Self {
             lanes,
+            only_straight: map.region == Region::LargeTown,
             #[cfg(test)]
             crossings,
             turns,
@@ -99,6 +104,9 @@ impl Ways {
         // A check needs a driver who comes from far enough on the same lane.
         let before = if towards > 0.0 { lane.length() - line.along } else { line.along };
         if before < APPEARS.0 {
+            return None;
+        }
+        if self.only_straight && !lane.is_straight(line.along, line.along + APPEARS.0 * towards) {
             return None;
         }
         // The driver sees the colleague this far before the line, round no corner.
