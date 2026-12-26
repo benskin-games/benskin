@@ -6,8 +6,7 @@ use bevy::prelude::*;
 
 use crate::{
     bike::{Bike, Controls},
-    ground,
-    town::Town,
+    ground::{self, Town},
     town_view::{Loading, Veil},
 };
 
