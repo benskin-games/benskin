@@ -42,10 +42,6 @@ const NEAR: Band = Band { enter: 70.0, leave: 85.0 };
 const END: f32 = street::HALF_LENGTH - 10.0;
 /// A rider starts at least this far from the player, in metres.
 const OUT_OF_SIGHT: f32 = 150.0;
-/// Height and length of what touches another bike in a load wider than the bike, in metres. It is
-/// low on purpose: a bike only touches another one at the height of its own collider.
-const LOAD: Vec3 = Vec3::new(0.0, 0.3, 0.5);
-
 /// The riders on the street.
 #[derive(Resource, Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Traffic {
@@ -248,13 +244,7 @@ pub(crate) fn load_behind(manner: Manner) -> f32 {
 
 /// The bike, as wide as its load.
 fn collider(manner: Manner) -> Collider {
-    let width = 2.0 * manner.half_width();
-    if width <= bike::SIZE.x {
-        return bike::collider();
-    }
-    let load = Collider::cuboid(width, LOAD.y, LOAD.z);
-    let bike = (Vec3::ZERO, Quat::IDENTITY, bike::collider());
-    Collider::compound(vec![bike, (Vec3::Z * load_behind(manner), Quat::IDENTITY, load)])
+    bike::collider_with_a_load(2.0 * manner.half_width(), load_behind(manner))
 }
 
 /// `look` decides the rider and the colour of the bike.

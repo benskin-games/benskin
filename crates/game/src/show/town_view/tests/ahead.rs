@@ -30,8 +30,7 @@ fn every_look_comes_and_goes_little_by_little() {
     for level in Level::ALL {
         for look in Look::all() {
             for drives in [false, matches!(look, Look::Vehicle(_))] {
-                let shown: Vec<_> = (0..3)
-                    .take(looks_of(look, drives))
+                let shown: Vec<_> = looks_of(look, drives)
                     .map(|detail| range(look, detail, level, drives))
                     .collect();
                 for pair in shown.windows(2) {

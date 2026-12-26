@@ -30,3 +30,9 @@ One picture for a whole quarter costs less memory than one in each model.
 4. Name the model and its light copy in `Look::textured`, in `crates/game/src/show/town_look.rs`.
 
 The game finds the picture by the name of the material and loads it once.
+
+## Change the picture of the food
+
+All food at the stalls shares the picture `food`. Its light copies are files that somebody made by hand,
+and their names end with `-simple.glb`. `town_view/light_copies.rs` lists the food, and
+`town_view/food.rs` shows it. To change the picture, copy both sizes from `materials/` in benskin-assets.

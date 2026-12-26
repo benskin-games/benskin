@@ -61,7 +61,7 @@ impl Destinations {
             })
     }
 
-    fn picked(
+    pub(super) fn picked(
         &self,
         from: (f32, f32),
         roll: f32,
