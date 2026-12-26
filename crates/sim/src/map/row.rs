@@ -6,7 +6,7 @@ use super::{
     AROUND_A_STOP, Area, Building, BuildingKind, Life, Lot, Map, PASSAGE, Street,
     beside::{NEAR_A_STREET, goods_beside},
     building::GOODS_SIZE,
-    holds,
+    landmark,
 };
 
 /// Where nothing fits, the next lot along a street is tried this much further.
@@ -124,11 +124,13 @@ impl Map {
 
     /// Whether this is ground beside the streets, where a building may stand.
     pub(super) fn has_a_lot(&self, area: &Lot) -> bool {
-        let on_the_ground = self.ground.iter().any(|it| holds(&it.grown(-PASSAGE), area));
+        let on_the_ground = self.holds(area, PASSAGE);
         let off_the_streets =
             self.streets.iter().all(|street| !street.area(street.setback() - 0.1).overlaps(area));
         let leaves_the_stops =
             self.counters().all(|stop| !area.overlaps(Area::around(stop, AROUND_A_STOP)));
-        on_the_ground && off_the_streets && leaves_the_stops
+        let leaves_the_churches =
+            || landmark::forecourts(self.region).all(|place| !place.overlaps(*area));
+        on_the_ground && off_the_streets && leaves_the_stops && leaves_the_churches()
     }
 }
