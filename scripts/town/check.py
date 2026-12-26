@@ -1,17 +1,10 @@
 """Looks for faults in a street file: python3 check.py ../../data/towns/large-town.toml"""
 
 import sys
-import re, math, collections
+import math, collections, tomllib
 
-L = [
-    (
-        re.search(r'quarter = "(.*?)"', l)[1],
-        re.search(r'life = "(.*?)"', l)[1],
-        eval(re.search(r"points = (\[\[.*?\]\])", l)[1]),
-    )
-    for l in open(sys.argv[1])
-    if "points" in l
-]
+with open(sys.argv[1], "rb") as file:
+    L = [(lane["quarter"], lane["life"], lane["points"]) for lane in tomllib.load(file)["lanes"]]
 S = [(tuple(a), tuple(b), i) for i, (q, l, p) in enumerate(L) for a, b in zip(p, p[1:])]
 adj = collections.defaultdict(list)
 for a, b, i in S:

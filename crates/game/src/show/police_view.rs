@@ -11,10 +11,7 @@
 
 mod scene;
 
-use benskin_sim::{
-    checkpoint::{Officer, WARNED},
-    spots::{COLLEAGUE_BESIDE, SEEN_FROM},
-};
+use benskin_sim::{checkpoint::Officer, spots::SEEN_FROM};
 use bevy::prelude::*;
 
 use crate::{
@@ -69,11 +66,9 @@ fn greet(
     mut number: Local<u32>,
 ) {
     for (entity, check, line) in checks.iter().filter(|(_, check, _)| check.is_warned()) {
-        let x = -COLLEAGUE_BESIDE * check.side();
-        let ground = height(&shape, line, x, WARNED);
-        // They look at the player.
-        let place = Transform::from_xyz(x, ground + bike::SIZE.y / 2.0, WARNED)
-            .looking_to(Vec3::Z, Vec3::Y);
+        let mut place = *check.colleague();
+        let ground = height(&shape, line, place.translation.x, place.translation.z);
+        place.translation.y = ground + bike::SIZE.y / 2.0;
         let color = BIKE_COLORS[*number as usize % BIKE_COLORS.len()];
         let shapes = (
             StandIn,
@@ -147,14 +142,14 @@ fn height(shape: &Shape, line: &Transform, x: f32, z: f32) -> f32 {
 fn flash(
     time: Res<Time>,
     bike: Single<&Transform, With<Bike>>,
-    checks: Query<(&Check, &Transform), Without<Flash>>,
+    checks: Query<&Check>,
     parents: Query<&ChildOf>,
     mut lamps: Query<(Entity, &GlobalTransform, &mut Visibility), With<Flash>>,
 ) {
     for (lamp, place, mut visibility) in &mut lamps {
         let check = parents.iter_ancestors(lamp).find_map(|parent| checks.get(parent).ok());
-        let Some((check, line)) = check else { continue };
-        let ahead = (bike.translation - place.translation()).dot(line.rotation * Vec3::Z);
+        let Some(check) = check else { continue };
+        let ahead = (bike.translation - place.translation()).dot(*place.forward());
         let warns = check.answer().is_none() && (0.0..SEEN_FROM).contains(&ahead);
         let on = warns && (time.elapsed_secs_wrapped() * FLASHES).fract() < 0.5;
         visibility.set_if_neq(if on { Visibility::Inherited } else { Visibility::Hidden });

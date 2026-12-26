@@ -61,6 +61,7 @@ pub use far::FarTown;
 use far::{FarTowns, far_range, region};
 pub use loading::Loading;
 use looks::Looks;
+pub(crate) use mipmaps::with_smaller_copies;
 pub(crate) use pictures::texel;
 pub(crate) use ranges::fade;
 use ranges::{looks_of, patch_reach, quality_changed, range};
