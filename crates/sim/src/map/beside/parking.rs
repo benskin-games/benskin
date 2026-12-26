@@ -41,18 +41,26 @@ const LOOK_FOR_A_ROW: usize = 5;
 /// The way through between two rows, in metres.
 const BETWEEN_ROWS: f32 = 4.0;
 
+/// Tells the numbers of the vehicles from those of the houses.
+const PARKED: u64 = 0x7a11;
+/// The same for the vehicles that fill the sides of the roads.
+const AT_THE_KERB: u64 = 0xCA25;
+
 /// What a place must leave free: houses, lamps and poles, and things.
 type Around<'a> = (&'a [Building], &'a [StreetLamp], &'a [Object]);
 
 impl Map {
     /// Finds a place for each of [`Map::vehicles`].
     pub(in crate::map) fn place_vehicles(&self) -> Vec<Vehicle> {
-        let mut rng = Rng::with_seed(u64::from(self.seed) ^ 0x7a11);
+        let mut rng = Rng::with_seed(u64::from(self.seed) ^ PARKED);
         let (buildings, lamps, objects) = (self.buildings(), self.lamps(), self.objects());
         let (crossings, relief) = (self.crossings(), Relief::of(self));
         let mut vehicles: Vec<Vehicle> = Vec::new();
         vehicles.extend(self.streets.iter().filter_map(warnings::broken_bus));
-        for street in &self.streets {
+        for (number, street) in self.streets.iter().enumerate() {
+            if number >= self.older_streets {
+                rng = self.numbers_of(street.from, PARKED);
+            }
             let ground = street.area(0.0).grown(NEAR_A_STREET);
             let map = self.around(street);
             let buildings: Vec<_> =
@@ -83,7 +91,7 @@ impl Map {
         self.fill_the_kerbs(&mut vehicles, (&buildings, &lamps, &objects), &crossings, &relief);
         // Chosen last, so that no choice moves a vehicle.
         for vehicle in &mut vehicles {
-            vehicle.variant = rng.u8(..);
+            vehicle.variant = self.numbers_of(vehicle.area.middle(), PARKED).u8(..);
         }
         vehicles
     }
@@ -126,8 +134,11 @@ impl Map {
         crossings: &[(f32, f32)],
         relief: &Relief,
     ) {
-        let mut rng = Rng::with_seed(u64::from(self.seed) ^ 0xCA25);
-        for street in &self.streets {
+        let mut rng = Rng::with_seed(u64::from(self.seed) ^ AT_THE_KERB);
+        for (number, street) in self.streets.iter().enumerate() {
+            if number >= self.older_streets {
+                rng = self.numbers_of(street.to, AT_THE_KERB);
+            }
             let share = street.life.fills_its_kerbs();
             let next_row = if street.main { NEXT_ROW_ON_MAIN } else { NEXT_ROW };
             let one_side = if rng.bool() { 1.0 } else { -1.0 };

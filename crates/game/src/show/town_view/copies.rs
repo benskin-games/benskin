@@ -34,9 +34,14 @@ const GREY_WOOD: Color = Color::srgb_u8(0x6a, 0x64, 0x5a);
 /// How many bumps the edge of a heap has.
 const SIDES: u8 = 10;
 
-/// The models that have a light copy, with the file of that copy. It shows the texture of the whole
-/// model.
-const LIGHT_COPIES: [(&str, &str); 66] = [
+/// The models that have a light copy, with the file of that copy. It shows its own texture, or that of
+/// the whole model.
+const LIGHT_COPIES: [(&str, &str); 71] = [
+    ("building-hill-house", "building-hill-house-simple"),
+    ("building-hill-house-2", "building-hill-house-2-simple"),
+    ("building-hill-house-3", "building-hill-house-3-simple"),
+    ("building-hill-mast", "building-hill-mast-simple"),
+    ("building-market-shed", "building-market-shed-simple"),
     ("building-bridge-path", "building-bridge-path-light"),
     ("building-bridge-path-long", "building-bridge-path-long-light"),
     ("building-bridge-stone", "building-bridge-stone-light"),

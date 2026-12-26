@@ -321,6 +321,7 @@ makes both, and `crates/game/src/show/bumps_view.rs` draws them.
 
 A `Hill` in `Map::hills` is round, with a middle, a radius and a height. It lifts the streets with
 their bumps and holes, the land between them, and whoever stands or rides there.
+The one of the large town is 12 metres high, in `crates/sim/src/layout/quarters/hill.rs`.
 
 - It is steepest half way up: 1.5 times its height divided by its radius. No hill is steeper than
   `Hill::STEEPEST`, which is 12%.
@@ -330,6 +331,8 @@ their bumps and holes, the land between them, and whoever stands or rides there.
   of the ground: its bank is level.
 - A building on a hill stands as high as the ground at its front, so its door is free. A base of stones
   fills what is open under its lower side, and the hill covers the foot of its upper side.
+- Where the ground of the large town falls more than 10 cm under a house, only a `HillHouse` stands. Its
+  model has a base and stairs of its own, and stands by the first step of those.
 
 ## Grass
 

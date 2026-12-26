@@ -68,6 +68,11 @@ impl Look {
             }
             // Its posts and its rail tell it from a plain house.
             Self::Building(BuildingKind::Veranda, _) => [240, 30],
+            Self::Building(BuildingKind::HillHouse, _) => [240, 36],
+            // Without its posts, its roof floats.
+            Self::Building(BuildingKind::HillShed, _) => [500, 84],
+            // There is one, and each leg and brace of its lattice shows against the sky.
+            Self::Building(BuildingKind::HillMast, _) => [1_600, 84],
             // Many pieces stand side by side, and each one is a plain slab.
             Self::Building(BuildingKind::YardWall, _) => [24, 12],
             Self::Building(BuildingKind::StadiumWall, 0..2) => [60, 12],
@@ -244,11 +249,15 @@ impl Look {
         }
         let is_tall = matches!(self, Self::Building(BuildingKind::TwoStorey, _));
         // A roof on many posts has up to 3,000 triangles, and trucks stand beside the market.
-        // Rows of cars wait at the gate of the station.
+        // The bars, the stones and the stairs of a house on the hill have as many. Rows of cars wait
+        // at the gate of the station.
         let is_open = matches!(
             self,
             Self::Building(
-                BuildingKind::Unfinished | BuildingKind::MarketShed | BuildingKind::StationGate,
+                BuildingKind::Unfinished
+                    | BuildingKind::MarketShed
+                    | BuildingKind::HillHouse
+                    | BuildingKind::StationGate,
                 _
             )
         );

@@ -11,6 +11,12 @@ use crate::ground::Shape;
 /// A building lower than this leans with the ground, in metres: it is a table, or goods.
 const LEANS_BELOW: f32 = 2.0;
 
+/// Where the stairs of each house on a hill start: how far to the right of its middle, in metres, for
+/// someone who looks at the front.
+const STAIRS: [f32; 3] = [-3.8, 0.0, -0.35];
+/// Their first step is at most this much higher than usual, in metres.
+const FIRST_STEP: f32 = 0.1;
+
 /// The part of a tyre that can touch the road, from the point under its axle: how far aside, and how
 /// far ahead, in metres.
 const TREAD: ([f32; 2], [f32; 5]) = ([-0.08, 0.08], [-0.2, -0.1, 0.0, 0.1, 0.2]);
@@ -44,22 +50,44 @@ pub(crate) fn leans(it: &Building) -> bool {
     it.height < LEANS_BELOW || it.kind == BuildingKind::PoliceHut
 }
 
-/// How high the base of stones under a building on a hill is. `None` on level ground.
-fn on_a_base(it: &Building, shape: &Shape) -> Option<f32> {
-    let lifts = it.area.corners().map(|(x, z)| shape.0.lifted(x, z));
-    let (low, high) = ends(lifts);
-    if high - low < MOST_FALL {
-        return None;
-    }
+/// Whether its model goes on under its floor, so that it needs no base of stones.
+pub(crate) fn has_its_own_base(it: &Building) -> bool {
+    matches!(it.kind, BuildingKind::HillHouse | BuildingKind::HillMast)
+}
+
+/// How far to the right of the middle of the front its door or the start of its stairs is, in metres.
+fn entrance(it: &Building) -> f32 {
+    let has_stairs = it.kind == BuildingKind::HillHouse;
+    if has_stairs { STAIRS[usize::from(it.variant) % STAIRS.len()] } else { 0.0 }
+}
+
+/// How high the ground is this far to the right of the middle of the front, in metres.
+fn front(it: &Building, shape: &Shape, aside: f32) -> f32 {
     let (x, z) = it.area.middle();
-    let (width, depth) = it.area.size();
+    let ahead = it.area.size().1 / 2.0;
     let (ahead_x, ahead_z) = it.towards;
-    let front = [-0.5, 0.0, 0.5].map(|aside| {
-        let (aside, ahead) = (aside * width, depth / 2.0);
-        shape.0.height(x + ahead * ahead_x + aside * ahead_z, z + ahead * ahead_z - aside * ahead_x)
-    });
-    let (low, high) = ends(front);
-    Some((high - FRONT_COVERED.min(high - low)).min(front[1] + DOOR_STEP))
+    shape.0.height(x + ahead * ahead_x + aside * ahead_z, z + ahead * ahead_z - aside * ahead_x)
+}
+
+/// How high the ground is where people come in, in metres.
+pub(crate) fn before_the_entrance(it: &Building, shape: &Shape) -> f32 {
+    front(it, shape, entrance(it))
+}
+
+/// How high the base under a building on a hill is. `None` on level ground.
+fn on_a_base(it: &Building, shape: &Shape) -> Option<f32> {
+    let width = it.area.size().0;
+    let (low, high) = ends([-0.5, 0.0, 0.5].map(|aside| front(it, shape, aside * width)));
+    let before = before_the_entrance(it, shape);
+    match it.kind {
+        BuildingKind::HillHouse => return Some((high - FRONT_COVERED).min(before + FIRST_STEP)),
+        // Its wall goes into the ground.
+        BuildingKind::HillMast => return None,
+        _ => {}
+    }
+    let (lowest, highest) = ends(it.area.corners().map(|(x, z)| shape.0.lifted(x, z)));
+    (highest - lowest >= MOST_FALL)
+        .then(|| (high - FRONT_COVERED.min(high - low)).min(before + DOOR_STEP))
 }
 
 /// The lowest and the highest of these.

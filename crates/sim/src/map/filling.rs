@@ -173,6 +173,8 @@ impl Map {
         let passage = area.grown(PASSAGE);
         let arena = Arena::of(&self.places).map(|it| it.free());
         self.has_a_lot(area)
+            // A booth has no base of stones: on a slope, one side of it would hang in the air.
+            && !self.is_steep(area)
             && arena.iter().flatten().all(|it| !it.overlaps(area))
             && self.shortcuts.iter().all(|it| {
                 !it.free().grown(0.3).overlaps(area) && !it.yard().grown(0.3).overlaps(area)

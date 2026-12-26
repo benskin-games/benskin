@@ -255,7 +255,7 @@ impl Map {
             gates: vec![layout::gate()],
             kiosk: Some(KIOSK),
             workshop: Some(WORKSHOP),
-            hills: Vec::new(),
+            hills: layout::HILLS.to_vec(),
             days: Days::default(),
         };
         // They go where the houses leave room.
