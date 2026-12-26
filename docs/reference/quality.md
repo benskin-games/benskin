@@ -26,7 +26,8 @@ anti-aliasing off. Where a chip does not offer 8, Full takes 4.
 
 ## The shade of the sun
 
-By day, everything that people built and every tree casts a shade on every level, also on Light. No
+By day, everything that people built and every tree casts a shade from Medium up. Least and Light go without it
+and without the colours of film: `show/photo_light.rs`. Both cost the graphics chip for each pixel. No
 level draws the street a second time for it. Another thread works out how high the shade reaches over
 each place around the player: `show/sun_map.rs`. It makes one picture, which the materials of the
 ground, the town and the plants read. The picture is made again when the sun turned by half a degree, or when the
@@ -34,7 +35,7 @@ player went 40 m.
 
 | Level | Texels | Width | Memory |
 |---|---|---|---|
-| Least, Light | 640 x 640 | 384 m | 3.3 MB |
+| Least, Light | None | | |
 | Medium and up | 1024 x 1024 | 614 m | 8.4 MB |
 
 It holds what stands still. People, vehicles that drive and the bike cast no shade in it, and take none.

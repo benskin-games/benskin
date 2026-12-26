@@ -71,6 +71,7 @@ pub(crate) mod patch;
 pub(crate) mod pay_button;
 pub mod pedestrians;
 pub mod photo;
+pub(crate) mod photo_light;
 pub(crate) mod photos;
 pub mod pitch_view;
 pub mod poles_view;

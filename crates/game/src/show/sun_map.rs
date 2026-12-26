@@ -25,6 +25,7 @@ use crate::{
     mirror::Eye,
     play::groves::Groves,
     quality::{self, QualityChoice},
+    show::photo_light::PhotoLight,
     sky::Air,
     town_view::FarShapes,
     travel::{MapStage, OnEachMap},
@@ -60,6 +61,7 @@ impl Plugin for SunMapPlugin {
             (cast, darken)
                 .chain()
                 .run_if(resource_exists::<Assets<Image>>)
+                .run_if(resource_exists::<PhotoLight>)
                 .run_if(resource_exists::<Town>.and_then(resource_exists::<Shape>)),
         );
     }
@@ -114,7 +116,7 @@ fn side_on(level: Level) -> usize {
 fn cast(
     mut map: ResMut<SunMap>,
     (town, shape, groves): (Res<Town>, Res<Shape>, Option<Res<Groves>>),
-    (day, choice): (Res<Day>, Option<Res<QualityChoice>>),
+    (day, choice, light): (Res<Day>, Option<Res<QualityChoice>>, Res<PhotoLight>),
     houses: FarShapes,
     mut images: ResMut<Assets<Image>>,
     camera: Query<&GlobalTransform, Eye>,
@@ -135,8 +137,8 @@ fn cast(
         map.sun = Some(sun);
     }
     let Some(eye) = camera.iter().next().map(|eye| eye.translation().xz()) else { return };
-    let light = Daylight::at(day.hour());
-    if map.casting.is_some() || light.sun_is_up <= 0.0 {
+    let sun = Daylight::at(day.hour());
+    if map.casting.is_some() || sun.sun_is_up <= 0.0 || !light.shade {
         return;
     }
     let Some(casters) = map.casters.clone().or_else(|| {
@@ -153,7 +155,7 @@ fn cast(
     let known = map.known.as_ref().filter(|it| {
         it.heights.side == side && it.houses == there && it.middle.distance(eye) < AGAIN_AFTER
     });
-    let sun = light.to_the_sun;
+    let sun = sun.to_the_sun;
     if known.is_some() && map.sun.is_some_and(|it| it.angle_between(sun) < SUN_TURNED) {
         return;
     }
@@ -241,14 +243,14 @@ struct Shaded<'w> {
 /// Gives the picture and its strength to the materials, when they change.
 fn darken(
     mut map: ResMut<SunMap>,
-    (day, air): (Res<Day>, Option<Res<Air>>),
+    (day, air, shown): (Res<Day>, Option<Res<Air>>, Res<PhotoLight>),
     mut shaded: Shaded,
     mut given: Local<Option<AssetId<Image>>>,
 ) {
     let Some(picture) = map.picture.clone() else { return };
     let light = Daylight::at(day.hour());
     let strength = match (&map.sun, air) {
-        (Some(_), Some(air)) => air.shade(&light),
+        (Some(_), Some(air)) if shown.shade => air.shade(&light),
         _ => 0.0,
     };
     let is_new = *given != Some(picture.id());
