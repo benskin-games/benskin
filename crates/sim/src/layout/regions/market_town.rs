@@ -27,20 +27,21 @@ const EAST: Area = Area { low: (290.0, -840.0), high: (950.0, 780.0) };
 /// Where the road from the mountain town comes in, and the corner after it.
 const GATE: [Point; 2] = [(928.0, 322.0), (870.0, 339.0)];
 
-/// The brook with the bananas. It is too deep to ride through.
+/// The brook with the bananas. It is too deep to ride through. It is the start of the great river, and
+/// flows to the village in the forest.
 const BROOK: [Point; 12] = [
-    (800.0, -880.0),
-    (738.0, -720.0),
-    (790.0, -560.0),
-    (762.0, -400.0),
-    (850.0, -270.0),
-    (838.0, -130.0),
-    (890.0, 30.0),
-    (828.0, 180.0),
-    (772.0, 330.0),
-    (742.0, 480.0),
-    (805.0, 620.0),
     (758.0, 840.0),
+    (805.0, 620.0),
+    (742.0, 480.0),
+    (772.0, 330.0),
+    (828.0, 180.0),
+    (890.0, 30.0),
+    (838.0, -130.0),
+    (850.0, -270.0),
+    (762.0, -400.0),
+    (790.0, -560.0),
+    (738.0, -720.0),
+    (800.0, -880.0),
 ];
 /// The small one in the west. One can walk through it.
 const SMALL_BROOK: [Point; 11] = [
