@@ -16,7 +16,7 @@ beside any version of the game: an installed one, or that of `just play`. You ca
 | `peak` | The most RAM since the start of the command |
 | `graphics` | The memory on the graphics card. It is apart from the RAM and has no limit |
 | `window` | The size of the game's window in pixels. A larger one takes more graphics memory |
-| `RAM:` | What the game keeps in its RAM. Most models are on the graphics chip only. `program and libraries` are the files that the game runs, with those of the graphics driver: only Linux and Android say them. `other` is what nobody can count: the engine, the map, the physics, the animations, and memory that the game freed but the system has not taken back |
+| `RAM:` | What the game keeps in its RAM. Most models are on the graphics chip only. `program and libraries` are the files that the game runs, with those of the graphics driver: only Linux and Android say them. `shared with the graphics driver` is missing with an NVIDIA card, where `program and libraries` contains it. `other` is what nobody can count: the engine, the map, the physics, the animations, and memory that the game freed but the system has not taken back |
 | `Graphics:` | What the game holds for the graphics chip. A part of it may be in RAM. `reserved but empty` is room between the used parts |
 
 The command ends with the game, or with Ctrl+C. It then says the peak, how far the memory moved after the
@@ -44,6 +44,12 @@ On a phone, the RAM of the phone decides the limit.
 ## Where the number of the graphics card is missing
 
 macOS does not say it. On Linux, it needs an open driver or `nvidia-smi`. On Windows, it needs Windows 10 or newer.
+
+## Where other tools show more RAM
+
+With an NVIDIA card on Linux, tools such as `top` count the memory of the graphics driver twice. This
+command counts it once, so its number is lower. It also counted it twice before 26 December 2026: do not
+compare its numbers with older ones.
 
 ## Where the parts and the window are missing
 

@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { test } from "node:test";
 
-import { androidGraphics, drmBytes, nvidiaBytes, psReading, ramIn, readerFor, statusBytes, windowsReading } from "./memory-readers.mjs";
+import { androidGraphics, countedOnce, drmBytes, nvidiaBytes, psReading, ramIn, readerFor, statusBytes, windowsReading } from "./memory-readers.mjs";
 import { change, computerLimit, growth, lately, line, phoneLimit, savedTier, settingsFolder, summary } from "./memory.mjs";
 
 const MIB = 1_048_576;
@@ -41,6 +41,11 @@ test("Linux says which RAM is files, and which is shared", () => {
   const status = "VmRSS:\t 300 kB\nRssAnon:\t 170 kB\nRssFile:\t 100 kB\nRssShmem:\t 30 kB\n";
   assert.deepEqual(ramIn(status), { ram: 307_200, files: 102_400, shared: 30_720 });
   assert.deepEqual(ramIn(""), { ram: 0, files: undefined, shared: undefined });
+});
+
+test("the pages of the NVIDIA driver count once, and Linux may not name them", () => {
+  assert.deepEqual(countedOnce({ pid: 4, ram: 2_702, files: 900, shared: 405 }), { pid: 4, ram: 2_297, files: 900 });
+  assert.deepEqual(countedOnce({ pid: 4, ram: 2_702, files: undefined, shared: undefined }), { pid: 4, ram: 2_702, files: undefined });
 });
 
 test("a client of the graphics card counts once, in its newest numbers", () => {
@@ -90,6 +95,11 @@ test("a long game is judged by its last minutes, not by the town that loads at f
   assert.ok(growth(loads) > 20 && Math.abs(lately(loads)) < 0.001);
   assert.equal(change(loads), "After the first minute, it was between 2,060 MB and 2,390 MB. In the last 5 minutes: +0 MB a minute.");
   assert.equal(lately(loads.slice(0, 300)), growth(loads.slice(0, 300)));
+});
+
+test("a long game with few readings does not speak of its last minutes", () => {
+  const sparse = Array.from({ length: 5 }, (_, reading) => at(reading * 200, 2_000 + reading * 200));
+  assert.equal(change(sparse), "After the first minute, it was between 2,200 MB and 2,800 MB, +60 MB a minute.");
 });
 
 test("the line and the end say when the game goes over its limit", () => {
