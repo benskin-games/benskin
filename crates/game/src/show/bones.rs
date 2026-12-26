@@ -15,9 +15,11 @@ pub(crate) fn turn(
         .iter_ancestors(bone)
         .take_while(|&part| part != model)
         .filter_map(|part| places.get(part).ok())
-        .fold(Quat::IDENTITY, |turn, part| part.rotation * turn);
+        .fold(Quat::IDENTITY, |turn, part| part.rotation * turn)
+        .normalize();
     if let Ok(mut bone) = places.get_mut(bone) {
-        bone.rotation = holder.inverse() * turned(holder * bone.rotation);
+        // The files round their turns. Without this, the bone and all it holds would grow.
+        bone.rotation = (holder.inverse() * turned(holder * bone.rotation)).normalize();
     }
 }
 

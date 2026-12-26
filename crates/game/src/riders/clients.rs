@@ -1,6 +1,6 @@
 //! The clients whom the other riders take.
 
-use benskin_sim::{traffic::waiting_place, waiting::WaitingPlaces};
+use benskin_sim::{destination::is_urgent, traffic::waiting_place, waiting::WaitingPlaces};
 use bevy::prelude::*;
 
 use super::{END, Far, OtherRider, Place, RidersRoad, Traffic};
@@ -8,8 +8,9 @@ use crate::{
     client::{self, Passenger},
     ground::{Shape, Town},
     on_foot::Player,
+    rides::Places,
     rivals::Taken,
-    seeds::{Behaviour, Seeds},
+    seeds::{Behaviour, Seeds, dice_at},
 };
 
 /// A client who waits further than this from the player gives up, in metres.
@@ -143,7 +144,7 @@ pub(super) fn wait_somewhere_else(
     (traffic, seeds): (Res<Traffic>, Res<Seeds>),
     shape: Res<Shape>,
     road: Res<RidersRoad>,
-    lanes: Res<Lanes>,
+    (lanes, places): (Res<Lanes>, Option<Res<Places>>),
     player: Player<Without<Waving>>,
     mut clients: Query<WhoIsNext>,
 ) {
@@ -176,6 +177,11 @@ pub(super) fn wait_somewhere_else(
         let seen = there.translation.distance(player.translation) < NOBODY_APPEARS;
         if away > NOBODY_WAITS && !seen {
             *who = next.who(&traffic, seed);
+            let roll = dice_at(seeds.of(Behaviour::Urgent), next.number_of_turn()).f32();
+            let at = (there.translation.x, there.translation.z);
+            if is_urgent(roll) && places.as_ref().is_some_and(|it| it.0.emergency(at).is_some()) {
+                *who = Passenger::ExpectantMother;
+            }
             *client = next;
             *place = there;
             visibility.set_if_neq(Visibility::Inherited);

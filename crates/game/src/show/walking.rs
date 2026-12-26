@@ -96,6 +96,8 @@ pub struct Shown {
     wheels: Vec<Entity>,
     /// What its skeleton moves.
     skins: Vec<Entity>,
+    /// Nobody sees it and no clip moves it: what turns a bone each frame would turn it ever further.
+    pub(crate) rests: bool,
     plays: Option<&'static str>,
 }
 
