@@ -101,6 +101,11 @@ pub(super) struct Corner {
 }
 
 impl Corner {
+    /// The same corner this much higher, in metres.
+    fn raised(self, lift: f32) -> Self {
+        Self { at: self.at + Vec3::Y * lift, ..self }
+    }
+
     /// The same corner up on its hill, if it has one.
     fn up(self, relief: &Relief) -> Self {
         let lift = relief.lifted_flat(self.at.x, self.at.z);
@@ -109,7 +114,7 @@ impl Corner {
         }
         let slope = hill_slope(relief, self.at.x, self.at.z);
         let normal = (self.normal + self.normal.y * slope).normalize_or(Vec3::Y);
-        Self { at: self.at + Vec3::Y * lift, normal, ..self }
+        Self { normal, ..self }.raised(lift)
     }
 
     /// The same for water. Where it runs down a slope it is wild, however deep it is.
@@ -271,17 +276,12 @@ pub(super) fn far(
     for square in hilly {
         // The same two triangles as the ground beside it has from far.
         let ((left, back), (right, front)) = (square.low, square.high);
-        let [first, next, beside, last] =
-            [(left, back), (left, front), (right, back), (right, front)].map(|(x, z)| {
-                let slope = Vec3::Y + hill_slope(relief, x, z);
-                earth(Vec3::new(x, 0.0, z), slope.normalize()).raised(relief.lifted(x, z))
-            });
-        sheets.0.add([first, next, beside]);
-        let [next, beside] = [(left, front), (right, back)].map(|(x, z)| {
+        let corner = |(x, z): (f32, f32)| {
             let slope = Vec3::Y + hill_slope(relief, x, z);
             earth(Vec3::new(x, 0.0, z), slope.normalize()).raised(relief.lifted(x, z))
-        });
-        sheets.0.add([beside, next, last]);
+        };
+        sheets.0.add([(left, back), (left, front), (right, back)].map(corner));
+        sheets.0.add([(right, back), (left, front), (right, front)].map(corner));
     }
     for row in rows(level.into_iter()) {
         let (low, high) = (row.low, row.high);
