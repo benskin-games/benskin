@@ -36,9 +36,10 @@ pub(super) struct Outlines(Vec<Entity>);
 /// The far look of one part of the map, with its corners where they are on the map.
 #[derive(Component)]
 pub(super) struct FarGround {
-    pub(super) part: Part,
-    /// How far it reaches.
-    pub(super) area: Area,
+    /// The part of the map whose stretches it shows. Yards have none, for they never change.
+    pub(super) part: Option<Part>,
+    /// How far it reaches. Without an area, it looks the same from near.
+    pub(super) area: Option<Area>,
     pub(super) mesh: Arc<Mesh>,
 }
 
@@ -112,7 +113,8 @@ pub(super) fn join_the_distance(
 ) {
     let Vec3 { x, z, .. } = camera.translation;
     let is_far = |entity: Entity, from: f32| {
-        parts.get(entity).is_ok_and(|(_, it, _)| it.area.distance(x, z) > from)
+        let away = |it: &FarGround| it.area.is_none_or(|area| area.distance(x, z) > from);
+        parts.get(entity).is_ok_and(|(_, it, _)| away(it))
     };
     let all_far = |these: &BTreeSet<Entity>| these.iter().all(|&it| is_far(it, STILL_DISTANT));
     // A part that is made again is another entity, so an old mesh never shows beside a new one.

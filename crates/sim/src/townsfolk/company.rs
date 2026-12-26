@@ -151,7 +151,7 @@ impl Company {
             let people = match haunt.kind {
                 HauntKind::Table => guests(&mut dice),
                 HauntKind::Field => vec![Walker::Picker],
-                _ => together(&mut dice, hour),
+                _ => together(&mut dice, hour, haunt.is_by_a_school),
             };
             people.into_iter().map(someone).collect()
         };
