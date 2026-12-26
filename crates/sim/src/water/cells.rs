@@ -46,7 +46,7 @@ impl Waters {
         let corners = [(low.0, low.1), (low.0, high.1), (high.0, high.1), (high.0, low.1)];
         let mut pieces = vec![corners.map(|(x, z)| [f64::from(x), 0.0, f64::from(z)]).to_vec()];
         for course in self.courses() {
-            let bed = course.level_bed(corners);
+            let bed = course.level_bed(square, corners);
             let near = if bed.is_some() { Vec::new() } else { course.within(square) };
             if near.is_empty() {
                 let (x, z) = square.middle();

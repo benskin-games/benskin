@@ -156,6 +156,23 @@ impl Lot {
         self.distance(x, z) == 0.0
     }
 
+    /// How far a place is from the ends and from the sides, in metres: less than 0 beyond them.
+    #[must_use]
+    pub fn margins(&self, x: f32, z: f32) -> (f32, f32) {
+        let (dx, dz) = (x - self.middle.0, z - self.middle.1);
+        let along = self.half.0 - (dx * self.ahead.0 + dz * self.ahead.1).abs();
+        let across = self.half.1 - (dz * self.ahead.0 - dx * self.ahead.1).abs();
+        (along, across)
+    }
+
+    /// How far inside its nearest edge a place is, or less than 0 outside.
+    #[must_use]
+    pub fn inside(&self, x: f32, z: f32) -> f32 {
+        let (along, across) = self.margins(x, z);
+        let outside = along.min(0.0).hypot(across.min(0.0));
+        if outside > 0.0 { -outside } else { along.min(across) }
+    }
+
     /// Distance from `x`, `z` to the lot: 0 inside.
     #[must_use]
     pub fn distance(&self, x: f32, z: f32) -> f32 {

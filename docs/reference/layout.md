@@ -138,7 +138,7 @@ On foot, these controls move the driver, and nothing else changes place on the s
 Looking around never changes where the bike goes. The camera glides around the bike at the same
 distance. Two seconds after the last look input, it comes back gently behind the moving bike.
 While the bike is stopped, the camera stays where the player left it. A wall or the ground in
-the way brings the camera closer instead.
+the way brings the camera closer instead. So does a pillar or a pole within 60 cm of the camera.
 
 ## Animals who flee, attack or make friends
 
