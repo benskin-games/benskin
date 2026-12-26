@@ -991,6 +991,7 @@ The files are in `crates/game/assets/sounds`, where `SOURCES.txt` says where eac
 | Street by day, market, street at night | By the hour, and near a street of traders |
 | Rain | While it rains. It is softer under the umbrella |
 | Wind | With the speed, and before the rain |
+| Rivers and the sea | Near the water: see [what the water sounds like](water.md#what-the-water-sounds-like) |
 | Radio | Near a bar. Eight tunes follow each other, one for each style. A tune loads when the bike comes within 120 m of a bar |
 | Horn | The player sounds it. Riders who hear it give way more often |
 | Skid | The player brakes above 22 km/h |
