@@ -134,8 +134,8 @@ Least, Light and Medium, and into slices on Strong and Full (`groves_view/cut.rs
 table counts all nine squares, but only half of the slices.
 
 The slices also lie in rings: two on Strong, three on Full. What is far away changes slowly, so the
-outer rings come again less often. At most 5 MiB go to the graphics chip in one frame, because more
-makes that frame late.
+outer rings come again less often. About 5 MiB at most go to the graphics chip in one frame, because
+each makes that frame longer. A test stops at 7 MiB. More slices make each mesh smaller.
 
 | Level | Trees reach | Bushes reach | High grass reaches | Triangles in view with their shadows, most |
 |---|---|---|---|---|

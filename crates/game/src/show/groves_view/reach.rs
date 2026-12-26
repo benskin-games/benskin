@@ -122,7 +122,7 @@ pub(super) fn reach(level: Level) -> Reach {
             grass: &[(15.0, (1, 7)), (42.0, (1, 3)), (100.0, (2, 1)), (280.0, (4, 1))],
             shadows: 153.0,
             rings: &[
-                Ring { steps: (0.0, 50.0), lead: Lead::LONG, casters: 0, cut: Cut::Slices(14) },
+                Ring { steps: (0.0, 50.0), lead: Lead::LONG, casters: 0, cut: Cut::Slices(20) },
                 Ring { steps: (50.0, 150.0), lead: Lead::WIDE, casters: 4, cut: Cut::Slices(12) },
                 Ring {
                     steps: (150.0, f32::MAX),
