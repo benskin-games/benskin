@@ -84,10 +84,10 @@ pub(crate) use show::landmark_look;
 pub(crate) use show::ministry_look;
 pub(crate) use show::village_look;
 
-pub use play::turbo;
+pub use play::{tired, turbo};
 pub use show::groves_view;
 pub use show::pylons;
-pub use show::turbo_button;
+pub use show::{focus_view, turbo_button};
 
 pub use play::townsfolk;
 pub(crate) use show::bones;

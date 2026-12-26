@@ -48,7 +48,8 @@ fn three_rains_out_of_four_end_within_two_hours_as_over_yaounde() {
 
 #[test]
 fn a_day_changes_its_weather_often_and_has_rain_for_a_quarter_of_it() {
-    let changes: usize = skies().map(|sky| sky.spells.len() - 1).sum();
+    let by_day = |sky: Sky| sky.spells.iter().filter(|it| (1..DAY).contains(&it.start)).count();
+    let changes: usize = skies().map(by_day).sum();
     let a_day = changes as f32 / SEEDS as f32;
     assert!((5.5..9.0).contains(&a_day), "{a_day} changes a day");
     let share = |weather| {
@@ -72,6 +73,14 @@ fn it_rains_more_in_the_afternoon_than_in_the_evening() {
     // From 14:00 to 17:00, then from 19:00 to 22:00.
     let (afternoon, evening) = (rains(840..1_200), rains(1_440..1_800));
     assert!(afternoon as f32 > 1.3 * evening as f32, "{afternoon} and {evening}");
+}
+
+#[test]
+fn the_weather_goes_on_changing_through_the_night() {
+    assert_eq!(with_the_night(DAY), 2_880);
+    let changes = skies().map(|sky| sky.spells.iter().filter(|it| it.start > DAY).count());
+    assert!(changes.sum::<usize>() as f32 / SEEDS as f32 > 1.0);
+    assert!(skies().all(|sky| sky.spells.iter().all(|it| it.start < with_the_night(DAY))));
 }
 
 #[test]
