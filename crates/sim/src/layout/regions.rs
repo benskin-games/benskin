@@ -10,6 +10,7 @@ use crate::{
 };
 
 mod first_road;
+mod forest_village;
 mod market_town;
 mod mountain_town;
 mod second_road;
@@ -44,12 +45,16 @@ pub(crate) fn map(region: Region, seed: u32) -> Option<Map> {
         Region::MountainTown => mountain_town::plan(),
         Region::SecondRoad => second_road::plan(),
         Region::MarketTown => market_town::plan(),
+        Region::ForestVillage => forest_village::plan(seed),
     };
     let ground: Vec<Area> = plan.zones.iter().map(|zone| zone.area).chain(plan.open).collect();
     let mut streets = super::numbered(plan.lanes);
     // Everyone who asks for the quality of a road expects the main ones first.
     streets.sort_by_key(|street| !street.main);
-    let waters = Waters::new(plan.rivers, &[]).with_bridges(&streets, &[]);
+    let waters = match region {
+        Region::ForestVillage => forest_village::waters(&streets),
+        _ => Waters::new(plan.rivers, &[]).with_bridges(&streets, &[]),
+    };
     let waters = waters.on(ground.iter().flat_map(Area::squares));
     let mut map = Map {
         region,
@@ -69,17 +74,19 @@ pub(crate) fn map(region: Region, seed: u32) -> Option<Map> {
         workshop: plan.workshop,
         hills: plan.hills,
     };
-    // They go where the houses leave room. Nobody lives in rows along the open road.
-    if region.kind() != RegionKind::Road {
+    // They go where the houses leave room. Nobody lives in rows along the open road, and around a
+    // village a rider can go anywhere.
+    if region.kind() == RegionKind::Town {
         map.shortcuts = shortcut::places::find(&map);
     }
     Some(map)
 }
 
-/// What the file of this map puts at one spot each. The large town has its quarters for that.
+/// What the file of this map puts at one spot each. The large town has its quarters
+/// for that, and in the forest nothing has such a spot.
 pub(super) fn standing(region: Region) -> &'static [Standing] {
     match region {
-        Region::LargeTown => &[],
+        Region::LargeTown | Region::ForestVillage => &[],
         Region::FirstRoad => &first_road::STANDING,
         Region::MountainTown => &mountain_town::STANDING,
         Region::SecondRoad => &second_road::STANDING,
@@ -87,10 +94,15 @@ pub(super) fn standing(region: Region) -> &'static [Standing] {
     }
 }
 
+/// The middle of each group of houses that stands alone in the forest.
+pub(crate) fn hamlets(region: Region) -> &'static [Point] {
+    if region == Region::ForestVillage { &forest_village::HAMLETS } else { &[] }
+}
+
 /// The fields that the file of this map has.
 pub(super) fn fields(region: Region) -> &'static [Field] {
     match region {
-        Region::LargeTown => &[],
+        Region::LargeTown | Region::ForestVillage => &[],
         Region::FirstRoad => &first_road::FIELDS,
         Region::MountainTown => &mountain_town::FIELDS,
         Region::SecondRoad => &second_road::FIELDS,

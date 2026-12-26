@@ -23,6 +23,7 @@ pub mod destination;
 pub mod fallen_pole;
 pub mod floors;
 pub mod fog;
+pub mod forest;
 pub mod grove;
 pub mod hazard;
 pub mod hurry;

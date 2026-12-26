@@ -12,7 +12,10 @@ use benskin_sim::{
     map::{Map, STRIP},
     quality::Level,
 };
-use bevy::{camera::visibility::VisibilityRange, light::NotShadowCaster, prelude::*};
+use bevy::{
+    asset::RenderAssetUsages, camera::visibility::VisibilityRange, light::NotShadowCaster,
+    prelude::*,
+};
 
 use super::{
     Looks, OUT_OF_SIGHT,
@@ -270,7 +273,10 @@ async fn joined(things: Arc<Vec<BuiltThing>>, known: HashMap<Look, Arc<Soup>>) -
         all.add(far, place);
     }
     work::pause().await;
-    all.mesh()
+    let mut mesh = all.mesh();
+    // It loses the triangles of what breaks, so it stays in RAM too: see `gone`.
+    mesh.asset_usage = RenderAssetUsages::default();
+    mesh
 }
 
 /// The far looks of a whole map, made from the looks that are there.
