@@ -108,6 +108,8 @@ impl Look {
                 BuildingKind::RailwayStation
                 | BuildingKind::GoodsShed
                 | BuildingKind::CoveredMarket
+                | BuildingKind::Cathedral
+                | BuildingKind::RoundChurch
                 | BuildingKind::TownHall
                 | BuildingKind::ParadeStand,
                 _,

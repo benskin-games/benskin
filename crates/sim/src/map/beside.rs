@@ -2,7 +2,7 @@
 
 use super::{
     AROUND_A_STOP, Area, Building, BuildingKind, HALF_WIDTH, Life, Lot, MAIN_SETBACK, Map, Object,
-    ObjectKind, Street, StreetLamp, building::GOODS_SIZE, holds, landmark, street::apart,
+    ObjectKind, Street, StreetLamp, building::GOODS_SIZE, landmark, street::apart,
 };
 use crate::{
     arena::Arena, clutter::WASHING_LINE, layout, shortcut::Shortcut, signs, spots::ROOM, warnings,
@@ -215,6 +215,6 @@ impl Map {
                 let free = if has_traders { before_the_goods } else { MAIN_SETBACK };
                 !street.area(free).overlaps(goods)
             })
-            && self.ground.iter().any(|ground| holds(ground, goods))
+            && self.holds(goods, 0.0)
     }
 }

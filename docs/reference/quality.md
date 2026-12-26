@@ -205,6 +205,9 @@ its fine model.
 The other riders sit on the light copy of the player's bike. On Full, the bike of a rider within 14 m
 is the whole one.
 
+On Least and Light, small things stop where nobody makes them out. A football goes at 40 m, a hen at 65 m
+and a speed bump at 120 m. Each kind of thing in a picture is a draw call: `crates/game/src/show/small.rs`.
+
 Up to Medium, the parts of the player's bike that share a material are drawn at once. Each part
 still moves, bends and breaks by itself: `crates/game/src/show/bike_joined.rs`. On Medium, the water shows the
 light copy of the bike, with 6,000 triangles in place of 39,000.
