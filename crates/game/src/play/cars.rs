@@ -30,6 +30,10 @@ use crate::{
     travel::{MapStage, OnEachMap},
 };
 
+mod hiding;
+
+use hiding::Hiding;
+
 /// The feeler in front of a car: how high above the road it starts, how high it is and how long, in
 /// metres. It passes over the bumps of the road.
 const FEELER: (f32, f32, f32) = (0.45, 0.9, 0.2);
@@ -41,9 +45,6 @@ const JUMPED: f32 = 30.0;
 /// So many steps are enough to fill a street. One car comes in each.
 const FILLS: u8 = 100;
 
-/// The eye of the player and the middle of a car, above the road, in metres.
-const EYE: f32 = 4.0;
-const MIDDLE: f32 = 1.0;
 /// For so many steps, a car looks for a place that something hides. Then it takes one far away.
 const LOOKS_FOR: u8 = 64;
 
@@ -203,28 +204,18 @@ pub fn put(car: &mut EntityWorldMut, lane: Lane, along: f32) {
     car.insert((place, Visibility::Inherited)).remove::<ColliderDisabled>();
 }
 
-/// What hides a car from the player: anything that stands still.
-type Hides = (With<RigidBody>, Without<Car>, Without<Motorbike>, Without<Crosser>, Without<Sensor>);
-
 /// A car that the player left behind goes away, and comes back somewhere else. The player sees neither.
 fn come_and_go(
     mut commands: Commands,
-    (space, hides): (SpatialQuery, Query<&RigidBody, Hides>),
+    hiding: Hiding,
     (cars_of_the_game, seeds, shape): (Res<Cars>, Res<Seeds>, Res<Shape>),
     mut lanes: ResMut<Lanes>,
     player: Single<&Transform, (With<Bike>, Without<Car>)>,
     mut cars: Query<(Entity, &mut Car, &Transform, &mut LinearVelocity)>,
 ) {
-    let eye = player.translation + Vec3::Y * EYE;
+    let eye = player.translation;
     let player = player.translation.xz();
-    let is_hidden = |at: Vec3| {
-        let way = at + Vec3::Y * MIDDLE - eye;
-        let stands = |it: Entity| hides.get(it).is_ok_and(RigidBody::is_static);
-        let filter = SpatialQueryFilter::default();
-        Dir3::new(way).is_ok_and(|to| {
-            space.cast_ray_predicate(eye, to, way.length(), true, &filter, &stands).is_some()
-        })
-    };
+    let is_hidden = |at: Vec3, ahead: Vec3| hiding.hides(eye, at, ahead);
     if lanes.player.replace(player).is_none_or(|last| last.distance(player) > JUMPED) {
         lanes.fills = FILLS;
     }
@@ -242,7 +233,8 @@ fn come_and_go(
             let along = lane.locate(at.into()).0;
             let far = at.distance(player);
             let is_over = !lane.goes_on(along);
-            if is_over || far > LOST || car.driver.is_lost(far) && is_hidden(place.translation) {
+            let is_hidden = || is_hidden(place.translation, place.rotation * Vec3::Z);
+            if is_over || far > LOST || car.driver.is_lost(far) && is_hidden() {
                 (car.lane, car.driver, velocity.0) = (None, Driver::default(), Vec3::ZERO);
                 commands.entity(entity).insert((ColliderDisabled, Visibility::Hidden));
             } else {
@@ -256,8 +248,8 @@ fn come_and_go(
             let Lanes { all, dice, looked, .. } = &mut *lanes;
             let rng = dice.of(seeds.with(Behaviour::Cars, cars_of_the_game.seed));
             let is_seen = |&(lane, along): &(usize, f32)| {
-                let (x, z) = all[lane].at(along);
-                !is_hidden(Vec3::new(x, shape.0.height(x, z), z))
+                let ((x, z), ahead) = (all[lane].at(along), all[lane].ahead(along));
+                !is_hidden(Vec3::new(x, shape.0.height(x, z), z), Vec3::new(ahead.0, 0.0, ahead.1))
             };
             let found = if !fills && *looked >= LOOKS_FOR {
                 rule::appears_in_view(all, player.into(), &here, rng)
