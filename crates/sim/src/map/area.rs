@@ -78,6 +78,15 @@ impl Area {
     pub fn grown(&self, by: f32) -> Self {
         Self { low: (self.low.0 - by, self.low.1 - by), high: (self.high.0 + by, self.high.1 + by) }
     }
+
+    /// The smallest area with this one and `other` in it.
+    #[must_use]
+    pub fn with(self, other: Self) -> Self {
+        Self {
+            low: (self.low.0.min(other.low.0), self.low.1.min(other.low.1)),
+            high: (self.high.0.max(other.high.0), self.high.1.max(other.high.1)),
+        }
+    }
 }
 
 /// A rectangle on the ground that looks any way: the ground of a house beside a crooked lane.
