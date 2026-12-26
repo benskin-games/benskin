@@ -61,14 +61,13 @@ pub(super) fn mango(plant: &mut Plant, detail: Detail, rng: &mut Rng) {
     crown.grow(plant, detail, rng);
     if matches!(detail, Detail::Best | Detail::Good) {
         let ripe = [[1.0, 0.86, 0.36], [1.0, 0.62, 0.32], [0.75, 0.9, 0.4]];
-        let sides = if detail == Detail::Best { 10 } else { 7 };
         for number in 0..26usize {
             let (cloud, half) = clouds[number % 6];
             let turn = Vec2::from_angle(rng.f32() * TAU);
             let at =
                 cloud + Vec3::new(0.62 * turn.x, -0.7 - 0.25 * rng.f32(), 0.62 * turn.y) * half;
             let skin = Paint { cell: Cell::PaleBark, color: Vec3::from(ripe[number % 3]) * 1.15 };
-            plant.ball(at, Vec3::new(0.06, 0.085, 0.06), sides, skin, [0.7, 1.0]);
+            plant.ball(at, Vec3::new(0.06, 0.085, 0.06), 7, skin, [0.7, 1.0]);
         }
     }
 }
@@ -280,14 +279,13 @@ pub(super) fn cocoa(plant: &mut Plant, detail: Detail, rng: &mut Rng) {
     if matches!(detail, Detail::Best | Detail::Good) {
         // Green, then yellow, then dark red.
         let ripe = [[0.95, 0.7, 0.2], [0.72, 0.3, 0.16], [0.6, 0.72, 0.28]];
-        let sides = if detail == Detail::Best { 12 } else { 8 };
         for number in 0..11u8 {
             let turn = Vec2::from_angle(f32::from(number) * 2.4);
             let up = 0.45 + 0.1 * f32::from(number);
             let at = Vec3::new(0.15 * turn.x, up, 0.15 * turn.y);
             let color = Vec3::from(ripe[usize::from(number % 3)]) * 1.15;
             let skin = Paint { cell: Cell::PaleBark, color };
-            plant.ball(at, Vec3::new(0.055, 0.12, 0.055), sides, skin, [0.75, 1.0]);
+            plant.ball(at, Vec3::new(0.055, 0.12, 0.055), 8, skin, [0.75, 1.0]);
         }
     }
 }
