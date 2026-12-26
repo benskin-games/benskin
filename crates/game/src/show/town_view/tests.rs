@@ -34,6 +34,10 @@ const MOST_TRIANGLES: usize = 21_000;
 /// The most meshes of the town at once: each one is a draw call.
 const MOST_MESHES: usize = 40;
 
+/// How long all the models may take. It only ends a test that would wait forever: they take about
+/// 20 seconds, but a busy machine once needed more than 60, and the town grows.
+const LONGEST_LOAD: Duration = Duration::from_secs(300);
+
 /// What the real models give.
 struct Made {
     looks: HashMap<Look, [Mesh; 3]>,
@@ -63,7 +67,7 @@ fn made() -> Made {
     let start = Instant::now();
     while !app.world().resource::<Loading>().is_done() {
         app.update();
-        assert!(start.elapsed() < Duration::from_secs(60), "the models never load");
+        assert!(start.elapsed() < LONGEST_LOAD, "the models never load");
     }
     let world = app.world_mut();
     // The groups show the same houses as their parts, never both at once.
