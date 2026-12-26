@@ -37,6 +37,9 @@ const ROAD: [Point; 24] = [
     (600.0, -390.0),
 ];
 
+/// The way to the slope of the great mountain. It leaves the road after the first village.
+const TO_THE_SLOPE: [Point; 3] = [ROAD[4], (-205.0, 690.0), (-250.0, 625.0)];
+
 /// How much is left of the asphalt of the road.
 const QUALITY: f32 = 0.8;
 
@@ -112,7 +115,7 @@ pub(super) fn plan() -> Plan {
             part.life = Life::Trade;
         }
     }
-    let mut lanes = vec![road];
+    let mut lanes = vec![road, lane(&TO_THE_SLOPE, QUALITY, Life::OpenRoad)];
     let own = VILLAGES.iter().flat_map(|village| village.lanes);
     lanes.extend(own.map(|points| lane(points, 0.15, Life::OldHomes)));
     let (leaves, ends) = PATH;
@@ -135,10 +138,12 @@ pub(super) fn plan() -> Plan {
             Gate::new(first, second, Region::LargeTown),
             Gate::new(last, before, Region::MountainTown),
             Gate::new(ends, leaves, Region::ForestVillage),
+            Gate::new(TO_THE_SLOPE[2], TO_THE_SLOPE[1], Region::SlopeTown),
         ],
         kiosk: None,
         workshop: None,
         hills: HILLS.to_vec(),
+        rivers: Vec::new(),
     }
 }
 

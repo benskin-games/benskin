@@ -1,10 +1,9 @@
 //! What the other riders say to the player, and to the client whom both want.
 
 use benskin_sim::{
-    checkpoint::WARNED,
     colleagues::{Deed, Opinion},
     pair::has_a_free_seat,
-    spots::{COLLEAGUE_BESIDE, SEEN_FROM},
+    spots::SEEN_FROM,
     story::{Moment, strangers::Speaker},
 };
 use bevy::prelude::*;
@@ -110,9 +109,9 @@ pub(super) fn warnings(
     mut warned: Local<Option<Entity>>,
 ) {
     for (entity, check, line) in &checks {
-        let mouth = Vec3::new(-COLLEAGUE_BESIDE * check.side(), COLLEAGUE_MOUTH, WARNED);
-        let mouth = line.transform_point(mouth);
-        let ahead = (bike.translation - mouth).dot(line.rotation * Vec3::Z);
+        let colleague = check.colleague();
+        let mouth = line.transform_point(colleague.translation + Vec3::Y * COLLEAGUE_MOUTH);
+        let ahead = (bike.translation - mouth).dot(line.rotation * *colleague.forward());
         let near =
             (0.0..SEEN_FROM).contains(&ahead) && bike.translation.distance(mouth) < SEEN_FROM;
         if !check.is_warned() || check.answer().is_some() || !near || *warned == Some(entity) {

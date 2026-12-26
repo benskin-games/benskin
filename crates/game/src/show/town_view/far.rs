@@ -107,7 +107,7 @@ struct Joining {
 #[derive(Resource, Default)]
 pub(super) struct FarTowns {
     parts: BTreeMap<Region, Part>,
-    from_afar: HashMap<Look, Arc<Soup>>,
+    pub(super) from_afar: HashMap<Look, Arc<Soup>>,
     joining: Vec<Joining>,
 }
 
@@ -278,6 +278,20 @@ async fn joined(things: Arc<Vec<BuiltThing>>, known: HashMap<Look, Arc<Soup>>) -
     // It loses the triangles of what breaks, so it stays in RAM too: see `gone`.
     mesh.asset_usage = RenderAssetUsages::default();
     mesh
+}
+
+/// The far looks of a whole map, made from the looks that are there.
+#[cfg(test)]
+pub(super) fn joined_at_once(
+    things: Vec<BuiltThing>,
+    from_afar: &HashMap<Look, Arc<Soup>>,
+) -> Vec<(Region, Mesh)> {
+    let mut far = FarTowns::default();
+    far.list(things);
+    let parts = far.parts.into_iter();
+    parts
+        .map(|(region, part)| (region, work::now(joined(part.things, from_afar.clone()))))
+        .collect()
 }
 
 /// What stands in for something whose files are not there yet: its frame, or a plain house with a roof.
