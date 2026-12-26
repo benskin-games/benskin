@@ -175,15 +175,15 @@ fn poor_brakes_need_more_room() {
 }
 
 #[test]
-fn the_night_repairs_the_bike_and_the_driver_pays() {
+fn the_night_leaves_the_bike_broken_and_takes_no_money_for_it() {
     let mut tariffs = Tariffs::shipped().unwrap();
     tariffs.time.day = 2;
-    let price = tariffs.costs.owner_fee + tariffs.repairs.wheel;
+    let fee = tariffs.costs.owner_fee;
     let mut app = new_app(Broken::default().with(Part::Wheel), tariffs);
     app.world_mut().resource_mut::<Purse>().update(|wallet| wallet.mobile = 5_000);
     hold(&mut app, STAY, 150);
-    assert!(damage(&mut app).is_empty());
-    assert_eq!(app.world().resource::<Purse>().wallet().total(), 5_000 - price);
+    assert_eq!(damage(&mut app), Broken::default().with(Part::Wheel));
+    assert_eq!(app.world().resource::<Purse>().wallet().total(), 5_000 - fee);
 }
 
 /// Something solid across the street, 16 m ahead. Without more, it is a wall.
