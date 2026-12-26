@@ -240,6 +240,12 @@ const FAR_PART: f32 = 680.0;
 /// Stretches, each with a yes or no.
 type Looks = Vec<(Entity, bool)>;
 
+/// The ground of the last map, for a while after a ride over a gate.
+type LastGround<'w, 's> = Query<'w, 's, (), With<Lingers>>;
+
+/// What it still remembers, and the corners of the ground that it knows.
+type Memory<'s> = (Local<'s, Looks>, Local<'s, BTreeMap<Part, Looks>>, Local<'s, KnownCorners>);
+
 /// Shows the far look of a stretch until something shows its ruts and holes. The mesh is only made again
 /// when that changes: it has few triangles.
 pub(super) fn join_the_far_look(
@@ -248,12 +254,8 @@ pub(super) fn join_the_far_look(
     (earth, shape, town): (Res<Earth>, Res<Shape>, Res<Town>),
     stretches: Query<(Entity, &Stretch, &FarLook, Option<&Ahead>)>,
     dressed: Query<(), With<Dressed>>,
-    (ground, last): (Query<(Entity, &FarGround)>, Query<(), With<Lingers>>),
-    (mut seen, mut before, mut known): (
-        Local<Looks>,
-        Local<BTreeMap<Part, Looks>>,
-        Local<KnownCorners>,
-    ),
+    (ground, last): (Query<(Entity, &FarGround)>, LastGround),
+    (mut seen, mut before, mut known): Memory,
 ) {
     if shape.is_changed() {
         known.forget();

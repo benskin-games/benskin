@@ -57,11 +57,13 @@ type Seen<M> = (
     Option<&'static VisibilityRange>,
 );
 
+type FarHouses = Or<(With<FarTown>, With<Together>)>;
+
 fn linger(
     mut commands: Commands,
     over: Res<Over>,
     ground: Query<Seen<Wet>, Without<Lingers>>,
-    houses: Query<Seen<Finished>, Or<(With<FarTown>, With<Together>)>>,
+    houses: Query<Seen<Finished>, FarHouses>,
 ) {
     for (at, seen, mesh, paint, range) in &ground {
         if seen.get() {

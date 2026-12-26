@@ -141,7 +141,8 @@ fn raise(
     mut commands: Commands,
     map: Option<ThisMap>,
     tier: Option<Res<QualityChoice>>,
-    (mut old, journey): (Query<(Entity, &Horizon, &mut Fades)>, Option<Res<Journey>>),
+    mut old: Query<(Entity, &Horizon, &mut Fades)>,
+    journey: Option<Res<Journey>>,
     mut meshes: ResMut<Assets<Mesh>>,
     mut materials: ResMut<Assets<Slopes>>,
 ) {
@@ -181,16 +182,25 @@ fn raise(
     ));
 }
 
+/// How each horizon looks.
+type Looks = (
+    Entity,
+    &'static MeshMaterial3d<Slopes>,
+    &'static mut Transform,
+    &'static Horizon,
+    &'static mut Fades,
+);
+
 /// The horizon follows the player, and shows the hour and the weather.
 pub(crate) fn color(
     (mut commands, time): (Commands, Res<Time>),
     (light, air, day, turn): (Res<StreetLight>, Res<Air>, Res<Day>, Option<Res<SkyTurn>>),
     camera: Single<&Transform, (Eye, Without<Horizon>)>,
     mut materials: ResMut<Assets<Slopes>>,
-    mut horizons: Query<(Entity, &MeshMaterial3d<Slopes>, &mut Transform, (&Horizon, &mut Fades))>,
+    mut horizons: Query<Looks>,
 ) {
     let turn = turn.map_or(Quat::IDENTITY, |it| it.turn());
-    for (entity, material, mut place, (horizon, mut fades)) in &mut horizons {
+    for (entity, material, mut place, horizon, mut fades) in &mut horizons {
         let step = time.delta_secs() / COMES;
         if fades.goes {
             fades.share -= step;

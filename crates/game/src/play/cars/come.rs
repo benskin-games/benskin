@@ -18,7 +18,8 @@ pub(super) fn spawn(
     mut commands: Commands,
     cars: Res<Cars>,
     map: ThisMap,
-    (there, player): (Query<(), With<Car>>, Option<Single<&Transform, With<Bike>>>),
+    there: Query<(), With<Car>>,
+    player: Option<Single<&Transform, With<Bike>>>,
 ) {
     let mut lanes = map.part::<Lanes>();
     let known = there.iter().count() as u8;

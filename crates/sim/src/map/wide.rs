@@ -175,22 +175,27 @@ macro_rules! shown_by_its_ground {
     )*};
 }
 
-macro_rules! shown_by_its_foot {
-    ($($kind:ty),*) => {$(
-        impl Shown for $kind {
-            fn place(&self) -> Place {
-                self.at
-            }
+impl Shown for Object {
+    fn place(&self) -> Place {
+        self.at
+    }
 
-            fn moved(self, join: &Join) -> Self {
-                Self { at: join.laid.out(self.at), towards: join.laid.turned(self.towards), ..self }
-            }
-        }
-    )*};
+    fn moved(self, join: &Join) -> Self {
+        Self { at: join.laid.out(self.at), towards: join.laid.turned(self.towards), ..self }
+    }
+}
+
+impl Shown for StreetLamp {
+    fn place(&self) -> Place {
+        self.at
+    }
+
+    fn moved(self, join: &Join) -> Self {
+        Self { at: join.laid.out(self.at), towards: join.laid.turned(self.towards) }
+    }
 }
 
 shown_by_its_ground!(Building, Vehicle, Kept);
-shown_by_its_foot!(Object, StreetLamp);
 
 impl Shown for Pit {
     fn place(&self) -> Place {

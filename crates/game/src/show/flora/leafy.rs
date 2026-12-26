@@ -152,11 +152,14 @@ fn hang_pictures(
     }
     let work = match std::mem::replace(&mut *album, Album::Done) {
         Album::InWork(work) => work,
-        Album::Planned(sheet) if chip.is_some() => {
-            *album = Album::InWork(Work::start(move || portrait::album(&sheet)));
+        Album::Planned(sheet) => {
+            if let Some(chip) = chip {
+                let largest = chip.limits().max_texture_dimension_2d;
+                *album = Album::InWork(Work::start(move || portrait::album(&sheet, largest)));
+            }
             return;
         }
-        Album::Planned(_) | Album::Done => return,
+        Album::Done => return,
     };
     let picture = images.add(work.finish());
     if let Some(mut portrait) = portraits.get_mut(&paint.portraits) {

@@ -181,7 +181,6 @@ impl Air {
             // Without alpha, no light shines in the haze, so `country.wesl` has these numbers.
             directional_light_color: LinearRgba::new(cos, sin, laid.at.0, 0.0).into(),
             directional_light_exponent: laid.at.1,
-            ..default()
         }
     }
 

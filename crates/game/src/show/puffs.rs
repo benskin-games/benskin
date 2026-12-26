@@ -12,6 +12,7 @@ use bevy::prelude::*;
 
 use crate::{
     bike::{self, Bike, Motorbike},
+    cars::Car,
     ground::{Shape, Town},
     knock::Knocked,
     mirror::Eye,
@@ -28,9 +29,11 @@ use crate::{
 
 mod drawing;
 mod pool;
+mod wheels;
 
 use drawing::{draw, prepare};
-use pool::{Puffs, dust_of, smoke_of, thrown_at};
+use pool::{Puffs, Rolls, smoke_of, thrown_at};
+use wheels::{OF_A_BIKE, WetTyres};
 
 /// How many puffs live at once when no tier says it.
 const PUFFS: u16 = 160;
@@ -46,8 +49,7 @@ const SPLASHES_SEEN: Range<f32> = 5.0..18.0;
 const WHEELS_SEEN: f32 = 35.0;
 /// Above this height over the ground, the wheels are in the air, in metres.
 const IN_THE_AIR: f32 = 1.0;
-/// Puffs of dust, and drops of spray, behind one bike at full speed, each second.
-const DUST: f32 = 20.0;
+/// Drops of spray behind one bike at full speed, each second.
 const SPRAY: f32 = 70.0;
 /// Drops that fly to both sides of a wheel in a puddle, at full speed, each second.
 const SHEET: f32 = 230.0;
@@ -79,11 +81,15 @@ impl Plugin for PuffsViewPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<Puffs>()
             .init_resource::<Seeds>()
+            .register_required_components::<Motorbike, WetTyres>()
+            .register_required_components::<Car, WetTyres>()
             .add_systems(Startup, prepare)
             .add_systems(RidesOver, go_on)
             .add_systems(
                 Update,
-                (blow, smoke, burst, rinse, draw).chain().after(sky::light_the_street),
+                (pass, wheels::roll, blow, smoke, burst, rinse, draw)
+                    .chain()
+                    .after(sky::light_the_street),
             );
     }
 }
@@ -96,20 +102,28 @@ fn go_on(over: Res<Over>, mut puffs: ResMut<Puffs>) {
     }
 }
 
+/// The puffs live on for one frame. What follows adds new ones, the first system first: when many
+/// live already, the last ones find no room.
+fn pass(
+    time: Res<Time>,
+    tier: Option<Res<QualityChoice>>,
+    (seeds, mut puffs): (Res<Seeds>, ResMut<Puffs>),
+) {
+    puffs.seed = seeds.of(Behaviour::Puffs);
+    puffs.most = tier.map_or(PUFFS, |tier| tier.level().settings().puffs);
+    puffs.step(time.delta_secs());
+}
+
 fn blow(
     time: Res<Time>,
     (air, wetness, shape, town): (Res<Air>, Res<Wetness>, Res<Shape>, Res<Town>),
-    tier: Option<Res<QualityChoice>>,
     camera: Single<&Transform, Eye>,
     bikes: Query<(&Transform, &LinearVelocity), With<Motorbike>>,
     (waters, mut stirs): (Waters, MessageReader<Stirs>),
-    (seeds, mut puffs): (Res<Seeds>, ResMut<Puffs>),
+    mut puffs: ResMut<Puffs>,
 ) {
     let seconds = time.delta_secs();
     let puffs = &mut *puffs;
-    puffs.seed = seeds.of(Behaviour::Puffs);
-    puffs.most = tier.map_or(PUFFS, |tier| tier.level().settings().puffs);
-    puffs.step(seconds);
     let soils = town.0.shown().soils();
     // Drops hit the water of a river, not its bed.
     let on_the_ground =
@@ -162,14 +176,6 @@ fn blow(
             for _ in 0..puffs.thrown.take(SPRAY * share, seconds) {
                 puffs.spray(ground, velocity.0, muddy());
             }
-            continue;
-        }
-        let alpha = dust_of(surface, wetness.0, air.dust());
-        if alpha > 0.0 {
-            let earth = soil_look::dust(&soils, ground.xz());
-            for _ in 0..puffs.thrown.take(DUST * share, seconds) {
-                puffs.dust(ground, velocity.0, alpha, earth);
-            }
         }
     }
 }
@@ -198,8 +204,10 @@ fn burst(
         let dry = 1.0 - wetness.0.clamp(0.0, 0.7);
         let count = (PUFFS_AT_A_HIT * knocked.shock.lost()) as u16;
         let ground = at.with_y(shape.0.height(at.x, at.z) + 0.2);
+        let ridden = knocked.away * knocked.shock.lost();
+        let rolls = Rolls { tyre: OF_A_BIKE[0], ground, ridden, deep: 0.0 };
         for _ in 0..count.min(MOST_AT_A_HIT) {
-            puffs.dust(ground, knocked.away * knocked.shock.lost(), HIT_DUST * dry, earth);
+            puffs.dust(rolls, HIT_DUST * dry, earth);
         }
     }
 }

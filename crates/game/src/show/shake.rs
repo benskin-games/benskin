@@ -59,13 +59,12 @@ fn motors(strength: f32) -> GamepadRumbleIntensity {
 }
 
 fn shake(
-    (time, velocity): (Res<Time>, Single<&LinearVelocity, With<Bike>>),
-    window: Option<Single<&Window, With<PrimaryWindow>>>,
-    (page, device): (Option<Res<Page>>, Option<Res<Device>>),
-    (wanted, bindings): (Res<Shakes>, Res<Bindings>),
-    gamepads: Query<(Entity, &Gamepad)>,
     // The next map turns the bike, and nobody feels that.
-    over: Option<Res<Over>>,
+    (time, over): (Res<Time>, Option<Res<Over>>),
+    velocity: Single<&LinearVelocity, With<Bike>>,
+    (page, device): (Option<Res<Page>>, Option<Res<Device>>),
+    window: Option<Single<&Window, With<PrimaryWindow>>>,
+    (wanted, bindings, gamepads): (Res<Shakes>, Res<Bindings>, Query<(Entity, &Gamepad)>),
     (mut before, mut spared): (Local<Option<Vec3>>, Local<f32>),
     mut requests: MessageWriter<GamepadRumbleRequest>,
 ) {
