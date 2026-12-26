@@ -105,6 +105,9 @@ pub(crate) struct Finish {
     #[texture(101, dimension = "2d_array")]
     #[sampler(102)]
     pub(crate) photos: Option<Handle<Image>>,
+    /// The sides of the models that show from afar: `town_view/facades.rs`.
+    #[texture(103, dimension = "2d_array")]
+    pub(crate) facades: Option<Handle<Image>>,
 }
 
 /// The browser needs the size of a uniform to be a multiple of 16 bytes: here, four numbers.

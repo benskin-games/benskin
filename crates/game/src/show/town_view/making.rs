@@ -9,6 +9,7 @@ use super::{
     built::frame_of,
     coarse,
     copies::{Copy, has_more, soup_of, stand_ins_of},
+    facades::Facade,
     files::{Raw, RawTextured},
     food,
     light_copies::is_only_food,
@@ -42,6 +43,10 @@ pub(super) struct Made {
     pub(super) meshes: [Mesh; 3],
     /// The far look again, for the mesh of its part of the map.
     pub(super) far: Soup,
+    /// The look before that, which wears the same pictures.
+    pub(super) middle: Option<Soup>,
+    /// What its sides look like, for both.
+    pub(super) facade: Option<Facade>,
     /// What better copies come from. The first of `meshes` may be a light copy.
     pub(super) source: Option<Source>,
     /// The dark patch that it leaves on the ground.
@@ -77,6 +82,8 @@ pub(super) async fn make(look: Look, raw: Raw) -> Made {
         let mut made = with_its_texture(raw.textured, far).await;
         if let Some(coarse) = coarse {
             made.meshes[2] = coarse;
+            // The pictures of its sides belong to the boxes, which would take its place.
+            made.facade = None;
         }
         return made;
     }
@@ -106,7 +113,7 @@ pub(super) async fn make(look: Look, raw: Raw) -> Made {
     if far.len() == 0 {
         far = whole.simpler_inside(most_far, FAR);
     }
-    work::pause().await;
+    let facade = Facade::of(&whole).await;
     let near = match &food {
         // `food.rs` shows it from near, so this copy never does.
         Some(_) if is_only_food(look) => middle.clone(),
@@ -119,6 +126,8 @@ pub(super) async fn make(look: Look, raw: Raw) -> Made {
     Made {
         meshes: [&near, &middle, &far].map(Soup::mesh),
         far,
+        middle: Some(middle),
+        facade,
         source: (!is_only_food(look)).then(|| full.unwrap_or(Source::Finished(near))),
         patch,
         cloth,
@@ -137,6 +146,8 @@ async fn grown(look: Look) -> Made {
     Made {
         meshes: [near.clone(), near, far],
         far: Soup::default(),
+        middle: None,
+        facade: None,
         source: Some(Source::Grown),
         patch: flora::patch(look).await,
         cloth: None,
@@ -161,6 +172,8 @@ async fn with_its_texture(raw: Option<RawTextured>, far: Soup) -> Made {
     let mut made = Made {
         meshes: [boxes.clone(), boxes.clone(), boxes],
         far,
+        middle: None,
+        facade: None,
         source: None,
         patch: None,
         cloth: None,
@@ -168,8 +181,11 @@ async fn with_its_texture(raw: Option<RawTextured>, far: Soup) -> Made {
         rolling: None,
         food: None,
     };
-    let Some(RawTextured { whole, light, paint, rolling }) = raw else { return made };
+    let Some(RawTextured { whole, light, paint, picture, rolling }) = raw else { return made };
     work::pause().await;
+    if let Some(picture) = picture {
+        made.facade = Facade::of_textured(&whole, &picture).await;
+    }
     let (mut near, mut light) = (whole, light);
     if let Ok(triangles) = near.triangles() {
         let tree = Tree::grow(triangles.map(|it| it.vertices).collect()).await;
