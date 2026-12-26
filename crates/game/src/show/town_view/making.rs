@@ -9,6 +9,7 @@ use super::{
     built::boxed,
     coarse,
     copies::{Copy, has_more, soup_of, stand_ins_of},
+    facades::Facade,
     files::{Raw, RawTextured},
     food,
     light_copies::is_only_food,
@@ -42,6 +43,8 @@ pub(super) struct Made {
     pub(super) meshes: [Mesh; 3],
     /// The far look again, for the mesh of its part of the map.
     pub(super) far: Soup,
+    /// What its sides look like, for the far look.
+    pub(super) facade: Option<Facade>,
     /// What better copies come from. The first of `meshes` may be a light copy.
     pub(super) source: Option<Source>,
     /// The dark patch that it leaves on the ground.
@@ -102,7 +105,7 @@ pub(super) async fn make(look: Look, raw: Raw) -> Made {
     if far.len() == 0 {
         far = whole.simpler_inside(most_far, FAR);
     }
-    work::pause().await;
+    let facade = Facade::of(&whole).await;
     let near = match &food {
         // `food.rs` shows it from near, so this copy never does.
         Some(_) if is_only_food(look) => middle.clone(),
@@ -115,6 +118,7 @@ pub(super) async fn make(look: Look, raw: Raw) -> Made {
     Made {
         meshes: [&near, &middle, &far].map(Soup::mesh),
         far,
+        facade,
         source: (!is_only_food(look)).then(|| full.unwrap_or(Source::Finished(near))),
         patch,
         cloth,
@@ -133,6 +137,7 @@ async fn grown(look: Look) -> Made {
     Made {
         meshes: [near.clone(), near, far],
         far: Soup::default(),
+        facade: None,
         source: Some(Source::Grown),
         patch: flora::patch(look).await,
         cloth: None,
@@ -157,6 +162,7 @@ async fn with_its_texture(raw: Option<RawTextured>, far: Soup) -> Made {
     let mut made = Made {
         meshes: [boxes.clone(), boxes.clone(), boxes],
         far,
+        facade: None,
         source: None,
         patch: None,
         cloth: None,

@@ -274,7 +274,7 @@ async fn joined(things: Arc<Vec<BuiltThing>>, known: HashMap<Look, Arc<Soup>>) -
         all.add(far, place);
     }
     work::pause().await;
-    let mut mesh = all.mesh();
+    let mut mesh = all.mesh_with_faces();
     // It loses the triangles of what breaks, so it stays in RAM too: see `gone`.
     mesh.asset_usage = RenderAssetUsages::default();
     mesh

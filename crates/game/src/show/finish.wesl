@@ -27,6 +27,8 @@ struct Finish {
 // and down. `wall_photos.rs` loads them.
 @group(constants::MATERIAL_BIND_GROUP) @binding(101) var photos: texture_2d_array<f32>;
 @group(constants::MATERIAL_BIND_GROUP) @binding(102) var photo_sampler: sampler;
+// The sides of whole models: the colour, and how much of it is glass.
+@group(constants::MATERIAL_BIND_GROUP) @binding(103) var facades: texture_2d<f32>;
 
 const SHEET: i32 = 1;
 const WOOD: i32 = 2;
@@ -329,7 +331,16 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     let south = dpdy(in.world_position.xyz);
 
     let is_upright = 1.0 - smoothstep(0.3, 0.6, abs(pbr_input.N.y));
-    let plain = pbr_input.material.base_color.rgb;
+    var plain = pbr_input.material.base_color.rgb;
+    var pane = 0.0;
+@if(VERTEX_UVS_B) {
+    let shown = textureSample(facades, photo_sampler, in.uv_b);
+    if in.uv_b.x >= 0.0 {
+        plain = shown.rgb;
+        pane = shown.a;
+    }
+}
+    pbr_input.material.base_color = vec4(plain, 1.0);
     var it = Surface(plain, 0.0, vec2(0.0), pbr_input.material.perceptual_roughness);
     if kind == SHEET || kind == RIBBED_SHEET {
         it = sheet(place, plain);
@@ -377,10 +388,13 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
         pbr_input.N = bumped(pbr_input.N, east, south, slope * detail);
     }
 
+    let window = glass(plain, pbr_input.N, pbr_input.V);
+    pbr_input.material.base_color = mix(pbr_input.material.base_color, vec4(window.color, 1.0), pane);
+    pbr_input.material.perceptual_roughness = mix(pbr_input.material.perceptual_roughness, window.roughness, pane);
+
     var out: FragmentOutput;
     out.color = under_the_sun(apply_pbr_lighting(pbr_input), pbr_input, finish.shade.x);
     out.color = main_pass_post_lighting_processing(pbr_input, out.color);
-    // Until here, the opacity said what the triangle is made of.
     out.color.a = 1.0;
     return out;
 }
