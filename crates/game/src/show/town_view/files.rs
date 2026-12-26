@@ -109,7 +109,7 @@ impl Shelf<'_> {
             if let Some(light) = light_copy(name) {
                 // Without a texture of its own, it wears that of the whole model.
                 let borrowed = |file| Some((self.models.join(file, |_| true)?, image.clone()));
-                match file(light).and_then(|it| self.painted(light, it).or_else(|| borrowed(it))) {
+                match file(light).and_then(|it| self.painted(name, it).or_else(|| borrowed(it))) {
                     Some(copy) => drop(raw.models.insert(light, copy)),
                     None => missing(light),
                 }
