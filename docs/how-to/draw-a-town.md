@@ -38,6 +38,10 @@ The large town is the example: `scripts/town/large_town.py`. For a town on a mou
 2. Write what only your town needs, such as a roundabout, in the function `edit`. That of the large town
    also cuts the small streets out of `AREAS`, the rectangles of its large buildings. Leave it out if there is
    nothing.
+   To add a road to a finished town, put it last. The number of a road in the file decides its ruts, so a
+   new one in the middle changes all that follow. In `edit`, start its name with `!!`, as the function `late`
+   of the large town does. For the rest of a road that you cut in two, use `!!=`: the lanes that hang on it
+   then keep their numbers.
 3. Write the file of the streets and look for faults:
 
    ```
