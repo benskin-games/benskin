@@ -4,15 +4,30 @@
 //
 // A package squeezes each file. The last digits of a corner look random, so they hardly shrink, and
 // nobody sees them. This rounds them: a corner moves by less than a tenth of a millimetre.
+//
+// It leaves out what a phone never opens: `NEVER_OPENED` says what, and why.
 
 import { cpSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { join, relative, resolve, sep } from "node:path";
 import { pathToFileURL } from "node:url";
 
 const FLOAT = 5126;
 const NUMBERS = { VEC2: 2, VEC3: 3, VEC4: 4 };
 /** The smallest step that each kind of number keeps. Weights stay: their sum must be 1. */
 const STEPS = { POSITION: 2 ** -13, NORMAL: 2 ** -6, TEXCOORD_0: 2 ** -13 };
+
+/** The files that the game never opens on a phone, below the folder of the assets. */
+const NEVER_OPENED = [
+  // `add-textures.mjs` brings the textures of a phone. Those of a computer may lie here.
+  /^textures$/,
+  // `side` in `show/photos.rs` gives a phone the photos of 512 px.
+  /^(ground|walls)\/[^/]+-1024\.png$/,
+];
+
+/** Whether a phone needs this file or folder, given from the folder of the assets on. */
+export function isForAPhone(path) {
+  return !NEVER_OPENED.some((it) => it.test(path));
+}
 
 /** The same .glb file, with rounded shapes. Its length and its layout do not change. */
 export function rounded(file) {
@@ -48,8 +63,8 @@ if (import.meta.url === pathToFileURL(resolve(process.argv[1] ?? "")).href) {
   }
   // What an earlier build left there must not stay.
   rmSync(out, { recursive: true, force: true });
-  // The textures of a computer may lie there: `add-textures.mjs` brings those of a phone.
-  cpSync(assets, out, { recursive: true, filter: (path) => resolve(path) !== resolve(assets, "textures") });
+  const filter = (path) => isForAPhone(relative(assets, path).split(sep).join("/"));
+  cpSync(assets, out, { recursive: true, filter });
   const models = readdirSync(join(out, "models")).filter((name) => name.endsWith(".glb"));
   for (const name of models) {
     const path = join(out, "models", name);
