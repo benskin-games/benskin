@@ -5,7 +5,7 @@ use std::{f32::consts::FRAC_PI_2, marker::PhantomData};
 use benskin_sim::comfort::Mood;
 use bevy::prelude::*;
 
-use super::{BIKE_RED, CHARCOAL, CREAM, DRIVER_SIZE, Pools};
+use super::{BIKE_RED, Pools};
 use crate::{
     bike,
     client::{self, Client},
@@ -82,32 +82,6 @@ pub(crate) fn body_mesh(color: Color) -> Mesh {
     let covers = Vec3::new(bike::SIZE.x + 0.04, body.y * 0.5, body.z * 0.3);
     // Both have the same attributes, so merging them cannot fail.
     let _ = mesh.merge(&painted(Cuboid::from_size(covers).into(), BIKE_RED));
-    mesh
-}
-
-/// The same box on two dark wheels, with its driver.
-pub(crate) fn bike_mesh_in(color: Color) -> Mesh {
-    let mut mesh = parked_bike_mesh_in(color);
-    let seat = Vec3::Y * ((bike::SIZE.y + DRIVER_SIZE.y) / 2.0);
-    // All parts have the same attributes, so merging them cannot fail.
-    let _ = mesh.merge(&painted(Cuboid::from_size(DRIVER_SIZE).into(), CREAM).translated_by(seat));
-    mesh
-}
-
-/// The same without its driver.
-pub(crate) fn parked_bike_mesh_in(color: Color) -> Mesh {
-    let radius = bike::SIZE.x / 2.0;
-    let mut mesh = body_mesh(color);
-    let wheels = [-0.5, 0.5].map(|side| {
-        let axle = Vec3::new(0.0, radius - bike::SIZE.y / 2.0, side * bike::WHEELBASE);
-        painted(Cylinder::new(radius, bike::SIZE.x * 0.6).into(), CHARCOAL)
-            .rotated_by(Quat::from_rotation_z(FRAC_PI_2))
-            .translated_by(axle)
-    });
-    for part in &wheels {
-        // All parts have the same attributes, so merging them cannot fail.
-        let _ = mesh.merge(part);
-    }
     mesh
 }
 

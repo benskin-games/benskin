@@ -75,7 +75,7 @@ fn run(app: &mut App, seconds: u32) {
 }
 
 #[test]
-fn a_slow_rider_is_bitten_wobbles_and_loses_nothing() {
+fn a_slow_rider_is_bitten_wobbles_and_has_an_angry_client() {
     for beast in [Beast::Dog, Beast::Goat] {
         let mut app = street_with(beast);
         app.insert_resource(Controls { throttle: 0.35, steer: 0.0 });
@@ -90,7 +90,7 @@ fn a_slow_rider_is_bitten_wobbles_and_loses_nothing() {
         assert!(wobbled, "{beast:?}");
         let world = app.world_mut();
         let moods: Vec<_> = world.query::<&Client>().iter(world).map(Client::mood).collect();
-        assert_eq!(moods, [Mood::Calm], "{beast:?}");
+        assert_eq!(moods, [Mood::Worried], "{beast:?}");
         let damage = world.query_filtered::<&Damage, With<Bike>>().single(world).copied();
         assert_eq!(damage.ok(), Some(Damage::default()), "{beast:?}");
     }
@@ -162,7 +162,7 @@ fn driver_and(beast: Beast, gets_off: bool) -> App {
     run(&mut app, 1);
     if gets_off {
         app.world_mut().write_message(ChangeSeat);
-        run(&mut app, 1);
+        run(&mut app, 2);
         assert!(driver(&mut app).is_some());
     }
     let at = driver(&mut app).unwrap_or_else(|| place_of::<Bike>(&mut app).unwrap_or_default());
@@ -207,6 +207,9 @@ fn cross_animals_attack_the_driver_off_his_bike_and_take_no_money() {
         run(&mut app, 5);
         assert_eq!(bites(&app) > 0, attacks, "{beast:?}, off the bike: {gets_off}");
         assert_eq!(app.world().resource::<Purse>().wallet().cash, cash);
+        let world = app.world_mut();
+        let moods: Vec<_> = world.query::<&Client>().iter(world).map(Client::mood).collect();
+        assert_eq!(moods, [Mood::Calm], "{beast:?}: the client on the seat minds nothing");
     }
 }
 
@@ -252,7 +255,7 @@ fn meets_the_driver(nature: Nature) -> (App, f32) {
     let mut app = new_app(Beasts::EMPTY, Crossings::EMPTY);
     run(&mut app, 1);
     app.world_mut().write_message(ChangeSeat);
-    run(&mut app, 1);
+    run(&mut app, 2);
     let him = driver(&mut app).unwrap_or_default();
     put_with(&mut app, Beast::Dog, nature, him - Vec3::Z * 2.5);
     run(&mut app, 5);

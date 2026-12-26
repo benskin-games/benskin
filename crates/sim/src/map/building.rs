@@ -2,6 +2,8 @@
 
 use super::Lot;
 
+mod size;
+
 /// Size along the street and across it of what traders put on the road.
 pub(super) const GOODS_SIZE: (f32, f32) = (6.0, 1.6);
 
@@ -63,6 +65,22 @@ pub enum BuildingKind {
     WaterTower,
     /// The hall of a chief, under a high roof of straw.
     ChiefHall,
+    /// A small house on a base of stones, which stays level where the ground falls away.
+    HillHouse,
+    /// The mast of the telephone networks, in its yard, on top of a hill.
+    HillMast,
+    /// The smaller roof of a market, on posts, over its tables.
+    HillShed,
+    /// The high tower of a ministry, behind blades of concrete. It shows from far away.
+    MinistryTower,
+    /// A long ministry of six floors, with flags in front of it.
+    MinistrySlab,
+    /// The offices of a ministry behind railings, with a guard at the gate.
+    MinistryOffice,
+    /// The round hall of the council.
+    CouncilHall,
+    /// Three carved poles among plants, in the middle of a roundabout.
+    CarvedPoles,
     /// The old railway station, on a base of stones.
     RailwayStation,
     /// The long store of the station, with a platform for sacks of coffee.
@@ -75,6 +93,10 @@ pub enum BuildingKind {
     LeleMonument,
     /// The town hall, on a base of dark stones.
     TownHall,
+    /// A large church of concrete arches, with a front of coloured glass and a bell tower at its side.
+    Cathedral,
+    /// A round church under two wide roofs, with an open bell tower.
+    RoundChurch,
     /// The stand from where people watch the parades.
     ParadeStand,
     /// A goods wagon on the last rails of the closed railway.
@@ -93,6 +115,42 @@ pub enum BuildingKind {
     Goal,
     /// The roof of a small market, over tables of concrete.
     MarketShed,
+    /// The landmark of the market town: a painted rider climbs a road with his luggage piled high.
+    RiderMonument,
+    /// One giant drum with three small ones around it, near the market of that town.
+    DrumMonument,
+    /// The statue of a zebu on its high base, in the middle of the cattle market.
+    ZebuStatue,
+    /// A pen with a fence of wooden poles, for the zebus that wait for a buyer.
+    CattlePen,
+    /// Four stalls under one roof, for the pigs and the goats.
+    CattleShed,
+    /// A ramp of earth and logs: the zebus walk up into a truck.
+    CattleRamp,
+    /// Trays of cocoa beans that roll out from under a small roof into the sun.
+    CocoaDryer,
+    /// The open shed where a plantation washes and packs its bananas.
+    BananaShed,
+    /// The statue of the large town: a fisherman throws his net from his boat.
+    FisherStatue,
+    /// The statue of the mountain town: a man who laid the rails, with his hammer.
+    RailwayStatue,
+    /// The statue of the market town: a trader with a basin on her head.
+    TraderStatue,
+    /// The statue of the town on the slope: a runner climbs the mountain over black stones.
+    RunnerStatue,
+    /// A tree older than the road beside it, with a trunk as wide as a hut.
+    OldBaobab,
+    /// The highest tree of the forest: its roots stand like walls around its foot.
+    KapokTree,
+    /// A cocoa tree full of ripe pods.
+    CocoaTree,
+    /// A banana plant with its bunch.
+    BananaTree,
+    /// A house of the forest: walls of earth on poles, under a roof of raffia.
+    EarthHouse,
+    /// The open hut where the men of a forest village sit: a roof of raffia over two benches and a fire.
+    OpenHut,
     /// The large mosque, with its green dome and two minarets. It shows from far away.
     Mosque,
     /// The gate of its court: one arch for bikes and people, between two barred ones.
@@ -117,9 +175,13 @@ pub enum BuildingKind {
     BalconyHouse,
 }
 
+/// Where the chair on the right of a plastic table stands, seen from the table: along the front, and
+/// towards the wall, in metres. The one on the left stands opposite. Both look at the table.
+pub const CHAIR: (f32, f32) = (0.68, 0.1);
+
 impl BuildingKind {
     /// Every kind.
-    pub const ALL: [Self; 53] = [
+    pub const ALL: [Self; 81] = [
         Self::House,
         Self::Villa,
         Self::Kitchen,
@@ -147,12 +209,22 @@ impl BuildingKind {
         Self::StationGate,
         Self::WaterTower,
         Self::ChiefHall,
+        Self::HillHouse,
+        Self::HillMast,
+        Self::HillShed,
+        Self::MinistryTower,
+        Self::MinistrySlab,
+        Self::MinistryOffice,
+        Self::CouncilHall,
+        Self::CarvedPoles,
         Self::RailwayStation,
         Self::GoodsShed,
         Self::MarketGate,
         Self::CoveredMarket,
         Self::LeleMonument,
         Self::TownHall,
+        Self::Cathedral,
+        Self::RoundChurch,
         Self::ParadeStand,
         Self::OldWagon,
         Self::StadiumStand,
@@ -162,6 +234,24 @@ impl BuildingKind {
         Self::Floodlight,
         Self::Goal,
         Self::MarketShed,
+        Self::RiderMonument,
+        Self::DrumMonument,
+        Self::ZebuStatue,
+        Self::CattlePen,
+        Self::CattleShed,
+        Self::CattleRamp,
+        Self::CocoaDryer,
+        Self::BananaShed,
+        Self::FisherStatue,
+        Self::RailwayStatue,
+        Self::TraderStatue,
+        Self::RunnerStatue,
+        Self::OldBaobab,
+        Self::KapokTree,
+        Self::CocoaTree,
+        Self::BananaTree,
+        Self::EarthHouse,
+        Self::OpenHut,
         Self::Mosque,
         Self::MosqueGate,
         Self::MosqueWash,
@@ -175,63 +265,14 @@ impl BuildingKind {
         Self::BalconyHouse,
     ];
 
-    /// Its size along the street, across it, and its height, in metres: that of its model.
+    /// Where the plastic tables of a bar stand, along its front, in metres from the middle. This is
+    /// for one of the two looks of a [`Terrace`](Self::Terrace). Other kinds have none.
     #[must_use]
-    pub fn size(self) -> (f32, f32, f32) {
-        match self {
-            Self::House => (7.8, 7.6, 4.2),
-            Self::Villa => (12.7, 12.4, 8.3),
-            Self::Kitchen => (4.1, 3.7, 2.8),
-            Self::Shop => (6.0, 5.7, 3.6),
-            Self::Bar => (6.5, 6.4, 3.9),
-            Self::Callbox => (2.1, 2.0, 2.7),
-            Self::Stall => (3.3, 2.3, 2.4),
-            Self::Bank => (9.4, 9.0, 8.6),
-            Self::TwoStorey => (9.2, 8.7, 7.7),
-            Self::TallBuilding => (12.3, 10.2, 17.7),
-            Self::Unfinished => (11.0, 8.9, 12.3),
-            Self::Rooms => (17.8, 6.6, 3.7),
-            Self::TradingHouse => (16.0, 11.0, 10.5),
-            Self::GlassOffice => (13.8, 11.8, 31.8),
-            Self::Scrapyard => (9.4, 9.4, 3.3),
-            Self::Goods => (GOODS_SIZE.0, GOODS_SIZE.1, 1.0),
-            Self::Terrace => (5.6, 1.7, 0.9),
-            Self::Display => (4.0, 0.9, 0.9),
-            Self::PoliceHut => (5.27, 4.35, 4.4),
-            Self::Monument => (9.52, 9.52, 14.6),
-            Self::Veranda => (12.2, 8.48, 4.15),
-            Self::YardWall => (2.04, 0.46, 2.67),
-            Self::StiltHouse => (6.9, 7.0, 6.0),
-            Self::MarketHall => (28.7, 14.9, 17.7),
-            Self::StationGate => (15.6, 2.9, 18.4),
-            Self::WaterTower => (10.6, 10.5, 25.2),
-            Self::ChiefHall => (13.0, 13.0, 15.0),
-            Self::RailwayStation => (15.5, 12.5, 7.4),
-            Self::GoodsShed => (27.2, 14.7, 6.9),
-            Self::MarketGate => (9.6, 7.4, 10.6),
-            Self::CoveredMarket => (30.9, 14.1, 6.5),
-            Self::LeleMonument => (6.1, 6.1, 7.7),
-            Self::TownHall => (28.1, 11.8, 7.2),
-            Self::ParadeStand => (23.3, 9.6, 8.0),
-            Self::OldWagon => (17.0, 2.6, 3.6),
-            Self::StadiumStand => (46.4, 13.1, 9.9),
-            Self::StadiumTerrace => (32.2, 6.9, 4.5),
-            Self::StadiumGate => (14.4, 6.2, 8.2),
-            Self::StadiumWall => (8.0, 0.43, 2.86),
-            Self::Floodlight => (4.1, 1.8, 22.2),
-            Self::Goal => (7.6, 2.0, 2.6),
-            Self::MarketShed => (15.4, 8.0, 4.6),
-            Self::Mosque => (34.8, 22.6, 24.1),
-            Self::MosqueGate => (27.5, 4.7, 8.2),
-            Self::MosqueWash => (7.2, 7.2, 6.8),
-            Self::OldMosque => (9.6, 13.4, 13.1),
-            Self::SoyaGrill => (7.2, 5.0, 3.0),
-            Self::Butcher => (5.6, 5.6, 3.6),
-            Self::Tailor => (6.4, 6.0, 3.5),
-            Self::Embroiderer => (5.3, 4.5, 3.1),
-            Self::LaneHouse => (6.4, 7.1, 4.5),
-            Self::PassageHouse => (9.4, 6.7, 4.8),
-            Self::BalconyHouse => (6.6, 7.7, 7.1),
+    pub fn tables(self, look: u8) -> &'static [f32] {
+        match (self, look % 2) {
+            (Self::Terrace, 0) => &[-1.95, 0.25],
+            (Self::Terrace, _) => &[1.95, -0.25],
+            _ => &[],
         }
     }
 
@@ -256,6 +297,7 @@ impl BuildingKind {
                 | Self::GlassOffice
                 | Self::Scrapyard
                 | Self::StiltHouse
+                | Self::HillHouse
                 | Self::Terrace
                 | Self::Display
                 | Self::YardWall

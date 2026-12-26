@@ -2,8 +2,8 @@
 
 | Path | Holds | Depends on |
 |---|---|---|
-| `crates/sim` | Rules of encounters, [the maps](town-plan.md#other-towns) and the gates between them, the map with its streets, buildings and [kinds of earth](soils.md), the shape of the ground, how a bike rides, other moto-taxis and what their riders think of the driver, how fast the driver walks and runs, cars on the main roads, a touch between two bikes, what weight does in a [crash](crashes.md), what a hit does to a bench, people and animals who cross, animals at the puddles, potholes, puddles, goats, weather, client comfort, money, clients who flee, thieves who steal a parked bike, purchases, simulated days, the lines of the passengers, officers, bandits, runaway clients and other riders | No engine |
-| `crates/game` | App, bike, clients who get on, pay or flee, the purse and the kiosk, broken parts, thieves who steal a parked bike and the chase after them, the counter of the repair shop, what the game keeps between two starts, police checks, other moto-taxis, cars that drive, people who work beside the street, people and animals who cross, models of animals, passengers and pedestrians that walk, wait, wave, ride and run, with the things they hold, models of the houses, stalls and trees, uneven ground, the asphalt, earth, cracks and paint that it shows, tufts of grass and stones beside the roads, the ground and the town around the bike, speed bumps of asphalt and of rubber, street with potholes, puddles and goats, the bank at the edge of the ground, wooden bench that breaks, stalls, tables and goods that fly apart, street lamps, power poles and pylons with their cables and the low wires that stop a bike, switch of the headlamp, bulbs of shops and stalls, the glow around them, model of the bike and how it moves, model of the driver on it, the driver who gets off and walks, or whom a crash throws off, light of each hour, light that the ground sends back, sky with a pale horizon, rain, splashes, spray and dust, the water that shines on a wet street and on puddles, cameras, picture mode, input, settings and their page, marks and hints for the thumbs, signs above the clients, texture limits of each tier, frame log, the count of [what takes the memory](../how-to/track-memory.md) | Bevy, Avian, `crates/sim`, `crates/streaming` |
+| `crates/sim` | Rules of encounters, [the maps](town-plan.md#other-towns) and the gates between them, the map with its streets, buildings and [kinds of earth](soils.md), the shape of the ground, the [forest](forest-village.md#the-forest), how a bike rides, other moto-taxis and what their riders think of the driver, how fast the driver walks and runs, cars on the main roads, a touch between two bikes, what weight does in a [crash](crashes.md), what a hit does to a bench, people and animals who cross, animals at the puddles, potholes, puddles, goats, weather, client comfort, money, clients who flee, thieves who steal a parked bike, purchases, simulated days, the lines of the passengers, officers, bandits, runaway clients and other riders | No engine |
+| `crates/game` | App, bike, clients who get on, pay or flee, the purse and the kiosk, broken parts, thieves who steal a parked bike and the chase after them, people who move house with their things, the counter of the repair shop, what the game keeps between two starts, police checks, other moto-taxis, cars that drive, people who work beside the street, people and animals who cross, models of animals, passengers and pedestrians that walk, wait, wave, ride and run, with the things they hold, models of the houses, stalls and trees, uneven ground, the asphalt, earth, cracks and paint that it shows, tufts of grass and stones beside the roads, the ground and the town around the bike, speed bumps of asphalt and of rubber, street with potholes, puddles and goats, the bank at the edge of the ground, wooden bench that breaks, stalls, tables and goods that fly apart, street lamps, power poles and pylons with their cables and the low wires that stop a bike, switch of the headlamp, bulbs of shops and stalls, the glow around them, model of the bike and how it moves, model of the driver on it, the driver who gets off and walks, or whom a crash throws off, light of each hour, light that the ground sends back, sky with a pale horizon, rain, splashes, spray and dust, the water that shines on a wet street and on puddles, cameras, picture mode, input, settings and their page, marks and hints for the thumbs, signs above the clients, texture limits of each tier, frame log, the count of [what takes the memory](../how-to/track-memory.md) | Bevy, Avian, `crates/sim`, `crates/streaming` |
 | `crates/game/assets` | The clean models with the other coats of the zebu, and `SOURCES.txt`: where each one comes from. `just` adds [the font](#the-settings-page) | `benskin-assets` |
 | `crates/streaming` | [Texture streaming](texture-streaming.md), and what is near the viewer. Knows nothing about Benskin | Bevy |
 | `crates/bake` | The tool that turns each texture into every size, with BC7 and ETC2 encoders | Bevy, for PNG and KTX2 |
@@ -72,8 +72,8 @@ longer are in `scripts/long-files.txt`, and none may join them. To split a file:
 
 ## Start at another hour
 
-The day goes from 7:00 to 22:00 in 30 minutes, then the night stays. To start later, give the hour as a
-number from 7 to 22:
+The day goes from 7:00 to 22:00 in 30 minutes, and the night from 22:00 to 7:00 in 18 minutes. To start
+later, give the hour as a number from 0 to 24. An hour before 7 is in the night after the first day:
 
 | Where | Example |
 |---|---|
@@ -108,6 +108,7 @@ table that says which key or button does what is `crates/game/src/play/bindings.
 | Gamepad right stick | Look around |
 | Gamepad right stick, pressed | Look back behind the bike |
 | E, or the upper button of a gamepad | Get off the bike once it has stopped, and get back on beside it |
+| X, or the upper right button of a gamepad, or the button with a kicking man | [Kick an animal away](#a-kick), on foot or from the bike |
 | R, or the left button of a gamepad | On foot beside the bike, [mend a small part](#repairs-at-the-roadside) |
 | G, or the right button of a gamepad | On foot beside the bike, [pay someone to look after it](#a-parked-bike-can-be-stolen) |
 | B, or the upper left button of a gamepad | At rest without a client: [end the day here](#the-end-of-the-day) |
@@ -164,15 +165,42 @@ the friend: he meets it again.
 | Goat | The same | 27 km/h | The same |
 | Hen | People on foot, also the driver off his bike | 15 km/h | Run, or get back on the bike |
 
+[A kick](#a-kick) ends the attack of each of them.
+
 A cross dog or goat first looks at the bike, and runs once it has passed. A bite makes the bike wobble and
-slow down a little, and the animal takes a scrap of trousers home. It costs no money and breaks nothing,
-and the client does not mind. A cross dog or goat stares at someone on foot for 1.2 seconds, then bites once.
+slow down a little, and the animal takes a scrap of trousers home. It breaks nothing, but every client on the
+bike gets angry at once: they shout, show it above their heads and give no tip. A client who was already angry
+gets off without paying. A chase without a bite costs nothing. A cross dog or goat stares at someone on foot for
+1.2 seconds, then bites once.
 It goes no farther than 8 m from its home for that. A cross hen goes for whoever comes too close, and
 sometimes for someone who only stands near. Then people run across the road. No animal touches the driver
 while he pays or mends.
 
 The rule and its numbers are in `crates/sim/src/chase.rs` and its folder. The animals live beside the streets
 of the neighbourhood, never on the open road. `just demo animal` shows each nature.
+
+## A kick
+
+The driver can kick an animal away, on foot and from the bike while it rides.
+
+| Where he is | Whom he reaches |
+|---|---|
+| On foot | An animal about 1.5 m away. He turns to one that attacks him, also behind him. He leaves a calm one behind him alone |
+| On the bike | An animal beside the bike, on both sides. The bike wobbles a little |
+
+One that attacks comes first, then the nearest. The button is on the screen while a kick would hit.
+
+| Animal | What it does |
+|---|---|
+| Dog, goat, hen, duck, cat, egret | Lets go, rolls over once, lies on its side for 4 to 7 seconds, gets up, and runs away |
+| Pig, zebu, donkey, camel | Stays on its feet, and runs away or moves on faster |
+
+An animal that attacked runs for 4 seconds, goes home, and rests there for 25. Nobody can kick an animal
+that lies on the ground, or the same animal again within 2 seconds. No animal is hurt, and a kick earns
+nothing and costs nothing. The driver never kicks people or chicks.
+
+The rule is in `crates/sim/src/kick.rs`. An animal feels a kick as the worst of all noises, so it flees as
+[the noises](noise.md) say.
 
 ## Shortcuts through yards
 
@@ -274,6 +302,23 @@ The bar on the button shows what is left. It is yellow when the turbo can start,
 yellow edge while it pushes. The turbo costs no money. A faster bike turns wider, brakes longer, hits
 harder and shakes the client more. Only the player has one, and the numbers are in `crates/sim/src/turbo.rs`.
 
+## Grass
+
+Grass holds a bike back, so the road is always the faster way. The bikes of other riders follow the same
+rule. The thicker the grass, the stronger it is.
+
+| What | On the road | In thick short grass | In the highest grass |
+|---|---|---|---|
+| Top speed | 50 km/h | 42 km/h | 25 km/h |
+| Top speed with the turbo | 68 km/h | 56 km/h | 34 km/h |
+| Sharpest turn | 100% | 90% | 70% |
+| Speed of the hands on the handlebar | 100% | 86% | 60% |
+
+A bike also gains speed more slowly in it, and rolls out sooner. No grass stops a bike: even a tired engine
+gets out of the highest one on the steepest hill. What grows between the trees of the forest counts too, but its
+paths are free. The numbers are in `crates/sim/src/grass.rs`, and they are
+choices for the game, not measurements.
+
 ## A slow driver
 
 A tired or a drunk driver answers late. The bike then does what the player asked a moment ago: the
@@ -282,6 +327,39 @@ handlebar, the throttle and the brake alike. His hands also turn the handlebar m
 Each cause sets its own `Reaction` in the resource `Reactions`, and the bike drives with all of them
 together. The delays add up to half a second at most. Nothing makes a driver faster than a rested and
 sober one. The rule is in `crates/sim/src/reaction.rs`, and `play/reaction.rs` applies it.
+
+## Bars
+
+The driver goes into a bar on foot. A button with a glass shows in front of it, and the key that gets him
+off the bike opens the door too. He walks up the step and over the veranda while the camera watches, and
+the next picture is the room. Any press goes on to the end of the walk.
+
+At the counter there are three drinks: a large beer, a strong alcohol and a ginger juice. Their names are
+invented. A glass sways in his hand, and the player lifts it when it is in front of the mouth. Too early or
+too late, and he spills it, and has paid all the same. The more he has drunk, the more it sways.
+
+Alcohol gives nothing back. This is all it does:
+
+- [The bike answers late](#a-slow-driver).
+- The police stop him more often, smell it and fine him, and he gets away from them less often.
+- The picture sways. After a fine, a line on the screen says that the police smelt the alcohol.
+- The landlady serves no alcohol to a man who is too drunk.
+
+It goes away with time, and with a night of sleep. The juice costs money and time, and changes nothing else.
+Everyone in a bar is an adult.
+
+The street goes on while he is inside: the day passes, a client waits, and a thief may come for the bike.
+
+| What | Where |
+|---|---|
+| What a drink costs and does | `crates/sim/src/drink.rs`, with the prices in `data/tariffs.toml` |
+| The visit | `play/bar.rs`, as the component `AtTheBar` on the driver on foot |
+| How drunk he is | `play/drunk.rs`, as the resource `HowDrunk`, which the savings keep |
+| The room, the people and the camera | `show/bar_view.rs` and its folder |
+| The drinks, the glass and the words | `show/settings_page/bar.rs` and its folder |
+
+The room is on a layer of its own, at the place of the bar. The camera shows either the room or the street.
+Try it with `just demo bar`.
 
 ## The foot on the ground
 
@@ -292,6 +370,26 @@ sober one. The rule is in `crates/sim/src/reaction.rs`, and `play/reaction.rs` a
 
 The foot goes down below 0.5 m/s, and back to its peg above 1 m/s. It follows the ground beside the bike. It is
 only a look: the ride does not change.
+
+## Getting on and off
+
+| Who | How |
+|---|---|
+| The driver | Holds the handlebar, bends forward and brings one leg over the seat. With a client behind him, the leg goes over in front |
+| A client | Walks to the bike, steps on the footrest, holds the shoulder of the driver and rises. Then the other leg goes over the seat, with a bent knee |
+| The market trader and the businesswoman | Turn around and sit down sideways, always on the left. From the other side, they walk around the back |
+
+To get off, they do the same backwards. It takes the driver 1.3 seconds, and a client 1.3 to 2.2 seconds, by their
+hurry. A client who waits a few metres away first has to walk. The bike stands still meanwhile, and the client blames nobody
+for that time. Someone who jumps off a moving bike, or is thrown off, does none of this.
+
+The times are in `crates/sim/src/climb.rs`. No clip shows the movement.
+`show/climbing_view/` bends the bones between the pose on foot and the one on the seat. A new person needs no
+new clip.
+The leg that goes over is given by the angles of its hip and its knee, in `moves.rs`. A test fails when a
+hip or a knee goes further than in a healthy adult.
+
+To see it: `just demo bike gets-off`, `just demo client waits` and `just demo client gets-off`.
 
 ## The headlamp
 
@@ -391,31 +489,90 @@ each habit costs.
 ## The end of the day
 
 The driver can end the day at any place, at rest and without a client. The game then saves everything, and
-the next start goes on from there. When the time of the day is over, the same page opens as soon as nobody
-sits on the bike and no chase goes on. The page says how likely a theft is before the driver decides:
+the next start goes on from there. At 22:00 the same page opens once, as soon as nobody sits on the bike
+and no chase goes on. The page says how likely a theft is, and how well the driver sleeps, before the
+driver decides:
 
-| Where the bike sleeps | Price | Risk |
-|---|---|---|
-| At home, beside the row of rooms with the house sign on the map | Free, but the driver has to ride there | None |
-| Anywhere, with a guard for the night | A sum each night | None |
-| Beside colleagues at a stand of moto-taxis | Free | Low |
-| Where someone works under a lamp | Free | Real |
-| Any other place | Free | High |
+| Where the bike sleeps | Price | Risk | The driver sleeps |
+|---|---|---|---|
+| At home, beside the row of rooms with the house sign on the map | Free, but the driver has to ride there | None | Well |
+| At a house that rents a room for a night, with a pale house sign on the map | The highest | None | Well |
+| Anywhere else, with a guard for the night | A sum each night | None | Badly |
+| Beside colleagues at a stand of moto-taxis | Free | Low | Worse |
+| Where someone works under a lamp | Free | Real | Worse |
+| Any other place | Free | High | Worse |
 
 A padlock divides the risk by four. There is one chance for the whole night. If the bike is gone in the
 morning, the owner lends an old one, as after [a theft by day](#a-parked-bike-can-be-stolen).
 
+A broken bike stays broken overnight. On this page, the driver can pay to repair it, with the cash first
+and then the phone. Nobody repairs on credit: the money pays as many parts as it can. In the morning, the
+page lists every cost of the night, their sum, and what the driver has or owes.
+
 The rule is in `crates/sim/src/night.rs`. `play/theft/night.rs` applies it, and
-`show/settings_page/night.rs` shows the page. The price of the guard is in `data/tariffs.toml`.
+`show/settings_page/night.rs` shows the page. The prices of the guard and of the room are in
+`data/tariffs.toml`.
+
+### Work through the night
+
+Nobody has to sleep. The driver may ride on after 22:00, for as many days as he likes. At 7:00 the owner
+takes his share, and the next day starts at once. The bike is not repaired.
+
+### Focus
+
+A bar beside an eye, at the bottom of the screen, shows how attentive the driver still is:
+
+| What happens | What it does to the bar |
+|---|---|
+| An hour awake | Lowers it. A whole day of work, 15 hours, takes 40% |
+| Alcohol | Lowers it, by as much as it slows him down |
+| Calm: four minutes without a shock | Lowers it a little, as if he had been awake for two more hours |
+| A shock: a bite, a crash, a hard brake, or a shout, a bark or a crash near him | Raises it at once by up to 35%. It wears off in 90 seconds at most, and costs him up to 40 minutes awake |
+| A night in a safe place | Fills it again, and costs nothing |
+| A night beside the bike, or of less than 7 hours | Fills only a part |
+
+| Color of the bar | What the player notices |
+|---|---|
+| Cream | The bike answers at once |
+| Yellow | The bike answers [late](#a-slow-driver) |
+| Red | It answers later still. After 22 hours awake his eyes close for a moment, again and again |
+
+After 36 hours it gets no worse. A shock keeps his eyes open, and takes up to half of a tired driver's
+delay away. It never helps a drunk one. The rules are in `crates/sim/src/focus.rs` and `fatigue.rs`.
+`play/tired.rs` applies them, and `show/focus_view.rs` shows them.
 
 ## What the bike can carry
 
 | Thing | What the player sees | What it does |
 |---|---|---|
-| Umbrella | It opens by itself in the rain and in a strong sun, and closes after them | The client keeps the patience of a dry day. While it is open, a fast bike turns wider |
+| Umbrella | It opens by itself in the rain and in a strong sun, and closes after them | [Nobody minds the rain](#rain-without-an-umbrella), and the client keeps the patience of a dry day. While it is open, a fast bike turns wider |
 | Luxurious finish | A red seat with a backrest, lamps that shine, and caps on the wheels | Nothing more yet |
 
 The game loads the model of a thing only when the bike has it.
+
+## Rain without an umbrella
+
+People who wait make up their mind once the bike is within 30 m. Their answer comes from the seed of the
+game, so the same person says the same thing again.
+
+| Answer | How many | What the player sees | What ends it |
+|---|---|---|---|
+| Refuses | 4 of 10 in the heaviest rain, fewer in a light one | A red sign with spikes and an umbrella. They stop waving, and shake their head at a bike that stops | The end of the rain, or an umbrella on the bike |
+| Hesitates | The others | A yellow sign with an umbrella | The bike stands beside them for up to 1.8 s, depending on the person |
+
+The rain also shows on those who are in it, less in a light rain than in a torrential one:
+
+| What | How it works |
+|---|---|
+| Clothes | They get darker and shine. They are soaked after 20 s of the heaviest rain, and dry 90 s after the rain, or 40 s in a strong sun. A fall into deep water soaks at once |
+| Backs and heads | The driver, his client and the people who wait duck under the drops |
+| Drops on the picture | Small ones stay, and large ones run down. None is in the middle, nor on the signs for the thumbs. The lightest quality level has none, and the picture mode hides them |
+| Sound | Under the umbrella, the rain is half as loud |
+
+A client without an umbrella also loses patience sooner, as before. The rule is in
+`crates/sim/src/drench.rs`. `play/drenched.rs` applies it, and `show` draws it in `wet_clothes.rs`,
+`duck.rs`, `rain_sign.rs` and `lens_drops.rs`. To try it: `just demo weather refuses`, `hesitates` or
+`soaked`, and `just demo bike umbrella`.
 
 ## The counter of the repair shop
 
@@ -445,7 +602,7 @@ The player can keep three games. [The settings](#the-settings-page), the control
 
 | What belongs to one game | Name of the text |
 |---|---|
-| The money, a debt included, the things on the bike, its broken parts, whether it is the old bike of the owner, the number of the day and its hour | `savings` |
+| The money, a debt included, the things on the bike, its broken parts, whether it is the old bike of the owner, the number of the day and its hour, how tired the driver is | `savings` |
 | How the owners of the yards feel about the driver | `yards` |
 | The ridden roads, the places and the point on the map | `map` |
 | What [the other riders](#rivals-and-colleagues) think of the driver | `riders` |
@@ -468,7 +625,7 @@ games never look alike. `crates/sim/src/seeds.rs` lists the behaviours.
 | Kind | Behaviours | When the player comes back to the game |
 |---|---|---|
 | Lasting | The weather of each day, who crosses the main street and where, the homes of the animals, the animals of each puddle, the looks of the riders, when a thief comes | The same |
-| Passing | The clients, where they go and who flees, the bandits, how riders and cars drive, the police, which parts break, what each animal does, dust and sounds, who shops at a market | Drawn again |
+| Passing | The clients, where they go, who flees and who minds the rain, the bandits, how riders and cars drive, the police, which parts break, what each animal does, dust and sounds, who shops at a market | Drawn again |
 
 The map is the same in every game, so that players learn the town.
 
@@ -652,20 +809,52 @@ printed street map. It uses no map data from the real world. `crates/game/src/sh
 It never shows the police or the bandits: [strangers](#strangers) look like any client on it. A client who plans to flee has a place to go too, so the
 map gives nobody away.
 
-A client goes to the front of a real building, 90 to 150 m away along the streets. On the road out,
-it is the building whose distance comes nearest to 120 m. The first client of a game goes straight
-on. Every client pays the same fare.
+The red line is the normal way of the client on the bike. While the bike is empty, it is the one of the
+nearest person who waves. The large map also shows what each one pays: see [what a ride pays](#what-a-ride-pays).
+
+A client goes to the front of a real building. The ride takes from 10 seconds to 3 minutes on the normal way,
+and short rides are more frequent. The first client of a game goes straight on.
 
 The client is there within 15 m, and pays when the bike stops. A driver who rides more than 40 m
 past has to come back.
 
 The signs `map-*.png` in `crates/game/assets/icons` are `icons/map-*.svg` of `benskin-assets`, drawn at 96
 by 96 pixels.
-`get-off.png` and `get-on.png` are the icons of the same names, at the same size.
+`get-off.png`, `get-on.png` and `kick.png` are the icons of the same names, at the same size.
 `money.png` is `icons/money.svg`, drawn at 64 by 64 pixels.
 `bike-parts.png` holds eleven drawings of `icons/bike*.svg` side by side, each 128 by 128 pixels, in white
 instead of `wall_cream`, because the game gives the colour.
 The three `picture-*.png` beside them are drawings for [the first start](quality.md#pick-a-tier).
+
+## What a ride pays
+
+Someone who waves shows the price and the length of the normal way over their head, from 45 m on. The price
+follows the weather and the hour until they sit. Then it stays.
+
+The normal way is the one that most riders take: quick, and around dark or bad streets when that costs
+little. The price only counts that way, and never the one that the player rides. A player who knows a
+shorter one is paid the same for less time.
+
+| Part of the price | What it counts on the normal way |
+|---|---|
+| Start | The same for every ride |
+| Distance | Each kilometre |
+| Accidents | Bad surface and busy streets |
+| Thieves | Streets without light. By day it is much less |
+| Police | Each place where a check can stand. The map does not show them |
+
+Then the whole price moves by 20% at most, up or down:
+
+| It goes up | It goes down |
+|---|---|
+| Rain | The quiet hours after noon |
+| The rush in the morning and in the evening | A client who has time |
+| A client in a hurry | A client who bargains well |
+| A client who bargains badly | |
+
+A calm client adds a tip. The formula has no longest ride, so it also fits a ride between two towns.
+The amounts are in `[income]` of `data/tariffs.toml`, the rule is in `crates/sim/src/fare.rs`, and the normal
+way in `crates/sim/src/destination/normal.rs`. `just ride` prints the price of rides of several lengths.
 
 ## The state of the bike
 
@@ -690,7 +879,7 @@ The bike has two seats. The rule is in `crates/sim/src/pair.rs`.
 | What | With two clients |
 |---|---|
 | How the second one gets on | The bike stands still next to someone who waves for one second. Riding on refuses them |
-| Place, fare and patience | Each client has their own. The player chooses the order of the two stops |
+| Place, [price](#what-a-ride-pays) and patience | Each client has their own. The player chooses the order of the two stops |
 | The first client | Waits 10 seconds more while the second one gets on |
 | Patience of each client | 60% of the usual one, until one of them gets off |
 | Brakes | 80% of their strength |
@@ -706,7 +895,8 @@ Whoever got off walks beside the road to the door nearest to the place they aske
 inside. A client who got off because of the ride takes the nearest door. So does one who fled, once
 they are out of breath. Nobody vanishes in sight: the game only removes someone in the street more
 than 45 m from the bike and behind the camera. The door of each building is in
-`crates/game/src/show/town_look.rs`: a new model needs its own.
+`crates/game/src/show/town_look.rs`: a new model needs its own. A house with stairs
+in front also needs `Look::stairs`, the height of each corner of that way.
 
 ## Strangers
 
@@ -734,6 +924,35 @@ A robbery costs the cash and time, never a wound, and mobile money stays. The ru
 in `crates/sim/src/bandit.rs`, the times in `data/tariffs.toml`. `Cast` in
 `crates/game/src/play/strangers.rs` picks the stranger for a test or a picture.
 
+## Moving house, and pigs from the market
+
+Some clients take their things along: two suitcases, a mattress and a bag, or a whole room. Beside any
+market, some bring a large pig home, alive. Their things stand beside them, so the player sees from the
+road what the ride will be. The rule is in `crates/sim/src/moving.rs`.
+
+| What | How it works |
+|---|---|
+| The way | Across the town, 350 to 2,000 m: the longest takes over three minutes. Three in ten go to the next town, about 5 km. The tag over their head says its name |
+| The fare | The [price of the normal way](#what-a-ride-pays), as for everyone. Each thing adds `piece`, and a pig `animal`: see `[moving]` in `data/tariffs.toml` |
+| Another town | The client names the gate, then the end of the road, then their new home. What fell before a gate is lost |
+| The bike | Brakes, pulls and grips less with each thing. A pig counts as four, and sticks out on both sides |
+| The ropes | Each hard jolt loosens them. The load leans first, and then the thing on top falls |
+| A pig | Struggles every 14 s, pulls the bike to one side and loosens the ropes. Below 5 m/s, it does so much less |
+| The client | Has three times the usual patience, never flees, and rides alone |
+
+No button asks for a choice. How the player rides is the answer:
+
+| Answer | What the player does | What it costs |
+|---|---|---|
+| Refuse | Rides on | Nothing |
+| Tie the ropes | Stands still for 3 s at most | Time |
+| Go back | Stands next to what fell for 1 s, up to 3.5 m away | Time |
+| Leave it | Rides on | The client keeps `lost` or `lost_animal` back from the pay |
+
+`just ride` compares a driver who refuses, one who never looks back, one who ties the ropes all the
+time and one who looks back. `Everyone` in `crates/game/src/play/moving.rs` picks the luggage for a test
+or a picture.
+
 ## On the screen
 
 The game draws these buttons, and the map.
@@ -752,6 +971,7 @@ The game draws these buttons, and the map.
 | The hint to swap the thumbs | Once, for three seconds, when the bike stops, the device is touch, and the player knows the other gestures |
 | A word above each hint | With the hint, on touch only: a gamepad has no thumb that slides |
 | A yellow worried face | Above the head of each client who is not calm |
+| An umbrella on a yellow or a red sign | Above someone who [minds the rain](#rain-without-an-umbrella) |
 | A red angry face with spikes | For two seconds above the empty seat, when a client gets off because of the ride |
 | What someone says, in a cream bubble beside their head | For 2 to 6 seconds: see [who speaks](#who-speaks) |
 | A client who leans out of the bike | For three seconds or more before they can jump off with the fare |
@@ -769,8 +989,9 @@ The files are in `crates/game/assets/sounds`, where `SOURCES.txt` says where eac
 |---|---|
 | Engine | Always. Its pitch follows the speed and the throttle |
 | Street by day, market, street at night | By the hour, and near a street of traders |
-| Rain | While it rains |
+| Rain | While it rains. It is softer under the umbrella |
 | Wind | With the speed, and before the rain |
+| Rivers and the sea | Near the water: see [what the water sounds like](water.md#what-the-water-sounds-like) |
 | Radio | Near a bar. Eight tunes follow each other, one for each style. A tune loads when the bike comes within 120 m of a bar |
 | Horn | The player sounds it. Riders who hear it give way more often |
 | Skid | The player brakes above 22 km/h |
@@ -801,12 +1022,14 @@ follow each other. A line that waits for a local confirmation (`unsure`) is neve
 |---|---|
 | A client | As they get on, and when they are there and pay |
 | A client, after a silence | After a bump, stuck behind someone, in the rain, or on a calm street |
+| A client | When an animal bites the driver |
 | A client who will flee | With the clue, as they jump off, during the chase and when caught |
 | A stranger | As they show a clue, and when the way changes: see [strangers](#strangers) |
 | An officer | 40 m before the check, then about what the driver did |
 | Another rider | While they bargain with a client whom the player could take, once one of them has the client, and before a check |
 | Another rider, after a silence | As they pass a player whom they call a colleague or a rival, once a minute at most |
 | The owner of a yard | When the driver rides in, breaks something, gets the warning, or comes to the closed way |
+| Someone who [moves house](#moving-house-and-pigs-from-the-market) | As they get on, when the load leans, when something falls or is back, and when the pig struggles |
 
 What happens now cuts small talk short. Someone who is out of the picture speaks from a box at the
 top right, as clients do with the driver's eyes camera. On a narrow screen, the bubble is above the head.

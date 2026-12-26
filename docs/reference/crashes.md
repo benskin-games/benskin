@@ -1,8 +1,8 @@
 # Crashes
 
 What a hit does to the player's bike, and to what it hits. The rule is in `crates/sim/src/shock.rs`, and that for
-people and animals who cross in `crates/sim/src/crossing/down.rs`. How many parts break
-is another rule, in `crates/sim/src/crash.rs`, and neither changes the other.
+people and animals who cross in `crates/sim/src/crossing/down.rs`. People elsewhere follow the same numbers, in
+`crates/sim/src/bystander.rs`. How many parts break is another rule, in `crates/sim/src/crash.rs`, and neither changes the other.
 
 ## Weights
 
@@ -49,13 +49,26 @@ Nobody falls under a bike slower than 8 m/s (29 km/h): everyone steps aside in t
 | Hit by the bike | Effect |
 |---|---|
 | Adult on foot | Is thrown aside, rolls, lies there, gets up, complains and walks on |
-| Pupil, mother with a baby | Never hit: they always get away |
+| Pupil, child, mother with a baby | Never hit: they always get away |
 | Hen | Rolls over once, lies on her side, gets up and runs off |
 | Goat | The same. A softer hit than 3 m/s only makes it run |
 | Zebu | Stops the bike, sways and stays on its feet. The herd hurries away |
 | Handcart | Stops the bike and sways |
 
 Someone who falls takes 0.8 m/s from the bike, and its handlebars shake. It costs no money. Everyone near hears it.
+
+### People at the markets
+
+The sellers behind the goods and the people who shop fall in the same way. A guard on his chair does not, and neither
+do the owner of the bike and the mechanic at their work.
+
+Whoever jumped or fell walks back to their place, around whatever stands in the way. While a bike stands there, they
+wait beside it. Try it with `just demo crash market`.
+
+### People who walk through the town
+
+They follow the same rule. No child falls, and neither does a mother with her baby or a woman who expects one. The
+others of the group wait until whoever fell is back with them. See [People of the town](townsfolk.md).
 
 ### Who lies there
 
@@ -110,6 +123,17 @@ street, or looks for a way between the houses. After three nights the power comp
 The cables of the pole come down with it, and a low wire that it held stops nobody until it stands.
 A pole turns solid only when no bike and no driver is under it.
 
+### Pay for the repair
+
+A driver within 5 m of the pole or its cables can pay the crew of the power company. He is on foot, or
+on the bike at rest. A button shows the price. The key R does the same, but it mends a small part of the
+bike first. The crew takes 12 seconds, and the street opens once the pole stands. The price is
+`repair` under `[poles]` in `data/tariffs.toml`. Whoever cannot pay takes another street.
+
+Each saved game keeps the poles that lie in the text `poles`: where each one stood, where it points, its
+height and the nights left. A pole that is paid for stands at the next start.
+Each map has its own part of that text. The nights pass on every map, also where the player is not.
+
 ## Where the code is
 
 | File in `crates/game/src` | Does |
@@ -117,6 +141,7 @@ A pole turns solid only when no bike and no driver is under it.
 | `play/knock.rs` | Moves the bike |
 | `bike_motion/hit.rs` | Shows the crushed front, the back that goes up, and the fall |
 | `play/floored.rs` | Says who is not on their feet after a hit |
+| `play/bystanders.rs` | Lets people beside the street jump, fall and walk back |
 | `lying.rs` in `crates/sim/src` | Says how long they lie there |
 | `show/floored_view.rs` | Shows people and animals who fall, and clients who fall off for good |
 | `show/thrown.rs` | Shows those who are thrown off, on their way |
@@ -124,7 +149,11 @@ A pole turns solid only when no bike and no driver is under it.
 | `show/air_wave.rs`, `air_wave.wesl` | Bends the picture for the shock wave |
 | `show/rocks.rs` | Rocks cars, trees, zebus and handcarts |
 | `play/fallen_poles.rs` | Lets a pole fall, and closes the street |
+| `play/fallen_poles/repair.rs` | Takes the money, and puts the pole up |
+| `play/fallen_poles/memory.rs` | Keeps the poles between two starts |
+| `play/fallen_poles/elsewhere.rs` | Keeps the poles of the other maps |
 | `show/poles_view.rs` | Shows the torn cables |
+| `show/poles_view/button.rs`, `show/pay_button.rs` | Show the button with the price |
 | `wares.rs` | Says how heavy each part of a stall is |
 | `show/tumble.rs` | Bends the bones of whoever falls |
 | `show/view/jolt.rs` | Shakes the camera |

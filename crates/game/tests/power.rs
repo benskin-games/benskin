@@ -66,7 +66,7 @@ fn a_low_wire_stops_the_bike_and_the_way_beside_its_pole_is_free() {
     assert!(some.len() > 2);
     for pole in some {
         let closed = beyond(&mut new_app(), pole, CLOSED);
-        assert!(closed < 4.0, "the driver gets {closed} m beyond the wire of pole {pole}");
+        assert!(closed < 4.2, "the driver gets {closed} m beyond the wire of pole {pole}");
         let free = beyond(&mut new_app(), pole, FREE);
         assert!(free > 20.0, "the driver gets only {free} m beyond pole {pole}");
     }

@@ -4,13 +4,16 @@
 //! metres, as `(x, z)` on the ground.
 
 mod squares;
+mod strolls;
 mod visits;
 
 use squares::Squares;
+pub use strolls::{End, Stroll};
 
 use crate::{
     clutter::clutter,
-    map::{Area, Building, BuildingKind, HALF_WIDTH, Lot, Map, Object},
+    map::{Area, Building, BuildingKind, Lot, Map, Object},
+    water::{Bridge, Waters},
 };
 
 /// Half the width of a person, in metres.
@@ -70,6 +73,7 @@ pub struct Ways {
     roads: Vec<Lot>,
     goods: Vec<Lot>,
     walls: Vec<Lot>,
+    waters: Waters,
 }
 
 impl Ways {
@@ -88,13 +92,15 @@ impl Ways {
         let vehicles = map.vehicles().into_iter().map(|it| it.area);
         let straight = poles.chain(lamps).chain(others.iter().copied().map(Lot::from));
         let kept = clutter(map).into_iter().filter(|it| it.kind.is_solid()).map(|it| it.area);
-        let alone = straight.chain(vehicles).chain(kept).map(grown);
+        let rails = map.waters.bridges.iter().flat_map(Bridge::rails);
+        let alone = straight.chain(vehicles).chain(kept).chain(rails).map(grown);
         Self {
             doors,
             ground: map.ground.iter().map(Lot::from).collect(),
-            roads: map.streets.iter().map(|street| street.area(HALF_WIDTH)).collect(),
+            roads: map.streets.iter().map(|street| street.area(street.half_width)).collect(),
             goods: areas(true).collect(),
             walls: areas(false).chain(alone).collect(),
+            waters: map.waters.clone(),
         }
     }
 
@@ -136,6 +142,15 @@ impl Walk {
         self.place
     }
 
+    /// The same way, but it starts at the first of these places and goes through the others first.
+    #[must_use]
+    pub fn after(mut self, places: [Place; 3]) -> Self {
+        let [first, then @ ..] = places;
+        self.legs.extend(then.into_iter().rev());
+        self.place = first;
+        self
+    }
+
     /// Goes on for this many metres. Returns whether they are inside.
     pub fn go(&mut self, mut metres: f32) -> bool {
         while let Some(&next) = self.legs.last() {
@@ -165,18 +180,21 @@ fn length(of: Place) -> f32 {
 #[cfg(test)]
 mod tests {
     use super::{squares::SQUARE, *};
-    use crate::map::Street;
+    use crate::map::{HALF_WIDTH, Street};
 
     /// A door in the middle of each building where people live or work.
     fn ways(map: &Map) -> (Ways, Vec<Building>) {
         use BuildingKind::{
-            BalconyHouse, Bank, Bar, House, LaneHouse, PassageHouse, Shop, TallBuilding, TwoStorey,
-            Villa,
+            BalconyHouse, Bank, Bar, HillHouse, House, LaneHouse, PassageHouse, Shop, TallBuilding,
+            TwoStorey, Villa,
         };
         let has_a_door = |it: &Building| {
             let is_in_a_lane = matches!(it.kind, LaneHouse | PassageHouse | BalconyHouse);
             is_in_a_lane
-                || matches!(it.kind, House | Villa | Shop | Bar | Bank | TwoStorey | TallBuilding)
+                || matches!(
+                    it.kind,
+                    House | Villa | Shop | Bar | Bank | TwoStorey | TallBuilding | HillHouse
+                )
         };
         let homes: Vec<_> = map.buildings().into_iter().filter(has_a_door).collect();
         let doors = homes.iter().filter_map(|it| Door::of(it, &[(0.0, 2.5)])).collect();
@@ -222,10 +240,23 @@ mod tests {
                 assert!(vehicle.is_none(), "{from:?} through {vehicle:?}");
                 let others = buildings.iter().filter(|it| !is_open(it.kind) && *it != home);
                 for other in others {
-                    assert!(!other.area.contains(x, z), "{from:?} through {other:?}");
+                    assert!(
+                        !other.area.contains(x, z),
+                        "{from:?} through {other:?} by {places:?} to {home:?}"
+                    );
                 }
             }
         }
+    }
+
+    #[test]
+    fn a_walk_that_starts_elsewhere_goes_through_every_place() {
+        let walk = Walk { place: (9.0, 9.0), legs: vec![(5.0, 0.0)] };
+        let places = steps(walk.after([(-1.0, 0.0), (-1.0, 2.0), (1.0, 2.0)]));
+        for at in [(-1.0, 0.0), (-1.0, 2.0), (1.0, 2.0), (5.0, 0.0)] {
+            assert!(places.iter().any(|&it| length(minus(it, at)) < 0.11), "not through {at:?}");
+        }
+        assert!(places.iter().all(|&it| length(minus(it, (9.0, 9.0))) > 4.0));
     }
 
     #[test]

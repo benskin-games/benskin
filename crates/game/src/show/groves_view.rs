@@ -1,46 +1,31 @@
 //! Draws the groves and the high grass around the camera. Each draw costs a phone much more than the
 //! triangles in it, so all trees around are a few large meshes, and each tree in them has the detail
-//! that its distance needs. Another thread makes the next ones while the camera moves.
+//! that its distance needs. Another thread makes the next ones while the camera moves. On the best
+//! levels they are rings around the camera: what is far away changes slowly, so it comes again less
+//! often than what is near.
 
-use std::{f32::consts::TAU, sync::Arc};
+use std::sync::Arc;
 
-use benskin_sim::{grove, map::Area, quality::Level, relief::Relief};
-use bevy::{light::NotShadowCaster, prelude::*};
+use benskin_sim::{quality::Level, relief::Relief};
+use bevy::{camera::visibility::VisibilityRange, light::NotShadowCaster, prelude::*};
 
 use crate::{
-    flora::{Copse, FloraPlugin, Leafy, Nursery, PlantPaint, Seen},
+    flora::{FloraPlugin, Leafy, Nursery, PlantPaint},
     ground::{self, Piece, Shape, Town},
     mirror::{Eye, not_mirrored},
     play::groves::Groves,
     quality::{self, QualityChoice},
     travel::{MapStage, OnEachMap},
-    view::SeenGround,
     work::Work,
 };
 
+mod cut;
+mod grown;
+mod middle;
 mod reach;
 
-use reach::{Blades, Reach, end, reach, seen_at};
-
-/// The camera moves this far before the next trees come, in metres.
-const STEP: f32 = 14.0;
-/// Up to here, a tree stands on the ground as the camera sees it. Further away, nobody sees the
-/// difference to its exact shape.
-const EXACT_GROUND: f32 = 45.0;
-/// Side of a square of ground whose trees are asked for together, in metres.
-const SQUARE: f32 = 50.0;
-
-/// From one place of the net of high grass to the next, in metres.
-const TUFT_EVERY: f32 = 0.7;
-/// The highest grass, in metres: a rider sees over it, and a child does not.
-const HIGHEST_GRASS: f32 = 1.5;
-/// Lower than this share of it, it does not show.
-const LOWEST_GRASS: f32 = 0.15;
-
-/// Where too much grows, every distance is this many times as long as before, until it fits. It never
-/// falls below the least one.
-const CLOSER: f32 = 0.92;
-const CLOSEST: f32 = 0.5;
+use grown::{Grown, Part, Soil};
+use reach::{Reach, reach};
 
 /// Draws the groves.
 pub struct GrovesViewPlugin;
@@ -60,24 +45,58 @@ impl Plugin for GrovesViewPlugin {
 #[derive(Resource)]
 struct Field(Arc<Vec<Piece>>, Arc<Relief>);
 
-/// Some of the plants around the camera, as one mesh.
-struct Part {
-    mesh: Mesh,
-    has_shadow: bool,
-}
-
 /// The plants around the camera.
 #[derive(Resource, Default)]
-struct Around {
-    /// The level they grew for, and the middle of the ones that show or grow now.
+pub struct Around {
+    /// The level they grew for.
     level: Option<Level>,
-    middle: Option<Vec2>,
     nursery: Option<Arc<Nursery>>,
-    growing: Option<Work<Vec<Part>>>,
+    /// The share of its distances that the last ring reaches, and the one for the next plants of it.
+    share: Option<f32>,
+    next: Option<f32>,
+    /// Where the camera was in the last frame.
+    camera: Vec2,
+    /// From the nearest to the furthest.
+    rings: Vec<Shown>,
+    /// The plants of another level, until all rings of this one show.
+    old: Vec<Entity>,
+}
+
+/// The plants of one ring.
+#[derive(Default)]
+struct Shown {
+    /// The middle of the last ones that began to grow, and the share of their distances.
+    middle: Option<Vec2>,
+    share: Option<f32>,
+    /// The middle of the ones that show.
+    shown: Option<Vec2>,
+    growing: Option<Work<Grown>>,
     /// Parts that still have to go to the graphics chip, and those that wait for them there.
     ready: Vec<Part>,
     waiting: Vec<Entity>,
     here: Vec<Entity>,
+}
+
+impl Shown {
+    fn is_busy(&self) -> bool {
+        self.growing.is_some() || !self.ready.is_empty() || !self.waiting.is_empty()
+    }
+}
+
+impl Around {
+    /// Whether the first plants of this map show.
+    #[must_use]
+    pub fn is_there(&self) -> bool {
+        !self.rings.is_empty() && self.rings.iter().all(|it| it.shown.is_some())
+    }
+
+    /// Begins with nothing but the plants of another level, which stay until the new ones are there.
+    fn start_again(&mut self, level: Level) {
+        let before = std::mem::take(&mut self.rings);
+        self.old.extend(before.into_iter().flat_map(|it| it.here.into_iter().chain(it.waiting)));
+        (self.nursery, self.share, self.next, self.level) = (None, None, None, Some(level));
+        self.rings.resize_with(reach(level).rings.len(), Shown::default);
+    }
 }
 
 /// A part of the groves.
@@ -87,212 +106,65 @@ pub(crate) struct Trees;
 fn prepare(mut commands: Commands, town: Res<Town>, shape: Res<Shape>, mut around: ResMut<Around>) {
     // The plants of the last map left with it. The shapes that they grew from stay.
     let (level, nursery) = (around.level, around.nursery.take());
-    *around = Around { level, nursery, ..default() };
+    let mut rings = Vec::new();
+    rings.resize_with(around.rings.len(), Shown::default);
+    *around = Around { level, nursery, rings, ..default() };
     let pieces = ground::stretches(&town.0).into_iter().flat_map(|it| it.pieces).collect();
     commands.insert_resource(Field(Arc::new(pieces), Arc::new(shape.0.clone())));
 }
 
-/// Starts the next trees when the camera has moved.
+/// Starts the next plants of each ring when the camera has moved.
 fn grow(
     (field, mut groves): (Res<Field>, ResMut<Groves>),
     choice: Option<Res<QualityChoice>>,
-    camera: Single<&Transform, Eye>,
+    (time, camera): (Res<Time>, Single<&Transform, Eye>),
     mut around: ResMut<Around>,
 ) {
-    if around.growing.is_some() || !around.ready.is_empty() || !around.waiting.is_empty() {
-        return;
-    }
-    let level = quality::now(choice);
+    let around = &mut *around;
     let at = camera.translation.xz();
-    let is_new_level = around.level != Some(level);
-    if !is_new_level && around.middle.is_some_and(|it| it.distance(at) < STEP) {
-        return;
+    let before = std::mem::replace(&mut around.camera, at);
+    let velocity = (at - before) / time.delta_secs().max(1e-3);
+    let level = quality::now(choice);
+    if around.level != Some(level) {
+        around.start_again(level);
     }
-    if is_new_level {
-        around.nursery = None;
-    }
-    around.level = Some(level);
-    around.middle = Some(at);
-    let (groves, pieces, nursery) = (groves.get().clone(), field.0.clone(), around.nursery.clone());
-    let relief = field.1.clone();
-    let grown_before = nursery.is_some();
-    let nursery = nursery.unwrap_or_else(|| {
-        let Reach { trees, bushes, .. } = reach(level);
-        Arc::new(Nursery::of(level, trees.iter().chain(bushes).map(|it| it.1)))
-    });
-    if !grown_before {
-        around.nursery = Some(nursery.clone());
-    }
-    around.growing =
-        Some(Work::start(move || grown(&groves, &relief, &pieces, at, (level, &nursery))));
-}
-
-/// The squares that lie at most this far from a place.
-fn squares(at: Vec2, reach: f32) -> impl Iterator<Item = Area> {
-    let around = (reach / SQUARE).ceil() as i32 + 1;
-    let (column, row) = ((at.x / SQUARE).round() as i32, (at.y / SQUARE).round() as i32);
-    (-around..=around)
-        .flat_map(move |dx| (-around..=around).map(move |dz| (column + dx, row + dz)))
-        .map(|(column, row)| {
-            let half = SQUARE / 2.0;
-            Area::around((column as f32 * SQUARE, row as f32 * SQUARE), (half, half))
-        })
-        .filter(move |area| area.distance(at.x, at.y) < reach)
-}
-
-/// A place for high grass.
-struct Tuft {
-    at: Vec2,
-    /// How many times as wide as a single tuft it is, to hide the ground up to the next one.
-    wide: f32,
-    pictures: u8,
-    /// Its own number: the tuft looks the same from every distance.
-    seed: u64,
-}
-
-/// The places for high grass in this part of the map. Further away there are fewer, and each of them
-/// is also a place up close.
-fn tufts(
-    area: &Area,
-    at: Vec2,
-    (steps, share): (&'static [Blades], f32),
-) -> impl Iterator<Item = Tuft> {
-    let places =
-        |low: f32, high: f32| (low / TUFT_EVERY).ceil() as i32..(high / TUFT_EVERY).ceil() as i32;
-    let (columns, rows) = (places(area.low.0, area.high.0), places(area.low.1, area.high.1));
-    rows.flat_map(move |row| columns.clone().map(move |column| (column, row))).filter_map(
-        move |(column, row)| {
-            let place = Vec2::new(column as f32, row as f32) * TUFT_EVERY;
-            let away = place.distance(at) / share;
-            let &(_, stride, pictures) = steps.iter().find(|it| away < it.0)?;
-            if column % stride != 0 || row % stride != 0 {
-                return None;
-            }
-            let seed = u64::from(column.cast_unsigned()) << 32 | u64::from(row.cast_unsigned());
-            let mut rng = fastrand::Rng::with_seed(seed ^ 0x6a55);
-            rng.u64(..);
-            let aside = Vec2::new(rng.f32() - 0.5, rng.f32() - 0.5) * TUFT_EVERY;
-            Some(Tuft {
-                at: place + aside,
-                wide: (stride as f32).sqrt(),
-                pictures,
-                seed: rng.u64(..),
-            })
-        },
-    )
-}
-
-/// All plants around a place, seen from its middle. The first part holds those with a shadow.
-fn grown(
-    groves: &grove::Groves,
-    relief: &Relief,
-    pieces: &[Piece],
-    at: Vec2,
-    (level, nursery): (Level, &Nursery),
-) -> Vec<Part> {
-    let (copses, _) = copses(groves, relief, pieces, at, (level, nursery));
-    copses
-        .into_iter()
-        .enumerate()
-        .filter_map(|(number, copse)| Some(Part { mesh: copse.mesh()?, has_shadow: number == 0 }))
-        .collect()
-}
-
-/// All plants around a place that the level can pay for, and the share of its distances that they
-/// reach.
-fn copses(
-    groves: &grove::Groves,
-    relief: &Relief,
-    pieces: &[Piece],
-    at: Vec2,
-    from: (Level, &Nursery),
-) -> (Vec<Copse>, f32) {
-    let most = reach(from.0).most;
-    let mut share = 1.0;
-    loop {
-        let copses = up_to(share, groves, relief, pieces, at, from);
-        if in_view(&copses) <= most || share * CLOSER < CLOSEST {
-            return (copses, share);
+    let Reach { rings, trees, bushes, .. } = reach(level);
+    // The last ring finds the share for all of them.
+    for (number, ring) in rings.iter().enumerate().rev() {
+        let (share, shown) = (around.share, &mut around.rings[number]);
+        let is_last = number + 1 == rings.len();
+        if shown.is_busy() || (share.is_none() && !is_last) {
+            continue;
         }
-        share *= CLOSER;
-    }
-}
-
-/// The triangles that a camera sees in the direction with most of them: the part with a shadow, and
-/// half of the others at most, with the parts that the edge of the picture cuts.
-fn in_view(copses: &[Copse]) -> usize {
-    let each: Vec<usize> = copses.iter().map(Copse::triangles).collect();
-    let Some((near, far)) = each.split_first() else { return 0 };
-    let half = (far.len().div_ceil(2) + 1).min(far.len());
-    let seen = |first| (0..half).map(|it| far[(first + it) % far.len()]).sum();
-    near + (0..far.len()).map(seen).fold(0, usize::max)
-}
-
-fn up_to(
-    share: f32,
-    groves: &grove::Groves,
-    relief: &Relief,
-    pieces: &[Piece],
-    at: Vec2,
-    (level, nursery): (Level, &Nursery),
-) -> Vec<Copse> {
-    let reach = reach(level);
-    let mut copses: Vec<Copse> = Vec::new();
-    copses.resize_with(1 + usize::from(reach.parts), Copse::default);
-    for area in squares(at, end(reach.trees) * share) {
-        let away = area.distance(at.x, at.y);
-        let exact = (away < EXACT_GROUND).then(|| {
-            let near: Vec<Piece> =
-                pieces.iter().filter(|it| it.area().overlaps(&area)).copied().collect();
-            SeenGround::within(&relief.within(&area.grown(SQUARE)), &near, &area)
+        // Two rings meet only where both have the same share.
+        let is_wrong = !is_last && shown.share != share;
+        let Some(middle) = middle::next(ring.lead, at, velocity, (shown.middle, is_wrong)) else {
+            continue;
+        };
+        let share = if is_last { around.next } else { share };
+        (shown.middle, shown.share) = (Some(middle), share);
+        let nursery = around.nursery.get_or_insert_with(|| {
+            Arc::new(Nursery::of(level, trees.iter().chain(bushes).map(|it| it.1)))
         });
-        let ground = relief.within(&area).smooth();
-        // Where something stands, seen from the middle.
-        let foot = |away: Vec2| {
-            let (x, z) = (at + away).into();
-            let height = exact.as_ref().map_or_else(|| ground.lifted(x, z), |it| it.height(x, z));
-            Vec3::new(away.x, height, away.y)
+        let soil = Soil {
+            groves: groves.get().clone(),
+            relief: field.1.clone(),
+            pieces: field.0.clone(),
+            level,
+            nursery: nursery.clone(),
         };
-        let part_of = |away: Vec2| {
-            if away.length() < reach.shadows {
-                return 0;
-            }
-            let turn = away.to_angle() / TAU + 0.5;
-            1 + (turn * f32::from(reach.parts)) as usize % usize::from(reach.parts)
-        };
-        if away < reach.grass.last().map_or(0.0, |it| it.0) {
-            let part = groves.within(&area);
-            for tuft in tufts(&area, at, (reach.grass, share)) {
-                let share = part.high_grass(tuft.at.x, tuft.at.y);
-                if share > LOWEST_GRASS {
-                    let away = tuft.at - at;
-                    let high = share * HIGHEST_GRASS;
-                    copses[part_of(away)].grass(
-                        foot(away),
-                        high,
-                        (tuft.wide, tuft.pictures),
-                        tuft.seed,
-                    );
-                }
-            }
-        }
-        let mut plant = |plants: Vec<grove::Plant>, steps: &[(f32, Seen)]| {
-            for plant in plants {
-                let away = Vec2::from(plant.at) - at;
-                let Some(seen) = seen_at(steps, away.length() / share) else { continue };
-                copses[part_of(away)].add(&plant, foot(away), seen, nursery);
-            }
-        };
-        plant(groves.trees(&area), reach.trees);
-        if away < end(reach.bushes) {
-            plant(groves.low_plants(&area), reach.bushes);
-        }
+        shown.growing = Some(Work::start(move || soil.grow(middle, number, share)));
     }
-    copses
 }
 
-/// Hands one mesh in each frame to the graphics chip. Once all are there, they take the place of the
-/// ones before.
+/// The renderer leaves out pixels only of a thing that comes and goes. This one never goes: the shader
+/// decides it for each plant.
+fn dithered() -> VisibilityRange {
+    VisibilityRange { start_margin: 0.0..0.0, end_margin: 1e6..2e6, use_aabb: false }
+}
+
+/// Hands one mesh in each frame to the graphics chip, those of the nearest ring first. Once all of a
+/// ring are there, they take the place of the ones before.
 fn show(
     mut commands: Commands,
     paint: Res<PlantPaint>,
@@ -300,38 +172,67 @@ fn show(
     mut around: ResMut<Around>,
 ) {
     let around = &mut *around;
-    if let Some(work) = around.growing.take() {
-        if !work.is_ready() {
-            around.growing = Some(work);
-            return;
+    let Some(level) = around.level else { return };
+    let (last, mut has_time) = (around.rings.len() - 1, true);
+    for (number, (shown, ring)) in around.rings.iter_mut().zip(reach(level).rings).enumerate() {
+        if let Some(work) = shown.growing.take() {
+            if !work.is_ready() {
+                shown.growing = Some(work);
+                continue;
+            }
+            let Grown { parts, share, next } = work.finish();
+            shown.ready = parts;
+            if number == last {
+                (around.share, around.next) = (Some(share), Some(next));
+            }
+            if shown.ready.is_empty() {
+                shown.shown = shown.middle;
+                shown.here.drain(..).for_each(|it| commands.entity(it).despawn());
+            }
+        } else if let Some(middle) = shown.middle.filter(|_| !shown.ready.is_empty()) {
+            if !has_time {
+                continue;
+            }
+            has_time = false;
+            let left = shown.ready.len().saturating_sub(ring.cut.at_once());
+            for part in shown.ready.drain(left..) {
+                let material: MeshMaterial3d<Leafy> = MeshMaterial3d(paint.0.clone());
+                let mut trees = commands.spawn((
+                    Name::new("Groves"),
+                    Trees,
+                    Mesh3d(meshes.add(part.mesh)),
+                    material,
+                    Transform::from_xyz(middle.x, 0.0, middle.y),
+                    Visibility::Hidden,
+                    not_mirrored(),
+                    dithered(),
+                ));
+                if !part.has_shadow {
+                    trees.insert(NotShadowCaster);
+                }
+                shown.waiting.push(trees.id());
+            }
+        } else if !shown.waiting.is_empty() {
+            // They may be made for a place that the camera has not reached yet.
+            let away = |it: Option<Vec2>| it.map_or(f32::MAX, |it| it.distance(around.camera));
+            if away(shown.middle) > away(shown.shown) {
+                // The camera went another way: these are for nobody.
+                if away(shown.shown) > ring.lead.starts() {
+                    shown.waiting.drain(..).for_each(|it| commands.entity(it).despawn());
+                    shown.middle = shown.shown;
+                }
+                continue;
+            }
+            shown.shown = shown.middle;
+            for entity in &shown.waiting {
+                commands.entity(*entity).insert(Visibility::Inherited);
+            }
+            let before = std::mem::replace(&mut shown.here, std::mem::take(&mut shown.waiting));
+            before.into_iter().for_each(|it| commands.entity(it).despawn());
         }
-        around.ready = work.finish();
-        if around.ready.is_empty() {
-            around.here.drain(..).for_each(|it| commands.entity(it).despawn());
-        }
-        return;
     }
-    if let (Some(part), Some(middle)) = (around.ready.pop(), around.middle) {
-        let material: MeshMaterial3d<Leafy> = MeshMaterial3d(paint.0.clone());
-        let mut trees = commands.spawn((
-            Name::new("Groves"),
-            Trees,
-            Mesh3d(meshes.add(part.mesh)),
-            material,
-            Transform::from_xyz(middle.x, 0.0, middle.y),
-            Visibility::Hidden,
-            not_mirrored(),
-        ));
-        if !part.has_shadow {
-            trees.insert(NotShadowCaster);
-        }
-        around.waiting.push(trees.id());
-    } else if !around.waiting.is_empty() {
-        for entity in &around.waiting {
-            commands.entity(*entity).insert(Visibility::Inherited);
-        }
-        let before = std::mem::replace(&mut around.here, std::mem::take(&mut around.waiting));
-        before.into_iter().for_each(|it| commands.entity(it).despawn());
+    if !around.old.is_empty() && around.is_there() {
+        around.old.drain(..).for_each(|it| commands.entity(it).despawn());
     }
 }
 

@@ -1,6 +1,7 @@
 use super::*;
 use crate::{
     destination::Destinations, map::Object, region::Region, spots::Places, waiting::WaitingPlaces,
+    water::LEVEL,
 };
 
 /// The part of the map around a street.
@@ -109,7 +110,8 @@ fn nobody_waits_hides_or_goes_through_a_trunk() {
     let (waiting, destinations) = (WaitingPlaces::of(&map), Destinations::of(&map));
     for (turn, street) in (0..).zip(map.streets.iter().step_by(4)) {
         let from = street.point(street.length() / 2.0, 0.0);
-        let places = waiting.near(from, 5, turn).into_iter().chain(destinations.choose(from, 0.4));
+        let places =
+            waiting.near(from, 5, turn).into_iter().chain(destinations.choose(from, [0.4, 0.4]));
         for place in places {
             assert!(is_free(place), "{place:?}");
         }
@@ -162,7 +164,17 @@ fn high_grass_fills_the_gaps_between_the_houses_and_leaves_the_rest() {
                     && part.solid.iter().all(|it| it.distance(x, z) > 1.0)
                     && part.free.iter().all(|it| it.distance(x, z) > 1.2)
                     && map.streets.iter().all(|it| !it.area(11.0).contains(x, z));
-                if is_free {
+                let away = |it: &Street| {
+                    let place = it.locate(x, z);
+                    place.across.abs().max(place.beyond)
+                };
+                let is_near_a_lawn = map
+                    .streets
+                    .iter()
+                    .any(|it| it.life.is_tended() && away(it) < crate::verge::LAWN.1);
+                if street.life.is_tended() {
+                    assert_eq!(part.high_grass(x, z), 0.0, "on a lawn at {x}, {z}");
+                } else if is_free && !is_near_a_lawn {
                     gaps += 1;
                     high += i32::from(part.high_grass(x, z) > 0.3);
                 }
@@ -175,4 +187,43 @@ fn high_grass_fills_the_gaps_between_the_houses_and_leaves_the_rest() {
         let (x, z) = building.area.middle();
         assert_eq!(groves.high_grass(x, z), 0.0, "{building:?}");
     }
+}
+
+#[test]
+fn no_plant_stands_in_the_water_or_on_a_beach() {
+    let map = Map::first(21);
+    let (trees, low) = all(&map);
+    let beside = |it: &&Plant| map.waters.is_near(it.at.0, it.at.1, 8.0);
+    assert!(trees.iter().filter(beside).count() > 100, "the rivers lost their trees");
+    for plant in trees.iter().chain(&low).filter(beside) {
+        let (x, z) = plant.at;
+        assert!(map.waters.bed(x, z) > LEVEL + 0.3, "{plant:?}");
+        assert!(map.waters.out_at_sea(x, z) < -9.0, "{plant:?}");
+        assert!(map.waters.bridge_at(x, z).is_none(), "{plant:?} on a bridge");
+    }
+    let groves = Groves::of(&map);
+    for river in &map.waters.rivers {
+        for (x, z) in river.points().iter().step_by(9) {
+            assert!(groves.within(&Area::around((*x, *z), (1.0, 1.0))).high_grass(*x, *z) == 0.0);
+        }
+    }
+}
+
+#[test]
+fn the_fast_answer_about_the_high_grass_is_the_same() {
+    let map = Map::first(21);
+    let groves = Groves::of(&map);
+    let mut high = 0;
+    for square in 0..120u16 {
+        let at = (f32::from(square % 12) * 97.0 - 520.0, f32::from(square / 12) * 101.0 - 610.0);
+        let area = Area::around(at, (12.0, 12.0));
+        let (part, fast) = (groves.within(&area), groves.grass_within(&area));
+        for place in 0..64u16 {
+            let (x, z) = (f32::from(place % 8), f32::from(place / 8));
+            let (x, z) = (area.low.0 + x * 3.4, area.low.1 + z * 3.4);
+            assert_eq!(fast.high_grass(x, z), part.high_grass(x, z), "at {x}, {z}");
+            high += u16::from(fast.high_grass(x, z) > 0.3);
+        }
+    }
+    assert!(high > 1_000, "{high} places with high grass");
 }

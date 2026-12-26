@@ -10,6 +10,7 @@ use bevy::{
 use crate::{
     chase::Chaser,
     crossing_view::{self, Block, EARTH, KHAKI, blocks, built},
+    small::Small,
     view::{CHARCOAL, CREAM, painted},
     walking::{DrawnNear, Going, Model, StandIn, Variant},
 };
@@ -91,7 +92,8 @@ fn dress(
     mut materials: ResMut<Assets<StandardMaterial>>,
     chasers: Query<(Entity, &Chaser), Added<Chaser>>,
 ) {
-    for (number, (body, chaser)) in (0..).zip(&chasers) {
+    // A large town has more animals than there are numbers.
+    for (number, (body, chaser)) in (0..=u8::MAX).cycle().zip(&chasers) {
         let beast = chaser.beast();
         let ground = -beast.size()[1] / 2.0;
         let (shape, paint) = looks.plain(beast, &mut crossers, &mut meshes, &mut materials);
@@ -102,11 +104,15 @@ fn dress(
             Beast::Hen => Model::Hen,
         };
         let on_the_ground = Transform::from_xyz(0.0, ground, 0.0).with_rotation(model.ahead());
-        commands
-            .entity(body)
-            .insert((Going::default(), DrawnNear(NEAR_ON_LOW)))
-            .with_child((StandIn, shape, paint.clone()))
-            .with_child((model, Variant { number, ..default() }, on_the_ground));
+        let plain = commands.spawn((StandIn, shape, paint.clone(), ChildOf(body))).id();
+        commands.entity(body).insert((Going::default(), DrawnNear(NEAR_ON_LOW))).with_child((
+            model,
+            Variant { number, ..default() },
+            on_the_ground,
+        ));
+        if beast == Beast::Hen {
+            commands.entity(plain).insert(Small::HEN);
+        }
         if let Some(mouth) = mouth(beast) {
             let held = Transform::from_translation(mouth + Vec3::Y * ground);
             commands.entity(body).with_child((

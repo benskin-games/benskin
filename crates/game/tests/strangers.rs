@@ -5,18 +5,21 @@ use std::time::Duration;
 use avian3d::prelude::*;
 use benskin::{
     SimulationPlugin,
+    bargain::Agreed,
     bike::{Bike, Controls},
     client::{Client, Passenger, RideLost},
     ground::Shape,
     purse::Purse,
     riders::{RidersPlugin, Traffic, Waving},
     rides::{GoesTo, Travels},
+    seeds::Seeds,
     strangers::{Cast, OnBoard, Robbed, Says, SecondBike},
     way_home::WalksHome,
 };
 use benskin_sim::{
     bandit::{Clues, Stranger},
     relief::Relief,
+    seeds::Seeds as Rule,
     story::Moment,
     tariffs::Tariffs,
     wallet::Wallet,
@@ -147,6 +150,13 @@ fn goes_to(app: &mut App) -> Vec2 {
     the_only(world.query::<&GoesTo>().single(world)).0
 }
 
+/// Both ends of the normal way on the map.
+fn line(app: &mut App) -> (Vec2, Vec2) {
+    let world = app.world_mut();
+    let line = the_only(world.query::<&Agreed>().single(world)).line();
+    (line[0], line[line.len() - 1])
+}
+
 /// The stranger gets on, and the bike is on the road.
 fn pick_up(app: &mut App) {
     let there = waits_at(app);
@@ -179,21 +189,26 @@ fn a_stranger_without_a_clue_says_nothing_and_pays() {
     if world.query::<&Travels>().iter(world).next().is_none() {
         return;
     }
+    let fare = world.query::<&Agreed>().single(world).unwrap().fare();
     ride_to(&mut app, to);
     stay(&mut app, 10);
     let tariffs = Tariffs::shipped().unwrap();
-    let earned = tariffs.income.fare + tariffs.income.tip - tariffs.costs.fuel_per_ride;
+    let earned = fare.price + fare.tip - tariffs.costs.fuel_per_ride;
     assert_eq!((count::<Client>(&mut app), cash(&app)), (0, CASH + earned));
 }
 
 #[test]
 fn a_bandit_shows_each_clue_then_robs_without_a_fight() {
     let mut app = new_app(true, EVERY_CLUE);
+    // From about one place in fifteen, no other dark place lies further on. In this game one does.
+    app.insert_resource(Seeds(Rule::of_game(1)));
     pick_up(&mut app);
     let first = goes_to(&mut app);
+    assert_eq!(line(&mut app).1, first, "the map keeps the second place a secret");
     ride_to(&mut app, first);
     let then = goes_to(&mut app);
     assert_ne!(first, then, "someone vague names another place");
+    assert_eq!(line(&mut app), (first, then));
     assert_eq!(count::<Travels>(&mut app), 0, "a bandit holds no fare up");
     ride_to(&mut app, then);
     stay(&mut app, 10);
@@ -247,7 +262,8 @@ fn the_second_bike_comes_close_and_leaves_once_the_bandit_is_gone() {
     let second = *world.query_filtered::<&Transform, With<SecondBike>>().single(world).unwrap();
     let away = second.translation.distance(bike.translation);
     assert!((3.0..5.0).contains(&away), "{away} m away");
-    ride_to(&mut app, Vec2::new(3.6, -400.0));
+    // The side of the road, which bends to the right up there.
+    ride_to(&mut app, Vec2::new(7.8, -400.0));
     stay(&mut app, 14 * SECOND);
     assert_eq!((count::<Client>(&mut app), count::<SecondBike>(&mut app)), (0, 0));
 }

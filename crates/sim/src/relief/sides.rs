@@ -2,7 +2,7 @@
 //!
 //! Every house stands on level ground: it starts where the slope beside its street ends.
 
-use super::{NARROWS, Relief, SIDE_STREET, mix};
+use super::{Relief, SIDE_STREET, ends::NARROWS, mix};
 use crate::map::{HALF_WIDTH, Life, MAIN_SETBACK, Street, Vehicle, smooth};
 
 /// The ground beside a street goes down to level ground between these distances from its middle.
@@ -69,8 +69,11 @@ impl Relief {
             let ends = 1.0 - smooth(0.0, PAST_AN_END, place.beyond);
             let side = ends * (1.0 - smooth(SIDES.0, SIDES.1, across));
             // Near its ends, a main street is as narrow as the street that goes on from there.
-            let to_an_end = place.along.min(street.length() - place.along);
-            let wide = if street.main { smooth(0.0, NARROWS, to_an_end) } else { 0.0 };
+            let wide = if street.main && place.beyond <= 0.0 {
+                smooth(0.0, NARROWS, self.to_an_end(street, place.along))
+            } else {
+                0.0
+            };
             let (edge, level) = MAIN_SIDES;
             if across <= edge {
                 uneven = uneven.max(mix(side, 1.0, wide));

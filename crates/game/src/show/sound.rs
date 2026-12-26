@@ -1,7 +1,8 @@
 //! What the player hears. Anything in the game asks for a sound with the message [`Heard`].
 //!
 //! [`ride`] turns what happens to the bike into sounds. [`street`] plays the ones that never stop:
-//! the engine, the street, the weather and the radio of the bars.
+//! the engine, the street, the weather and the radio of the bars. [`water`] says how loud the rivers
+//! and the sea are.
 
 use std::time::Duration;
 
@@ -17,6 +18,7 @@ mod list;
 pub mod ride;
 pub mod street;
 mod volumes;
+mod water;
 
 pub use list::{Group, Sound};
 use list::{TUNE_LEVEL, TUNES};
@@ -125,7 +127,11 @@ impl Plugin for SoundPlugin {
             .init_resource::<Seeds>()
             .add_message::<Heard>()
             .add_message::<AppLifecycle>()
-            .add_plugins((ride::RideSoundsPlugin, street::StreetSoundsPlugin))
+            .add_plugins((
+                ride::RideSoundsPlugin,
+                street::StreetSoundsPlugin,
+                water::WaterSoundsPlugin,
+            ))
             .add_systems(Startup, load)
             .add_systems(Update, (play, hush, end_short_sounds).chain());
     }

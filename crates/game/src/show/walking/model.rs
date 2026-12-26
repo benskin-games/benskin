@@ -2,11 +2,19 @@
 
 use std::{f32::consts::FRAC_PI_2, time::Duration};
 
-use benskin_sim::{checkpoint::Officer, quality::Level};
+use benskin_sim::{
+    checkpoint::Officer,
+    quality::{Level, Platform},
+};
 use bevy::prelude::*;
 
+use super::clips::{
+    ANGER, CARRIED, CATCH_BREATH, DRINK, KNEEL, MEND, PAY, RIDE, SIT, SIT_ORDER, STEER, STOP_ORDER,
+    WAIT, WALLOW, WAVE,
+};
 use crate::{
     client::Passenger,
+    neighbours::Neighbour,
     pedestrians::Pedestrian,
     rider_models::RiderKind,
     street_people::{MECHANIC_WALKS, Worker},
@@ -19,37 +27,8 @@ const RUNS_FROM: f32 = 2.5;
 /// How large a zebu is, as a share of its file. The file is 1.18 m high at the shoulder, and the
 /// zebus of Cameroon are 1.3 to 1.5 m.
 pub(crate) const ZEBU: f32 = 1.15;
-/// A passenger calls a moto-taxi.
-const WAVE: &str = "wave";
-/// A passenger sits behind the driver. The time of this clip is how far the brakes throw them.
-pub(crate) const RIDE: &str = "ride";
-/// A passenger who ran bends down and breathes. Then they stay so.
-pub(crate) const CATCH_BREATH: &str = "catch_breath";
-/// An animal has its muzzle in the water.
-pub(crate) const DRINK: &str = "drink";
-/// The pig rolls in the mud. The clip starts and ends on its feet.
-pub(crate) const WALLOW: &str = "wallow";
 /// How long a head takes to go down to the water, or up again.
 pub(super) const HEAD_GOES_DOWN: Duration = Duration::from_millis(800);
-/// An officer stands, or sits, and holds a hand up for some seconds.
-pub(crate) const STOP_ORDER: &str = "stop_order";
-pub(crate) const SIT_ORDER: &str = "sit_order";
-/// Someone else holds the handlebar of a moto-taxi. The time of this clip is how far it turns.
-pub(crate) const STEER: &str = "steer";
-/// A goat lies on a lap.
-pub(crate) const CARRIED: &str = "carried";
-/// The driver counts the money and hands it over.
-pub(crate) const PAY: &str = "pay";
-/// The driver goes down on one knee.
-pub(crate) const KNEEL: &str = "repair_kneel";
-/// The driver mends the bike, on one knee.
-pub(crate) const MEND: &str = "repair";
-/// Someone sits on a chair.
-pub(crate) const SIT: &str = "sit";
-/// A seller throws her arms up.
-pub(crate) const ANGER: &str = "anger";
-/// Some passengers wait with their hands in front of them.
-pub(crate) const WAIT: &str = "wait_carry";
 
 /// A model that moves.
 #[derive(Component, Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -84,6 +63,8 @@ pub enum Model {
     Passenger(Passenger),
     /// Someone who crosses the street.
     Pedestrian(Pedestrian),
+    /// Someone who lives in the town.
+    Neighbour(Neighbour),
     /// Someone in uniform at a police check.
     Officer(Officer),
     /// The accomplice of a thief in uniform, who looks like anyone.
@@ -136,6 +117,7 @@ impl Model {
             .into_iter()
             .chain(Passenger::ALL.map(Self::Passenger))
             .chain(Pedestrian::ALL.map(Self::Pedestrian))
+            .chain(Neighbour::ALL.map(Self::Neighbour))
             .chain(RiderKind::ALL.map(Self::Rider))
             .chain(Worker::ALL.map(Self::Worker))
     }
@@ -167,6 +149,7 @@ impl Model {
                 Passenger::ManInOpenShirt => "bandit-shirt-disguised",
             },
             Self::Pedestrian(who) => who.name(),
+            Self::Neighbour(who) => who.name(),
             Self::Officer(who) => match who {
                 Officer::Honest => "uniform-honest",
                 Officer::Corrupt => "uniform-corrupt",
@@ -182,10 +165,10 @@ impl Model {
         }
     }
 
-    /// Whether it has a light copy, with fewer triangles. The driver and the small things
-    /// have none, and the light levels never show the animals of [`strays`](crate::strays).
+    /// Whether it has a light copy, with fewer triangles. The driver has none, and
+    /// the light levels never show the animals of [`strays`](crate::strays).
     pub(super) fn has_a_light_copy(self) -> bool {
-        !matches!(self, Self::Driver | Self::Football | Self::Tyre)
+        !matches!(self, Self::Driver)
             && !matches!(self, Self::Cat | Self::Duck | Self::Egret | Self::Donkey | Self::Camel)
     }
 
@@ -199,7 +182,11 @@ impl Model {
         {
             return format!("models/{}-fine.glb", self.name());
         }
-        let is_light = level.is_some_and(Level::is_light) && self.has_a_light_copy();
+        // The package of a phone leaves the other file out: see `scripts/pack-models.mjs`.
+        let is_on_a_phone =
+            matches!(self, Self::Neighbour(_)) && Platform::of_this_build() == Platform::Phone;
+        let is_light =
+            is_on_a_phone || level.is_some_and(Level::is_light) && self.has_a_light_copy();
         format!("models/{}{}.glb", self.name(), if is_light { "-light" } else { "" })
     }
 
@@ -253,7 +240,7 @@ impl Model {
             Self::Officer(Officer::Corrupt) => Some(SIT),
             Self::Officer(_) | Self::Accomplice | Self::Bandit => Some("stand"),
             Self::Handcart | Self::Pusher | Self::PoliceCar | Self::Football | Self::Tyre => None,
-            Self::Rider(_) | Self::Worker(_) => Some("stand"),
+            Self::Rider(_) | Self::Worker(_) | Self::Neighbour(_) => Some("stand"),
         }
     }
 
@@ -273,8 +260,9 @@ impl Model {
             Self::Driver => Some(("walk", 1.44)),
             Self::Passenger(who) => Some(("walk", steps(who).0)),
             Self::Pedestrian(who) => Some(who.walking()),
+            Self::Neighbour(who) => Some(who.walking()),
             Self::Accomplice | Self::Bandit | Self::Rider(_) => Some(("walk", 1.44)),
-            Self::Worker(Worker::Mechanic) => Some(("walk", MECHANIC_WALKS)),
+            Self::Worker(Worker::Mechanic | Worker::Washer) => Some(("walk", MECHANIC_WALKS)),
             Self::Worker(Worker::StallOwner) => Some(("walk", 1.36)),
             Self::Worker(_)
             | Self::Handcart
@@ -300,6 +288,7 @@ impl Model {
             Self::Driver => Some(("run", 5.09)),
             Self::Passenger(who) => Some(("run", steps(who).1)),
             Self::Pedestrian(who) => who.running(),
+            Self::Neighbour(who) => Some(who.running()),
             Self::Accomplice | Self::Bandit => Some(("run", 5.02)),
             Self::Rider(_)
             | Self::Worker(_)
@@ -325,7 +314,7 @@ impl Model {
             Self::Worker(who) => match who {
                 Worker::StallOwner => &[ANGER],
                 Worker::NightGuard => &[SIT],
-                Worker::Mechanic => &[KNEEL, MEND],
+                Worker::Mechanic | Worker::Washer => &[KNEEL, MEND],
                 Worker::GrillCook | Worker::BikeOwner => &[],
             },
             Self::Driver => &[PAY, KNEEL, MEND],
@@ -351,6 +340,7 @@ impl Model {
     pub(crate) fn has_free_hands(self) -> bool {
         match self {
             Self::Pedestrian(who) => who.has_free_hands(),
+            Self::Neighbour(_) => true,
             Self::Passenger(who) => !matches!(who, Passenger::GoatOwner | Passenger::MarketTrader),
             Self::Worker(who) => matches!(who, Worker::BikeOwner),
             _ => false,

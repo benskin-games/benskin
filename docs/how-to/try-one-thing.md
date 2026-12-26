@@ -13,6 +13,10 @@ just demo <module> <unit> <options>
 | `just demo police corrupt` | A corrupt officer, 60 m ahead |
 | `just demo crash wall --speed 60` | The bike rides into a wall by itself, at 60 km/h |
 | `just demo weather rain --hour 20 --at market` | Rain in the evening at the market |
+| `just demo weather flood` | The brook right after a torrential rain: too deep to ride through |
+| `just demo place start --map mountain-town` | The start of another map |
+| `just demo place market --nights 14` | The market after 14 nights have [changed the town](../reference/map.md#how-a-town-changes) |
+| `just demo place start --at 0,160,0,20` | Any spot: `x` and `z`, then those of a spot to look at |
 
 The street is empty, except for what you try. Add `--busy` for the people and vehicles of a normal game.
 

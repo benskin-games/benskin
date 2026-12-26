@@ -10,6 +10,7 @@ use crate::{
     bike::Bike,
     cars::CarsPlugin,
     client::{Client, Passenger},
+    ground::Town,
     parts::{Damage, Smashed},
     police::{Check, PolicePlugin},
     riders::{RidersPlugin, Waving},
@@ -36,7 +37,7 @@ fn started(line: &str) -> (App, Scene) {
     app.add_plugins((MinimalPlugins, TransformPlugin, SimulationPlugin))
         .add_plugins((RidersPlugin, PolicePlugin, TheftPlugin, CarsPlugin, StirPlugin))
         .insert_resource(TimeUpdateStrategy::ManualDuration(Duration::from_micros(15_625)));
-    stage(&mut app, unit, |scene| options.change(scene));
+    stage(&mut app, unit, options.map, |scene| options.change(scene));
     app.finish();
     app.cleanup();
     let scene = app.world().resource::<Scene>().clone();
@@ -94,7 +95,7 @@ fn every_part_client_party_and_place_has_a_unit() {
     assert!(known.clone().all(|who| seated.contains(&who)), "{seated:?}");
     assert_eq!(units("crossing").len(), Kind::ALL.len());
     for name in ["crossroads", "market", "bus-station", "police-check", "estate", "lowland"] {
-        assert_ne!(place::start(name), Some(place::Start::default()), "{name}");
+        assert_ne!(place::start(name, Region::default()), Some(place::Start::default()), "{name}");
     }
     let map = crate::street::map();
     assert!(map.places.iter().any(|place| place.kind == PlaceKind::Market));
@@ -103,12 +104,13 @@ fn every_part_client_party_and_place_has_a_unit() {
 #[test]
 fn the_options_change_what_the_unit_chose() {
     let line = "bike seat --hour 20.5 --weather rain --at market --speed 36 --broken wheel,tail-lamp \
-                --kit padlock --money -500 --busy";
+                --kit padlock --money -500 --busy --nights 3";
     let (mut app, scene) = started(line);
     assert_eq!((scene.hour, scene.money, scene.busy), (20.5, -500, true));
     assert!((scene.speed.unwrap() - 10.0).abs() < 1e-3);
     app.update();
     let world = app.world_mut();
+    assert_eq!(world.resource::<crate::ground::Town>().0.days.nights, 3);
     let (place, damage) =
         world.query_filtered::<(&Transform, &Damage), With<Bike>>().single(world).unwrap();
     assert!(place.translation.xz().distance(scene.start.at) < 0.5, "{place:?}");
@@ -123,7 +125,7 @@ fn a_word_that_nobody_knows_is_refused_with_what_there_is() {
     assert!(refusal("police cook").contains("corrupt"));
     assert!(refusal("police honest --colour red").contains("--weather"));
     assert!(refusal("police honest --hour").contains("needs a value"));
-    assert!(refusal("police honest --hour 30").contains("from 7 to 22"));
+    assert!(refusal("police honest --hour 30").contains("from 0 to 24"));
     assert!(refusal("police honest --broken roof").contains("tail-lamp"));
     assert!(refusal("police honest --at moon").contains("market"));
     assert!(refusal("police honest --after 3").contains("--picture"));
@@ -194,6 +196,14 @@ fn the_bike_smashes_a_bench_and_a_stall_by_itself() {
         wait(&mut app, 4.0);
         assert!(app.world().resource::<Hits>().0 > 0, "{line} hits nothing");
     }
+}
+
+#[test]
+fn a_demo_starts_at_any_spot_of_any_map() {
+    let (app, scene) = started("place start --map mountain-town --at 0,160,0,20");
+    assert_eq!(app.world().resource::<Town>().0.region, Region::MountainTown);
+    assert_eq!(scene.start, place::Start { at: Vec2::new(0.0, 160.0), towards: Vec2::NEG_Y });
+    assert!(refusal("place start --map moon").contains("mountain-town"));
 }
 
 #[test]

@@ -62,9 +62,16 @@ pub struct Placed(pub ObjectKind);
 pub struct Parked(pub VehicleKind);
 
 /// What people keep beside their house. Its origin is on the ground in its middle, and its front
-/// looks towards `+z`. The light levels leave it out, so nobody hits what they cannot see.
+/// looks towards `+z`. The light levels leave out what [`is_scenery`] names, so nobody hits what they
+/// cannot see.
 #[derive(Component)]
 pub struct Beside(pub Clutter);
+
+/// Whether this is only there for the eye. The player pays at the water of a washer, so that stands
+/// there on every level.
+pub(crate) fn is_scenery(kind: Clutter) -> bool {
+    kind != Clutter::Wash
+}
 
 /// Something that may stand on the map.
 enum Thing {
@@ -102,6 +109,13 @@ pub(crate) struct Things {
 }
 
 impl Things {
+    /// A town that has nothing but this building.
+    #[cfg(test)]
+    pub(crate) fn only(building: Building) -> Self {
+        let at = building.area.middle().into();
+        Self { all: vec![(at, Thing::Building(building), None)], ..default() }
+    }
+
     /// Takes something off the map until the next day. Says whether it was there.
     pub(crate) fn lose(&mut self, entity: Entity) -> bool {
         let Some(number) = self.all.iter().position(|it| it.2 == Some(entity)) else {
@@ -202,7 +216,7 @@ fn appear(
     let mut missing = Vec::new();
     for (number, (at, thing, entity)) in things.all.iter_mut().enumerate() {
         let near = thing.band().is_near(entity.is_some(), at.distance(player))
-            && !(is_light && matches!(thing, Thing::Kept(_)));
+            && !(is_light && matches!(thing, Thing::Kept(it) if is_scenery(it.kind)));
         match *entity {
             Some(old) if !near => {
                 commands.entity(old).despawn();

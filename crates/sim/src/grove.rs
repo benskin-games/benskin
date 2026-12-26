@@ -4,10 +4,12 @@
 //!
 //! What people plant beside their street is in [`Map::objects`]. Lengths are in metres.
 
+mod grass;
+
 use fastrand::Rng;
 
 use crate::{
-    arena::Arena,
+    arena::{self, Arena},
     clutter::clutter,
     map::{
         Area, Building, BuildingKind, HALF_WIDTH, Life, Lot, Map, ObjectKind, PlaceKind, Street,
@@ -16,7 +18,14 @@ use crate::{
     power::{Network, high::Pylon},
     region::RegionKind,
     relief::noise,
+    verge::BEACH,
+    water::Waters,
 };
+
+mod plant;
+
+pub use plant::Plant;
+use plant::spread_of_a_plant;
 
 /// Side of a square that has one tree or none, and of one that has one low plant or none.
 const TREE_EVERY: f32 = 5.0;
@@ -32,6 +41,10 @@ const FROM_THE_BORDER: f32 = 2.2;
 const BELT: (f32, f32) = (13.0, 24.0);
 /// Free ground around a trunk that stands there already.
 const BESIDE_A_TRUNK: f32 = 2.2;
+/// Trees stand on a bank down to this height.
+const ROOTS: f32 = -0.45;
+/// Trees follow a river: up to the first distance from its bank, they stand this thick.
+const ALONG_A_RIVER: (f32, f32) = (5.0, 0.7);
 /// Free ground around the way of a shortcut, and around the middle of a market.
 const BESIDE_A_WAY: f32 = 1.2;
 const AROUND_A_MARKET: f32 = 22.0;
@@ -52,60 +65,18 @@ const PATCHES: [(f32, f32); 2] = [(34.0, 0.7), (11.0, 0.3)];
 /// People plant what they eat up to this distance from a house.
 const GARDEN: f32 = 14.0;
 
-/// High grass starts at the first distance from the middle of a street, and is full from the second
-/// one on.
-const GRASS_BESIDE_A_STREET: (f32, f32) = (HALF_WIDTH + 3.2, HALF_WIDTH + 6.5);
-/// The same from a wall, from ground that stays free, and from the edge of the ground.
-const GRASS_BESIDE_A_WALL: (f32, f32) = (0.35, 1.0);
-const GRASS_BESIDE_FREE_GROUND: (f32, f32) = (0.1, 1.2);
-const GRASS_BESIDE_THE_BORDER: (f32, f32) = (1.1, 2.0);
-
 /// How wild the ground beside a street is, from 0 to 1.
 fn wildness(life: Life) -> f32 {
     match life {
+        // Gardeners cut whatever grows by itself on a lawn.
+        Life::Ministries => 0.1,
         Life::Trade | Life::Station => 0.3,
         Life::Axis | Life::Avenue | Life::NewHomes => 0.4,
         Life::Estate | Life::OldHomes | Life::Crafts => 0.45,
-        Life::Homes => 0.55,
+        Life::Homes | Life::Hamlet => 0.55,
         Life::Quiet => 0.8,
         Life::Lowland | Life::OpenRoad => 0.9,
-    }
-}
-
-/// How far its leaves reach from its middle, at its usual size.
-fn spread(kind: ObjectKind) -> f32 {
-    match kind {
-        ObjectKind::LargeTree | ObjectKind::Palm => 3.9,
-        ObjectKind::BananaPlant => 2.8,
-        ObjectKind::SmallTree => 2.3,
-        _ => 1.2,
-    }
-}
-
-/// A plant of a grove.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct Plant {
-    /// What it is: one of the kinds that people plant too.
-    pub kind: ObjectKind,
-    /// Its foot.
-    pub at: (f32, f32),
-    /// Its size, as a share of the usual one.
-    pub size: f32,
-    /// Which way it looks, as a share of a whole turn.
-    pub turn: f32,
-}
-
-impl Plant {
-    /// How far its leaves reach from its foot.
-    #[must_use]
-    pub fn spread(&self) -> f32 {
-        spread(self.kind) * self.size
-    }
-
-    /// Half the width of its trunk, if it stops a bike.
-    #[must_use]
-    pub fn trunk(&self) -> Option<f32> {
-        self.kind.trunk().map(|(half, ..)| half * self.size)
+        Life::Forest => 1.0,
     }
 }
 
@@ -126,6 +97,8 @@ pub struct Groves {
     planted: Vec<(f32, f32)>,
     /// Ground that stays free.
     free: Vec<Lot>,
+    /// Nothing grows in them or on a beach.
+    waters: Waters,
 }
 
 impl Groves {
@@ -172,7 +145,9 @@ impl Groves {
                 .chain(ways.map(|it| it.grown(BESIDE_A_WAY)))
                 .chain(doors)
                 .chain(stadium)
+                .chain(arena::pitches(&buildings))
                 .collect(),
+            waters: map.waters.clone(),
         }
     }
 
@@ -197,6 +172,7 @@ impl Groves {
             houses: some(&self.houses),
             planted: self.planted.iter().filter(|it| near.contains(it.0, it.1)).copied().collect(),
             free: some(&self.free),
+            waters: self.waters.within(&near),
         }
     }
 
@@ -210,37 +186,6 @@ impl Groves {
     #[must_use]
     pub fn low_plants(&self, area: &Area) -> Vec<Plant> {
         self.grown(area, LOW_PLANT_EVERY, |part, place, rng| part.low_plant(place, rng))
-    }
-
-    /// How high the grass is here, as a share of the highest one: nothing on ground that people use,
-    /// and more the further away it is. Nobody cuts it, so it fills every gap between two houses.
-    #[must_use]
-    pub fn high_grass(&self, x: f32, z: f32) -> f32 {
-        if !self.ground.iter().any(|it| it.contains(x, z)) {
-            return 0.0;
-        }
-        let beside = |(from, to): (f32, f32), away: f32| smooth(from, to, away);
-        let mut high: f32 = 1.0;
-        for street in &self.streets {
-            let place = street.locate(x, z);
-            high = high.min(beside(GRASS_BESIDE_A_STREET, place.across.abs().max(place.beyond)));
-        }
-        for (lots, edge) in
-            [(&self.solid, GRASS_BESIDE_A_WALL), (&self.free, GRASS_BESIDE_FREE_GROUND)]
-        {
-            for lot in lots {
-                high = high.min(beside(edge, lot.distance(x, z)));
-            }
-        }
-        for border in &self.border {
-            high = high.min(beside(GRASS_BESIDE_THE_BORDER, border.distance(x, z)));
-        }
-        if high == 0.0 {
-            return 0.0;
-        }
-        // Lower and higher places, and few bare ones.
-        let patches = noise(self.seed ^ 0x2f, x / 7.0, z / 7.0);
-        high * (0.8 + 0.6 * patches).clamp(0.0, 1.0)
     }
 
     /// Asks each square of a net over this part of the map for its plant.
@@ -324,7 +269,9 @@ impl Groves {
         let grove = (wild * 1.35 - 0.3 + 1.1 * patches.sum::<f32>()).clamp(0.0, 0.92);
         let border = self.border.iter().map(|it| it.distance(x, z)).fold(f32::MAX, f32::min);
         let belt = 0.95 * (1.0 - smooth(BELT.0, BELT.1, border));
-        grove.max(belt)
+        let (near, along) = ALONG_A_RIVER;
+        let river = if self.waters.is_beside_a_river(x, z, near) { along } else { 0.0 };
+        grove.max(belt).max(river)
     }
 
     fn has_room(&self, plant: &Plant) -> bool {
@@ -339,13 +286,9 @@ impl Groves {
             && self.solid.iter().chain(&self.cables).all(|it| it.distance(x, z) > spread)
             && self.free.iter().all(|it| it.distance(x, z) > 0.4)
             && self.planted.iter().all(|at| (at.0 - x).hypot(at.1 - z) > BESIDE_A_TRUNK)
+            && self.waters.bed(x, z) > ROOTS
+            && self.waters.out_at_sea(x, z) < -BEACH.0
     }
-}
-
-/// How far a plant reaches, or `None` for what does not grow.
-fn spread_of_a_plant(kind: ObjectKind) -> Option<f32> {
-    use ObjectKind::{BananaPlant, Bush, LargeTree, Palm, SmallTree};
-    matches!(kind, LargeTree | SmallTree | Palm | BananaPlant | Bush).then(|| spread(kind))
 }
 
 /// The ground in front of a building.

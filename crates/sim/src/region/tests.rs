@@ -1,7 +1,9 @@
 use super::*;
 use crate::{
+    clutter::{Clutter, clutter},
     destination::Destinations,
-    map::{Hill, Place, PlaceKind},
+    map::{BuildingKind, Hill, Life, Lot, Place, PlaceKind, Street},
+    spots::careful_speed,
     waiting::WaitingPlaces,
 };
 
@@ -22,6 +24,13 @@ fn every_key_leads_back_to_its_map() {
         assert_eq!(Region::from_key(region.key()), Some(region));
     }
     assert_eq!(Region::from_key("the moon"), None);
+}
+
+#[test]
+fn every_town_and_village_has_a_name_and_no_road_has_one() {
+    for region in Region::ALL {
+        assert_eq!(region.name().is_some(), region.kind() != RegionKind::Road, "{region:?}");
+    }
 }
 
 #[test]
@@ -144,6 +153,47 @@ fn a_tired_engine_climbs_every_hill() {
 }
 
 #[test]
+fn no_two_hills_overlap_or_the_road_would_be_steeper_than_each_of_them_says() {
+    for (region, map) in others() {
+        for (at, hill) in map.hills.iter().enumerate() {
+            let apart = |it: &Hill| far(it.middle, hill.middle) >= it.radius + hill.radius;
+            assert!(map.hills[..at].iter().all(apart), "{region:?}: {hill:?}");
+        }
+    }
+}
+
+#[test]
+fn the_market_of_mbouda_is_the_largest_of_all_and_sells_cattle_too() {
+    let sheds =
+        |map: &Map| map.buildings().iter().filter(|it| it.kind == BuildingKind::MarketShed).count();
+    let mbouda = Map::of(Region::MarketTown, SEED);
+    assert!(sheds(&mbouda) >= 30, "{}", sheds(&mbouda));
+    for region in Region::ALL.into_iter().filter(|it| *it != Region::MarketTown) {
+        assert!(sheds(&Map::of(region, SEED)) < sheds(&mbouda) / 2, "{region:?}");
+    }
+    let kinds: Vec<_> = mbouda.markets().map(|place| place.kind).collect();
+    assert_eq!(kinds, [PlaceKind::Market, PlaceKind::CattleMarket]);
+}
+
+#[test]
+fn the_old_tracks_of_the_second_road_are_short_but_slower_for_a_careful_driver() {
+    let map = Map::of(Region::SecondRoad, SEED);
+    let places = Destinations::of(&map);
+    let road = map.streets[0];
+    let before = |at| {
+        let is_there = |it: &&Street| it.lane == road.lane && it.from == at;
+        map.streets.iter().find(is_there).unwrap().before
+    };
+    for (from, to) in [((260.0, -670.0), (380.0, -190.0)), ((-220.0, -200.0), (-220.0, 310.0))] {
+        let (track, around) = (places.metres(from, to), before(to) - before(from));
+        assert!(around - track > 250.0, "{track} m, and {around} m around");
+        let middle = map.streets.iter().find(|it| it.from == from && it.lane != road.lane).unwrap();
+        let seconds = |metres: f32, quality| metres / careful_speed(quality);
+        assert!(seconds(track, middle.quality) > 1.1 * seconds(around, road.quality));
+    }
+}
+
+#[test]
 fn the_main_street_of_a_town_lies_where_the_other_riders_look_for_it() {
     for (region, map) in others() {
         let main: Vec<_> = map.streets.iter().filter(|street| street.main).collect();
@@ -159,7 +209,7 @@ fn a_town_has_clients_work_for_a_driver_and_a_market() {
         assert!(map.kiosk.is_some() && map.workshop.is_some(), "{region:?}");
         assert!(map.markets().count() > 0, "{region:?}");
         let places = Destinations::of(&map);
-        assert!(places.choose((0.0, 0.0), 0.5).is_some(), "{region:?}");
+        assert!(places.choose((0.0, 0.0), [0.5, 0.5]).is_some(), "{region:?}");
         assert_ne!(WaitingPlaces::of(&map), WaitingPlaces::of(&Map { streets: Vec::new(), ..map }));
     }
 }
@@ -173,4 +223,38 @@ fn what_stands_in_the_mountain_town_leaves_its_counters_free() {
     }
     // Every landmark of a place is a line in `map/landmark.rs`.
     assert!(!map.places.iter().any(|Place { kind, .. }| *kind == PlaceKind::Toll));
+}
+
+#[test]
+fn cars_stay_on_the_roads_of_every_map() {
+    for region in Region::ALL {
+        let map = Map::of(region, SEED);
+        for lane in crate::cars::lanes(&map) {
+            for along in
+                (-2_000..2_000_i16).step_by(5).map(f32::from).filter(|it| lane.goes_on(*it))
+            {
+                let (x, z) = lane.at(along);
+                let is_on = |street: &Street| {
+                    let place = street.locate(x, z);
+                    // The outer side of a bend is round.
+                    place.across.hypot(place.beyond) < street.half_width
+                };
+                assert!(map.streets.iter().any(is_on), "{region:?}: {x}, {z}");
+            }
+        }
+    }
+}
+
+#[test]
+fn traders_lay_out_their_goods_beside_the_main_street_of_the_market_town() {
+    let map = Map::of(Region::MarketTown, SEED);
+    let traders = |street: &&Street| street.main && street.life == Life::Trade;
+    let main: Vec<&Street> = map.streets.iter().filter(traders).collect();
+    let is_beside = |area: &Lot| main.iter().any(|street| street.area(10.0).overlaps(*area));
+    let buildings = map.buildings();
+    let goods = buildings.iter().filter(|it| it.kind == BuildingKind::Goods);
+    let goods = goods.filter(|it| is_beside(&it.area)).count();
+    let pitches = clutter(&map).into_iter().filter(|it| matches!(it.kind, Clutter::Market(_)));
+    let pitches = pitches.filter(|it| is_beside(&it.area)).count();
+    assert!(goods >= 5 && pitches >= 20, "{goods} goods and {pitches} pitches");
 }

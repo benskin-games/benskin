@@ -1,19 +1,29 @@
-//! How a car, a taxi or a minibus drives on the main roads. Free of any engine.
+//! How a car, a taxi or a minibus drives on the large roads. Free of any engine.
 //!
 //! A driver keeps to the right, never overtakes and never leaves their line. They stop for whatever
 //! is in front of them, and wait until it is gone. Lengths are in metres, times in seconds and
 //! speeds in metres per second.
 
-use fastrand::Rng;
+use crate::{crossing::Who, map::VehicleKind, slip};
 
-use crate::{
-    crossing::Who,
-    map::{Life, Map, Street, VehicleKind},
-    slip,
-};
+mod lane;
 
-/// What drives, one of each. Each one leaves half of the road free.
-pub const DRIVES: [VehicleKind; 3] = [VehicleKind::Taxi, VehicleKind::Minibus, VehicleKind::Car];
+pub use lane::{Lane, appears, lanes};
+
+/// What drives, in this order, again and again. Each one leaves half of the road free. Those that
+/// a low level shows come first, and most cars of a town are taxis.
+pub const DRIVES: [VehicleKind; 10] = [
+    VehicleKind::Taxi,
+    VehicleKind::Minibus,
+    VehicleKind::Car,
+    VehicleKind::Taxi,
+    VehicleKind::Taxi,
+    VehicleKind::Pickup,
+    VehicleKind::Hatchback,
+    VehicleKind::Taxi,
+    VehicleKind::StationWagon,
+    VehicleKind::Truck,
+];
 
 /// From the middle of the road to the middle of a car.
 pub const LINE: f32 = 2.2;
@@ -56,108 +66,14 @@ pub const LOST: f32 = 180.0;
 const LOST_WHEN_STUCK: f32 = 90.0;
 /// How long a car waits before it may go away sooner.
 const PATIENCE: f32 = 20.0;
-/// Two cars never appear closer to each other than this.
-const APART: f32 = 40.0;
+/// Nearer than this to the player, no car appears even when the street fills at once.
+const FILLS_FROM: f32 = 45.0;
+/// Two cars in one lane never appear closer to each other than this, in metres.
+const APART: f32 = 25.0;
+/// Nor to a car that comes the other way, in metres.
+const APART_FROM_OPPOSITE: f32 = 9.0;
 /// No car drives this close to the end of a road.
 const BEFORE_THE_END: f32 = 10.0;
-
-/// The way of the cars in one direction of a main road.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct Lane {
-    /// Whether the road goes along `x`. If not, it goes along `z`.
-    pub is_across: bool,
-    /// The way the cars go along that axis: 1 or -1.
-    pub towards: f32,
-    /// The middle of the lane, on the other axis.
-    line: f32,
-    /// The lowest and the highest place, on the axis of the road.
-    ends: (f32, f32),
-}
-
-impl Lane {
-    /// The point of the lane at this place on the axis of its road.
-    #[must_use]
-    pub fn at(&self, along: f32) -> (f32, f32) {
-        if self.is_across { (along, self.line) } else { (self.line, along) }
-    }
-
-    /// Which way the cars look.
-    #[must_use]
-    pub fn ahead(&self) -> (f32, f32) {
-        if self.is_across { (self.towards, 0.0) } else { (0.0, self.towards) }
-    }
-
-    /// The place of a point along the axis of the road, and how far it is from the lane.
-    #[must_use]
-    pub fn locate(&self, (x, z): (f32, f32)) -> (f32, f32) {
-        let (along, across) = if self.is_across { (x, z) } else { (z, x) };
-        (along, across - self.line)
-    }
-
-    /// Whether the road goes on there.
-    #[must_use]
-    pub fn goes_on(&self, along: f32) -> bool {
-        (self.ends.0..=self.ends.1).contains(&along)
-    }
-}
-
-/// Whether a street goes along `x`. The main roads are straight: along `x` or along `z`.
-fn is_across(street: &Street) -> bool {
-    street.ahead().1.abs() < street.ahead().0.abs()
-}
-
-/// The lanes of the main roads: two for the main street with the road out, two for each heavy axis.
-#[must_use]
-pub fn lanes(map: &Map) -> Vec<Lane> {
-    let mut roads: Vec<(bool, f32, (f32, f32))> = Vec::new();
-    let drives = |it: &&Street| it.main || it.life == Life::Axis;
-    for street in map.streets.iter().filter(drives) {
-        let is_across = is_across(street);
-        let (from, to) = (street.from, street.to);
-        let (middle, one, other) =
-            if is_across { (from.1, from.0, to.0) } else { (from.0, from.1, to.1) };
-        let ends = (one.min(other), one.max(other));
-        // Streets that follow each other are one road.
-        let joined = roads.iter_mut().find(|(across, line, it)| {
-            (*across, *line) == (is_across, middle) && it.0 <= ends.1 && ends.0 <= it.1
-        });
-        match joined {
-            Some((.., it)) => *it = (it.0.min(ends.0), it.1.max(ends.1)),
-            None => roads.push((is_across, middle, ends)),
-        }
-    }
-    let both_ways = roads.into_iter().flat_map(|(is_across, middle, (low, high))| {
-        [1.0, -1.0].map(|towards| Lane {
-            is_across,
-            towards,
-            // The right of someone who looks towards +z is at -x, and towards +x it is at +z.
-            line: middle + if is_across { towards } else { -towards } * LINE,
-            ends: (low + BEFORE_THE_END, high - BEFORE_THE_END),
-        })
-    });
-    both_ways.collect()
-}
-
-/// Where a car appears next: a lane, and the place along it. It is always [`APPEARS`] from the
-/// player, on the road that the player is on or near, and away from the other cars. `None` when no
-/// place is good now.
-#[must_use]
-pub fn appears(
-    lanes: &[Lane],
-    player: (f32, f32),
-    others: &[(f32, f32)],
-    rng: &mut Rng,
-) -> Option<(usize, f32)> {
-    let lane = rng.choice(0..lanes.len())?;
-    let (along, across) = lanes[lane].locate(player);
-    let reach = (APPEARS * APPEARS - across * across).sqrt();
-    // Three out of four come towards the player.
-    let before = if rng.f32() < 0.75 { -1.0 } else { 1.0 };
-    let place = along + before * lanes[lane].towards * reach;
-    let at = lanes[lane].at(place);
-    let is_free = others.iter().all(|other| (other.0 - at.0).hypot(other.1 - at.1) >= APART);
-    (reach.is_finite() && lanes[lane].goes_on(place) && is_free).then_some((lane, place))
-}
 
 /// Something in front of a car.
 #[derive(Debug, Clone, Copy, PartialEq)]

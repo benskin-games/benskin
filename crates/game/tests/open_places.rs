@@ -19,6 +19,8 @@ use bevy::{prelude::*, time::TimeUpdateStrategy};
 const FRAMES_PER_SECOND: f32 = 64.0;
 /// The most buildings of one kind that a test tries. Something may stand in the way of one.
 const TRIES: usize = 6;
+/// How long the driver may take to get off or on, in seconds.
+const GETS_OFF: f32 = 1.6;
 
 struct Street(App);
 
@@ -116,7 +118,7 @@ impl Street {
     fn walk(&mut self, from: Vec2, ahead: Vec2, seconds: f32) -> Vec3 {
         self.put_the_bike(from, ahead);
         self.0.world_mut().write_message(ChangeSeat);
-        self.wait(0.2);
+        self.wait(GETS_OFF);
         let y = self.0.world().resource::<Shape>().0.height(from.x, from.y) + HEIGHT / 2.0;
         let world = self.0.world_mut();
         let mut walkers = world.query::<(&mut Position, &mut OnFoot)>();
@@ -137,7 +139,7 @@ impl Street {
         }
         self.wait(0.1);
         self.0.world_mut().write_message(ChangeSeat);
-        self.wait(0.1);
+        self.wait(GETS_OFF);
         end
     }
 }
@@ -169,6 +171,15 @@ fn a_bike_rides_into_the_places_that_look_open() {
             Vec2::NEG_Y,
             Vec2::new(0.0, -6.0),
             4.0,
+        ),
+        // Between two posts, up to the basin.
+        (
+            BuildingKind::MosqueWash,
+            None,
+            Vec2::new(-1.35, 7.0),
+            Vec2::NEG_Y,
+            Vec2::new(-1.35, 1.9),
+            0.9,
         ),
         (
             BuildingKind::PassageHouse,

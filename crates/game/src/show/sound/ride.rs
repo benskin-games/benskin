@@ -20,6 +20,7 @@ use crate::{
     crossing::Scared,
     ground::Town,
     hazard::Puddle,
+    kick::KickLanded,
     noise::{Clash, Noise},
     parts::PartBroke,
     riders::{Touched, Waving},
@@ -50,6 +51,8 @@ const CALLS_FROM: f32 = 16.0;
 const BARKS_EVERY: (f32, f32) = (18.0, 50.0);
 /// From this hour, the dogs answer each other.
 const DOGS_WAKE: f32 = 18.5;
+/// And until 6:00, on a clock that goes on after midnight.
+const DOGS_SLEEP: f32 = 30.0;
 /// A dog growls at a driver who stays this long in the dark, in seconds.
 const TOO_LONG: f32 = 6.0;
 /// A bike slower than this has stopped, in metres per second.
@@ -66,13 +69,24 @@ impl Plugin for RideSoundsPlugin {
             .add_message::<Noise>()
             .add_message::<Clash>()
             .add_message::<Bitten>()
+            .add_message::<KickLanded>()
             .add_message::<Befriended>()
             .add_message::<Robbed>()
             .add_message::<News>()
             .add_systems(FixedUpdate, (hits, splash).after(bike::drive))
             .add_systems(
                 Update,
-                (breaks, voices, calls, thief, dogs, (noises, clashes).after(dogs), growl, greet)
+                (
+                    breaks,
+                    voices,
+                    calls,
+                    thief,
+                    dogs,
+                    (noises, clashes).after(dogs),
+                    growl,
+                    greet,
+                    kicks,
+                )
                     .before(super::play),
             );
     }
@@ -175,6 +189,15 @@ fn clashes(mut clashes: MessageReader<Clash>, mut heard: MessageWriter<Heard>) {
             );
         }
     }
+}
+
+/// A shoe on fur: soft and deep.
+fn kicks(mut landed: MessageReader<KickLanded>, mut heard: MessageWriter<Heard>) {
+    heard.write_batch(
+        landed
+            .read()
+            .map(|kick| Heard::from(Sound::HitLight, kick.at).with_strength(0.45).with_pitch(0.7)),
+    );
 }
 
 /// The files that play together for a crash: how strong and how high each one is.
@@ -280,7 +303,7 @@ fn dogs(
     (mut next, mut still): (Local<f32>, Local<f32>),
     (mut heard, mut noises): (MessageWriter<Heard>, MessageWriter<Noise>),
 ) {
-    if day.hour() < DOGS_WAKE {
+    if !(DOGS_WAKE..DOGS_SLEEP).contains(&day.hour()) {
         *next = BARKS_EVERY.0;
         return;
     }

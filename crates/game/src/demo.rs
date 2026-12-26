@@ -13,12 +13,15 @@ use bevy::{
     app::MainScheduleOrder, ecs::schedule::ScheduleLabel, prelude::*, window::PrimaryWindow,
 };
 
+use benskin_sim::region::Region;
+
 use crate::{
     adapters::{MemoryStore, platform_store},
     app,
     ports::TextStore,
 };
 
+mod bar;
 mod bike;
 mod clients;
 mod command;
@@ -65,10 +68,12 @@ const MODULES: &[Module] = &[
         what: "Animals who attack, flee or make friends",
         units: street::ANIMALS,
     },
+    Module { name: "bar", what: "The driver visits a bar", units: bar::UNITS },
     Module { name: "bike", what: "Broken parts and things on the bike", units: bike::UNITS },
     Module { name: "client", what: "Who rides or waits", units: clients::UNITS },
     Module { name: "crash", what: "The bike rides into something by itself", units: crash::UNITS },
     Module { name: "crossing", what: "Who crosses the street", units: street::CROSSINGS },
+    Module { name: "people", what: "Those who live in the town", units: street::PEOPLE },
     Module { name: "place", what: "Where the ride starts", units: place::UNITS },
     Module { name: "police", what: "A check, 60 m ahead", units: police::UNITS },
     Module { name: "theft", what: "The bike is parked, and a thief comes", units: theft::UNITS },
@@ -94,7 +99,7 @@ pub fn main() -> AppExit {
         Ok(Command::Show { name, unit, options }) => {
             let store = |name: &str| copy_of(name, options.tier.map(|tier| tier.name()));
             let mut app = app::build(store);
-            stage(&mut app, unit, |scene| options.change(scene));
+            stage(&mut app, unit, options.map, |scene| options.change(scene));
             app.add_systems(
                 Startup,
                 move |mut window: Single<&mut Window, With<PrimaryWindow>>| {
@@ -114,11 +119,11 @@ pub fn main() -> AppExit {
 }
 
 /// Adds the unit to a game, once `change` had its say about the scene.
-fn stage(app: &mut App, unit: &Unit, change: impl FnOnce(&mut Scene)) {
+fn stage(app: &mut App, unit: &Unit, region: Option<Region>, change: impl FnOnce(&mut Scene)) {
     app.init_schedule(Stage);
     app.world_mut().resource_mut::<MainScheduleOrder>().insert_startup_after(PostStartup, Stage);
     ready::add(app);
-    let mut scene = Scene::default();
+    let mut scene = Scene { region: region.unwrap_or_default(), ..default() };
     // The unit fills the empty street, so it comes after.
     scene::empty_the_street(app);
     (unit.stage)(app, &mut scene);

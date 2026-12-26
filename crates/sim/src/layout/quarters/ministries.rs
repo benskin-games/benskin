@@ -1,35 +1,18 @@
-//! The ministries, north of the new quarter: broad avenues between large buildings.
+//! The ministries, north of the new quarter: broad avenues between large buildings, and a roundabout
+//! 20 metres wide on each side of its middle, which has the carved poles.
 
-use super::{Area, Quarter, Zone, lane};
-use crate::{
-    map::{Layout, Life, Place, PlaceKind},
-    soil::Soil,
-};
+use super::Standing;
+use crate::map::BuildingKind;
 
-/// Its ground.
-const AREA: Area = Area { low: (90.0, -620.0), high: (550.0, -200.0) };
-
-pub(super) fn quarter() -> Quarter {
-    let lanes = vec![
-        // The avenue. It bends around the quarter, and the police know it.
-        lane(
-            &[(480.0, -150.0), (480.0, -390.0), (400.0, -470.0), (400.0, -650.0)],
-            0.95,
-            Life::Avenue,
-        ),
-        // Straight through, but broken and dark.
-        lane(
-            &[(480.0, -310.0), (360.0, -320.0), (240.0, -470.0), (240.0, -650.0)],
-            0.15,
-            Life::OldHomes,
-        ),
-        lane(
-            &[(120.0, -650.0), (120.0, -470.0), (120.0, -310.0), (240.0, -290.0), (360.0, -320.0)],
-            0.5,
-            Life::Homes,
-        ),
-        lane(&[(120.0, -470.0), (400.0, -470.0)], 0.7, Life::Homes),
-    ];
-    let places = vec![Place { kind: PlaceKind::Ministries, at: (400.0, -470.0) }];
-    Quarter { places, zone: Zone { area: AREA, layout: Layout::Grid, soil: Soil::Laterite }, lanes }
-}
+/// What stands at one spot. The tower is the landmark, in `layout/large_town.rs`.
+pub(super) const STANDING: [Standing; 3] = [
+    // The middle of the roundabout.
+    Standing { kind: BuildingKind::CarvedPoles, at: (400.0, -470.0), towards: (0.0, 1.0) },
+    Standing { kind: BuildingKind::CouncilHall, at: (390.4, -419.9), towards: (-0.8270, -0.5622) },
+    // A ministry that stands alone, among the houses in the west. Nobody cleans around it.
+    Standing {
+        kind: BuildingKind::MinistryOffice,
+        at: (182.9, -570.7),
+        towards: (-0.3473, 0.9378),
+    },
+];

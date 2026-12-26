@@ -8,6 +8,7 @@ use avian3d::prelude::*;
 use benskin_sim::{
     crash::Obstacle,
     crossing::{self as rule, Kind, Member, Party, Who, scare},
+    lying::Lying,
 };
 use benskin_streaming::domain::near::Band;
 use bevy::prelude::*;
@@ -99,6 +100,13 @@ impl Crossing {
         }
     }
 
+    /// The driver kicks this body over, when it is one of them.
+    pub(crate) fn knock_over(&mut self, who: Entity, thrown: Vec3, lying: Lying) {
+        if let Some(index) = self.bodies.iter().position(|&body| body == who) {
+            self.party.knock_over(index, (thrown.x, thrown.z), lying);
+        }
+    }
+
     /// Everyone on the road, with their place along the street.
     pub(crate) fn on_the_road(&self) -> impl Iterator<Item = (&Member, f32)> {
         let on_the_road = self.party.members().iter().filter(|member| member.is_on_the_road());
@@ -146,9 +154,10 @@ pub(crate) fn spawn(
     shape: Res<Shape>,
 ) {
     let Crossings { seed, parties } = *crossings;
-    // They cross the main street, as far from both of its ends.
-    let Some((far, near)) = town.0.main_street() else { return };
-    let half = street::HALF_LENGTH.min(near).min(-far) - END;
+    if town.0.main_street().is_none() {
+        return;
+    }
+    let half = street::HALF_LENGTH - END;
     let homes = seeds.with(Behaviour::PlacesOfCrossings, seed);
     let seed = seeds.with(Behaviour::Crossings, seed);
     let places = rule::places(&town.0, homes, parties, half, CLEAR);
@@ -303,7 +312,9 @@ pub(crate) fn cross(
                         thrown,
                         lying: down.lying,
                     });
-                    if let Some((bike, _, velocity, _)) = near_bikes().nth(down.by) {
+                    if let Some((bike, _, velocity, _)) =
+                        down.by.and_then(|by| near_bikes().nth(by))
+                    {
                         falls.write(KnockedOver { who: id, bike, speed: velocity.length() });
                     }
                 }

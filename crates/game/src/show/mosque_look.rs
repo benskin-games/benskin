@@ -1,10 +1,10 @@
 //! What the buildings of the quarter of the mosque look like: their files, whose textures show
 //! flaked paint, rain streaks and red dust, and the boxes that stand in for them from far.
 
-use benskin_sim::{map::BuildingKind, quality::Level};
+use benskin_sim::{floors::Slab, map::BuildingKind, quality::Level};
 use bevy::prelude::*;
 
-use crate::town_look::Reach;
+use crate::town_look::{Reach, slab};
 
 /// Where the men who grill soya have their coals: in the hearth, and in the drum beside it.
 pub(crate) const COALS: [Vec3; 2] = [Vec3::new(-1.2, 0.82, 1.15), Vec3::new(1.55, 0.88, 1.18)];
@@ -50,11 +50,29 @@ pub(crate) fn reach(kind: BuildingKind, level: Level) -> Option<Reach> {
         (Level::Strong, true) => Reach { whole: 90.0, middle: 440.0 },
         (Level::Full, true) => Reach { whole: 160.0, middle: 880.0 },
         (Level::Least, false) => Reach { whole: 0.1, middle: 28.0 },
-        (Level::Light, false) => Reach { whole: 0.2, middle: 32.0 },
+        (Level::Light, false) => Reach { whole: 0.2, middle: 38.0 },
         (Level::Medium, false) => Reach { whole: 22.0, middle: 110.0 },
         (Level::Strong, false) => Reach { whole: 50.0, middle: 250.0 },
         (Level::Full, false) => Reach { whole: 90.0, middle: 500.0 },
     })
+}
+
+/// The floors that people walk on.
+pub(crate) fn floor(kind: BuildingKind) -> &'static [Slab] {
+    match kind {
+        BuildingKind::MosqueWash => &const { [slab((-3.15, 3.15), (-3.15, 3.15), 0.22)] },
+        BuildingKind::OldMosque => &const { [slab((-4.05, 4.7), (-6.45, 6.3), 0.36)] },
+        BuildingKind::SoyaGrill => &const { [slab((-3.35, 3.3), (-2.2, 1.95), 0.14)] },
+        BuildingKind::Butcher => &const { [slab((-2.45, 2.4), (-2.5, 2.4), 0.23)] },
+        BuildingKind::Tailor => &const { [slab((-2.8, 2.8), (-2.7, 2.6), 0.25)] },
+        BuildingKind::Embroiderer => &const { [slab((-1.9, 1.9), (-1.85, 2.1), 0.3)] },
+        BuildingKind::LaneHouse => &const { [slab((-2.9, 2.9), (-3.15, 3.45), 0.2)] },
+        BuildingKind::PassageHouse => {
+            &const { [slab((-4.35, -0.1), (-3.0, 3.0), 0.19), slab((2.0, 4.4), (-3.0, 3.0), 0.19)] }
+        }
+        BuildingKind::BalconyHouse => &const { [slab((-2.95, 3.0), (-3.5, 3.33), 0.2)] },
+        _ => &[],
+    }
 }
 
 const OCHRE: Color = Color::srgb_u8(0xb9, 0x7c, 0x47);

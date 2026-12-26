@@ -6,6 +6,7 @@ use benskin_streaming::plugin::StreamingPlugin;
 use bevy::prelude::*;
 
 use crate::{
+    banks_view::BanksViewPlugin,
     bike::Motorbike,
     bindings::Bindings,
     breakage::HitAt,
@@ -23,7 +24,9 @@ use crate::{
     riders::TaxiLook,
     runaway::Runner,
     settings_page::{self, PageInput},
+    show::hard_edges::HardEdgesPlugin,
     sky::SkyPlugin,
+    small::SmallPlugin,
     textures::TextureTier,
     travel::{MapStage, OnEachMap},
     water::{self, Pool, WaterPlugin},
@@ -36,6 +39,7 @@ mod camera;
 mod dressing;
 mod ground_mesh;
 mod input;
+mod joined;
 mod jolt;
 mod looks;
 mod seen_ground;
@@ -44,11 +48,12 @@ use ahead::{see_as_far_as_the_level, shape_the_roads_ahead};
 pub(crate) use camera::follow;
 use camera::{look_around, spawn_camera};
 use dressing::{dress_the_ground, dress_the_map, join_the_far_look, prepare_the_ground};
-pub(crate) use ground_mesh::show_slope;
+pub(crate) use ground_mesh::{earth_mesh, show_slope};
 #[cfg(test)]
 pub(crate) use input::keyboard_controls;
 use input::{WasUsed, read_input};
-pub(crate) use looks::{SHORE, bike_mesh_in, body_mesh, matte, painted, parked_bike_mesh_in};
+use joined::{join_the_distance, join_the_outlines};
+pub(crate) use looks::{SHORE, body_mesh, matte, painted};
 use looks::{add_look, dress_clients, dress_puddles, pool};
 pub(crate) use seen_ground::SeenGround;
 
@@ -82,7 +87,7 @@ pub struct ViewPlugin;
 
 impl Plugin for ViewPlugin {
     fn build(&self, app: &mut App) {
-        app.add_plugins((WetPlugin, WaterPlugin));
+        app.add_plugins((WetPlugin, WaterPlugin, BanksViewPlugin));
         // The game moves these 64 times a second. In between, a fast screen would show them standing
         // still. Outside the fixed steps, their `Transform` is now where the player sees them, and
         // the next step may undo whatever is written to it there.
@@ -111,7 +116,7 @@ impl Plugin for ViewPlugin {
             .init_resource::<Bindings>()
             .init_resource::<Captured>()
             .init_resource::<WasUsed>()
-            .add_plugins((SkyPlugin, GroundPhotosPlugin))
+            .add_plugins((SkyPlugin, GroundPhotosPlugin, HardEdgesPlugin))
             .init_resource::<jolt::Jolt>()
             .add_systems(Startup, spawn_camera)
             .add_systems(
@@ -132,6 +137,8 @@ impl Plugin for ViewPlugin {
                             .run_if(resource_exists_and_changed::<QualityChoice>),
                         shape_the_roads_ahead,
                         join_the_far_look,
+                        join_the_outlines,
+                        join_the_distance,
                     )
                         .chain(),
                     (dress_clients, dress_puddles, bumps_view::dress),
@@ -139,6 +146,7 @@ impl Plugin for ViewPlugin {
                 ),
             );
 
+        app.add_plugins(SmallPlugin);
         let boxed = Cuboid::from_size;
         add_look::<Bank>(app, boxed(Vec3::ONE), surface_color(Surface::RedEarth));
     }

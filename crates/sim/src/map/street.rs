@@ -2,13 +2,16 @@
 
 use fastrand::Rng;
 
-use super::{Building, BuildingKind, Life, Lot, Object, ObjectKind, PARKED, Vehicle, VehicleKind};
-use crate::warnings;
+use super::{
+    Building, BuildingKind, HALF_WIDTH, Life, Lot, Object, ObjectKind, PARKED, Vehicle, VehicleKind,
+};
 
 /// From the middle of a street to a power pole.
 pub(crate) const POLE_ASIDE: f32 = 6.6;
 /// From one power pole to the next.
 const POLE_SPACING: f32 = 38.0;
+/// From one plant of a planted row to the next.
+const ROW_SPACING: f32 = 9.0;
 /// How far from a street plants grow.
 const PLANTS_UP_TO: f32 = 26.0;
 /// Half the width of the lots on the two sides of the main street, from its middle.
@@ -17,6 +20,14 @@ pub(crate) const MAIN_SETBACK: f32 = 11.5;
 pub(super) const SETBACK: f32 = 8.0;
 /// The same for the lanes of craftsmen, the narrowest ones: just behind the power poles.
 const LANE_SETBACK: f32 = 7.2;
+
+/// Half the width of a path, in metres.
+pub const HALF_PATH: f32 = 0.5;
+/// From the middle of a path through the forest to what grows beside it, without its own room.
+const PATH_SETBACK: f32 = 1.4;
+/// How far from such a path the plants of the map stand. Behind them, [`forest`](crate::forest)
+/// says what grows.
+const FOREST_PLANTS_UP_TO: f32 = 9.0;
 
 /// A straight street, or one straight part of a lane that bends.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -34,6 +45,8 @@ pub struct Street {
     pub paving: bool,
     /// Whether the other streets give way to it: its road goes on through each crossroads.
     pub main: bool,
+    /// From its middle to the edge of its road, in metres: [`HALF_WIDTH`], or less for a path.
+    pub half_width: f32,
     /// Who lives and works there.
     pub life: Life,
     /// The parts of one lane have the same number, and no other street has it.
@@ -75,6 +88,7 @@ impl Street {
             quality,
             paving: false,
             main: false,
+            half_width: HALF_WIDTH,
             life,
             lane: 0,
             before: 0.0,
@@ -95,9 +109,27 @@ impl Street {
         Self { paving: true, ..self }
     }
 
+    /// The same street as a path that feet and single wheels made: one metre of bare earth.
+    #[must_use]
+    pub fn path(self) -> Self {
+        Self { half_width: HALF_PATH, ..self }
+    }
+
+    /// Whether it is a path, too narrow for a car.
+    #[must_use]
+    pub fn is_path(&self) -> bool {
+        self.half_width < HALF_WIDTH
+    }
+
     /// The same street as a part of a lane, after this many metres of it.
     pub(crate) fn part_of(self, lane: u16, before: f32) -> Self {
         Self { lane, before, ..self }
+    }
+
+    /// The same street from its end to its start.
+    pub(crate) fn turned(self) -> Self {
+        let (x, z) = self.ahead;
+        Self { from: self.to, to: self.from, ahead: (-x, -z), ..self }
     }
 
     /// The direction from its start to its end, with the length 1.
@@ -139,7 +171,7 @@ impl Street {
     /// Whether street lamps stand along it. The others are dark at night.
     #[must_use]
     pub fn has_lamps(&self) -> bool {
-        matches!(self.life, Life::Axis | Life::Avenue | Life::Estate)
+        matches!(self.life, Life::Axis | Life::Avenue | Life::Estate | Life::Ministries)
             || (self.main && self.life == Life::Homes)
     }
 
@@ -158,6 +190,7 @@ impl Street {
     /// From its middle to the lots beside it.
     pub(crate) fn setback(&self) -> f32 {
         match self.life {
+            Life::Forest => PATH_SETBACK,
             _ if self.main => MAIN_SETBACK,
             Life::Crafts => LANE_SETBACK,
             _ => SETBACK,
@@ -209,62 +242,85 @@ impl Street {
     ) -> Vehicle {
         let (length, width, _) = kind.size();
         let middle = if self.main { PARKED.0 } else { PARKED.1 };
-        let area = self.lot(side, along, middle - width / 2.0, (length, width));
+        // A wide one stands further from a small street, off its asphalt.
+        let near = (middle - width / 2.0).max(HALF_WIDTH + 0.1);
+        let area = self.lot(side, along, near, (length, width));
         let way = if keeps_right { side } else { -side };
         let towards = (way * self.ahead.0, way * self.ahead.1);
         Vehicle { kind, area, towards, variant: 0 }
     }
 
     /// Whether power poles stand along it, on its right side. The cables of the heavy axis and of the
-    /// housing estate are under the ground.
+    /// housing estate are under the ground, and no cable reaches a village with only paths.
     #[must_use]
     pub fn has_poles(&self) -> bool {
-        !matches!(self.life, Life::Axis | Life::Estate)
+        !matches!(self.life, Life::Axis | Life::Estate) && !self.is_path()
     }
 
     /// Power poles on one side of most streets. In a street of traders, some lamps are left on the
-    /// other side, broken. A large sign stands where a good road begins.
-    pub(super) fn poles_and_signs(&self) -> Vec<Object> {
+    /// other side, broken.
+    pub(super) fn poles(&self) -> Vec<Object> {
         let mut objects = Vec::new();
         let mut add = |kind, side: f32, along: f32, across: f32| {
             let at = self.place(side, along, across);
             objects.push(Object { kind, at, towards: self.towards(side) });
         };
         if self.has_poles() {
-            let count = (self.length() / POLE_SPACING) as u16;
-            for number in 0..count {
-                let along = (f32::from(number) + 0.5) * POLE_SPACING;
+            for (number, along) in self.each(POLE_SPACING) {
                 add(ObjectKind::PowerPole, 1.0, along, POLE_ASIDE);
                 if self.life == Life::Trade && number % 2 == 1 {
                     add(ObjectKind::BrokenLamp, -1.0, along, POLE_ASIDE);
                 }
             }
         }
-        if self.main && self.life == Life::OpenRoad {
-            // It looks at those who come from the start.
-            let towards = (-self.ahead.0, -self.ahead.1);
-            let at = self.place(1.0, 30.0, 14.0);
-            objects.push(Object { kind: ObjectKind::Billboard, at, towards });
-        }
-        objects.extend(warnings::beside(self));
         objects
+    }
+
+    /// The places along it that are this far from each other. They go on around the bends of its lane.
+    pub(crate) fn each(&self, spacing: f32) -> impl Iterator<Item = (u16, f32)> {
+        let first = (self.before / spacing - 0.5).ceil().max(0.0) as u16;
+        let along = move |number| (number, (f32::from(number) + 0.5) * spacing - self.before);
+        (first..).map(along).take_while(|(_, along)| *along <= self.length())
+    }
+
+    /// The row of palms and round bushes that gardeners planted along each side of it.
+    fn row(&self) -> Vec<Object> {
+        let kinds = [ObjectKind::Palm, ObjectKind::Bush];
+        let row = (1..(self.length() / ROW_SPACING) as u16).zip(kinds.into_iter().cycle());
+        let sides = [-1.0, 1.0].into_iter();
+        let both = |(step, kind): (u16, ObjectKind)| {
+            let along = f32::from(step) * ROW_SPACING;
+            sides.clone().map(move |side| (side, along, kind))
+        };
+        let planted = row.flat_map(both).map(|(side, along, kind)| Object {
+            kind,
+            at: self.place(side, along, self.setback() + kind.room() + 0.1),
+            towards: self.ahead,
+        });
+        planted.collect()
     }
 
     /// What grows on both sides of it. Some of it has no room and never gets there.
     pub(super) fn plants(&self, rng: &mut Rng) -> Vec<Object> {
+        if self.life.is_tended() {
+            return self.row();
+        }
         let mut plants = Vec::new();
+        let is_forest = self.life == Life::Forest;
+        let up_to = if is_forest { FOREST_PLANTS_UP_TO } else { PLANTS_UP_TO };
         for side in [-1.0, 1.0] {
             let mut along = 0.0;
             while along < self.length() {
                 let near = self.setback() + 1.0;
-                let across = near + (PLANTS_UP_TO - near) * rng.f32();
+                let across = near + (up_to - near) * rng.f32();
                 let turn = std::f32::consts::TAU * rng.f32();
                 let kind = self.life.plant(rng);
                 let at = self.place(side, along, across);
                 if rng.f32() < self.life.greenery() {
                     plants.push(Object { kind, at, towards: (turn.cos(), turn.sin()) });
                 }
-                along += 5.0 + 8.0 * rng.f32();
+                let next = 5.0 + 8.0 * rng.f32();
+                along += if is_forest { next / 2.0 } else { next };
             }
         }
         plants

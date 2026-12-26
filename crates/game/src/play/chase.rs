@@ -15,6 +15,7 @@ use crate::{
     bike::{self, Bike, Motorbike, Wobbling},
     busy::Busy,
     crossing::{self, Crosser, Crossing, RealBike},
+    floored::Floored,
     footing::Footing,
     games::OpenGame,
     ground::{Shape, Town},
@@ -81,6 +82,16 @@ impl Chaser {
     #[must_use]
     pub fn phase(&self) -> Phase {
         self.animal.phase()
+    }
+
+    /// Whether it is after this one now.
+    #[must_use]
+    pub fn attacks(&self, who: Entity) -> bool {
+        let (Phase::Watches(id, _) | Phase::Chases(id, _) | Phase::Bites(id, _)) = self.phase()
+        else {
+            return false;
+        };
+        id == who.to_bits()
     }
 
     /// Whether it has a scrap of trousers in its mouth.
@@ -194,8 +205,13 @@ type Walker =
     (Entity, Option<&'static Crosser>, &'static Transform, Option<&'static LinearVelocity>);
 /// Who walks: those who cross, and the driver off his bike. Nobody minds him while he pays or mends.
 type OnTheirFeet = (Or<(With<Crosser>, (With<OnFoot>, Without<Busy>))>, Without<Chaser>);
-type Body =
-    (&'static mut Chaser, &'static mut Transform, &'static mut Visibility, Option<&'static Hears>);
+type Body = (
+    &'static mut Chaser,
+    &'static mut Transform,
+    &'static mut Visibility,
+    Option<&'static Hears>,
+    Option<&'static Floored>,
+);
 
 fn flat(way: Vec3) -> (f32, f32) {
     (way.x, way.z)
@@ -239,7 +255,7 @@ pub(crate) fn hunt(
     let prey: Vec<_> = riders.chain(on_foot).collect();
     let ground = footing.now();
     let mut friends = 0;
-    for (mut chaser, mut body, mut visibility, hears) in &mut chasers {
+    for (mut chaser, mut body, mut visibility, hears, floored) in &mut chasers {
         let Chaser { animal, walls, near } = &mut *chaser;
         let was_near = *near;
         *near = NEAR.is_near(was_near, player.xz().distance(body.translation.xz()));
@@ -262,6 +278,10 @@ pub(crate) fn hunt(
             animal.goes_after(friends);
             friends += 1;
         }
+        if floored.is_some() {
+            animal.drops_cloth();
+        }
+        let seconds = seconds * Floored::pace(floored);
         let event = animal.step(&prey, is_free, seconds);
         let next = place(&shape, animal);
         match event {

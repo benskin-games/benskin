@@ -66,6 +66,15 @@ pub struct Order {
     pub pays: Pays,
 }
 
+/// The player paid, and has it.
+#[derive(Message, Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct Served {
+    /// What they got.
+    pub(crate) goods: Goods,
+    /// What it took from their money, in FCFA.
+    pub(crate) paid: i64,
+}
+
 /// What the counter can change of the bike.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub(crate) struct OnTheBike {
@@ -121,6 +130,7 @@ impl Plugin for CounterPlugin {
     fn build(&self, app: &mut App) {
         app.add_message::<AtTheCounter>()
             .add_message::<Order>()
+            .add_message::<Served>()
             .add_systems(FixedUpdate, stop_there.after(purse::end_the_day))
             // Not at the rate of the rules: they rest while the counter shows.
             .add_systems(Update, serve);
@@ -148,7 +158,7 @@ pub(crate) fn serve(
     bike: Single<Things, With<Bike>>,
     mut purse: ResMut<Purse>,
     mut clients: Query<&mut Client>,
-    mut handed: MessageWriter<Paid>,
+    (mut handed, mut served): (MessageWriter<Paid>, MessageWriter<Served>),
 ) {
     let (mut damage, mut fitted, mut lent) = bike.into_inner();
     for order in orders.read() {
@@ -160,6 +170,7 @@ pub(crate) fn serve(
         fitted.set_if_neq(Fitted(now.kit));
         lent.set_if_neq(Lent(now.loan));
         handed.write(Paid);
+        served.write(Served { goods: order.goods, paid });
         clients.iter_mut().for_each(|mut client| client.comfort_mut().wait(delay));
         info!("the counter took {paid} FCFA for {:?}", order.goods);
     }

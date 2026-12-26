@@ -12,6 +12,7 @@ use super::{
     built::all_things,
     far::FarTowns,
     files::{Files, Shelf, are_settled, open},
+    food,
     making::{Made, make},
     memory::holds_the_whole_map,
     mipmaps::Shrinking,
@@ -65,7 +66,6 @@ impl Loading {
     }
 
     /// The looks of what stands at most this far from a place.
-    #[cfg(test)]
     pub(super) fn looks_near(&self, at: Vec2, reach: f32) -> HashSet<Look> {
         let near = self.standing.iter().filter(|it| it.at.distance(at) < reach);
         near.map(|it| it.look).collect()
@@ -166,11 +166,11 @@ pub(super) fn ask(
 
 /// Starts to make the nearest look whose files are there. Behind the veil, all the first ones at once.
 pub(super) fn read(
-    assets: Res<AssetServer>,
+    (assets, colours): (Res<AssetServer>, Res<food::Colours>),
     (mut loading, veil): (ResMut<Loading>, Res<Veil>),
-    shelf: Shelf,
+    mut shelf: Shelf,
 ) {
-    if loading.making.is_some() || loading.files.is_empty() {
+    if !colours.are_known() || loading.making.is_some() || loading.files.is_empty() {
         return;
     }
     let Loading { files, needs, making, .. } = &mut *loading;

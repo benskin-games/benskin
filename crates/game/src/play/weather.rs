@@ -3,17 +3,18 @@
 use avian3d::prelude::ColliderDisabled;
 use benskin_sim::{
     hazard::{Source, water_below_rim, wetness_in_a_hole},
-    pair,
+    moving, pair,
     relief::Hole,
     tariffs::Tariffs,
-    weather::{Sky, Weather},
+    weather::{Sky, Weather, with_the_night},
 };
 use bevy::prelude::*;
 
 use crate::{
     bike::{self, Bike, Fitted},
     client::Client,
-    daylight::{MORNING, NIGHT},
+    daylight::{MORNING, NIGHT, NIGHT_ENDS},
+    moving::Moves,
     parts::Damage,
     seeds::{Behaviour, Seeds},
     travel::{MapStage, OnEachMap},
@@ -51,10 +52,10 @@ impl Day {
         Self { sky, elapsed: 0.0, still_at: MORNING }
     }
 
-    /// The same day at this hour, between the morning and the night.
+    /// The same day at this hour, between the morning and the next one. 26 is 2:00.
     #[must_use]
     pub fn at_hour(mut self, hour: f32) -> Self {
-        let hour = hour.clamp(MORNING, NIGHT);
+        let hour = hour.clamp(MORNING, NIGHT_ENDS);
         match self.sky.length() {
             Some(length) => self.elapsed = (hour - MORNING) / (NIGHT - MORNING) * length as f32,
             None => self.still_at = hour,
@@ -62,20 +63,27 @@ impl Day {
         self
     }
 
-    /// The hour now. The day goes from the morning to the night in its whole length, then the
-    /// night stays. Under a sky that never changes, the hour never changes either.
+    /// The hour now. The day goes from the morning to 22:00 in its whole length, and the night goes on
+    /// at the same pace to the next morning. After midnight the hours go on: 26 is 2:00. Under a sky that never changes, the hour never changes either.
     #[must_use]
     pub fn hour(&self) -> f32 {
         self.sky.length().map_or(self.still_at, |length| {
-            let share = (self.elapsed / length.max(1) as f32).min(1.0);
-            MORNING + (NIGHT - MORNING) * share
+            let share = self.elapsed / length.max(1) as f32;
+            (MORNING + (NIGHT - MORNING) * share).min(NIGHT_ENDS)
         })
     }
 
     /// Jumps one hour ahead, and from the night to the morning.
     pub fn skip_an_hour(&mut self) {
-        let next = if self.hour() < NIGHT { self.hour() + 1.0 } else { MORNING };
+        let next = self.hour() + 1.0;
+        let next = if next < NIGHT_ENDS { next } else { MORNING };
         *self = self.clone().at_hour(next);
+    }
+
+    /// Whether the night is over too, for a driver who did not sleep.
+    #[must_use]
+    pub(crate) fn is_the_next_morning(&self) -> bool {
+        self.sky.length().is_some_and(|length| self.second() >= with_the_night(length))
     }
 
     /// How long the day has lasted, in seconds.
@@ -94,6 +102,18 @@ impl Day {
     #[must_use]
     pub fn coming(&self) -> Option<Weather> {
         self.sky.coming(self.second())
+    }
+
+    /// How hard it rains, from 0 when it does not to 1 for a torrential rain.
+    #[must_use]
+    pub fn rainfall(&self) -> f32 {
+        self.sky.rainfall(self.second())
+    }
+
+    /// How full the rivers are, from 0 for their usual level to 1 for a flood.
+    #[must_use]
+    pub fn flood(&self) -> f32 {
+        self.sky.flood(self.second())
     }
 
     /// How strongly the wind blows, from 0 to 1.
@@ -227,15 +247,15 @@ pub(crate) fn fill_puddles(
 fn tire_clients(
     day: Res<Day>,
     bike: Single<(&Damage, &Fitted), With<Bike>>,
-    mut clients: Query<&mut Client>,
+    mut clients: Query<(&mut Client, Has<Moves>)>,
 ) {
     let (damage, fitted) = *bike;
     let weather = day.weather();
     let share = weather.patience(fitted.0.shelters_from(weather))
         * damage.0.patience()
         * pair::patience(clients.iter().count());
-    for mut client in &mut clients {
-        client.set_patience(share);
+    for (mut client, moves) in &mut clients {
+        client.set_patience(if moves { share * moving::PATIENCE } else { share });
     }
 }
 
@@ -254,10 +274,12 @@ mod tests {
     }
 
     #[test]
-    fn a_day_goes_from_the_morning_to_the_night_and_the_night_stays() {
+    fn a_day_goes_from_the_morning_to_the_next_one() {
         assert_eq!(day().hour(), MORNING);
         assert_eq!(after(900.0).hour(), f32::midpoint(MORNING, NIGHT));
-        assert_eq!((after(1_800.0).hour(), after(9_000.0).hour()), (NIGHT, NIGHT));
+        assert_eq!((after(1_800.0).hour(), after(9_000.0).hour()), (NIGHT, NIGHT_ENDS));
+        assert_eq!((after(2_400.0).hour(), after(2_400.0).is_the_next_morning()), (27.0, false));
+        assert!(after(2_880.0).is_the_next_morning());
     }
 
     #[test]
@@ -285,9 +307,9 @@ mod tests {
 
     #[test]
     fn skipping_hours_goes_through_the_night_back_to_the_morning() {
-        let mut day = day().at_hour(21.5);
-        day.skip_an_hour();
-        assert_eq!(day.hour(), NIGHT);
+        let mut day = day().at_hour(21.0);
+        (0..9).for_each(|_| day.skip_an_hour());
+        assert_eq!(day.hour(), 30.0);
         day.skip_an_hour();
         assert_eq!(day.hour(), MORNING);
     }

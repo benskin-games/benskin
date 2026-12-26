@@ -4,9 +4,9 @@ use fastrand::Rng;
 
 use super::{
     AROUND_A_STOP, Area, Building, BuildingKind, Life, Lot, Map, PASSAGE, Street,
-    beside::{GOODS, NEAR_A_STREET},
+    beside::{NEAR_A_STREET, goods_beside},
     building::GOODS_SIZE,
-    holds,
+    landmark,
 };
 
 /// Where nothing fits, the next lot along a street is tried this much further.
@@ -81,7 +81,9 @@ impl Map {
                 (middle <= street.length() + PAST_THE_END).then_some((kind, front, room, deep))
             };
             // Where there is no room for a large building, people put up a smaller one.
-            let mut kinds = std::iter::once(kind).chain(life.smaller().iter().copied());
+            let mut kinds = std::iter::once(kind)
+                .chain(life.smaller().iter().copied())
+                .map(|kind| self.kind_on_a_slope(kind, street, side, done));
             let free = kinds
                 .find_map(|kind| lot(kind).filter(|it| self.is_free(&it.3, neighbour, buildings)));
             let width = free.map_or(kind, |it| it.0).size().0;
@@ -99,7 +101,7 @@ impl Map {
                 );
             }
             if has_goods {
-                let from = GOODS - GOODS_SIZE.1 / 2.0;
+                let from = goods_beside(street) - GOODS_SIZE.1 / 2.0;
                 let goods = street.building(BuildingKind::Goods, side, middle, from, variant);
                 if self.is_open(&goods.area, crossings)
                     && buildings.iter().all(|it| !it.area.overlaps(goods.area.grown(1.5)))
@@ -124,11 +126,13 @@ impl Map {
 
     /// Whether this is ground beside the streets, where a building may stand.
     pub(super) fn has_a_lot(&self, area: &Lot) -> bool {
-        let on_the_ground = self.ground.iter().any(|it| holds(&it.grown(-PASSAGE), area));
+        let on_the_ground = self.holds(area, PASSAGE);
         let off_the_streets =
             self.streets.iter().all(|street| !street.area(street.setback() - 0.1).overlaps(area));
         let leaves_the_stops =
             self.counters().all(|stop| !area.overlaps(Area::around(stop, AROUND_A_STOP)));
-        on_the_ground && off_the_streets && leaves_the_stops
+        let leaves_the_churches =
+            || landmark::forecourts(self.region).all(|place| !place.overlaps(*area));
+        on_the_ground && off_the_streets && leaves_the_stops && leaves_the_churches()
     }
 }

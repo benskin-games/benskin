@@ -13,11 +13,12 @@ use bevy::{prelude::*, time::common_conditions::on_timer};
 use super::{LOOKS_EVERY, STAYS_FOR, Worker};
 use crate::{
     bike::{Bike, Driven},
+    bystanders::{Astray, Bystander, ground_of},
     client::Passenger,
+    figure::someone,
     footing::Footing,
     ground::Shape,
     noise::Hears,
-    officers::someone,
     on_foot::Player,
     onlookers,
     pedestrians::Pedestrian,
@@ -56,6 +57,14 @@ const WHO: [Model; 10] = [
     Model::Passenger(Passenger::GoatOwner),
     Model::Pedestrian(Pedestrian::DressGirl),
 ];
+
+/// Whether a fast bike may knock them over: no child, and nobody with a baby.
+fn can_fall(who: Model) -> bool {
+    match who {
+        Model::Pedestrian(it) => matches!(it, Pedestrian::StreetSeller | Pedestrian::OldWoman),
+        _ => true,
+    }
+}
 
 /// Someone who shops, as a body on the ground.
 #[derive(Component, Debug, Clone)]
@@ -186,6 +195,7 @@ fn come_and_go(
             Going::default(),
             DrawnNear(DRAWN),
             Hears::new(Hearer::Person, number.into()),
+            Bystander { can_fall: can_fall(model), has_own_way: false },
         ));
         body.with_child((StandIn, plain.0.clone(), plain.1.clone()));
         let model = (model, Variant { coat: number / 10, number });
@@ -217,14 +227,16 @@ fn facing(looks: Vec2) -> Quat {
 
 type OnlyTheBike = (With<Bike>, Without<Shops>);
 
-/// They go from heap to heap. When a bike comes, they stop and step closer to the goods.
+/// They go from heap to heap. When a bike comes, they stop and step closer to the goods. Nobody walks
+/// into a bike that stands there.
 fn stroll(
     (time, shape, footing): (Res<Time>, Res<Shape>, Footing),
     bike: Single<(&Transform, &Driven), OnlyTheBike>,
-    mut people: Query<(&mut Shops, &mut Transform)>,
+    mut people: Query<(&mut Shops, &mut Transform), Without<Astray>>,
 ) {
     let seconds = time.delta_secs();
     let (bike, came) = *bike;
+    let taken = ground_of(bike);
     let blend = 1.0 - (-TURNS * seconds).exp();
     let ground = footing.now();
     for (mut shops, mut place) in &mut people {
@@ -234,7 +246,14 @@ fn stroll(
         shops.before += (before - shops.before) * blend;
         if !makes_room {
             let careful = slip::on_foot(ground.grip(place.translation));
+            let before = near.then(|| shops.rule.clone());
             shops.rule.step(seconds * careful);
+            let (at, _) = shops.place();
+            if let Some(before) = before
+                && taken.contains(at.x, at.y)
+            {
+                shops.rule = before;
+            }
         }
         let (at, looks) = shops.place();
         if at.distance_squared(place.translation.xz()) > 1e-8 {
@@ -254,6 +273,17 @@ mod tests {
             let (under, over) = (limits(pair[0]), limits(pair[1]));
             assert!(under.0 <= over.0 && under.1 <= over.1);
         }
+    }
+
+    #[test]
+    fn children_and_a_mother_with_her_baby_never_fall() {
+        let safe = WHO.into_iter().filter(|it| !can_fall(*it));
+        let safe: Vec<_> = safe.collect();
+        assert_eq!(
+            safe,
+            [Pedestrian::Mother, Pedestrian::Schoolboy, Pedestrian::DressGirl]
+                .map(Model::Pedestrian)
+        );
     }
 
     #[test]

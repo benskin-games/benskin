@@ -13,8 +13,9 @@ use crate::{
 
 mod body;
 
+pub(crate) use body::FEET;
 pub(crate) use body::{Body, POINTS};
-use body::{FEET, HIPS, LIMBS, NAMES, NECK, STEP, off_the_ground};
+use body::{HIPS, LIMBS, NAMES, NECK, STEP, off_the_ground};
 
 /// A frame shows this many steps at most: a slow device must not get slower.
 const MOST_STEPS: usize = 12;
@@ -43,7 +44,7 @@ impl Tumble {
 
 /// The bones of a model, in the order of [`NAMES`].
 #[derive(Component, Debug, Clone, Default)]
-pub(crate) struct Bones(Option<[Entity; POINTS]>);
+pub(crate) struct Bones(pub(crate) Option<[Entity; POINTS]>);
 
 /// Finds the bones of a model.
 #[derive(SystemParam)]
@@ -161,10 +162,10 @@ pub(crate) fn fall(time: Res<Time>, walls: Walls, mut bodies: Query<&mut Tumble>
     }
 }
 
-type Places<'w, 's> = Query<'w, 's, (&'static mut Transform, Option<&'static ChildOf>)>;
+pub(crate) type Places<'w, 's> = Query<'w, 's, (&'static mut Transform, Option<&'static ChildOf>)>;
 
 /// Where this entity is now, before the engine works it out.
-fn place_of(entity: Entity, places: &Places) -> Transform {
+pub(crate) fn place_of(entity: Entity, places: &Places) -> Transform {
     let mut place = Transform::IDENTITY;
     let mut next = Some(entity);
     while let Some((own, parent)) = next.and_then(|it| places.get(it).ok()) {
@@ -174,13 +175,13 @@ fn place_of(entity: Entity, places: &Places) -> Transform {
     place
 }
 
-fn holder_of(entity: Entity, places: &Places) -> Transform {
+pub(crate) fn holder_of(entity: Entity, places: &Places) -> Transform {
     let parent = places.get(entity).ok().and_then(|it| it.1).map(ChildOf::parent);
     parent.map_or(Transform::IDENTITY, |parent| place_of(parent, places))
 }
 
 /// The clips have moved the bones already: each one turns from there to where the body has it.
-fn bend(models: Query<(&Tumble, &Bones)>, mut places: Places) {
+pub(crate) fn bend(models: Query<(&Tumble, &Bones)>, mut places: Places) {
     for (tumble, bones) in &models {
         let Some(bones) = bones.0 else { continue };
         let clip = bones.map(|bone| place_of(bone, &places));

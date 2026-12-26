@@ -48,7 +48,8 @@ fn three_rains_out_of_four_end_within_two_hours_as_over_yaounde() {
 
 #[test]
 fn a_day_changes_its_weather_often_and_has_rain_for_a_quarter_of_it() {
-    let changes: usize = skies().map(|sky| sky.spells.len() - 1).sum();
+    let by_day = |sky: Sky| sky.spells.iter().filter(|it| (1..DAY).contains(&it.start)).count();
+    let changes: usize = skies().map(by_day).sum();
     let a_day = changes as f32 / SEEDS as f32;
     assert!((5.5..9.0).contains(&a_day), "{a_day} changes a day");
     let share = |weather| {
@@ -72,6 +73,14 @@ fn it_rains_more_in_the_afternoon_than_in_the_evening() {
     // From 14:00 to 17:00, then from 19:00 to 22:00.
     let (afternoon, evening) = (rains(840..1_200), rains(1_440..1_800));
     assert!(afternoon as f32 > 1.3 * evening as f32, "{afternoon} and {evening}");
+}
+
+#[test]
+fn the_weather_goes_on_changing_through_the_night() {
+    assert_eq!(with_the_night(DAY), 2_880);
+    let changes = skies().map(|sky| sky.spells.iter().filter(|it| it.start > DAY).count());
+    assert!(changes.sum::<usize>() as f32 / SEEDS as f32 > 1.0);
+    assert!(skies().all(|sky| sky.spells.iter().all(|it| it.start < with_the_night(DAY))));
 }
 
 #[test]
@@ -222,11 +231,15 @@ fn only_rain_brings_the_next_client_sooner() {
         board: 10,
         refusal: 15,
         shop_visit: 60,
+        load: 20,
+        tie: 8,
+        fetch: 25,
         chase: 20,
         deposit: 20,
         repair: 40,
         pay: 5,
         mend: 6,
+        glass: 0,
         detour: 40,
         park: 0,
         new_bike: 0,
@@ -240,8 +253,65 @@ fn only_rain_brings_the_next_client_sooner() {
         robbery: 60,
         shortcut: 10,
         turn_back: 15,
+        raise_pole: 0,
+        around_pole: 0,
+        wash: 0,
     };
     assert_eq!(Weather::Rain.ride_time(&time), 70);
     assert_eq!(Weather::StrongSun.ride_time(&time), 80);
     assert_eq!(Weather::Dry.ride_time(&time), 80);
+}
+
+#[test]
+fn about_half_of_the_rains_are_torrential_and_the_others_clearly_lighter() {
+    let rains: Vec<f32> = skies()
+        .flat_map(|sky| sky.spells)
+        .filter(|spell| spell.weather == Weather::Rain)
+        .map(|spell| spell.rainfall)
+        .collect();
+    let heavy = rains.iter().filter(|rain| **rain >= DOWNPOUR.0).count() as f32;
+    let share = heavy / rains.len() as f32;
+    assert!((0.4..0.6).contains(&share), "{share} of {} rains", rains.len());
+    assert!(rains.iter().all(|rain| *rain >= DOWNPOUR.0 || (LIGHTER.0..=LIGHTER.1).contains(rain)));
+}
+
+#[test]
+fn a_rain_keeps_its_strength_and_nothing_falls_beside_it() {
+    for sky in skies() {
+        for second in (0..DAY).step_by(10) {
+            assert_eq!(sky.rainfall(second) > 0.0, sky.at(second) == Weather::Rain);
+        }
+    }
+    assert_eq!(Sky::always(Weather::Rain).rainfall(10), 1.0);
+    assert_eq!(Sky::always(Weather::Dry).rainfall(10), 0.0);
+}
+
+/// Dry for a minute, a rain this hard for two, then dry.
+fn a_rain(rainfall: f32) -> Sky {
+    let dry = |start| Spell { start, weather: Weather::Dry, rainfall: 0.0 };
+    let rain = Spell { start: 60, weather: Weather::Rain, rainfall };
+    Sky { spells: vec![dry(0), rain, dry(180)], length: Some(1_800) }
+}
+
+#[test]
+fn rivers_rise_in_a_torrential_rain_and_fall_slowly_after_it() {
+    let sky = a_rain(1.0);
+    assert_eq!(sky.flood(60), 0.0);
+    assert!(sky.flood(80) > 0.0 && sky.flood(80) < sky.flood(120));
+    assert_eq!(sky.flood(180), 1.0);
+    assert!(sky.flood(240) > sky.flood(300), "it falls");
+    assert_eq!(sky.flood(180 + 270), 0.0);
+}
+
+#[test]
+fn a_light_rain_hardly_fills_the_rivers() {
+    let highest = (0..1_800).map(|second| a_rain(0.6).flood(second)).fold(0.0, f32::max);
+    assert!((0.1..0.3).contains(&highest), "{highest}");
+}
+
+#[test]
+fn a_sky_right_after_a_rain_is_dry_with_full_rivers() {
+    let sky = Sky::just_after_rain(1.0);
+    assert_eq!((sky.at(500), sky.rainfall(500), sky.flood(500)), (Weather::Dry, 0.0, 1.0));
+    assert_eq!(Sky::always(Weather::Dry).flood(500), 0.0);
 }

@@ -10,6 +10,7 @@ use bevy::{
 const X_STEP: f64 = 0.8191725;
 const Z_STEP: f64 = 0.6710436;
 const Y_STEP: f64 = 0.5497005;
+const OWN_STEP: f64 = 0.6180340;
 const REPEATS: i32 = 3;
 const VERTICES_PER_STREAK: usize = 6;
 
@@ -43,6 +44,7 @@ impl Shower {
 
         let streaks = usize::from(self.count) * 9 * usize::from(self.layers);
         let mut positions = Vec::with_capacity(streaks * VERTICES_PER_STREAK);
+        let mut numbers = Vec::with_capacity(streaks * VERTICES_PER_STREAK);
         let mut indices = Vec::with_capacity(streaks * VERTICES_PER_STREAK);
 
         for layer in 0..self.layers {
@@ -65,6 +67,9 @@ impl Shower {
                             base - other * half_width,
                             apex,
                         ]);
+                        // Neighbours have far numbers, so a light rain is thin everywhere.
+                        let own = frac(i, OWN_STEP) as f32;
+                        numbers.extend([[own, 0.0]; VERTICES_PER_STREAK]);
                         indices.extend([
                             first,
                             first + 1,
@@ -85,6 +90,7 @@ impl Shower {
         )
         .with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, positions)
         .with_inserted_attribute(Mesh::ATTRIBUTE_NORMAL, normals)
+        .with_inserted_attribute(Mesh::ATTRIBUTE_UV_0, numbers)
         .with_inserted_indices(Indices::U32(indices))
     }
 

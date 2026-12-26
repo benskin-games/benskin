@@ -28,42 +28,74 @@ pub mod wares;
 pub mod way_home;
 pub mod yards;
 
+pub use play::bargain;
+pub(crate) use play::floor;
+
+pub use play::climbing;
+pub use play::drenched;
 pub use play::games;
 pub use play::seeds;
+pub use play::soiled;
+pub use play::washing;
+pub use show::{duck, lens_drops, rain_sign, wet_clothes};
 
 // The modules that moved keep their names here.
+pub use play::bar;
+pub use play::bystanders;
+pub use play::drunk;
 pub use play::floored;
+pub use play::kick;
 pub use play::{
-    bike, bindings, bumps, busy, cars, chase, client, crossing, daylight, edge, fallen_poles,
-    ground, hazard, headlamp, knock, look, noise, on_foot, onlookers, parts, pieces, police, power,
-    reaction, rides, rivals, runaway, second_client, soak, speech, stir, strangers, street, theft,
-    touch, travel, watering, weather,
+    bike, bindings, bumps, busy, cars, chase, client, crossing, daylight, deep_water, edge,
+    fallen_poles, ground, hazard, headlamp, knock, look, moving, noise, on_foot, onlookers, parts,
+    pieces, police, power, reaction, rides, rivals, runaway, second_client, soak, speech, stir,
+    strangers, street, theft, touch, travel, trunks, watering, weather,
 };
-pub(crate) use play::{footing, standing, work};
+pub(crate) use play::{footing, river_level, standing, work};
+pub use show::bar_view;
+pub(crate) use show::bike_in_water;
 pub use show::floored_view;
+pub use show::kick_view;
+pub use show::price_tag;
+pub use show::sitting;
 pub use show::{
-    air_wave, bike_joined, bike_view, bumps_view, cables, camera, cars_view, chase_view, coats,
-    counter_page, crossing_view, cut, dashboard, driver_view, finish, first_start, foot_down, hud,
-    kit_view, lamp_button, lamps, mini_map, money_plate, officers, on_foot_view, onlookers_view,
-    parts_view, passenger_view, pedestrians, photo, poles_view, police_view, props, puffs,
-    purse_view, quality, rider_models, riders_fall, riders_view, rocks, runaway_view, settings,
-    settings_page, shake, showers, sign, sky, sound, speech_bubble, startle, strays, street_people,
-    textures, theft_view, thrown, town_detail, town_look, town_view, travel_view, view, walking,
-    watering_view, weeds, yards_view,
+    air_wave, beyond, bike_joined, bike_view, bumps_view, cables, camera, cars_view, chase_view,
+    coats, counter_page, crossing_view, cut, dashboard, driver_view, finish, first_start,
+    foot_down, forest_view, hud, kit_view, lamp_button, lamps, mini_map, money_plate, moving_view,
+    officers, on_foot_view, onlookers_view, parts_view, passenger_view, pedestrians, photo,
+    poles_view, police_view, props, puffs, purse_view, quality, rider_models, riders_fall,
+    riders_view, rocks, runaway_view, settings, settings_page, shake, showers, sign, sky, sound,
+    speech_bubble, startle, strays, street_people, textures, theft_view, thrown, town_detail,
+    town_look, town_view, travel_view, view, walking, watering_view, weeds, yards_view,
+};
+pub(crate) use show::{
+    banks_view, bounce, dome, eddies, figure, flora, glow, ground_look, ground_photos, horizon,
+    mirror, mirror_copies, mosque_look, open_water, patch, photos, round, shade, shore, small,
+    smooth, soil_look, soup, tumble, ui, vehicle_look, wall_photos, water, waves, wet,
 };
 pub use show::{bike_mirrors, bike_plate, pitch_view};
-pub(crate) use show::{
-    bounce, dome, flora, glow, ground_look, ground_photos, mirror, mirror_copies, mosque_look,
-    patch, photos, round, shade, shore, smooth, soil_look, soup, tumble, ui, vehicle_look,
-    wall_photos, water, waves, wet,
-};
 
+pub use show::climbing_view;
+pub use show::foundations;
+pub(crate) use show::limb;
+pub(crate) use show::pay_button;
+
+pub(crate) use show::goods_look;
 pub(crate) use show::lamp_post;
+pub(crate) use show::landmark_look;
+pub(crate) use show::ministry_look;
+pub(crate) use show::village_look;
 
-pub use play::turbo;
+pub use play::{tired, turbo};
 pub use show::groves_view;
 pub use show::pylons;
-pub use show::turbo_button;
+pub use show::wash_button;
+pub use show::{focus_view, turbo_button};
+
+pub use play::townsfolk;
+pub(crate) use show::bones;
+pub use show::mud_view;
+pub use show::{neighbours, townsfolk_view};
 
 /// What gives the world its solid things at the start, in this order. The physics adds up its forces
 /// in the order in which they came, and the last digit of a sum depends on that. Without an order, a
@@ -106,15 +138,20 @@ impl Plugin for SimulationPlugin {
             (street::StreetPlugin, power::PowerPlugin),
             town::TownPlugin,
             way_home::WayHomePlugin,
-            (weather::WeatherPlugin, travel::TravelPlugin),
+            (weather::WeatherPlugin, drenched::DrenchedPlugin, travel::TravelPlugin),
         ))
         .add_plugins((
             on_foot::OnFootPlugin,
-            busy::BusyPlugin,
+            trunks::TrunksPlugin,
+            (busy::BusyPlugin, deep_water::DeepWaterPlugin),
+            (drunk::DrunkPlugin, bar::BarPlugin),
             strangers::StrangersPlugin,
+            moving::MovingPlugin,
             fallen_poles::FallenPolesPlugin,
             turbo::TurboPlugin,
             play::groves::GrovesPlugin,
+            (kick::KickPlugin, climbing::ClimbingPlugin),
+            (soiled::SoiledPlugin, washing::WashingPlugin),
         ));
         play::one_thread::run_fixed_step_on_one_thread(app);
     }
@@ -126,7 +163,7 @@ pub fn add_game_plugins(app: &mut App, store: impl ports::TextStore) {
         SimulationPlugin,
         view::ViewPlugin,
         (bike_view::BikeViewPlugin, kit_view::KitViewPlugin, bike_mirrors::BikeMirrorsPlugin),
-        (bike_motion::BikeMotionPlugin, bike_joined::BikeJoinedPlugin),
+        (bike_motion::BikeMotionPlugin, bike_joined::BikeJoinedPlugin, mud_view::MudViewPlugin),
         (breakage::BreakageViewPlugin, wares::WaresViewPlugin),
         props::PropsViewPlugin,
         hud::HudPlugin,
@@ -138,11 +175,17 @@ pub fn add_game_plugins(app: &mut App, store: impl ports::TextStore) {
             rocks::RocksPlugin,
         ),
         textures::ModelTexturesPlugin,
-        (on_foot_view::OnFootViewPlugin, thrown::ThrownPlugin, floored_view::FlooredViewPlugin),
+        (
+            on_foot_view::OnFootViewPlugin,
+            bar_view::BarViewPlugin,
+            thrown::ThrownPlugin,
+            floored_view::FlooredViewPlugin,
+        ),
+        kick_view::KickViewPlugin,
         // One call takes 15 plugins at most.
         (
             (runaway_view::RunawayViewPlugin, cut::CutPlugin),
-            purse_view::PurseViewPlugin,
+            (purse_view::PurseViewPlugin, price_tag::PriceTagPlugin),
             parts_view::PartsViewPlugin,
             police::PolicePlugin,
             police_view::PoliceViewPlugin,
@@ -154,10 +197,10 @@ pub fn add_game_plugins(app: &mut App, store: impl ports::TextStore) {
             town_view::TownViewPlugin,
             (cars::CarsPlugin, cars_view::CarsViewPlugin, coats::CoatsPlugin),
             (
-                (weeds::WeedsPlugin, groves_view::GrovesViewPlugin),
+                (weeds::WeedsPlugin, forest_view::ForestViewPlugin, groves_view::GrovesViewPlugin),
                 (cables::CablesPlugin, pitch_view::PitchPlugin),
             ),
-            passenger_view::PassengerViewPlugin,
+            (passenger_view::PassengerViewPlugin, climbing_view::ClimbingViewPlugin),
             (chase::ChasePlugin, chase_view::ChaseViewPlugin),
         ),
         (
@@ -165,8 +208,15 @@ pub fn add_game_plugins(app: &mut App, store: impl ports::TextStore) {
             (theft::TheftPlugin, theft_view::TheftViewPlugin),
             street_people::StreetPeoplePlugin,
             (yards::YardsPlugin, yards_view::YardsViewPlugin, poles_view::PolesViewPlugin),
+            moving_view::MovingViewPlugin,
+            beyond::BeyondPlugin,
+            foundations::FoundationsPlugin,
             strays::StraysPlugin,
             (onlookers::OnlookersPlugin, onlookers_view::OnlookersViewPlugin),
+            (townsfolk::TownsfolkPlugin, townsfolk_view::TownsfolkViewPlugin),
+            // Without an umbrella, the rain is felt.
+            (duck::DuckPlugin, wet_clothes::WetClothesPlugin),
+            (lens_drops::LensDropsPlugin, rain_sign::RainSignPlugin),
         ),
         quality::QualityPlugin::new(store),
     ));

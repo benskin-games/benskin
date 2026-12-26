@@ -10,7 +10,7 @@ use benskin::{
     ground::Shape,
     knock::Knocked,
     parts::Damage,
-    play::groves::Trunks,
+    play::groves::{GrassNearby, Trunks},
     street,
     weather::{Day, Wetness},
 };
@@ -64,25 +64,48 @@ fn start(app: &mut App, x: f32, z: f32, turn: f32) {
     app.insert_resource(Controls { throttle: 1.0, steer: 0.0 });
 }
 
+/// The longest side of the map that is tried at one place only, in metres.
+const LONGEST_SIDE: f32 = 400.0;
+
 /// A place with a free way to an edge of the map, and the turn that faces the edge.
 type Way = (Vec2, f32);
 
-/// A way to each side of the border of the map, at this angle. Nothing stands there.
-fn ways(slant: f32) -> Vec<Way> {
+/// A way to each side of the border of the map, at this angle to the one or the other hand, and how
+/// many of these sides one cannot ride to. Nothing stands on the way. A side that lies in the sea or
+/// across a river does not count.
+fn ways(slant: f32) -> (Vec<Way>, usize) {
     let map = street::map();
     let (buildings, objects) = (map.buildings(), map.objects());
     let (vehicles, kept) = (map.vehicles(), clutter(&map));
     let pylons = HighVoltage::of(&map).pylons;
-    let mut ways = Vec::new();
-    for (from, to) in map.outline() {
+    let (mut ways, mut missing) = (Vec::new(), 0);
+    // A town can be one large square, so a long side counts as many.
+    let sides = map.outline().into_iter().flat_map(|(from, to)| {
         let (from, to) = (Vec2::from(from), Vec2::from(to));
+        let parts = (from.distance(to) / LONGEST_SIDE).ceil().max(1.0) as u8;
+        let at = move |part: u8| from.lerp(to, f32::from(part) / f32::from(parts));
+        (0..parts).map(move |part| (at(part), at(part + 1)))
+    });
+    for (from, to) in sides {
         let side = (to - from).normalize().perp();
         let middle = from.midpoint(to);
         let inside =
             if map.has_ground(middle.x + side.x, middle.y + side.y) { side } else { -side };
-        let way = inside + slant * inside.perp();
-        let free = (2..18u8).find_map(|step| {
-            let edge = from.lerp(to, f32::from(step) / 20.0);
+        let hands = [slant, -slant].map(|slant| inside + slant * inside.perp());
+        let edge = |step: u8| from.lerp(to, f32::from(step) / 20.0);
+        let is_dry = |&(way, step): &(Vec2, u8)| {
+            (0..=20u8).all(|part| {
+                let at = edge(step) + way * RUN_UP * f32::from(part) / 20.0;
+                !map.waters.is_near(at.x, at.y, 1.5)
+            })
+        };
+        let steps = hands.into_iter().flat_map(|way| (2..18).map(move |step| (way, step)));
+        let dry: Vec<(Vec2, u8)> = steps.filter(is_dry).collect();
+        if dry.is_empty() {
+            continue;
+        }
+        let free = dry.into_iter().find_map(|(way, step)| {
+            let edge = edge(step);
             let to_a_corner = edge.distance(from).min(edge.distance(to));
             let is_free = to_a_corner >= FROM_A_CORNER
                 && (0..=20u8).all(|step| {
@@ -95,12 +118,12 @@ fn ways(slant: f32) -> Vec<Way> {
                         && objects.iter().all(|it| at.distance(it.at.into()) > 1.5)
                         && pylons.iter().all(|it| it.area().distance(at.x, at.y) > 1.5)
                 });
-            is_free.then_some(edge + way * RUN_UP)
+            is_free.then_some((edge + way * RUN_UP, f32::atan2(way.x, way.y)))
         });
-        let turn = f32::atan2(way.x, way.y);
-        ways.extend(free.map(|start| (start, turn)));
+        missing += usize::from(free.is_none());
+        ways.extend(free);
     }
-    ways
+    (ways, missing)
 }
 
 fn ride(app: &mut App, frames: u32) -> Vec<(Vec3, f32)> {
@@ -117,9 +140,11 @@ fn ride(app: &mut App, frames: u32) -> Vec<(Vec3, f32)> {
 
 fn never_leaves_the_ground(slant: f32) {
     let map = street::map();
-    let ways = ways(slant);
-    assert!(ways.len() + 1 >= map.outline().len(), "only {} ways", ways.len());
+    let (ways, missing) = ways(slant);
+    assert!(missing <= 1 && ways.len() > 8, "only {} ways, {missing} are missing", ways.len());
     let mut app = new_app();
+    // High grass along the edge would slow the bike down, and the edge must hold it at top speed.
+    app.world_mut().remove_resource::<GrassNearby>();
     for (from, turn) in ways {
         start(&mut app, from.x, from.y, turn);
         let places = ride(&mut app, 300);
@@ -149,7 +174,7 @@ fn can_ride_away(slant: f32, weather: Weather) {
     let is_wet = weather == Weather::Rain;
     app.insert_resource(Wetness(if is_wet { 1.0 } else { 0.0 }));
     let (comes, goes) = if is_wet { (450, 450) } else { (250, 300) };
-    for (from, turn) in ways(slant) {
+    for (from, turn) in ways(slant).0 {
         start(&mut app, from.x, from.y, turn);
         // The driver first lifts a bike that fell.
         ride(&mut app, comes + LIFTED);

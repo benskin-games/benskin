@@ -13,18 +13,20 @@ type Point = (f32, f32);
 
 /// Where each part of the line begins and ends. A pylon stands at each of these places, or close by.
 ///
-/// It comes in beside the road to the other towns, turns at the factories, follows the boulevard, and
-/// goes out in the west.
+/// It comes in beside the road to the other towns, turns at the factories, and goes out in the west,
+/// north of the university.
 const WAY: [Point; 6] = [
-    (1176.0, -1034.0),
-    (620.0, -1034.0),
-    (330.0, -940.0),
-    (210.0, -674.0),
-    (-520.0, -674.0),
-    (-640.0, -590.0),
+    (1176.0, -1050.0),
+    (800.0, -1045.0),
+    (560.0, -1060.0),
+    (330.0, -1100.0),
+    (-120.0, -1110.0),
+    (-740.0, -1130.0),
 ];
 /// The longest way from one pylon to the next.
 const LONGEST: f32 = 135.0;
+/// The shortest one. The line looks crowded where two stand closer.
+const SHORTEST: f32 = 60.0;
 /// From the middle of a pylon to the outside of its feet.
 const HALF: f32 = 3.2;
 /// Free ground around its feet.
@@ -58,6 +60,8 @@ pub struct Pylon {
     pub at: (f32, f32),
     /// Which way the line goes on.
     pub towards: (f32, f32),
+    /// How far the hills lift its lowest foot, in metres.
+    pub lifted: f32,
 }
 
 impl Pylon {
@@ -67,11 +71,11 @@ impl Pylon {
         Lot::around(self.at, (HALF, HALF), self.towards)
     }
 
-    /// Where a wire hangs: `x`, its height above the ground, and `z`.
+    /// Where a wire hangs: `x`, its height above the level ground, and `z`.
     #[must_use]
     pub fn holds(&self, (aside, height): (f32, f32)) -> [f32; 3] {
         let (x, z) = self.towards;
-        [self.at.0 - z * aside, height, self.at.1 + x * aside]
+        [self.at.0 - z * aside, self.lifted + height, self.at.1 + x * aside]
     }
 }
 
@@ -95,6 +99,11 @@ impl HighVoltage {
     }
 }
 
+/// How far the hills lift the ground here, in metres.
+fn lifted(map: &Map, (x, z): Point) -> f32 {
+    map.hills.iter().map(|hill| hill.lifts(x, z)).sum()
+}
+
 impl Around<'_> {
     /// The way is that of the large town. No other map has the line.
     pub(super) fn high_voltage(&self) -> HighVoltage {
@@ -110,7 +119,8 @@ impl Around<'_> {
                 let share = f32::from(step) / f32::from(steps);
                 let place = (from.0 + (to.0 - from.0) * share, from.1 + (to.1 - from.1) * share);
                 let ahead = ((to.0 - from.0) / long, (to.1 - from.1) / long);
-                places.extend(self.place_near(place, ahead));
+                let last = places.last().copied();
+                places.extend(self.place_near(place, ahead, last));
             }
         }
         let mut pylons: Vec<Pylon> = Vec::new();
@@ -125,7 +135,12 @@ impl Around<'_> {
             };
             let (one, other) = (way(before, at), way(at, after));
             let towards = way((0.0, 0.0), (one.0 + other.0, one.1 + other.1));
-            pylons.push(Pylon { at, towards });
+            let (x, z) = towards;
+            let feet = [(FEET, FEET), (FEET, -FEET), (-FEET, FEET), (-FEET, -FEET)];
+            let feet = feet.map(|(along, aside)| {
+                lifted(self.map, (at.0 + x * along - z * aside, at.1 + z * along + x * aside))
+            });
+            pylons.push(Pylon { at, towards, lifted: feet.into_iter().fold(f32::MAX, f32::min) });
         }
         let (Some(first), Some(last)) = (pylons.first(), pylons.last()) else {
             return HighVoltage::default();
@@ -140,8 +155,8 @@ impl Around<'_> {
         HighVoltage { pylons, spans }
     }
 
-    /// The nearest free place for a pylon.
-    fn place_near(&self, (x, z): Point, ahead: Point) -> Option<Point> {
+    /// The nearest free place for a pylon, not too close to the last one.
+    fn place_near(&self, (x, z): Point, ahead: Point, last: Option<Point>) -> Option<Point> {
         let along = -ALONG.0..=ALONG.0;
         let mut places: Vec<(f32, Point)> = along
             .flat_map(|along| (-ASIDE.0..=ASIDE.0).map(move |aside| (along, aside)))
@@ -154,7 +169,9 @@ impl Around<'_> {
             })
             .collect();
         places.sort_by(|one, other| one.0.total_cmp(&other.0));
-        places.into_iter().map(|(_, at)| at).find(|at| self.is_free_for(*at, ahead))
+        let is_apart =
+            |at: &Point| last.is_none_or(|last| (at.0 - last.0).hypot(at.1 - last.1) >= SHORTEST);
+        places.into_iter().map(|(_, at)| at).find(|at| is_apart(at) && self.is_free_for(*at, ahead))
     }
 
     fn is_free_for(&self, at: Point, ahead: Point) -> bool {
@@ -170,6 +187,8 @@ impl Around<'_> {
             && self.buildings.iter().all(|it| !it.area.overlaps(area))
             && self.vehicles.iter().all(|it| !it.area.overlaps(area))
             && self.objects.iter().all(|it| !post(it.at, it.kind.room()).overlaps(area))
+            // The slowest question comes last.
+            && self.map.waters.leaves(&area)
     }
 }
 
@@ -184,7 +203,7 @@ impl HighVoltage {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::map::ObjectKind;
+    use crate::map::{Hill, ObjectKind};
 
     /// Free air under the wires, over any roof or tree.
     const AIR: f32 = 1.5;
@@ -198,7 +217,10 @@ mod tests {
                 // The points are up to eleven metres apart, so the roof counts for a wider place.
                 let near = |lot: Lot, height: f32| {
                     let lot = lot.grown(6.0);
-                    points.iter().any(|it| lot.contains(it[0], it[2]) && it[1] < height + AIR)
+                    points.iter().any(|it| {
+                        let ground = lifted(around.map, (it[0], it[2]));
+                        lot.contains(it[0], it[2]) && it[1] < ground + height + AIR
+                    })
                 };
                 let roofs = around.buildings.iter().filter(|it| near(it.area, it.height));
                 touched.extend(roofs.map(|it| format!("{it:?}")));
@@ -218,7 +240,32 @@ mod tests {
         assert!(high.pylons.len() > 12, "only {} pylons", high.pylons.len());
         for [one, other] in &high.spans {
             let far = (other.at.0 - one.at.0).hypot(other.at.1 - one.at.1);
-            assert!((60.0..LONGEST + 45.0).contains(&far), "{far} m from {one:?} to {other:?}");
+            assert!((SHORTEST..LONGEST + 45.0).contains(&far), "{far} m from {one:?} to {other:?}");
+        }
+    }
+
+    #[test]
+    fn no_pylon_stands_in_a_river_or_on_its_bank() {
+        let map = Map::first(21);
+        let wet = |it: &&Pylon| !map.waters.leaves(&it.area());
+        let high = HighVoltage::of(&map);
+        assert_eq!(high.pylons.iter().find(wet), None);
+    }
+
+    #[test]
+    fn the_line_climbs_a_hill() {
+        let mut map = Map::first(21);
+        let level = HighVoltage::of(&map);
+        let [one, other] = level.spans[8];
+        let middle = (one.at.0.midpoint(other.at.0), one.at.1.midpoint(other.at.1));
+        map.hills = vec![Hill { middle, radius: 165.0, height: 12.0 }];
+        let high = HighVoltage::of(&map);
+        assert!(high.pylons.iter().any(|it| it.lifted > 6.0), "{:?}", high.pylons);
+        for wire in high.spans.iter().flat_map(|span| WIRES.map(|it| HighVoltage::wire(span, it))) {
+            for [x, height, z] in wire {
+                let air = height - lifted(&map, (x, z));
+                assert!(air > 8.0, "only {air} m of air at {x}, {z}");
+            }
         }
     }
 

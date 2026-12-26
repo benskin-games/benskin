@@ -6,8 +6,8 @@ use crate::{street, work};
 /// The most triangles of plants that a camera has around it.
 fn most(level: Level) -> usize {
     let layers = layers(level);
-    // The greenest places: the road out, the quiet street and the yards.
-    let cameras = [(3.0, -400.0), (0.0, -700.0), (-120.0, 0.0), (-119.0, 60.0), (60.0, 10.0)];
+    // The greenest places: a field beside the road out, the open roads and the old quarter.
+    let cameras = [(0.0, -700.0), (18.0, -880.0), (-640.0, 140.0), (-330.0, 34.0), (60.0, 10.0)];
     let near = cameras.map(|(x, z): (f32, f32)| {
         let all = layers.iter().enumerate().flat_map(|(layer, &growth)| {
             squares_around(layer, growth, (x, z)).filter(move |&it| {
@@ -39,7 +39,7 @@ fn the_plants_stay_inside_the_budget_of_each_level() {
     for (level, limit) in [
         (Level::Least, 3_000),
         (Level::Light, 3_750),
-        (Level::Medium, 90_000),
+        (Level::Medium, 55_000),
         (Level::Strong, 195_000),
         (Level::Full, 360_000),
     ] {

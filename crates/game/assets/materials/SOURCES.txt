@@ -1,0 +1,17 @@
+# Pictures that several models share, in two sizes: the smaller one is for the light levels.
+# They come from https://github.com/benskin-games/benskin-assets, folder materials/: its recipes
+# name the free photos that they are made of.
+#
+# file                     commit of benskin-assets                  licence    SHA-256
+fishing-village-1024.png   51745aa148d923d35f189eb8f3662b610634f7c0  CC0-1.0    6f05c94003a222c02a7b1e7fbbd365c3dcc24876d2e06ecbcb64146d814087fb
+fishing-village-256.png    51745aa148d923d35f189eb8f3662b610634f7c0  CC0-1.0    96438efa71fb890fcbf01914ef674e928c989f8f89c74b347ec048926d2a721f
+food-1024.png              4445fc28dd63ef71af36868c161db63658b10842  CC0-1.0    78f911405ba6af1171293d740b5487f62d55a96d53de4766f687515a87d7fe96
+food-256.png               4445fc28dd63ef71af36868c161db63658b10842  CC0-1.0    e17681e40306593ccaeed8ee7dfa040f655f26a7ff14c6ad8be540f293907429
+great-trees-1024.png       02500b1d13c04b1da02833060b00ed2121a576a7  CC-BY-4.0  d50d5d697df86dbe155cd8667077c090ebd53f19f52c546454c997a81694d997
+great-trees-256.png        02500b1d13c04b1da02833060b00ed2121a576a7  CC-BY-4.0  1fd73ecd0abaf335d40257ce185e0ee7f484e8bac5c26231d3fa7d27a385b128
+market-goods-1024.png      02500b1d13c04b1da02833060b00ed2121a576a7  CC-BY-4.0  31efded21ee26af620dedd6b1fbb685465dca675035ae71a095f9556ab01cc95
+market-goods-256.png       02500b1d13c04b1da02833060b00ed2121a576a7  CC-BY-4.0  c3604707b8a7d1a9ba86c5874a0dcd4cc97fb91f6d19341bf092449ecda12548
+scrapyard-1024.png         29d86b90a71d8e64a5ff997009026da440717e2a  CC0-1.0    15eb6d2122c7020dd6b2316e43c63c4199f5c22bfeaa8f10be0178661b43844c
+scrapyard-256.png          29d86b90a71d8e64a5ff997009026da440717e2a  CC0-1.0    56e73e321a45b4b539775da909ad9fa8be57b71433ee45862e789da63c998ba2
+statues-1024.png           02500b1d13c04b1da02833060b00ed2121a576a7  CC-BY-4.0  b086c17eeb5bd5a1ea2cdb79fcd1959cb8d00de05d0725ca67a930b5117706d1
+statues-256.png            02500b1d13c04b1da02833060b00ed2121a576a7  CC-BY-4.0  03e13bf4c3572576929e3118a1c4e5e9901bed91e405d97603ac6142250ae244
