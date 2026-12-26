@@ -33,10 +33,13 @@ fn the_mechanic_comes_to_the_bike_after_a_repair_and_goes_back() {
         assert!(start.elapsed() < LONGEST_LOAD, "the mechanic never came");
         app.update();
     }
-    let home = place_of(&mut app, Worker::Mechanic);
+    let home = place_of(&mut app, Worker::Mechanic).expect("at work");
     set_damage(&mut app, Broken::default());
     wait(&mut app, 2.0);
-    assert!(place_of(&mut app, Worker::Mechanic).distance(home) < 0.01, "nobody paid him");
+    assert!(
+        place_of(&mut app, Worker::Mechanic).expect("at work").distance(home) < 0.01,
+        "nobody paid him"
+    );
 
     set_damage(&mut app, Broken::default().with(Part::Wheel));
     wait(&mut app, 0.1);
@@ -44,13 +47,13 @@ fn the_mechanic_comes_to_the_bike_after_a_repair_and_goes_back() {
     app.world_mut().write_message(Paid);
     wait(&mut app, 6.0);
     let bike = WORKSHOP + Vec2::X * 6.5;
-    let there = place_of(&mut app, Worker::Mechanic).distance(bike);
+    let there = place_of(&mut app, Worker::Mechanic).expect("at work").distance(bike);
     assert!((0.5..1.3).contains(&there), "he kneels {there} m from the bike");
 
     put_the_bike(&mut app, bike + Vec2::X * 8.0);
     wait(&mut app, 6.0);
     assert!(
-        place_of(&mut app, Worker::Mechanic).distance(home) < 0.1,
+        place_of(&mut app, Worker::Mechanic).expect("at work").distance(home) < 0.1,
         "he stays away from his place"
     );
 }
@@ -68,19 +71,25 @@ fn who_washes_bikes_comes_after_the_player_paid_and_goes_back() {
         assert!(start.elapsed() < LONGEST_LOAD, "nobody came to the water");
         app.update();
     }
-    let home = place_of(&mut app, Worker::Washer);
+    let home = place_of(&mut app, Worker::Washer).expect("at work");
     let world = app.world_mut();
     let mut bikes = world.query_filtered::<&mut Soiled, With<Bike>>();
     bikes.single_mut(world).expect("one bike").0 = Dirt::of(Soil::RedClay, 0.9);
     wait(&mut app, 1.0);
-    assert!(place_of(&mut app, Worker::Washer).distance(home) < 0.01, "nobody paid");
+    assert!(
+        place_of(&mut app, Worker::Washer).expect("at work").distance(home) < 0.01,
+        "nobody paid"
+    );
 
     app.world_mut().write_message(Wash);
     wait(&mut app, 6.0);
-    let there = place_of(&mut app, Worker::Washer).distance(bike);
+    let there = place_of(&mut app, Worker::Washer).expect("at work").distance(bike);
     assert!((0.5..1.3).contains(&there), "he kneels {there} m from the bike");
     wait(&mut app, 12.0);
-    assert!(place_of(&mut app, Worker::Washer).distance(home) < 0.1, "he stays at the bike");
+    assert!(
+        place_of(&mut app, Worker::Washer).expect("at work").distance(home) < 0.1,
+        "he stays at the bike"
+    );
 }
 
 fn set_damage(app: &mut App, broken: Broken) {
@@ -89,9 +98,9 @@ fn set_damage(app: &mut App, broken: Broken) {
 }
 
 /// Where the only one of them near the player is.
-fn place_of(app: &mut App, who: Worker) -> Vec2 {
+fn place_of(app: &mut App, who: Worker) -> Option<Vec2> {
     let all = workers(app);
-    all.iter().find(|it| it.0 == who).map(|it| it.1.xz()).expect("someone at work")
+    all.iter().find(|it| it.0 == who).map(|it| it.1.xz())
 }
 
 /// Whether their model is there.

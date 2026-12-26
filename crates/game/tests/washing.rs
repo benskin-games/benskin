@@ -50,9 +50,10 @@ fn simulation() -> App {
 fn beside_a_washer(away: f32, cash: i64) -> App {
     let mut app = simulation();
     let map = &app.world().resource::<Town>().0;
-    let wash = clutter(map).into_iter().find(|it| it.kind == Clutter::Wash).expect("a washer");
-    let (middle, towards) = (Vec2::from(wash.area.middle()), Vec2::from(wash.towards));
-    put(&mut app, middle + towards * away);
+    let wash = clutter(map).into_iter().find(|it| it.kind == Clutter::Wash);
+    let place = wash.map(|it| Vec2::from(it.area.middle()) + Vec2::from(it.towards) * away);
+    assert!(place.is_some(), "nobody washes bikes");
+    put(&mut app, place.unwrap_or_default());
     app.insert_resource(Purse::with(Wallet { cash, mobile: 0 }));
     dirty(&mut app);
     // The town around it comes, and the bike comes to rest.
@@ -65,10 +66,14 @@ fn put(app: &mut App, at: Vec2) {
     let height = world.resource::<benskin::ground::Shape>().0.height(at.x, at.y) + HEIGHT;
     let mut bikes =
         world.query_filtered::<(Entity, &mut Transform, &mut LinearVelocity), With<Bike>>();
-    let (bike, mut place, mut speed) = bikes.single_mut(world).expect("one bike");
-    place.translation = Vec3::new(at.x, height, at.y);
-    speed.0 = Vec3::ZERO;
-    world.entity_mut(bike).remove::<TransformInterpolation>();
+    let mut moved = Vec::new();
+    for (bike, mut place, mut speed) in bikes.iter_mut(world) {
+        place.translation = Vec3::new(at.x, height, at.y);
+        speed.0 = Vec3::ZERO;
+        moved.push(bike);
+    }
+    assert_eq!(moved.len(), 1, "the player has one bike");
+    world.entity_mut(moved[0]).remove::<TransformInterpolation>();
 }
 
 fn dirty(app: &mut App) {
@@ -85,7 +90,8 @@ fn wait(app: &mut App, seconds: u32) {
 /// The mud on the bike, then on the shoes of the driver and of the client.
 fn mud(app: &mut App) -> [f32; 3] {
     let world = app.world_mut();
-    let bike = world.query_filtered::<&Soiled, With<Bike>>().single(world).unwrap().0.amount();
+    let mut bikes = world.query_filtered::<&Soiled, With<Bike>>();
+    let bike = bikes.iter(world).map(|it| it.0.amount()).sum();
     let mut clients = world.query_filtered::<&Soiled, With<Client>>();
     let client = clients.iter(world).next().map_or(0.0, |it| it.0.amount());
     [bike, world.resource::<DriverShoes>().0.amount(), client]
