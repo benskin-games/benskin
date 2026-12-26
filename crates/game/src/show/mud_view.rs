@@ -57,8 +57,6 @@ impl MaterialExtension for Mud {
 /// The mud and its wetness change in steps of this size, so that the graphics chip gets a new
 /// material only now and then.
 const STEP: f32 = 1.0 / 64.0;
-/// Less mud than this is not seen.
-const LEAST: f32 = 0.02;
 /// The mud on a street this wet does not dry.
 const STAYS_WET: f32 = 0.35;
 
@@ -179,7 +177,7 @@ pub(crate) fn of_the_bike(
 
 /// Whether the bike has mud that can be seen.
 pub(crate) fn is_dirty(dirt: &Dirt) -> bool {
-    dirt.amount() > LEAST
+    dirt.is_seen()
 }
 
 /// The colours and the shares that the shader reads.

@@ -8,7 +8,7 @@ use benskin_sim::{
 };
 use bevy::prelude::*;
 
-use super::{AfterTheScene, Scene, Stage, Unit, ready::is_ready, unit};
+use super::{AfterTheScene, Scene, Stage, Unit, place::beside_a_washer, ready::is_ready, unit};
 use crate::{
     bike::Bike,
     camera::CameraMode,
@@ -18,6 +18,7 @@ use crate::{
     riders::Traffic,
     soiled::{DriverShoes, Soiled},
     theft::Lent,
+    washing::Wash,
 };
 
 /// How often the driver changes his mind, in seconds.
@@ -61,6 +62,12 @@ pub(super) const UNITS: &[Unit] = &[
     unit("shocks", "Broken springs", |_, scene| breaks(scene, Part::Shocks)),
     unit("muddy", "Mud of the street on the bike and on the shoes", |app, _| {
         app.add_systems(Stage, muddy.in_set(AfterTheScene));
+    }),
+    unit("washed", "Someone beside the road washes the mud off the bike", |app, scene| {
+        scene.start = beside_a_washer(scene.region);
+        let pay = |mut asks: MessageWriter<Wash>| _ = asks.write(Wash);
+        app.add_systems(Stage, muddy.in_set(AfterTheScene))
+            .add_systems(FixedUpdate, pay.run_if(is_ready));
     }),
     unit("umbrella", "The umbrella, in the rain", |_, scene| {
         scene.weather = Some(Weather::Rain);

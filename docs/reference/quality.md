@@ -65,8 +65,8 @@ never stands on a speed bump. The rules of the weather are the same on all level
 For the real mirror, the game draws the street a second time, from below. It does so while a puddle is
 close or the street is flooded. That picture has no ground, no grass and no shadows.
 It leaves out what looks small from the camera: a person beyond 20 metres, a house beyond 100. On
-Medium, it shows simple copies of the houses, and the light copies of people, animals,
-the handcart and the bikes of other riders.
+Medium, it shows simple copies of the houses and the cars. People and animals wear the copies that they
+wear far away. The handcart and the bikes of other riders have light copies there.
 
 Smooth things, such as new paint, chrome and window glass, mirror what is around them in their own
 colour. Rough things, such as earth and cloth, mirror nothing. The roughness of the material decides.
@@ -110,7 +110,7 @@ beyond 40 metres. Nearer, light copies with about half the triangles show everyo
 the cart. The officers and the bandit are models from 50 metres, before they ask the player to stop.
 The other levels always draw the whole models.
 
-Sellers, grill cooks, night guards, a bike owner and the mechanic work beside the street. Each level
+Sellers, grill cooks, night guards, a bike owner, the mechanic and those who wash bikes work beside the street. Each level
 shows only the nearest of them:
 
 | Level | People at work at once | Up to |

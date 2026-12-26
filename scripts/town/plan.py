@@ -135,7 +135,7 @@ def add(pts, cls, name=""):
 
 for n, (c, p) in ART.items():
     q = p if n in C.get("STRAIGHT", ()) else cat(p, 6)
-    add(simplify(q, 30), c, n)
+    add(simplify(q, C.get("STEP", 30)), c, n)
 ARTN = len(roads)
 rnd = random.Random(C["SEED"])
 
@@ -235,7 +235,7 @@ def fill():
                 q = Q[k]
                 gap = q[3] if cls > 0 or roads[idx][2] == "x" else q[4]
                 acc += gap * rnd.uniform(1 - q[5] * 0.8, 1 + q[5] * 0.8)
-                if e > 1.0 or len(roads) > 520:
+                if e > 1.0 or len(roads) > C.get("MOST", 520):
                     continue
                 h = math.atan2(b[1] - a[1], b[0] - a[0])
                 for side in (1, -1):
@@ -252,7 +252,8 @@ def fill():
             acc -= l
 
 
-fill()
+for _ in range(C.get("FILLS", 1)):
+    fill()
 for p in C["FIXED"]:
     add(p, 0, "hill")
 # buildings

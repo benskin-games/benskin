@@ -48,6 +48,7 @@ use crate::{
     travel,
     travel_view::TravelViewPlugin,
     turbo_button::TurboButtonPlugin,
+    wash_button::WashButtonPlugin,
     weather::FirstHour,
     yards::YardsMemoryPlugin,
 };
@@ -107,13 +108,13 @@ pub(crate) fn build<Store: TextStore>(store: impl Fn(&str) -> Store) -> App {
         (LookPlugin::new(store("look")), BindingsPlugin::new(store("controls"))),
         SettingsPlugin::new(store("settings")),
         SettingsPagePlugin,
-        (LampButtonPlugin, TurboButtonPlugin, KickButtonPlugin),
+        (LampButtonPlugin, TurboButtonPlugin, KickButtonPlugin, NightPlugin, NightPagePlugin),
         (SoundPlugin, ShakePlugin),
         HornPlugin,
         (HintWordsPlugin, TiredPlugin, FocusViewPlugin),
         (FirstStartPlugin, TitlePlugin, GamesPlugin(games.clone())),
         (MoneyPlatePlugin, BarPagePlugin),
-        (SeatButtonPlugin, TheftButtonsPlugin, PoleButtonPlugin, NightPlugin, NightPagePlugin),
+        (SeatButtonPlugin, TheftButtonsPlugin, PoleButtonPlugin, WashButtonPlugin),
         (
             SeedsPlugin::new(games.store(Kept::Seed), unforeseen).asked(asked_seed()),
             SavingsPlugin::new(games.store(Kept::Savings)),
