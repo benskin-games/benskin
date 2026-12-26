@@ -360,7 +360,9 @@ impl Relief {
         };
         let ends = [(street.from, along), (street.to, street.length() - along)];
         let ends = ends.into_iter().filter(|(end, _)| !goes_on(*end));
-        ends.map(|(_, away)| away).min_by(|one, other| one.abs().total_cmp(&other.abs())).unwrap_or(NARROWS)
+        ends.map(|(_, away)| away)
+            .min_by(|one, other| one.abs().total_cmp(&other.abs()))
+            .unwrap_or(NARROWS)
     }
 
     /// Depth of the two ruts that cars left, side by side.

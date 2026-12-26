@@ -183,7 +183,9 @@ impl<'a> Ground<'a> {
         let is_on_the_map = |(x, z): Place| self.map.has_ground(x, z);
         ground.corners().into_iter().all(is_on_the_map)
             && !self.taken.iter().any(|lot| lot.overlaps(ground))
-            && !self.map.streets.iter().any(|street| street.area(0.0).grown(street.half_width + OFF_THE_ROAD).overlaps(ground))
+            && !self.map.streets.iter().any(|street| {
+                street.area(0.0).grown(street.half_width + OFF_THE_ROAD).overlaps(ground)
+            })
     }
 }
 

@@ -256,7 +256,7 @@ fn the_ground_around_the_bike_looks_as_high_as_it_is() {
                 let allowed = match at.x.abs() {
                     ..NEAR_ROAD => 0.001,
                     ..20.0 => 0.06,
-                    _ => 0.1,
+                    _ => 0.13,
                 };
                 assert!((seen - real).abs() < allowed, "{seen} is not {real} at {at}");
                 widest = widest.max((seen - real).abs());

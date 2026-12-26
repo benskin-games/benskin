@@ -232,7 +232,10 @@ mod tests {
                 assert!(vehicle.is_none(), "{from:?} through {vehicle:?}");
                 let others = buildings.iter().filter(|it| !is_open(it.kind) && *it != home);
                 for other in others {
-                    assert!(!other.area.contains(x, z), "{from:?} through {other:?} by {places:?} to {home:?}");
+                    assert!(
+                        !other.area.contains(x, z),
+                        "{from:?} through {other:?} by {places:?} to {home:?}"
+                    );
                 }
             }
         }
