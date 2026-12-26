@@ -21,6 +21,10 @@ use crate::{
 };
 use benskin_sim::quality::Platform;
 
+/// The longest side of the album on a phone, in texels. Older ones hold no larger picture, and half the
+/// album takes a quarter of the memory.
+const MOST_ON_A_PHONE: u32 = 2048;
+
 /// Leaves, grass and bark.
 pub(crate) type Leafy = ExtendedMaterial<StandardMaterial, Wind>;
 
@@ -133,17 +137,26 @@ fn hang_pictures(
     }
     let work = match std::mem::replace(&mut *album, Album::Done) {
         Album::InWork(work) => work,
-        Album::Planned(sheet) if chip.is_some() => {
-            *album = Album::InWork(Work::start(move || portrait::album(&sheet)));
+        Album::Planned(sheet) => {
+            let Some(chip) = chip else { return };
+            let most =
+                most_texels(Platform::of_this_build(), chip.limits().max_texture_dimension_2d);
+            *album = Album::InWork(Work::start(move || portrait::album(&sheet, most)));
             return;
         }
-        Album::Planned(_) | Album::Done => return,
+        Album::Done => return,
     };
     let picture = images.add(work.finish());
     if let Some(mut portrait) = portraits.get_mut(&paint.portraits) {
         portrait.base.base_color = Color::WHITE;
         portrait.base.base_color_texture = Some(picture);
     }
+}
+
+/// The longest side of the album here, in texels.
+fn most_texels(platform: Platform, chip: u32) -> usize {
+    let most = if platform == Platform::Computer { chip } else { chip.min(MOST_ON_A_PHONE) };
+    most as usize
 }
 
 impl PlantPaint {
