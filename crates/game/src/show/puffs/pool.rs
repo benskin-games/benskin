@@ -15,6 +15,10 @@ use crate::{
     view::{CHARCOAL, CREAM, SHEET_METAL},
 };
 
+mod tyre;
+
+pub(super) use tyre::{Load, Rolls};
+
 const GRAVITY: f32 = 9.8;
 /// A bike slower than this throws nothing up, in metres per second.
 pub(super) const SLOWEST: f32 = 2.5;
@@ -23,7 +27,9 @@ const FASTEST: f32 = 12.0;
 /// Drops of the hardest kick into a puddle, and how hard a kick must be to throw some.
 const KICKED: f32 = 14.0;
 /// Ground wetter than this holds its dust, and ground wetter than that one splashes.
-const DUSTY_UNTIL: f32 = 0.15;
+pub(super) const DUSTY_UNTIL: f32 = 0.15;
+/// Share of its life after which a puff shows best.
+const SHOWN: f32 = 0.12;
 /// In metres per second.
 const WIND: Vec3 = Vec3::new(2.4, 0.08, 0.5);
 /// Half the angle ahead of the camera where puffs appear, in radians.
@@ -36,6 +42,8 @@ pub(super) struct Puff {
     pub(super) velocity: Vec3,
     /// How much of the gravity pulls it down, from 0 to 1.
     weight: f32,
+    /// How soon the wind takes it along, per second. 0 for what is too heavy.
+    drag: f32,
     /// Seconds so far, and in all.
     pub(super) age: f32,
     pub(super) life: f32,
@@ -61,12 +69,13 @@ impl Puff {
     /// It comes quickly and goes slowly, and never at once.
     pub(super) fn alpha_now(&self) -> f32 {
         let share = self.share();
-        self.alpha * (share / 0.12).min(1.0) * (1.0 - share)
+        self.alpha * (share / SHOWN).min(1.0) * (1.0 - share)
     }
 
     pub(super) fn step(&mut self, seconds: f32) {
         self.age += seconds;
         self.velocity.y -= GRAVITY * self.weight * seconds;
+        self.velocity += (WIND - self.velocity) * (self.drag * seconds).min(1.0);
         self.at += self.velocity * seconds;
     }
 }
@@ -98,6 +107,9 @@ pub(super) struct Puffs {
     pub(super) gusts: Due,
     /// Of all wheels together.
     pub(super) thrown: Due,
+    /// Of all wheels too: what sticks to them first.
+    pub(super) lifted: Due,
+    pub(super) dust: Due,
     pub(super) smoke: Due,
 }
 
@@ -112,6 +124,8 @@ impl Default for Puffs {
             mist: Due::default(),
             gusts: Due::default(),
             thrown: Due::default(),
+            lifted: Due::default(),
+            dust: Due::default(),
             smoke: Due::default(),
         }
     }
@@ -153,6 +167,7 @@ impl Puffs {
             at,
             velocity: Vec3::new(side.x, up, side.y),
             weight: 1.0,
+            drag: 0.0,
             age: 0.0,
             life: 0.24,
             width: (0.04, 0.1),
@@ -170,6 +185,7 @@ impl Puffs {
             at: ground + Vec3::Y * width * 0.2,
             velocity: WIND * 0.5,
             weight: 0.0,
+            drag: 0.0,
             age: 0.0,
             life,
             width: (width * 0.6, width),
@@ -196,6 +212,7 @@ impl Puffs {
             at: wheel + back,
             velocity: ridden * 0.45 + Vec3::new(side.x, up, side.y),
             weight: 0.8,
+            drag: 0.0,
             age: 0.0,
             life,
             width: if is_mist { (0.12, 0.5) } else { (0.03, 0.05) },
@@ -221,6 +238,7 @@ impl Puffs {
             at: wheel + back + across * 0.12,
             velocity: ridden * 0.35 + across * out + Vec3::Y * up,
             weight: if is_mist { 0.6 } else { 1.0 },
+            drag: 0.0,
             age: 0.0,
             life: 2.0 * up / GRAVITY + 0.08,
             width,
@@ -240,6 +258,7 @@ impl Puffs {
                 at,
                 velocity: Vec3::new(side.x, up, side.y),
                 weight: 1.0,
+                drag: 0.0,
                 age: 0.0,
                 life: 2.0 * up / GRAVITY + 0.05,
                 width: (thick, thick),
@@ -248,24 +267,6 @@ impl Puffs {
                 alpha: 0.85,
             });
         }
-    }
-
-    /// Dust that a wheel throws up.
-    pub(super) fn dust(&mut self, wheel: Vec3, ridden: Vec3, alpha: f32, earth: Color) {
-        let side = Vec2::from_angle(self.between(0.0..TAU)) * self.between(0.0..0.9);
-        let life = self.between(0.8..1.5);
-        let back = self.behind(ridden);
-        self.add(Puff {
-            at: wheel + back + Vec3::Y * 0.15,
-            velocity: ridden * 0.12 + Vec3::new(side.x, 0.45, side.y),
-            weight: 0.0,
-            age: 0.0,
-            life,
-            width: (0.35, 2.1),
-            streak: 0.0,
-            color: earth.mix(&CREAM, 0.25),
-            alpha,
-        });
     }
 
     /// Smoke of an engine.
@@ -278,6 +279,7 @@ impl Puffs {
             at: engine + back,
             velocity: ridden * 0.5 + Vec3::new(side.x, up, side.y),
             weight: 0.0,
+            drag: 0.0,
             age: 0.0,
             life,
             width: (0.3, 1.7),
@@ -295,6 +297,7 @@ impl Puffs {
             at: ground + Vec3::Y * width * 0.35,
             velocity: WIND,
             weight: 0.0,
+            drag: 0.0,
             age: 0.0,
             life,
             width: (width * 0.6, width),
@@ -326,5 +329,5 @@ pub(super) fn dust_of(surface: Surface, wetness: f32, sun: f32) -> f32 {
         Surface::WetEarth => 0.0,
     };
     let dry = (1.0 - wetness / DUSTY_UNTIL).max(0.0);
-    loose * dry * (0.3 + 0.35 * sun)
+    loose * dry * (0.42 + 0.33 * sun)
 }

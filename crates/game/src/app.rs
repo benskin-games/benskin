@@ -83,6 +83,11 @@ pub fn main() -> AppExit {
 
 /// The whole game, which keeps each text in the store that `store` gives for its name.
 pub(crate) fn build<Store: TextStore>(store: impl Fn(&str) -> Store) -> App {
+    build_with(store, wgpu_settings())
+}
+
+/// The same, drawn as `graphics` says.
+fn build_with<Store: TextStore>(store: impl Fn(&str) -> Store, graphics: WgpuSettings) -> App {
     let mut app = App::new();
     app.add_plugins(
         DefaultPlugins
@@ -90,7 +95,7 @@ pub(crate) fn build<Store: TextStore>(store: impl Fn(&str) -> Store) -> App {
             // The models have no `.meta` file: without this, a browser asks for one each time.
             .set(AssetPlugin { meta_check: AssetMetaCheck::Never, ..default() })
             .set(RenderPlugin {
-                render_creation: RenderCreation::Automatic(Box::new(wgpu_settings())),
+                render_creation: RenderCreation::Automatic(Box::new(graphics)),
                 ..default()
             }),
     );
@@ -143,6 +148,12 @@ pub(crate) fn build<Store: TextStore>(store: impl Fn(&str) -> Store) -> App {
     app.add_plugins(crate::memory_parts::MemoryPartsPlugin::new(platform_store));
     crate::play::one_thread::run_frames_on_one_thread_on_phones(&mut app);
     app
+}
+
+/// The whole game with nothing on the screen, to measure how long its own work takes.
+#[cfg(feature = "bench")]
+pub(crate) fn build_unseen<Store: TextStore>(store: impl Fn(&str) -> Store) -> App {
+    build_with(store, WgpuSettings { backends: None, ..default() })
 }
 
 /// Stops the game after a drawing error, as Bevy does, and lets `web/index.html` tell the player.

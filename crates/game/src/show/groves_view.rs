@@ -15,7 +15,7 @@ use crate::{
     mirror::{Eye, not_mirrored},
     play::groves::Groves,
     quality::{self, QualityChoice},
-    travel::{MapStage, OnEachMap},
+    travel::{MakesAhead, MapStage, OfAMap, OnEachMap, ThisMap},
     work::Work,
 };
 
@@ -36,6 +36,7 @@ impl Plugin for GrovesViewPlugin {
             app.add_plugins(FloraPlugin);
         }
         app.init_resource::<Around>()
+            .makes_ahead::<Field>()
             .on_each_map(MapStage::After, || prepare)
             .add_systems(Update, (grow, show).chain().run_if(resource_exists::<Field>));
     }
@@ -103,14 +104,20 @@ impl Around {
 #[derive(Component)]
 pub(crate) struct Trees;
 
-fn prepare(mut commands: Commands, town: Res<Town>, shape: Res<Shape>, mut around: ResMut<Around>) {
+impl OfAMap for Field {
+    fn of(town: &Town, shape: &Shape) -> Self {
+        let pieces = ground::stretches(&town.0).into_iter().flat_map(|it| it.pieces).collect();
+        Self(Arc::new(pieces), Arc::new(shape.0.clone()))
+    }
+}
+
+fn prepare(mut commands: Commands, map: ThisMap, mut around: ResMut<Around>) {
     // The plants of the last map left with it. The shapes that they grew from stay.
     let (level, nursery) = (around.level, around.nursery.take());
     let mut rings = Vec::new();
     rings.resize_with(around.rings.len(), Shown::default);
     *around = Around { level, nursery, rings, ..default() };
-    let pieces = ground::stretches(&town.0).into_iter().flat_map(|it| it.pieces).collect();
-    commands.insert_resource(Field(Arc::new(pieces), Arc::new(shape.0.clone())));
+    commands.insert_resource(map.part::<Field>());
 }
 
 /// Starts the next plants of each ring when the camera has moved.

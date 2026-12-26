@@ -52,6 +52,8 @@ const AROUND_A_MARKET: f32 = 22.0;
 const AROUND_A_COUNTER: f32 = 12.0;
 /// The same around the wall of the stadium: a way leads through its hole.
 const AROUND_THE_STADIUM: f32 = 8.0;
+/// A wire of the high voltage that ends lower than this hangs among the trees, in metres.
+const COMES_DOWN: f32 = 12.0;
 /// People keep the ground in front of their door free, up to this distance from it, and this wide.
 const BEFORE_A_DOOR: (f32, f32) = (14.0, 5.0);
 /// How far around a part of the map something matters to its plants.
@@ -70,9 +72,11 @@ fn wildness(life: Life) -> f32 {
     match life {
         // Gardeners cut whatever grows by itself on a lawn.
         Life::Ministries => 0.1,
-        Life::Trade | Life::Station | Life::Quarry | Life::Port => 0.3,
-        Life::Axis | Life::Avenue | Life::NewHomes => 0.4,
-        Life::Estate | Life::OldHomes => 0.45,
+        Life::Trade | Life::Station | Life::Quarry | Life::Port | Life::Fishers => 0.3,
+        Life::Axis | Life::Avenue | Life::NewHomes | Life::Works => 0.4,
+        // Someone cuts the lawns from time to time.
+        Life::Campus => 0.35,
+        Life::Estate | Life::OldHomes | Life::Students | Life::Crafts => 0.45,
         Life::Homes | Life::Hamlet => 0.55,
         Life::Quiet => 0.8,
         Life::Lowland | Life::OpenRoad => 0.9,
@@ -116,6 +120,9 @@ impl Groves {
             let [from, to] = network.ends(cable);
             along((from[0], from[2]), (to[0], to[2]))
         });
+        // The high voltage hangs over every tree, but for its wires that come down to a station.
+        let down = network.high.wires.iter().filter(|it| it[1][1] < COMES_DOWN);
+        let down = down.filter_map(|[from, to]| along((from[0], from[2]), (to[0], to[2])));
         let vehicles = map.vehicles().into_iter().map(|it| it.area);
         let kept = clutter(map).into_iter().map(|it| it.area);
         let lamps = map.lamps().into_iter().map(|it| square(it.at, 0.2));
@@ -137,7 +144,7 @@ impl Groves {
             border: map.outline().into_iter().map(|(from, to)| line(from, to)).collect(),
             streets: map.streets.clone(),
             solid: solid.chain(things).collect(),
-            cables: cables.collect(),
+            cables: cables.chain(down).collect(),
             houses,
             planted: planted.into_iter().map(|it| it.at).collect(),
             free: open
