@@ -6,7 +6,7 @@ use benskin_sim::{
     quality::Level,
 };
 
-use super::{Look, Reach, Tree, hospital, port, quarry, scrap, village};
+use super::{Look, Reach, Tree, cattle, hospital, port, quarry, scrap, village};
 use crate::{goods_look, landmark_look, ministry_look, mosque_look, vehicle_look, village_look};
 
 impl Look {
@@ -45,6 +45,11 @@ impl Look {
         {
             return most;
         }
+        if let Self::Building(kind, _) = self
+            && let Some(most) = cattle::most_from_afar(kind)
+        {
+            return most;
+        }
         if let Some(most) = scrap::most_from_afar(self) {
             return most;
         }
@@ -69,7 +74,7 @@ impl Look {
             Self::Tree(Tree::Kapok) => [1_400, 240],
             // No light level shows it.
             Self::Tree(_) => [900, 240],
-            Self::Beside(Clutter::Bougainvillea) => [210, 48],
+            Self::Beside(Clutter::Bougainvillea) => [210, 110],
             Self::Beside(_) if self.is_spread_goods() => goods_look::MOST_FROM_AFAR[1],
             Self::Beside(_) => [400, 16],
             // Without most of its leaves, a palm is a post.
@@ -78,7 +83,9 @@ impl Look {
             Self::Object(ObjectKind::LargeTree) => [400, 108],
             Self::Object(ObjectKind::SmallTree) => [190, 72],
             Self::Object(ObjectKind::Bush) => [170, 36],
-            Self::Object(ObjectKind::Crop(Crop::Tea | Crop::Coffee)) => [110, 28],
+            Self::Object(ObjectKind::Crop(Crop::Tea)) => [110, 28],
+            // With one picture for the fruit of each branch.
+            Self::Object(ObjectKind::Crop(Crop::Coffee)) => [140, 28],
             // This look replaces the whole one on the light levels: see `reach`.
             Self::Building(BuildingKind::Villa, 2..) => [560, 30],
             // The leaves of its gate are small parts.

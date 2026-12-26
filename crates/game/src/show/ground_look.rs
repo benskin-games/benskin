@@ -10,7 +10,10 @@ use bevy::{
     asset::RenderAssetUsages,
     image::{ImageAddressMode, ImageFilterMode, ImageSampler, ImageSamplerDescriptor},
     prelude::*,
-    render::render_resource::{Extent3d, TextureDimension, TextureFormat},
+    render::{
+        render_resource::{Extent3d, TextureDimension, TextureFormat},
+        renderer::RenderDevice,
+    },
 };
 
 use crate::{
@@ -22,6 +25,7 @@ use crate::{
     work,
 };
 
+mod fit;
 mod meadow;
 mod texels;
 
@@ -111,14 +115,17 @@ impl OfAMap for Covers {
 /// Makes the pictures and gives them to the ground.
 pub(crate) fn cover_the_ground(
     map: ThisMap,
-    earth: Res<Earth>,
+    (earth, chip): (Res<Earth>, Option<Res<RenderDevice>>),
     images: Option<ResMut<Assets<Image>>>,
     mut materials: ResMut<Assets<Wet>>,
 ) {
     // A test has nothing to draw with.
     let Some(mut images) = images else { return };
     let Some(mut ground) = materials.get_mut(&earth.0) else { return };
-    let Covers { cover, soils, from, size } = map.part();
+    let Covers { mut cover, soils, from, size } = map.part();
+    if let Some(chip) = chip {
+        fit::fit(&mut cover, chip.limits().max_texture_dimension_2d);
+    }
     let water = &mut ground.extension;
     (water.land.from, water.land.size) = (from, size);
     water.land.soils = soil_look::looks(&map.town.0.shown().soils());

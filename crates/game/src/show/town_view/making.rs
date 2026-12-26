@@ -6,7 +6,7 @@ use bevy::prelude::*;
 
 use super::{
     Rolling,
-    built::boxed,
+    built::frame_of,
     coarse,
     copies::{Copy, has_more, soup_of, stand_ins_of},
     files::{Raw, RawTextured},
@@ -92,7 +92,7 @@ async fn make_plain(look: Look, raw: Raw) -> Made {
     let (whole, tree) = whole.lit().await;
     work::pause().await;
     let [most, most_far] = look.most_from_afar();
-    let mut far = boxed(&look.frame(), whole.color());
+    let mut far = frame_of(look, whole.color());
     if look.is_spread_goods() {
         let coarse = raw.textured.as_ref().map(|it| coarse::coarser(&it.light, most_far));
         let mut made = with_its_texture(raw.textured, far).await;

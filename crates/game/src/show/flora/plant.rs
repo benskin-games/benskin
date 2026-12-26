@@ -288,6 +288,27 @@ impl Plant {
         }
     }
 
+    /// A row that someone cuts flat, from the middle of its ground up. `half` is half its length, its
+    /// height and half its width.
+    pub(super) fn hedge(&mut self, ground: Vec3, half: Vec3, paint: Paint, shades: [f32; 2]) {
+        // Round its long way: the ground on one side, the edges of the top, and the other side.
+        let round = [(0.0, 1.0), (1.0, 0.8), (1.0, -0.8), (0.0, -1.0)];
+        let mut before: Option<[u32; 2]> = None;
+        for (number, (up, across)) in round.into_iter().enumerate() {
+            let ends = [-1.0, 1.0].map(|along| {
+                let at = ground + half * Vec3::new(along, up, across);
+                let out = Vec3::new(0.0, 0.3 + up, across).normalize();
+                let shade = shades[0] + (shades[1] - shades[0]) * up;
+                let place = paint.cell.place((along + 1.0) / 2.0, number as f32 / 3.0);
+                self.corner(at, out, paint.color * shade, place, [bends(at.y), 0.0])
+            });
+            if let Some([low, high]) = before {
+                self.order.extend([low, high, ends[1], low, ends[1], ends[0]]);
+            }
+            before = Some(ends);
+        }
+    }
+
     /// A plant as its pictures show it. Two of them stand here, across each other. `portrait.wesl` turns
     /// both to the camera, and the one shows where the other one does not: together they show the two
     /// pictures from the sides next to that of the camera.
