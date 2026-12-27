@@ -33,6 +33,8 @@ pub(crate) struct OnButtons {
     pub(crate) mouse: bool,
     /// What holds the button of the turbo: a finger, or [the mouse](MOUSE).
     pub(crate) turbo: Option<u64>,
+    /// The same for the button that makes the driver stand.
+    pub(crate) stand: Option<u64>,
 }
 
 /// Stands for the mouse among the fingers.

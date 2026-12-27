@@ -32,9 +32,19 @@ const WITH_GEARS: &[Action] = {
     &[Accelerate, Brake, SteerLeft, SteerRight, Slowly, GearUp, GearDown]
 };
 
+/// The second part with the one action that is not in [`Action::ALL`].
+const WITH_STANDING: &[Action] = {
+    use Action::{Horn, Lamp, LookBack, Stand, Turbo};
+    &[Horn, LookBack, Lamp, Turbo, Stand]
+};
+
 /// The actions of this part, for a player who shifts the gears or not.
 fn part_of(part: usize, gears: bool) -> &'static [Action] {
-    if gears && part == 0 { WITH_GEARS } else { PARTS[part] }
+    match part {
+        0 if gears => WITH_GEARS,
+        1 => WITH_STANDING,
+        _ => PARTS[part],
+    }
 }
 
 /// A press that this page answers, or [the choice of a game](super::title).

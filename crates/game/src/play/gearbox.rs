@@ -2,11 +2,12 @@
 
 use avian3d::prelude::LinearVelocity;
 use benskin_sim::{gears::Gear, quality::Platform, riding::Handling};
-use bevy::prelude::*;
+use bevy::{ecs::system::SystemParam, prelude::*};
 
 use crate::{
     bike::{self, Bike, Controls},
     bindings::Bindings,
+    turbo::Turbo,
 };
 
 /// Whether this build lets the player shift. A phone has no room for it under the thumbs.
@@ -29,6 +30,20 @@ impl Gearbox {
     /// The player shifts one gear up or down.
     pub(crate) fn shift(&mut self, up: bool) {
         self.0 = self.0.map(|gear| if up { gear.up() } else { gear.down() });
+    }
+}
+
+/// What the player asks of the engine beside the throttle.
+#[derive(SystemParam)]
+pub(crate) struct Engine<'w> {
+    turbo: Res<'w, Turbo>,
+    gearbox: Res<'w, Gearbox>,
+}
+
+impl Engine<'_> {
+    /// How the bike rides at this speed.
+    pub(crate) fn drives(&self, ride: Handling, speed: f32) -> Handling {
+        self.gearbox.hold(self.turbo.push(ride), speed)
     }
 }
 

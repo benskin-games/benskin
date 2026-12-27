@@ -42,6 +42,7 @@ use crate::{
     sound::SoundPlugin,
     speech::SpeechPlugin,
     speech_bubble::SpeechBubblePlugin,
+    stand_button::StandButtonPlugin,
     strangers::StrangersTalkPlugin,
     theft::night::NightPlugin,
     theft_view::TheftButtonsPlugin,
@@ -117,7 +118,7 @@ fn build_with<Store: TextStore>(store: impl Fn(&str) -> Store, graphics: WgpuSet
         SettingsPagePlugin,
         (
             LampButtonPlugin,
-            (TurboButtonPlugin, GearShiftPlugin),
+            (TurboButtonPlugin, StandButtonPlugin, GearShiftPlugin),
             KickButtonPlugin,
             NightPlugin,
             NightPagePlugin,

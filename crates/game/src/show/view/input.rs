@@ -11,6 +11,7 @@ use super::mouse::capture;
 use crate::{
     bike::Controls,
     bindings::{Action, Bindings, SLOW_THROTTLE},
+    flight::StandAsked,
     look::{Captured, Device, LookInput, Pad},
     on_foot::{OnFoot, Steps},
     touch::{self, Halves, OnButtons},
@@ -35,7 +36,8 @@ pub(super) fn read_input(
     window: Single<&Window, With<PrimaryWindow>>,
     mut cursor: Query<&mut CursorOptions, With<PrimaryWindow>>,
     (halves, on_buttons): (Option<Res<Halves>>, Option<Res<OnButtons>>),
-    (bindings, mut controls, turbo): (Res<Bindings>, ResMut<Controls>, Option<ResMut<TurboAsked>>),
+    (bindings, mut controls): (Res<Bindings>, ResMut<Controls>),
+    (turbo, stand): (Option<ResMut<TurboAsked>>, Option<ResMut<StandAsked>>),
     look_input: Option<ResMut<LookInput>>,
     (steps, walkers): (Option<ResMut<Steps>>, Query<(), With<OnFoot>>),
     device: Option<ResMut<Device>>,
@@ -136,12 +138,19 @@ pub(super) fn read_input(
         && (on_buttons.turbo.is_some()
             || bindings.holds_key(&keys, Action::Turbo)
             || (next == Device::Gamepad && pad.turbo));
-    // The thumb on the button is the one that accelerates. The brake is stronger.
-    if asks_turbo && controls.throttle >= 0.0 {
+    let asks_to_stand = !on_foot
+        && (on_buttons.stand.is_some()
+            || bindings.holds_key(&keys, Action::Stand)
+            || (next == Device::Gamepad && pad.stand));
+    // The thumb on one of these buttons is the one that accelerates. The brake is stronger.
+    if (asks_turbo || on_buttons.stand.is_some()) && controls.throttle >= 0.0 {
         controls.throttle = 1.0;
     }
     if let Some(mut turbo) = turbo {
         turbo.set_if_neq(TurboAsked(asks_turbo));
+    }
+    if let Some(mut stand) = stand {
+        stand.set_if_neq(StandAsked(asks_to_stand));
     }
 
     let mouse = if captured_now && motion.delta.is_finite() { motion.delta } else { Vec2::ZERO };

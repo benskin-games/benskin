@@ -16,6 +16,7 @@ use crate::{
     ground::{Ground, Shape, Town},
     purse,
     seeds::{Behaviour, Dice, Seeds},
+    springs::Swallowed,
     town::solids,
     travel::{MapStage, OnEachMap},
 };
@@ -158,16 +159,18 @@ impl Touches<'_, '_> {
 
 /// Only the worst of what the bike hits at one moment counts.
 pub(crate) fn crash(
-    bike: Single<(Entity, &LinearVelocity, &Driven), With<Bike>>,
+    bike: Single<(Entity, &LinearVelocity, &Driven, &Swallowed), With<Bike>>,
     clients: Query<(), With<Client>>,
     touches: Touches,
     mut smashed: MessageReader<Smashed>,
     mut crashed: MessageWriter<Crashed>,
     mut last_fall: Local<f32>,
 ) {
-    let (bike, velocity, came) = *bike;
-    let kick = velocity.y - *last_fall;
-    *last_fall = velocity.y;
+    let (bike, velocity, came, swallowed) = *bike;
+    // Springs spare the people, and not the wheels.
+    let climb = swallowed.of_the_wheels(velocity).y;
+    let kick = climb - *last_fall;
+    *last_fall = climb;
     let clients = clients.iter().count() as u8;
     let worst = std::iter::once((Obstacle::Road, speed_over_a_pothole(kick)))
         .chain(smashed.read().map(|hit| (hit.obstacle, hit.closing)))

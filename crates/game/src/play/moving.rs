@@ -23,6 +23,7 @@ use crate::{
     runaway::Prices,
     second_client,
     seeds::{Behaviour, Seeds, dice_at},
+    springs::Swallowed,
     travel::{MapStage, OnEachMap},
     weather::Day,
 };
@@ -243,7 +244,7 @@ fn along_the_street(town: &Town, (x, z): (f32, f32)) -> Vec2 {
     nearest.map_or(Vec2::Y, |street| street.ahead().into())
 }
 
-type OfABike = (&'static Transform, &'static LinearVelocity);
+type OfABike = (&'static Transform, &'static LinearVelocity, &'static Swallowed);
 
 /// The road shakes the load, and an animal pulls at the ropes.
 fn ride_along(
@@ -254,10 +255,11 @@ fn ride_along(
     mut last: Local<Vec3>,
     mut happened: MessageWriter<Happened>,
 ) {
-    let (place, &LinearVelocity(velocity)) = *bike;
-    let before = std::mem::replace(&mut *last, velocity);
+    let (place, &LinearVelocity(velocity), swallowed) = *bike;
+    let wheels = swallowed.of_the_wheels(&LinearVelocity(velocity));
+    let before = std::mem::replace(&mut *last, wheels);
     // The next map turns the bike, and nobody feels that.
-    let jolt = if town.is_changed() { 0.0 } else { velocity.distance(before) };
+    let jolt = if town.is_changed() { 0.0 } else { wheels.distance(before) };
     for (client, mut moves) in &mut movers {
         let moves = &mut *moves;
         if moves.on_the_rack.is_empty() {
@@ -293,7 +295,7 @@ fn look_after(
     mut happened: MessageWriter<Happened>,
 ) {
     let before = std::mem::take(&mut *stood);
-    let (place, velocity) = *bike;
+    let (place, velocity, _) = *bike;
     if velocity.length() > STOPPED {
         return;
     }

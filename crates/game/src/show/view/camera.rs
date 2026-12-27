@@ -13,11 +13,12 @@ use crate::{
     bike_motion::{Moving, Pose},
     camera::{CameraMode, Shot},
     climbing::Climbs,
+    flight::Stance,
     look::{self, Look as CameraLook, LookInput, LookSettings},
     mirror::{Eye, seen_by_the_player},
     on_foot::{self, OnFoot},
     settings_page::Page,
-    textures,
+    stand_up, textures,
     thrown::Thrown,
     travel::{Over, Stays},
 };
@@ -198,7 +199,7 @@ impl CameraClock<'_> {
 }
 
 pub(crate) fn follow(
-    (clock, crash, over): (CameraClock, Crash, Option<Res<Over>>),
+    (clock, crash, over, stance): (CameraClock, Crash, Option<Res<Over>>, Option<Res<Stance>>),
     (look, mode, page): (Res<CameraLook>, Res<CameraMode>, Option<Res<Page>>),
     bike: BikePlace,
     walker: Option<Single<Walker, Without<Camera3d>>>,
@@ -263,7 +264,9 @@ pub(crate) fn follow(
         let leans = Quat::from_rotation_z(pose.lean * HEAD_LEAN);
         let neck = Quat::from_rotation_y(heading) * leans * Vec3::Y * NECK;
         let turned = Quat::from_rotation_y(heading - orbit.look.x);
-        camera.translation = *bike * pose.look() * CHEST + neck + turned * Vec3::NEG_Z * EYES;
+        let up = stance.map_or(0.0, |stance| stand_up::smooth(*stance));
+        let chest = CHEST + stand_up::EYES_GO * up;
+        camera.translation = *bike * pose.look() * chest + neck + turned * Vec3::NEG_Z * EYES;
         camera.rotation = turned * leans * Quat::from_rotation_x(orbit.look.y - EYES_DOWN);
     } else {
         let target = place + orbit.shot.target();

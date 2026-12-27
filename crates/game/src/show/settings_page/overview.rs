@@ -21,7 +21,7 @@ use crate::{
 
 mod sheets;
 
-use sheets::{gears, lines};
+use sheets::{lines, others};
 
 /// From this width on, there is room for two columns.
 const TWO_COLUMNS: f32 = 560.0;
@@ -262,8 +262,9 @@ fn fill(
         (Text(words), font, TextColor(color), TextLayout::no_wrap())
     };
     let mut lines = lines(page.sheet, &bindings, *halves, album.is_some(), spoken.0);
+    lines.extend(others(page.sheet, &Action::STANDS, &bindings, spoken.0));
     if manual.0 {
-        lines.extend(gears(page.sheet, &bindings, spoken.0));
+        lines.extend(others(page.sheet, &Action::GEARS, &bindings, spoken.0));
     }
     let columns = if window.width() >= TWO_COLUMNS { 2 } else { 1 };
     let in_one = lines.len().div_ceil(columns);
