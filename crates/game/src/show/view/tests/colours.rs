@@ -74,7 +74,7 @@ fn all_ground_has_the_corners_that_the_other_ground_has() {
     let handles: Vec<_> = grounds.iter(world).map(|it| it.0.clone()).collect();
     let meshes = world.resource::<Assets<Mesh>>();
     let parts = |mesh: &Mesh| mesh.attributes().map(|(it, _)| it.name).collect::<Vec<_>>();
-    let other = parts(&dry_ground::nothing());
+    let other = parts(&crate::show::dry_ground::nothing());
     assert!(!handles.is_empty());
     for handle in handles {
         let ground = meshes.get(&handle).expect("the ground has a shape");
