@@ -118,54 +118,70 @@ fn bench() -> Result<AppExit, Box<dyn std::error::Error>> {
     let options = BenchOptions::from_args(args)?;
     let mut app = App::new();
     if has_picture {
-        app.add_plugins(
-            DefaultPlugins
-                .set(options.window("Benskin bench"))
-                // As in the game: the models have no `.meta` file.
-                .set(AssetPlugin { meta_check: AssetMetaCheck::Never, ..default() }),
-        )
-        .add_plugins((
-            ViewPlugin,
-            (BikeViewPlugin, BikeMirrorsPlugin),
-            (BikeMotionPlugin, BikeJoinedPlugin, MudViewPlugin),
-            (BreakageViewPlugin, WaresViewPlugin),
-            // One call takes 15 plugins at most.
-            (
-                TownViewPlugin,
-                WeedsPlugin,
-                PebblesPlugin,
-                ForestViewPlugin,
-                GrovesViewPlugin,
-                BeyondPlugin,
-            ),
-            (FoundationsPlugin, DecksViewPlugin, DamViewPlugin),
-            PropsViewPlugin,
-            PurseViewPlugin,
-            RunawayViewPlugin,
-            PartsViewPlugin,
-            PoliceViewPlugin,
-            WalkingPlugin,
-            (PuffsViewPlugin, AirWavePlugin),
-            (DriverViewPlugin, FootDownViewPlugin, StandUpViewPlugin),
-            (PassengerViewPlugin, ClimbingViewPlugin),
-        ))
-        .add_plugins((
-            StreetPeoplePlugin,
-            KitViewPlugin,
-            MovingViewPlugin,
-            KickViewPlugin,
-            OnFootViewPlugin,
-            BarViewPlugin,
-            (PolesViewPlugin, MinisterViewPlugin),
-            TravelViewPlugin,
-            YardsViewPlugin,
-        ))
-        .add_plugins((
-            bevy::render::diagnostic::RenderDiagnosticsPlugin,
-            benskin::probe::PassesPlugin,
-        ))
-        .add_plugins((TiredPlugin, FocusViewPlugin))
-        .insert_resource(camera.unwrap_or_default());
+        let number = |name: &str| std::env::var(name).ok().and_then(|it| it.parse::<usize>().ok());
+        let mut plugins = DefaultPlugins
+            .set(options.window("Benskin bench"))
+            // As in the game: the models have no `.meta` file.
+            .set(AssetPlugin { meta_check: AssetMetaCheck::Never, ..default() });
+        if let Some(threads) = number("BENSKIN_THREADS") {
+            let task_pool_options = bevy::app::TaskPoolOptions::with_num_threads(threads);
+            plugins = plugins.set(TaskPoolPlugin { task_pool_options });
+        }
+        if benskin::probe::without("engineparts") {
+            plugins = plugins
+                .disable::<bevy::anti_alias::AntiAliasPlugin>()
+                .disable::<bevy::post_process::PostProcessPlugin>()
+                .set(bevy::pbr::PbrPlugin {
+                    add_default_deferred_lighting_plugin: false,
+                    ..default()
+                });
+        }
+        if let Some(sharpness) = number("BENSKIN_SHARPNESS") {
+            app.insert_resource(benskin::smaller_picture::Sharpness(sharpness as u32));
+        }
+        app.add_plugins(plugins)
+            .add_plugins((
+                ViewPlugin,
+                (BikeViewPlugin, BikeMirrorsPlugin),
+                (BikeMotionPlugin, BikeJoinedPlugin, MudViewPlugin),
+                (BreakageViewPlugin, WaresViewPlugin),
+                // One call takes 15 plugins at most.
+                (
+                    TownViewPlugin,
+                    WeedsPlugin,
+                    PebblesPlugin,
+                    ForestViewPlugin,
+                    GrovesViewPlugin,
+                    BeyondPlugin,
+                ),
+                (FoundationsPlugin, DecksViewPlugin, DamViewPlugin),
+                PropsViewPlugin,
+                PurseViewPlugin,
+                RunawayViewPlugin,
+                PartsViewPlugin,
+                PoliceViewPlugin,
+                WalkingPlugin,
+                (PuffsViewPlugin, AirWavePlugin),
+                (DriverViewPlugin, FootDownViewPlugin, StandUpViewPlugin),
+                (PassengerViewPlugin, ClimbingViewPlugin),
+            ))
+            .add_plugins((
+                StreetPeoplePlugin,
+                KitViewPlugin,
+                MovingViewPlugin,
+                KickViewPlugin,
+                OnFootViewPlugin,
+                BarViewPlugin,
+                (PolesViewPlugin, MinisterViewPlugin),
+                TravelViewPlugin,
+                YardsViewPlugin,
+            ))
+            .add_plugins((
+                bevy::render::diagnostic::RenderDiagnosticsPlugin,
+                benskin::probe::PassesPlugin,
+            ))
+            .add_plugins((TiredPlugin, FocusViewPlugin))
+            .insert_resource(camera.unwrap_or_default());
     } else {
         app.add_plugins((MinimalPlugins, LogPlugin::default(), TransformPlugin));
     }
