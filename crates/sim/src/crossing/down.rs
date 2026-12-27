@@ -9,7 +9,9 @@ pub(crate) const KNOCKS: f32 = 8.0;
 /// 40 km/h, whoever is in the middle of the way is too late.
 const LATER: f32 = 0.15;
 /// Share of the speed of the bike with which they slide on. The bike only grazes them.
-pub(crate) const TAKES: f32 = 0.45;
+const TAKES: f32 = 0.45;
+/// Nobody slides on faster than this, however fast the bike is, in metres per second.
+const SLIDES_ON: f32 = 9.0;
 /// How fast they go out of the way of the bike, in metres per second: it does not ride over them.
 pub(crate) const ASIDE: f32 = 2.8;
 /// Speed that the bike loses, in metres per second. No client minds it: they mind the scare.
@@ -60,6 +62,11 @@ pub(crate) fn too_late(speed: f32) -> f32 {
     LATER * (speed.abs() - KNOCKS).max(0.0)
 }
 
+/// How fast a bike of this speed throws someone along its way, in metres per second.
+pub(crate) fn thrown(speed: f32) -> f32 {
+    (TAKES * speed).clamp(-SLIDES_ON, SLIDES_ON)
+}
+
 /// The fall of a member whom this bike touches now. The `chance`, from 0 to 1, says how long they lie.
 pub(super) fn hit(member: &Member, by: usize, bike: &Bike, chance: f32) -> Option<Down> {
     let is_near = (bike.across - member.across).abs() < bike.half_width + member.who.half_length()
@@ -69,7 +76,7 @@ pub(super) fn hit(member: &Member, by: usize, bike: &Bike, chance: f32) -> Optio
     let lying = if member.who == Who::Hen { Lying::animal(chance) } else { Lying::person(chance) };
     is_hit.then_some(Down {
         seconds: 0.0,
-        thrown: TAKES * bike.speed_along,
+        thrown: thrown(bike.speed_along),
         aside,
         by: Some(by),
         lying,

@@ -6,8 +6,9 @@ use bevy::prelude::*;
 
 use super::{Rolling, making::Made, mipmaps::Shrinking};
 use crate::{
-    finish::{Finished, TownPaint},
+    finish::{Finish, Finished, TownPaint},
     flora::PlantPaint,
+    roof_garden::has_an_old_roof,
     town_look::Look,
 };
 
@@ -32,6 +33,8 @@ pub(super) struct Looks {
     pub(super) rolling: HashMap<Look, Rolling<Handle<Mesh>>>,
     /// The food of each look, whole and light, and what it wears.
     pub(super) food: HashMap<Look, Food>,
+    /// The same for the detailed buildings with moss on their roof.
+    pub(super) mossy: HashMap<Look, Handle<Finished>>,
     papers: HashMap<Handle<Image>, Handle<StandardMaterial>>,
 }
 
@@ -53,6 +56,7 @@ impl FromWorld for Looks {
             textured: HashMap::new(),
             rolling: HashMap::new(),
             food: HashMap::new(),
+            mossy: HashMap::new(),
             papers: HashMap::new(),
         }
     }
@@ -64,14 +68,32 @@ impl Looks {
         &mut self,
         look: Look,
         made: Made,
-        (meshes, materials): (&mut Assets<Mesh>, &mut Assets<StandardMaterial>),
+        (meshes, materials, finished): (
+            &mut Assets<Mesh>,
+            &mut Assets<StandardMaterial>,
+            &mut Assets<Finished>,
+        ),
         shrinking: &mut Shrinking,
     ) {
-        let Made { meshes: details, patch, cloth, paint, rolling, food, .. } = made;
+        let Made { meshes: details, patch, cloth, mut paint, rolling, food, .. } = made;
         self.meshes.insert(look, details.map(|mesh| meshes.add(mesh)));
         self.patches.extend(patch.map(|mesh| (look, meshes.add(mesh))));
         self.cloth.extend(cloth.map(|copies| (look, copies.map(|mesh| meshes.add(mesh)))));
         self.rolling.extend(rolling.map(|rolling| (look, rolling.kept(|part| meshes.add(part)))));
+        if has_an_old_roof(look)
+            && let Some(base) = paint.take_if(|_| look != look.plain())
+        {
+            let picture = base.base_color_texture.clone();
+            let wears_it = |paper: &&Handle<Finished>| {
+                finished.get(*paper).is_some_and(|it| it.base.base_color_texture == picture)
+            };
+            let known = self.mossy.values().find(wears_it).cloned();
+            let paper = known.unwrap_or_else(|| {
+                picture.into_iter().for_each(|it| shrinking.add(it));
+                finished.add(Finished { base, extension: Finish::default() })
+            });
+            self.mossy.insert(look, paper);
+        }
         let mut paper_with = |paint: StandardMaterial| {
             let picture = paint.base_color_texture.clone()?;
             let paper = self.papers.entry(picture).or_insert_with_key(|picture| {
@@ -94,6 +116,7 @@ impl Looks {
         self.patches.remove(&look);
         self.cloth.remove(&look);
         self.rolling.remove(&look);
+        self.mossy.remove(&look);
         let wore_a_picture =
             [self.textured.remove(&look).is_some(), self.food.remove(&look).is_some()];
         if wore_a_picture.contains(&true) {

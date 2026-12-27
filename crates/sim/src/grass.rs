@@ -8,7 +8,7 @@ use crate::{
     forest::Forest,
     grove::Groves,
     map::{Area, Map},
-    riding::Handling,
+    riding::{self, Handling},
     verge::Verge,
 };
 
@@ -17,6 +17,8 @@ const SHORT: f32 = 0.35;
 /// Shares that the highest grass leaves of the top speed, of the pull that is left after the ground
 /// rubbed, of the sharpest turn, and of the speed of the hands on the handlebar.
 const TOP_SPEED: f32 = 0.5;
+/// How soon grass takes away what a bike goes faster than the pace of a town: a little is enough.
+const NO_RACE: i32 = 4;
 const PICKUP: f32 = 0.5;
 const TURNS: f32 = 0.7;
 const HANDS: f32 = 0.6;
@@ -69,8 +71,10 @@ impl Handling {
     #[must_use]
     pub fn through_grass(self, thickness: f32) -> Self {
         let leaves = |share: f32| 1.0 + (share - 1.0) * thickness;
+        let town = self.top_speed.min(riding::TOP_SPEED);
+        let faster = (self.top_speed - town) * (1.0 - thickness).powi(NO_RACE);
         Self {
-            top_speed: self.top_speed * leaves(TOP_SPEED),
+            top_speed: town * leaves(TOP_SPEED) + faster,
             turn_rate: self.turn_rate * leaves(TURNS),
             coasting: self.coasting + HOLDS_BACK * thickness,
             ..self.with_pickup(leaves(PICKUP)).with_hands(leaves(HANDS))
@@ -84,7 +88,7 @@ mod tests {
     use crate::{
         map::{HALF_WIDTH, Hill, Life},
         region::Region,
-        riding::{self, RUBS},
+        riding::RUBS,
         slip::DRY,
     };
 
@@ -149,6 +153,12 @@ mod tests {
         assert_eq!(rides(grass, riding::TOP_SPEED, 2), TOP_SPEED * riding::TOP_SPEED);
         let next = grass.next_speed(riding::TOP_SPEED, 1.0, STEP);
         assert!(next > 0.98 * riding::TOP_SPEED, "{next}");
+    }
+
+    #[test]
+    fn grass_takes_away_nearly_all_that_a_bike_goes_faster_than_a_town() {
+        let short = rides(Handling::PLAYER.through_grass(SHORT), 0.0, 60);
+        assert!(short < 1.25 * riding::TOP_SPEED, "{short} m/s");
     }
 
     #[test]

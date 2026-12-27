@@ -3,8 +3,13 @@
 //! A pothole throws the bike up, a goat costs it forward speed, and a puddle lets the bike
 //! slide sideways until the sliding dies away.
 
+use crate::riding::TOP_SPEED;
+
 /// Share of the bike's speed that a pothole turns upward.
 const POTHOLE_KICK: f32 = 0.21;
+/// Above this kick, in metres per second, more speed adds less and less: a fast wheel jumps over most
+/// of the hole.
+const SKIPS_FROM: f32 = POTHOLE_KICK * TOP_SPEED;
 /// Share of the bike's speed lost when it bumps a goat.
 const GOAT_SHOCK: f32 = 0.3;
 /// Rate at which a bike's sideways speed dies away in a puddle, per second.
@@ -46,14 +51,17 @@ pub fn wetness_in_a_hole(wetness: f32, drinks: f32) -> f32 {
 /// Upward speed a pothole gives the bike, in metres per second. Never negative.
 #[must_use]
 pub fn pothole_kick(speed: f32) -> f32 {
-    POTHOLE_KICK * speed.abs()
+    let kick = POTHOLE_KICK * speed.abs();
+    if kick > SKIPS_FROM { (kick * SKIPS_FROM).sqrt() } else { kick }
 }
 
 /// Speed at which a pothole throws a bike up by this much, both in metres per second. So a speed
 /// bump or a landing counts as the pothole that shakes the bike as much.
 #[must_use]
 pub fn speed_over_a_pothole(kick: f32) -> f32 {
-    kick.abs() / POTHOLE_KICK
+    let kick = kick.abs();
+    let whole = if kick > SKIPS_FROM { kick * kick / SKIPS_FROM } else { kick };
+    whole / POTHOLE_KICK
 }
 
 /// Forward speed lost when the bike bumps a goat, in metres per second, with the same sign as
@@ -131,6 +139,14 @@ mod tests {
             client.jolt(goat_shock(CAREFUL));
         }
         assert_eq!(client.mood(), Mood::Calm);
+    }
+
+    #[test]
+    fn a_fast_wheel_skips_over_a_hole_and_the_kick_still_tells_its_speed() {
+        assert!(pothole_kick(2.5 * FULL) < 1.7 * pothole_kick(FULL));
+        for speed in [CAREFUL, FULL, 2.5 * FULL] {
+            assert!((speed_over_a_pothole(pothole_kick(speed)) - speed).abs() < 1e-3);
+        }
     }
 
     #[test]
