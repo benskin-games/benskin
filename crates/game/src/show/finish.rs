@@ -28,9 +28,9 @@ use crate::{
 /// Two faces of a round thing turn less than this from one to the next, in radians: 50 degrees.
 pub(crate) const ROUND: f32 = 0.87;
 
-/// The graphics chip keeps many models in one buffer, no larger than this, in bytes. WebGL2 allows
-/// 256 MB, and the rounder town takes more.
-const MOST_BYTES: u64 = 128 * 1024 * 1024;
+/// The graphics chip keeps many models in one buffer, no larger than this, in bytes. The models of one
+/// buffer are one thing to draw. Phones have less memory, and OpenGL on them allows no more than 256 MB.
+const MOST_BYTES: u64 = if cfg!(target_os = "android") { 128 } else { 512 } * 1024 * 1024;
 
 /// What a triangle of the town is made of. `finish.wesl` reads its number.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -105,7 +105,8 @@ const RED_DUST: Vec3 = Vec3::new(0.45, 0.19, 0.08);
 /// numbers. The standard material has the numbers below 50.
 #[derive(Asset, AsBindGroup, TypePath, Debug, Clone, Default)]
 #[data(50, Show, binding_array(101))]
-#[bindless(index_table(range(50..54), binding(100)))]
+// The town of a phone has no such pictures, so a list would only cost it time.
+#[cfg_attr(not(target_os = "android"), bindless(index_table(range(50..54), binding(100))))]
 pub(crate) struct Finish {
     pub(crate) show: Show,
     /// Photos of real walls, roofs and boards, one on each layer: `wall_photos.rs`.
