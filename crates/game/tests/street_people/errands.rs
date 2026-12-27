@@ -92,19 +92,19 @@ fn who_washes_bikes_comes_after_the_player_paid_and_goes_back() {
     );
 }
 
-fn set_damage(app: &mut App, broken: Broken) {
+pub(super) fn set_damage(app: &mut App, broken: Broken) {
     let world = app.world_mut();
     world.query::<&mut Damage>().iter_mut(world).for_each(|mut damage| damage.0 = broken);
 }
 
 /// Where the only one of them near the player is.
-fn place_of(app: &mut App, who: Worker) -> Option<Vec2> {
+pub(super) fn place_of(app: &mut App, who: Worker) -> Option<Vec2> {
     let all = workers(app);
     all.iter().find(|it| it.0 == who).map(|it| it.1.xz())
 }
 
 /// Whether their model is there.
-fn is_shown(app: &mut App, who: Worker) -> bool {
+pub(super) fn is_shown(app: &mut App, who: Worker) -> bool {
     let world = app.world_mut();
     let mut models = world.query_filtered::<(&Model, &ChildOf), With<Shown>>();
     let bodies: Vec<_> = models

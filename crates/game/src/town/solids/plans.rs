@@ -48,6 +48,7 @@ pub(super) fn of(kind: BuildingKind, variant: u8) -> Option<&'static Plan> {
         BuildingKind::ChiefHall => Some(&CHIEF_HALL),
         BuildingKind::MarketShed => Some(&MARKET_SHED),
         BuildingKind::StadiumStand => Some(&STADIUM_STAND),
+        BuildingKind::RepairShop => Some(&WORKSHOP),
         _ => landmarks::of(kind)
             .or_else(|| cattle::of(kind))
             .or_else(|| campus::of(kind, variant))
