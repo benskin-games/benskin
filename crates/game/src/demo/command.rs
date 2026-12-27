@@ -32,8 +32,9 @@ Options, after the unit:
   --speed 40           The bike rides off by itself, in km/h
   --broken seat,wheel  Parts that are broken
   --kit umbrella       Things on the bike: umbrella, padlock, finish, trail-bike, scooter,
-                       giant, keke
-  --bike trail         The bike of the player: taxi, trail, scooter, giant or keke
+                       giant, keke, cargo
+  --bike trail         The bike of the player: taxi, trail, scooter, giant, keke
+                       or cargo
   --money 500          The cash of the driver, in FCFA
   --busy               Everybody of a normal game is in the street too
   --tier low           low, medium or high

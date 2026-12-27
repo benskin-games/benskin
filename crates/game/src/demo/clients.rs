@@ -13,7 +13,7 @@ use crate::{
     bike::Bike,
     client::{self, Client, Passenger},
     ground::Shape,
-    moving::Everyone,
+    moving::{Everyone, Moves},
     riders::{Traffic, Waving},
     rides::{GoesTo, Travels},
     runaway::Flees,
@@ -65,7 +65,7 @@ pub(super) const UNITS: &[Unit] = &[
     unit("moves", "Someone moves house, with a whole room", |app, scene| {
         brings(app, scene, Luggage::Household);
     }),
-    unit("sacks", "A trader brings six full sacks to the blue tricycle", |app, scene| {
+    unit("sacks", "A trader with six full sacks in the box of the blue tricycle", |app, scene| {
         in_the_box(app, scene, Luggage::Sacks);
     }),
     unit(
@@ -93,10 +93,14 @@ pub(super) const UNITS: &[Unit] = &[
     }),
 ];
 
+/// They are on board already, with all their things, and go nowhere.
 fn in_the_box(app: &mut App, scene: &mut Scene, luggage: Luggage) {
     scene.kit = Kit::default().on(BikeKind::Cargo);
-    brings(app, scene, luggage);
-    app.add_systems(Stage, from_the_side.in_set(AfterTheScene));
+    sits(scene, Passenger::MarketTrader);
+    let load = move |mut commands: Commands, client: Single<Entity, With<Client>>| {
+        commands.entity(*client).insert(Moves::new(luggage, 1_000.0));
+    };
+    app.add_systems(Stage, (load, from_the_side).in_set(AfterTheScene));
 }
 
 fn sits(scene: &mut Scene, who: Passenger) {
