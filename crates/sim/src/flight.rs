@@ -10,6 +10,7 @@ use crate::{
     suspension::Springs,
 };
 
+const GRAVITY: f32 = 9.81;
 /// A slower driver sits down, in metres per second: his foot will soon be on the ground.
 pub const SITS_BELOW: f32 = 2.0;
 /// How long he takes to stand up or to sit down, in seconds.
@@ -33,6 +34,8 @@ const LOSES: (f32, f32) = (0.06, 0.4);
 /// The most that his legs add as the bike leaves the ground, in metres per second. A client does not mind
 /// a jolt this small.
 const LEAPS: f32 = 1.1;
+/// A landing this hard ends a jump, in metres per second. A hole never throws a bike that high.
+const JUMPS: f32 = 3.6;
 /// Below this climb there is nothing to jump from, in metres per second.
 const CLIMBS: f32 = 0.4;
 
@@ -61,6 +64,15 @@ impl Landing {
         let askew = if self.impact > 0.0 { ASKEW * self.askew } else { 0.0 };
         (self.impact + askew - springs.absorbs - legs).max(0.0)
     }
+}
+
+/// Whether a bike in the air is in for a hard landing, so that a driver who watches the road stands up by
+/// himself. It goes `ahead` and `up` at these speeds, in metres per second, this far `above` ground of this
+/// `slope`, in metres and in radians.
+#[must_use]
+pub fn is_a_jump((ahead, up): (f32, f32), above: f32, slope: f32) -> bool {
+    let falls = (up * up + 2.0 * GRAVITY * above.max(0.0)).sqrt();
+    Landing::new((ahead, -falls), slope, slope).impact > JUMPS
 }
 
 /// How much slower the legs of a driver who stands make a fall at this speed, in metres per second.
@@ -128,6 +140,24 @@ mod tests {
     fn a_hop_over_a_hole_costs_nothing() {
         let up = TAXI.split(pothole_kick(WIDE_OPEN)).0;
         assert_eq!(Landing::new((WIDE_OPEN, -up), 0.0, 0.0).too_hard(&TAXI, false), 0.0);
+    }
+
+    #[test]
+    fn no_hole_makes_a_driver_stand_up_by_himself() {
+        for springs in [TAXI, Springs::OFF_ROAD] {
+            for speed in [TOP_SPEED, WIDE_OPEN, 1.25 * WIDE_OPEN] {
+                let up = springs.split(pothole_kick(speed)).0;
+                assert!(!is_a_jump((speed, up), 0.0, 0.0), "{up} m/s at {speed} m/s");
+            }
+        }
+    }
+
+    #[test]
+    fn he_stands_up_for_a_jump_and_for_a_drop_but_not_along_a_slope() {
+        assert!(is_a_jump((20.0, 5.0), 0.1, 0.0) && is_a_jump((20.0, 0.0), 1.0, 0.0));
+        let down = -0.3_f32;
+        let along = (20.0 * down.cos(), 20.0 * down.sin());
+        assert!(!is_a_jump(along, 0.1, down));
     }
 
     #[test]

@@ -106,7 +106,6 @@ table that says which key or button does what is `crates/game/src/play/bindings.
 | Gamepad lower button, held | The turbo |
 | The flame on the screen, held | The turbo, for the thumb that accelerates |
 | Gamepad left stick, down | Stand on the footrests |
-| The button `Debout`, held | The same, for the thumb that accelerates. Only a touchscreen has it, above the speed, once the hints for the thumbs are gone |
 | Gamepad left stick, pressed | Sound the horn. Hold it for a long one |
 | Gamepad right stick | Look around |
 | Gamepad right stick, pressed | Look back behind the bike |
@@ -635,7 +634,7 @@ After he pays, he counts the money for a few seconds before he can walk again. W
 |---|---|
 | Repair | Shows only when a part is broken. It repairs every part that the money can pay |
 | Umbrella, luxurious finish | Bought once, and [they stay on the bike](#what-the-bike-can-carry) |
-| Trail bike | Bought once. After that, the card swaps [the two bikes](bikes.md#how-the-player-gets-the-trail-bike), for nothing |
+| Trail bike, scooter | Bought once each. After that, the card [swaps the bikes](bikes.md#how-the-player-gets-another-bike), for nothing |
 | Padlock | Bought once. It [holds up a thief](#a-parked-bike-can-be-stolen) |
 | Own bike | Shows only while the player rides the old bike of the owner. It comes back from the scrapyard with everything that was on it |
 | Pay in cash, pay by phone | Each one uses only its own money. A debt on the phone does not stop a payment in cash |

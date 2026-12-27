@@ -20,13 +20,16 @@ pub enum Item {
     Padlock,
     /// A luxurious finish.
     Finish,
-    /// A second bike for the bad roads. The driver swaps it for the taxi at the counter.
+    /// Another bike, for the bad roads. The driver swaps his bikes at the counter.
     TrailBike,
+    /// Another bike, light and quick in a town.
+    Scooter,
 }
 
 impl Item {
     /// Every object sold at the counter.
-    pub const ALL: [Self; 4] = [Self::Umbrella, Self::Padlock, Self::Finish, Self::TrailBike];
+    pub const ALL: [Self; 5] =
+        [Self::Umbrella, Self::Padlock, Self::Finish, Self::TrailBike, Self::Scooter];
 
     /// Price of the object, in FCFA.
     #[must_use]
@@ -36,6 +39,17 @@ impl Item {
             Self::Padlock => tariffs.padlock,
             Self::Finish => tariffs.finish,
             Self::TrailBike => tariffs.trail_bike,
+            Self::Scooter => tariffs.scooter,
+        }
+    }
+
+    /// The bike that this object is, or `None` for something that goes on a bike.
+    #[must_use]
+    pub fn bike(self) -> Option<BikeKind> {
+        match self {
+            Self::Umbrella | Self::Padlock | Self::Finish => None,
+            Self::TrailBike => Some(BikeKind::Trail),
+            Self::Scooter => Some(BikeKind::Scooter),
         }
     }
 }
@@ -47,6 +61,7 @@ pub struct Kit {
     padlock: bool,
     finish: bool,
     trail_bike: bool,
+    scooter: bool,
     rides: BikeKind,
 }
 
@@ -59,6 +74,7 @@ impl Kit {
             Item::Padlock => self.padlock,
             Item::Finish => self.finish,
             Item::TrailBike => self.trail_bike,
+            Item::Scooter => self.scooter,
         }
     }
 
@@ -69,9 +85,10 @@ impl Kit {
             Item::Umbrella => self.umbrella = true,
             Item::Padlock => self.padlock = true,
             Item::Finish => self.finish = true,
-            Item::TrailBike => (self.trail_bike, self.rides) = (true, BikeKind::Trail),
+            Item::TrailBike => self.trail_bike = true,
+            Item::Scooter => self.scooter = true,
         }
-        self
+        self.on(item.bike().unwrap_or(self.rides))
     }
 
     /// The bike that the driver rides with this kit.
@@ -86,14 +103,12 @@ impl Kit {
         Self { rides, ..self }
     }
 
-    /// The same things on the other bike of the driver, or `None` when he has only one.
+    /// The same things on this bike of the driver, or on his taxi when he already rides this one. `None`
+    /// when he has no such bike.
     #[must_use]
-    pub fn swapped(self) -> Option<Self> {
-        let other = match self.rides {
-            BikeKind::Taxi => BikeKind::Trail,
-            BikeKind::Trail => BikeKind::Taxi,
-        };
-        self.trail_bike.then(|| self.on(other))
+    pub fn swapped(self, item: Item) -> Option<Self> {
+        let bike = item.bike().filter(|_| self.has(item))?;
+        Some(self.on(if self.rides == bike { BikeKind::Taxi } else { bike }))
     }
 
     /// Whether an umbrella is open over the driver and the client. It opens by itself in the rain,
@@ -299,18 +314,32 @@ mod tests {
     }
 
     #[test]
-    fn the_trail_bike_has_its_tariff_price() {
+    fn the_other_bikes_have_their_tariff_prices() {
         let tariffs = tariffs();
+        assert_eq!(Item::Scooter.price(&tariffs.shop), tariffs.shop.scooter);
         assert_eq!(Item::TrailBike.price(&tariffs.shop), tariffs.shop.trail_bike);
     }
 
     #[test]
     fn the_driver_swaps_only_a_bike_that_he_bought() {
-        assert_eq!(Kit::default().swapped(), None);
+        assert_eq!(Kit::default().swapped(Item::TrailBike), None);
+        assert_eq!(Kit::default().with(Item::Umbrella).swapped(Item::Umbrella), None);
         let new = Kit::default().with(Item::Umbrella).with(Item::TrailBike);
         assert_eq!(new.rides(), BikeKind::Trail);
-        let taxi = new.swapped().expect("he has two bikes");
+        let taxi = new.swapped(Item::TrailBike).expect("he has two bikes");
         assert_eq!((taxi.rides(), taxi.has(Item::Umbrella)), (BikeKind::Taxi, true));
-        assert_eq!(taxi.swapped(), Some(new));
+        assert_eq!(taxi.swapped(Item::TrailBike), Some(new));
+        assert_eq!(new.swapped(Item::Scooter), None);
+    }
+
+    #[test]
+    fn a_driver_with_three_bikes_takes_the_one_that_he_looks_at() {
+        let all = Kit::default().with(Item::TrailBike).with(Item::Scooter);
+        assert_eq!(all.rides(), BikeKind::Scooter);
+        let takes = |kit: Kit, item| kit.swapped(item).expect("he has it");
+        let trail = takes(all, Item::TrailBike);
+        assert_eq!(trail.rides(), BikeKind::Trail);
+        assert_eq!(takes(trail, Item::TrailBike).rides(), BikeKind::Taxi);
+        assert_eq!(takes(trail, Item::Scooter), all);
     }
 }
