@@ -1,0 +1,49 @@
+# The water of the large town, and its low plateaus. The game makes the ground of the town from it.
+# `docs/how-to/shape-the-land.md` says how. Places are x, z in the metres of the map, heights in metres
+# above the sea.
+
+# The height that is zero on the map.
+zero = 0.0
+# The corners of the land: those of the ground.
+low = [-840, -1240]
+high = [1260, 800]
+# The ground is a plain at 0 up to the first of these heights, and a plateau from the second one. Its top is
+# level, and so many metres high.
+terrace = { from = 4.0, to = 12.0, height = 6.0 }
+
+# Its rivers are older than this file: their valleys are the first three.
+brooks = []
+
+valleys = [
+  # The great river.
+  { flat = 20, heights = [0, 0], points = [[1290, -960], [1240, -1090], [1170, -1240], [1020, -1335], [850, -1330], [690, -1200], [676, -1000], [650, -830], [572, -670], [552, -500], [550, -330], [556, -160], [606, -10], [672, 110], [708, 250], [706, 390], [728, 520], [752, 630], [770, 790]] },
+  # The brook in the east.
+  { flat = 14, heights = [0, 0], points = [[1419, -893], [1360, -850], [1230, -790], [1110, -700], [1002, -610], [982, -500], [945, -390], [872, -300], [788, -215], [712, -118], [662, -30], [634, 48]] },
+  # The river between the centre and the old quarter.
+  { flat = 14, heights = [0, 0], points = [[-420, -1420], [-330, -1230], [-268, -1090], [-226, -955], [-152, -835], [-98, -710], [-82, -570], [-98, -420], [-80, -290], [-92, -170], [-66, -60], [-74, 50], [-108, 170], [-150, 290], [-182, 400], [-178, 500], [-200, 610], [-190, 790]] },
+  # The plain at the sea.
+  { flat = 70, heights = [0, 0], points = [[-770, 690], [-400, 690], [0, 665], [400, 690], [780, 680], [1190, 700]] },
+  # Along the edge of the ground in the west: it is level there.
+  { flat = 75, heights = [0, 0], points = [[-770, -1160], [-732, -954], [-742, -749], [-714, -543], [-746, -338], [-721, -132], [-730, 73], [-747, 279], [-722, 484], [-770, 690]] },
+  # The same in the north.
+  { flat = 75, heights = [0, 0], points = [[-770, -1160], [-552, -1138], [-334, -1116], [-117, -1136], [101, -1135], [319, -1117], [537, -1095], [754, -1133], [972, -1128], [1190, -1160]] },
+  # The same in the east.
+  { flat = 75, heights = [0, 0], points = [[1190, -1160], [1135, -953], [1118, -747], [1138, -540], [1148, -333], [1116, -127], [1167, 80], [1123, 287], [1154, 493], [1190, 700]] },
+  # A dry valley from the west.
+  { flat = 8, heights = [0, 0], points = [[-760, -255], [-640, -215], [-520, -235], [-400, -180], [-280, -215], [-170, -170], [-92, -190]] },
+  # Another one, south of the old quarter.
+  { flat = 8, heights = [0, 0], points = [[-770, 240], [-650, 205], [-560, 225], [-450, 185], [-330, 220], [-230, 200], [-120, 215]] },
+  # The centre lies in the plain: the main street, the market place and the yards beside them.
+  { flat = 115, heights = [0, 0], points = [[100, -250], [105, 0], [95, 235]] },
+  # The plain under the power line in the north.
+  { flat = 40, heights = [0, 0], points = [[60, -1000], [200, -930], [330, -850], [420, -800]] },
+  # The south-west is flat: few streets are there.
+  { flat = 110, heights = [0, 0], points = [[-450, 330], [-450, 470]] },
+  # The slope of the hill quarter in the west stands alone.
+  { flat = 40, heights = [0, 0], points = [[-770, -430], [-600, -440], [-470, -480]] },
+]
+
+level = [
+  { at = [-281, -386], radius = 200, height = 0 },
+  { at = [40, 430], radius = 75, height = 0 },
+]

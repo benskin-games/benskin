@@ -33,6 +33,8 @@ pub(super) struct Drawn {
     /// How high its hills stand over their valleys, as a share of old ones.
     #[serde(default = "old")]
     flanks: f32,
+    /// Makes a plain and plateaus out of its hills.
+    terrace: Option<Terrace>,
     pub(super) low: Place,
     high: Place,
     brooks: Vec<Water>,
@@ -43,6 +45,14 @@ pub(super) struct Drawn {
 /// The share of old hills.
 fn old() -> f32 {
     1.0
+}
+
+/// A plain at zero up to one height of the hills, and a level plateau, so many metres high, from another.
+#[derive(Debug, Clone, Copy, Deserialize)]
+struct Terrace {
+    from: f32,
+    to: f32,
+    height: f32,
 }
 
 /// Water that shapes the ground, from its start to its end.
@@ -90,12 +100,24 @@ impl Drawn {
         };
         let mut heights: Vec<f32> =
             (0..columns * rows).map(|at| height(&pieces, self.flanks, place(at))).collect();
+        if let Some(terrace) = self.terrace {
+            for height in &mut heights {
+                *height = terrace.lifts(*height);
+            }
+        }
         cut_what_is_steep(&mut heights, columns);
         for level in &self.level {
             level.press(&mut heights, place);
         }
         cut_what_is_steep(&mut heights, columns);
         heights.into_iter().map(|height| height - self.zero).collect()
+    }
+}
+
+impl Terrace {
+    fn lifts(self, height: f32) -> f32 {
+        let share = ((height - self.from) / (self.to - self.from)).clamp(0.0, 1.0);
+        self.height * share * share * (3.0 - 2.0 * share)
     }
 }
 

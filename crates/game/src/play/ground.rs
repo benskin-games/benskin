@@ -25,19 +25,20 @@ use crate::{
 
 mod banks;
 mod dam;
-mod far;
 mod grid;
 mod quays;
+mod tiles;
 
 pub use banks::{Banks, Span};
 pub use dam::Works;
-pub use far::far_grid;
 use grid::main_columns;
 pub use grid::{
     Grid, ROWS, SIDE_CELLS, WITH_A_STREET, columns, even, smooth_grid, stretches, yards, yards_grid,
 };
 pub(crate) use grid::{YARD_CELLS, squares};
+use grid::{blocks, is_sloped};
 pub use quays::Berth;
+pub use tiles::{DISTANT_BULGE, FAR_BULGE, far_grid, near_grid};
 
 /// Length of a piece along its street, in metres.
 pub const PIECE_LENGTH: f32 = 20.0;

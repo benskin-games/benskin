@@ -58,7 +58,7 @@ pub(crate) use ground_mesh::{earth_mesh, hill_slope, show_slope};
 #[cfg(test)]
 pub(crate) use input::keyboard_controls;
 use input::{WasUsed, read_input};
-use joined::{join_the_distance, join_the_outlines};
+use joined::{Making, join_the_distance, join_the_outlines};
 pub(crate) use looks::{SHORE, body_mesh, matte, painted};
 use looks::{add_look, dress_clients, dress_puddles, pool};
 pub(crate) use seen_ground::SeenGround;
@@ -115,6 +115,7 @@ impl Plugin for ViewPlugin {
             .insert_resource(Pools { mesh: pool, material: puddle })
             .add_plugins(StreamingPlugin::<StandardMaterial>::new(TextureTier::Low.config()))
             .init_resource::<CameraLook>()
+            .init_resource::<Making>()
             .init_resource::<CameraMode>()
             .init_resource::<LookInput>()
             .init_resource::<LookSettings>()
