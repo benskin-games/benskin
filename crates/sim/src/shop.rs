@@ -2,6 +2,7 @@
 
 use crate::{
     Outcome,
+    bike_kind::BikeKind,
     tariffs::{ShopTariffs, Tariffs},
     wallet::{Pays, Wallet},
     weather::Weather,
@@ -36,12 +37,13 @@ impl Item {
     }
 }
 
-/// What is fitted to the bike. Each object is bought once.
+/// What is fitted to the bike, and which bike that is. Each object is bought once.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct Kit {
     umbrella: bool,
     padlock: bool,
     finish: bool,
+    rides: BikeKind,
 }
 
 impl Kit {
@@ -64,6 +66,18 @@ impl Kit {
             Item::Finish => self.finish = true,
         }
         self
+    }
+
+    /// The bike that the driver rides with this kit.
+    #[must_use]
+    pub fn rides(self) -> BikeKind {
+        self.rides
+    }
+
+    /// The same things on a bike of this kind.
+    #[must_use]
+    pub fn on(self, rides: BikeKind) -> Self {
+        Self { rides, ..self }
     }
 
     /// Whether an umbrella is open over the driver and the client. It opens by itself in the rain,

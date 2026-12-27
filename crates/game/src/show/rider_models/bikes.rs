@@ -107,7 +107,7 @@ pub(crate) struct Bikes {
     pub(super) axles: [Vec3; 2],
     pub(super) glass: Handle<Mesh>,
     pub(super) headlamp: Vec3,
-    pub(super) painted: Handle<StandardMaterial>,
+    pub(crate) painted: Handle<StandardMaterial>,
     pub(super) glowing: Handle<StandardMaterial>,
 }
 
@@ -194,7 +194,7 @@ impl Shapes<'_> {
 
 /// A named part of a model.
 pub(crate) struct Piece {
-    name: String,
+    pub(crate) name: String,
     pub(crate) soup: Soup,
     at: Vec3,
 }

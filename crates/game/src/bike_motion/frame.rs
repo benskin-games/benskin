@@ -1,5 +1,6 @@
 //! The lengths of a bike that its moving parts need. Each model has its own.
 
+use benskin_sim::bike_kind::BikeKind;
 use bevy::prelude::*;
 
 /// Radius of a wheel of `player-bike.glb`, in metres.
@@ -46,6 +47,26 @@ impl Frame {
         mudguard_slides: true,
     };
 
+    /// The tall bike with coarse tyres: `player-trail.glb`.
+    pub const TRAIL: Self = Self {
+        wheels: [0.335, 0.315],
+        swingarm: 0.462,
+        slopes: 0.274,
+        shock: 0.378,
+        shock_share: 0.8,
+        lift: 0.08,
+        mudguard_slides: false,
+    };
+
+    /// How the model of this kind of bike is built.
+    #[must_use]
+    pub const fn of(kind: BikeKind) -> Self {
+        match kind {
+            BikeKind::Taxi => Self::TAXI,
+            BikeKind::Trail => Self::TRAIL,
+        }
+    }
+
     /// How far the swingarm turns down when the back of the bike is this much higher, in radians.
     pub(super) fn arm_turns(&self, higher: f32) -> f32 {
         (self.slopes.sin() + higher / self.swingarm).asin() - self.slopes
@@ -64,8 +85,7 @@ mod tests {
 
     #[test]
     fn a_sloping_swingarm_ends_where_the_rear_axle_is() {
-        let sloping = Frame { swingarm: 0.46, slopes: 0.27, ..Frame::TAXI };
-        for frame in [Frame::TAXI, sloping] {
+        for frame in BikeKind::ALL.map(Frame::of) {
             for higher in [-0.12, 0.0, 0.06] {
                 let axle = |turned: f32| frame.swingarm * (frame.slopes + turned).sin();
                 let goes_down = axle(frame.arm_turns(higher)) - axle(0.0);

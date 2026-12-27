@@ -17,7 +17,7 @@ use avian3d::prelude::RigidBody;
 use benskin::{
     SimulationPlugin,
     adapters::MemoryStore,
-    bike::Bike,
+    bike::{Bike, Fitted},
     bike_motion::BikeMotionPlugin,
     bike_view::BikeViewPlugin,
     driver_view::{Astride, DriverViewPlugin},
@@ -35,7 +35,9 @@ use benskin::{
     weather::Day,
 };
 use benskin_sim::{
+    bike_kind::BikeKind,
     quality::{Platform, Quality},
+    shop::Kit,
     weather::{Sky, Weather},
 };
 use bevy::{
@@ -62,7 +64,8 @@ const WARM_UP: Duration = Duration::from_secs(6);
 /// What stands on the stage.
 #[derive(Debug, Clone, Copy, PartialEq)]
 enum Thing {
-    Bike,
+    /// A bike of the player, with everybody on it.
+    Bike(BikeKind),
     /// The driver on the bike, as close as the game's own camera shows him.
     Driver,
     Town(Look),
@@ -71,8 +74,10 @@ enum Thing {
 
 impl Thing {
     fn all() -> impl Iterator<Item = Self> {
-        [Self::Bike, Self::Driver]
+        BikeKind::ALL
+            .map(Self::Bike)
             .into_iter()
+            .chain([Self::Driver])
             .chain(Look::all().map(Self::Town))
             .chain(Model::all().map(Self::Moves))
     }
@@ -80,7 +85,8 @@ impl Thing {
     /// A name for its files, such as `Building-Shop-0`.
     fn name(self) -> String {
         let name = match self {
-            Self::Bike => "Bike".into(),
+            Self::Bike(BikeKind::Taxi) => "Bike".into(),
+            Self::Bike(BikeKind::Trail) => "TrailBike".into(),
             Self::Driver => "Driver".into(),
             Self::Town(look) => format!("{look:?}"),
             Self::Moves(model) => format!("{model:?}"),
@@ -91,7 +97,7 @@ impl Thing {
     /// Its size: width, height and depth, in metres.
     fn size(self) -> Vec3 {
         match self {
-            Self::Bike => Vec3::new(0.9, 1.9, 2.1),
+            Self::Bike(_) => Vec3::new(0.9, 1.9, 2.1),
             // His back, from the seat up.
             Self::Driver => Vec3::new(0.8, 1.2, 0.6),
             // That is only the trunk of a tree, without its crown.
@@ -259,21 +265,22 @@ fn set_the_scene(
     mut commands: Commands,
     mut plan: ResMut<Plan>,
     mut day: ResMut<Day>,
-    mut bikes: Query<(Entity, &mut Transform, &RigidBody), OnlyABike>,
+    mut bikes: Query<(Entity, &mut Transform, &RigidBody, &mut Fitted), OnlyABike>,
     bulb: Single<(&mut Transform, &mut PointLight, &mut Visibility), With<Bulb>>,
     on_stage: Query<Entity, With<OnStage>>,
 ) {
     let Some(shot) = plan.shots.front() else { return };
     let (thing, lamp) = (shot.thing, shot.lamp);
     *day = Day::under(Sky::always(Weather::Dry)).at_hour(shot.hour);
-    for (bike, mut place, body) in &mut bikes {
+    for (bike, mut place, body, mut fitted) in &mut bikes {
         if !body.is_static() {
             commands.entity(bike).insert(RigidBody::Static);
         }
-        let aside = if matches!(thing, Thing::Bike | Thing::Driver) {
-            Vec3::ZERO
-        } else {
-            Vec3::NEG_Z * 1_000.0
+        let kind = if let Thing::Bike(kind) = thing { kind } else { BikeKind::default() };
+        fitted.set_if_neq(Fitted(Kit::default().on(kind)));
+        let aside = match thing {
+            Thing::Bike(_) | Thing::Driver => Vec3::ZERO,
+            _ => Vec3::NEG_Z * 1_000.0,
         };
         let up = Vec3::Y * benskin::bike::SIZE.y / 2.0;
         *place = Transform::from_translation(STAGE + aside + up).looking_to(Vec3::Z, Vec3::Y);
@@ -294,7 +301,7 @@ fn set_the_scene(
     }
     let place = Transform::from_translation(STAGE);
     match thing {
-        Thing::Bike | Thing::Driver => {}
+        Thing::Bike(_) | Thing::Driver => {}
         Thing::Town(look) => {
             let place = place.with_translation(STAGE - look.middle_of_its_box());
             commands.spawn((OnStage, look, place, Visibility::default()));

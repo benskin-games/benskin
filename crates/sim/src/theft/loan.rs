@@ -84,7 +84,8 @@ impl Loan {
             return None;
         }
         *self = Self::None;
-        *kit = Item::ALL.into_iter().filter(|&item| waits.has(item)).fold(*kit, Kit::with);
+        let both = Item::ALL.into_iter().filter(|&item| waits.has(item)).fold(*kit, Kit::with);
+        *kit = both.on(waits.rides());
         Some(Outcome { paid, delay: tariffs.time.shop_visit, ..Outcome::default() })
     }
 }
