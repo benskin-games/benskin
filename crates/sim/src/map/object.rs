@@ -207,6 +207,12 @@ pub enum VehicleKind {
     StationWagon,
     /// Half a motorbike with a box on two wheels behind it.
     Tricycle,
+    /// The same with a heap of sand in its box.
+    SandTricycle,
+    /// The same with sacks, cans and plantains.
+    GoodsTricycle,
+    /// A yellow tricycle with a roof, which takes people around their quarter.
+    Keke,
     /// A truck that brings sand.
     DumpTruck,
     /// A truck that brings fuel.
@@ -215,7 +221,7 @@ pub enum VehicleKind {
 
 impl VehicleKind {
     /// Every kind.
-    pub const ALL: [Self; 12] = [
+    pub const ALL: [Self; 15] = [
         Self::Taxi,
         Self::Car,
         Self::Suv,
@@ -226,6 +232,9 @@ impl VehicleKind {
         Self::Pickup,
         Self::StationWagon,
         Self::Tricycle,
+        Self::SandTricycle,
+        Self::GoodsTricycle,
+        Self::Keke,
         Self::DumpTruck,
         Self::Tanker,
     ];
@@ -243,7 +252,8 @@ impl VehicleKind {
             Self::Hatchback => (3.7, 1.84, 1.5),
             Self::Pickup => (5.0, 2.14, 1.99),
             Self::StationWagon => (4.84, 1.94, 1.77),
-            Self::Tricycle => (3.3, 1.24, 1.29),
+            Self::Tricycle | Self::SandTricycle | Self::GoodsTricycle => (3.3, 1.24, 1.44),
+            Self::Keke => (2.6, 1.32, 1.75),
             Self::DumpTruck => (7.0, 3.12, 3.58),
             Self::Tanker => (8.2, 3.04, 3.16),
         }
@@ -265,14 +275,32 @@ impl VehicleKind {
             Self::Hatchback => ((0.71, 1.14), (0.71, -1.22)),
             Self::Pickup => ((0.78, 1.51), (0.78, -1.34)),
             Self::StationWagon => ((0.74, 1.61), (0.74, -1.25)),
-            // It has one wheel in front.
-            Self::Tricycle => ((0.0, 1.32), (0.5, -0.85)),
+            // These have one wheel in front.
+            Self::Tricycle | Self::SandTricycle | Self::GoodsTricycle => {
+                ((0.0, 1.32), (0.5, -0.85))
+            }
+            Self::Keke => ((0.0, 1.02), (0.53, -0.93)),
             Self::DumpTruck => ((1.07, 1.83), (0.93, -1.9)),
             Self::Tanker => ((1.04, 2.6), (0.92, -1.84)),
         };
         [(-front.0, front.1), front, (-rear.0, rear.1), rear]
     }
+
+    /// What stands here, by any number, where a driver of this kind parked. It never takes more ground:
+    /// tricycles carry different loads, and some taxis have three wheels.
+    pub(super) fn instead(self, number: u8) -> Self {
+        const LOADS: [VehicleKind; 3] =
+            [VehicleKind::GoodsTricycle, VehicleKind::Tricycle, VehicleKind::SandTricycle];
+        match self {
+            Self::Tricycle => LOADS[usize::from(number) % LOADS.len()],
+            Self::Taxi if number.is_multiple_of(KEKES) => Self::Keke,
+            _ => self,
+        }
+    }
 }
+
+/// One parked taxi in so many has three wheels.
+const KEKES: u8 = 5;
 
 /// A vehicle that stands beside a road.
 #[derive(Debug, Clone, Copy, PartialEq)]

@@ -248,6 +248,10 @@ async fn with_its_texture(raw: Option<RawTextured>, far: Soup) -> Made {
         smooth::round_off(&mut rolling.frame, ROUND);
         work::pause().await;
         smooth::round_off(&mut rolling.wheel, ROUND);
+        if let Some(front) = &mut rolling.front {
+            work::pause().await;
+            smooth::round_off(front, ROUND);
+        }
         made.rolling = Some(rolling);
     }
     made

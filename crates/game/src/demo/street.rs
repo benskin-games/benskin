@@ -1,8 +1,10 @@
 //! Others on the main street: animals, those who cross, riders and cars.
 
 use benskin_sim::{
+    cars::{DRIVES, lanes},
     chase::{self, Beast, Home, Nature},
     crossing::Kind,
+    map::VehicleKind,
 };
 use bevy::prelude::*;
 
@@ -14,11 +16,11 @@ use super::{
     unit,
 };
 use crate::{
-    bike,
-    cars::Cars,
+    bike::{self, Bike},
+    cars::{self, Car, Cars},
     chase::{Beasts, chaser},
     crossing::add_party,
-    ground::Shape,
+    ground::{Shape, Town},
     on_foot::ChangeSeat,
     riders::Traffic,
     street,
@@ -31,6 +33,9 @@ const AHEAD: f32 = -30.0;
 const BESIDE: f32 = 5.6;
 /// How much nearer to a stall the bike starts, in metres.
 const NEARER: f32 = 3.0;
+/// From the bike to the first tricycle, and from there to the next one, in metres.
+const FIRST_TRICYCLE: f32 = 9.0;
+const BETWEEN_TRICYCLES: f32 = 7.0;
 /// The same seed always gives the same party.
 const SEED: u64 = 3;
 
@@ -77,6 +82,10 @@ pub(super) const TRAFFIC: &[Unit] = &[
     unit("cars", "Cars on the main roads", |app, _| {
         app.insert_resource(Cars::default());
     }),
+    unit("tricycles", "Tricycles in front of the bike, and some that come", |app, _| {
+        app.insert_resource(Cars { count: DRIVES.len() as u8, ..default() })
+            .add_systems(FixedUpdate, bring_the_tricycles.run_if(is_ready.and_then(run_once)));
+    }),
     unit("all", "Both", |app, _| {
         app.insert_resource(Traffic::default()).insert_resource(Cars::default());
     }),
@@ -99,6 +108,27 @@ fn live(app: &mut App, scene: &mut Scene, hour: f32) {
 
 fn animal(app: &mut App, beast: Beast, nature: Nature) {
     lives(app, Home { beast, at: (BESIDE, AHEAD), towards: (-1.0, 0.0), nature });
+}
+
+/// Puts each tricycle that drives on the main street, in turn on the side of the bike and on the other.
+fn bring_the_tricycles(world: &mut World) {
+    let bike = world.query_filtered::<&Transform, With<Bike>>().single(world);
+    let Ok(bike) = bike.map(|it| it.translation.xz()) else { return };
+    let lanes = lanes(&world.resource::<Town>().0);
+    let is_open = |car: &Car| {
+        use VehicleKind::{GoodsTricycle, Keke, SandTricycle, Tricycle};
+        matches!(car.kind(), Tricycle | SandTricycle | GoodsTricycle | Keke)
+    };
+    let mut cars = world.query::<(Entity, &Car)>();
+    let cars = cars.iter(world);
+    let cars: Vec<Entity> = cars.filter(|(_, car)| is_open(car)).map(|(it, _)| it).collect();
+    let mut ahead = FIRST_TRICYCLE;
+    for (car, lane) in cars.into_iter().zip(lanes.iter().take(2).cycle()) {
+        // The bike looks towards `-z`.
+        let along = lane.locate((bike.x, bike.y - ahead)).0;
+        cars::put(&mut world.entity_mut(car), lane.clone(), along);
+        ahead += BETWEEN_TRICYCLES;
+    }
 }
 
 /// One of each around the driver, who gets off the bike.
