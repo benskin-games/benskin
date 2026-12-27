@@ -4,6 +4,7 @@
 
 use avian3d::prelude::*;
 use benskin_sim::{
+    Outcome,
     parts::Broken,
     shop::{self, Item, Kit},
     tariffs::Tariffs,
@@ -41,12 +42,13 @@ pub enum Goods {
 
 impl Goods {
     /// Everything, in the order of the screen.
-    pub const ALL: [Self; 5] = [
+    pub const ALL: [Self; 6] = [
         Self::Repair,
         Self::OwnBike,
         Self::Object(Item::Umbrella),
         Self::Object(Item::Padlock),
         Self::Object(Item::Finish),
+        Self::Object(Item::TrailBike),
     ];
 
     /// Whether it always shows, as a card. The others are a line, only while there is something to
@@ -106,6 +108,11 @@ impl Order {
                 // The broken parts were those of the old bike.
                 *broken = Broken::default();
                 outcome
+            }
+            // He has it already: he leaves on his other bike, and keeps his money.
+            Goods::Object(Item::TrailBike) if kit.has(Item::TrailBike) => {
+                *kit = kit.swapped()?;
+                Outcome { delay: tariffs.time.shop_visit, ..Outcome::default() }
             }
             Goods::Object(item) => shop::buy(item, self.pays, kit, wallet, tariffs).ok()?,
         };
@@ -184,7 +191,7 @@ pub(crate) fn serve(
 
 #[cfg(test)]
 mod tests {
-    use benskin_sim::parts::Part;
+    use benskin_sim::{bike_kind::BikeKind, parts::Part};
 
     use super::*;
 
@@ -222,5 +229,22 @@ mod tests {
         assert_eq!(bike, OnTheBike { kit: waits, ..OnTheBike::default() });
         assert_eq!(wallet.cash, 90_000 - tariffs.theft.buy_back);
         assert_eq!(order.fill(&mut bike, &mut wallet, &tariffs), None);
+    }
+
+    #[test]
+    fn a_driver_with_two_bikes_swaps_them_for_nothing_without_any_money() {
+        let tariffs = Tariffs::shipped().unwrap();
+        let order = Order { goods: Goods::Object(Item::TrailBike), pays: Pays::Cash };
+        let price = tariffs.shop.trail_bike;
+        let (mut bike, mut wallet) = (OnTheBike::default(), Wallet { cash: price, mobile: 0 });
+        assert_eq!(
+            order.fill(&mut bike, &mut wallet, &tariffs).map(|visit| visit.paid),
+            Some(price)
+        );
+        for kind in [BikeKind::Taxi, BikeKind::Trail] {
+            assert_eq!(order.price_now(bike, wallet, &tariffs), Some(0));
+            assert!(order.fill(&mut bike, &mut wallet, &tariffs).is_some());
+            assert_eq!((bike.kit.rides(), wallet), (kind, Wallet::default()));
+        }
     }
 }

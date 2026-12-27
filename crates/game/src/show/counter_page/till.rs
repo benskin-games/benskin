@@ -1,6 +1,10 @@
 //! What the player chose at the counter, what it costs, and how they pay.
 
-use benskin_sim::{shop::Item, wallet::Pays};
+use benskin_sim::{
+    bike_kind::BikeKind,
+    shop::{Item, Kit},
+    wallet::Pays,
+};
 use bevy::{ecs::system::SystemParam, prelude::*};
 
 use crate::{
@@ -52,8 +56,16 @@ impl Account<'_, '_> {
         match goods {
             Goods::Repair => bike.broken.is_empty(),
             Goods::OwnBike => !bike.loan.is_old(),
+            // There is always the other bike to take.
+            Goods::Object(Item::TrailBike) => false,
             Goods::Object(item) => bike.kit.has(item),
         }
+    }
+
+    /// The bike that the player would leave on, when they have two and look at them.
+    pub(super) fn swaps_to(&self, goods: Goods) -> Option<BikeKind> {
+        let kit = (goods == Goods::Object(Item::TrailBike)).then(|| self.bike().kit)?;
+        kit.swapped().map(Kit::rides)
     }
 
     /// The whole price, in FCFA.
@@ -62,6 +74,7 @@ impl Account<'_, '_> {
         match goods {
             Goods::Repair => self.bike().broken.price(&tariffs.repairs),
             Goods::OwnBike => tariffs.theft.buy_back,
+            Goods::Object(_) if self.swaps_to(goods).is_some() => 0,
             Goods::Object(item) => item.price(&tariffs.shop),
         }
     }

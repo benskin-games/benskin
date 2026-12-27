@@ -30,7 +30,7 @@ Options, after the unit:
   --at market          Start at a unit of `place`, or at 0,160,0,20: x and z, then where to look
   --speed 40           The bike rides off by itself, in km/h
   --broken seat,wheel  Parts that are broken
-  --kit umbrella       Things on the bike: umbrella, padlock, finish
+  --kit umbrella       Things on the bike: umbrella, padlock, finish, trail-bike
   --bike trail         The bike of the player: taxi or trail
   --money 500          The cash of the driver, in FCFA
   --busy               Everybody of a normal game is in the street too
@@ -163,8 +163,13 @@ impl Options {
         scene.weather = self.weather.or(scene.weather);
         scene.speed = self.speed.or(scene.speed);
         scene.broken = self.broken.unwrap_or(scene.broken);
-        let kind = self.bike.unwrap_or(scene.kit.rides());
-        scene.kit = self.kit.unwrap_or(scene.kit).on(kind);
+        scene.kit = match (self.kit, self.bike) {
+            (Some(kit), Some(kind)) => kit.on(kind),
+            // A unit for the trail bike keeps it, whatever is on it.
+            (Some(kit), None) if scene.kit.rides() != BikeKind::Taxi => kit.on(scene.kit.rides()),
+            (Some(kit), None) => kit,
+            (None, kind) => scene.kit.on(kind.unwrap_or(scene.kit.rides())),
+        };
         scene.money = self.money.unwrap_or(scene.money);
         scene.busy |= self.busy;
         if let Some(start) = self.at.as_deref().and_then(|name| place::start(name, scene.region)) {

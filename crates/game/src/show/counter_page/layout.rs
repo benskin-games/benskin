@@ -174,9 +174,10 @@ fn build_card<W: Bundle, F: Bundle>(
         Item::Umbrella => "icons/umbrella.png",
         Item::Padlock => "icons/padlock.png",
         Item::Finish => "icons/finish.png",
+        Item::TrailBike => "icons/trail.png",
     };
     let card = Node {
-        // The three cards share the room, whatever their words need.
+        // The cards share the room, whatever their words need.
         flex_grow: 1.0,
         flex_basis: px(0),
         min_width: px(0),

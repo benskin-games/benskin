@@ -11,7 +11,7 @@ use bevy::prelude::*;
 
 pub use self::buttons::TheftButtonsPlugin;
 use crate::{
-    bike,
+    bike::{self, Fitted},
     bike_mirrors::Glass,
     bike_motion::Frame,
     bike_view::{BETWEEN_THE_AXLES, BikeModel},
@@ -172,14 +172,14 @@ fn show_the_stands(
 
 /// The one bike of the player is drawn in the paint of whoever owns it now.
 fn dull_the_paint(
-    lent: Query<&Lent>,
+    lent: Query<(&Lent, &Fitted)>,
     stolen: Query<&StolenBike>,
     models: Query<Entity, With<BikeModel>>,
     children: Query<&Children>,
     painted: Query<&MeshMaterial3d<StandardMaterial>, Without<Glass>>,
     mut materials: ResMut<Assets<StandardMaterial>>,
 ) {
-    let is_old = lent.iter().any(|lent| lent.0.is_old());
+    let is_old = lent.iter().any(|(lent, fitted)| lent.0.on(fitted.0.rides()).is_old());
     let paint = if stolen.iter().any(StolenBike::is_chased) {
         COLLEAGUES
     } else if is_old {

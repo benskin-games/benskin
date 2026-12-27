@@ -1,13 +1,39 @@
 //! What the savings call each thing on the bike and each of its parts.
 
-use benskin_sim::{parts::Part, shop::Item};
+use benskin_sim::{
+    bike_kind::BikeKind,
+    parts::Part,
+    shop::{Item, Kit},
+};
+
+/// The trail bike stands at the shop, and the driver rides the taxi.
+const PARKED: &str = "trail-bike-parked";
 
 pub(crate) fn item_name(item: Item) -> &'static str {
     match item {
         Item::Umbrella => "umbrella",
         Item::Padlock => "padlock",
         Item::Finish => "finish",
+        Item::TrailBike => "trail-bike",
     }
+}
+
+/// One line with this word for each thing of a kit.
+pub(super) fn kit_lines(word: &str, kit: Kit) -> String {
+    let name = |item| match (item, kit.rides()) {
+        (Item::TrailBike, BikeKind::Taxi) => PARKED,
+        _ => item_name(item),
+    };
+    let has = Item::ALL.into_iter().filter(|&item| kit.has(item));
+    has.map(|item| format!("{word} {}\n", name(item))).collect()
+}
+
+/// The kit with what such a line names. An unknown name changes nothing.
+pub(super) fn with_line(kit: Kit, name: &str) -> Kit {
+    if name == PARKED {
+        return kit.with(Item::TrailBike).on(BikeKind::Taxi);
+    }
+    Item::ALL.into_iter().find(|&item| item_name(item) == name).map_or(kit, |item| kit.with(item))
 }
 
 pub(crate) fn part_name(part: Part) -> &'static str {
@@ -22,5 +48,20 @@ pub(crate) fn part_name(part: Part) -> &'static str {
         Part::Brakes => "brakes",
         Part::Shocks => "shocks",
         Part::TailLamp => "tail_lamp",
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_game_remembers_which_of_two_bikes_the_player_rides() {
+        let two = Kit::default().with(Item::Umbrella).with(Item::TrailBike);
+        for kit in [Kit::default(), two, two.on(BikeKind::Taxi)] {
+            let text = kit_lines("has", kit);
+            let names = text.lines().filter_map(|line| line.strip_prefix("has "));
+            assert_eq!(names.fold(Kit::default(), with_line), kit, "{text}");
+        }
     }
 }
