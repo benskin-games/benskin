@@ -354,9 +354,13 @@ impl Bindings {
             .find_map(|action| self.pads[action as usize]?.stick())
     }
 
-    /// The stick that looks around: the right one, unless the player gave it something else to do.
+    /// The stick that looks around: the right one, unless the player gave it something else to do. Standing
+    /// needs only its way down, so it can share the stick.
     pub(crate) fn looks_with(&self) -> Option<Side> {
-        let taken = |side| self.pads.iter().flatten().any(|part| part.stick() == Some(side));
+        let taken = |side| {
+            let mut others = Action::every().filter(|action| *action != Action::Stand);
+            others.any(|action| self.pads[action as usize].and_then(PadPart::stick) == Some(side))
+        };
         [Side::Right, Side::Left].into_iter().find(|side| !taken(*side))
     }
 

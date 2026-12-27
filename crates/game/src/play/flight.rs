@@ -5,7 +5,7 @@ use avian3d::prelude::*;
 use benskin_sim::{
     contact::Wobble,
     flight::{self, Landing, RISES, SITS_BELOW},
-    riding::Handling,
+    riding::{Handling, RUBS},
     suspension::Springs,
 };
 use bevy::prelude::*;
@@ -87,7 +87,7 @@ impl Plugin for FlightPlugin {
     }
 }
 
-type Rides = (&'static LinearVelocity, Has<OnStand>, Has<Knocked>);
+type Rides = (&'static Transform, &'static LinearVelocity, Has<OnStand>, Has<Knocked>);
 
 fn stand_up(
     time: Res<Time>,
@@ -95,8 +95,8 @@ fn stand_up(
     bike: Single<Rides, With<Bike>>,
     mut stance: ResMut<Stance>,
 ) {
-    let (velocity, on_stand, knocked) = *bike;
-    let can = velocity.xz().length() > SITS_BELOW && !on_stand && !knocked;
+    let (place, velocity, on_stand, knocked) = *bike;
+    let can = velocity.dot(bike::heading(place)) > SITS_BELOW && !on_stand && !knocked;
     let next = stance.later(asked.0 && can, time.delta_secs());
     stance.set_if_neq(next);
 }
@@ -149,6 +149,15 @@ fn fly(
     let (_, pitch, _) = place.rotation.to_euler(EulerRot::YXZ);
     let landing = Landing::new((came.dot(ahead), came.y), pitch, slope);
     let too_hard = landing.too_hard(&springs, stance.stands());
+    if stance.stands() {
+        // His legs let the wheels roll on, where the ground rubs speed away from one who sits.
+        let rubbed = (came - velocity.0).with_y(0.0);
+        velocity.0 += rubbed.clamp_length_max(RUBS * landing.impact);
+        // The springs touch the ground first: his legs slow the fall before the rest of the bike does.
+        let up = Vec3::Y * slope.cos() - ahead.with_y(0.0).normalize_or_zero() * slope.sin();
+        let falls = -velocity.dot(up);
+        velocity.0 += up * flight::softens(falls);
+    }
     if too_hard > 0.0 {
         let kept = flight::keeps(too_hard);
         velocity.x *= kept;

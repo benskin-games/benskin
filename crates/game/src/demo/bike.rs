@@ -73,17 +73,17 @@ pub(super) const UNITS: &[Unit] = &[
         "suspension",
         "Someone lifts the bike a little and lets it fall, over and over",
         |app, _| {
-            app.add_systems(Stage, from_close_up.in_set(AfterTheScene))
+            app.add_systems(Stage, from_the_side.in_set(AfterTheScene))
                 .add_systems(FixedUpdate, fall.before(bike::drive).run_if(is_ready));
         },
     ),
     unit("stands", "The driver stands on the footrests while the bike rides off", |app, scene| {
         scene.speed = Some(RIDES_AT);
-        stand_all_the_time(app);
+        stand_all_the_time(app, scene);
     }),
     unit("jump", "The same, and the bike flies off a bump", |app, scene| {
         scene.speed = Some(JUMPS_AT);
-        stand_all_the_time(app);
+        stand_all_the_time(app, scene);
         app.add_systems(FixedUpdate, jump.before(bike::drive).run_if(is_ready));
     }),
     unit("muddy", "Mud of the street on the bike and on the shoes", |app, _| {
@@ -110,9 +110,9 @@ pub(super) const UNITS: &[Unit] = &[
     }),
 ];
 
-fn from_close_up(mode: Option<ResMut<CameraMode>>) {
+fn from_the_side(mode: Option<ResMut<CameraMode>>) {
     if let Some(mut mode) = mode {
-        *mode = CameraMode::CloseUp;
+        *mode = CameraMode::ThreeQuarter;
     }
 }
 
@@ -126,10 +126,12 @@ fn fall(time: Res<Time>, mut since: Local<f32>, mut bike: Rises) {
     }
 }
 
-fn stand_all_the_time(app: &mut App) {
+fn stand_all_the_time(app: &mut App, scene: &mut Scene) {
+    // A client would hide him.
+    scene.client = None;
     // The keys of the player come before it.
     let ask = |mut asked: ResMut<StandAsked>| asked.0 = true;
-    app.add_systems(Stage, from_close_up.in_set(AfterTheScene))
+    app.add_systems(Stage, from_the_side.in_set(AfterTheScene))
         .add_systems(FixedPreUpdate, ask.run_if(is_ready));
 }
 

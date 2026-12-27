@@ -24,6 +24,8 @@ const TURNS: f32 = 0.55;
 const LEVELS: (f32, f32) = (1.0, 7.0);
 /// What his legs take of a landing, in metres per second.
 const LEGS: f32 = 3.0;
+/// The most of a small fall that they take, as a share of it.
+const SOFTENS: f32 = 0.8;
 /// How much harder a landing is for each radian between the bike and the ground, in metres per second.
 const ASKEW: f32 = 9.0;
 /// Share of its speed that the bike loses for each metre per second too hard, and at most.
@@ -59,6 +61,12 @@ impl Landing {
         let askew = if self.impact > 0.0 { ASKEW * self.askew } else { 0.0 };
         (self.impact + askew - springs.absorbs - legs).max(0.0)
     }
+}
+
+/// How much slower the legs of a driver who stands make a fall at this speed, in metres per second.
+#[must_use]
+pub fn softens(fall: f32) -> f32 {
+    (SOFTENS * fall).clamp(0.0, LEGS)
 }
 
 /// Share of its speed that is left after a landing this much too hard.

@@ -34,6 +34,7 @@ that, no wheel holds the ground, so the engine, the brakes and the handlebar do 
 | Lays the bike along the ground below | Slowly | Seven times as fast |
 | Turns the bike in the air | No | About 30 degrees in a second |
 | Landing that costs nothing on the usual bike | Up to 4 m/s, a fall from 0.8 m | Up to 7 m/s, a fall from 2.5 m |
+| Speed that the ground takes at each landing | Half of the speed of the fall | A fifth of that after a small jump |
 | Leap off a bump | No | Up to 1.1 m/s more, above the pace of a town |
 
 A harder landing takes up to 40% of the speed, and the handlebar wobbles. A bike that does not lie along the

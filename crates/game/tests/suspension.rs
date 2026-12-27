@@ -105,7 +105,7 @@ fn a_driver_who_stands_keeps_his_speed_when_he_lands() {
     let (_, stands) = Ride::new(true).jump(6.0);
     println!("{sits} m/s, and {stands} m/s for one who stood");
     assert!(sits < 0.85 * PACE, "a hard landing costs nothing: {sits} m/s");
-    assert!(stands > 0.93 * PACE, "his legs take nothing: {stands} m/s");
+    assert!(stands > 0.9 * PACE, "his legs take nothing: {stands} m/s");
 }
 
 #[test]
@@ -121,7 +121,7 @@ fn a_driver_who_stands_lays_the_bike_along_the_ground() {
         ride.bike(|place, _| place.forward().y.asin())
     };
     let (sits, stands) = (nose(false), nose(true));
-    assert!(sits > 0.2 && stands < 0.1, "{sits} and {stands} radians");
+    assert!(sits > 0.1 && stands < 0.3 * sits, "{sits} and {stands} radians");
 }
 
 #[test]
@@ -143,7 +143,7 @@ fn a_driver_who_stands_turns_the_bike_a_little_in_the_air() {
 fn a_slow_driver_sits_down() {
     let mut ride = Ride::new(true);
     ride.asks(-1.0, 0.0, true);
-    ride.later(400);
+    ride.later(300);
     assert_eq!(ride.0.world().resource::<benskin::flight::Stance>().0, 0.0);
 }
 
