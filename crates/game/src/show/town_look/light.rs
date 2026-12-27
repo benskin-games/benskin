@@ -199,6 +199,11 @@ impl Look {
             let (whole, middle) = if level == Level::Least { (3.0, 28.0) } else { (3.5, 30.0) };
             return Reach { whole, middle };
         }
+        if matches!(self, Self::OffATerrace(_)) {
+            // A chair is too small for the reach of a house.
+            let Reach { middle, .. } = self.plain().reach_from_afar(level);
+            return Reach { middle, ..super::detailed::REACH };
+        }
         if self != self.plain() {
             return super::detailed::REACH;
         }

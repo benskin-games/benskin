@@ -59,7 +59,7 @@ impl Look {
             Self::Beside(kind) | Self::BesideInDetail(kind) => clutter::parts(kind),
             // `textured` names its model.
             Self::Vehicle(_) | Self::Quay(_) => Vec::new(),
-            Self::Ware(part) => vec![model(part)],
+            Self::Ware(part) | Self::OffATerrace(part) => vec![model(part)],
             Self::Bridge(bridge) => vec![bridge.part()],
             // `lamp_post.rs` makes it.
             Self::Lamp => Vec::new(),

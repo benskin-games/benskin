@@ -114,7 +114,8 @@ pub(super) fn needs(standing: &[Standing], player: Vec2, level: Level) -> HashMa
         .into_iter()
         .filter(is_there)
         .chain(flies_off.map(|kind| Look::ObjectInDetail(kind).on(level)))
-        .chain(DRIVES.map(Look::Vehicle));
+        .chain(DRIVES.map(Look::Vehicle))
+        .chain(Look::off_a_terrace().filter(|_| level == Level::Full));
     let mut needs: HashMap<Look, Need> = anywhere.map(|look| (look, Need::ANY_TIME)).collect();
     for thing in standing {
         let look = thing.look.on(level);
