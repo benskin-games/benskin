@@ -8,6 +8,7 @@
 
 import benskin::show::aged::{age_at, dirty, luck_at, peeled, rusty, splash};
 import benskin::show::country::in_the_country;
+import benskin::show::finish_parts::{facade_texel, finish, has_photos, look_up_the_finish, photo_texel};
 import benskin::show::moss::moss;
 import benskin::show::patterns::{bumped, shows, stones};
 import benskin::show::sun_map::{hash, noise, under_the_sun, without_needless_shadows};
@@ -18,22 +19,6 @@ import bevy_pbr::render::{
 };
 @if(VISIBILITY_RANGE_DITHER)
 import bevy_pbr::render::pbr_functions::visibility_range_dither;
-
-struct Finish {
-    // How much of the detail shows, from 0 to 1, then the dust that the rain splashes up a wall, linear.
-    show: vec4<f32>,
-    // The share of the sunlight that the shade takes away, from 0 to 1, then whether the rust and the dirt have
-    // all their detail, then nothing.
-    shade: vec4<f32>,
-};
-
-@group(constants::MATERIAL_BIND_GROUP) @binding(100) var<uniform> finish: Finish;
-// One photo on each layer: how light it is, how high it stands, and which way it leans to the right
-// and down. `wall_photos.rs` loads them.
-@group(constants::MATERIAL_BIND_GROUP) @binding(101) var photos: texture_2d_array<f32>;
-@group(constants::MATERIAL_BIND_GROUP) @binding(102) var photo_sampler: sampler;
-// The sides of whole models: the colour, and how much of it is glass. The whole part of `y` is the layer.
-@group(constants::MATERIAL_BIND_GROUP) @binding(103) var facades: texture_2d_array<f32>;
 
 const SHEET: i32 = 1;
 const WOOD: i32 = 2;
@@ -94,11 +79,11 @@ struct Place {
 // and up.
 fn photo(layer: i32, wide: f32, it: Place) -> vec4<f32> {
     // Until the photos are there, the surface is smooth.
-    if textureDimensions(photos).x < 2u {
+    if !has_photos() {
         return vec4(1.0, 0.5, 0.0, 0.0);
     }
     let turn = vec2(1.0, -1.0) / wide;
-    let texel = textureSampleGrad(photos, photo_sampler, it.at * turn, layer, it.right * turn, it.down * turn);
+    let texel = photo_texel(it.at * turn, layer, it.right * turn, it.down * turn);
     let leans = (texel.ba - 0.5) * 2.0;
     return vec4(texel.r * texel.r * 4.0, texel.g, leans.x, -leans.y);
 }
@@ -296,6 +281,7 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
 @if(VISIBILITY_RANGE_DITHER)
     visibility_range_dither(in.position, in.visibility_range_dither);
 
+    look_up_the_finish(in.instance_index);
     var pbr_input = pbr_input_from_standard_material(in, is_front);
     // `Soup::mesh` adds 64 on a roof where moss may grow.
     let code = i32(round(in.color.a));
@@ -311,7 +297,7 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     var plain = pbr_input.material.base_color.rgb;
     var pane = 0.0;
 @if(VERTEX_UVS_B) {
-    let shown = textureSample(facades, photo_sampler, vec2(in.uv_b.x, fract(in.uv_b.y)), max(i32(in.uv_b.y), 0));
+    let shown = facade_texel(vec2(in.uv_b.x, fract(in.uv_b.y)), max(i32(in.uv_b.y), 0));
     if in.uv_b.x >= 0.0 {
         plain *= shown.rgb;
         pane = shown.a;

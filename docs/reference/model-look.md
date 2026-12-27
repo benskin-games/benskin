@@ -63,7 +63,8 @@ roofs: faces that look up, higher than 1.9 m, with the sky above them. Where pla
 house from far, `Soup::weathered_like` marks the boxes that lie at the real roof.
 
 A detailed building wears a picture, so it has a material of its own with the same shader. `soup::weather`
-finds its roof from the places on the roof of the plain model.
+finds its roof from the places on the roof of the plain model. A strong graphics chip gets the pictures of
+all these buildings in one list, so that it draws them together: `finish_parts.wesl`.
 
 Where the moss is thick, `roof_garden.rs` plants ferns, mushrooms and grass (`flora/roof.rs`). All plants
 in a square of 48 m are one mesh, so a street costs few more draw calls. Another thread makes each mesh
