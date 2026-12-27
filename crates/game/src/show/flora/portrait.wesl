@@ -3,7 +3,7 @@
 // pictures. Everything else is the standard material.
 
 import benskin::show::flora::breeze::{NOWHERE, blown, early, in_the_country, is_of_the_other, shows};
-import benskin::show::sun_map::under_the_sun;
+import benskin::show::sun_map::{under_the_sun, without_needless_shadows};
 import bevy_pbr::render::{
     forward_io::{FragmentOutput, Vertex, VertexOutput, decompress_vertex},
     mesh_functions,
@@ -104,6 +104,7 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
         pbr_input.material.alpha_cutoff,
         pbr_input.material.base_color
     );
+    pbr_input.flags = without_needless_shadows(pbr_input.flags, pbr_input.N);
     var out: FragmentOutput;
     out.color = under_the_sun(apply_pbr_lighting(pbr_input), pbr_input, shade.x);
     out.color = main_pass_post_lighting_processing(pbr_input, out.color);
