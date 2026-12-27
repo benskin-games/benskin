@@ -45,16 +45,19 @@ impl Ride {
         self.0.insert_resource(Controls { throttle, steer }).insert_resource(StandAsked(stands));
     }
 
-    fn bike<T>(&mut self, look: impl FnOnce(&mut Transform, &mut LinearVelocity) -> T) -> T {
+    fn bike<T>(
+        &mut self,
+        look: impl FnOnce(&mut Transform, &mut LinearVelocity) -> T,
+    ) -> Option<T> {
         let world = self.0.world_mut();
         let mut bikes = world.query_filtered::<TheBike, With<Bike>>();
-        let (mut place, mut velocity, _) = bikes.single_mut(world).unwrap();
-        look(&mut place, &mut velocity)
+        let (mut place, mut velocity, _) = bikes.single_mut(world).ok()?;
+        Some(look(&mut place, &mut velocity))
     }
 
     fn flies(&mut self) -> bool {
         let world = self.0.world_mut();
-        world.query_filtered::<&Flight, With<Bike>>().single(world).unwrap().is_on()
+        world.query_filtered::<&Flight, With<Bike>>().single(world).is_ok_and(Flight::is_on)
     }
 
     fn later(&mut self, steps: u32) {
@@ -64,7 +67,7 @@ impl Ride {
     }
 
     fn speed(&mut self) -> f32 {
-        self.bike(|_, velocity| velocity.xz().length())
+        self.bike(|_, velocity| velocity.xz().length()).unwrap_or(f32::NAN)
     }
 
     /// Throws the bike up this fast, and gives how many steps it flies and how fast it rides then.
@@ -90,12 +93,15 @@ fn neither_the_engine_nor_the_brakes_do_anything_in_a_long_jump() {
         ride.later(24);
         ride.asks(throttle, 1.0, false);
         assert!(ride.flies());
-        let (speed, way) = (ride.speed(), ride.bike(|place, _| place.forward()));
+        let (speed, way) = (ride.speed(), ride.bike(|place, _| place.forward()).unwrap());
         ride.later(24);
         assert!(ride.flies());
         let now = ride.speed();
         assert!((now - speed).abs() < 0.05, "from {speed} to {now} m/s with {throttle}");
-        assert!(way.dot(*ride.bike(|place, _| place.forward())) > 0.999, "he turned the bike");
+        assert!(
+            way.dot(*ride.bike(|place, _| place.forward()).unwrap()) > 0.999,
+            "he turned the bike"
+        );
     }
 }
 
@@ -118,7 +124,7 @@ fn a_driver_who_stands_lays_the_bike_along_the_ground() {
         });
         ride.later(40);
         assert!(ride.flies());
-        ride.bike(|place, _| place.forward().y.asin())
+        ride.bike(|place, _| place.forward().y.asin()).unwrap()
     };
     let (sits, stands) = (nose(false), nose(true));
     assert!(sits > 0.1 && stands < 0.3 * sits, "{sits} and {stands} radians");
@@ -133,7 +139,7 @@ fn a_driver_who_stands_turns_the_bike_a_little_in_the_air() {
         ride.asks(1.0, 1.0, stands);
         ride.later(40);
         assert!(ride.flies());
-        ride.bike(|place, _| place.forward().x.abs())
+        ride.bike(|place, _| place.forward().x.abs()).unwrap()
     };
     let (sits, stands) = (turned(false), turned(true));
     assert!(sits < 0.02 && stands > 0.08, "{sits} and {stands}");
@@ -156,13 +162,13 @@ fn soft_springs_keep_a_bike_closer_to_the_road() {
         for (mut sprung, _) in bikes.iter_mut(world) {
             sprung.0 = springs;
         }
-        let ahead = ride.bike(|place, _| place.translation.z) - 6.0;
-        let x = ride.bike(|place, _| place.translation.x);
+        let ahead = ride.bike(|place, _| place.translation.z).unwrap() - 6.0;
+        let x = ride.bike(|place, _| place.translation.x).unwrap();
         ride.0.world_mut().spawn(benskin::hazard::pothole(x, ahead));
         let mut highest = f32::MIN;
         for _ in 0..64 {
             ride.later(1);
-            highest = highest.max(ride.bike(|place, _| place.translation.y));
+            highest = highest.max(ride.bike(|place, _| place.translation.y).unwrap());
         }
         highest
     };
