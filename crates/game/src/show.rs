@@ -30,6 +30,7 @@ pub(crate) mod dome;
 pub(crate) mod draw_order;
 pub mod driver_view;
 pub mod duck;
+pub(crate) mod dull_light;
 pub(crate) mod eddies;
 pub(crate) mod figure;
 pub mod finish;

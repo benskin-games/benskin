@@ -8,6 +8,7 @@
 
 import benskin::show::aged::{age_at, dirty, luck_at, peeled, rusty, splash};
 import benskin::show::country::in_the_country;
+import benskin::show::dull_light::dull_light;
 import benskin::show::moss::moss;
 import benskin::show::patterns::{bumped, shows, stones};
 import benskin::show::sun_map::{hash, noise, under_the_sun};
@@ -383,7 +384,11 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     pbr_input.material.perceptual_roughness = mix(pbr_input.material.perceptual_roughness, window.roughness, pane);
 
     var out: FragmentOutput;
-    out.color = under_the_sun(apply_pbr_lighting(pbr_input), pbr_input, finish.shade.x);
+@if(DULL)
+    let lit = dull_light(pbr_input);
+@if(!DULL)
+    let lit = apply_pbr_lighting(pbr_input);
+    out.color = under_the_sun(lit, pbr_input, finish.shade.x);
     out.color = main_pass_post_lighting_processing(pbr_input, out.color);
     out.color.a = 1.0;
     return out;

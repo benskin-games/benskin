@@ -26,8 +26,8 @@ use crate::{
     runaway::Runner,
     settings_page::{self, PageInput},
     show::{
-        draw_order::DrawOrderPlugin, hard_edges::HardEdgesPlugin, plain_film::PlainFilmPlugin,
-        shared_note::SharedNotePlugin,
+        draw_order::DrawOrderPlugin, dull_light::DullLightPlugin, hard_edges::HardEdgesPlugin,
+        plain_film::PlainFilmPlugin, shared_note::SharedNotePlugin,
     },
     sky::SkyPlugin,
     small::SmallPlugin,
@@ -130,6 +130,7 @@ impl Plugin for ViewPlugin {
                 GroundPhotosPlugin,
                 HardEdgesPlugin,
                 PlainFilmPlugin,
+                DullLightPlugin,
                 SharedNotePlugin,
                 FoldsPlugin,
                 DrawOrderPlugin,

@@ -4,9 +4,11 @@
 
 import benskin::show::beams::{Beams, gleaming, streak, thrown};
 import benskin::show::country::in_the_country;
+import benskin::show::dull_light::dull_light;
 import benskin::show::ground::{
     drinks, ground, leans, mirror_picture, mirror_sampler, rough, silt, sticks, water, waves_picture, waves_sampler,
 };
+import benskin::show::plain_ground::plain_ground;
 import benskin::show::runoff::runoff;
 import benskin::show::street_water::{
     beaten, blown, blurred, glitter, mirror_fits, mirror_place, mirrors, noise, overcast, sky_in, spatter, stirred, through_the_clouds,
@@ -46,7 +48,11 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     let on_the_map = in.world_position.xz;
     let place = in_the_country(on_the_map);
     // A step of `place` between two pixels decides how fine the grain is, so this is no branch.
+@if(DULL)
+    let earth = plain_ground(on_the_map, place, in.uv.x, in.uv.y);
+@if(!DULL)
     let earth = ground(on_the_map, place, in.uv.x, in.uv.y);
+@if(!DULL)
     pbr_input.N = tipped(pbr_input.N, in.world_position.xyz, earth.a);
     pbr_input.N = normalize(pbr_input.N + vec3(leans.x, 0.0, leans.y));
     pbr_input.material.perceptual_roughness *= rough;
@@ -118,7 +124,11 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     pbr_input.material.reflectance *= through_the_clouds(water.rain);
 
     var out: FragmentOutput;
-    out.color = under_the_sun(apply_pbr_lighting(pbr_input), pbr_input, water.shade);
+@if(DULL)
+    let lit = dull_light(pbr_input);
+@if(!DULL)
+    let lit = apply_pbr_lighting(pbr_input);
+    out.color = under_the_sun(lit, pbr_input, water.shade);
 
     // Muddy water that runs is too rough to mirror much.
     let mirror = mirrors(dot(pbr_input.N, eye)) * max(stands, 0.12 * damp) * (1.0 - 0.62 * stream.covers);
