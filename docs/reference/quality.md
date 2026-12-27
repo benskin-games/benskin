@@ -120,7 +120,7 @@ colour. Rough things, such as earth and cloth, mirror nothing. The roughness of 
 | Level | What smooth things mirror |
 |---|---|
 | Least, Light and Medium | A painted picture: the sky of the hour, houses, the ground and, at night, lamps |
-| Strong and Full | The real street around the player. A small camera draws one of six sides in each frame |
+| Strong and Full | The real street around the player. A small camera draws one of six sides in each frame, and at most 60 in a second |
 
 The real picture has no shadows, and leaves out the player and what looks small. All things
 share it, so a car far away mirrors the street of the player. A chip that cannot draw such a picture
