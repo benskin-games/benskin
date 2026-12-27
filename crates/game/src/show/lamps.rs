@@ -314,8 +314,15 @@ fn light_the_bulbs(
     let ahead = camera.forward().xz().normalize_or_zero() * LOOKS_AHEAD;
     let looks_at = camera.translation().xz() + ahead;
     let away = |place: &GlobalTransform| place.translation().xz().distance(looks_at);
-    let reach = reach(bulbs.iter().map(|(place, ..)| away(place)), at_once, BULB_REACH);
+    // By day no bulb shines, so nobody asks which ones are near.
+    let is_day = light.lamps == 0.0;
+    let near = bulbs.iter().filter(|_| !is_day).map(|(place, ..)| away(place));
+    let reach = reach(near, at_once, BULB_REACH);
     for (place, mut bulb, mut visibility) in &mut bulbs {
+        if is_day {
+            shine(&mut visibility, 0.0);
+            continue;
+        }
         let share = light.lamps * share_at(away(place), reach, BULB_LIGHTS_UP_OVER);
         shine(&mut visibility, share);
         if share > 0.0 {
