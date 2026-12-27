@@ -26,6 +26,17 @@ const PARTS: [&[Action]; 4] = {
     ]
 };
 
+/// The first part for a player who shifts the gears. No phone has it, so there is room for more rows.
+const WITH_GEARS: &[Action] = {
+    use Action::{Accelerate, Brake, GearDown, GearUp, Slowly, SteerLeft, SteerRight};
+    &[Accelerate, Brake, SteerLeft, SteerRight, Slowly, GearUp, GearDown]
+};
+
+/// The actions of this part, for a player who shifts the gears or not.
+fn part_of(part: usize, gears: bool) -> &'static [Action] {
+    if gears && part == 0 { WITH_GEARS } else { PARTS[part] }
+}
+
 /// A press that this page answers, or [the choice of a game](super::title).
 #[derive(Message, Debug, Clone, Copy)]
 pub(super) struct OnControls(pub(super) Press);

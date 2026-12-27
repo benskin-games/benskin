@@ -29,6 +29,8 @@ const FROM_THE_SIDE: u16 = 8;
 #[derive(Resource, Default)]
 pub(super) struct Shrinking {
     waiting: Vec<(Handle<Image>, Handle<Image>)>,
+    /// Those of `waiting` that `large.rs` brings, by what they replace. They are squeezed at any size.
+    apart: Vec<Handle<Image>>,
     working: Vec<(Handle<Image>, Steps<Image>)>,
     /// Large pictures take whole seconds. So they have threads of their own: the shared ones are few, and
     /// the town would wait behind them. `large.rs` brings a few at a time.
@@ -53,6 +55,12 @@ impl Shrinking {
         self.waiting.push((loaded, shown));
     }
 
+    /// The same for a large picture with a file of its own.
+    pub(super) fn replace_with_large(&mut self, shown: Handle<Image>, loaded: Handle<Image>) {
+        self.apart.push(shown.clone());
+        self.replace(shown, loaded);
+    }
+
     /// Whether another picture is on its way to the place of this one.
     pub(super) fn works_on(&self, shown: &Handle<Image>) -> bool {
         self.waiting.iter().any(|it| it.1 == *shown)
@@ -63,6 +71,7 @@ impl Shrinking {
     /// What was to take the place of this one never comes.
     pub(super) fn give_up(&mut self, shown: &Handle<Image>) {
         self.waiting.retain(|it| it.1 != *shown);
+        self.apart.retain(|it| it != shown);
     }
 }
 
@@ -76,10 +85,11 @@ pub(super) fn shrink(
         return;
     }
     let squeezes = formats.is_some_and(|it| it.0.contains(CompressedImageFormats::BC));
-    let Shrinking { waiting, working, large } = &mut *shrinking;
+    let Shrinking { waiting, apart, working, large } = &mut *shrinking;
     waiting.retain(|(loaded, shown)| {
         let Some(image) = images.get(loaded) else { return true };
-        let is_large = image.width() >= squeeze::LARGE;
+        let has_a_file = apart.iter().position(|it| it == shown).map(|at| apart.swap_remove(at));
+        let is_large = has_a_file.is_some() || image.width() >= squeeze::LARGE;
         // The material keeps the loaded picture until its copies are ready.
         let image = if loaded == shown { Some(image.clone()) } else { images.remove(loaded) };
         match image {

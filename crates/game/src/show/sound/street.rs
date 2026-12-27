@@ -19,6 +19,7 @@ use super::{
 use crate::{
     bar::AtTheBar,
     bike::{self, Bike, Controls, Fitted},
+    gearbox::Gearbox,
     ground::Town,
     on_foot::OnFoot,
     settings_page::Page,
@@ -111,6 +112,11 @@ impl Scene {
         }
     }
 
+    /// The same with an engine that turns as fast as the player's gear makes it.
+    fn in_gear(self, turns: f32) -> Self {
+        Self { revs: turns * FROM_SPEED + self.throttle * (1.0 - FROM_SPEED), ..self }
+    }
+
     fn tone(&self, sound: Sound) -> Tone {
         // Under a heavy rain, fewer people are outside.
         let people = 1.0 - 0.5 * self.rain;
@@ -192,7 +198,7 @@ type Rides = (&'static Transform, &'static LinearVelocity, &'static Fitted);
 fn follow(
     time: Res<Time<Real>>,
     (controls, day, town): (Res<Controls>, Res<Day>, Res<Town>),
-    (volumes, quiet): (Res<Volumes>, Res<Quiet>),
+    (volumes, quiet, gearbox): (Res<Volumes>, Res<Quiet>, Option<Res<Gearbox>>),
     bike: Option<Single<Rides, With<Bike>>>,
     (walker, around): (Query<(), With<OnFoot>>, Res<Around>),
     mut loops: Query<(&mut Loop, Option<&mut AudioSink>)>,
@@ -203,6 +209,8 @@ fn follow(
     let sheltered = fitted.0.shelters_from(day.weather()) && walker.is_empty();
     let scene = Scene::of(speed, controls.throttle, day.hour(), &day, market);
     let scene = Scene { sheltered, ..scene };
+    let gear = gearbox.and_then(|gearbox| gearbox.0);
+    let scene = gear.map_or(scene, |gear| scene.in_gear(gear.turns(speed)));
     let seconds = time.delta_secs();
     for (mut playing, sink) in &mut loops {
         let sound = playing.sound;

@@ -15,6 +15,7 @@ impl Look {
         use ObjectKind::{Branch, Bush, CookingPot, PowerPole, TrafficCone};
         let by_level = |far: [f32; 5]| Some(far[level as usize]);
         match self {
+            Self::ObjectInDetail(kind) => Self::Object(kind).last_seen(level),
             // A field has hundreds of them.
             Self::Object(ObjectKind::Crop(Crop::Tea | Crop::Coffee)) => {
                 by_level([70.0, 90.0, 250.0, 250.0, 250.0])
@@ -24,7 +25,7 @@ impl Look {
             Self::Ware(_) if self.is_spread_goods() => by_level([30.0, 40.0, 60.0, 90.0, 120.0]),
             // On an empty beach, a boat that goes away is easy to see.
             Self::Beside(kind) if kind.is_boat() => Some(250.0),
-            Self::Beside(_) => by_level([40.0, 50.0, 85.0, 130.0, 130.0]),
+            Self::Beside(_) | Self::BesideInDetail(_) => by_level([40.0, 50.0, 85.0, 130.0, 130.0]),
             Self::Lamp => by_level([110.0, 130.0, 200.0, 380.0, 380.0]),
             // From here, a bush is about 5 pixels high.
             Self::Object(Bush) => by_level([90.0, 110.0, 250.0, 250.0, 250.0]),

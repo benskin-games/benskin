@@ -37,6 +37,25 @@ fn actions(has_photo: bool) -> impl Iterator<Item = Action> {
     Action::ALL.into_iter().filter(move |action| has_photo || *action != Action::Photo)
 }
 
+/// The lines of a player who shifts the gears. Only a computer has them, and it has room for more lines
+/// than a phone.
+pub(super) fn gears(sheet: Sheet, bindings: &Bindings, language: Language) -> Vec<Line> {
+    let columns = match sheet {
+        Sheet::Keys => &[Column::Key, Column::OtherKey][..],
+        Sheet::Gamepad => &[Column::Pad],
+        Sheet::Thumbs => return Vec::new(),
+    };
+    let lines = Action::GEARS.map(|action| {
+        let held = columns.iter().filter_map(|column| bindings.at(action, *column));
+        let mut held: Vec<_> = held.map(|held| bindings.name(held, language)).collect();
+        if held.is_empty() {
+            held.push("–".into());
+        }
+        (action.name(language), held)
+    });
+    lines.into()
+}
+
 fn keys(bindings: &Bindings, has_photo: bool, language: Language) -> Vec<Line> {
     let say = |french, english| in_language(language, french, english);
     let key = |key| bindings.name(Input::Key(key), language);

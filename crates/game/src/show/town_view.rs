@@ -40,6 +40,7 @@ mod cloth;
 mod coarse;
 mod copies;
 mod crowns;
+mod dusty;
 mod facades;
 mod far;
 mod far_groups;

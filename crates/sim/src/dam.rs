@@ -44,6 +44,14 @@ impl Dam {
         block(12.0, 16.5, 4.2, 1.2),
         block(16.5, 22.0, 5.8, 1.2),
     ];
+    /// The middle of the sign beside the path: to the right of who looks down the river, and up it.
+    pub const SIGN: (f32, f32) = (27.3, -4.5);
+    /// How far the sign is turned towards who comes from the lake, in radians.
+    pub const SIGN_TURNS: f32 = 0.4;
+    /// How wide the sign is, how high its upper edge is, and how thick it is, in metres.
+    pub const SIGN_SIZE: (f32, f32, f32) = (2.6, 2.75, 0.12);
+    /// The end of the works is always this many days away.
+    const SOON: u32 = 3;
     /// How far the cleared ground goes sideways, and up and down the river, in metres.
     const CLEARED: (f32, f32) = (-26.0, 34.0);
     const CLEARED_HALF: f32 = 14.0;
@@ -61,6 +69,13 @@ impl Dam {
         let laid = join.laid();
         let dam = Self { at: laid.out(dam.at), ahead: laid.turned(dam.ahead) };
         map.has_ground(dam.at.0, dam.at.1).then_some(dam)
+    }
+
+    /// The day on which the sign promises the end of the works, for who reads it on this day of the
+    /// game. It goes back by one day each night, so nobody ever sees it come.
+    #[must_use]
+    pub fn promised(day: u32) -> u32 {
+        day.saturating_add(Self::SOON)
     }
 
     /// The ground under one of its blocks.
@@ -135,5 +150,36 @@ mod tests {
             seen.push(gate.to);
         }
         assert_eq!(seen, [Region::LargeTown]);
+    }
+
+    #[test]
+    fn the_promised_day_never_comes() {
+        for day in 1..400 {
+            assert!(Dam::promised(day) > day);
+            assert_eq!(Dam::promised(day + 1), Dam::promised(day) + 1);
+        }
+    }
+
+    #[test]
+    fn the_sign_stands_on_dry_ground_beside_the_path() {
+        let map = Map::of(Region::FirstRoad, 21);
+        let dam = Dam::of(&map).unwrap();
+        let ((aside, up), (wide, ..)) = (Dam::SIGN, Dam::SIGN_SIZE);
+        let (ahead, right) = (dam.ahead, (-dam.ahead.1, dam.ahead.0));
+        let (sine, cosine) = Dam::SIGN_TURNS.sin_cos();
+        for end in [-wide / 2.0, wide / 2.0] {
+            let (aside, up) = (aside + end * cosine, up - end * sine);
+            let x = dam.at.0 + right.0 * aside - ahead.0 * up;
+            let z = dam.at.1 + right.1 * aside - ahead.1 * up;
+            assert_eq!(map.waters.bed(x, z), 0.0);
+            let from_edge = |street: &crate::map::Street| {
+                let place = street.locate(x, z);
+                place.across.abs().max(place.beyond) - street.half_width
+            };
+            let nearest = map.streets.iter().map(from_edge).fold(f32::MAX, f32::min);
+            assert!((0.8..6.0).contains(&nearest), "{nearest} m from the path");
+            let away = |other: (f32, f32)| (other.0 - x).hypot(other.1 - z);
+            assert!(map.objects().iter().all(|it| away(it.at) > it.kind.room()));
+        }
     }
 }
