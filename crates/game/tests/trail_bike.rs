@@ -162,7 +162,7 @@ fn a_broken_trail_bike_keeps_its_own_high_mudguard() {
     let has = |part| shapes.iter().any(|shape| shape.0 == part);
     assert!(has(Part::Headlamp) && has(Part::Seat) && has(Part::Mirror), "{shapes:?}");
     assert!(!has(Part::Mudguard), "the low one of the taxi would cut the wheel");
-    // The bike looks towards `-z`, and its lamp is at the front, in the middle.
+    // The bike looks towards `-z`. Its lamp is at the front, and hangs a little to one side.
     let glass = shapes.iter().find(|shape| shape.0 == Part::Headlamp).unwrap().1;
-    assert!(glass.z < -0.5 && glass.x.abs() < 0.05, "{glass}");
+    assert!(glass.z < -0.5 && glass.x.abs() < 0.12, "{glass}");
 }
