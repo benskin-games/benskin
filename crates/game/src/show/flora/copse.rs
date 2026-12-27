@@ -91,9 +91,10 @@ impl Nursery {
     }
 }
 
-/// Plants that are one mesh.
+/// Plants that are one mesh. For each of them: how far it stands from the middle of the mesh, and its
+/// first triangle.
 #[derive(Default)]
-pub(crate) struct Copse(Plant);
+pub(crate) struct Copse(Plant, Vec<(f32, usize)>);
 
 impl Copse {
     pub(crate) fn add(
@@ -105,6 +106,7 @@ impl Copse {
     ) {
         let Some(look) = look_of(plant, from.level) else { return };
         let turn = Quat::from_rotation_y(plant.turn * TAU);
+        self.1.push((foot.xz().length(), self.0.triangles()));
         let (first, foot) = (self.0.corners(), foot + Vec3::Y * FOOT);
         if seen == Seen::Portrait {
             let Some(frame) = frame(look) else { return };
@@ -129,6 +131,7 @@ impl Copse {
         span: Span,
         seed: u64,
     ) {
+        self.1.push((foot.xz().length(), self.0.triangles()));
         let start = self.0.corners();
         let mut rng = Rng::with_seed(seed);
         let cell = if rng.f32() < 0.4 { Cell::Ears } else { Cell::Grass };
@@ -179,8 +182,10 @@ impl Copse {
         self.0.faces().into_iter().flatten().collect()
     }
 
-    /// Its mesh, if anything grows.
-    pub(crate) fn mesh(self) -> Option<Mesh> {
+    /// Its mesh, if anything grows. The plants near its middle, where the camera is, come first: the
+    /// graphics chip paints nothing that lies behind what is already there.
+    pub(crate) fn mesh(mut self) -> Option<Mesh> {
+        self.0.reorder(&self.1);
         (!self.0.is_empty()).then(|| self.0.mesh())
     }
 }

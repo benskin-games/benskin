@@ -1,6 +1,6 @@
 use bevy::mesh::VertexAttributeValues;
 
-use super::*;
+use super::{plant::Paint, *};
 use crate::street;
 
 fn plants() -> impl Iterator<Item = Look> {
@@ -147,4 +147,23 @@ fn the_wind_is_no_stronger_for_plants_on_a_hill() {
     for (low, high) in on(0.0).iter().flatten().zip(on(60.0).iter().flatten()) {
         assert!((low - high).abs() < 1e-3 && *high < 1.0, "{low} m below, {high} m on the hill");
     }
+}
+
+#[test]
+fn the_plants_near_the_middle_of_a_mesh_come_first() {
+    let mut plant = Plant::default();
+    let paint = Paint { cell: Cell::Bark, color: Vec3::ONE };
+    let mut parts = Vec::new();
+    for away in [30.0, 5.0, 12.0] {
+        parts.push((away, plant.triangles()));
+        let foot = Vec3::X * away;
+        plant.stem(&[(foot, 0.1), (foot + Vec3::Y, 0.1)], 4, paint);
+    }
+    let before = plant.triangles();
+    plant.reorder(&parts);
+    let faces = plant.faces();
+    assert_eq!(faces.len(), before, "no triangle is lost");
+    let away: Vec<f32> = faces.iter().map(|face| face[0].x.round()).collect();
+    assert!(away.is_sorted(), "{away:?}");
+    assert_eq!((away[0], away[before - 1]), (5.0, 30.0));
 }
