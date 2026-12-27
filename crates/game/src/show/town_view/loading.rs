@@ -22,9 +22,11 @@ use super::{
     veil::Veil,
 };
 use crate::{
+    finish::Finished,
     ground::{Shape, Town},
     mirror::Eye,
     quality::{self, QualityChoice},
+    roof_garden::Roofs,
     town_detail::Better,
     town_look::Look,
     travel::{OfAMap, ThisMap},
@@ -42,7 +44,7 @@ type Batch = Steps<Vec<(Look, Made)>>;
 /// The looks that are on their way.
 #[derive(Resource, Default)]
 pub struct Loading {
-    standing: Vec<Standing>,
+    pub(super) standing: Vec<Standing>,
     needs: HashMap<Look, Need>,
     files: HashMap<Look, Files>,
     making: Option<(HashSet<Look>, Batch)>,
@@ -119,7 +121,7 @@ pub(super) fn list(mut loading: ResMut<Loading>, map: ThisMap, mut far: ResMut<F
 pub(super) fn ask(
     (time, assets): (Res<Time<Real>>, Res<AssetServer>),
     mut loading: ResMut<Loading>,
-    (mut looks, mut better): (ResMut<Looks>, ResMut<Better>),
+    (mut looks, mut better, mut roofs): (ResMut<Looks>, ResMut<Better>, ResMut<Roofs>),
     (choice, veil): (Option<Res<QualityChoice>>, Res<Veil>),
     camera: Query<&GlobalTransform, Eye>,
     waiting: Query<&Look, New<super::Dressed>>,
@@ -155,6 +157,7 @@ pub(super) fn ask(
         for look in left {
             looks.forget(look);
             better.forget(look);
+            roofs.forget(look);
         }
         loading.needs = needs;
     }
@@ -233,15 +236,17 @@ async fn make_all(raw: Vec<(Look, super::files::Raw)>) -> Vec<(Look, Made)> {
 pub(super) fn take(
     time: Res<Time<Real>>,
     (mut loading, mut veil): (ResMut<Loading>, ResMut<Veil>),
-    mut looks: ResMut<Looks>,
+    (mut looks, mut roofs): (ResMut<Looks>, ResMut<Roofs>),
     (mut better, mut far, mut facades): (ResMut<Better>, ResMut<FarTowns>, ResMut<Facades>),
     (mut meshes, mut materials): (ResMut<Assets<Mesh>>, ResMut<Assets<StandardMaterial>>),
+    mut finished: ResMut<Assets<Finished>>,
     (mut shrinking, mut large): (ResMut<Shrinking>, ResMut<LargePictures>),
 ) {
     let Some((_, steps)) = &mut loading.making else { return };
     let Some(done) = veil.go_on(steps) else { return };
     loading.making = None;
     for (look, mut made) in done {
+        roofs.know(look, std::mem::take(&mut made.tops));
         if let Some(source) = made.source.take() {
             better.know(look, source);
         }
@@ -264,6 +269,6 @@ pub(super) fn take(
             let turn = loading.needs.get(&look).map_or(f32::INFINITY, |need| need.turn);
             large.ask(model, small, turn);
         }
-        looks.know(look, made, (&mut meshes, &mut materials), &mut shrinking);
+        looks.know(look, made, (&mut meshes, &mut materials, &mut finished), &mut shrinking);
     }
 }
