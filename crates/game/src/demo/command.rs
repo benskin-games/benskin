@@ -32,8 +32,8 @@ Options, after the unit:
   --speed 40           The bike rides off by itself, in km/h
   --broken seat,wheel  Parts that are broken
   --kit umbrella       Things on the bike: umbrella, padlock, finish, trail-bike, scooter,
-                       giant
-  --bike trail         The bike of the player: taxi, trail, scooter or giant
+                       giant, keke
+  --bike trail         The bike of the player: taxi, trail, scooter, giant or keke
   --money 500          The cash of the driver, in FCFA
   --busy               Everybody of a normal game is in the street too
   --tier low           low, medium or high
@@ -134,7 +134,8 @@ impl Options {
                 "--kit" => options.kit = Some(kit(value()?)?),
                 "--bike" => {
                     let kind = BikeKind::named(value()?);
-                    options.bike = Some(kind.ok_or("--bike needs taxi, trail, scooter or giant")?);
+                    options.bike =
+                        Some(kind.ok_or("--bike needs taxi, trail, scooter, giant or keke")?);
                 }
                 "--money" => {
                     options.money = Some(number(option, value()?, -1_000_000, 1_000_000)?);

@@ -12,6 +12,12 @@ use crate::ground::Shape;
 /// low on purpose: a bike only touches another one at the height of its own collider.
 const LOAD: Vec3 = Vec3::new(0.0, 0.3, 0.5);
 
+/// Where the wide part of a tricycle starts and ends, behind the middle of the bike, how high it is, and how
+/// far its middle is above that of the bike, in metres. The ground never touches it.
+const CABIN: (f32, f32) = (-0.45, 1.72);
+const CABIN_HIGH: f32 = 0.5;
+const CABIN_UP: f32 = 0.12;
+
 /// Rounded front and back, like wheels: a box would stop dead at a speed bump.
 pub(crate) fn collider() -> Collider {
     longer_collider(0.0)
@@ -24,19 +30,30 @@ fn longer_collider(longer: f32) -> Collider {
     Collider::capsule_endpoints(radius, front, front.with_z(longer - front.z))
 }
 
-/// The same with a load of this width, this far behind the middle of the bike, in metres.
-pub(crate) fn collider_with_a_load(width: f32, behind: f32, longer: f32) -> Collider {
-    if width <= SIZE.x {
-        return longer_collider(longer);
+/// The solid body of this kind of bike, with a load of this width this far behind its middle, in metres.
+pub(crate) fn collider_with_a_load(width: f32, behind: f32, kind: BikeKind) -> Collider {
+    let longer = kind.longer();
+    let mut parts = vec![(Vec3::ZERO, Quat::IDENTITY, longer_collider(longer))];
+    if width > SIZE.x {
+        let load = Collider::cuboid(width, LOAD.y, LOAD.z);
+        parts.push((Vec3::Z * (behind + longer), Quat::IDENTITY, load));
     }
-    let load = Collider::cuboid(width, LOAD.y, LOAD.z);
-    let bike = (Vec3::ZERO, Quat::IDENTITY, longer_collider(longer));
-    Collider::compound(vec![bike, (Vec3::Z * (behind + longer), Quat::IDENTITY, load)])
+    if kind.width() > SIZE.x {
+        let (from, to) = CABIN;
+        let cabin = Collider::cuboid(kind.width(), CABIN_HIGH, to - from);
+        parts.push((Vec3::new(0.0, CABIN_UP, f32::midpoint(from, to)), Quat::IDENTITY, cabin));
+    }
+    if parts.len() == 1 { longer_collider(longer) } else { Collider::compound(parts) }
 }
 
 /// The bike of the player, as the rules know it. The other riders all ride the usual one.
 pub(crate) fn kind_of(fitted: Option<&Fitted>) -> BikeKind {
     fitted.map(|fitted| fitted.0.rides()).unwrap_or_default()
+}
+
+/// Half the width of what this bike hits people with, in metres.
+pub(crate) fn half_width(kind: BikeKind) -> f32 {
+    kind.width().max(SIZE.x) / 2.0
 }
 
 /// Where its front wheel and its rear one are, at the height of the middle of the bike.

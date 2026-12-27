@@ -20,6 +20,7 @@ use benskin::{
     bike::{Bike, Fitted},
     bike_motion::BikeMotionPlugin,
     bike_view::BikeViewPlugin,
+    cabin::CabinPlugin,
     driver_view::{Astride, DriverViewPlugin},
     finish::ModelDetail,
     foot_down::FootDownViewPlugin,
@@ -89,6 +90,7 @@ impl Thing {
             Self::Bike(BikeKind::Trail) => "TrailBike".into(),
             Self::Bike(BikeKind::Scooter) => "Scooter".into(),
             Self::Bike(BikeKind::Giant) => "GiantBike".into(),
+            Self::Bike(BikeKind::Keke) => "Keke".into(),
             Self::Driver => "Driver".into(),
             Self::Town(look) => format!("{look:?}"),
             Self::Moves(model) => format!("{model:?}"),
@@ -99,6 +101,7 @@ impl Thing {
     /// Its size: width, height and depth, in metres.
     fn size(self) -> Vec3 {
         match self {
+            Self::Bike(BikeKind::Keke) => Vec3::new(1.3, 1.8, 2.8),
             Self::Bike(_) => Vec3::new(0.9, 1.9, 2.1),
             // His back, from the seat up.
             Self::Driver => Vec3::new(0.8, 1.2, 0.6),
@@ -208,7 +211,7 @@ fn showroom() -> Result<AppExit, Box<dyn std::error::Error>> {
             BikeMotionPlugin,
             ModelTexturesPlugin,
             (DriverViewPlugin, FootDownViewPlugin),
-            PassengerViewPlugin,
+            (PassengerViewPlugin, CabinPlugin),
             TownViewPlugin,
             WalkingPlugin,
             QualityPlugin::new(store).on(platform),

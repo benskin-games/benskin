@@ -104,9 +104,10 @@ fn lowest(app: &mut App, name: &str) -> f32 {
     let mut low = f32::MAX;
     for (_, children) in parts.iter(world).filter(|(found, _)| found.as_str() == name) {
         for (inside, place) in children.iter().filter_map(|it| boxes.get(world, it).ok()) {
-            // A wheel is round: its lowest point is its half height under its middle.
+            // A wheel is round: its lowest point is its half height under its middle. Both wheels at the
+            // back of a tricycle are one part, which is wider than it is high.
             let middle = place.transform_point(inside.center.into());
-            low = low.min(middle.y - inside.half_extents.max_element() - ground);
+            low = low.min(middle.y - inside.half_extents.xy().max_element() - ground);
         }
     }
     low

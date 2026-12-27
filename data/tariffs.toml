@@ -70,6 +70,8 @@ trail_bike = 30000
 scooter = 20000
 # The long one for six clients.
 giant = 80000
+# The yellow tricycle: three clients under a roof. A proposal: nobody accepted it yet.
+keke = 60000
 
 [theft]
 # Someone looks after the parked bike for a while.

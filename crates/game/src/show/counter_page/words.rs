@@ -63,6 +63,7 @@ impl Says {
                 Item::TrailBike => ("Moto tout-terrain", "Trail bike"),
                 Item::Scooter => ("Scooter", "Scooter"),
                 Item::Giant => ("Moto géante", "Giant bike"),
+                Item::Keke => ("Kéké", "Tricycle"),
             },
             Self::Price(goods) if account.is_done(goods) => ("Déjà acheté", "Already bought"),
             Self::Price(goods) if account.swaps_to(goods).is_some() => FREE,
@@ -86,6 +87,12 @@ impl Says {
             }
             Self::Effect(Item::Giant) => {
                 ("Six clients à la fois. Lente et lourde.", "Six clients at once. Slow and heavy.")
+            }
+            Self::Effect(Item::Keke) => {
+                ("Trois clients au sec. Lent et large.", "Three dry clients. Slow and wide.")
+            }
+            Self::Pay(_) if account.swaps_to(chosen.goods) == Some(BikeKind::Keke) => {
+                ("Prendre le kéké", "Take the tricycle")
             }
             Self::Pay(_) if account.swaps_to(chosen.goods) == Some(BikeKind::Giant) => {
                 ("Prendre la géante", "Take the giant bike")

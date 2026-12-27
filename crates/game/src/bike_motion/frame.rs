@@ -29,6 +29,10 @@ pub struct Frame {
     pub lift: f32,
     /// How much further back its rear wheel is than on the usual bike.
     pub longer: f32,
+    /// How much lower its driver and its handlebar are than on the usual bike.
+    pub lowers: f32,
+    /// Whether it leans, and stands on its stand or on a foot. A tricycle does not.
+    pub balances: bool,
     /// Whether the front mudguard goes up and down with the wheel. If not, the bike holds it.
     pub mudguard_slides: bool,
 }
@@ -49,6 +53,8 @@ impl Frame {
         shock_share: 0.8,
         lift: 0.0,
         longer: 0.0,
+        lowers: 0.0,
+        balances: true,
         mudguard_slides: true,
     };
 
@@ -61,6 +67,8 @@ impl Frame {
         shock_share: 0.8,
         lift: 0.08,
         longer: 0.0,
+        lowers: 0.0,
+        balances: true,
         mudguard_slides: false,
     };
 
@@ -73,11 +81,27 @@ impl Frame {
         shock_share: 0.87,
         lift: 0.0,
         longer: 0.0,
+        lowers: 0.0,
+        balances: true,
         mudguard_slides: true,
     };
 
     /// The long bike for six clients: `player-giant.glb`.
     pub const GIANT: Self = Self { longer: BikeKind::Giant.longer(), ..Self::TAXI };
+
+    /// The tricycle with a roof: `player-keke.glb`. Its two rear wheels are one part.
+    pub const KEKE: Self = Self {
+        wheels: [0.205; 2],
+        swingarm: 0.413,
+        slopes: 0.109,
+        shock: 0.295,
+        shock_share: 1.0,
+        lift: 0.0,
+        longer: BikeKind::Keke.longer(),
+        lowers: 0.15,
+        balances: false,
+        mudguard_slides: true,
+    };
 
     /// How the model of this kind of bike is built.
     #[must_use]
@@ -87,6 +111,7 @@ impl Frame {
             BikeKind::Trail => Self::TRAIL,
             BikeKind::Scooter => Self::SCOOTER,
             BikeKind::Giant => Self::GIANT,
+            BikeKind::Keke => Self::KEKE,
         }
     }
 

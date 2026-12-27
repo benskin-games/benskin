@@ -79,6 +79,15 @@ impl Springs {
         absorbs: 3.5,
     };
 
+    /// A tricycle: small wheels, and firm springs under a heavy body.
+    pub const THREE_WHEELS: Self = Self {
+        front: Strut { gives: 0.06, hangs: 0.05, swing: 13.0, calm: 0.5 },
+        rear: Strut { gives: 0.05, hangs: 0.05, swing: 13.0, calm: 0.5 },
+        passes: 0.55,
+        felt: 1.15,
+        absorbs: 3.0,
+    };
+
     /// How a kick that throws the wheels up splits, in metres per second: what still throws the bike up,
     /// and what the springs swallow.
     #[must_use]

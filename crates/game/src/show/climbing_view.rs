@@ -5,9 +5,11 @@
 //! exactly as the others look, for every person, with no change to a model.
 
 mod body;
+mod cabin;
 mod leg;
 mod moves;
 
+use benskin_sim::climb::Room;
 use bevy::{
     camera::visibility::VisibilitySystems, ecs::system::SystemParam, prelude::*,
     transform::TransformSystems,
@@ -15,11 +17,13 @@ use bevy::{
 
 use self::{
     body::Body,
+    cabin::step_in,
     moves::{Way, climb},
 };
 use crate::{
-    bike::Bike,
+    bike::{Bike, Fitted},
     bike_view::Driver,
+    cabin::sit_down,
     client::{Client, Passenger},
     climbing::Climbs,
     foot_down::put_down,
@@ -52,6 +56,7 @@ impl Plugin for ClimbingViewPlugin {
                     .after(put_down)
                     .after(sit)
                     .after(lean_out)
+                    .after(sit_down)
                     .before(TransformSystems::Propagate),
             );
     }
@@ -124,15 +129,17 @@ impl People<'_, '_> {
 
 pub(crate) fn move_the_bones(
     people: People,
-    bike: Single<Entity, With<Bike>>,
+    bike: Single<(Entity, &Fitted), With<Bike>>,
     climbers: Query<(Entity, &Climbs)>,
     mut places: Query<&mut Transform>,
 ) {
+    let (bike, fitted) = *bike;
+    let door = Room::of(fitted.0.rides()).door;
     for (walker, climbs) in &climbers {
         let Some(share) = climbs.share() else { continue };
         let Some((who, seat, passenger)) = people.on(climbs.seat) else { continue };
         let (Ok(bike), Ok(here), Ok(there)) =
-            (places.get(*bike), places.get(who), places.get(walker))
+            (places.get(bike), places.get(who), places.get(walker))
         else {
             continue;
         };
@@ -154,7 +161,14 @@ pub(crate) fn move_the_bones(
             holds: has_free_hands.then(|| Vec3::new(side * SHOULDER.x, SHOULDER.y, SHOULDER.z)),
             drives: passenger.is_none(),
         };
-        let Some(body) = climb(&seated, &on_foot, way, share) else { continue };
+        let body = match door {
+            // The driver has a door of his own, beside him.
+            Some(door) => {
+                step_in(&seated, &on_foot, side, if way.drives { 0.0 } else { door }, share)
+            }
+            None => climb(&seated, &on_foot, way, share),
+        };
+        let Some(body) = body else { continue };
         let moved: Vec<_> = body.places().collect();
         for (bone, moved) in moved {
             if let Ok(mut place) = places.get_mut(bone) {

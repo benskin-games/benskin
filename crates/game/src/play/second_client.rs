@@ -31,6 +31,11 @@ const APART: f32 = 0.14;
 /// ones sit from each other, in metres: `docs/reference/recipes.md` of `benskin-assets` says so.
 const LONG_SEAT: (f32, f32) = (-0.10, 0.276);
 
+/// On the bench of a tricycle, how far the clients are behind the seat of a single one, and how far each
+/// place is to the right of the middle, in metres. The last one to get in squeezes between the others.
+const BENCH: f32 = 0.874;
+const ON_THE_BENCH: [f32; 3] = [-0.36, 0.36, 0.0];
+
 /// Where a client sits on the bike.
 #[derive(Component, Debug, Clone, Copy, Default, PartialEq)]
 pub struct Seat {
@@ -38,6 +43,8 @@ pub struct Seat {
     turn: usize,
     /// How far behind the seat of a single client they sit, in metres.
     behind: f32,
+    /// How far to the right of the middle of the bike they sit, in metres.
+    aside: f32,
     /// Which place of a long seat they took, from the front.
     place: Option<usize>,
 }
@@ -58,7 +65,12 @@ impl Seat {
         self.behind
     }
 
-    /// The same for a model. A single client sits right behind the driver, so two have less room in
+    /// How far to the right of the middle of the bike this one is, in metres.
+    pub(crate) fn aside(self) -> f32 {
+        self.aside
+    }
+
+    /// How far behind for a model. A single client sits right behind the driver, so two have less room in
     /// front than behind. On a long seat, everyone has as much.
     pub(crate) fn of_the_model(self) -> f32 {
         if self.place.is_some() { self.behind } else { self.behind + self.behind.abs() / 2.0 }
@@ -66,7 +78,7 @@ impl Seat {
 
     /// The middle of the client, from the middle of the bike.
     pub(crate) fn middle(self) -> Vec3 {
-        client::seat() + Vec3::Z * self.behind
+        client::seat() + Vec3::new(self.aside, 0.0, self.behind)
     }
 }
 
@@ -116,11 +128,17 @@ type WhoSits = (&'static mut Seat, &'static mut Transform, Option<&'static Passe
 /// seat again.
 /// On a long seat, everyone keeps their place until they get off.
 fn share_the_seat(bikes: Query<&Fitted, With<Bike>>, mut clients: Query<WhoSits, With<Client>>) {
-    let is_long = bikes.single().is_ok_and(|fitted| fitted.0.rides() == BikeKind::Giant);
+    let kind = bike::kind_of(bikes.single().ok());
+    let has_places = matches!(kind, BikeKind::Giant | BikeKind::Keke);
     let mut places = [false; MOST_SEATS];
+    let places = &mut places[..kind.seats()];
+    // Whoever sat on a longer bike may have a place that this one does not have.
     for place in clients.iter().filter_map(|(seat, ..)| seat.place) {
-        places[place] = true;
+        if let Some(place) = places.get_mut(place) {
+            *place = true;
+        }
     }
+    let count_of_places = places.len();
     let mut turns: Vec<_> = clients.iter().map(|(seat, ..)| seat.turn).collect();
     turns.sort_unstable();
     let count = turns.len();
@@ -130,15 +148,17 @@ fn share_the_seat(bikes: Query<&Fitted, With<Bike>>, mut clients: Query<WhoSits,
     let in_front = clients.iter().map(|(seat, _, who)| order(seat, who)).min();
     for (mut seat, mut middle, who) in &mut clients {
         let turn = turn(&seat);
-        let long = is_long.then(|| seat.place.or_else(|| take(&mut places, has_a_bag(who))));
-        let place = long.flatten();
-        let behind = match (place, count) {
-            (Some(place), _) => LONG_SEAT.0 + LONG_SEAT.1 * place as f32,
-            (None, ..=1) => 0.0,
-            _ if in_front == Some(order(&seat, who)) => -APART,
-            _ => APART,
+        let kept = seat.place.filter(|&place| place < count_of_places);
+        let own = has_places.then(|| kept.or_else(|| take(places, has_a_bag(who))));
+        let place = own.flatten();
+        let (behind, aside) = match (place, count) {
+            (Some(place), _) if kind == BikeKind::Keke => (BENCH, ON_THE_BENCH[place]),
+            (Some(place), _) => (LONG_SEAT.0 + LONG_SEAT.1 * place as f32, 0.0),
+            (None, ..=1) => (0.0, 0.0),
+            _ if in_front == Some(order(&seat, who)) => (-APART, 0.0),
+            _ => (APART, 0.0),
         };
-        let next = Seat { turn, behind, place };
+        let next = Seat { turn, behind, aside, place };
         if seat.set_if_neq(next) {
             middle.translation = next.middle();
         }
@@ -146,7 +166,7 @@ fn share_the_seat(bikes: Query<&Fitted, With<Bike>>, mut clients: Query<WhoSits,
 }
 
 /// Takes the first free place of a long seat, or the last one.
-fn take(places: &mut [bool; MOST_SEATS], last: bool) -> Option<usize> {
+fn take(places: &mut [bool], last: bool) -> Option<usize> {
     let is_free = |place: &bool| !place;
     let place =
         if last { places.iter().rposition(is_free) } else { places.iter().position(is_free) }?;

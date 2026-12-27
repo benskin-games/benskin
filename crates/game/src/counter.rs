@@ -42,7 +42,7 @@ pub enum Goods {
 
 impl Goods {
     /// Everything, in the order of the screen.
-    pub const ALL: [Self; 8] = [
+    pub const ALL: [Self; 9] = [
         Self::Repair,
         Self::OwnBike,
         Self::Object(Item::Umbrella),
@@ -51,6 +51,7 @@ impl Goods {
         Self::Object(Item::TrailBike),
         Self::Object(Item::Scooter),
         Self::Object(Item::Giant),
+        Self::Object(Item::Keke),
     ];
 
     /// Whether it always shows, as a card. The others are a line, only while there is something to

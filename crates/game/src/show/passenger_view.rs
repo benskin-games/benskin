@@ -40,6 +40,13 @@ const WAITS_NEAR: f32 = 15.0;
 #[derive(Component, Debug, Default)]
 pub struct Sits(Option<Body>);
 
+impl Sits {
+    /// The model, once it is there.
+    pub(crate) fn model(&self) -> Option<Entity> {
+        self.0.map(|body| body.model)
+    }
+}
+
 /// What moves in the model.
 #[derive(Debug, Clone, Copy)]
 struct Body {
@@ -218,9 +225,12 @@ pub(crate) fn sit(
         let (Some(body), Ok(moving)) = (&sits.0, bikes.get(bike.parent())) else { continue };
         let pose = moving.shown(time.overstep_fraction());
         // They look towards `+z` in their file, and the bike towards `-z`.
-        let seat =
-            Transform::from_xyz(0.0, pose.hop, BEHIND + seat.of_the_model() - BETWEEN_THE_AXLES)
-                .with_rotation(Quat::from_rotation_y(PI));
+        let seat = Transform::from_xyz(
+            seat.aside(),
+            pose.hop,
+            BEHIND + seat.of_the_model() - BETWEEN_THE_AXLES,
+        )
+        .with_rotation(Quat::from_rotation_y(PI));
         if let Ok(mut model) = models.get_mut(body.model) {
             let on_the_bike = pose.look() * seat;
             let back = client.rotation.inverse();

@@ -75,6 +75,10 @@ fn fit(
     if !fitted.is_changed() && !parts.is_added() {
         return;
     }
+    // These things have the shape of a bike. A tricycle has its roof, and its own bench.
+    if fitted.0.rides().has_a_roof() {
+        return;
+    }
     for (item, file, place) in MODELS {
         let shown = extras.iter().any(|(_, extra)| extra.0 == item);
         if fitted.0.has(item) && !shown {
@@ -201,7 +205,7 @@ fn open_the_umbrella(
         return;
     }
     let kit = bikes.single().map_or_else(|_| Kit::default(), |fitted| fitted.0);
-    let is_open = kit.shelters_from(day.weather());
+    let is_open = kit.opens_the_umbrella(day.weather());
     for (cloth, mut visibility) in &mut cloths {
         let shown = if cloth.open == is_open { Visibility::Inherited } else { Visibility::Hidden };
         visibility.set_if_neq(shown);
