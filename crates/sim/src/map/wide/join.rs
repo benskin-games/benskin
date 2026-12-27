@@ -81,7 +81,8 @@ impl Join {
     }
 
     /// The same place on the next map, if it belongs to that one.
-    pub(crate) fn over_there(&self, place: Place) -> Option<Place> {
+    #[must_use]
+    pub fn over_there(&self, place: Place) -> Option<Place> {
         self.there(place).filter(|(_, share)| *share >= 0.5).map(|(place, _)| place)
     }
 
