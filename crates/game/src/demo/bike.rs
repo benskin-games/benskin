@@ -14,6 +14,7 @@ use super::{AfterTheScene, Scene, Stage, Unit, place::beside_a_washer, ready::is
 use crate::{
     bike::{self, Bike},
     camera::CameraMode,
+    counter::AtTheCounter,
     crossing::add_party,
     flight::StandAsked,
     ground::{Shape, Town},
@@ -105,6 +106,15 @@ pub(super) const UNITS: &[Unit] = &[
     }),
     unit("trail", "The tall bike with coarse tyres and long springs", |_, scene| {
         scene.kit = Kit::default().on(BikeKind::Trail);
+    }),
+    unit("shop", "The counter that sells the trail bike and swaps it", |app, scene| {
+        scene.money = 60_000;
+        let stop = |mut there: MessageWriter<AtTheCounter>, mut was: Local<bool>| {
+            if !std::mem::replace(&mut *was, true) {
+                there.write(AtTheCounter);
+            }
+        };
+        app.add_systems(FixedUpdate, stop.run_if(is_ready));
     }),
     unit("old", "The old bike that the owner lends", |app, _| {
         let lend = |mut lent: Single<&mut Lent, With<Bike>>| {
