@@ -202,7 +202,7 @@ fn an_edge_hides_the_gap_around_each_mesh_of_the_ground() {
     // By the distance up to which the camera sees the mesh.
     let mut off = [NEAR, MIDDLE, OUT_OF_SIGHT].map(|until| (until, 0.0f32));
     for (place, range, mesh) in drawn_ground(&mut app) {
-        // The far looks and the yards on level ground have no range. No yard has an edge.
+        // The far looks and the yards on level ground have no range. Yards on a hill have an edge of their own.
         let Some(range) = range else { continue };
         if [range.start_margin.start, range.end_margin.end].contains(&HILL_NEAR) {
             continue;

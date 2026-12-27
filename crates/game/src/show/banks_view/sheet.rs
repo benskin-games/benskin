@@ -15,6 +15,7 @@ use bevy::{
 
 use super::{
     coast::{coast, is_coast},
+    edge,
     lake::{is_lake, lake},
 };
 use crate::view::hill_slope;
@@ -56,15 +57,15 @@ const LAKE_WIND: Vec2 = Vec2::new(0.35, 0.2);
 #[derive(Default)]
 pub(super) struct Sheet {
     pub(super) corners: Vec<Vec3>,
-    normals: Vec<Vec3>,
+    pub(super) normals: Vec<Vec3>,
     /// On the ground, how wet and how worn it is. On water, how deep it is and how far out: less
     /// than 0 on a bank that only a flood covers.
-    marks: Vec<Vec2>,
+    pub(super) marks: Vec<Vec2>,
     /// Where the water flows, as fast as it does.
-    flows: Vec<Vec2>,
+    pub(super) flows: Vec<Vec2>,
     /// The place on its river: along it, aside in metres, aside as a share, and how wild the river
     /// is.
-    places: Vec<Vec4>,
+    pub(super) places: Vec<Vec4>,
     pub(super) triangles: Vec<[u32; 3]>,
 }
 
@@ -263,6 +264,7 @@ pub(super) fn near(relief: &Relief, waters: &Waters, squares: &[Area]) -> (Sheet
     let mut sheets = default();
     let cells = squares.iter().flat_map(|square| relief.cells(waters, square));
     cut(relief, waters, cells, &mut sheets);
+    edge::hang_down(relief, &mut sheets.0);
     roads(relief, waters, squares, &mut sheets.0);
     quays(waters, squares, &mut sheets.0);
     sheets

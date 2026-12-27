@@ -44,6 +44,7 @@ mod blocks;
 mod camera;
 mod dressing;
 mod ground_mesh;
+mod hanging_edge;
 mod input;
 mod joined;
 mod jolt;
@@ -58,6 +59,7 @@ pub(crate) use camera::follow;
 use camera::{look_around, spawn_camera};
 use dressing::{dress_the_ground, dress_the_map, join_the_far_look, prepare_the_ground};
 pub(crate) use ground_mesh::{earth_mesh, hill_slope, show_slope};
+pub(crate) use hanging_edge::{curved_borders, hang};
 #[cfg(test)]
 pub(crate) use input::keyboard_controls;
 use input::{WasUsed, read_input};
