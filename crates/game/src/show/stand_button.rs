@@ -1,5 +1,6 @@
 //! The button that makes the driver stand on the footrests, for the thumb that accelerates. It lies above
-//! the bar of the speed. A keyboard and a gamepad have their own, so only a touchscreen shows it.
+//! the bar of the speed. A keyboard and a gamepad have their own, so only a touchscreen shows it. It
+//! waits for the hints of the thumbs, which need the same corner: a new player learns to ride first.
 
 use benskin_sim::story::Language;
 use bevy::prelude::*;
@@ -88,22 +89,22 @@ fn write(spoken: Res<Spoken>, mut words: Single<&mut Text, With<Word>>) {
     words.0 = word(spoken.0).into();
 }
 
-fn shows(device: Device, rides: bool) -> bool {
-    device == Device::Touch && rides
+fn shows(device: Device, learned: Learned, rides: bool) -> bool {
+    device == Device::Touch && learned == Learned::ALL && rides
 }
 
 fn show(
-    (page, device): (Option<Res<Page>>, Res<Device>),
+    (page, device, learned): (Option<Res<Page>>, Res<Device>, Res<Learned>),
     walkers: Query<(), With<OnFoot>>,
     mut button: Single<&mut Visibility, With<StandButton>>,
 ) {
-    let seen = shows(*device, riding(page) && walkers.is_empty());
+    let seen = shows(*device, *learned, riding(page) && walkers.is_empty());
     button.set_if_neq(if seen { Visibility::Inherited } else { Visibility::Hidden });
 }
 
 /// The part of the screen that the button takes on this device, for whatever must stay clear of it.
 pub(crate) fn area(device: Device, screen: Vec2, on_the_left: bool) -> Rect {
-    if !shows(device, true) {
+    if !shows(device, Learned::ALL, true) {
         return Rect::default();
     }
     let bar = bar_area(screen, on_the_left);
@@ -153,8 +154,14 @@ mod tests {
     fn only_a_touchscreen_has_it() {
         for device in [Device::Keys, Device::Gamepad] {
             assert!(area(device, Vec2::new(1280.0, 720.0), false).is_empty());
-            assert!(!shows(device, true));
+            assert!(!shows(device, Learned::ALL, true));
         }
-        assert!(shows(Device::Touch, true) && !shows(Device::Touch, false));
+        assert!(shows(Device::Touch, Learned::ALL, true));
+        assert!(!shows(Device::Touch, Learned::ALL, false));
+    }
+
+    #[test]
+    fn it_waits_until_the_hints_of_the_thumbs_are_gone() {
+        assert!(!shows(Device::Touch, Learned::default(), true));
     }
 }
