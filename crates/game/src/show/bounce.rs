@@ -102,7 +102,7 @@ pub(crate) fn light_from_below(
 }
 
 /// The light of the ground from a direction that points this far up.
-fn below(up: f32) -> Vec3 {
+pub(crate) fn below(up: f32) -> Vec3 {
     LATERITE_DUST.mix(&Color::WHITE, PALER).to_linear().to_vec3() * (1.0 - up) / 2.0
 }
 

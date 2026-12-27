@@ -6,15 +6,17 @@
 // A grove is one mesh with several copies of each plant, one for each step of detail. The alpha of
 // the corner colours says between which distances a copy shows: `Span` in `flora/span.rs` writes it.
 
+import benskin::show::dull_light::dull_light;
 import benskin::show::flora::breeze::{NOWHERE, blown, early, in_the_country, is_away, is_of_the_other, shows};
 import benskin::show::flora::wood::{Skin, carved, worn};
+import benskin::show::haze::developed;
 import benskin::show::sun_map::{under_the_sun, without_needless_shadows};
 import bevy_pbr::render::{
     forward_io::{Vertex, VertexOutput, FragmentOutput, decompress_vertex},
     mesh_functions,
     mesh_view_bindings::view,
     pbr_fragment::pbr_input_from_standard_material,
-    pbr_functions::{alpha_discard, apply_pbr_lighting, main_pass_post_lighting_processing},
+    pbr_functions::{alpha_discard, apply_pbr_lighting},
     view_transformations::position_world_to_clip,
 };
 @if(VISIBILITY_RANGE_DITHER)
@@ -153,6 +155,11 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     var pbr_input = pbr_input_from_standard_material(in, is_front);
     let right = dpdx(in.world_position.xyz);
     let down = dpdy(in.world_position.xyz);
+    // Nothing shows between the leaves. With several samples in a pixel, the engine still works out the
+    // light there.
+    if (pbr_input.material.base_color.a <= 0.0) {
+        discard;
+    }
     if (in.uv_b.y < WOOD) {
         let kind = i32(round(-in.uv_b.y));
         // Where it is without the wind, or the spots would wander over the bark.
@@ -176,7 +183,11 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
         pbr_input.material.flags, pbr_input.material.alpha_cutoff, pbr_input.material.base_color);
     pbr_input.flags = without_needless_shadows(pbr_input.flags, pbr_input.N);
     var out: FragmentOutput;
-    out.color = under_the_sun(apply_pbr_lighting(pbr_input), pbr_input, wind.shade.x);
-    out.color = main_pass_post_lighting_processing(pbr_input, out.color);
+@if(DULL)
+    let lit = dull_light(pbr_input);
+@if(!DULL)
+    let lit = apply_pbr_lighting(pbr_input);
+    out.color = under_the_sun(lit, pbr_input, wind.shade.x);
+    out.color = developed(out.color, pbr_input.world_position.xyz);
     return out;
 }

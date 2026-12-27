@@ -2,12 +2,13 @@
 // shore is uneven, and shallow water shows the ground. Everything else is the standard material.
 
 import benskin::show::country::in_the_country;
+import benskin::show::haze::developed;
 import bevy_pbr::render::{
     forward_io::{VertexOutput, FragmentOutput},
     mesh_functions::get_tag,
     mesh_view_bindings::{globals, view},
     pbr_fragment::pbr_input_from_standard_material,
-    pbr_functions::{apply_pbr_lighting, main_pass_post_lighting_processing},
+    pbr_functions::apply_pbr_lighting,
 };
 import benskin::show::street_water::{
     beaten, blown, blurred, glitter, mirror_fits, mirror_place, mirrors, noise, overcast, sky_in, spatter, stirred, street_in,
@@ -173,6 +174,6 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     seen = mix(seen, spatter(), 0.7 * white);
     // The soaked earth fades into the ground, or into the water in the ruts around it.
     out.color = vec4(seen, max(0.4 * smoothstep(0.03, 0.1, inside), covered));
-    out.color = main_pass_post_lighting_processing(pbr_input, out.color);
+    out.color = developed(out.color, pbr_input.world_position.xyz);
     return out;
 }
