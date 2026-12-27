@@ -56,10 +56,25 @@ pub(super) struct Side {
     pub(super) seen: Option<Handle<Image>>,
     /// The picture that smooth things mirror.
     pub(super) picture: Option<Handle<Image>>,
-    /// The number of the side. None while the level is too low.
-    pub(super) now: Option<u32>,
+    /// Whether the camera draws the sharp copies, in this frame or in one of the next.
+    is_drawn: bool,
+    /// The number of the side. None in a frame without one, and while the level is too low.
+    now: Option<u32>,
     /// One step of light on the screen is this much in the picture.
     pub(super) share: f32,
+}
+
+impl Side {
+    /// Says whether the camera draws at all, and the side of this frame.
+    pub(super) fn turn_to(&mut self, is_drawn: bool, now: Option<u32>) {
+        (self.is_drawn, self.now) = (is_drawn, now);
+    }
+
+    /// The paint that the picture needs, and whether the camera draws the sharp copies. While this
+    /// stays as it is, no paint covers what the camera drew.
+    fn asks_for(&self, paint: &Paint) -> (u32, bool) {
+        (paint.number, self.is_drawn)
+    }
 }
 
 #[derive(Resource)]
@@ -140,7 +155,7 @@ fn put_paint(
     queue: Res<RenderQueue>,
     mut done: Local<(u32, bool)>,
 ) {
-    let next = (paint.number, side.now.is_some());
+    let next = side.asks_for(&paint);
     if *done == next || paint.pixels.is_empty() {
         return;
     }
@@ -228,5 +243,16 @@ mod tests {
         assert!((0..COPIES).all(|copy| is_painted(copy, false)));
         let painted: Vec<u32> = (0..COPIES).filter(|copy| is_painted(*copy, true)).collect();
         assert_eq!(painted, Vec::from_iter(SHARP..COPIES));
+    }
+
+    #[test]
+    fn a_frame_without_a_side_brings_no_paint() {
+        let (mut side, paint) = (Side::default(), Paint::default());
+        side.turn_to(true, Some(2));
+        let before = side.asks_for(&paint);
+        side.turn_to(true, None);
+        assert_eq!(side.asks_for(&paint), before);
+        side.turn_to(false, None);
+        assert_ne!(side.asks_for(&paint), before);
     }
 }

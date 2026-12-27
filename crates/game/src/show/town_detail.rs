@@ -117,7 +117,8 @@ impl Better {
     /// Starts on the copy of the nearest of `things` that lacks one, when there is room for it. Each
     /// thing comes with its distance.
     fn start(&mut self, grade: Grade, things: impl Iterator<Item = (Look, f32)>) {
-        if self.making.len() >= at_once() {
+        if self.making.len() >= at_once() || self.plain.keys().all(|look| !self.lacks(*look, grade))
+        {
             return;
         }
         let next = things

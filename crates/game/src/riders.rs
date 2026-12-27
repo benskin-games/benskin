@@ -43,7 +43,7 @@ const END: f32 = street::HALF_LENGTH - 10.0;
 /// The near end of the riders' part of the main street of the large town, along `z`, in metres.
 const NEAR_END: f32 = street::ENDS.1 - 10.0;
 /// A rider starts at least this far from the player, in metres.
-const OUT_OF_SIGHT: f32 = 150.0;
+pub(crate) const OUT_OF_SIGHT: f32 = 150.0;
 /// The riders on the street.
 #[derive(Resource, Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Traffic {

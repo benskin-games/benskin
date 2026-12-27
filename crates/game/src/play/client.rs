@@ -49,10 +49,13 @@ pub enum Passenger {
     ManInOpenShirt,
     /// She is about to have a baby, and has to get to the hospital.
     ExpectantMother,
+    /// He fishes, and has a score to settle with [the fish that speaks](crate::minister). He is not
+    /// among [everyone](Self::ALL): he only waits once it stole from the driver.
+    Fisherman,
 }
 
 impl Passenger {
-    /// Every passenger.
+    /// Every passenger, but for the fisherman.
     pub const ALL: [Self; 9] = [
         Self::LateStudent,
         Self::MarketTrader,
@@ -99,7 +102,8 @@ impl Passenger {
             Self::MarketTrader | Self::GoatOwner | Self::ManInCap | Self::ManInOpenShirt => {
                 Hurry::Ordinary
             }
-            Self::Grandfather => Hurry::Unhurried,
+            // To follow the river takes time.
+            Self::Grandfather | Self::Fisherman => Hurry::Unhurried,
         }
     }
 
