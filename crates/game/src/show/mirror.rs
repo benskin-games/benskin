@@ -20,6 +20,7 @@ use crate::{
     bike_joined::Joined,
     bike_mirrors::{self, LooksBack},
     bounce::{LooksAround, is_the_player},
+    flora::Leafy,
     ground::Shape,
     hazard::Puddle,
     mirror_copies::{self, Mirrored, WaterCopy},
@@ -285,8 +286,8 @@ fn is_worth_it(size: f32, distance: f32) -> bool {
 /// Whether the camera looks around, and whether it looks back.
 type WhichOne = (Has<LooksAround>, Has<LooksBack>);
 
-/// Whether it is a copy for the water, and whether it is a part of the town seen from far.
-type Kinds = (Has<WaterCopy>, Has<FarTown>);
+/// Whether it is a copy for the water, a part of the town seen from far, and a plant.
+type Kinds = (Has<WaterCopy>, Has<FarTown>, Has<MeshMaterial3d<Leafy>>);
 
 /// Each thing in a mirror costs its triangles a second time, so small things stay out of it, and
 /// things that have a simple copy too. The cameras that look around and back sit inside the player.
@@ -310,7 +311,8 @@ fn save_triangles(
                 return !is_inside && !(mirror.shows_copies && mirrored.is_some());
             }
             // What else has no known size, such as the glow of the lamps, stays.
-            things.get(*thing).map_or(true, |(place, bounds, mirrored, (is_copy, is_far))| {
+            things.get(*thing).map_or(true, |(place, bounds, mirrored, kinds)| {
+                let (is_copy, is_far, is_plant) = kinds;
                 let has_a_copy = mirrored.is_some_and(|mirrored| mirrored.0.is_some());
                 let middle = place.transform_point(bounds.center.into());
                 let size = place.radius_vec3a(bounds.half_extents);
@@ -324,7 +326,13 @@ fn save_triangles(
                 };
                 let has_another = if mirror.shows_copies { has_a_copy } else { is_copy };
                 let is_in_the_way = is_inside && is_the_player(size, distance);
-                !has_another && !is_in_the_way && is_worth_it(size / coarser, distance)
+                // The water never shows the forest. A single tree without it, as simple as a copy
+                // is, looks like a green stain on the road.
+                let is_a_stain = is_plant && mirror.shows_copies && !is_inside;
+                !has_another
+                    && !is_in_the_way
+                    && !is_a_stain
+                    && is_worth_it(size / coarser, distance)
             })
         });
     }
