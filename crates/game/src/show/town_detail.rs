@@ -81,6 +81,8 @@ pub struct Better {
     plain: HashMap<Look, Arc<Source>>,
     copies: HashMap<(Look, Grade), Handle<Mesh>>,
     making: Vec<(Look, Grade, Steps<Mesh>)>,
+    /// Frames until the next search.
+    rest: u8,
 }
 
 impl Better {
@@ -131,8 +133,12 @@ impl Better {
             // On the few shared threads, the far town and the ground would wait behind it.
             self.making.push((look, grade, Steps::aside(work)));
         }
+        self.rest = if next.is_none() { REST } else { 0 };
     }
 }
+
+/// Frames without a search after one that found nothing to make: asking all things of a town takes long.
+const REST: u8 = 15;
 
 /// Copies in the making at the same time: a quarter of the cores, and never many.
 fn at_once() -> usize {
@@ -199,7 +205,8 @@ pub(crate) fn improve(
             }
         }
     }
-    if grade != Grade::Plain {
+    better.rest = better.rest.saturating_sub(1);
+    if grade != Grade::Plain && better.rest == 0 {
         let eye = camera.iter().next().map_or(Vec3::ZERO, GlobalTransform::translation);
         let things = looks.iter();
         better.start(

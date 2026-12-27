@@ -93,6 +93,7 @@ pub mod purse_view;
 pub mod pylons;
 pub mod quality;
 pub mod rain_sign;
+pub(crate) mod redraw;
 pub mod rider_models;
 pub mod riders_fall;
 pub mod riders_view;

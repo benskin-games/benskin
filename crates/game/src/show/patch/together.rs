@@ -10,7 +10,7 @@ use bevy::{
     prelude::*, transform::TransformSystems,
 };
 
-use crate::{mirror::not_mirrored, travel::Stays};
+use crate::{mirror::not_mirrored, redraw::Redraw, travel::Stays};
 
 use super::Patches;
 
@@ -34,7 +34,8 @@ pub(crate) struct Lying {
 /// Draws every [`Lying`].
 pub(super) fn plugin(app: &mut App) {
     // After everything has its place for this frame, or a patch would trail behind its rider.
-    app.add_systems(PostStartup, prepare)
+    app.add_message::<AssetEvent<Mesh>>()
+        .add_systems(PostStartup, prepare)
         .add_systems(PostUpdate, draw.after(TransformSystems::Propagate));
 }
 
@@ -76,7 +77,7 @@ fn is_close(at: Vec3, reach: f32, margin: f32, camera: &Transform) -> bool {
 fn draw(
     camera: Single<&Transform, crate::mirror::Eye>,
     lying: Query<(Entity, &Lying, &GlobalTransform, &InheritedVisibility)>,
-    mut meshes: ResMut<Assets<Mesh>>,
+    mut redraw: Redraw,
     mut all: Query<(&mut Together, &Mesh3d, &mut Visibility)>,
 ) {
     for (mut together, drawn, mut visibility) in &mut all {
@@ -108,7 +109,7 @@ fn draw(
         }
         let shapes = near.iter().filter_map(|(&entity, &(place, reach))| {
             let (_, patch, ..) = lying.get(entity).ok()?;
-            let shape = meshes.get(&patch.mesh)?.clone();
+            let shape = redraw.get(&patch.mesh)?.clone();
             let count = shape.count_vertices();
             // `patch.wesl` lets it fade out before it goes.
             let shape = shape
@@ -127,8 +128,7 @@ fn draw(
         together.shown = near;
         let Some(mut mesh) = mesh else { continue };
         mesh.asset_usage = RenderAssetUsages::RENDER_WORLD;
-        // The handle is ours, so the mesh is always there.
-        let _ = meshes.insert(drawn.id(), mesh);
+        redraw.put(drawn, mesh);
     }
 }
 
