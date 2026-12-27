@@ -35,6 +35,7 @@ pub(crate) mod dry_ground;
 pub mod duck;
 pub(crate) mod dull_light;
 pub(crate) mod eddies;
+pub(crate) mod engine_paint;
 pub(crate) mod figure;
 pub mod finish;
 pub mod first_start;
