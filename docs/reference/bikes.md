@@ -1,23 +1,23 @@
 # The bikes of the player
 
-The player rides one of five vehicles: four bikes, and a tricycle, the kéké. Every other rider has the taxi.
+The player rides one of six vehicles: four bikes, and two tricycles, the kéké and the cargo tricycle. Every other rider has the taxi.
 
-| What | Taxi | Trail bike | Scooter | Giant | Kéké |
-|---|---|---|---|---|---|
-| Name in the code, and for `just demo` | `BikeKind::Taxi`, `--bike taxi` | `BikeKind::Trail`, `--bike trail` | `BikeKind::Scooter`, `--bike scooter` | `BikeKind::Giant`, `--bike giant` | `BikeKind::Keke`, `--bike keke` |
-| Look | Low, with a yellow tank | Tall, with a cream tank, coarse tyres, long springs and a high exhaust | Green and cream, with a leg shield, a flat floor and small wheels | A blue bike of 3.2 m, with a long seat on a frame of welded tubes | A yellow tricycle of 2.6 m with a black roof, open doors and a bench |
-| Model | `player-bike.glb` | `player-trail.glb` | `player-scooter.glb` | `player-giant.glb` | `player-keke.glb` |
-| Highest speed of the open throttle | 144 km/h. The air stops it before | 115 km/h | 101 km/h | 94 km/h | 72 km/h |
-| Pace in a town | 50 km/h at 72% of the throttle | The same | The same | The same | The same |
-| Grip in a turn on a dry road | All | 85% | All | All | All |
-| How much it feels of grass | All | Half | 40% more of short grass, the same of high grass | All | 40% more of short grass, the same of high grass |
-| How much it feels of wet ground | All | 55% | 30% more | All | All |
-| How fast it starts, and how fast its handlebar turns | Usual | Usual | 20% and 40% faster | Both 40% slower, and it turns 40% less sharply | 40% and 30% slower, and it turns 25% less sharply |
-| Springs | [Short](suspension.md#the-springs) | [Twice as long, and softer](suspension.md#the-springs) | [Short, and harder on holes](suspension.md#the-springs) | [Firm, with little room](suspension.md#the-springs) | [Firm, with little room](suspension.md#the-springs) |
+| What | Taxi | Trail bike | Scooter | Giant | Kéké | Cargo tricycle |
+|---|---|---|---|---|---|---|
+| Name in the code, and for `just demo` | `BikeKind::Taxi`, `--bike taxi` | `BikeKind::Trail`, `--bike trail` | `BikeKind::Scooter`, `--bike scooter` | `BikeKind::Giant`, `--bike giant` | `BikeKind::Keke`, `--bike keke` | `BikeKind::Cargo`, `--bike cargo` |
+| Look | Low, with a yellow tank | Tall, with a cream tank, coarse tyres, long springs and a high exhaust | Green and cream, with a leg shield, a flat floor and small wheels | A blue bike of 3.2 m, with a long seat on a frame of welded tubes | A yellow tricycle of 2.6 m with a black roof, open doors and a bench | The front of a blue bike, with an open steel box behind it: 3.3 m long and 1.36 m wide |
+| Model | `player-bike.glb` | `player-trail.glb` | `player-scooter.glb` | `player-giant.glb` | `player-keke.glb` | `player-cargo.glb` |
+| Highest speed of the open throttle | 144 km/h. The air stops it before | 115 km/h | 101 km/h | 94 km/h | 72 km/h | 66 km/h |
+| Pace in a town | 50 km/h at 72% of the throttle | The same | The same | The same | The same | The same |
+| Grip in a turn on a dry road | All | 85% | All | All | All | All |
+| How much it feels of grass | All | Half | 40% more of short grass, the same of high grass | All | 40% more of short grass, the same of high grass | All |
+| How much it feels of wet ground | All | 55% | 30% more | All | All | All |
+| How fast it starts, and how fast its handlebar turns | Usual | Usual | 20% and 40% faster | Both 40% slower, and it turns 40% less sharply | 40% and 30% slower, and it turns 25% less sharply | 50% and 40% slower, and it turns 30% less sharply |
+| Springs | [Short](suspension.md#the-springs) | [Twice as long, and softer](suspension.md#the-springs) | [Short, and harder on holes](suspension.md#the-springs) | [Firm, with little room](suspension.md#the-springs) | [Firm, with little room](suspension.md#the-springs) | [Stiff, for a heavy load](suspension.md#the-springs) |
 
 So the taxi is the fastest bike on an open road, and the trail bike is the best one beside it. The scooter is the
-quickest one between the cars of a town. The kéké is the slowest one, and the only one with a roof. All of them carry the
-same loads. The bikes also show [the same things](layout.md#what-the-bike-can-carry).
+quickest one between the cars of a town. The kéké is slow, and the only one with a roof. The cargo tricycle is the
+slowest one, and the only one that takes [heavy loads](#heavy-loads-in-the-cargo-tricycle). The bikes also show [the same things](layout.md#what-the-bike-can-carry).
 
 All these numbers are choices for the game, not measurements.
 
@@ -59,11 +59,34 @@ People get in through the doors: they bend under the roof, step on the floor and
 stand up under the roof. An umbrella and a luxurious finish stay with the player, but the kéké does not show
 them. A driver under its roof needs no umbrella.
 
+## Heavy loads in the cargo tricycle
+
+One client sits on a bench at the front of the box, and their things stand behind them. Whoever moves house brings
+more for a driver with a box. The [moving jobs](layout.md#moving-house-and-pigs-from-the-market) of the other bikes stay as they are.
+
+| What | In the box |
+|---|---|
+| Who asks | 45 of 100 clients whom the driver knows, against 15 for a bike. Beside a market, 15 more bring a pig |
+| What they bring | A whole room, six full sacks, or a whole home: a fridge, two suitcases, two bags and a mattress. Each is as likely |
+| Pay | `piece` for each usual thing and `heavy` for each sack or fridge, on top of the fare |
+| A thing that stays on the road | `lost` for a usual thing and `lost_heavy` for a heavy one |
+| Weight | The tricycle feels 30% of it. A sack or a fridge weighs as much as two usual things |
+| Jolts | The load feels half of each one, so it stays in the box much longer |
+| A pig | It struggles, but it neither climbs out nor turns the handlebar |
+| Seats | One. Nobody else gets in |
+| Getting in | The client stands on the step and climbs over the edge. That takes 60% longer than on a bike |
+| Balance | It never leans, and it needs no stand and no foot on the ground |
+| Width | 1.36 m. It does not fit through every gap |
+
+The driver sits as on the taxi, and he can stand up on the footrests. An umbrella opens over him. The red seat of the
+luxurious finish does not show: the box is in its place. People who wait choose their things again when the player
+swaps a bike. A load that is already on board stays, tied on the rack.
+
 ## How the player gets another bike
 
 The [counter of the repair shop](layout.md#the-counter-of-the-repair-shop) sells the trail bike, the
-scooter, the giant and the kéké, once each. The prices are `trail_bike`, `scooter`, `giant` and `keke` in
-`data/tariffs.toml`.
+scooter, the giant and the two tricycles, once each. The prices are `trail_bike`, `scooter`, `giant`, `keke` and
+`cargo` in `data/tariffs.toml`.
 The player leaves the shop on the new bike.
 
 - After that, the card of a bike puts the player on it, for nothing. The card of the bike that he rides puts him back
@@ -82,10 +105,12 @@ The player leaves the shop on the new bike.
 - `show/bike_view.rs` loads the model of the bike that the player rides. The old one shows until the new one is
   there.
 - `play/second_client.rs` gives each client a place, and `play/bike/shape.rs` makes the solid body longer, and wider for
-  the kéké.
+  a tricycle.
 - `Frame` in `bike_motion/frame.rs` holds the lengths of each model. The trail bike and everybody on it stand 8 cm
   higher.
 - `show/cabin.rs` bends the legs and the arms of everybody in the kéké: no clip shows someone on a chair.
-  `show/climbing_view/cabin.rs` brings them in through the doors.
-- `benskin-assets` builds all five models with the same parts, so everything that breaks, shines or moves on one of
+  `show/climbing_view/cabin.rs` brings them in through the doors, and `boxed.rs` over the edge of a box.
+- `Luggage::for_a_box` in `crates/sim/src/moving.rs` says who brings heavy things. `show/moving_view/packing.rs` puts
+  them side by side in the box.
+- `benskin-assets` builds all six models with the same parts, so everything that breaks, shines or moves on one of
   them does so on the others.

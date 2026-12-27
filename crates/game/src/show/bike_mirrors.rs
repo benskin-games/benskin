@@ -35,6 +35,7 @@ const FIELD: f32 = 0.7;
 const HIGH: f32 = 0.75;
 /// How far behind the middle of a tricycle it is, in metres.
 const BEHIND_A_CABIN: f32 = 1.8;
+const BEHIND_A_BOX: f32 = 2.4;
 /// It looks this much down, in radians, so that the road takes more than half of the picture.
 const DOWN: f32 = 0.06;
 /// How rough the glass is while it mirrors like chrome.
@@ -215,8 +216,12 @@ fn show_the_street(
 /// The place of the camera on a bike that is here.
 fn over(bike: &Transform, kind: BikeKind) -> Transform {
     let back = Quat::from_rotation_y(std::f32::consts::PI) * Quat::from_rotation_x(-DOWN);
-    // The mirrors of a tricycle look past its cabin, so the camera is behind that.
-    let behind = if kind.has_a_roof() { BEHIND_A_CABIN } else { 0.0 };
+    // The mirrors of a tricycle look past its cabin or its load, so the camera is behind that.
+    let behind = match kind {
+        BikeKind::Keke => BEHIND_A_CABIN,
+        BikeKind::Cargo => BEHIND_A_BOX,
+        BikeKind::Taxi | BikeKind::Trail | BikeKind::Scooter | BikeKind::Giant => 0.0,
+    };
     Transform::from_translation(bike.transform_point(Vec3::new(0.0, HIGH, behind)))
         .with_rotation(bike.rotation * back)
 }

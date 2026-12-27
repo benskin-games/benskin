@@ -130,6 +130,10 @@ pub(super) const UNITS: &[Unit] = &[
         scene.kit = Kit::default().on(BikeKind::Keke);
         app.add_systems(Stage, from_the_side.in_set(AfterTheScene));
     }),
+    unit("cargo", "The blue tricycle with a steel box for heavy loads", |app, scene| {
+        scene.kit = Kit::default().on(BikeKind::Cargo);
+        app.add_systems(Stage, from_the_side.in_set(AfterTheScene));
+    }),
     unit("shop", "The counter that sells other bikes and swaps them", |app, scene| {
         scene.money = 150_000;
         let stop = |mut there: MessageWriter<AtTheCounter>, mut was: Local<bool>| {

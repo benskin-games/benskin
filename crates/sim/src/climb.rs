@@ -27,18 +27,26 @@ pub struct Room {
     /// How far behind its middle the clients get in, when it has a door. Without one, they get on beside
     /// their seat.
     pub door: Option<f32>,
+    /// How much of the usual time a client needs to get in or out.
+    pub takes: f32,
 }
 
 impl Room {
     /// A bike with two wheels.
-    pub const BIKE: Self = Self { beside: BESIDE, around: AROUND, door: None };
+    pub const BIKE: Self = Self { beside: BESIDE, around: AROUND, door: None, takes: 1.0 };
     /// A tricycle with a cabin.
-    pub const CABIN: Self = Self { beside: 1.0, around: 2.1, door: Some(0.75) };
+    pub const CABIN: Self = Self { beside: 1.0, around: 2.1, door: Some(0.75), takes: 1.0 };
+    /// A tricycle with a box. Its client climbs in over the edge, right behind the driver.
+    pub const BOX: Self = Self { beside: 1.05, around: 2.7, door: Some(0.84), takes: 1.6 };
 
     /// The room around this kind of bike.
     #[must_use]
     pub fn of(kind: BikeKind) -> Self {
-        if kind == BikeKind::Keke { Self::CABIN } else { Self::BIKE }
+        match kind {
+            BikeKind::Keke => Self::CABIN,
+            BikeKind::Cargo => Self::BOX,
+            BikeKind::Taxi | BikeKind::Trail | BikeKind::Scooter | BikeKind::Giant => Self::BIKE,
+        }
     }
 }
 
@@ -116,6 +124,12 @@ impl Climb {
     #[must_use]
     pub fn around(self, room: Room) -> Self {
         Self { room, ..self }
+    }
+
+    /// The same for a client, who needs more time where they climb over an edge.
+    #[must_use]
+    pub fn as_a_client(self) -> Self {
+        Self { lasts: self.lasts * self.room.takes, ..self }
     }
 
     /// The side of the bike where they stand before or after.

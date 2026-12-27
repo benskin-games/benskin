@@ -35,6 +35,8 @@ const LONG_SEAT: (f32, f32) = (-0.10, 0.276);
 /// place is to the right of the middle, in metres. The last one to get in squeezes between the others.
 const BENCH: f32 = 0.874;
 const ON_THE_BENCH: [f32; 3] = [-0.36, 0.36, 0.0];
+/// The same for the only client in the box of a tricycle, in front of the load.
+const IN_THE_BOX: f32 = 0.55;
 
 /// Where a client sits on the bike.
 #[derive(Component, Debug, Clone, Copy, Default, PartialEq)]
@@ -129,7 +131,7 @@ type WhoSits = (&'static mut Seat, &'static mut Transform, Option<&'static Passe
 /// On a long seat, everyone keeps their place until they get off.
 fn share_the_seat(bikes: Query<&Fitted, With<Bike>>, mut clients: Query<WhoSits, With<Client>>) {
     let kind = bike::kind_of(bikes.single().ok());
-    let has_places = matches!(kind, BikeKind::Giant | BikeKind::Keke);
+    let has_places = matches!(kind, BikeKind::Giant | BikeKind::Keke | BikeKind::Cargo);
     let mut places = [false; MOST_SEATS];
     let places = &mut places[..kind.seats()];
     // Whoever sat on a longer bike may have a place that this one does not have.
@@ -153,6 +155,7 @@ fn share_the_seat(bikes: Query<&Fitted, With<Bike>>, mut clients: Query<WhoSits,
         let place = own.flatten();
         let (behind, aside) = match (place, count) {
             (Some(place), _) if kind == BikeKind::Keke => (BENCH, ON_THE_BENCH[place]),
+            (Some(_), _) if kind.has_a_box() => (IN_THE_BOX, 0.0),
             (Some(place), _) => (LONG_SEAT.0 + LONG_SEAT.1 * place as f32, 0.0),
             (None, ..=1) => (0.0, 0.0),
             _ if in_front == Some(order(&seat, who)) => (-APART, 0.0),

@@ -13,7 +13,7 @@ use crate::{
     bike::Bike,
     client::{self, Client, Passenger},
     ground::Shape,
-    moving::Everyone,
+    moving::{Everyone, Moves},
     riders::{Traffic, Waving},
     rides::{GoesTo, Travels},
     runaway::Flees,
@@ -65,6 +65,16 @@ pub(super) const UNITS: &[Unit] = &[
     unit("moves", "Someone moves house, with a whole room", |app, scene| {
         brings(app, scene, Luggage::Household);
     }),
+    unit("sacks", "A trader with six full sacks in the box of the blue tricycle", |app, scene| {
+        in_the_box(app, scene, Luggage::Sacks);
+    }),
+    unit(
+        "fridge",
+        "A whole home with its fridge, in the box of the blue tricycle",
+        |app, scene| {
+            in_the_box(app, scene, Luggage::WholeHome);
+        },
+    ),
     unit("pig", "Someone brings a live pig home", |app, scene| brings(app, scene, Luggage::Pig)),
     unit("gets-off", "The client is there, pays and gets off", |app, scene| {
         sits(scene, Passenger::Businesswoman);
@@ -82,6 +92,16 @@ pub(super) const UNITS: &[Unit] = &[
         stranger(app, Passenger::ManInCap, true);
     }),
 ];
+
+/// They are on board already, with all their things, and go nowhere.
+fn in_the_box(app: &mut App, scene: &mut Scene, luggage: Luggage) {
+    scene.kit = Kit::default().on(BikeKind::Cargo);
+    sits(scene, Passenger::MarketTrader);
+    let load = move |mut commands: Commands, client: Single<Entity, With<Client>>| {
+        commands.entity(*client).insert(Moves::new(luggage, 1_000.0));
+    };
+    app.add_systems(Stage, (load, from_the_side).in_set(AfterTheScene));
+}
 
 fn sits(scene: &mut Scene, who: Passenger) {
     scene.client = Some(who);
