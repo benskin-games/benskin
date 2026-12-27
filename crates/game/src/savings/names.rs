@@ -15,6 +15,7 @@ pub(crate) fn item_name(item: Item) -> &'static str {
         Item::Finish => "finish",
         Item::TrailBike => "trail-bike",
         Item::Scooter => "scooter",
+        Item::Giant => "giant",
     }
 }
 
@@ -69,8 +70,9 @@ mod tests {
     }
 
     #[test]
-    fn the_game_remembers_which_of_three_bikes_the_player_rides() {
-        let all = Kit::default().with(Item::TrailBike).with(Item::Scooter);
+    fn the_game_remembers_which_of_many_bikes_the_player_rides() {
+        let bikes = Item::ALL.into_iter().filter(|item| item.bike().is_some());
+        let all = bikes.fold(Kit::default(), Kit::with);
         for kit in BikeKind::ALL.map(|kind| all.on(kind)) {
             let text = kit_lines("has", kit);
             for lines in [text.lines().collect::<Vec<_>>(), text.lines().rev().collect()] {

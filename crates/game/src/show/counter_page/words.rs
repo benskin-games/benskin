@@ -62,6 +62,7 @@ impl Says {
                 Item::Finish => ("Finition de luxe", "Luxury finish"),
                 Item::TrailBike => ("Moto tout-terrain", "Trail bike"),
                 Item::Scooter => ("Scooter", "Scooter"),
+                Item::Giant => ("Moto géante", "Giant bike"),
             },
             Self::Price(goods) if account.is_done(goods) => ("Déjà acheté", "Already bought"),
             Self::Price(goods) if account.swaps_to(goods).is_some() => FREE,
@@ -83,6 +84,12 @@ impl Says {
             Self::Effect(Item::Scooter) => {
                 ("Vif en ville, faible dans les trous.", "Quick in town, weak on holes.")
             }
+            Self::Effect(Item::Giant) => {
+                ("Six clients à la fois. Lente et lourde.", "Six clients at once. Slow and heavy.")
+            }
+            Self::Pay(_) if account.swaps_to(chosen.goods) == Some(BikeKind::Giant) => {
+                ("Prendre la géante", "Take the giant bike")
+            }
             Self::Pay(_) if account.swaps_to(chosen.goods) == Some(BikeKind::Scooter) => {
                 ("Prendre le scooter", "Take the scooter")
             }
@@ -94,6 +101,9 @@ impl Says {
             }
             Self::Pay(Pays::Phone) => ("Payer par téléphone", "Pay by phone"),
             Self::Pay(_) => ("Payer en espèces", "Pay in cash"),
+            Self::Holds(pays) if account.lacks_seats(chosen.goods, pays) => {
+                ("Trop de clients à bord", "Too many clients on board")
+            }
             Self::Holds(_) if account.swaps_to(chosen.goods).is_some() => FREE,
             Self::Holds(pays) => {
                 // Not enough for every broken part: the player reads what they would pay.

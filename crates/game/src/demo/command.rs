@@ -30,8 +30,9 @@ Options, after the unit:
   --at market          Start at a unit of `place`, or at 0,160,0,20: x and z, then where to look
   --speed 40           The bike rides off by itself, in km/h
   --broken seat,wheel  Parts that are broken
-  --kit umbrella       Things on the bike: umbrella, padlock, finish, trail-bike, scooter
-  --bike trail         The bike of the player: taxi, trail or scooter
+  --kit umbrella       Things on the bike: umbrella, padlock, finish, trail-bike, scooter,
+                       giant
+  --bike trail         The bike of the player: taxi, trail, scooter or giant
   --money 500          The cash of the driver, in FCFA
   --busy               Everybody of a normal game is in the street too
   --tier low           low, medium or high
@@ -130,7 +131,7 @@ impl Options {
                 "--kit" => options.kit = Some(kit(value()?)?),
                 "--bike" => {
                     let kind = BikeKind::named(value()?);
-                    options.bike = Some(kind.ok_or("--bike needs taxi, trail or scooter")?);
+                    options.bike = Some(kind.ok_or("--bike needs taxi, trail, scooter or giant")?);
                 }
                 "--money" => {
                     options.money = Some(number(option, value()?, -1_000_000, 1_000_000)?);

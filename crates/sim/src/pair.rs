@@ -21,7 +21,7 @@ const SHAKEN: f32 = 0.15;
 const SQUEEZED: f32 = 0.6;
 
 /// How many clients there are after the first.
-fn more_than_one(clients: usize) -> f32 {
+pub(crate) fn more_than_one(clients: usize) -> f32 {
     clients.saturating_sub(1) as f32
 }
 
@@ -204,6 +204,16 @@ mod tests {
         };
         assert_eq!((paid(true, 1), paid(true, 2)), (0, tariffs.crowd_fine));
         assert_eq!(paid(false, 2), tariffs.fine);
+    }
+
+    #[test]
+    fn an_honest_officer_fines_each_client_after_the_first() {
+        let tariffs = Tariffs::shipped().unwrap().checkpoint;
+        for clients in 1..=crate::bike_kind::MOST_SEATS {
+            let fault = Fault::found(true, clients, false, crate::drink::Drunk::SOBER);
+            let paid = resolve(Officer::Honest, Response::Stop, fault, false, &tariffs).paid;
+            assert_eq!(paid, tariffs.crowd_fine * (clients as i64 - 1), "{clients} clients");
+        }
     }
 
     #[test]

@@ -24,12 +24,14 @@ pub enum Item {
     TrailBike,
     /// Another bike, light and quick in a town.
     Scooter,
+    /// Another bike, long enough for six clients.
+    Giant,
 }
 
 impl Item {
     /// Every object sold at the counter.
-    pub const ALL: [Self; 5] =
-        [Self::Umbrella, Self::Padlock, Self::Finish, Self::TrailBike, Self::Scooter];
+    pub const ALL: [Self; 6] =
+        [Self::Umbrella, Self::Padlock, Self::Finish, Self::TrailBike, Self::Scooter, Self::Giant];
 
     /// Price of the object, in FCFA.
     #[must_use]
@@ -40,6 +42,7 @@ impl Item {
             Self::Finish => tariffs.finish,
             Self::TrailBike => tariffs.trail_bike,
             Self::Scooter => tariffs.scooter,
+            Self::Giant => tariffs.giant,
         }
     }
 
@@ -50,6 +53,7 @@ impl Item {
             Self::Umbrella | Self::Padlock | Self::Finish => None,
             Self::TrailBike => Some(BikeKind::Trail),
             Self::Scooter => Some(BikeKind::Scooter),
+            Self::Giant => Some(BikeKind::Giant),
         }
     }
 }
@@ -62,6 +66,7 @@ pub struct Kit {
     finish: bool,
     trail_bike: bool,
     scooter: bool,
+    giant: bool,
     rides: BikeKind,
 }
 
@@ -75,6 +80,7 @@ impl Kit {
             Item::Finish => self.finish,
             Item::TrailBike => self.trail_bike,
             Item::Scooter => self.scooter,
+            Item::Giant => self.giant,
         }
     }
 
@@ -87,6 +93,7 @@ impl Kit {
             Item::Finish => self.finish = true,
             Item::TrailBike => self.trail_bike = true,
             Item::Scooter => self.scooter = true,
+            Item::Giant => self.giant = true,
         }
         self.on(item.bike().unwrap_or(self.rides))
     }
@@ -318,6 +325,7 @@ mod tests {
         let tariffs = tariffs();
         assert_eq!(Item::Scooter.price(&tariffs.shop), tariffs.shop.scooter);
         assert_eq!(Item::TrailBike.price(&tariffs.shop), tariffs.shop.trail_bike);
+        assert_eq!(Item::Giant.price(&tariffs.shop), tariffs.shop.giant);
     }
 
     #[test]

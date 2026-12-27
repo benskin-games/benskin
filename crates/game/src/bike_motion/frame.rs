@@ -3,6 +3,8 @@
 use benskin_sim::bike_kind::BikeKind;
 use bevy::prelude::*;
 
+use crate::bike::WHEELBASE;
+
 /// Radius of a wheel of `player-bike.glb`, in metres.
 pub(super) const WHEEL_RADIUS: f32 = 0.31;
 /// Length of its swingarm, from the frame to the rear axle, in metres.
@@ -25,6 +27,8 @@ pub struct Frame {
     pub shock_share: f32,
     /// How much higher the bike and everybody on it stand than on the usual bike.
     pub lift: f32,
+    /// How much further back its rear wheel is than on the usual bike.
+    pub longer: f32,
     /// Whether the front mudguard goes up and down with the wheel. If not, the bike holds it.
     pub mudguard_slides: bool,
 }
@@ -44,6 +48,7 @@ impl Frame {
         shock: SHOCK,
         shock_share: 0.8,
         lift: 0.0,
+        longer: 0.0,
         mudguard_slides: true,
     };
 
@@ -55,6 +60,7 @@ impl Frame {
         shock: 0.378,
         shock_share: 0.8,
         lift: 0.08,
+        longer: 0.0,
         mudguard_slides: false,
     };
 
@@ -66,8 +72,12 @@ impl Frame {
         shock: 0.289,
         shock_share: 0.87,
         lift: 0.0,
+        longer: 0.0,
         mudguard_slides: true,
     };
+
+    /// The long bike for six clients: `player-giant.glb`.
+    pub const GIANT: Self = Self { longer: BikeKind::Giant.longer(), ..Self::TAXI };
 
     /// How the model of this kind of bike is built.
     #[must_use]
@@ -76,7 +86,19 @@ impl Frame {
             BikeKind::Taxi => Self::TAXI,
             BikeKind::Trail => Self::TRAIL,
             BikeKind::Scooter => Self::SCOOTER,
+            BikeKind::Giant => Self::GIANT,
         }
+    }
+
+    /// Distance between the wheels.
+    pub(super) fn wheelbase(&self) -> f32 {
+        WHEELBASE + self.longer
+    }
+
+    /// The angle of the front wheel that follows the same path as this one on the usual bike. A longer
+    /// bike turns it further.
+    pub(super) fn steers(&self, angle: f32) -> f32 {
+        (angle.tan() * self.wheelbase() / WHEELBASE).atan()
     }
 
     /// How far the swingarm turns down when the back of the bike is this much higher, in radians.

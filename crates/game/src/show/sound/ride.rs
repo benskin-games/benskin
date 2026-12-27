@@ -6,7 +6,6 @@ use benskin_sim::{
     comfort::Mood,
     map::{HALF_WIDTH, Map},
     noise::{self, BARK, CALL, Source},
-    pair::has_a_free_seat,
     parts::Part,
     riding::TOP_SPEED,
 };
@@ -25,6 +24,7 @@ use crate::{
     parts::PartBroke,
     riders::{Touched, Waving},
     runaway::Runner,
+    second_client::Seats,
     seeds::{Behaviour, Dice, Seeds},
     strangers::Robbed,
     theft::{News, What},
@@ -214,7 +214,7 @@ fn voices(
 /// Someone who waits calls a driver whose seat is free, once each time the driver comes by.
 fn calls(
     bike: Single<&Transform, With<Bike>>,
-    seated: Query<(), With<Client>>,
+    seats: Seats,
     waiting: Query<(Entity, &Waving, &Transform), Without<Bike>>,
     mut called: Local<Option<Entity>>,
     mut heard: MessageWriter<Heard>,
@@ -226,7 +226,7 @@ fn calls(
         *called = None;
         return;
     };
-    if has_a_free_seat(seated.iter().count()) && called.replace(who) != Some(who) {
+    if seats.has_a_free_one() && called.replace(who) != Some(who) {
         heard.write(Heard::from(Sound::ShoutHey, place.translation));
         noises.write(Noise { source: Source::Call, at: place.translation, loudness: CALL });
     }

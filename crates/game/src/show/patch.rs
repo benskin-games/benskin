@@ -3,6 +3,7 @@
 
 mod together;
 
+use benskin_sim::bike_kind::BikeKind;
 use bevy::{
     asset::{RenderAssetUsages, embedded_asset, embedded_path},
     light::{NotShadowCaster, NotShadowReceiver},
@@ -14,7 +15,7 @@ use bevy::{
 };
 
 use crate::{
-    bike::{self, Bike},
+    bike::{self, Bike, Fitted},
     hazard::GOAT_SIZE,
     moving::Pile,
     shade::Tree,
@@ -88,7 +89,7 @@ impl Plugin for PatchPlugin {
         }
         app.add_plugins(together::plugin)
             .add_systems(Startup, prepare)
-            .add_systems(Update, lay_them.run_if(resource_exists::<Patches>));
+            .add_systems(Update, (stretch, lay_them).chain().run_if(resource_exists::<Patches>));
     }
 }
 
@@ -224,7 +225,7 @@ fn lay_them(
     mut commands: Commands,
     patches: Res<Patches>,
     models: Query<(Entity, &Model), IsNew>,
-    bikes: Query<Entity, (With<Bike>, IsNew)>,
+    bikes: Query<(Entity, &Fitted), (With<Bike>, IsNew)>,
     piles: Query<(Entity, &Pile), IsNew>,
 ) {
     let round = |half: Vec2| {
@@ -252,10 +253,33 @@ fn lay_them(
         let is_alive = pile.0.iter().any(|piece| piece.is_alive());
         lay(entity, (!is_alive).then(|| round(UNDER_A_PILE)));
     }
-    for bike in &bikes {
-        let (name, patch, mut place) = round(Vec2::new(0.55, bike::SIZE.z * 0.62));
-        place.translation.y -= bike::SIZE.y / 2.0;
-        lay(bike, Some((name, patch, place)));
+    for (bike, fitted) in &bikes {
+        let (name, patch, _) = round(Vec2::ONE);
+        lay(bike, Some((name, patch, under(fitted.0.rides()))));
+    }
+}
+
+/// Where the patch of the player's bike lies, and how large it is.
+fn under(kind: BikeKind) -> Transform {
+    let half = bike::SIZE.z * 0.62 + kind.longer() / 2.0;
+    let mut place = raised().with_scale(Vec3::new(0.55, 1.0, half));
+    place.translation += Vec3::new(0.0, -bike::SIZE.y / 2.0, kind.longer() / 2.0);
+    place
+}
+
+type OtherBike = (With<Bike>, With<HasPatch>, Changed<Fitted>);
+
+/// Another bike of the player can be longer.
+fn stretch(
+    bikes: Query<(&Fitted, &Children), OtherBike>,
+    mut patches: Query<&mut Transform, With<Lying>>,
+) {
+    for (fitted, children) in &bikes {
+        for &child in children {
+            if let Ok(mut patch) = patches.get_mut(child) {
+                patch.set_if_neq(under(fitted.0.rides()));
+            }
+        }
     }
 }
 

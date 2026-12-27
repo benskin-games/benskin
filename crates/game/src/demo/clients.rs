@@ -1,6 +1,8 @@
 use benskin_sim::{
     bandit::{Clues, Stranger},
+    bike_kind::BikeKind,
     moving::Luggage,
+    shop::Kit,
 };
 use bevy::prelude::*;
 
@@ -13,6 +15,7 @@ use crate::{
     riders::{Traffic, Waving},
     rides::{GoesTo, Travels},
     runaway::Flees,
+    second_client::Seat,
     strangers::Cast,
 };
 
@@ -49,6 +52,10 @@ pub(super) const UNITS: &[Unit] = &[
         waits(app, Passenger::MarketTrader);
     }),
     unit("two", "A second client waits", |app, _| waits(app, Passenger::MarketTrader)),
+    unit("six", "Six clients on the giant bike", |app, scene| {
+        scene.kit = Kit::default().on(BikeKind::Giant);
+        app.add_systems(Stage, five_more.in_set(AfterTheScene));
+    }),
     unit("moves", "Someone moves house, with a whole room", |app, scene| {
         brings(app, scene, Luggage::Household);
     }),
@@ -89,6 +96,21 @@ fn waits_at(app: &mut App, passenger: Passenger, (x, z): (f32, f32)) {
         };
     app.insert_resource(Traffic { clients: 1, ..Traffic::EMPTY })
         .add_systems(Stage, stand.in_set(AfterTheScene));
+}
+
+/// They sit behind the one who is there already, and go nowhere.
+fn five_more(mut commands: Commands, bike: Single<Entity, With<Bike>>) {
+    let more = [
+        Passenger::Businesswoman,
+        Passenger::Grandfather,
+        Passenger::MarketTrader,
+        Passenger::Groom,
+        Passenger::GoatOwner,
+    ];
+    for (number, who) in more.into_iter().enumerate() {
+        let sits = (client::seated(who), Seat::after(number + 1), Travels::default());
+        commands.spawn((sits, ChildOf(*bike)));
+    }
 }
 
 fn brings(app: &mut App, scene: &mut Scene, luggage: Luggage) {

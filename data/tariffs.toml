@@ -42,7 +42,7 @@ deposit_fee = 50
 fine = 1500
 # Riding in the rain without a light.
 light_fine = 300
-# Two clients on one bike.
+# For each client after the first, on one bike.
 crowd_fine = 300
 # Riding after drinking alcohol.
 drunk_fine = 3000
@@ -68,6 +68,8 @@ finish = 15000
 trail_bike = 30000
 # A light one for the town, slower and weaker on bad roads.
 scooter = 20000
+# The long one for six clients.
+giant = 80000
 
 [theft]
 # Someone looks after the parked bike for a while.

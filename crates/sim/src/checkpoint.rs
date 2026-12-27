@@ -76,8 +76,8 @@ pub enum Fault {
     Drunk,
     /// The papers are not valid.
     Papers,
-    /// Two clients sit on the bike.
-    Crowd,
+    /// More than one client sits on the bike: this many too many.
+    Crowd(usize),
     /// The driver rides in the rain without a light.
     Light,
 }
@@ -96,7 +96,7 @@ impl Fault {
         } else if !papers_valid {
             Some(Self::Papers)
         } else if clients > 1 {
-            Some(Self::Crowd)
+            Some(Self::Crowd(clients - 1))
         } else {
             lacks_light.then_some(Self::Light)
         }
@@ -218,7 +218,7 @@ pub fn resolve(
     match (officer, response) {
         (Officer::Honest, Response::Stop) => match fault {
             None => cost(0, 5),
-            Some(Fault::Crowd) => cost(tariffs.crowd_fine, 20),
+            Some(Fault::Crowd(too_many)) => cost(tariffs.crowd_fine * too_many as i64, 20),
             Some(Fault::Light) => cost(tariffs.light_fine, 20),
             Some(Fault::Papers) => cost(fine, 20),
             // He waits until he can stand straight.

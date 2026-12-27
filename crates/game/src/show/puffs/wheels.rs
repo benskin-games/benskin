@@ -11,7 +11,7 @@ use super::{
     pool::{DUSTY_UNTIL, Load, Puffs, Rolls, dust_of, thrown_at},
 };
 use crate::{
-    bike::{self, Motorbike},
+    bike::{self, Fitted, Motorbike},
     cars::Car,
     ground::{Shape, Town},
     sky::{Air, SKY_WATER},
@@ -200,7 +200,10 @@ pub(super) fn roll(
     time: Res<Time>,
     street: Street,
     camera: Single<&Transform, Eye>,
-    mut bikes: Query<(&Transform, &LinearVelocity, &mut WetTyres), With<Motorbike>>,
+    mut bikes: Query<
+        (&Transform, &LinearVelocity, &mut WetTyres, Option<&Fitted>),
+        With<Motorbike>,
+    >,
     mut cars: Query<(&Transform, &Car, &mut WetTyres), Without<Motorbike>>,
     mut puffs: ResMut<Puffs>,
 ) {
@@ -215,9 +218,8 @@ pub(super) fn roll(
         let away = wheel.distance(camera.translation);
         street.roll(&soils, &mut puffs, coat, (wheel, ridden, tyre), (away, seconds), &mut room);
     };
-    for (bike, velocity, mut coats) in &mut bikes {
-        let half = bike::heading(bike) * (bike::WHEELBASE / 2.0);
-        let wheels = [bike.translation + half, bike.translation - half];
+    for (bike, velocity, mut coats, fitted) in &mut bikes {
+        let wheels = bike::wheels(bike, bike::kind_of(fitted));
         for ((coat, wheel), tyre) in coats.0.iter_mut().zip(wheels).zip(OF_A_BIKE) {
             roll(coat, wheel, velocity.0, tyre);
         }

@@ -88,6 +88,7 @@ impl Thing {
             Self::Bike(BikeKind::Taxi) => "Bike".into(),
             Self::Bike(BikeKind::Trail) => "TrailBike".into(),
             Self::Bike(BikeKind::Scooter) => "Scooter".into(),
+            Self::Bike(BikeKind::Giant) => "GiantBike".into(),
             Self::Driver => "Driver".into(),
             Self::Town(look) => format!("{look:?}"),
             Self::Moves(model) => format!("{model:?}"),
