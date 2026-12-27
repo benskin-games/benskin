@@ -20,7 +20,7 @@ mod planks;
 mod ways;
 
 use lanes::{Lane, OnLane};
-pub use planks::ON_PLANKS;
+pub use planks::{ON_PLANKS, PLANKS_BEHIND};
 use ways::{Choice, Turns, Ways};
 pub(crate) use ways::{careful_speed, legs};
 

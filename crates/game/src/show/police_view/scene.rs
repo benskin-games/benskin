@@ -206,3 +206,29 @@ fn rope(ground: &impl Fn(f32, f32) -> f32) -> Soup {
         .map(|at| (Vec3::new(at.x, ground(at.x, 0.0) + ROPE.y, 0.0), ROPE.y));
     Soup::tube(&path.collect::<Vec<_>>(), 6, Skin(CREAM, Stuff::Plain))
 }
+
+#[cfg(test)]
+mod tests {
+    use benskin_sim::spots::ON_PLANKS;
+    use bevy::camera::primitives::MeshAabb;
+
+    use super::*;
+
+    /// A flat stand-in as long and as wide as the branch of `models/prop-branch.glb`.
+    fn branch() -> Soup {
+        let (x, z) = (2.645, 1.207);
+        let [a, b, c, d] = [(-x, -z), (x, -z), (x, z), (-x, z)].map(|(x, z)| Vec3::new(x, 0.0, z));
+        Soup::flat(vec![([a, c, b], [1.0; 4]), ([a, d, c], [1.0; 4])])
+    }
+
+    #[test]
+    fn the_branch_on_a_boardwalk_stays_on_its_planks() {
+        let props = HashMap::from([(BRANCH, branch())]);
+        for side in [-1.0, 1.0] {
+            let scene = on_planks(side, &props, |_, _| 0.0).mesh();
+            let bounds = scene.get_aabb().unwrap();
+            // Half the width of a wide boardwalk is 1.9 m.
+            assert!(bounds.half_extents.x > ON_PLANKS && bounds.half_extents.x < 1.9, "{bounds:?}");
+        }
+    }
+}

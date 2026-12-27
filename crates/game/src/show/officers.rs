@@ -10,6 +10,7 @@ use std::f32::consts::PI;
 use benskin_sim::{
     checkpoint::{Officer, Response, WATCHED},
     noise::Hearer,
+    spots::PLANKS_BEHIND,
 };
 use bevy::prelude::*;
 
@@ -29,7 +30,7 @@ pub(crate) const BEFORE: f32 = 1.0;
 /// before the line, in metres.
 const ACCOMPLICE: (f32, f32) = (BESIDE - 0.9, -3.0);
 /// Where he stands on a boardwalk, before the line, in metres.
-const BEHIND: f32 = -4.8;
+const BEHIND: f32 = 0.6 - PLANKS_BEHIND;
 /// On the lowest tier they are models from this far, in metres: a little before the hand goes up,
 /// for the camera is behind the bike.
 const DRAWN: f32 = WATCHED + 10.0;

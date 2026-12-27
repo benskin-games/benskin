@@ -280,16 +280,22 @@ fn a_driver_meets_about_six_checks_on_ten_kilometres_of_every_map() {
 }
 
 #[test]
-fn thieves_on_a_boardwalk_leave_room_for_a_bike() {
+fn thieves_on_a_boardwalk_and_whoever_passes_them_are_on_planks() {
     let map = Map::of(Region::LakeTown, SEED);
     let places = Places::of(&map);
     let (planks, land): (Vec<&Spot>, Vec<&Spot>) = places.spots.iter().partition(|it| it.on_planks);
     println!("{} places on the planks, {} on land", planks.len(), land.len());
     assert!(planks.len() > 100 && !land.is_empty());
     for spot in planks {
-        assert!(map.waters.has_a_deck_at(spot.at.0, spot.at.1), "{spot:?}");
+        // The thieves, their bike, and the way past them: every step stands on planks.
+        for step in 0..=20_u8 {
+            let away =
+                f32::from(step) * (LENGTH.0 + PLANKS_BEHIND - 0.2) / 20.0 - PLANKS_BEHIND + 0.1;
+            for aside in [-1.8, -1.0, 0.0, ON_PLANKS, ON_PLANKS + 0.4] {
+                let (x, z) = spot.ground((away, away), (aside, aside)).middle();
+                assert!(map.waters.has_a_deck_at(x, z), "{away}, {aside}: {spot:?}");
+            }
+        }
         assert!(places.colleague(spot).is_none() && places.around(spot).is_empty(), "{spot:?}");
     }
-    // Beside the thieves, a bike and its load pass.
-    const { assert!(1.9 + ON_PLANKS - 0.35 > 2.0) };
 }
