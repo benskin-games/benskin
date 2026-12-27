@@ -1,6 +1,6 @@
 use std::path::{Path, PathBuf};
 
-use bevy::{camera::CameraProjection, ecs::system::RunSystemOnce};
+use bevy::{camera::CameraProjection, ecs::system::RunSystemOnce, light::cascade::Cascade};
 
 use super::*;
 
@@ -176,6 +176,26 @@ fn only_the_level_with_copies_leaves_the_water_out_while_the_mirrors_of_the_bike
     };
     assert!(draws_the_water(true, false) && draws_the_water(false, true));
     assert!(!draws_the_water(true, true));
+}
+
+#[test]
+fn only_the_camera_of_the_player_asks_for_shadows() {
+    let mut world = World::new();
+    let player = world.spawn(Camera3d::default()).id();
+    let small = [
+        world.spawn((Camera3d::default(), UnderWater)).id(),
+        world.spawn((Camera3d::default(), LooksAround)).id(),
+        world.spawn((Camera3d::default(), LooksBack)).id(),
+    ];
+    let step = || vec![Cascade::default(); 3];
+    let mut steps = Cascades::default();
+    steps.cascades.extend(small.into_iter().chain([player]).map(|camera| (camera, step())));
+    let sun = world.spawn(steps).id();
+    world.run_system_once(leave_out_shadows).unwrap();
+    let steps = &world.get::<Cascades>(sun).unwrap().cascades;
+    assert_eq!(steps[&player].len(), 3);
+    // The engine stops when a camera has no list at all.
+    assert!(small.iter().all(|camera| steps[camera].is_empty()));
 }
 
 #[test]
