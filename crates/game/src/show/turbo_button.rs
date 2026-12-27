@@ -2,7 +2,7 @@
 //! lies near the thumb that accelerates.
 
 use avian3d::prelude::LinearVelocity;
-use benskin_sim::riding::TOP_SPEED;
+use benskin_sim::riding::WIDE_OPEN;
 use bevy::prelude::*;
 
 use crate::{
@@ -26,8 +26,8 @@ const INSET: f32 = 3.0;
 const FROM_THE_SIDE: f32 = 72.0;
 /// Under the hints for the thumbs, and above the bar of the system.
 const FROM_THE_BOTTOM: f32 = 20.0;
-/// Room for two digits, so that the bar never changes its size.
-const DIGITS: f32 = 30.0;
+/// Room for three digits, so that the bar never changes its size.
+const DIGITS: f32 = 44.0;
 /// How long the line of the speed is, and the one of the turbo after it.
 const SPEED: f32 = 56.0;
 const CHARGE: f32 = 30.0;
@@ -198,7 +198,7 @@ fn measure(
         return;
     }
     number.0 = now.to_string();
-    let share = (f32::from(now) / KMH / TOP_SPEED).min(1.0);
+    let share = (f32::from(now) / KMH / WIDE_OPEN).min(1.0);
     for (_, mut node) in lines.iter_mut().filter(|(full, _)| **full == Full::Speed) {
         node.width = percent(100.0 * share);
     }
@@ -225,9 +225,9 @@ mod tests {
     use super::*;
 
     #[test]
-    fn the_fastest_ride_has_two_digits() {
+    fn the_fastest_ride_has_three_digits() {
         assert_eq!((kmh(0.0), kmh(10.0)), (0, 36));
-        assert!(kmh(turbo::TOP_SPEED) < 100);
+        assert!(kmh(turbo::TOP_SPEED) < 1_000);
     }
 
     #[test]

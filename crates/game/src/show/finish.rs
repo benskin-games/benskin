@@ -14,7 +14,7 @@ use bevy::{
         mesh::allocator::MeshAllocatorSettings,
         render_resource::{AsBindGroup, ShaderType},
     },
-    shader::ShaderRef,
+    shader::{ShaderRef, load_shader_library},
 };
 
 use crate::{
@@ -152,6 +152,7 @@ impl Plugin for FinishPlugin {
     fn build(&self, app: &mut App) {
         // A test has nothing to draw with.
         if app.world().contains_resource::<AssetServer>() {
+            load_shader_library!(app, "moss.wesl");
             embedded_asset!(app, "finish.wesl");
             app.add_plugins(MaterialPlugin::<Finished>::default());
         } else {
@@ -250,10 +251,12 @@ fn show_the_detail(
     let Some(shown) = paints.get(&paint.0).map(|it| &it.extension) else { return };
     let has_relief = asked.has_relief(quality::now(tier)) && shown.photos.is_some();
     let detail = if has_relief { 1.0 } else { 0.0 };
-    if shown.show.both.x != detail
-        && let Some(mut paint) = paints.get_mut(&paint.0)
-    {
-        paint.extension.show.both.x = detail;
+    // The detailed buildings have a material of their own, for the moss on their roofs.
+    let others = paints.iter().filter(|(_, it)| it.extension.show.both.x != detail);
+    for id in others.map(|(id, _)| id).collect::<Vec<_>>() {
+        if let Some(mut paint) = paints.get_mut(id) {
+            paint.extension.show.both.x = detail;
+        }
     }
 }
 

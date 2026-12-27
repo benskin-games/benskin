@@ -1,6 +1,7 @@
 //! Someone whom a bike knocks over.
 
 use super::*;
+use crate::turbo;
 
 /// Someone in the middle of the road, and a bike at full speed that is about to touch them.
 fn knocked(kind: Kind, careful: bool) -> (Party, Bike) {
@@ -55,5 +56,13 @@ fn a_bike_that_comes_back_does_not_ride_over_someone_who_lies_there() {
         party.step(&[second], STEP);
         second.along += 9.0 * STEP;
         assert!(!overlaps(&second, &party.members[0]), "{:?}", party.members[0]);
+    }
+}
+
+#[test]
+fn the_fastest_ride_never_touches_a_child() {
+    for (name, ride) in rides(turbo::TOP_SPEED, false) {
+        let ok = |who: &Who| who.is_solid() || who.may_fall();
+        assert!(ride.touched.iter().all(ok), "{name}: {ride:?}");
     }
 }

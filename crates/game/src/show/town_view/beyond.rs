@@ -14,8 +14,8 @@ use crate::{
     work::Work,
 };
 
-/// The models behind a gate load this far from it, in metres: 16 seconds on a full turbo.
-const BEFORE_A_GATE: f32 = 300.0;
+/// The models behind a gate load this far from it, in metres: 8 seconds of the fastest ride.
+const BEFORE_A_GATE: f32 = 380.0;
 
 /// The first things that a player sees on the next map.
 #[derive(Debug, Clone)]

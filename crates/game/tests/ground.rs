@@ -17,6 +17,7 @@ use benskin_sim::{
     comfort::{Comfort, Mood},
     map::{BumpKind, SpeedBump},
     relief::{Hole, Relief, Surface},
+    riding::TOWN_THROTTLE,
 };
 use bevy::{prelude::*, time::TimeUpdateStrategy};
 
@@ -128,7 +129,8 @@ fn ride_the_whole_street(throttle: f32) -> Ride {
 }
 
 static CAREFUL_RIDE: LazyLock<Ride> = LazyLock::new(|| ride_the_whole_street(CAREFUL));
-static CARELESS_RIDE: LazyLock<Ride> = LazyLock::new(|| ride_the_whole_street(1.0));
+/// At 50 km/h over every hole. Faster, a hole bends the front wheel, and the bike pulls to a side.
+static CARELESS_RIDE: LazyLock<Ride> = LazyLock::new(|| ride_the_whole_street(TOWN_THROTTLE));
 
 #[test]
 fn a_careful_ride_down_the_street_keeps_the_client_calm() {
@@ -138,7 +140,7 @@ fn a_careful_ride_down_the_street_keeps_the_client_calm() {
 }
 
 #[test]
-fn a_full_throttle_ride_down_the_street_loses_the_client() {
+fn a_fast_ride_down_the_street_loses_the_client() {
     let ride = &*CARELESS_RIDE;
     assert!(ride.end.z < END_OF_THE_STREET, "the bike only reached {}", ride.end);
     assert_eq!(ride.mood, None);
