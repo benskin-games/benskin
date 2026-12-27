@@ -106,7 +106,7 @@ table that says which key or button does what is `crates/game/src/play/bindings.
 | Gamepad lower button, held | The turbo |
 | The flame on the screen, held | The turbo, for the thumb that accelerates |
 | Gamepad left stick, down | Stand on the footrests |
-| The button with a standing man, held | The same, for the thumb that accelerates. Only a touchscreen has it, above the speed |
+| The button `Debout`, held | The same, for the thumb that accelerates. Only a touchscreen has it, above the speed, once the hints for the thumbs are gone |
 | Gamepad left stick, pressed | Sound the horn. Hold it for a long one |
 | Gamepad right stick | Look around |
 | Gamepad right stick, pressed | Look back behind the bike |
