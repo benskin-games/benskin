@@ -3,7 +3,12 @@
 
 use std::collections::HashMap;
 
-use benskin_sim::{cars::DRIVES, map::Map, quality::Level};
+use benskin_sim::{
+    breakage::is_loose,
+    cars::DRIVES,
+    map::{Map, ObjectKind},
+    quality::Level,
+};
 use bevy::prelude::*;
 
 use super::{
@@ -103,10 +108,12 @@ pub(super) fn needs(standing: &[Standing], player: Vec2, level: Level) -> HashMa
     // What flies apart in a crash, and the cars that drive, can be anywhere.
     // The light levels have no pitch that sells what wears the picture of the market.
     let is_there = |ware: &Look| !(level.is_light() && ware.is_spread_goods());
+    let flies_off = ObjectKind::ALL.into_iter().filter(|&kind| is_loose(kind));
     let anywhere = wares::PARTS
         .map(Look::Ware)
         .into_iter()
         .filter(is_there)
+        .chain(flies_off.map(|kind| Look::ObjectInDetail(kind).on(level)))
         .chain(DRIVES.map(Look::Vehicle))
         .chain(Look::off_a_terrace().filter(|_| level == Level::Full));
     let mut needs: HashMap<Look, Need> = anywhere.map(|look| (look, Need::ANY_TIME)).collect();
@@ -140,10 +147,7 @@ pub(super) fn needs_beyond(beyond: &[Beyond], player: Vec2, level: Level) -> Vec
 
 #[cfg(test)]
 mod tests {
-    use benskin_sim::{
-        clutter::Clutter,
-        map::{BuildingKind, ObjectKind},
-    };
+    use benskin_sim::{clutter::Clutter, map::BuildingKind};
 
     use super::*;
     use crate::{ground::Shape, town_view::built::all_things};

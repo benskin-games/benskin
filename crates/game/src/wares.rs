@@ -276,6 +276,9 @@ fn hit_what_stands(
         if let Part::Model(name, at) = part {
             let mut part =
                 commands.spawn(ware(name, *place, at, bike.translation, came.with_y(0.0), now));
+            if let Some(&Placed(kind)) = object {
+                part.insert(Look::ObjectInDetail(kind));
+            }
             if is_terrace {
                 part.insert(Look::OffATerrace(name));
             }

@@ -1,3 +1,5 @@
+use bevy::mesh::VertexAttributeValues;
+
 use super::*;
 use crate::street;
 
@@ -89,5 +91,40 @@ fn a_tuft_opens_to_all_sides() {
             let reach = corners.iter().map(|it| it.xz().dot(way)).fold(0.0, f32::max);
             assert!(reach > 0.15, "{pictures} pictures, seed {seed}: {reach} m to side {side}");
         }
+    }
+}
+
+/// How far the wind moves each corner, in metres.
+fn sways(mesh: Option<Mesh>) -> Vec<f32> {
+    let mesh = mesh.unwrap();
+    let Some(VertexAttributeValues::Float32x2(all)) = mesh.attribute(Mesh::ATTRIBUTE_UV_1) else {
+        panic!("a plant without wind");
+    };
+    all.iter().map(|it| it[0]).collect()
+}
+
+#[test]
+fn the_wind_is_no_stronger_for_plants_on_a_hill() {
+    let span = Span::new(0.0, 100.0);
+    let details = [Detail::Best, Detail::Good, Detail::Some, Detail::Far];
+    let on = |height: f32| {
+        let foot = Vec3::Y * height;
+        let mut all = Vec::new();
+        for pictures in [1, 3, 6] {
+            let mut tuft = Copse::default();
+            tuft.grass((foot, 1.4), (1.5, pictures), span, 3);
+            all.push(sways(tuft.mesh()));
+        }
+        for detail in details {
+            let mut rng = Rng::with_seed(3);
+            let mut wood = Thicket::default();
+            wood.undergrowth(foot, (0.8, 0.5), (span, detail), &mut rng);
+            wood.sapling(foot, (span, detail), &mut rng);
+            all.push(sways(wood.mesh()));
+        }
+        all
+    };
+    for (low, high) in on(0.0).iter().flatten().zip(on(60.0).iter().flatten()) {
+        assert!((low - high).abs() < 1e-3 && *high < 1.0, "{low} m below, {high} m on the hill");
     }
 }

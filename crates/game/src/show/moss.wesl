@@ -1,12 +1,8 @@
 // Moss on the roofs. Where it grows depends only on the place in the country, so a house keeps its moss at
 // every distance. `roof_garden/moss.rs` has the same rule, for the plants that grow on it.
 
+import benskin::show::patterns::shows;
 import benskin::show::sun_map::noise;
-
-// How much of a pattern shows whose details are this many to a metre. Below a pixel, it would crawl.
-fn shows(per_metre: f32, pixel: f32) -> f32 {
-    return 1.0 - smoothstep(0.25, 0.7, per_metre * pixel);
-}
 
 struct Moss {
     // How much of the roof it hides, from 0 to 1, and how much of the green film around it shows.

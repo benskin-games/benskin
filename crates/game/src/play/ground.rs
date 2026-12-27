@@ -26,12 +26,14 @@ use crate::{
 mod banks;
 mod dam;
 pub(crate) mod decks;
+mod far;
 mod grid;
 mod quays;
 
 pub use banks::{Banks, Span};
 pub use dam::Works;
 pub use decks::Decks;
+pub use far::far_grid;
 use grid::main_columns;
 pub use grid::{
     Grid, ROWS, SIDE_CELLS, WITH_A_STREET, columns, even, smooth_grid, stretches, yards, yards_grid,
