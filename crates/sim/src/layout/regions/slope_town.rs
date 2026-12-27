@@ -5,9 +5,10 @@
 //! low end. The market lies half way up, with the gardens of the old administration above it on the
 //! left. At the top, old houses stand close together under the forest.
 //!
-//! The foot of the mountain lifts the whole town, and three brooks cut ravines into it. Its large roads follow the real ones, turned
-//! so that the mountain is in the north. The small ones between them either follow the slope and stay
-//! level, or climb it. `docs/how-to/draw-a-town.md` says how such a town is drawn.
+//! The foot of the mountain lifts the whole town, and three brooks cut ravines into it. Its large roads
+//! follow the real ones, turned so that the mountain is in the north. The small ones between them
+//! either follow the slope and stay level, or climb it. `docs/how-to/draw-a-town.md` says how such a
+//! town is drawn.
 
 use std::sync::LazyLock;
 
