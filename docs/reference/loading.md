@@ -70,7 +70,7 @@ To add such a part, give it `OfAMap`, name it with `makes_ahead`, and ask `ThisM
 that builds the map. A part depends on the map alone. What also depends on the game, such as the homes of
 the animals, comes a little later and a few at a time.
 
-The models that show first on the next map load while the player is less than 450 m from the gate.
+The models that show first on the next map load while the player is less than 380 m from the gate.
 
 The picture never goes dark at [a gate](town-plan.md#open-gates) when the next map is ready. The ground and the far houses
 of the last map stay until the next map has made its own, which takes 60 frames or more. The code is in
