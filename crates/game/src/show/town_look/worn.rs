@@ -19,7 +19,7 @@ impl Look {
     /// Its models when a texture gives their colours, as for a vehicle or a ministry. They all wear the
     /// same one. Empty for a look with plain colours.
     pub(crate) fn textured(self) -> Vec<Worn> {
-        if matches!(self, Self::Detailed(..) | Self::OffATerrace(_)) {
+        if self != self.plain() {
             return self.in_detail().into_iter().collect();
         }
         let files = match self {

@@ -53,10 +53,10 @@ impl Look {
             Self::Building(kind, edition) | Self::Detailed(kind, edition) => {
                 building(kind, edition)
             }
-            Self::Object(kind) => object(kind),
+            Self::Object(kind) | Self::ObjectInDetail(kind) => object(kind),
             // `flora.rs` grows it.
             Self::Tree(_) => Vec::new(),
-            Self::Beside(kind) => clutter::parts(kind),
+            Self::Beside(kind) | Self::BesideInDetail(kind) => clutter::parts(kind),
             // `textured` names its model.
             Self::Vehicle(_) | Self::Quay(_) => Vec::new(),
             Self::Ware(part) | Self::OffATerrace(part) => vec![model(part)],
