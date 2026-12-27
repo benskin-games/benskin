@@ -6,14 +6,18 @@ use benskin_sim::suspension::Springs;
 use bevy::prelude::*;
 
 const GRAVITY: f32 = 9.81;
+/// Without springs, a bike flies higher and longer, and lands a little harder than the hole threw it. This
+/// is how much of that the springs take at the landing, next to what they took at the hole. Measured on
+/// flat ground, from 25 to 50 km/h.
+const LANDS: f32 = 1.2;
 
 /// The springs of this bike. Another kind of bike brings its own.
 #[derive(Component, Debug, Clone, Copy, Default, PartialEq)]
 pub struct Sprung(pub Springs);
 
 /// How much faster the wheels would move without the springs, from a hole until the bike lands, in metres
-/// per second. The hole throws it up less, so it also comes down softer: this goes from as much upwards
-/// to as much downwards, and whoever feels the road feels both jolts in full.
+/// per second. The hole throws it up less, so it also comes down softer: this goes from upwards at the hole
+/// to downwards at the landing, and whoever feels the road feels both jolts in full.
 #[derive(Component, Debug, Clone, Copy, Default, PartialEq)]
 pub struct Swallowed {
     up: f32,
@@ -26,7 +30,7 @@ pub struct Swallowed {
 impl Swallowed {
     /// The springs took this part of a hole, which threw the bike up with the rest, in metres per second.
     pub(crate) fn from_a_hole(threw: f32, took: f32) -> Self {
-        let turns = if threw > 0.0 { GRAVITY * took / threw } else { 0.0 };
+        let turns = if threw > 0.0 { GRAVITY * took * (1.0 + LANDS) / 2.0 / threw } else { 0.0 };
         Self { up: took, took, turns }
     }
 
@@ -36,7 +40,7 @@ impl Swallowed {
 
     /// The same a moment later, in the air.
     pub(crate) fn later(self, seconds: f32) -> Self {
-        Self { up: (self.up - self.turns * seconds).max(-self.took), ..self }
+        Self { up: (self.up - self.turns * seconds).max(-LANDS * self.took), ..self }
     }
 
     /// The velocity of the wheels: whoever feels the road, or breaks on it, asks for this one.
