@@ -21,6 +21,7 @@ import bevy_pbr::render::{
     mesh_view_bindings::{globals, view},
     pbr_fragment::pbr_input_from_standard_material,
     pbr_functions::apply_pbr_lighting,
+    pbr_types::PbrInput,
 };
 
 // Beyond this distance, a ring is thinner than a pixel.
@@ -43,8 +44,18 @@ fn tipped(normal: vec3<f32>, place: vec3<f32>, height: f32) -> vec3<f32> {
     return normalize(normal - steep * (STEEPEST / max(much, STEEPEST)));
 }
 
-@fragment
-fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> FragmentOutput {
+// The light of the lamps of bikes and cars on this ground.
+fn lit_by_lamps(place: vec3<f32>, normal: vec3<f32>) -> vec3<f32> {
+    var lamps = vec3(0.0);
+    for (var number = 0; number < i32(water.beams.used.x); number++) {
+        lamps += water.beams.all[number].color.rgb * thrown(water.beams.all[number], place, normal);
+    }
+    // Where the light of several lamps meets, the road never turns white.
+    return lamps / (1.0 + 0.25 * lamps);
+}
+
+// The ground before any water stands on it.
+fn bare_ground(in: VertexOutput, is_front: bool) -> PbrInput {
     var pbr_input = pbr_input_from_standard_material(in, is_front);
     let on_the_map = in.world_position.xz;
     let place = in_the_country(on_the_map);
@@ -65,6 +76,34 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
             pbr_input.material.base_color.rgb * bare, pbr_input.material.base_color.a,
         );
     }
+    return pbr_input;
+}
+
+// On a dry day. The chip keeps room for all that a shader could do, so this one knows no water. `wet.rs`
+// takes it while no rain falls and no film of water lies on the ground. The other one gives the same
+// picture then.
+@if(DRY)
+@fragment
+fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> FragmentOutput {
+    let pbr_input = bare_ground(in, is_front);
+    var out: FragmentOutput;
+@if(DULL)
+    let lit = dull_light(pbr_input);
+@if(!DULL)
+    let lit = apply_pbr_lighting(pbr_input);
+    out.color = under_the_sun(lit, pbr_input, water.shade);
+    let lamps = lit_by_lamps(in.world_position.xyz, pbr_input.N);
+    out.color += vec4(pbr_input.material.base_color.rgb * lamps, 0.0);
+    out.color = developed(out.color, in.world_position.xyz);
+    return out;
+}
+
+@if(!DRY)
+@fragment
+fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> FragmentOutput {
+    var pbr_input = bare_ground(in, is_front);
+    let on_the_map = in.world_position.xz;
+    let place = in_the_country(on_the_map);
     let to_eye = view.world_position.xyz - in.world_position.xyz;
 
     let far = length(to_eye);
@@ -134,23 +173,18 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     // Muddy water that runs is too rough to mirror much.
     let mirror = mirrors(dot(pbr_input.N, eye)) * max(stands, 0.12 * damp) * (1.0 - 0.62 * stream.covers);
     let ray = reflect(-eye, pbr_input.N);
-    var lamps = vec3(0.0);
     var streaks = vec3(0.0);
-    for (var number = 0; number < i32(water.beams.used.x); number++) {
-        let beam = water.beams.all[number];
-        lamps += beam.color.rgb * thrown(beam, in.world_position.xyz, pbr_input.N);
-        if damp > 0.0 {
+    if damp > 0.0 {
+        for (var number = 0; number < i32(water.beams.used.x); number++) {
+            let beam = water.beams.all[number];
             streaks += beam.color.rgb * streak(beam, in.world_position.xyz, ray);
         }
-    }
-    if damp > 0.0 {
         for (var number = 0; number < i32(water.beams.used.y); number++) {
             let gleam = water.beams.gleams[number];
             streaks += gleam.color.rgb * gleaming(gleam, in.world_position.xyz, ray);
         }
     }
-    // Where the light of several lamps meets, the road never turns white.
-    lamps /= 1.0 + 0.25 * lamps;
+    let lamps = lit_by_lamps(in.world_position.xyz, pbr_input.N);
     out.color += vec4(pbr_input.material.base_color.rgb * lamps, 0.0);
     var above = sky_in(ray);
     if stands > 0.0 {

@@ -31,6 +31,7 @@ pub mod decks_view;
 pub(crate) mod dome;
 pub(crate) mod draw_order;
 pub mod driver_view;
+pub(crate) mod dry_ground;
 pub mod duck;
 pub(crate) mod dull_light;
 pub(crate) mod eddies;
