@@ -175,6 +175,7 @@ fn build_card<W: Bundle, F: Bundle>(
         Item::Padlock => "icons/padlock.png",
         Item::Finish => "icons/finish.png",
         Item::TrailBike => "icons/trail.png",
+        Item::Scooter => "icons/scooter.png",
     };
     let card = Node {
         // The cards share the room, whatever their words need.

@@ -2,7 +2,7 @@
 //! colleagues look after a bike. A bike that is not the player's own has a dull paint.
 
 mod buttons;
-mod stolen_trail;
+mod stolen_bike;
 
 use std::f32::consts::PI;
 
@@ -46,7 +46,7 @@ impl Plugin for TheftViewPlugin {
             Update,
             (
                 dress_the_thief,
-                (dress_the_stolen_bike, stolen_trail::make, dress_the_stands)
+                (dress_the_stolen_bike, stolen_bike::make, dress_the_stands)
                     .run_if(resource_exists::<Bikes>),
                 show_the_stands,
                 dull_the_paint,
@@ -112,7 +112,7 @@ fn dress_the_stolen_bike(
                 let mut place = stolen_bike.spawn((place, Visibility::default()));
                 match stolen.kind {
                     BikeKind::Taxi => _ = bikes.ridden(STOLEN).map(|it| _ = place.with_child(it)),
-                    BikeKind::Trail => _ = place.with_child(stolen_trail::of(&assets)),
+                    kind => _ = place.with_child(stolen_bike::of(kind, &assets)),
                 }
             });
     }

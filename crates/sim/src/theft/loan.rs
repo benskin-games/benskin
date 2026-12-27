@@ -40,10 +40,11 @@ impl Loan {
         matches!(self, Self::OldBike { waits } if waits.has(item))
     }
 
-    /// The same for a driver on this kind of bike: the owner lends an old taxi, never the trail bike.
+    /// The same for a driver on this kind of bike: the owner lends an old taxi, never
+    /// another bike.
     #[must_use]
     pub fn on(self, kind: BikeKind) -> Self {
-        if kind == BikeKind::Trail { Self::None } else { self }
+        if kind == BikeKind::Taxi { self } else { Self::None }
     }
 
     /// Share of the top speed that the bike still reaches.
@@ -71,11 +72,11 @@ impl Loan {
     ) -> Outcome {
         match self {
             Self::None => *self = Self::OldBike { waits: *kit },
-            // A trail bike that he bought in the meantime waits beside his usual bike.
-            Self::OldBike { waits } if kit.has(Item::TrailBike) => {
-                *waits = waits.with(Item::TrailBike).on(waits.rides());
+            // The bikes that he bought in the meantime wait beside his usual one.
+            Self::OldBike { waits } => {
+                let bikes = Item::ALL.into_iter().filter(|it| it.bike().is_some() && kit.has(*it));
+                *waits = bikes.fold(*waits, Kit::with).on(waits.rides());
             }
-            Self::OldBike { .. } => {}
         }
         *kit = Kit::default();
         let paid = tariffs.theft.lent_bike;
@@ -179,5 +180,18 @@ mod tests {
             // He rides again what he rode when the first thief came.
             assert_eq!(kit.rides() == BikeKind::Trail, before);
         }
+    }
+
+    #[test]
+    fn a_thief_never_makes_one_of_three_bikes_disappear() {
+        let tariffs = tariffs();
+        let mut wallet = Wallet { cash: 1_000_000, mobile: 0 };
+        let (mut kit, mut loan) = (Kit::default().with(Item::TrailBike), Loan::default());
+        loan.lose_the_bike(&mut kit, &mut wallet, &tariffs);
+        kit = kit.with(Item::Scooter);
+        loan.lose_the_bike(&mut kit, &mut wallet, &tariffs);
+        assert!(loan.keeps(Item::TrailBike) && loan.keeps(Item::Scooter));
+        assert!(loan.buy_back(Pays::Cash, &mut kit, &mut wallet, &tariffs).is_some());
+        assert_eq!(kit, Kit::default().with(Item::Scooter).with(Item::TrailBike));
     }
 }

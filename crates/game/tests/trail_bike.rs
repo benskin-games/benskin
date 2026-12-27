@@ -1,4 +1,4 @@
-//! Swaps the bike of the player for the trail bike and back, without a window.
+//! Swaps the bike of the player for his other bikes and back, without a window.
 
 use std::{
     collections::BTreeSet,
@@ -165,4 +165,17 @@ fn a_broken_trail_bike_keeps_its_own_high_mudguard() {
     // The bike looks towards `-z`. Its lamp is at the front, and hangs a little to one side.
     let glass = shapes.iter().find(|shape| shape.0 == Part::Headlamp).unwrap().1;
     assert!(glass.z < -0.5 && glass.x.abs() < 0.12, "{glass}");
+}
+
+#[test]
+fn the_lamp_of_a_broken_scooter_hangs_high_in_its_handlebar() {
+    let mut app = game();
+    let world = app.world_mut();
+    world.query::<&mut Damage>().iter_mut(world).for_each(|mut damage| damage.0 = Broken::ALL);
+    ride(&mut app, Kit::default().on(BikeKind::Scooter));
+    let shapes = smashed(&mut app);
+    assert!(shapes.iter().all(|shape| shape.0 != Part::Mudguard), "{shapes:?}");
+    let glass = shapes.iter().find(|shape| shape.0 == Part::Headlamp).unwrap().1;
+    let high = glass.y + bike::SIZE.y / 2.0;
+    assert!(glass.z < -0.4 && glass.x.abs() < 0.12 && high > 0.9 && high < 1.1, "{glass}");
 }

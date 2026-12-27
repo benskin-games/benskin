@@ -61,6 +61,15 @@ impl Springs {
         absorbs: 6.5,
     };
 
+    /// A scooter: small wheels fall deeper into a hole, and its springs are as short as the usual ones.
+    pub const SMALL_WHEELS: Self = Self {
+        front: Strut { gives: 0.08, hangs: 0.06, swing: 13.0, calm: 0.4 },
+        rear: Strut { gives: 0.058, hangs: 0.05, swing: 15.0, calm: 0.4 },
+        passes: 0.7,
+        felt: 1.25,
+        absorbs: 3.0,
+    };
+
     /// How a kick that throws the wheels up splits, in metres per second: what still throws the bike up,
     /// and what the springs swallow.
     #[must_use]
@@ -110,6 +119,15 @@ mod tests {
     #[test]
     fn the_clients_of_a_usual_bike_feel_what_they_always_felt() {
         assert_eq!(Springs::default().felt, 1.0);
+    }
+
+    #[test]
+    fn small_wheels_feel_every_hole_more() {
+        let [taxi, small] = [Springs::TAXI, Springs::SMALL_WHEELS];
+        let kick = pothole_kick(TOP_SPEED);
+        let [usual, thrown] = [taxi, small].map(|springs| springs.split(kick).0);
+        assert!(thrown > usual && thrown < kick, "{thrown} against {usual} m/s");
+        assert!(small.felt > taxi.felt && small.absorbs < taxi.absorbs);
     }
 
     #[test]

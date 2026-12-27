@@ -58,12 +58,24 @@ impl Frame {
         mudguard_slides: false,
     };
 
+    /// The light scooter with small wheels: `player-scooter.glb`.
+    pub const SCOOTER: Self = Self {
+        wheels: [0.24; 2],
+        swingarm: 0.363,
+        slopes: 0.138,
+        shock: 0.289,
+        shock_share: 0.87,
+        lift: 0.0,
+        mudguard_slides: true,
+    };
+
     /// How the model of this kind of bike is built.
     #[must_use]
     pub const fn of(kind: BikeKind) -> Self {
         match kind {
             BikeKind::Taxi => Self::TAXI,
             BikeKind::Trail => Self::TRAIL,
+            BikeKind::Scooter => Self::SCOOTER,
         }
     }
 

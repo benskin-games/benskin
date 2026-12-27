@@ -56,16 +56,18 @@ impl Account<'_, '_> {
         match goods {
             Goods::Repair => bike.broken.is_empty(),
             Goods::OwnBike => !bike.loan.is_old(),
-            // There is always the other bike to take, unless it waits at the scrapyard.
-            Goods::Object(item @ Item::TrailBike) => !bike.kit.has(item) && bike.loan.keeps(item),
+            // There is always another bike to take, unless it waits at the scrapyard.
+            Goods::Object(item) if item.bike().is_some() => {
+                !bike.kit.has(item) && bike.loan.keeps(item)
+            }
             Goods::Object(item) => bike.kit.has(item),
         }
     }
 
-    /// The bike that the player would leave on, when they have two and look at them.
+    /// The bike that the player would leave on, when they look at one that they have.
     pub(super) fn swaps_to(&self, goods: Goods) -> Option<BikeKind> {
-        let kit = (goods == Goods::Object(Item::TrailBike)).then(|| self.bike().kit)?;
-        kit.swapped().map(Kit::rides)
+        let Goods::Object(item) = goods else { return None };
+        self.bike().kit.swapped(item).map(Kit::rides)
     }
 
     /// The whole price, in FCFA.
