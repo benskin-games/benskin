@@ -211,7 +211,7 @@ whole model:
 The pitches of a market stand side by side. There the whole food shows up to 4 m on Medium, 12 m on
 Strong and 20 m on Full. On Medium, its light copy shows up to 9 m.
 
-On Medium, houses on stilts and houses of boards change to their far look at 90 m, not 130 m: on a lake
+On Medium, houses on stilts and houses of boards change to their far look at 90 m, not 130 m. On a lake,
 nothing hides them. The whole model of a house on stilts shows up to 30 m.
 
 On Full, some buildings show a detailed model with a picture 4096 pixels wide. They do so at every distance, so
