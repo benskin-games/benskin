@@ -32,6 +32,9 @@ const BROKEN_PLACE: Vec3 = Vec3::new(-0.031, 0.176, 0.060);
 const TRAIL_LAMP: (f32, Vec3) = (0.86, Vec3::new(-0.125, 0.295, 0.052));
 /// The same for the lamp of the scooter, which is high in the cover of its handlebar.
 const SCOOTER_LAMP: (f32, Vec3) = (0.72, Vec3::new(-0.110, 0.473, 0.046));
+/// Where the broken glass of the lamp of the tricycle is, and its broken mirror: both are on its body.
+const KEKE_LAMP: Vec3 = Vec3::new(-0.147, 0.073, 0.060);
+const KEKE_MIRROR: Vec3 = Vec3::new(-0.329, 0.104, 0.347);
 /// The parts of the bike that another shape replaces, and the number of its mesh in the file.
 const REPLACED: [(Part, &str, usize); 4] = [
     (Part::Seat, "seat", 0),
@@ -189,9 +192,11 @@ fn mend(
 fn broken_place(kind: BikeKind, part: Part) -> Option<Transform> {
     match (kind, part) {
         // The torn seat is as short as the usual one.
-        (BikeKind::Giant, Part::Seat) => None,
+        (BikeKind::Giant | BikeKind::Keke | BikeKind::Cargo, Part::Seat) => None,
         // The shape is that of a low mudguard over a large wheel.
-        (BikeKind::Trail | BikeKind::Scooter, Part::Mudguard) => None,
+        (BikeKind::Trail | BikeKind::Scooter | BikeKind::Keke, Part::Mudguard) => None,
+        (BikeKind::Keke, Part::Headlamp) => Some(Transform::from_translation(KEKE_LAMP)),
+        (BikeKind::Keke, Part::Mirror) => Some(Transform::from_translation(KEKE_MIRROR)),
         (BikeKind::Trail | BikeKind::Scooter, Part::Headlamp) => {
             let (smaller, place) = if kind == BikeKind::Trail { TRAIL_LAMP } else { SCOOTER_LAMP };
             Some(Transform::from_translation(place).with_scale(Vec3::splat(smaller)))

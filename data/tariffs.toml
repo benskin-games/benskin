@@ -70,6 +70,10 @@ trail_bike = 30000
 scooter = 20000
 # The long one for six clients.
 giant = 80000
+# The yellow tricycle: three clients under a roof.
+keke = 60000
+# The blue tricycle with a steel box for heavy loads. A proposal: nobody accepted it yet.
+cargo = 70000
 
 [theft]
 # Someone looks after the parked bike for a while.
@@ -99,9 +103,12 @@ juice = 300
 piece = 100
 # A large pig from the market.
 animal = 500
+# A full sack or a fridge, which only goes in the box of a tricycle. A proposal: nobody accepted it yet.
+heavy = 250
 # Kept back for a thing that fell and stayed on the road.
 lost = 800
 lost_animal = 2500
+lost_heavy = 1500
 
 [poles]
 # The crew of the power company puts a fallen pole up at once.

@@ -275,9 +275,11 @@ fn think(ways: Res<WaysHome>, life: Res<Life>, mut there: Query<&mut Together>) 
 }
 
 type OnWheels<'w, 's> = (
-    Query<'w, 's, (&'static Transform, &'static avian3d::prelude::LinearVelocity), Bikes>,
+    Query<'w, 's, OneBike, Bikes>,
     Query<'w, 's, (&'static Transform, &'static Car), Without<Townsperson>>,
 );
+type OneBike =
+    (&'static Transform, &'static avian3d::prelude::LinearVelocity, Option<&'static bike::Fitted>);
 type Bikes = (RealBike, Without<Townsperson>, Without<Car>);
 type Others = (Or<(With<Hears>, With<OnFoot>)>, NotThem);
 type NotThem = (Without<Townsperson>, Without<ChildOf>, Without<Car>);
@@ -309,11 +311,14 @@ pub(crate) fn live(
         velocity: ((place.rotation * Vec3::Z).xz() * car.speed()).into(),
         half_width: car.half().x,
     });
-    let bikes = bikes.iter().filter(|(place, _)| is_near(place)).map(|(place, velocity)| Vehicle {
-        at: place.translation.xz().into(),
-        velocity: velocity.xz().into(),
-        half_width: bike::SIZE.x / 2.0,
-    });
+    let bikes =
+        bikes.iter().filter(|(place, ..)| is_near(place)).map(|(place, velocity, fitted)| {
+            Vehicle {
+                at: place.translation.xz().into(),
+                velocity: velocity.xz().into(),
+                half_width: bike::half_width(bike::kind_of(fitted)),
+            }
+        });
     let vehicles: Vec<_> = bikes.chain(cars).collect();
     let stands = |it: &&Vehicle| Vec2::from(it.velocity).length() < STANDS;
     let on_foot = others.iter().filter(|at| is_near(at)).map(|at| (0, at.translation.xz().into()));

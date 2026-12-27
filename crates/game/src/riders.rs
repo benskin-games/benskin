@@ -6,6 +6,7 @@ use std::f32::consts::PI;
 
 use avian3d::prelude::*;
 use benskin_sim::{
+    bike_kind::BikeKind,
     contact::{Wobble, touch_shock},
     traffic::{Choice, Manner, Rider, Signals},
 };
@@ -247,7 +248,7 @@ pub(crate) fn load_behind(manner: Manner) -> f32 {
 
 /// The bike, as wide as its load.
 fn collider(manner: Manner) -> Collider {
-    bike::collider_with_a_load(2.0 * manner.half_width(), load_behind(manner), 0.0)
+    bike::collider_with_a_load(2.0 * manner.half_width(), load_behind(manner), BikeKind::Taxi)
 }
 
 /// `look` decides the rider and the colour of the bike.

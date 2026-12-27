@@ -38,7 +38,7 @@ mod trees;
 
 pub(crate) use copse::{Copse, Nursery, Seen};
 pub(crate) use forest::{Stand, Thicket};
-pub(crate) use leafy::{Album, FloraPlugin, Leafy, PlantPaint, Portrait};
+pub(crate) use leafy::{Album, FloraPlugin, Leafy, PlantPaint, Portrait, Turning, Wind};
 pub(crate) use net::{Net, holds};
 use plant::Plant;
 pub(crate) use roof::{OnRoof, RoofNursery, RoofPlants};
