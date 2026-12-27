@@ -4,8 +4,10 @@
 //! as a sine, so the same seed gives the same street everywhere. Lengths are in metres.
 
 use crate::{
-    map::{Area, Behind, BumpKind, Hill, Map, STRIP, SpeedBump, Street, WORN, quality, smooth},
-    water::{Bridge, Waters},
+    map::{
+        Area, Behind, BumpKind, Hill, Land, Map, STRIP, SpeedBump, Street, WORN, quality, smooth,
+    },
+    water::{Quay, Waters},
 };
 
 mod cover;
@@ -18,6 +20,7 @@ mod road;
 mod sides;
 
 pub use cover::Cover;
+pub use hills::{Deck, FLAT};
 pub use hole::Hole;
 use nearby::Nearby;
 pub(crate) use patterns::noise;
@@ -65,6 +68,8 @@ const KEPT_BESIDE_A_ROAD: (f32, f32) = (5.0, 8.0);
 const WET_AROUND: f32 = 0.5;
 /// How far outside a part of the ground its slopes are looked for.
 const ASKED_AROUND: f32 = 3.0;
+/// The same for hills: a bridge asks at its ends, and the flat ground at its corners.
+const HILLS_AROUND: f32 = 40.0;
 
 /// What covers the ground.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -94,6 +99,7 @@ pub struct Relief {
     waters: Waters,
     /// What lifts the ground.
     hills: Vec<Hill>,
+    land: Option<Land>,
     /// Small parts of the ground of a whole map, which answer faster.
     nearby: Option<Nearby>,
     /// The ground of the maps behind the gates.
@@ -118,7 +124,8 @@ impl Relief {
     pub fn of(map: &Map) -> Self {
         let uneven = Self::uneven(map.seed, map.bumps.clone()).on_hills(map.hills.clone());
         let nearby = Some(Nearby::default());
-        Self { streets: map.streets.clone(), waters: map.waters.clone(), nearby, ..uneven }
+        let (streets, waters) = (map.streets.clone(), map.waters.clone());
+        Self { streets, waters, land: map.land.clone(), nearby, ..uneven }
     }
 
     /// The same ground inside `area`, faster to ask: it forgets what is too far to matter there.
@@ -139,7 +146,10 @@ impl Relief {
             streets: self.streets.iter().filter(near).copied().collect(),
             has_streets: self.has_streets || !self.streets.is_empty(),
             waters: self.waters.within(&asked),
-            hills: self.hills.iter().filter(|hill| hill.touches(&asked)).copied().collect(),
+            hills: {
+                let around = asked.grown(HILLS_AROUND);
+                self.hills.iter().filter(|hill| hill.touches(&around)).copied().collect()
+            },
             nearby: None,
             behind: self.behind.within(&asked, Self::within),
             ..self.clone()
@@ -158,12 +168,16 @@ impl Relief {
         if let Some(near) = self.near(x, z) {
             return near.height(x, z);
         }
-        self.behind.mixed((x, z), || self.own_height(x, z), |it, x, z| it.height(x, z))
+        self.behind.mixed_heights((x, z), || self.own_height(x, z), |it, x, z| it.height(x, z))
     }
 
     fn own_height(&self, x: f32, z: f32) -> f32 {
-        if self.waters.is_built_over(x, z) {
-            return Bridge::HEIGHT;
+        if let Some(bridge) = self.waters.bridge_at(x, z) {
+            let (along, across) = bridge.locate(x, z);
+            return self.deck(bridge).height(along, across);
+        }
+        if self.waters.has_a_quay_at(x, z) {
+            return Quay::HEIGHT;
         }
         self.own_ground(x, z)
     }
@@ -174,7 +188,7 @@ impl Relief {
         if let Some(near) = self.near(x, z) {
             return near.ground(x, z);
         }
-        self.behind.mixed((x, z), || self.own_ground(x, z), |it, x, z| it.ground(x, z))
+        self.behind.mixed_heights((x, z), || self.own_ground(x, z), |it, x, z| it.ground(x, z))
     }
 
     fn own_ground(&self, x: f32, z: f32) -> f32 {
@@ -185,7 +199,7 @@ impl Relief {
     /// Height the ground would have without its holes: at the centre of a hole, that of its rim.
     #[must_use]
     pub fn rim(&self, x: f32, z: f32) -> f32 {
-        self.behind.mixed((x, z), || self.own_rim(x, z), |it, x, z| it.rim(x, z))
+        self.behind.mixed_heights((x, z), || self.own_rim(x, z), |it, x, z| it.rim(x, z))
     }
 
     fn own_rim(&self, x: f32, z: f32) -> f32 {
@@ -269,7 +283,7 @@ impl Relief {
 
     /// Height of the ground without any hole.
     fn unbroken(&self, x: f32, z: f32) -> f32 {
-        self.lifted(x, z) + self.unevenness(x, z)
+        self.own_lifted(x, z) + self.unevenness(x, z)
     }
 
     /// The ground as if every place was on a road: how far a street reaches is in `sides`.

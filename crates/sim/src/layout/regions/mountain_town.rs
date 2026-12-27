@@ -9,20 +9,20 @@
 //!
 //! `scripts/town/nkongsamba.py` draws the streets, and `data/towns/nkongsamba.toml` has them.
 
+use std::sync::LazyLock;
+
 use super::{Area, Field, Gate, Plan, Point, Region, Standing, Zone, drawn, ground_beside};
 use crate::{
-    map::{BuildingKind, BumpKind, Hill, Layout, Place, PlaceKind, SpeedBump},
+    map::{self, BuildingKind, BumpKind, Land, Layout, Place, PlaceKind, SpeedBump},
     soil::Soil,
 };
 
 /// Every street of the town.
 const STREETS: &str = include_str!("../../../../../data/towns/nkongsamba.toml");
 
-/// The plateau, and the hill of the cathedral. The ground is level again before the edge of the map.
-const HILLS: [Hill; 2] = [
-    Hill { middle: (-215.0, -260.0), radius: 170.0, height: 12.0 },
-    Hill { middle: (208.0, -202.0), radius: 125.0, height: 8.0 },
-];
+/// Its ridges and valleys, and the brooks in them.
+const LAND: &str = include_str!("../../../../../data/relief/mountain-town.toml");
+static GROUND: LazyLock<Option<Land>> = LazyLock::new(|| Land::drawn(LAND).ok());
 
 /// What people built at one spot each.
 pub(super) const STANDING: [Standing; 15] = {
@@ -94,8 +94,9 @@ pub(super) fn plan() -> Plan {
         lanes,
         kiosk: Some((16.0, 66.0)),
         workshop: Some((-16.0, -24.0)),
-        hills: HILLS.to_vec(),
-        rivers: Vec::new(),
+        hills: Vec::new(),
+        land: GROUND.clone(),
+        rivers: map::brooks(LAND).unwrap_or_default(),
     }
 }
 
@@ -141,19 +142,57 @@ mod tests {
     use super::*;
     use crate::{
         destination::Destinations,
-        map::{Building, Life, Lot, Map, Street},
-        relief::Relief,
+        map::{Building, Hill, Life, Lot, Map, Street},
     };
 
+    /// The two heights of each short part of a line on the map, and how long that part is.
+    fn climbs(map: &Map, from: Point, to: Point) -> Vec<(f32, f32, f32)> {
+        let length = (to.0 - from.0).hypot(to.1 - from.1);
+        let steps = (length / 5.0).ceil().max(1.0);
+        let up = |step: u16| {
+            let share = f32::from(step) / steps;
+            map.lifts(from.0 + (to.0 - from.0) * share, from.1 + (to.1 - from.1) * share)
+        };
+        (0..steps as u16).map(|step| (up(step), up(step + 1), length / steps)).collect()
+    }
+
     #[test]
-    fn no_hill_leaves_a_step_at_the_edge_of_the_ground() {
+    fn a_tired_engine_climbs_every_street() {
         let map = Map::of(Region::MountainTown, 21);
-        let relief = Relief::of(&map);
-        for (from, to) in map.outline() {
-            for step in 0..=20u8 {
-                let share = f32::from(step) / 20.0;
-                let at = |one: f32, other: f32| one + (other - one) * share;
-                assert_eq!(relief.lifted(at(from.0, to.0), at(from.1, to.1)), 0.0);
+        for street in &map.streets {
+            for (from, to, length) in climbs(&map, street.from, street.to) {
+                let steep = (to - from).abs() / length;
+                assert!(steep < Hill::STEEPEST, "{steep} on {:?}", street.from);
+            }
+        }
+    }
+
+    #[test]
+    fn houses_stand_in_the_valleys_and_up_on_the_ridges() {
+        let map = Map::of(Region::MountainTown, 21);
+        let ups = map.buildings().into_iter().map(|it| it.area.middle());
+        let mut ups: Vec<f32> = ups.map(|(x, z)| map.lifts(x, z)).collect();
+        ups.sort_by(f32::total_cmp);
+        let (low, high) = (ups[ups.len() / 20], ups[ups.len() * 19 / 20]);
+        assert!(high - low > 30.0, "from {low} to {high} m");
+    }
+
+    #[test]
+    fn every_brook_runs_down_and_none_of_its_water_leans() {
+        let map = Map::of(Region::MountainTown, 21);
+        assert_eq!(map.waters.rivers.len(), 5);
+        for river in &map.waters.rivers {
+            for ends in river.points().windows(2) {
+                for (from, to, _) in climbs(&map, ends[0], ends[1]) {
+                    assert!(to < from + 0.02, "the water climbs from {from} to {to} m at {ends:?}");
+                }
+                let [(x, z), (to_x, to_z)] = [ends[0], ends[1]];
+                let length = (to_x - x).hypot(to_z - z);
+                let aside = |away: f32| {
+                    map.lifts(x - (to_z - z) / length * away, z + (to_x - x) / length * away)
+                };
+                let leans = (aside(2.0) - aside(-2.0)).abs() / 4.0;
+                assert!(leans < 0.08, "it leans by {leans} at {ends:?}");
             }
         }
     }
