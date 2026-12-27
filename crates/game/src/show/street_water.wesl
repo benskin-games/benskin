@@ -161,3 +161,9 @@ const BRIGHT_SIDE: vec2<f32> = vec2<f32>(0.8, 0.6);
 fn glitter(eye: vec3<f32>, normal: vec3<f32>, ray: vec3<f32>) -> f32 {
     return clamp(1.0 + 3.5 * (eye.y - ray.y) + 5.0 * dot(normal.xz, BRIGHT_SIDE), 0.3, 2.2);
 }
+
+// The share of the sun or the moon that still shines back from wet ground. Clouds hide both while it
+// rains: without this, the moon turns a whole street white.
+fn through_the_clouds(rain: f32) -> f32 {
+    return 1.0 - 0.8 * smoothstep(0.0, 0.3, rain);
+}

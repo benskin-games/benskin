@@ -16,6 +16,8 @@ pub struct Join {
     pub(super) gate: Gate,
     /// From the metres of the next map to those of this one.
     pub(super) laid: Laid,
+    /// How much higher the zero of the next map lies than that of this one, in metres.
+    rise: f32,
     /// The border between the two maps. Both have the same one.
     border: Border,
 }
@@ -52,7 +54,8 @@ impl Join {
         let (at, inwards) =
             back.map_or((gate.at, gate.inwards), |it| (laid.out(it.at), laid.turned(it.inwards)));
         let inwards = [bend, -bend].map(|turn| Laid { at: (0.0, 0.0), turn }.turned(inwards));
-        Self { gate, laid, border: Border { at, inwards, is_own } }
+        let rise = gate.to.zero() - map.region.zero();
+        Self { gate, laid, rise, border: Border { at, inwards, is_own } }
     }
 
     /// How far behind the border at the gate a place is, in metres: below 0 on this map.
@@ -105,6 +108,12 @@ impl Join {
     #[must_use]
     pub fn laid(&self) -> Laid {
         self.laid
+    }
+
+    /// How much higher the zero of the next map lies than that of this one, in metres.
+    #[must_use]
+    pub fn rise(&self) -> f32 {
+        self.rise
     }
 
     /// The part of the next map that holds all of this area, if any of it can belong there.

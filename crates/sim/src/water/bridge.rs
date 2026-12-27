@@ -138,6 +138,14 @@ impl Bridge {
         (x + along * ahead_x - across * ahead_z, z + along * ahead_z + across * ahead_x)
     }
 
+    /// How far along it from its middle a place is, and how far on its right.
+    #[must_use]
+    pub fn locate(&self, x: f32, z: f32) -> Point {
+        let ((at_x, at_z), (ahead_x, ahead_z)) = (self.at, self.ahead);
+        let (x, z) = (x - at_x, z - at_z);
+        (x * ahead_x + z * ahead_z, z * ahead_x - x * ahead_z)
+    }
+
     /// The ground under each of its two rails.
     #[must_use]
     pub fn rails(&self) -> [Lot; 2] {

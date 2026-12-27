@@ -80,6 +80,17 @@ The kiosk stands beside the crossroads, across from a monument that shows from f
 landmark of the centre. The workshop stands beside the main street at `z` = -240. Both
 are off the road. A client who runs away stays in the street where they jumped off.
 
+## The repair shops
+
+Besides the workshop on its main street, each town has two to ten more repair shops, and each road between two
+towns has three. The village in the forest has none. In the large town, the next one is about 210 m away on
+average and never more than 550 m, in a straight line. All of them have the same counter, prices and hours, and a
+mechanic. A shop counts as someone who looks after a parked bike.
+
+`crates/sim/src/layout/repair_shops.rs` lists them. To add one, add a line: the middle of its ground, and which
+way it looks. Nobody builds in front of it. The tests in `map/tests/repair_shops.rs` fail when a pole, a vehicle or
+a house closes the way from the road to the counter. `just demo place garage` starts in front of one.
+
 ## The fishing village
 
 It lies in the south-east, on pale sand, around `x` = 530 and `z` = 640. Its look comes from photos of
@@ -433,8 +444,8 @@ The large town has six:
 - Uphill, a bike pulls harder in a lower gear, and wins back 60% of what the slope takes. So a tired
   engine still starts there. The bank of a brook counts as a slope, so high grass
   on it stops nobody. The bumps of a road do not count as a hill.
-- A hill that reaches any water would leave a step there. In the large town, so would a hill at the edge
-  of the ground: its bank is level.
+- Water on a hill runs down with it, and so do its banks and bridges. In the large town, a hill at the edge
+  of the ground would leave a step: the bank there is level.
 - A building on a hill stands as high as the ground at its front, so its door is free. A base of stones
   fills what is open under its lower side, and the hill covers the foot of its upper side.
 - In the large town, the hill of the hill quarter is the roundest. On a rounder one, the pieces of the
@@ -443,6 +454,17 @@ The large town has six:
 - Nobody lays goods beside the road where a hill is steep.
 - Where the ground of the large town falls more than 10 cm under a house, only a `HillHouse` stands. Its
   model has a base and stairs of its own, and stands by the first step of those.
+
+## Land
+
+The mountain town has a `Land` in `Map::land`: ridges and valleys under the whole map, shaped by five brooks.
+[Shape the land of a map](../how-to/shape-the-land.md) says how to make one.
+
+- Its houses stand between 5 m and 65 m above the zero of the map. No street climbs by more than 10%.
+- It is a grid of heights 20 m apart. Between them the ground is round everywhere, so the pieces of the roads
+  meet.
+- Each map counts heights from its own zero, and `Region::zero` says how high that is above the sea. Whoever
+  rides through a gate keeps the same height above the ground.
 
 ## Grass
 

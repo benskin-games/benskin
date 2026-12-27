@@ -59,12 +59,20 @@ impl Errand {
     }
 }
 
+type Mechanic = (
+    Entity,
+    &'static AtWork,
+    &'static GlobalTransform,
+    &'static Transform,
+    Option<&'static Errand>,
+);
+
 /// He comes when money made the broken parts fewer.
 pub(super) fn notice_the_repair(
     mut commands: Commands,
     mut paid: MessageReader<Paid>,
     bike: Single<(&Transform, &Damage), With<Bike>>,
-    workers: Query<(Entity, &AtWork, &GlobalTransform)>,
+    workers: Query<Mechanic, Without<Bike>>,
     mut before: Local<usize>,
 ) {
     let (bike, damage) = *bike;
@@ -73,11 +81,12 @@ pub(super) fn notice_the_repair(
     if paid.read().count() == 0 || broken >= was {
         return;
     }
-    for (body, work, place) in
-        workers.iter().filter(|(_, work, _)| work.post.who == Worker::Mechanic)
-    {
-        let he = place.translation();
-        let errand = Errand::to(bike, he, work.post.place(), KNEELS_DOWN + WORKS_FOR);
+    let mechanics = workers.iter().filter(|it| it.1.post.who == Worker::Mechanic);
+    for (body, _, seen, place, errand) in mechanics {
+        let he = seen.translation();
+        // He may still be busy with the last repair.
+        let home = errand.map_or(*place, |errand| errand.home);
+        let errand = Errand::to(bike, he, home, KNEELS_DOWN + WORKS_FOR);
         if errand.to.distance(he.xz()) < COMES {
             commands.entity(body).insert(errand);
         }
@@ -97,7 +106,7 @@ pub(super) fn mend(
     models: Query<Option<&Standing>, With<Model>>,
 ) {
     for ((body, mut errand, mut place, workshop), children) in &mut bodies {
-        // Only the mechanic is a part of his workplace, which is not turned.
+        // Only the mechanic of the main street is a part of his workplace, which is not turned.
         let workshop = workshop.and_then(|it| workshops.get(it.parent()).ok());
         let base = workshop.map_or(Vec3::ZERO, |it| it.translation);
         let left = bike.translation.distance(errand.bike) > LEFT;

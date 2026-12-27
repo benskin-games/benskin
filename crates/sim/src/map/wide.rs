@@ -325,6 +325,19 @@ impl<T> Behind<T> {
         if share >= 1.0 { there } else { own() + (there - own()) * share }
     }
 
+    /// The same for a height, in metres: each map counts them from its own zero.
+    pub(crate) fn mixed_heights(
+        &self,
+        (x, z): Place,
+        own: impl Fn() -> f32,
+        next: impl Fn(&T, f32, f32) -> f32,
+    ) -> f32 {
+        let there = self.0.iter().find_map(|(join, it)| Some((join, it, join.there((x, z))?)));
+        let Some((join, it, ((there_x, there_z), share))) = there else { return own() };
+        let there = next(it, there_x, there_z) + join.rise();
+        if share >= 1.0 { there } else { own() + (there - own()) * share }
+    }
+
     /// Each map behind a gate that has a part of this area, and that part.
     pub(crate) fn parts<'a>(
         &'a self,

@@ -143,7 +143,7 @@ pub(super) fn build(
                 .into_iter()
                 .chain((0..MOST_VISITED).map(Sign::Visited))
                 .chain((0..MOST_ROOMS).map(Sign::Room))
-                .chain([Sign::Counter, Sign::Home, Sign::RepairShop, Sign::Asked])
+                .chain(signs::wanted(&town.0))
                 .chain((0..SEATS).map(Sign::Destination))
                 .chain([Sign::Picked, Sign::Bike, Sign::Driver]);
             for sign in signs {
@@ -294,7 +294,7 @@ pub(super) fn build_over(mut commands: Commands, assets: Res<AssetServer>) {
                 (Says::Asked, Sign::Asked),
                 (Says::Picked, Sign::Picked),
                 (Says::Visited, Sign::Visited(0)),
-                (Says::RepairShop, Sign::RepairShop),
+                (Says::RepairShop, Sign::RepairShop(0)),
                 (Says::Washer, Sign::Washer(Vec2::ZERO)),
                 (Says::Counter, Sign::Counter),
                 (Says::Home, Sign::Home),

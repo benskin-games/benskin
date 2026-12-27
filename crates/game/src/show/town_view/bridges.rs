@@ -9,7 +9,7 @@ use crate::{
 
 /// Gives each bridge its model. The bridge itself keeps its size, so its model is a child.
 pub(super) fn build(mut commands: Commands, bridges: Query<(Entity, &Span), Added<Span>>) {
-    for (entity, Span(bridge)) in &bridges {
+    for (entity, Span(bridge, _)) in &bridges {
         let look = BridgeLook::of(bridge);
         let place = Transform::from_scale(look.stretched(bridge));
         commands.entity(entity).insert_if_new(Visibility::default()).with_child((
@@ -47,8 +47,9 @@ mod tests {
     fn the_model_of_a_bridge_stands_where_the_bridge_does() {
         let bridge = street::map().waters.bridges[0];
         let mut world = World::new();
-        let place = Span(bridge).place();
-        world.spawn((Span(bridge), place));
+        let span = Span(bridge, street::relief().deck(&bridge));
+        let place = span.place();
+        world.spawn((span, place));
         world.run_system_once(build).unwrap();
         let model = world.query_filtered::<Entity, With<Look>>().single(&world).unwrap();
         let found = world.run_system_once(move |wholes: Wholes| wholes.place_of(model)).unwrap();
