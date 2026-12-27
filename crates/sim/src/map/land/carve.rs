@@ -30,11 +30,19 @@ const LEVELS_OVER: f32 = 75.0;
 pub(super) struct Drawn {
     /// The height above the sea that is zero on the map.
     zero: f32,
+    /// How high its hills stand over their valleys, as a share of old ones.
+    #[serde(default = "old")]
+    flanks: f32,
     pub(super) low: Place,
     high: Place,
     brooks: Vec<Water>,
     valleys: Vec<Water>,
     level: Vec<Level>,
+}
+
+/// The share of old hills.
+fn old() -> f32 {
+    1.0
 }
 
 /// Water that shapes the ground, from its start to its end.
@@ -81,7 +89,7 @@ impl Drawn {
             (self.low.0 + column as f32 * STEP, self.low.1 + row as f32 * STEP)
         };
         let mut heights: Vec<f32> =
-            (0..columns * rows).map(|at| height(&pieces, place(at))).collect();
+            (0..columns * rows).map(|at| height(&pieces, self.flanks, place(at))).collect();
         cut_what_is_steep(&mut heights, columns);
         for level in &self.level {
             level.press(&mut heights, place);
@@ -145,7 +153,7 @@ impl Level {
 }
 
 /// The height of a place. All water around it pulls it to its own height, the nearest by far most.
-fn height(pieces: &[Piece], (x, z): Place) -> f32 {
+fn height(pieces: &[Piece], flanks: f32, (x, z): Place) -> f32 {
     let (mut pulls, mut water, mut nears) = (0.0, 0.0, 0.0);
     for piece in pieces {
         let (here_x, here_z) = (x - piece.from.0, z - piece.from.1);
@@ -163,16 +171,17 @@ fn height(pieces: &[Piece], (x, z): Place) -> f32 {
     }
     let nearest = ((1.33 / nears).sqrt().sqrt() - 9.0).max(0.0);
     let swell = |seed: u32, length: f32| noise(seed, x / length, z / length);
-    let flank = flank(nearest * (1.0 + 0.25 * swell(1, 330.0))) * (1.0 + 0.35 * swell(2, 1000.0));
-    water / pulls + flank + 1.2 * swell(3, 140.0) * (nearest / 80.0).min(1.0)
+    let flank = flank(nearest * (1.0 + 0.25 * swell(1, 330.0)), TOP * flanks)
+        * (1.0 + 0.35 * swell(2, 1000.0));
+    water / pulls + flank + flanks * 1.2 * swell(3, 140.0) * (nearest / 80.0).min(1.0)
 }
 
-/// How high a flank is this far from the flat ground beside its water.
-fn flank(away: f32) -> f32 {
+/// How high a flank is this far from the flat ground beside its water, on the way to the back of the hill.
+fn flank(away: f32, top: f32) -> f32 {
     let near = away.min(EASES);
     let high = FLANK * (near * near / (2.0 * EASES) + (away - EASES).max(0.0));
-    let over = (high / TOP - 0.45).max(0.0) / 0.55;
-    if over == 0.0 { high } else { TOP * (0.45 + 0.55 * over / (1.0 + 0.6 * over)) }
+    let over = (high / top - 0.45).max(0.0) / 0.55;
+    if over == 0.0 { high } else { top * (0.45 + 0.55 * over / (1.0 + 0.6 * over)) }
 }
 
 /// Cuts off what is too steep. The low ground stays, so that all water still runs down.
