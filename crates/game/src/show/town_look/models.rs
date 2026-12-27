@@ -56,7 +56,7 @@ impl Look {
             Self::Object(kind) => object(kind),
             // `flora.rs` grows it.
             Self::Tree(_) => Vec::new(),
-            Self::Beside(kind) => clutter::parts(kind),
+            Self::Beside(kind) | Self::BesideInDetail(kind) => clutter::parts(kind),
             // `textured` names its model.
             Self::Vehicle(_) | Self::Quay(_) => Vec::new(),
             Self::Ware(part) => vec![model(part)],

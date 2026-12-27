@@ -67,7 +67,7 @@ const NEVER_OPENED = [
   FINE_PEOPLE,
   new RegExp(`^models/(${ONLY_LIGHT.join("|")})\\.glb$`),
   // The detailed buildings show on a computer only: `detailed_on` in `show/town_look/detailed.rs`.
-  /^models\/building-.+-fine(-light\.glb|\.glb|\.jpg)$/,
+  /^models\/(building|beside)-.+-fine(-light\.glb|\.glb|\.jpg)$/,
 ];
 
 /** Whether a phone needs this file or folder, given from the folder of the assets on. */

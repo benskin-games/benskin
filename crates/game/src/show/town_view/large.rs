@@ -74,7 +74,7 @@ pub(super) fn load(
                 settings.asset_usage = RenderAssetUsages::MAIN_WORLD;
             })
             .load(format!("models/{model}.jpg"));
-        shrinking.replace(shown.clone(), file.clone());
+        shrinking.replace_with_large(shown.clone(), file.clone());
         coming.push((file, shown));
     }
 }

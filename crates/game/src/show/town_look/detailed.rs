@@ -4,7 +4,7 @@
 use bevy::prelude::Transform;
 
 use super::{Look, Part, Reach, Worn};
-use benskin_sim::{map::BuildingKind, quality::Level};
+use benskin_sim::{clutter::Clutter, map::BuildingKind, quality::Level};
 
 /// Each plain model with a detailed one, that one, and its light copy, which wears the same picture.
 const DETAILED: [[&str; 3]; 18] = [
@@ -67,6 +67,28 @@ const FOUNDATION: f32 = 0.9;
 /// The models of the stalls, by the number of their look.
 const STALLS: [&str; 2] = ["building-stall-food", "building-stall-cloth"];
 
+/// The things beside a house, each group with one detailed model for all of them.
+const BESIDE: [(Clutter, [&str; 2]); 18] = [
+    (Clutter::Sand, ["beside-sand-fine", "beside-sand-fine-light"]),
+    (Clutter::Blocks, ["beside-blocks-fine", "beside-blocks-fine-light"]),
+    (Clutter::Concrete, ["beside-concrete-fine", "beside-concrete-fine-light"]),
+    (Clutter::Scaffold, ["beside-scaffold-fine", "beside-scaffold-fine-light"]),
+    (Clutter::Rubble, ["beside-rubble-fine", "beside-rubble-fine-light"]),
+    (Clutter::Carpentry, ["beside-carpentry-fine", "beside-carpentry-fine-light"]),
+    (Clutter::Sofas, ["beside-sofas-fine", "beside-sofas-fine-light"]),
+    (Clutter::Gate, ["beside-gate-fine", "beside-gate-fine-light"]),
+    (Clutter::Sewing, ["beside-sewing-fine", "beside-sewing-fine-light"]),
+    (Clutter::Pots, ["beside-pots-fine", "beside-pots-fine-light"]),
+    (Clutter::Rubbish, ["beside-rubbish-fine", "beside-rubbish-fine-light"]),
+    (Clutter::Container, ["beside-container-fine", "beside-container-fine-light"]),
+    (Clutter::Machines, ["beside-machines-fine", "beside-machines-fine-light"]),
+    (Clutter::Ashes, ["beside-ashes-fine", "beside-ashes-fine-light"]),
+    (Clutter::Bin, ["beside-bin-fine", "beside-bin-fine-light"]),
+    (Clutter::Flowers, ["beside-flowers-fine", "beside-flowers-fine-light"]),
+    (Clutter::Fence, ["beside-fence-fine", "beside-fence-fine-light"]),
+    (Clutter::Wash, ["beside-wash-fine", "beside-wash-fine-light"]),
+];
+
 /// From how far the detailed models show. Beyond the first distance, a pixel is as wide as what the
 /// light copy leaves out.
 pub(super) const REACH: Reach = Reach { whole: 45.0, middle: 880.0 };
@@ -82,15 +104,21 @@ impl Look {
             Self::Building(kind, edition) if self.in_detail().is_some() => {
                 Self::Detailed(kind, edition)
             }
+            Self::Beside(kind) if self.in_detail().is_some() => Self::BesideInDetail(kind),
             Self::Ware(model) => overturned(model).unwrap_or(self),
             _ => self,
         }
     }
 
-    /// The detailed model of a building, and where it stands.
+    /// The detailed model of a building or of the things beside one, and where it stands.
     pub(super) fn in_detail(self) -> Option<Worn> {
-        let (Self::Building(kind, edition) | Self::Detailed(kind, edition)) = self else {
-            return None;
+        let (kind, edition) = match self {
+            Self::Building(kind, edition) | Self::Detailed(kind, edition) => (kind, edition),
+            Self::Beside(kind) | Self::BesideInDetail(kind) => {
+                let (_, files) = BESIDE.into_iter().find(|it| it.0 == kind)?;
+                return Some(Worn { files, place: Transform::IDENTITY });
+            }
+            _ => return None,
         };
         if kind == BuildingKind::HillHouse {
             let files = *ON_THE_HILL.get(usize::from(edition))?;
@@ -104,14 +132,14 @@ impl Look {
 
     /// The model whose large picture is in a file of its own, beside it.
     pub(crate) fn large_picture(self) -> Option<&'static str> {
-        let Self::Detailed(..) = self else { return None };
-        Some(self.in_detail()?.files[0])
+        if self == self.plain() { None } else { Some(self.in_detail()?.files[0]) }
     }
 
-    /// The building that this look shows in detail, or the look itself.
+    /// What this look shows in detail, or the look itself.
     pub(crate) fn plain(self) -> Self {
         match self {
             Self::Detailed(kind, edition) => Self::Building(kind, edition),
+            Self::BesideInDetail(kind) => Self::Beside(kind),
             _ => self,
         }
     }
@@ -155,6 +183,15 @@ mod tests {
     }
 
     #[test]
+    fn things_beside_a_house_are_detailed_on_the_highest_level() {
+        let sand = Look::Beside(Clutter::Sand);
+        assert_eq!(sand.on(Level::Full), Look::BesideInDetail(Clutter::Sand));
+        assert_eq!(sand.on(Level::Full).plain(), sand);
+        assert_eq!(sand.on(Level::Strong), sand);
+        assert_eq!(sand.on(Level::Full).last_seen(Level::Full), sand.last_seen(Level::Full));
+    }
+
+    #[test]
     fn an_overturned_stall_keeps_its_look() {
         for (model, edition) in STALLS.into_iter().zip(0..) {
             let standing = Look::Building(BuildingKind::Stall, edition);
@@ -172,6 +209,9 @@ mod tests {
         }
         for [whole, _] in ON_THE_HILL {
             assert!(shown.iter().any(|it| it.files[0] == whole), "no house shows {whole}");
+        }
+        for (kind, [whole, _]) in BESIDE {
+            assert!(shown.iter().any(|it| it.files[0] == whole), "no {kind:?} shows {whole}");
         }
         for (kind, edition, [whole, _]) in TOGETHER {
             assert!(

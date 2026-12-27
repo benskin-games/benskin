@@ -52,3 +52,13 @@ test("each detailed building has its large picture beside it, which a phone does
     assert.ok(!isForAPhone(`models/${name}.jpg`), name);
   }
 });
+
+test("each detailed group beside a house has its three files, which a phone does not get", () => {
+  const list = readFileSync(join(game, "src/show/town_look/detailed.rs"), "utf8");
+  const groups = [...list.matchAll(/"(beside-[a-z-]+-fine)"/g)].map(([, name]) => name);
+  assert.ok(groups.length > 10);
+  for (const file of groups.flatMap((name) => [`${name}.glb`, `${name}.jpg`, `${name}-light.glb`])) {
+    assert.ok(models.includes(file), file);
+    assert.ok(!isForAPhone(`models/${file}`), file);
+  }
+});
