@@ -37,7 +37,8 @@ fn of_a_lamp(number: u32, place: vec3<f32>, normal: vec3<f32>, is_spot: bool) ->
     return (*lamp).color_inverse_square_range.rgb * strength;
 }
 
-fn dull_light(it: PbrInput) -> vec4<f32> {
+// All that reaches this place from every side.
+fn falls_on(it: PbrInput) -> vec3<f32> {
     var direct = vec3(0.0);
     for (var number = 0u; number < lights.n_directional_lights; number++) {
         let light = &lights.directional_lights[number];
@@ -55,6 +56,39 @@ fn dull_light(it: PbrInput) -> vec4<f32> {
 
     let around = lights.ambient_color.rgb * FROM_THE_SKY
         + FROM_THE_GROUND * (0.5 - 0.5 * it.N.y) * light_probes.intensity_for_view;
+    return (direct / PI + around) * view.exposure;
+}
+
+fn dull_light(it: PbrInput) -> vec4<f32> {
     let color = it.material.base_color;
-    return vec4(color.rgb * (direct / PI + around) * view.exposure, color.a);
+    return vec4(color.rgb * falls_on(it), color.a);
+}
+
+// The same for what may shine: people, bikes and small things. The sun leaves a bright spot on paint and
+// metal, and they mirror the sky a little. A lamp leaves no spot.
+fn glossy_light(it: PbrInput) -> vec4<f32> {
+    let color = it.material.base_color;
+    let metal = it.material.metallic;
+    let mirrored = mix(0.16 * it.material.reflectance * it.material.reflectance, color.rgb, metal);
+    let rough = max(it.material.perceptual_roughness, 0.1);
+    let wide = rough * rough * rough * rough;
+    var spot = 0.0;
+    var sun = vec3(0.0);
+    if lights.n_directional_lights > 0u {
+        let light = &lights.directional_lights[0];
+        let to_sun = (*light).direction_to_light;
+        let between = normalize(to_sun + it.V);
+        let along = max(dot(it.N, between), 0.0);
+        let near = along * along * (wide - 1.0) + 1.0;
+        let across = max(dot(to_sun, between), 0.0);
+        // A short form of the light of the engine: Karis, Optimizing PBR for Mobile, 2015.
+        spot = wide / (4.0 * near * near * max(across * across, 0.1) * (rough + 0.5) * PI);
+        sun = (*light).color.rgb * max(dot(it.N, to_sun), 0.0);
+    }
+    let up = 0.5 + 0.5 * reflect(-it.V, it.N).y;
+    let sky = lights.ambient_color.rgb * FROM_THE_SKY * up
+        + FROM_THE_GROUND * (1.0 - up) * light_probes.intensity_for_view;
+    let shine = mirrored * (sun * spot + sky * (1.0 - 0.5 * rough)) * view.exposure;
+    let own = it.material.emissive.rgb * mix(1.0, view.exposure, it.material.emissive.a);
+    return vec4(color.rgb * (1.0 - metal) * falls_on(it) + shine + own * color.a, color.a);
 }
