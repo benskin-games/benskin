@@ -108,7 +108,7 @@ struct Basin {
 
 /// Cells along each side of the moving water, and their width in metres: on a weak chip, and on the
 /// others.
-const COARSE: (usize, f32) = (128, 0.1);
+const COARSE: (usize, f32) = (64, 0.2);
 const FINE: (usize, f32) = (256, 0.0625);
 /// The middle of the moving water is this far ahead of the camera, in metres. The camera is 8 m
 /// behind the bike. `street_water.wesl` has it too.
