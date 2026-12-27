@@ -27,6 +27,7 @@ pub mod dam_view;
 pub mod dashboard;
 pub mod decks_view;
 pub(crate) mod dome;
+pub(crate) mod draw_order;
 pub mod driver_view;
 pub mod duck;
 pub(crate) mod eddies;
