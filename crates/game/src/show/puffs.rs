@@ -81,6 +81,7 @@ impl Plugin for PuffsViewPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<Puffs>()
             .init_resource::<Seeds>()
+            .add_message::<AssetEvent<Mesh>>()
             .register_required_components::<Motorbike, WetTyres>()
             .register_required_components::<Car, WetTyres>()
             .add_systems(Startup, prepare)
