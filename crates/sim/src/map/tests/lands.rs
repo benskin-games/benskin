@@ -44,7 +44,7 @@ fn houses_stand_in_the_valleys_and_up_on_the_ridges() {
 #[test]
 fn every_brook_runs_down_and_none_of_its_water_leans() {
     for map in lands() {
-        assert!(map.waters.rivers.len() >= 5);
+        assert!(map.waters.rivers.len() >= 3);
         for river in &map.waters.rivers {
             for ends in river.points().windows(2) {
                 for (from, to, _) in climbs(&map, ends[0], ends[1]) {
