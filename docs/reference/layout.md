@@ -910,7 +910,7 @@ past has to come back.
 
 The signs `map-*.png` in `crates/game/assets/icons` are `icons/map-*.svg` of `benskin-assets`, drawn at 96
 by 96 pixels.
-`get-off.png`, `get-on.png`, `kick.png`, `flame.png` and `stand.png` are the icons of the same names, at the same size.
+`get-off.png`, `get-on.png`, `kick.png` and `flame.png` are the icons of the same names, at the same size.
 `money.png` is `icons/money.svg`, drawn at 64 by 64 pixels.
 `bike-parts.png` holds eleven drawings of `icons/bike*.svg` side by side, each 128 by 128 pixels, in white
 instead of `wall_cream`, because the game gives the colour.
