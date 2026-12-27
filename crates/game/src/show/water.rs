@@ -3,11 +3,15 @@
 use benskin_sim::quality::Level;
 use bevy::{
     asset::{RenderAssetUsages, embedded_asset, embedded_path},
+    ecs::system::SystemParam,
     image::{ImageAddressMode, ImageSampler, ImageSamplerDescriptor},
     mesh::MeshTag,
     pbr::{ExtendedMaterial, MaterialExtension},
     prelude::*,
-    render::render_resource::{AsBindGroup, Extent3d, ShaderType, TextureDimension, TextureFormat},
+    render::{
+        render_resource::{AsBindGroup, Extent3d, ShaderType, TextureDimension, TextureFormat},
+        renderer::RenderDevice,
+    },
     shader::ShaderRef,
 };
 
@@ -212,6 +216,26 @@ fn choose(tier: Option<Res<QualityChoice>>, mut mirror: ResMut<Mirror>) {
 /// A smaller change of the weather is not seen, and costs an upload.
 const SMALLEST_CHANGE: f32 = 0.004;
 
+/// Everything drawn with one kind of water.
+#[derive(SystemParam)]
+struct Drawn<'w, 's, Water: Material> {
+    seen: Query<'w, 's, &'static ViewVisibility, With<MeshMaterial3d<Water>>>,
+    chip: Option<Res<'w, RenderDevice>>,
+}
+
+impl<Water: Material> Drawn<'_, '_, Water> {
+    /// Whether no camera sees any of this water. Then a new copy of its material can wait. A game
+    /// that draws nothing never finds out what a camera sees.
+    fn is_out_of_sight(&self) -> bool {
+        self.chip.is_some() && nobody_sees(self.seen.iter())
+    }
+}
+
+fn nobody_sees<'a>(water: impl Iterator<Item = &'a ViewVisibility>) -> bool {
+    let mut water = water.peekable();
+    water.peek().is_some() && water.all(|seen| !seen.get())
+}
+
 /// Shows the weather, the waves and the mirror on the water of the puddles, of the road and of the
 /// rivers.
 fn show(
@@ -219,9 +243,9 @@ fn show(
     tier: Option<Res<QualityChoice>>,
     (basin, mirror, riders): (Option<Res<Basin>>, Res<Mirror>, Res<Riders>),
     (pools, earth, rivers): (Res<Pools>, Res<Earth>, Res<Rivers>),
-    mut puddles: ResMut<Assets<Pool>>,
+    (mut puddles, pools_drawn): (ResMut<Assets<Pool>>, Drawn<Pool>),
     mut grounds: ResMut<Assets<Wet>>,
-    mut open: ResMut<Assets<OpenWater>>,
+    (mut open, rivers_drawn): (ResMut<Assets<OpenWater>>, Drawn<OpenWater>),
 ) {
     let whole = |share: f32| (share / SMALLEST_CHANGE).round() * SMALLEST_CHANGE;
     let gloss = Gloss {
@@ -245,13 +269,15 @@ fn show(
         }
     }
     let next = Ripples { surface, gloss, mirror: mirror.picture.clone(), waves };
-    if puddles.get(&pools.material).is_some_and(|pool| pool.extension != next)
+    if !pools_drawn.is_out_of_sight()
+        && puddles.get(&pools.material).is_some_and(|pool| pool.extension != next)
         && let Some(mut pool) = puddles.get_mut(&pools.material)
     {
         pool.extension = next.clone();
     }
     let flows = open.get(&rivers.0).map(|water| water.extension.with(next.clone()));
     if let Some(flows) = flows
+        && !rivers_drawn.is_out_of_sight()
         && open.get(&rivers.0).is_some_and(|water| water.extension != flows)
         && let Some(mut water) = open.get_mut(&rivers.0)
     {
@@ -335,6 +361,14 @@ mod tests {
         let image = world.resource::<Assets<Image>>().get(picture).unwrap();
         let pixels = image.data.as_ref().unwrap();
         pixels.chunks_exact(4).all(|pixel| pixel == [128, 128, 0, 255])
+    }
+
+    #[test]
+    fn water_waits_only_while_no_camera_sees_any_of_it() {
+        let (hidden, seen) = (ViewVisibility::HIDDEN, ViewVisibility::VISIBLE);
+        assert!(!nobody_sees([].iter()), "water that is not there yet");
+        assert!(nobody_sees([hidden, hidden].iter()));
+        assert!(!nobody_sees([hidden, seen].iter()));
     }
 
     #[test]

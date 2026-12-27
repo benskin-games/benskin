@@ -153,6 +153,10 @@ fn spawn(
 /// The seed of the day that the clouds belong to, and the hour a moment ago.
 type LastSeen = Option<(u64, f32)>;
 
+/// How long the picture of the sky stays the same on a light level, in seconds. Each change of it is an
+/// upload, and the clouds are slow.
+const SKY_WAITS: f32 = 0.1;
+
 /// The dome follows the player, and shows the hour and the weather.
 pub(crate) fn color(
     time: Res<Time>,
@@ -160,7 +164,7 @@ pub(crate) fn color(
     (days, seeds): (Option<Res<DaysBefore>>, Option<Res<Seeds>>),
     tier: Option<Res<QualityChoice>>,
     camera: Single<&Transform, (Eye, Without<Dome>)>,
-    (mut heavens, mut clouds_of): (ResMut<Assets<Heaven>>, Local<LastSeen>),
+    (mut heavens, mut clouds_of, mut waited): (ResMut<Assets<Heaven>>, Local<LastSeen>, Local<f32>),
     mut domes: Query<(&MeshMaterial3d<Heaven>, &mut Transform), With<Dome>>,
 ) {
     let days = days.map(|days| *days).unwrap_or_default();
@@ -171,20 +175,30 @@ pub(crate) fn color(
     let before = clouds_of.replace((today, day.hour()));
     let is_other = before.is_none_or(|(seen, hour)| seen != today && hour < SEES_THE_MORNING);
     let fresh = is_other.then(|| anywhere(today));
-    let steps = quality::now(tier).settings().cloud_steps;
-    let turn = turn.map_or(Vec2::X, |it| it.back());
+    let level = quality::now(tier);
+    let steps = level.settings().cloud_steps;
+    let turn = turn.map_or(Vec2::X, |it| it.back()).extend(0.0).extend(0.0);
+    let flash = lightning::at(time.elapsed_secs(), air.rain(), &seeds);
+    *waited += time.delta_secs();
+    let may_wait = level.is_light() && fresh.is_none() && *waited < SKY_WAITS;
+    let seconds = if may_wait { 0.0 } else { std::mem::take(&mut *waited) };
     for (material, mut place) in &mut domes {
         place.translation = camera.translation;
+        // Lightning and a turn of the map are never late.
+        let is_same =
+            |look: &Look| (look.flash, look.flash_at, look.turn) == (flash.0, flash.1, turn);
+        if may_wait && heavens.get(&material.0).is_some_and(|heaven| is_same(&heaven.look)) {
+            continue;
+        }
         let Some(mut heaven) = heavens.get_mut(&material.0) else { continue };
         let [drift, living] = fresh.unwrap_or([heaven.look.drift, heaven.look.living]);
-        let drift = drifted(drift, air.wind(), time.delta_secs());
-        let living = living + Vec4::from((BENDS, EDGES)) * time.delta_secs();
+        let drift = drifted(drift, air.wind(), seconds);
+        let living = living + Vec4::from((BENDS, EDGES)) * seconds;
         let hour = Daylight::at(day.hour());
         heaven.look = Look { drift, living, ..Look::of(&hour, &light, &air) };
         heaven.look.steps = f32::from(steps);
-        heaven.look.turn = turn.extend(0.0).extend(0.0);
-        (heaven.look.flash, heaven.look.flash_at) =
-            lightning::at(time.elapsed_secs(), air.rain(), &seeds);
+        heaven.look.turn = turn;
+        (heaven.look.flash, heaven.look.flash_at) = flash;
     }
 }
 
