@@ -46,6 +46,7 @@ use crate::{
     theft::night::NightPlugin,
     theft_view::TheftButtonsPlugin,
     tired::TiredPlugin,
+    town_name::TownNamePlugin,
     travel,
     travel_view::TravelViewPlugin,
     turbo_button::TurboButtonPlugin,
@@ -146,7 +147,7 @@ fn build_with<Store: TextStore>(store: impl Fn(&str) -> Store, graphics: WgpuSet
     if fullscreen::platform_offers() {
         app.add_plugins(FullscreenPlugin);
     }
-    app.add_plugins(TravelViewPlugin);
+    app.add_plugins((TravelViewPlugin, TownNamePlugin));
     app.add_plugins(BikePlatePlugin);
     // Not through `store`: the command looks in the folder of this device, also beside a demo.
     #[cfg(not(target_arch = "wasm32"))]

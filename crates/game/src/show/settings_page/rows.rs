@@ -65,6 +65,7 @@ impl Row {
         // The last one of the game, so one step up from the first.
         Self::Controls,
         Self::Shakes,
+        Self::Dashboard(Item::TownName),
     ];
 
     pub(super) fn label(self, language: Language) -> &'static str {

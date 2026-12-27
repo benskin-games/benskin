@@ -4,7 +4,7 @@ use super::BuildingKind;
 
 impl BuildingKind {
     /// Every kind.
-    pub const ALL: [Self; 149] = [
+    pub const ALL: [Self; 150] = [
         Self::House,
         Self::Villa,
         Self::Kitchen,
@@ -112,6 +112,7 @@ impl BuildingKind {
         Self::ScrapGate,
         Self::PartsShop,
         Self::MechanicShed,
+        Self::RepairShop,
         Self::QuayCrane,
         Self::YardCrane,
         Self::Containers,

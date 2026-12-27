@@ -12,6 +12,7 @@ mod hills;
 mod large_town;
 pub(crate) mod quarters;
 pub(crate) mod regions;
+pub(crate) mod repair_shops;
 mod waters;
 
 pub(crate) use hills::HILLS;
@@ -37,7 +38,9 @@ pub(crate) fn standing(region: Region) -> impl Iterator<Item = Standing> {
         .into_iter()
         .chain(quarters::standing())
         .filter(move |_| region == Region::LargeTown);
-    quarters.chain(regions::standing(region).iter().copied())
+    quarters
+        .chain(regions::standing(region).iter().copied())
+        .chain(repair_shops::standing(region).iter().copied())
 }
 
 /// The plants of the fields of a map, whether there is room for them or not.

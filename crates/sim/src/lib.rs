@@ -22,6 +22,7 @@ pub mod contact;
 pub mod country;
 pub mod crash;
 pub mod crossing;
+pub mod dam;
 pub mod day;
 pub mod destination;
 pub mod dirt;

@@ -35,6 +35,8 @@ const CHARGE: f32 = 30.0;
 const LINE: f32 = 5.0;
 /// How much of the colour an empty line keeps.
 const EMPTY: f32 = 0.25;
+/// How wide the whole bar is at most.
+const WIDTH: f32 = 260.0;
 /// From metres per second to kilometres per hour.
 const KMH: f32 = 3.6;
 
@@ -149,12 +151,20 @@ fn show(
 }
 
 /// Whether the bar is on the left: beside the thumb that accelerates, or away from the small map.
-fn is_on_the_left(thumbs: bool, halves: Halves, dashboard: &Dashboard) -> bool {
+pub(crate) fn is_on_the_left(thumbs: bool, halves: Halves, dashboard: &Dashboard) -> bool {
     if thumbs {
         halves.swapped
     } else {
         dashboard.map && dashboard.map_place == MapPlace::BottomRight
     }
+}
+
+/// The part of the screen that the bar takes, for whatever must stay clear of it.
+pub(crate) fn bar_area(screen: Vec2, on_the_left: bool) -> Rect {
+    let size = Vec2::new(WIDTH, THUMB + 2.0 * INSET);
+    let left = if on_the_left { FROM_THE_SIDE } else { screen.x - FROM_THE_SIDE - size.x };
+    let corner = Vec2::new(left, screen.y - FROM_THE_BOTTOM - size.y);
+    Rect::from_corners(corner, corner + size)
 }
 
 fn place(

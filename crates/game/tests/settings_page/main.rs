@@ -72,6 +72,7 @@ mod page;
 mod picture_mode;
 mod pull;
 mod screen;
+mod town_name;
 mod turbo;
 
 const SCREEN: Vec2 = Vec2::new(844.0, 390.0);

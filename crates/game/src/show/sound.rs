@@ -1,6 +1,7 @@
 //! What the player hears. Anything in the game asks for a sound with the message [`Heard`].
 //!
-//! [`ride`] turns what happens to the bike into sounds. [`street`] plays the ones that never stop:
+//! [`ride`] turns what happens to the bike into sounds, `crashes` the hits, and `cries` the fright of
+//! those who hear them. [`street`] plays the ones that never stop:
 //! the engine, the street, the weather and the radio of the bars. [`water`] says how loud the rivers
 //! and the sea are.
 
@@ -14,6 +15,8 @@ use crate::{
     settings_page::Page,
 };
 
+mod crashes;
+mod cries;
 mod list;
 pub mod ride;
 pub mod street;
@@ -129,6 +132,8 @@ impl Plugin for SoundPlugin {
             .add_message::<AppLifecycle>()
             .add_plugins((
                 ride::RideSoundsPlugin,
+                crashes::CrashSoundsPlugin,
+                cries::CriesPlugin,
                 street::StreetSoundsPlugin,
                 water::WaterSoundsPlugin,
             ))

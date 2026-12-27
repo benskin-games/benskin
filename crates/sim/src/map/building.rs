@@ -228,6 +228,8 @@ pub enum BuildingKind {
     PartsShop,
     /// The open shed of a mechanic.
     MechanicShed,
+    /// A repair shop: a driver repairs the bike at its counter.
+    RepairShop,
     /// The high crane that takes containers off the ships.
     QuayCrane,
     /// The crane on tyres that stands over the containers of the yard.

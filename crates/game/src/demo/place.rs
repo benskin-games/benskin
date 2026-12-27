@@ -29,6 +29,10 @@ pub(super) const UNITS: &[Unit] = &[
     unit("workshop", "The repair shop", |_, scene| {
         scene.start = before(scene.region, |map| map.workshop);
     }),
+    unit("garage", "A repair shop away from the main street", |_, scene| {
+        scene.start =
+            before(scene.region, |map| map.repair_shops().find(|it| map.workshop != Some(*it)));
+    }),
     unit("washer", "Someone who washes bikes beside the road", |_, scene| {
         scene.start = beside_a_washer(scene.region);
     }),
@@ -47,6 +51,10 @@ pub(super) const UNITS: &[Unit] = &[
     }),
     unit("police-check", "The road between two quarters", |_, scene| {
         scene.start = named(scene.region, PlaceKind::PoliceCheck);
+    }),
+    unit("dam", "The unfinished dam at the end of the lake", |_, scene| {
+        scene.region = Region::FirstRoad;
+        scene.start = before(scene.region, |_| Some((-600.0, 950.0)));
     }),
     unit("estate", "Villas along smooth streets", |_, scene| {
         scene.start = named(scene.region, PlaceKind::HousingEstate);
