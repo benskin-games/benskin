@@ -40,7 +40,7 @@ pub(super) enum Row {
 }
 
 impl Row {
-    pub(super) const ALL: [Self; 23] = [
+    pub(super) const ALL: [Self; 24] = [
         Self::Camera,
         Self::Picture,
         Self::Fullscreen,

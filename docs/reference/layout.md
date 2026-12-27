@@ -324,8 +324,8 @@ harder.
 | 4 | 104 km/h | 43 km/h |
 | 5 | The engine and the air | 63 km/h |
 
-In a gear that fits, the engine wins a fifth more against the ground than it does by itself, but not in the
-last one, so the top speed stays the same. In a gear that is too high, it has as little as a quarter of its
+In a gear that fits, the engine wins a fifth more against the ground than it does by itself. The last gear
+gives nothing extra, so the top speed stays the same. In a gear that is too high, it has as little as a quarter of its
 push. A bike that is too fast for its gear slows down on its engine. There is no clutch and the engine never
 stops. A bike that stands still goes back to the first gear.
 
