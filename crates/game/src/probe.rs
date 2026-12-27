@@ -14,12 +14,20 @@ struct Sums {
     sums: std::collections::BTreeMap<String, f64>,
 }
 
+use bevy::prelude::IntoScheduleConfigs as _;
+
 /// Logs the passes.
 pub struct PassesPlugin;
 
 impl bevy::prelude::Plugin for PassesPlugin {
     fn build(&self, app: &mut bevy::prelude::App) {
         app.init_resource::<Sums>().add_systems(bevy::prelude::Last, add_up);
+        if let Some(app) = app.get_sub_app_mut(bevy::render::RenderApp) {
+            app.add_systems(
+                bevy::render::Render,
+                count.in_set(bevy::render::RenderSystems::Render),
+            );
+        }
     }
 }
 
@@ -47,4 +55,55 @@ fn add_up(
         bevy::log::info!("PASS frames {}", sums.frames);
         (sums.frames, sums.since) = (0, Some(now));
     }
+}
+
+type Phases<P> = bevy::render::render_phase::ViewBinnedRenderPhases<P>;
+
+/// Logs what splits the things to draw into batch sets.
+fn count(
+    opaque: Option<bevy::prelude::Res<Phases<bevy::core_pipeline::core_3d::Opaque3d>>>,
+    masked: Option<bevy::prelude::Res<Phases<bevy::core_pipeline::core_3d::AlphaMask3d>>>,
+    shadow: Option<bevy::prelude::Res<Phases<bevy::pbr::Shadow>>>,
+    cache: bevy::prelude::Res<bevy::render::render_resource::PipelineCache>,
+    mut frame: bevy::prelude::Local<u32>,
+) {
+    use std::collections::{BTreeMap, BTreeSet};
+    *frame += 1;
+    if *frame % 10 != 0 {
+        return;
+    }
+    macro_rules! tell {
+        ($name:literal, $phases:expr) => {
+            if let Some(phases) = $phases {
+                for (view, phase) in phases.iter() {
+                    let mut id = BTreeMap::new();
+                    let mut by_pipeline = BTreeMap::<usize, (usize, BTreeSet<_>, BTreeSet<_>, usize)>::new();
+                    for key in phase.multidrawable_meshes.keys() {
+                        id.insert(key.pipeline.id(), key.pipeline);
+                        let it = by_pipeline.entry(key.pipeline.id()).or_default();
+                        it.0 += 1;
+                        it.1.insert(key.material_bind_group_index);
+                        it.2.insert(format!("{:?}", key.slabs));
+                    }
+                    bevy::log::info!(
+                        "SETS {} {:?} {} sets in {} pipelines, {} batchable, {} unbatchable",
+                        $name, view.main_entity, phase.multidrawable_meshes.len(),
+                        by_pipeline.len(), phase.batchable_meshes.len(), phase.unbatchable_meshes.len()
+                    );
+                    for (pipeline, (sets, materials, slabs, _)) in by_pipeline {
+                        let label = match cache.get_render_pipeline_descriptor(id[&pipeline]) {
+                            it => format!("{:?} {:?}", it.label, it.fragment.as_ref().map(|it| (it.shader.path().map(ToString::to_string), it.shader_defs.len()))),
+                        };
+                        bevy::log::info!(
+                            "SETS   {sets} sets, {} materials, {} slabs, vertex layout {}: {label}",
+                            materials.len(), slabs.len(), 0
+                        );
+                    }
+                }
+            }
+        };
+    }
+    tell!("opaque", opaque);
+    tell!("masked", masked);
+    tell!("shadow", shadow);
 }
