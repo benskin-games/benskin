@@ -15,7 +15,7 @@ The player rides one of three bikes. Every other rider has the taxi.
 | How fast it starts, and how fast its handlebar turns | Usual | Usual | 20% and 40% faster |
 | Springs | [Short](suspension.md#the-springs) | [Twice as long, and softer](suspension.md#the-springs) | [Short, and harder on holes](suspension.md#the-springs) |
 
-So the taxi is the fastest bike on an open road, the trail bike is the best one beside it, and the scooter is the
+So the taxi is the fastest bike on an open road, and the trail bike is the best one beside it. The scooter is the
 quickest one between the cars of a town. All of them carry the same clients, the same loads and [the same things](layout.md#what-the-bike-can-carry).
 
 All these numbers are choices for the game, not measurements.
