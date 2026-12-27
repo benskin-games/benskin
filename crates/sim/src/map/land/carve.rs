@@ -228,7 +228,8 @@ fn round_off(heights: &mut Vec<f32>, columns: usize) {
     const PLAIN: f32 = 0.03;
     let last = heights.len() - 1;
     for beside in [1, columns].repeat(4) {
-        let is_end = |at: usize| beside == 1 && (at % columns == 0 || at % columns == columns - 1);
+        let is_end =
+            |at: usize| beside == 1 && (at.is_multiple_of(columns) || at % columns == columns - 1);
         let mean = |at: usize| {
             if is_end(at) {
                 return heights[at];
