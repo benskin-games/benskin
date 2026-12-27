@@ -27,7 +27,7 @@ use crate::{
     settings_page::{self, PageInput},
     show::{
         draw_order::DrawOrderPlugin, hard_edges::HardEdgesPlugin, plain_film::PlainFilmPlugin,
-        shared_note::SharedNotePlugin,
+        shared_note::SharedNotePlugin, smaller_picture::SmallerPicturePlugin,
     },
     sky::SkyPlugin,
     small::SmallPlugin,
@@ -130,7 +130,7 @@ impl Plugin for ViewPlugin {
                 GroundPhotosPlugin,
                 HardEdgesPlugin,
                 PlainFilmPlugin,
-                SharedNotePlugin,
+                (SmallerPicturePlugin, SharedNotePlugin),
                 FoldsPlugin,
                 DrawOrderPlugin,
             ))
