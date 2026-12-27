@@ -68,7 +68,7 @@ finish = 15000
 trail_bike = 30000
 # A light one for the town, slower and weaker on bad roads.
 scooter = 20000
-# The long one for six clients. PROPOSAL: Nope has not accepted this price yet.
+# The long one for six clients.
 giant = 80000
 
 [theft]
