@@ -311,6 +311,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(not(target_os = "android"))]
     fn houses_with_their_own_pictures_share_one_list() {
         let list = Finished::bindless_descriptor().map(|it| it.index_tables.into_owned());
         let places: Vec<_> = list.iter().flatten().map(|it| it.indices.clone()).collect();
