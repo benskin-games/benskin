@@ -72,7 +72,8 @@ impl Pose {
 
     /// How high the body is above its place over the front wheel and over the rear one, in metres.
     fn over_the_wheels(self) -> [f32; 2] {
-        [1.0, -1.0].map(|end| self.body + end * WHEELBASE / 2.0 * self.nod.sin())
+        let ahead = [WHEELBASE / 2.0, -WHEELBASE / 2.0 - self.frame.longer];
+        ahead.map(|ahead| self.body + ahead * self.nod.sin())
     }
 
     /// Where everything drawn of the bike is, around the ground below it.

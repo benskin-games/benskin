@@ -14,7 +14,7 @@ use benskin_sim::{
 use bevy::prelude::*;
 
 use crate::{
-    bike::{self, Bike},
+    bike::{self, Bike, Fitted},
     client::{self, Client, Passenger},
     climbing,
     ground::{Shape, Town},
@@ -244,7 +244,8 @@ fn along_the_street(town: &Town, (x, z): (f32, f32)) -> Vec2 {
     nearest.map_or(Vec2::Y, |street| street.ahead().into())
 }
 
-type OfABike = (&'static Transform, &'static LinearVelocity, &'static Swallowed);
+type OfABike =
+    (&'static Transform, &'static LinearVelocity, &'static Swallowed, Option<&'static Fitted>);
 
 /// The road shakes the load, and an animal pulls at the ropes.
 fn ride_along(
@@ -255,7 +256,7 @@ fn ride_along(
     mut last: Local<Vec3>,
     mut happened: MessageWriter<Happened>,
 ) {
-    let (place, &LinearVelocity(velocity), swallowed) = *bike;
+    let (place, &LinearVelocity(velocity), swallowed, fitted) = *bike;
     let wheels = swallowed.of_the_wheels(&LinearVelocity(velocity));
     let before = std::mem::replace(&mut *last, wheels);
     // The next map turns the bike, and nobody feels that.
@@ -276,7 +277,10 @@ fn ride_along(
             }
         }
         if falls && let Some(piece) = moves.drop_one() {
-            commands.spawn(load::falling(piece, client, place, velocity, &shape));
+            // The rack of a long bike is further back.
+            let longer = bike::kind_of(fitted).longer();
+            let place = *place * Transform::from_xyz(0.0, 0.0, longer);
+            commands.spawn(load::falling(piece, client, &place, velocity, &shape));
             tell(Event::Falls(piece));
         } else if moves.ropes.lean() && !leaned {
             tell(Event::Leans);
@@ -295,7 +299,7 @@ fn look_after(
     mut happened: MessageWriter<Happened>,
 ) {
     let before = std::mem::take(&mut *stood);
-    let (place, velocity, _) = *bike;
+    let (place, velocity, ..) = *bike;
     if velocity.length() > STOPPED {
         return;
     }

@@ -70,6 +70,15 @@ impl Springs {
         absorbs: 3.0,
     };
 
+    /// A bike that welders made longer: firm for the weight, with little room for the rear wheel.
+    pub const LONG: Self = Self {
+        front: Strut { gives: 0.08, hangs: 0.06, swing: 11.0, calm: 0.45 },
+        rear: Strut { gives: 0.05, hangs: 0.05, swing: 13.0, calm: 0.45 },
+        passes: 0.6,
+        felt: 1.1,
+        absorbs: 3.5,
+    };
+
     /// How a kick that throws the wheels up splits, in metres per second: what still throws the bike up,
     /// and what the springs swallow.
     #[must_use]

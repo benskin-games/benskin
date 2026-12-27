@@ -34,6 +34,8 @@ pub(super) struct Struts {
     /// The jolts that wait for the rear wheel, from the one that comes `next`.
     waits: [f32; STEPS],
     next: usize,
+    /// How much further back the rear wheel is than on the usual bike, in metres.
+    longer: f32,
 }
 
 impl Struts {
@@ -50,9 +52,10 @@ impl Struts {
         let late = if bike.flies {
             0
         } else {
-            let steps = WHEELBASE / (speed.abs() * seconds).max(f32::EPSILON);
+            let steps = bike.frame.wheelbase() / (speed.abs() * seconds).max(f32::EPSILON);
             (steps as usize).min(STEPS - 1)
         };
+        self.longer = bike.frame.longer;
         self.waits[(self.next + late) % STEPS] += jolt;
         let rear = std::mem::take(&mut self.waits[self.next]);
         self.next = (self.next + 1) % STEPS;
@@ -66,12 +69,13 @@ impl Struts {
 
     /// How high the middle of the bike is, in metres.
     pub(super) fn body(&self) -> f32 {
-        self.front.at.midpoint(self.rear.at)
+        let share = WHEELBASE / 2.0 / (WHEELBASE + self.longer);
+        self.front.at + (self.rear.at - self.front.at) * share
     }
 
     /// How far its front is up, in radians.
     pub(super) fn nod(&self) -> f32 {
-        ((self.front.at - self.rear.at) / WHEELBASE).asin()
+        ((self.front.at - self.rear.at) / (WHEELBASE + self.longer)).asin()
     }
 }
 

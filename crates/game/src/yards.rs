@@ -9,7 +9,7 @@ mod memory;
 
 use avian3d::prelude::*;
 use benskin_sim::{
-    comfort, pair,
+    comfort,
     shortcut::{Barrier, Belonging, Reaction, SHAKES_EVERY, Shortcut, Temper, shake},
     story::Moment,
 };
@@ -20,7 +20,7 @@ pub use belongings::Pot;
 pub use memory::YardsMemoryPlugin;
 
 use crate::{
-    bike::{self, Bike},
+    bike::{self, Bike, Fitted},
     chase::Chased,
     client::{self, Bumped, Client},
     ground::{Shape, Town},
@@ -342,13 +342,13 @@ fn step_aside(
 /// The ground of a yard is no road: it shakes the clients of a driver who does not slow down.
 fn shake_the_client(
     yards: Res<Yards>,
-    bike: Single<(&Transform, &LinearVelocity, &Damage), With<Bike>>,
+    bike: Single<(&Transform, &LinearVelocity, &Damage, Option<&Fitted>), With<Bike>>,
     time: Res<Time>,
     mut clients: Query<&mut Client>,
     mut bumped: MessageWriter<Bumped>,
     mut ridden: Local<f32>,
 ) {
-    let (bike, velocity, damage) = *bike;
+    let (bike, velocity, damage, fitted) = *bike;
     let (at, speed) = (bike.translation.xz(), velocity.0.with_y(0.0).length());
     let is_in = |yard: &Yard| {
         let place = yard.place.way().locate(at.x, at.y);
@@ -363,7 +363,7 @@ fn shake_the_client(
         return;
     }
     *ridden -= SHAKES_EVERY;
-    let jolt = damage.0.felt(pair::felt(shake(speed), clients.iter().count()));
+    let jolt = damage.0.felt(bike::kind_of(fitted).felt(shake(speed), clients.iter().count()));
     for mut client in &mut clients {
         client.comfort_mut().jolt(jolt);
         if comfort::is_felt(jolt) {

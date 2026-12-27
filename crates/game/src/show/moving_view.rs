@@ -7,6 +7,7 @@ use benskin_sim::moving::Piece;
 use bevy::{platform::collections::HashMap, prelude::*};
 
 use crate::{
+    bike::{self, Fitted},
     bike_view::{BETWEEN_THE_AXLES, BikeLook},
     climbing::{Climbs, is_climbing},
     finish::{Finished, TownPaint},
@@ -128,13 +129,15 @@ struct Load;
 #[derive(Component)]
 struct Tied;
 
+type TheBike = (Entity, &'static ChildOf);
+
 fn load_up(
     mut commands: Commands,
     tier: Option<Res<QualityChoice>>,
     paint: Res<TownPaint>,
     (mut known, mut meshes): (ResMut<Meshes>, ResMut<Assets<Mesh>>),
     (movers, climbers): (Query<(Entity, &Moves)>, Query<&Climbs>),
-    bikes: Query<Entity, With<BikeLook>>,
+    (bikes, fitted): (Query<TheBike, With<BikeLook>>, Query<&Fitted>),
     racks: Query<(Entity, &Rack)>,
 ) {
     // The things stay on the ground until the client sits.
@@ -147,12 +150,13 @@ fn load_up(
     if let Some((rack, _)) = shown {
         commands.entity(rack).despawn();
     }
-    let (Some(pieces), Ok(bike)) = (wanted, bikes.single()) else { return };
+    let (Some(pieces), Ok((bike, holder))) = (wanted, bikes.single()) else { return };
+    let longer = bike::kind_of(fitted.get(holder.parent()).ok()).longer();
     let fine = !quality::now(tier).is_light();
     let mut painted = |what| known.painted(what, &mut meshes, &paint);
     let rack = (Name::new("Rack"), Rack(pieces.to_vec()), ChildOf(bike));
-    let rack =
-        commands.spawn((rack, painted(Drawn::Carrier(fine)), Transform::from_translation(RACK)));
+    let there = Transform::from_translation(RACK + Vec3::Z * longer);
+    let rack = commands.spawn((rack, painted(Drawn::Carrier(fine)), there));
     let rack = rack.id();
     let load = (Load, ChildOf(rack), Transform::default(), Visibility::default());
     let load = commands.spawn(load).id();

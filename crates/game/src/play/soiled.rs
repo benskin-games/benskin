@@ -12,7 +12,7 @@ use benskin_sim::{
 use bevy::{ecs::system::SystemParam, prelude::*};
 
 use crate::{
-    bike::{self, Bike},
+    bike::{self, Bike, Fitted},
     client::Client,
     ground::{Shape, Town},
     on_foot::{self, OnFoot},
@@ -90,15 +90,14 @@ fn lies(soils: &Soils, at: Vec2, dirt: &mut Dirt, share: f32) {
 fn ride(
     time: Res<Time>,
     mud: Mud,
-    bike: Single<(&Transform, &LinearVelocity, &mut Soiled), With<Bike>>,
+    bike: Single<(&Transform, &LinearVelocity, &mut Soiled, Option<&Fitted>), With<Bike>>,
     mut clients: Query<&mut Soiled, (With<Client>, Without<Bike>)>,
     mut driver: ResMut<DriverShoes>,
 ) {
-    let (place, velocity, mut bike) = bike.into_inner();
+    let (place, velocity, mut bike, fitted) = bike.into_inner();
     let speed = velocity.0.xz().length();
     let metres = speed * time.delta_secs();
-    let ahead = bike::heading(place) * (bike::WHEELBASE / 2.0);
-    let wheels = [place.translation + ahead, place.translation - ahead].map(Vec3::xz);
+    let wheels = bike::wheels(place, bike::kind_of(fitted)).map(Vec3::xz);
     if metres > 0.0 && mud.rinses(place.translation.xz()) {
         let shoes = clients.iter_mut().map(|client| &mut client.into_inner().0);
         shoes.chain([&mut bike.0, &mut driver.0]).for_each(|dirt| dirt.rinse(metres));

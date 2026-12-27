@@ -2,7 +2,6 @@
 
 use benskin_sim::{
     colleagues::{Deed, Opinion},
-    pair::has_a_free_seat,
     spots::SEEN_FROM,
     story::{Moment, strangers::Speaker},
 };
@@ -11,10 +10,10 @@ use bevy::prelude::*;
 use super::{Speech, Spoken, Voice};
 use crate::{
     bike::Bike,
-    client::Client,
     police::Check,
     riders::{OtherRider, Waving},
     rivals::{Contested, Respected},
+    second_client::Seats,
 };
 
 /// The player hears a rider from this far, in metres.
@@ -48,7 +47,7 @@ pub(super) fn contests(
 pub(super) fn bargains(
     (spoken, respected): (Res<Spoken>, Option<Res<Respected>>),
     bike: Single<&Transform, With<Bike>>,
-    seated: Query<(), With<Client>>,
+    seats: Seats,
     riders: Query<(Entity, &OtherRider, &Transform)>,
     clients: Query<(&Waving, &Transform)>,
     mut speech: ResMut<Speech>,
@@ -61,7 +60,7 @@ pub(super) fn bargains(
         return;
     };
     let is_new = last.replace(rider) != Some(rider);
-    let wants_them_too = has_a_free_seat(seated.iter().count())
+    let wants_them_too = seats.has_a_free_one()
         && clients.iter().any(|(client, place)| client.waits() && near(place));
     if !is_new || !wants_them_too {
         return;

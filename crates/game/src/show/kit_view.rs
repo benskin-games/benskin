@@ -5,6 +5,7 @@
 //! nothing costs memory before that. Without its model, the thing still does its work.
 
 use benskin_sim::{
+    bike_kind::BikeKind,
     parts::Part,
     shop::{Item, Kit},
 };
@@ -15,7 +16,7 @@ use bevy::{
 use crate::{
     bike::{Bike, Fitted},
     bike_motion::MovingPart,
-    bike_view::{BikeModel, HasParts},
+    bike_view::{BikeFile, BikeModel, HasParts},
     parts::Damage,
     parts_view::Smashed,
     weather::Day,
@@ -115,7 +116,7 @@ type Placed = (
 fn put_in_place(
     ready: On<WorldInstanceReady>,
     mut commands: Commands,
-    extras: Query<(&Extra, &ChildOf)>,
+    (extras, files): (Query<(&Extra, &ChildOf)>, Query<&BikeFile>),
     children: Query<&Children>,
     places: Query<Placed>,
     paints: Query<&MeshMaterial3d<StandardMaterial>, Without<Smashed>>,
@@ -146,10 +147,16 @@ fn put_in_place(
     for mesh in named(thing, "frame").into_iter().flat_map(meshes) {
         commands.entity(mesh).insert(RedSeat);
     }
-    for (cap, wheel) in [("cap_front", "wheel_front"), ("cap_rear", "wheel_rear")] {
+    // The model looks towards `-x`, and the rear wheel of a long bike is further back.
+    let longer = files.get(model).map_or(0.0, |file| file.kind.longer());
+    for (cap, wheel, back) in
+        [("cap_front", "wheel_front", 0.0), ("cap_rear", "wheel_rear", longer)]
+    {
         let (Some(cap), Some(wheel)) = (named(thing, cap), named(model, wheel)) else { continue };
-        let on_the_wheel = GlobalTransform::from(at_rest(cap, model, &places))
-            .reparented_to(&GlobalTransform::from(at_rest(wheel, model, &places)));
+        let on_the_wheel = GlobalTransform::from(
+            Transform::from_xyz(back, 0.0, 0.0) * at_rest(cap, model, &places),
+        )
+        .reparented_to(&GlobalTransform::from(at_rest(wheel, model, &places)));
         commands.entity(cap).insert((ChildOf(wheel), on_the_wheel));
     }
     let lit: Vec<_> = ["lamps", "light_row"]
@@ -172,14 +179,17 @@ fn put_in_place(
 
 /// The red seat takes the place of the black one, and the torn seat the place of both.
 fn show_one_seat(
-    bikes: Query<&Damage, With<Bike>>,
+    bikes: Query<(&Damage, &Fitted), With<Bike>>,
     mut red: Query<&mut Visibility, With<RedSeat>>,
     mut black: Query<&mut Visibility, (With<BlackSeat>, Without<RedSeat>)>,
 ) {
-    let is_torn = bikes.single().is_ok_and(|damage| damage.0.has(Part::Seat));
-    let shown = if is_torn { Visibility::Hidden } else { Visibility::Inherited };
-    red.iter_mut().for_each(|mut seat| _ = seat.set_if_neq(shown));
-    black.iter_mut().for_each(|mut seat| _ = seat.set_if_neq(Visibility::Hidden));
+    let Ok((damage, fitted)) = bikes.single() else { return };
+    let seen = |yes| if yes { Visibility::Inherited } else { Visibility::Hidden };
+    // The red seat is for one client, and the long one stays black.
+    let is_long = fitted.0.rides() == BikeKind::Giant;
+    let is_torn = damage.0.has(Part::Seat);
+    red.iter_mut().for_each(|mut seat| _ = seat.set_if_neq(seen(!is_torn && !is_long)));
+    black.iter_mut().for_each(|mut seat| _ = seat.set_if_neq(seen(is_long)));
 }
 
 fn open_the_umbrella(

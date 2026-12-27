@@ -635,7 +635,7 @@ After he pays, he counts the money for a few seconds before he can walk again. W
 |---|---|
 | Repair | Shows only when a part is broken. It repairs every part that the money can pay |
 | Umbrella, luxurious finish | Bought once, and [they stay on the bike](#what-the-bike-can-carry) |
-| Trail bike, scooter | Bought once each. After that, the card [swaps the bikes](bikes.md#how-the-player-gets-another-bike), for nothing |
+| Trail bike, scooter, giant | Bought once each. After that, the card [swaps the bikes](bikes.md#how-the-player-gets-another-bike), for nothing |
 | Padlock | Bought once. It [holds up a thief](#a-parked-bike-can-be-stolen) |
 | Own bike | Shows only while the player rides the old bike of the owner. It comes back from the scrapyard with everything that was on it |
 | Pay in cash, pay by phone | Each one uses only its own money. A debt on the phone does not stop a payment in cash |
@@ -646,7 +646,7 @@ board waits for each repair and each purchase.
 
 `check.png` and `padlock.png` in `crates/game/assets/icons` are the SVG icons of `benskin-assets`.
 `umbrella.png` and `finish.png` are its images `bike-umbrella` and `bike-luxury`, without their background.
-`trail.png` is a picture of the model of [the trail bike](bikes.md).
+`trail.png` and `giant.png` are pictures of the models of [those bikes](bikes.md).
 
 ## What the game keeps between two starts
 
@@ -989,7 +989,7 @@ mudguard, seat, mirror, engine, chain, brakes, shocks and tail lamp.
 
 ## Two clients at once
 
-The bike has two seats. The rule is in `crates/sim/src/pair.rs`.
+A bike has two seats, and [the giant](bikes.md#six-clients-on-the-giant) has six. The rule is in `crates/sim/src/pair.rs`.
 
 | What | With two clients |
 |---|---|
@@ -1000,7 +1000,7 @@ The bike has two seats. The rule is in `crates/sim/src/pair.rs`.
 | Brakes | 80% of their strength |
 | Bumps | Each client feels them 15% harder |
 | A crash | Breaks more parts |
-| An honest officer | Fines the driver, even with valid papers. The amount is `crowd_fine` in `data/tariffs.toml` |
+| An honest officer | Fines the driver, even with valid papers. Each client after the first costs `crowd_fine` in `data/tariffs.toml` |
 
 `just ride` compares a driver who takes everyone along, one who takes nobody and one who chooses.
 
