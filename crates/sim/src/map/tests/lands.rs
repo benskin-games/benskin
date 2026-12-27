@@ -44,7 +44,9 @@ fn houses_stand_in_the_valleys_and_up_on_the_ridges() {
 #[test]
 fn every_brook_runs_down_and_none_of_its_water_leans() {
     for map in lands() {
-        assert!(map.waters.rivers.len() >= 5);
+        // Black Ground is one slope, with three ravines.
+        let least = if map.region == Region::SlopeTown { 3 } else { 5 };
+        assert!(map.waters.rivers.len() >= least);
         for river in &map.waters.rivers {
             for ends in river.points().windows(2) {
                 for (from, to, _) in climbs(&map, ends[0], ends[1]) {
@@ -60,4 +62,20 @@ fn every_brook_runs_down_and_none_of_its_water_leans() {
             }
         }
     }
+}
+
+#[test]
+fn no_two_bridges_cross_each_other() {
+    let mut crossed = Vec::new();
+    for map in lands() {
+        let bridges = &map.waters.bridges;
+        for (number, one) in bridges.iter().enumerate() {
+            for other in &bridges[number + 1..] {
+                if one.area().overlaps(other.area()) {
+                    crossed.push((map.region, *one, *other));
+                }
+            }
+        }
+    }
+    assert!(crossed.is_empty(), "{crossed:#?}");
 }
