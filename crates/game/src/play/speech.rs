@@ -20,7 +20,7 @@ use crate::{
     client::{Bumped, Client, Passenger},
     crossing::Crosser,
     moving::Happened,
-    police::{BESIDE, Check},
+    police::Check,
     riders::OtherRider,
     rides::Travels,
     rivals::Contested,
@@ -373,7 +373,7 @@ fn officers_talk(
             continue;
         }
         *said = Some((entity, moment));
-        let mouth = Vec3::new(BESIDE * check.side(), OFFICER_MOUTH, 0.0);
+        let mouth = Vec3::new(check.beside() * check.side(), OFFICER_MOUTH, 0.0);
         let voice = Voice::Place(line.transform_point(mouth));
         speech.say(Speaker::Officer(check.officer()).jokes(), moment, voice, *spoken);
     }

@@ -274,3 +274,16 @@ fn a_long_wait_costs_the_patience_of_the_client() {
         .any(|client| client.mood() == benskin_sim::comfort::Mood::Calm);
     assert!(!happy);
 }
+
+#[test]
+fn thieves_on_a_boardwalk_rob_who_stops_and_let_go_who_rides_on() {
+    for (stops, response) in [(true, Response::Stop), (false, Response::Flee)] {
+        let mut app = new_app(None, Tariffs::shipped().unwrap());
+        let check = Check::on_planks(1.0);
+        assert!(!check.is_warned() && check.beside() < 1.9);
+        app.world_mut().spawn((check, Transform::from_xyz(0.0, 0.0, LINE)));
+        let checked = meet(&mut app, -0.6, stops).unwrap();
+        assert_eq!((checked.officer, checked.response), (Officer::Impostor, response));
+        assert_eq!(cash(&app), if stops { 0 } else { CASH });
+    }
+}
