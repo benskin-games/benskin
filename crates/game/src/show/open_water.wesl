@@ -1,12 +1,13 @@
 // The water of the rivers and of the sea. A river is brown and flows. The sea is green, and its waves
 // break on the beach. Everything else is the standard material. `water.wesl` draws the puddles.
 
+import benskin::show::haze::developed;
 import bevy_pbr::render::{
     forward_io::{Vertex, VertexOutput, FragmentOutput, decompress_vertex},
     mesh_functions,
     mesh_view_bindings::{globals, view},
     pbr_fragment::pbr_input_from_standard_material,
-    pbr_functions::{apply_pbr_lighting, main_pass_post_lighting_processing},
+    pbr_functions::apply_pbr_lighting,
     view_transformations::position_world_to_clip,
 };
 import benskin::show::street_water::{
@@ -385,6 +386,6 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     let covers = 1.0 - (1.0 - max(thick, foam)) * (1.0 - mirror);
     let seen = out_color.color.rgb * (1.0 - mirror) + shine * mirror / max(covers, 0.05);
     out_color.color = vec4(seen, covers);
-    out_color.color = main_pass_post_lighting_processing(pbr_input, out_color.color);
+    out_color.color = developed(out_color.color, pbr_input.world_position.xyz);
     return out_color;
 }
