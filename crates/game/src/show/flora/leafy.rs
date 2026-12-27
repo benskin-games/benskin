@@ -49,6 +49,18 @@ pub(crate) struct Wind {
 }
 
 impl MaterialExtension for Wind {
+    fn specialize(
+        _: &bevy::pbr::MaterialExtensionPipeline,
+        descriptor: &mut bevy::render::render_resource::RenderPipelineDescriptor,
+        _: &bevy::mesh::MeshVertexBufferLayoutRef,
+        _: bevy::pbr::MaterialExtensionKey<Self>,
+    ) -> Result<(), bevy::render::render_resource::SpecializedMeshPipelineError> {
+        if !crate::probe::without("early") && let Some(it) = descriptor.fragment.as_mut() {
+            it.shader_defs.push("EARLY".into());
+        }
+        Ok(())
+    }
+
     fn fragment_shader() -> ShaderRef {
         Self::vertex_shader()
     }
@@ -72,6 +84,18 @@ pub(crate) struct Turning {
 }
 
 impl MaterialExtension for Turning {
+    fn specialize(
+        _: &bevy::pbr::MaterialExtensionPipeline,
+        descriptor: &mut bevy::render::render_resource::RenderPipelineDescriptor,
+        _: &bevy::mesh::MeshVertexBufferLayoutRef,
+        _: bevy::pbr::MaterialExtensionKey<Self>,
+    ) -> Result<(), bevy::render::render_resource::SpecializedMeshPipelineError> {
+        if !crate::probe::without("early") && let Some(it) = descriptor.fragment.as_mut() {
+            it.shader_defs.push("EARLY".into());
+        }
+        Ok(())
+    }
+
     fn vertex_shader() -> ShaderRef {
         Self::fragment_shader()
     }

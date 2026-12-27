@@ -17,7 +17,8 @@ use bevy::{
 };
 
 /// The shaders of what covers the whole picture, and their turn. All others come first.
-const LAST: [(&str, u8); 2] = [("wet.wesl", 1), ("horizon.wesl", 2)];
+const LAST: [(&str, u8); 4] =
+    [("leafy.wesl", 1), ("portrait.wesl", 2), ("wet.wesl", 3), ("horizon.wesl", 4)];
 
 /// Draws what is costly and mostly hidden at the end.
 pub struct DrawOrderPlugin;
@@ -38,6 +39,9 @@ impl Plugin for DrawOrderPlugin {
 
 /// The turn of what this shader paints.
 fn turn(shader: &str) -> u8 {
+    if crate::probe::without("turns") && (shader.ends_with("leafy.wesl") || shader.ends_with("portrait.wesl")) {
+        return 0;
+    }
     LAST.into_iter().find(|(name, _)| shader.ends_with(name)).map_or(0, |(_, turn)| turn)
 }
 

@@ -367,6 +367,20 @@ impl Plant {
         }
     }
 
+    /// Puts the triangles of what was added first at a small distance before those of the rest. Each
+    /// part has its distance and its first triangle, in the order in which they were added.
+    pub(super) fn reorder(&mut self, parts: &[(f32, usize)]) {
+        let ends = parts.iter().skip(1).map(|it| it.1).chain([self.triangles()]);
+        let mut parts: Vec<_> =
+            parts.iter().zip(ends).map(|(&(away, first), end)| (away, 3 * first..3 * end)).collect();
+        parts.sort_by(|one, other| one.0.total_cmp(&other.0));
+        let before = std::mem::take(&mut self.order);
+        self.order.reserve_exact(before.len());
+        for (_, part) in parts {
+            self.order.extend_from_slice(&before[part]);
+        }
+    }
+
     /// Its triangles, for a picture of it.
     pub(super) fn corners_of_faces(&self) -> impl Iterator<Item = [Corner; 3]> {
         let (faces, _) = self.order.as_chunks::<3>();

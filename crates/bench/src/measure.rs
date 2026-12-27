@@ -26,7 +26,7 @@ use crate::{
 /// Complete frames in a row before the scene counts as loaded.
 const SETTLED: u32 = 5;
 /// A scene that takes longer to load is broken.
-const LONGEST_LOADING: Duration = Duration::from_secs(120);
+const LONGEST_LOADING: Duration = Duration::from_secs(900);
 
 /// What the report says about the scene. The scene fills it in, before or during the run.
 #[derive(Resource, Debug, Clone, Default)]

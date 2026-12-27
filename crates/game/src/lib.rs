@@ -3,6 +3,7 @@
 use avian3d::prelude::*;
 use bevy::{ecs::schedule::ScheduleLabel, prelude::*};
 
+pub mod probe;
 pub mod adapters;
 pub mod app;
 #[cfg(feature = "bench")]

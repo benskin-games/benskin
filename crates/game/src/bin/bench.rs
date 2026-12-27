@@ -161,6 +161,7 @@ fn bench() -> Result<AppExit, Box<dyn std::error::Error>> {
             YardsViewPlugin,
         ))
         .add_plugins((TiredPlugin, FocusViewPlugin))
+        .add_plugins((bevy::render::diagnostic::RenderDiagnosticsPlugin, benskin::probe::PassesPlugin))
         .insert_resource(camera.unwrap_or_default());
     } else {
         app.add_plugins((MinimalPlugins, LogPlugin::default(), TransformPlugin));
