@@ -42,13 +42,15 @@ pub enum Goods {
 
 impl Goods {
     /// Everything, in the order of the screen.
-    pub const ALL: [Self; 6] = [
+    pub const ALL: [Self; 8] = [
         Self::Repair,
         Self::OwnBike,
         Self::Object(Item::Umbrella),
         Self::Object(Item::Padlock),
         Self::Object(Item::Finish),
         Self::Object(Item::TrailBike),
+        Self::Object(Item::Scooter),
+        Self::Object(Item::Giant),
     ];
 
     /// Whether it always shows, as a card. The others are a line, only while there is something to
@@ -77,12 +79,21 @@ pub(crate) struct Served {
     pub(crate) paid: i64,
 }
 
-/// What the counter can change of the bike.
+/// What the counter can change of the bike, and who sits on it.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub(crate) struct OnTheBike {
     pub(crate) broken: Broken,
     pub(crate) kit: Kit,
     pub(crate) loan: Loan,
+    /// How many clients wait on the bike. The counter never changes that.
+    pub(crate) clients: usize,
+}
+
+impl OnTheBike {
+    /// Whether everybody on board has a seat.
+    fn seats_everybody(&self) -> bool {
+        self.clients <= self.kit.rides().seats()
+    }
 }
 
 /// What a visit costs, when the driver can pay for it.
@@ -93,14 +104,31 @@ struct Visit {
 }
 
 impl Order {
-    /// Takes the price and does the work. Nothing changes when the counter refuses.
+    /// Takes the price and does the work. Nothing changes when the counter refuses, and it refuses a
+    /// bike that has no seat for everybody on board.
     fn fill(
         self,
         on_the_bike: &mut OnTheBike,
         wallet: &mut Wallet,
         tariffs: &Tariffs,
     ) -> Option<Visit> {
-        let OnTheBike { broken, kit, loan } = on_the_bike;
+        let (mut after, mut left) = (*on_the_bike, *wallet);
+        let visit = self.work(&mut after, &mut left, tariffs)?;
+        if !after.seats_everybody() {
+            return None;
+        }
+        (*on_the_bike, *wallet) = (after, left);
+        Some(visit)
+    }
+
+    /// The same, whoever sits on the bike.
+    fn work(
+        self,
+        on_the_bike: &mut OnTheBike,
+        wallet: &mut Wallet,
+        tariffs: &Tariffs,
+    ) -> Option<Visit> {
+        let OnTheBike { broken, kit, loan, .. } = on_the_bike;
         let outcome = match self.goods {
             Goods::Repair => broken.repair(self.pays, wallet, tariffs)?,
             Goods::OwnBike => {
@@ -109,13 +137,13 @@ impl Order {
                 *broken = Broken::default();
                 outcome
             }
-            // He has it already: he leaves on his other bike, and keeps his money.
-            Goods::Object(Item::TrailBike) if kit.has(Item::TrailBike) => {
-                *kit = kit.swapped()?;
+            // He has it already: he leaves on it or on his taxi, and keeps his money.
+            Goods::Object(item) if item.bike().is_some() && kit.has(item) => {
+                *kit = kit.swapped(item)?;
                 Outcome { delay: tariffs.time.shop_visit, ..Outcome::default() }
             }
             // It waits at the scrapyard, and he never pays for a second one.
-            Goods::Object(Item::TrailBike) if loan.keeps(Item::TrailBike) => return None,
+            Goods::Object(item) if item.bike().is_some() && loan.keeps(item) => return None,
             Goods::Object(item) => shop::buy(item, self.pays, kit, wallet, tariffs).ok()?,
         };
         Some(Visit { paid: outcome.paid + outcome.repair, delay: outcome.delay })
@@ -129,6 +157,18 @@ impl Order {
         tariffs: &Tariffs,
     ) -> Option<i64> {
         self.fill(&mut on_the_bike, &mut wallet, tariffs).map(|visit| visit.paid)
+    }
+
+    /// Whether the counter refuses only because the other bike has no seat for everybody on board.
+    pub(crate) fn lacks_seats(
+        self,
+        on_the_bike: OnTheBike,
+        wallet: Wallet,
+        tariffs: &Tariffs,
+    ) -> bool {
+        let empty = OnTheBike { clients: 0, ..on_the_bike };
+        self.price_now(on_the_bike, wallet, tariffs).is_none()
+            && self.price_now(empty, wallet, tariffs).is_some()
     }
 }
 
@@ -176,8 +216,10 @@ pub(crate) fn serve(
     (mut handed, mut served): (MessageWriter<Paid>, MessageWriter<Served>),
 ) {
     let (mut damage, mut fitted, mut lent) = bike.into_inner();
+    let on_board = clients.iter().count();
     for order in orders.read() {
-        let mut now = OnTheBike { broken: damage.0, kit: fitted.0, loan: lent.0 };
+        let (broken, kit, loan) = (damage.0, fitted.0, lent.0);
+        let mut now = OnTheBike { broken, kit, loan, clients: on_board };
         let mut visit = None;
         purse.update(|wallet| visit = order.fill(&mut now, wallet, &prices.0));
         let Some(Visit { paid, delay }) = visit else { continue };
@@ -196,6 +238,12 @@ mod tests {
     use benskin_sim::{bike_kind::BikeKind, parts::Part};
 
     use super::*;
+
+    #[test]
+    fn the_keyboard_reaches_everything_that_has_a_card() {
+        let cards = Goods::ALL.into_iter().filter(|goods| goods.is_a_card());
+        assert!(cards.eq(Item::ALL.map(Goods::Object)));
+    }
 
     #[test]
     fn the_price_shown_is_the_price_paid() {
@@ -234,33 +282,67 @@ mod tests {
     }
 
     #[test]
-    fn nobody_pays_twice_for_a_trail_bike_that_waits_at_the_scrapyard() {
+    fn nobody_pays_twice_for_a_bike_that_waits_at_the_scrapyard() {
+        for item in [Item::TrailBike, Item::Scooter, Item::Giant] {
+            waits_at_the_scrapyard(item);
+        }
+    }
+
+    fn waits_at_the_scrapyard(item: Item) {
         let tariffs = Tariffs::shipped().unwrap();
         let rich = Wallet { cash: 900_000, mobile: 0 };
         let (mut bike, mut wallet) = (OnTheBike::default(), rich);
-        bike.kit = Kit::default().with(Item::TrailBike);
+        bike.kit = Kit::default().with(item);
         bike.loan.lose_the_bike(&mut bike.kit, &mut wallet, &tariffs);
         let before = wallet.cash;
         let mut fill =
             |goods| Order { goods, pays: Pays::Cash }.fill(&mut bike, &mut wallet, &tariffs);
-        let trail = Goods::Object(Item::TrailBike);
-        assert_eq!(fill(trail), None);
+        let other = Goods::Object(item);
+        assert_eq!(fill(other), None);
         assert!(fill(Goods::OwnBike).is_some());
-        assert_eq!(fill(trail).map(|visit| visit.paid), Some(0), "he swaps his two bikes again");
+        assert_eq!(fill(other).map(|visit| visit.paid), Some(0), "he swaps his two bikes again");
         assert_eq!(wallet.cash, before - tariffs.theft.buy_back);
     }
 
     #[test]
     fn a_driver_with_two_bikes_swaps_them_for_nothing_without_any_money() {
+        let shop = Tariffs::shipped().unwrap().shop;
+        swaps_for_nothing(Item::TrailBike, BikeKind::Trail, shop.trail_bike);
+        swaps_for_nothing(Item::Scooter, BikeKind::Scooter, shop.scooter);
+        swaps_for_nothing(Item::Giant, BikeKind::Giant, shop.giant);
+    }
+
+    #[test]
+    fn nobody_swaps_the_giant_for_a_bike_without_a_seat_for_every_client() {
         let tariffs = Tariffs::shipped().unwrap();
-        let order = Order { goods: Goods::Object(Item::TrailBike), pays: Pays::Cash };
-        let price = tariffs.shop.trail_bike;
+        let rich = Wallet { cash: 900_000, mobile: 0 };
+        let kit = Kit::default().with(Item::Scooter).with(Item::Giant);
+        // Swaps to the taxi and the scooter, and buys the trail bike.
+        for item in [Item::Giant, Item::Scooter, Item::TrailBike] {
+            let order = Order { goods: Goods::Object(item), pays: Pays::Cash };
+            for clients in 0..=BikeKind::Giant.seats() {
+                let (before, mut wallet) = (OnTheBike { kit, clients, ..default() }, rich);
+                let mut bike = before;
+                let is_served = order.fill(&mut bike, &mut wallet, &tariffs).is_some();
+                assert_eq!(is_served, clients <= 2, "{item:?} with {clients} clients");
+                assert_eq!(order.lacks_seats(before, rich, &tariffs), clients > 2);
+                assert!(is_served || (bike, wallet) == (before, rich), "nothing changes");
+            }
+        }
+        let padlock = Order { goods: Goods::Object(Item::Padlock), pays: Pays::Cash };
+        let mut full = OnTheBike { kit, clients: 6, ..default() };
+        assert!(padlock.fill(&mut full, &mut rich.clone(), &tariffs).is_some());
+    }
+
+    fn swaps_for_nothing(item: Item, other: BikeKind, price: i64) {
+        let tariffs = Tariffs::shipped().unwrap();
+        let order = Order { goods: Goods::Object(item), pays: Pays::Cash };
         let (mut bike, mut wallet) = (OnTheBike::default(), Wallet { cash: price, mobile: 0 });
         assert_eq!(
             order.fill(&mut bike, &mut wallet, &tariffs).map(|visit| visit.paid),
             Some(price)
         );
-        for kind in [BikeKind::Taxi, BikeKind::Trail] {
+        for kind in [BikeKind::Taxi, other] {
             assert_eq!(order.price_now(bike, wallet, &tariffs), Some(0));
             assert!(order.fill(&mut bike, &mut wallet, &tariffs).is_some());
             assert_eq!((bike.kit.rides(), wallet), (kind, Wallet::default()));

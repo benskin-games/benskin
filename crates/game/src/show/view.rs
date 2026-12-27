@@ -28,6 +28,7 @@ use crate::{
     show::{
         draw_order::DrawOrderPlugin, dull_light::DullLightPlugin, hard_edges::HardEdgesPlugin,
         plain_film::PlainFilmPlugin, shared_note::SharedNotePlugin,
+        smaller_picture::SmallerPicturePlugin,
     },
     sky::SkyPlugin,
     small::SmallPlugin,
@@ -131,7 +132,7 @@ impl Plugin for ViewPlugin {
                 HardEdgesPlugin,
                 PlainFilmPlugin,
                 DullLightPlugin,
-                SharedNotePlugin,
+                (SmallerPicturePlugin, SharedNotePlugin),
                 FoldsPlugin,
                 DrawOrderPlugin,
             ))

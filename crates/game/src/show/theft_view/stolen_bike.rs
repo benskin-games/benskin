@@ -1,5 +1,5 @@
-//! The trail bike of the player, with a thief on it: one mesh, made from its light file when the
-//! first one is stolen.
+//! A bike of the player that no other rider has, with a thief on it: one mesh, made from its light
+//! file when the first one is stolen.
 
 use benskin_sim::bike_kind::BikeKind;
 use bevy::{gltf::Gltf, prelude::*};
@@ -18,8 +18,8 @@ const STAND: &str = "stand";
 pub(super) struct ToMake(Handle<Gltf>);
 
 /// The bike below something that looks towards `z`. [`make`] gives it its mesh.
-pub(super) fn of(assets: &AssetServer) -> impl Bundle + use<> {
-    let light = BikeFile { kind: BikeKind::Trail, is_light: true }.path();
+pub(super) fn of(kind: BikeKind, assets: &AssetServer) -> impl Bundle + use<> {
+    let light = BikeFile { kind, is_light: true }.path();
     let turned = Transform::from_rotation(Quat::from_rotation_y(BIKE_TURNS));
     (ToMake(assets.load(light)), turned, Visibility::default())
 }

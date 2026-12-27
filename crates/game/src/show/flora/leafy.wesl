@@ -7,7 +7,7 @@
 // the corner colours says between which distances a copy shows: `Span` in `flora/span.rs` writes it.
 
 import benskin::show::dull_light::dull_light;
-import benskin::show::flora::breeze::{blown, early, in_the_country, is_of_the_other, shows};
+import benskin::show::flora::breeze::{NOWHERE, blown, early, in_the_country, is_away, is_of_the_other, shows};
 import benskin::show::flora::wood::{Skin, carved, worn};
 import benskin::show::sun_map::under_the_sun;
 import bevy_pbr::render::{
@@ -129,7 +129,11 @@ fn vertex(packed: Vertex) -> VertexOutput {
         packed.instance_index, world_from_local[3]));
     if (vertex.color.a >= 1024.0) {
         out.color.a = 1.0;
-        let level = shows(vertex.color.a, distance(still.xz, view.lod_view_world_position.xz));
+        let away = distance(still.xz, view.lod_view_world_position.xz);
+        let level = shows(vertex.color.a, away);
+        if (is_away(vertex.color.a, away)) {
+            out.position = NOWHERE;
+        }
 @if(VISIBILITY_RANGE_DITHER)
         out.visibility_range_dither = level;
         // Without fades, one copy takes the place of the other where both are whole.

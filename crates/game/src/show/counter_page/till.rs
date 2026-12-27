@@ -9,6 +9,7 @@ use bevy::{ecs::system::SystemParam, prelude::*};
 
 use crate::{
     bike::{Bike, Fitted},
+    client::Client,
     counter::{Goods, OnTheBike, Order},
     parts::Damage,
     purse::Purse,
@@ -38,15 +39,20 @@ type Things = (&'static Damage, &'static Fitted, &'static Lent);
 #[derive(SystemParam)]
 pub(super) struct Account<'w, 's> {
     bike: Query<'w, 's, Things, With<Bike>>,
+    clients: Query<'w, 's, (), With<Client>>,
     pub(super) purse: Res<'w, Purse>,
     prices: Res<'w, Prices>,
 }
 
 impl Account<'_, '_> {
     pub(super) fn bike(&self) -> OnTheBike {
+        let clients = self.clients.iter().count();
         self.bike.single().map_or_else(
             |_| default(),
-            |(damage, fitted, lent)| OnTheBike { broken: damage.0, kit: fitted.0, loan: lent.0 },
+            |(damage, fitted, lent)| {
+                let (broken, kit, loan) = (damage.0, fitted.0, lent.0);
+                OnTheBike { broken, kit, loan, clients }
+            },
         )
     }
 
@@ -56,16 +62,18 @@ impl Account<'_, '_> {
         match goods {
             Goods::Repair => bike.broken.is_empty(),
             Goods::OwnBike => !bike.loan.is_old(),
-            // There is always the other bike to take, unless it waits at the scrapyard.
-            Goods::Object(item @ Item::TrailBike) => !bike.kit.has(item) && bike.loan.keeps(item),
+            // There is always another bike to take, unless it waits at the scrapyard.
+            Goods::Object(item) if item.bike().is_some() => {
+                !bike.kit.has(item) && bike.loan.keeps(item)
+            }
             Goods::Object(item) => bike.kit.has(item),
         }
     }
 
-    /// The bike that the player would leave on, when they have two and look at them.
+    /// The bike that the player would leave on, when they look at one that they have.
     pub(super) fn swaps_to(&self, goods: Goods) -> Option<BikeKind> {
-        let kit = (goods == Goods::Object(Item::TrailBike)).then(|| self.bike().kit)?;
-        kit.swapped().map(Kit::rides)
+        let Goods::Object(item) = goods else { return None };
+        self.bike().kit.swapped(item).map(Kit::rides)
     }
 
     /// The whole price, in FCFA.
@@ -82,6 +90,11 @@ impl Account<'_, '_> {
     /// What the player would pay now, or `None` when they cannot.
     pub(super) fn price_now(&self, goods: Goods, pays: Pays) -> Option<i64> {
         Order { goods, pays }.price_now(self.bike(), self.purse.wallet(), &self.prices.0)
+    }
+
+    /// Whether some clients have to get off before the player can leave on that bike.
+    pub(super) fn lacks_seats(&self, goods: Goods, pays: Pays) -> bool {
+        Order { goods, pays }.lacks_seats(self.bike(), self.purse.wallet(), &self.prices.0)
     }
 }
 

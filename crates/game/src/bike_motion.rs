@@ -146,7 +146,7 @@ impl Default for Motion {
     }
 }
 
-/// The angle that points the front wheel along the path of the bike.
+/// The angle that points the front wheel along the path of the usual bike.
 fn steering_angle(handling: &Handling, speed: f32, steer: f32) -> f32 {
     let speed = speed.abs().max(SLOWEST_STEERING);
     (WHEELBASE * handling.turn_rate(speed, steer) / speed).atan()
@@ -165,7 +165,9 @@ impl Motion {
         let [front, rear] = self.sprung.frame.wheels;
         // Nobody holds the handlebar of a bike on its side.
         let flops = FLOPS * ride.hit.lies;
-        let hands = steering_angle(&ride.handling, ride.speed, ride.steer) + flops - self.handlebar;
+        let turned = steering_angle(&ride.handling, ride.speed, ride.steer);
+        let turned = self.sprung.frame.steers(turned);
+        let hands = turned + flops - self.handlebar;
         let lean = LEAN_SHARE * (ride.speed * ride.turning / GRAVITY).atan();
         let rides = (!ride.on_stand || ride.climbed) && ride.hit.lies == 0.0;
         let foot = foot_later(self.foot, ride.speed, rides, seconds);

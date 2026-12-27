@@ -6,7 +6,7 @@ use bevy::prelude::*;
 
 use super::Moves;
 use crate::{
-    bike::{self, Bike},
+    bike::{self, Bike, Fitted},
     climbing::{Climbs, is_climbing},
     ground::{Shape, Town},
 };
@@ -176,22 +176,25 @@ pub(super) fn forget(
     }
 }
 
-/// A wide load touches what the bike alone would pass.
+/// A wide load touches what the bike alone would pass, and so does the end of a long bike.
 pub(super) fn widen(
     mut commands: Commands,
-    bike: Single<Entity, With<Bike>>,
+    bike: Single<(Entity, &Fitted), With<Bike>>,
     movers: Query<&Moves>,
-    mut now: Local<Option<f32>>,
+    mut now: Local<(Option<f32>, f32)>,
 ) {
     let wide = |moves: &Moves| {
         let widest = moves.on_the_rack.iter().map(|piece| piece.half_width());
         widest.fold(0.0, f32::max)
     };
-    let next = movers.iter().next().map(wide).filter(|&half| 2.0 * half > bike::SIZE.x);
+    let (bike, fitted) = *bike;
+    let longer = fitted.0.rides().longer();
+    let load = movers.iter().next().map(wide).filter(|&half| 2.0 * half > bike::SIZE.x);
+    let next = (load, longer);
     if *now != next {
         *now = next;
-        let width = next.map_or(0.0, |half| 2.0 * half);
-        let collider: Collider = bike::collider_with_a_load(width, BEHIND);
-        commands.entity(*bike).insert(collider);
+        let width = load.map_or(0.0, |half| 2.0 * half);
+        let collider: Collider = bike::collider_with_a_load(width, BEHIND, longer);
+        commands.entity(bike).insert(collider);
     }
 }

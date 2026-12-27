@@ -3,7 +3,7 @@
 // pictures. Everything else is the standard material.
 
 import benskin::show::dull_light::dull_light;
-import benskin::show::flora::breeze::{blown, early, in_the_country, is_of_the_other, shows};
+import benskin::show::flora::breeze::{NOWHERE, blown, early, in_the_country, is_of_the_other, shows};
 import benskin::show::sun_map::under_the_sun;
 import bevy_pbr::render::{
     forward_io::{FragmentOutput, Vertex, VertexOutput, decompress_vertex},
@@ -63,7 +63,7 @@ fn vertex(packed: Vertex) -> VertexOutput {
     out.position = position_world_to_clip(moved);
     if (gone >= 16) {
         // Nothing of it shows, so it has no size.
-        out.position = vec4(0.0, 0.0, 2.0, 1.0);
+        out.position = NOWHERE;
     }
     // The light falls on it as on something round.
     let rises = mix(-0.1, 1.1, vertex.color.b);
@@ -79,6 +79,9 @@ fn vertex(packed: Vertex) -> VertexOutput {
         packed.instance_index, world_from_local[3]));
     if (vertex.color.a >= 1024.0) {
         let level = shows(vertex.color.a, distance(foot.xz, view.lod_view_world_position.xz));
+        if (abs(level) >= 16) {
+            out.position = NOWHERE;
+        }
 @if(VISIBILITY_RANGE_DITHER)
         out.visibility_range_dither = level;
         // Without fades, one copy takes the place of the other where both are whole.

@@ -120,8 +120,14 @@ pub(super) const UNITS: &[Unit] = &[
     unit("trail", "The tall bike with coarse tyres and long springs", |_, scene| {
         scene.kit = Kit::default().on(BikeKind::Trail);
     }),
-    unit("shop", "The counter that sells the trail bike and swaps it", |app, scene| {
-        scene.money = 60_000;
+    unit("scooter", "The light scooter with small wheels", |_, scene| {
+        scene.kit = Kit::default().on(BikeKind::Scooter);
+    }),
+    unit("giant", "The long bike for six clients", |_, scene| {
+        scene.kit = Kit::default().on(BikeKind::Giant);
+    }),
+    unit("shop", "The counter that sells other bikes and swaps them", |app, scene| {
+        scene.money = 150_000;
         let stop = |mut there: MessageWriter<AtTheCounter>, mut was: Local<bool>| {
             if !std::mem::replace(&mut *was, true) {
                 there.write(AtTheCounter);

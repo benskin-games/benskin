@@ -147,8 +147,8 @@ pub(crate) fn standing(shape: &Shape, x: f32, z: f32) -> Vec3 {
 }
 
 type Walker = (Entity, &'static Transform, AnyBusy);
-/// A kick needs the same leg.
-type CanGetOff = (OnTheBike, Without<Knocked>, Without<Kicks>);
+/// A kick needs the same leg. In deep water, the bike would stay on the bed of the river.
+type CanGetOff = (OnTheBike, Without<Knocked>, Without<Kicks>, Without<Sinks>);
 
 fn change_seat(
     mut commands: Commands,

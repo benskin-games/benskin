@@ -135,6 +135,12 @@ impl Handling {
         Self { hands: self.hands * share, ..self }
     }
 
+    /// The same bike that turns only this share as sharply while it is slow.
+    #[must_use]
+    pub fn with_turning(self, share: f32) -> Self {
+        Self { turn_rate: self.turn_rate * share, ..self }
+    }
+
     /// The same bike with only this share of its braking.
     #[must_use]
     pub fn with_braking(self, share: f32) -> Self {

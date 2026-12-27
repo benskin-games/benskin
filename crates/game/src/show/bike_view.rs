@@ -61,6 +61,10 @@ impl BikeFile {
             (BikeKind::Taxi, true) => "models/player-bike-light.glb",
             (BikeKind::Trail, false) => "models/player-trail.glb",
             (BikeKind::Trail, true) => "models/player-trail-light.glb",
+            (BikeKind::Scooter, false) => "models/player-scooter.glb",
+            (BikeKind::Scooter, true) => "models/player-scooter-light.glb",
+            (BikeKind::Giant, false) => "models/player-giant.glb",
+            (BikeKind::Giant, true) => "models/player-giant-light.glb",
         }
     }
 }

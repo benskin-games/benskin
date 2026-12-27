@@ -568,6 +568,10 @@ passenger-wholesaler-small.png      9a1c1a65832b52e3a13c19c4aefa087bc1cecf11  CC
 passenger-wholesaler.glb            0123f6c49e6c69b1ac40a4645f6ee2e8b3da0a44  CC-BY-4.0  1a0f0bc1a1b600cafe242c0cab382733e4a0296f040c7313b13793c6ee1b8ea1
 player-bike-light.glb             83f18719921fee03d460401e2e72ae48f6b1a033  CC-BY-4.0  5f921c2e769e025ac73e0f04c8f8eef489362da12ef586a470e9cc3c27769895
 player-bike.glb                   83f18719921fee03d460401e2e72ae48f6b1a033  CC-BY-4.0  3b50baf84bf0a3247f68278b3abbf9b9457d2221b6cbce0ee140ba4906e4e314
+player-giant-light.glb            d2aced5e32930d14140c3bbbb20a204e70dbe21c  CC-BY-4.0  88efb4a4d8f8beed66a7ec6a660eae800955f77403657d271da66dd7f27dffa4
+player-giant.glb                  d2aced5e32930d14140c3bbbb20a204e70dbe21c  CC-BY-4.0  b43e92869927db29ba5161adb9a05e9cb4ea21d05781f76fb89b9d5860be55bd
+player-scooter-light.glb          6e63813a308340625c2ca9e6fd4d4ab6a6eeeaa6  CC-BY-4.0  8204c1ed5a537e4219b6e50485abf3489c7818770aac195d7930dae5e0a59758
+player-scooter.glb                6e63813a308340625c2ca9e6fd4d4ab6a6eeeaa6  CC-BY-4.0  5de791519c90bcb70df516c25fc5b439bd83653fca898e2d97d05e8cde18992d
 player-trail-light.glb            f3bf48ec9db2b68e875a202999e00311ef599100  CC-BY-4.0  912ca3d27a953e9b213d0a396691c41ba6cd7c382b6127dce8b75a5e7786b4d8
 player-trail.glb                  f3bf48ec9db2b68e875a202999e00311ef599100  CC-BY-4.0  e0c7e4000e0080ee45ca72da16dc5c85fbdb34a73762c07e703df17b03ff5494
 prop-barrier-fine-light.glb           a9ecbe55161a450449cdfb4d38946c78d3072905  CC-BY-4.0  b9b0b69811b0cb46e204abf17d9e2ca5c6c1de881a1492652924f5841583c745

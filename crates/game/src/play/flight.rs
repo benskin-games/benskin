@@ -11,7 +11,7 @@ use benskin_sim::{
 use bevy::prelude::*;
 
 use crate::{
-    bike::{self, Bike, Wobbling},
+    bike::{self, Bike, Fitted, Wobbling},
     bike_motion::OnStand,
     ground::Shape,
     knock::Knocked,
@@ -133,6 +133,7 @@ type Flying = (
     &'static mut Swallowed,
     &'static mut Wobbling,
     Has<Knocked>,
+    Option<&'static Fitted>,
 );
 /// While the physics move it.
 type PlayersBike = (With<Bike>, Without<RigidBodyDisabled>);
@@ -144,8 +145,18 @@ fn fly(
     bike: Option<Single<Flying, PlayersBike>>,
 ) {
     let Some(bike) = bike else { return };
-    let (entity, place, sprung, mut velocity, mut flight, mut swallowed, mut wobbling, knocked) =
-        bike.into_inner();
+    let (
+        entity,
+        place,
+        sprung,
+        mut velocity,
+        mut flight,
+        mut swallowed,
+        mut wobbling,
+        knocked,
+        fitted,
+    ) = bike.into_inner();
+    let kind = bike::kind_of(fitted);
     let springs = sprung.0;
     let touches = collisions
         .collisions_with(entity)
@@ -163,8 +174,7 @@ fn fly(
         *swallowed = if lands { default() } else { swallowed.later(before) };
     }
     let ahead = bike::heading(place);
-    let Vec3 { x, z, .. } = place.translation;
-    let slope = || shape.0.climb(x, z, (ahead.x, ahead.z), bike::WHEELBASE);
+    let slope = || bike::slope_under(&shape, place, kind);
     let speeds = (velocity.dot(ahead), velocity.y);
     let in_for_a_jump = flight.is_on && flight::is_a_jump(speeds, height(&shape, place), slope());
     let jumps = flight.follow(in_for_a_jump, time.delta_secs());
