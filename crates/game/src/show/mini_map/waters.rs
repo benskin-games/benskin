@@ -1,8 +1,9 @@
-//! The rivers and the sea on the map.
+//! The rivers, the sea and the lake on the map.
 
 use benskin_sim::{
     country::Reach,
     map::{Area, Lot, Map},
+    water::DeckKind,
 };
 use bevy::math::Vec2;
 
@@ -14,6 +15,8 @@ const WATER: Paint = [0x2a, 0x4c, 0x5e];
 const BEACH: Paint = [0x6b, 0x5d, 0x48];
 /// How wide the beach is, in metres.
 const SAND: f32 = 9.0;
+/// Planks over the lake: paler than the ground, darker than a road.
+const PLANKS: Paint = [0x4a, 0x47, 0x40];
 /// A brook is drawn at least this far to each side, in metres: a thinner line is hard to see.
 const THINNEST: f32 = 1.4;
 /// So is the great river between the maps, which the driver sees from very far.
@@ -44,6 +47,14 @@ pub(super) fn draw<const N: usize>(
     if !waters.shore().is_empty() {
         sheet.fill_where(&coast, |x, z| waters.out_at_sea(x, z) + SAND, paint(BEACH));
         sheet.fill_where(&coast, |x, z| waters.out_at_sea(x, z), paint(WATER));
+    }
+    let shore = waters.lake_shores().first().into_iter().flatten();
+    let shore = shore.map(|&at| Area { low: at, high: at }).reduce(Area::with);
+    if let Some(lake) = shore {
+        sheet.fill_where(&lake, |x, z| waters.out_on_the_lake(x, z), paint(WATER));
+    }
+    for deck in waters.decks().iter().filter(|it| it.kind == DeckKind::Yard) {
+        sheet.fill_lot(&deck.area, paint(PLANKS));
     }
 }
 

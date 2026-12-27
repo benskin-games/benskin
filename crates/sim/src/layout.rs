@@ -8,14 +8,13 @@ use crate::{
 };
 
 mod drawn;
-mod hills;
 mod large_town;
+mod plateaus;
 pub(crate) mod quarters;
 pub(crate) mod regions;
 pub(crate) mod repair_shops;
 mod waters;
 
-pub(crate) use hills::HILLS;
 pub(crate) use quarters::{Field, QUARTER, Standing};
 pub(crate) use regions::hamlets;
 pub(crate) use waters::{BEACH, waters};

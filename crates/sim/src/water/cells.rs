@@ -52,9 +52,12 @@ impl Waters {
     pub(crate) fn cells_in(&self, square: &Area, parts: Vec<Vec<Point>>) -> Vec<Cell> {
         let (low, high) = (square.low, square.high);
         let corners = [(low.0, low.1), (low.0, high.1), (high.0, high.1), (high.0, low.1)];
-        let corner = |(x, z): Point| [f64::from(x), 0.0, f64::from(z)];
-        let mut pieces: Vec<Vec<Corner>> =
-            parts.into_iter().map(|part| part.into_iter().map(corner).collect()).collect();
+        let level = |part: Vec<Point>| part.into_iter().map(|(x, z)| [x, 0.0, z]).collect();
+        // The town on a lake is level, so a square with the lake in it has one part.
+        let pieces = self.lake.as_ref().and_then(|lake| lake.pieces(square));
+        let pieces = pieces.unwrap_or_else(|| parts.into_iter().map(level).collect());
+        let wide = |piece: Vec<[f32; 3]>| piece.iter().map(|at| at.map(f64::from)).collect();
+        let mut pieces: Vec<Vec<Corner>> = pieces.into_iter().map(wide).collect();
         for course in self.courses() {
             let bed = course.level_bed(square, corners);
             let near = if bed.is_some() { Vec::new() } else { course.within(square) };

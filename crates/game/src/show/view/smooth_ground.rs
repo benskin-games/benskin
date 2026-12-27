@@ -1,12 +1,12 @@
 //! The ground without its bumps: yards, and streets as they look from far.
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::BTreeMap;
 
 use benskin_sim::{
     map::{Area, Map},
     relief::Relief,
 };
-use bevy::prelude::*;
+use bevy::{platform::collections::HashMap, prelude::*};
 
 use super::ground_mesh::{earth_mesh, hill_slope};
 use crate::{
@@ -24,15 +24,33 @@ pub(super) fn off_the_hills(map: &Map, squares: &[(f32, f32)]) -> Vec<(f32, f32)
     squares.iter().copied().filter(|&middle| slope_under(middle, map).is_none()).collect()
 }
 
-/// These squares on each hill and on each part of the land, around its middle: with their shape, and as
-/// they look from far. Yards and streets change at the same distance, so their corners always meet:
-/// else the sky shows between the two.
+/// The ground of a hill, or of a part of the land, around its middle.
+pub(super) struct HillLook {
+    pub(super) middle: (f32, f32),
+    /// With its shape, and as it looks from far.
+    pub(super) looks: [Mesh; 2],
+    /// The same ground. That of all hills becomes one mesh.
+    pub(super) squares: Vec<Square>,
+}
+
+/// A square of the ground: its middle and its four corners.
+#[derive(Debug, Clone, Copy)]
+pub(super) struct Square {
+    middle: (f32, f32),
+    corners: [Corner; 4],
+}
+
+/// Where a corner is, which way the ground looks there, and its marks.
+type Corner = (Vec3, Vec3, [f32; 2]);
+
+/// These squares on each hill and on each part of the land. Yards and streets change at the same distance, so
+/// their corners always meet: else the sky shows between the two.
 pub(super) fn hill_looks(
     relief: &Relief,
     map: &Map,
     squares: &[(f32, f32)],
     known: &mut KnownCorners,
-) -> Vec<((f32, f32), [Mesh; 2])> {
+) -> Vec<HillLook> {
     let mut slopes: BTreeMap<Slope, Vec<(f32, f32)>> = BTreeMap::new();
     for &square in squares {
         if let Some(slope) = slope_under(square, map) {
@@ -40,17 +58,35 @@ pub(super) fn hill_looks(
         }
     }
     let on = |(slope, own): (Slope, Vec<(f32, f32)>)| {
-        let (x, z) = match slope {
+        let middle = match slope {
             Slope::Hill(number) => map.hills[number].middle,
             Slope::Land(row, column) => ((column as f32 + 0.5) * PART, (row as f32 + 0.5) * PART),
         };
-        let grids = [ground::smooth_grid(relief, &own, YARD_CELLS), ground::far_grid(relief, &own)];
-        let looks = grids.map(|(corners, triangles)| {
-            level(relief, corners, triangles, known).translated_by(-Vec3::new(x, 0.0, z))
-        });
-        ((x, z), looks)
+        let (corners, triangles) = ground::near_grid(relief, &own);
+        let mut near = level(relief, corners, triangles, known);
+        let squares = known.squares(relief, own.iter().copied());
+        let mut far = from_far(squares.iter(), ground::FAR_BULGE);
+        let to_the_middle = -Vec3::new(middle.0, 0.0, middle.1);
+        near.translate_by(to_the_middle);
+        far.translate_by(to_the_middle);
+        HillLook { middle, looks: [near, far], squares }
     };
     slopes.into_iter().map(on).collect()
+}
+
+/// One mesh of all these squares from far, where they are on the map, with at most this bulge. The more of
+/// them lie beside each other, the fewer triangles it has.
+pub(super) fn from_far<'a>(squares: impl Iterator<Item = &'a Square> + Clone, bulge: f32) -> Mesh {
+    let place = |x: f32, z: f32| [x, z].map(|it| (it * 8.0).round() as i32);
+    let corners = squares.clone().flat_map(|it| it.corners);
+    let corners: HashMap<_, Corner> = corners.map(|it| (place(it.0.x, it.0.z), it)).collect();
+    let height = |x, z| corners.get(&place(x, z)).map_or(0.0, |it| it.0.y);
+    let squares: Vec<_> = squares.map(|it| it.middle).collect();
+    let (all, triangles) = ground::far_grid(height, &squares, bulge);
+    let look =
+        |at: &Vec3| corners.get(&place(at.x, at.z)).map_or((Vec3::Y, [0.0; 2]), |it| (it.1, it.2));
+    let (normals, marks) = all.iter().map(look).unzip();
+    earth_mesh(all, normals, marks, triangles)
 }
 
 /// What a square of the ground belongs to when it is not level.
@@ -71,7 +107,8 @@ fn slope_under(middle: (f32, f32), map: &Map) -> Option<Slope> {
         let part = |at: f32| (at / PART).floor() as i32;
         // The ground behind a gate lies on the land of the next map.
         let behind = || map.joins().find(|(join, _)| join.over_there(middle).is_some());
-        let has_land = map.land.is_some() || behind().is_some_and(|(_, it)| it.land.is_some());
+        let has_land = map.land.as_ref().is_some_and(|land| land.touches(&square))
+            || behind().is_some_and(|(_, it)| it.land.is_some());
         has_land.then(|| Slope::Land(part(middle.1), part(middle.0)))
     })
 }
@@ -97,6 +134,25 @@ impl KnownCorners {
             let up = (Vec3::Y + hill_slope(relief, at.x, at.z)).normalize();
             (up, ground_look::marks(relief, at.x, at.z))
         })
+    }
+
+    pub(super) fn squares(
+        &mut self,
+        relief: &Relief,
+        middles: impl Iterator<Item = (f32, f32)>,
+    ) -> Vec<Square> {
+        let half = PIECE_LENGTH / 2.0;
+        let square = |middle: (f32, f32)| {
+            let corners = [(-half, -half), (half, -half), (-half, half), (half, half)];
+            let corners = corners.map(|(x, z)| {
+                let (x, z) = (middle.0 + x, middle.1 + z);
+                let at = Vec3::new(x, relief.lifted(x, z), z);
+                let (up, marks) = self.look(relief, at);
+                (at, up, marks)
+            });
+            Square { middle, corners }
+        };
+        middles.map(square).collect()
     }
 
     /// For another map, whose corners look different.
@@ -127,7 +183,7 @@ mod tests {
         let make = |squares: &[(f32, f32)], known: &mut KnownCorners| {
             let level = level_mesh(&relief, &off_the_hills(&map, squares), known);
             let hills = hill_looks(&relief, &map, squares, known);
-            let meshes = std::iter::once(level).chain(hills.into_iter().flat_map(|it| it.1));
+            let meshes = std::iter::once(level).chain(hills.into_iter().flat_map(|it| it.looks));
             let all = meshes.map(|mesh| format!("{:?}", mesh.attributes().collect::<Vec<_>>()));
             all.collect::<Vec<_>>()
         };

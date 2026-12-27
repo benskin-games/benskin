@@ -159,7 +159,9 @@ fn go_to(app: &mut App, x: f32, z: f32) {
     // The camera follows the bike for some frames, and more ground can appear in each of them.
     let mut quiet = 0;
     for _ in 0..5_000 {
-        quiet = if waiting.iter(app.world()).count() == 0 { quiet + 1 } else { 0 };
+        let is_coming = waiting.iter(app.world()).next().is_some()
+            || app.world().resource::<Making>().0.is_some();
+        quiet = if is_coming { 0 } else { quiet + 1 };
         if quiet > SETTLED {
             return;
         }

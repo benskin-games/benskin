@@ -7,8 +7,14 @@ use std::{collections::BTreeSet, sync::Arc};
 use benskin_sim::map::Area;
 use bevy::{light::NotShadowCaster, prelude::*};
 
-use super::{Earth, ahead::Reach, dressing::Part};
+use super::{
+    Earth,
+    ahead::Reach,
+    dressing::Part,
+    smooth_ground::{Square, from_far},
+};
 use crate::{
+    ground,
     mirror::{Eye, not_mirrored},
     quality::QualityChoice,
     work::Work,
@@ -40,7 +46,8 @@ pub(super) struct FarGround {
     pub(super) part: Option<Part>,
     /// How far it reaches. Without an area, it looks the same from near.
     pub(super) area: Option<Area>,
-    pub(super) mesh: Arc<Mesh>,
+    /// The more of them are in one mesh, the fewer triangles it has.
+    pub(super) squares: Arc<Vec<Square>>,
 }
 
 /// The parts of the map that are far away, in one mesh, and which ones they are.
@@ -48,7 +55,8 @@ pub(super) struct FarGround {
 pub(super) struct Distant(BTreeSet<Entity>);
 
 /// The parts whose mesh another thread makes.
-type Making = (BTreeSet<Entity>, Work<Option<Mesh>>);
+#[derive(Resource, Default)]
+pub(super) struct Making(pub(super) Option<(BTreeSet<Entity>, Work<Mesh>)>);
 
 /// All of them have the same attributes, so merging them cannot fail.
 pub(super) fn joined(meshes: impl Iterator<Item = Mesh>) -> Option<Mesh> {
@@ -109,7 +117,7 @@ pub(super) fn join_the_distance(
     camera: Single<&Transform, Eye>,
     mut parts: Query<(Entity, &FarGround, &mut Visibility), Without<Camera3d>>,
     shown: Query<(Entity, &Distant)>,
-    mut making: Local<Option<Making>>,
+    mut making: ResMut<Making>,
 ) {
     let Vec3 { x, z, .. } = camera.translation;
     let is_far = |entity: Entity, from: f32| {
@@ -121,12 +129,11 @@ pub(super) fn join_the_distance(
     let old = shown.iter().next();
     let mut now = old.filter(|(_, it)| all_far(&it.0)).map(|(_, it)| it.0.clone());
     let mut next = None;
-    if making.as_ref().is_some_and(|(_, work)| work.is_ready())
-        && let Some((these, work)) = making.take()
+    if making.0.as_ref().is_some_and(|(_, work)| work.is_ready())
+        && let Some((these, work)) = making.0.take()
         && all_far(&these)
-        && let Some(mesh) = work.finish()
     {
-        next = Some(mesh);
+        next = Some(work.finish());
         now = Some(these);
     }
     if (next.is_some() || now.is_none())
@@ -140,11 +147,13 @@ pub(super) fn join_the_distance(
         .map(|(entity, ..)| entity)
         .filter(|&it| is_far(it, if here.contains(&it) { STILL_DISTANT } else { DISTANT }))
         .collect();
-    if making.is_none() && wanted != here && wanted.len() > 1 {
+    if making.0.is_none() && wanted != here && wanted.len() > 1 {
         let these = wanted.iter().filter_map(|&it| parts.get(it).ok());
-        let these: Vec<Arc<Mesh>> = these.map(|(_, it, _)| it.mesh.clone()).collect();
-        let work = Work::start(move || joined(these.iter().map(|it| Mesh::clone(it))));
-        *making = Some((wanted, work));
+        let these: Vec<_> = these.map(|(_, it, _)| it.squares.clone()).collect();
+        let work = Work::start(move || {
+            from_far(these.iter().flat_map(|it| it.iter()), ground::DISTANT_BULGE)
+        });
+        making.0 = Some((wanted, work));
     }
     for (entity, _, mut visibility) in &mut parts {
         show(&mut visibility, !here.contains(&entity));
