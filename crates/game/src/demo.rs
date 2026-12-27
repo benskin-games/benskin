@@ -35,6 +35,7 @@ mod street;
 #[cfg(test)]
 mod tests;
 mod theft;
+mod travel;
 mod weather;
 
 use command::{Command, read};
@@ -80,6 +81,7 @@ const MODULES: &[Module] = &[
     Module { name: "police", what: "A check, 60 m ahead", units: police::UNITS },
     Module { name: "theft", what: "The bike is parked, and a thief comes", units: theft::UNITS },
     Module { name: "traffic", what: "Others on the road", units: street::TRAFFIC },
+    Module { name: "travel", what: "From one map to the next", units: travel::UNITS },
     Module { name: "weather", what: "The sky and the ground", units: weather::UNITS },
 ];
 

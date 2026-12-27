@@ -1,11 +1,11 @@
-//! What happens during the ride, as sounds: hits, breaking parts, skids, puddles, voices and dogs.
+//! What happens during the ride, as sounds: jolts, breaking parts, skids, puddles, voices and dogs.
 
 use avian3d::prelude::{CollidingEntities, LinearVelocity};
 use benskin_sim::{
     chase::Beast,
     comfort::Mood,
     map::{HALF_WIDTH, Map},
-    noise::{self, BARK, Blow, CALL, Crash, Source},
+    noise::{self, BARK, CALL, Source},
     pair::has_a_free_seat,
     parts::Part,
     riding::TOP_SPEED,
@@ -21,7 +21,7 @@ use crate::{
     ground::Town,
     hazard::Puddle,
     kick::KickLanded,
-    noise::{Clash, Noise},
+    noise::Noise,
     parts::PartBroke,
     riders::{Touched, Waving},
     runaway::Runner,
@@ -35,9 +35,7 @@ use crate::{
 const SOFT: f32 = 0.9;
 /// A jolt this hard is as loud as it gets, in metres per second.
 const LOUDEST: f32 = 6.0;
-/// The loudest crash and the loudest skid that the player can make play at full strength, in
-/// decibels.
-const LOUDEST_CRASH: f32 = 122.0;
+/// The loudest skid that the player can make plays at full strength, in decibels.
 const LOUDEST_SKID: f32 = 97.0;
 /// One hit shakes the bike several times. The player hears it once, in seconds.
 const ONE_HIT: f32 = 0.35;
@@ -67,7 +65,6 @@ impl Plugin for RideSoundsPlugin {
             .add_message::<Touched>()
             .add_message::<Scared>()
             .add_message::<Noise>()
-            .add_message::<Clash>()
             .add_message::<Bitten>()
             .add_message::<KickLanded>()
             .add_message::<Befriended>()
@@ -76,17 +73,7 @@ impl Plugin for RideSoundsPlugin {
             .add_systems(FixedUpdate, (hits, splash).after(bike::drive))
             .add_systems(
                 Update,
-                (
-                    breaks,
-                    voices,
-                    calls,
-                    thief,
-                    dogs,
-                    (noises, clashes).after(dogs),
-                    growl,
-                    greet,
-                    kicks,
-                )
+                (breaks, voices, calls, thief, dogs, noises.after(dogs), growl, greet, kicks)
                     .before(super::play),
             );
     }
@@ -173,22 +160,8 @@ fn noises(mut noises: MessageReader<Noise>, mut heard: MessageWriter<Heard>) {
 
 /// How strong a noise plays when the loudest of its kind plays at 1: half as strong for each 12
 /// decibels under it. A real street has a wider range than a small loudspeaker.
-fn strength(loudness: f32, loudest: f32) -> f32 {
+pub(super) fn strength(loudness: f32, loudest: f32) -> f32 {
     2.0_f32.powf((loudness - loudest) / 12.0)
-}
-
-/// A crash sounds like what hit what, and how fast.
-fn clashes(mut clashes: MessageReader<Clash>, mut heard: MessageWriter<Heard>) {
-    for clash in clashes.read() {
-        for (sound, share, pitch) in sounds_of(&clash.crash()) {
-            let strong = strength(clash.crash().loudness(), LOUDEST_CRASH) * share;
-            heard.write(
-                Heard::from(*sound, clash.at)
-                    .with_strength(strong)
-                    .with_pitch(clash.crash().pitch() * pitch),
-            );
-        }
-    }
 }
 
 /// A shoe on fur: soft and deep.
@@ -198,20 +171,6 @@ fn kicks(mut landed: MessageReader<KickLanded>, mut heard: MessageWriter<Heard>)
             .read()
             .map(|kick| Heard::from(Sound::HitLight, kick.at).with_strength(0.45).with_pitch(0.7)),
     );
-}
-
-/// The files that play together for a crash: how strong and how high each one is.
-fn sounds_of(crash: &Crash) -> &'static [(Sound, f32, f32)] {
-    match crash.blow() {
-        Blow::Scrape => &[(Sound::HitLight, 1.0, 1.3)],
-        Blow::Knock => &[(Sound::HitLight, 1.0, 0.9)],
-        Blow::Crunch => &[(Sound::HitHard, 1.0, 1.0)],
-        Blow::Smash => &[
-            (Sound::HitHard, 1.0, 0.85),
-            (Sound::BreakMudguard, 0.8, 0.8),
-            (Sound::BreakLamp, 0.6, 0.9),
-        ],
-    }
 }
 
 /// How this client complains.
@@ -345,19 +304,7 @@ fn greet(mut befriended: MessageReader<Befriended>, mut heard: MessageWriter<Hea
 
 #[cfg(test)]
 mod tests {
-    use benskin_sim::crash::Obstacle;
-
     use super::*;
-
-    #[test]
-    fn a_faster_crash_plays_other_files_and_louder() {
-        let crash = |closing| Crash { things: [Obstacle::Bike, Obstacle::Vehicle], closing };
-        let [slow, fast] = [crash(1.0), crash(16.0)];
-        assert_ne!(sounds_of(&slow)[0].0, sounds_of(&fast)[0].0);
-        assert!(sounds_of(&fast).len() > sounds_of(&slow).len());
-        let loud = [slow, fast].map(|crash| strength(crash.loudness(), LOUDEST_CRASH));
-        assert!(loud[0] > 0.05 && loud[1] > 3.0 * loud[0], "{loud:?}");
-    }
 
     #[test]
     fn a_soft_road_is_silent() {

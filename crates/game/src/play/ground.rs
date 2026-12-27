@@ -24,11 +24,13 @@ use crate::{
 };
 
 mod banks;
+mod dam;
 pub(crate) mod decks;
 mod grid;
 mod quays;
 
 pub use banks::{Banks, Span};
+pub use dam::Works;
 pub use decks::Decks;
 use grid::main_columns;
 pub use grid::{
@@ -207,7 +209,8 @@ impl Plugin for GroundPlugin {
             .makes_ahead::<banks::Shores>()
             .makes_ahead::<decks::Planks>()
             .on_each_map(MapStage::Now, || {
-                (spawn, banks::spawn, quays::spawn, decks::spawn).in_set(crate::Builds::Ground)
+                (spawn, banks::spawn, quays::spawn, dam::spawn, decks::spawn)
+                    .in_set(crate::Builds::Ground)
             })
             .on_each_map(MapStage::After, || load_around_the_bike)
             .add_systems(FixedUpdate, load_around_the_bike.before(bike::drive));

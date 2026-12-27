@@ -17,6 +17,7 @@ use crate::{
     street,
 };
 
+mod came;
 mod late;
 
 const STEP: Duration = Duration::from_micros(15_625);
@@ -101,6 +102,8 @@ fn a_ride_there_and_back_brings_the_same_town_back() {
         assert!(before.contains_key(gone), "{gone}");
         assert!(!road.contains_key(gone), "{gone} came along");
     }
+    // The road has its own river. The banks of a map are one thing, so a second one came along.
+    assert_eq!((before.get("Banks"), road.get("Banks")), (Some(&1), Some(&1)));
     // The great river has a bridge here too, but the town has more of them.
     for fewer in ["Bridge", "Rails of a bridge"] {
         assert!(road[fewer] < before[fewer], "{fewer}: {} of {}", road[fewer], before[fewer]);
