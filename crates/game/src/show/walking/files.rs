@@ -3,12 +3,14 @@
 use std::sync::{Mutex, PoisonError};
 
 use bevy::{
+    asset::AssetLoadFailedEvent,
     gltf::Gltf,
     platform::collections::{HashMap, HashSet},
     prelude::*,
 };
 
 use super::{Model, Ready};
+use crate::quality::QualityChoice;
 
 /// The files, and what is made of them once.
 #[derive(Resource, Default)]
@@ -34,5 +36,25 @@ impl Models {
     /// The place of a movement in the graph of a model.
     pub(crate) fn movement(&self, model: Model, name: &str) -> Option<AnimationNodeIndex> {
         self.ready.get(&model)?.movements.get(name).copied()
+    }
+}
+
+/// Loads the files of the new tier. A model keeps the file of the last tier until its own is there.
+pub(super) fn load_again(
+    assets: Res<AssetServer>,
+    tier: Res<QualityChoice>,
+    mut models: ResMut<Models>,
+) {
+    for (model, file) in &mut models.files {
+        *file = assets.load(model.file_on(Some(tier.level())));
+    }
+}
+
+pub(super) fn tell_what_is_missing(mut failures: MessageReader<AssetLoadFailedEvent<Gltf>>) {
+    for failure in failures.read() {
+        error!(
+            "cannot load {}: a plain shape stands in for it. Install the game again, or restore the file from git.",
+            failure.path
+        );
     }
 }

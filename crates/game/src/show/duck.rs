@@ -109,17 +109,17 @@ fn shake(stood: f32) -> f32 {
 type Body = (Option<&'static Drenched>, Option<&'static MindsTheRain>, Has<OnFoot>, Has<WalksHome>);
 
 fn duck(
-    people: Query<(Entity, &ChildOf, &Ducks, &InheritedVisibility)>,
+    people: Query<(Entity, &ChildOf, &Ducks, &InheritedVisibility, &Shown)>,
     bodies: Query<Body>,
     parents: Query<&ChildOf>,
     mut places: Query<&mut Transform>,
 ) {
-    for (person, body, ducks, visible) in &people {
+    for (person, body, ducks, visible, shown) in &people {
         let Ok((drenched, minds, is_on_foot, walks_home)) = bodies.get(body.parent()) else {
             continue;
         };
         let down = drenched.map_or(0.0, |it| it.ducks()).max(minds.map_or(0.0, |_| WHILE_WAITING));
-        if down <= 0.0 || !visible.get() {
+        if down <= 0.0 || !visible.get() || shown.rests {
             continue;
         }
         let no = minds.filter(|it| it.refuses()).map_or(0.0, |it| shake(it.stood()));

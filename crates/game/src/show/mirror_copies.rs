@@ -14,7 +14,7 @@ use bevy::{
 
 use crate::{
     finish::Finished,
-    flora::Leafy,
+    flora::{Leafy, Portrait},
     mirror::{Mirror, not_mirrored, only_mirrored},
 };
 
@@ -69,7 +69,8 @@ pub(crate) fn make(
                 cloner
                     .allow::<(Mesh3d, Transform, ChildOf)>()
                     .allow::<(MeshMaterial3d<StandardMaterial>, MeshMaterial3d<Finished>)>()
-                    .allow::<MeshMaterial3d<Leafy>>();
+                    .allow::<MeshMaterial3d<Leafy>>()
+                    .allow::<MeshMaterial3d<Portrait>>();
             });
             copy.insert((
                 Name::new("Copy in the water"),

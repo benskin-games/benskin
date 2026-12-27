@@ -8,7 +8,6 @@ use std::sync::PoisonError;
 
 use benskin_sim::chase::Beast;
 use bevy::{
-    asset::AssetLoadFailedEvent,
     gltf::{Gltf, GltfMeshName},
     mesh::skinning::SkinnedMesh,
     platform::collections::HashMap,
@@ -41,9 +40,11 @@ pub(crate) use clips::{
     WAIT, WALLOW,
 };
 use coats::wear_coats;
+pub(crate) use far::Body;
 pub(crate) use far::is_far;
-use far::{Body, LightCopies, thin_out_the_far};
+use far::{Copies, wear_the_right_copy};
 pub(crate) use files::Models;
+use files::{load_again, tell_what_is_missing};
 pub use model::Model;
 pub(crate) use model::{Movement, ZEBU};
 use presence::{Away, come_and_go};
@@ -95,6 +96,8 @@ pub struct Shown {
     wheels: Vec<Entity>,
     /// What its skeleton moves.
     skins: Vec<Entity>,
+    /// Nobody sees it and no clip moves it: what turns a bone each frame would turn it ever further.
+    pub(crate) rests: bool,
     plays: Option<&'static str>,
 }
 
@@ -112,7 +115,7 @@ pub struct WalkingPlugin;
 impl Plugin for WalkingPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<Models>()
-            .init_resource::<LightCopies>()
+            .init_resource::<Copies>()
             .init_resource::<chase_view::Looks>()
             .init_resource::<crossing_view::Looks>()
             .add_systems(
@@ -141,7 +144,7 @@ impl Plugin for WalkingPlugin {
                     come_and_go,
                     show,
                     choose_the_look,
-                    thin_out_the_far,
+                    wear_the_right_copy,
                     wear_coats,
                     in_water::show,
                     in_water::keep_the_coat,
@@ -160,7 +163,7 @@ impl Plugin for WalkingPlugin {
 fn load(
     assets: Res<AssetServer>,
     tier: Option<Res<QualityChoice>>,
-    (mut models, mut copies): (ResMut<Models>, ResMut<LightCopies>),
+    (mut models, mut copies): (ResMut<Models>, ResMut<Copies>),
     new: Query<&Model, Added<Model>>,
 ) {
     let level = tier.as_ref().map(|tier| tier.level());
@@ -172,22 +175,6 @@ fn load(
     for model in wanted {
         models.files.entry(model).or_insert_with(|| assets.load(model.file_on(level)));
         copies.expect(model, shown, &assets);
-    }
-}
-
-/// Loads the files of the new tier. A model keeps the file of the last tier until its own is there.
-fn load_again(assets: Res<AssetServer>, tier: Res<QualityChoice>, mut models: ResMut<Models>) {
-    for (model, file) in &mut models.files {
-        *file = assets.load(model.file_on(Some(tier.level())));
-    }
-}
-
-fn tell_what_is_missing(mut failures: MessageReader<AssetLoadFailedEvent<Gltf>>) {
-    for failure in failures.read() {
-        error!(
-            "cannot load {}: a plain shape stands in for it. Install the game again, or restore the file from git.",
-            failure.path
-        );
     }
 }
 
@@ -254,11 +241,21 @@ fn show_goats(
     }
 }
 
+/// So many bodies that nobody sees get their scene in one frame. A new map brings hundreds of them, and
+/// all at once they take half a second.
+const UNSEEN_IN_A_FRAME: u8 = 4;
+
 /// A model whose scenes all come to life.
 #[derive(Component)]
 struct Awaited;
 
-type NeedsAScene = (Entity, &'static Model, Option<&'static WorldAssetRoot>, Has<Awaited>);
+type NeedsAScene = (
+    Entity,
+    &'static Model,
+    Option<&'static WorldAssetRoot>,
+    Has<Awaited>,
+    Option<&'static InheritedVisibility>,
+);
 
 /// Gives each model its scene, and another one when the tier changes its file.
 ///
@@ -272,10 +269,17 @@ fn show(
     children: Query<&Children>,
     scenes: Query<(), With<WorldAssetRoot>>,
 ) {
-    for (entity, model, scene, is_awaited) in &all {
+    let mut left = UNSEEN_IN_A_FRAME;
+    for (entity, model, scene, is_awaited, seen) in &all {
         let Some(ready) = models.ready.get(model) else { continue };
         if scene.is_some_and(|scene| scene.0 == ready.scene) {
             continue;
+        }
+        if !seen.is_some_and(|it| it.get()) {
+            if left == 0 {
+                continue;
+            }
+            left -= 1;
         }
         for held in children.iter_descendants(entity).filter(|&it| scenes.contains(it)) {
             commands.entity(held).try_despawn();
@@ -323,7 +327,7 @@ fn bring_to_life(
         }
         let shape = shape.filter(|_| !has_bones).map(|it| it.0.clone());
         if let Some(mesh) = mesh.filter(|_| has_bones || shape.is_some()) {
-            let body = Body { model: *model, part: shape, whole: mesh.0.clone() };
+            let body = Body::new(*model, shape, mesh.0.clone());
             commands.entity(part).insert(body);
         }
     }

@@ -63,6 +63,11 @@ The maintainer set these limits on 2026-12-24. 1 MB is 1,000,000 bytes.
 | Computer, first download | 2 GB | `just package`, so also the `daily` workflow |
 | Computer, in all | 12 GB | Nothing yet: no build loads files after the install |
 | Phone, first download | 200 MB | `just android`, `just android-test` and `just android-release` |
+| Phone, files of the game | 150 MB | `just test-scripts`, so also `just quick` and each pull request |
+
+The files of the game are the models, pictures and sounds, as the package holds them. Their limit is a part of
+the 200 MB: it leaves 50 MB for the code. The package holds the code compressed, and the phone unpacks it once,
+when it installs the game.
 
 The package of a phone holds copies of the models that pack smaller: `scripts/pack-models.mjs` rounds each
 corner by less than a tenth of a millimetre. It leaves out the files that a phone never opens, such as
@@ -105,6 +110,11 @@ These limits are for one file. The level decides [which copy shows](quality.md).
 | Heap of goods | 4,500 | 1,200 |
 | Food at a stall, with its crate, basket or table | 8,500 | 1,350 |
 | Lamp, pole, sign, furniture or other small thing | 1,500 | 300 |
+
+A person also has a fine copy, with 24,000 triangles and up to 15,000 more for the coils of the hair. The
+driver has 29,000, because he is always near. The fine copy of a zebu, goat, pig, dog, donkey or camel has
+30,000, that of a cat 20,000 and that of a bird 16,000. [Only a strong computer](quality.md) shows these copies,
+and the package of a phone leaves them out.
 
 A very large building is made of several parts. The player's bike keeps its 40,000, and the game
 grows the plants itself.

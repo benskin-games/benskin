@@ -85,3 +85,23 @@ fn only_a_ridden_road_has_a_colour() {
     known.ride(&map, 0.0, 30.0);
     assert_eq!(coloured(&known), 9, "15 m on each side");
 }
+
+#[test]
+fn a_town_that_is_too_wide_for_the_chip_has_a_coarser_drawing_with_the_same_roads() {
+    let (map, known) = (Map::first(1), Known::default());
+    let fine = fine_within(1024, &map);
+    let image = draw_at(fine, &map, &known);
+    assert_eq!(image.width().max(image.height()), 1024);
+    let width = image.width() as usize;
+    let (low, data) = (area(&map).low, image.data.unwrap_or_default());
+    let on_road = |x: f32, z: f32| {
+        let (column, row) = (((x - low.0) * fine) as usize, ((z - low.1) * fine) as usize);
+        data[(row * width + column) * 4 + 3] > 0
+    };
+    assert!(on_road(0.0, 30.0) && !on_road(low.0 + 5.0, low.1 + 5.0));
+}
+
+#[test]
+fn a_town_that_fits_keeps_the_finest_drawing() {
+    assert_eq!(fine_within(16_384, &Map::first(1)), FINE);
+}

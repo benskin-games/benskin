@@ -4,6 +4,8 @@ mod beside;
 mod hill;
 mod newer;
 mod quarters;
+mod repair_shops;
+mod rows;
 mod streets;
 
 fn map() -> Map {

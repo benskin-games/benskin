@@ -29,6 +29,7 @@ mod report;
 mod stats;
 
 pub use budget::{BudgetError, Budgets, this_platform};
+pub use counts::{Drawn, count_what_is_drawn};
 pub use measure::{BenchPlugin, Finished, Scene, StillLoading};
 pub use options::{BenchOptions, OptionError};
 pub use report::{ChipKind, Graphics, NOT_MEASURED, QualityTier, Report};

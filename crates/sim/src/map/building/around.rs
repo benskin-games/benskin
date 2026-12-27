@@ -17,9 +17,13 @@ impl BuildingKind {
     /// How far from it nobody parks, in metres. An ambulance or a crowd of pupils needs the room, on its
     /// side of the street.
     pub(in crate::map) fn free_around(self) -> f32 {
-        use BuildingKind::{Classrooms, Emergency, Hospital, HospitalGate, Lycee, LyceeGate};
+        use BuildingKind::{
+            Classrooms, Emergency, Hospital, HospitalGate, Lycee, LyceeGate, RepairShop,
+        };
         match self {
             Hospital | HospitalGate | Emergency | Lycee | LyceeGate | Classrooms => 12.0,
+            // The bikes that wait for the mechanic.
+            RepairShop => 5.0,
             _ => 0.0,
         }
     }
@@ -73,6 +77,13 @@ impl BuildingKind {
                 | Self::Terrace
                 | Self::Display
                 | Self::YardWall
+                | Self::SoyaGrill
+                | Self::Butcher
+                | Self::Tailor
+                | Self::Embroiderer
+                | Self::LaneHouse
+                | Self::PassageHouse
+                | Self::BalconyHouse
         )
     }
 
@@ -81,7 +92,14 @@ impl BuildingKind {
         match self {
             Self::Bar => Some(Self::Terrace),
             Self::Shop => Some(Self::Display),
+            Self::LectureHall => Some(Self::NoticeBoard),
             _ => None,
         }
+    }
+
+    /// How far along the front it stands from the middle, in metres. People walk between tables and
+    /// goods, but a board would close the door.
+    pub(in crate::map) fn beside_the_door(self) -> f32 {
+        if self == Self::NoticeBoard { 9.0 } else { 0.0 }
     }
 }

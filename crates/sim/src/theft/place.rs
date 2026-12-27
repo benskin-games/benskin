@@ -70,9 +70,21 @@ impl Places {
         let rooms = rooms(&open(&[BuildingKind::Rooms]), home);
         Self {
             stands: stands(map),
-            open_by_day: open(&[BuildingKind::Shop, BuildingKind::Callbox, BuildingKind::Stall]),
-            open_at_night: open(&[BuildingKind::Bar]),
-            always_open: map.counters().map(|it| Area::around(it, (0.0, 0.0)).into()).collect(),
+            open_by_day: open(&[
+                BuildingKind::Shop,
+                BuildingKind::Callbox,
+                BuildingKind::Stall,
+                BuildingKind::Tailor,
+                BuildingKind::Embroiderer,
+                BuildingKind::Butcher,
+            ]),
+            open_at_night: open(&[BuildingKind::Bar, BuildingKind::SoyaGrill]),
+            always_open: map
+                .kiosk
+                .into_iter()
+                .chain(map.repair_shops())
+                .map(|it| Area::around(it, (0.0, 0.0)).into())
+                .collect(),
             home,
             rooms,
         }

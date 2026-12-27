@@ -6,7 +6,7 @@ use bevy::prelude::*;
 
 use super::{
     Rolling,
-    built::boxed,
+    built::frame_of,
     coarse,
     copies::{Copy, has_more, soup_of, stand_ins_of},
     files::{Raw, RawTextured},
@@ -56,7 +56,28 @@ pub(super) struct Made {
 }
 
 /// Makes the meshes of `look`, with pauses.
-pub(super) async fn make(look: Look, raw: Raw) -> Made {
+pub(super) async fn make(look: Look, mut raw: Raw) -> Made {
+    let detailed = raw.textured.take_if(|_| look != look.plain());
+    let made = make_plain(look.plain(), raw).await;
+    match detailed {
+        Some(detailed) => in_detail(made, detailed).await,
+        None => made,
+    }
+}
+
+/// A building with its detailed model and the light copy of it. Its largest parts and the patch under it
+/// come from the plain model.
+async fn in_detail(plain: Made, detailed: RawTextured) -> Made {
+    let RawTextured { mut whole, mut light, paint, .. } = detailed;
+    for mesh in [&mut whole, &mut light] {
+        work::pause().await;
+        smooth::round_off(mesh, ROUND);
+    }
+    let [.., far] = plain.meshes;
+    Made { meshes: [whole, light, far], source: None, paint: Some(paint), ..plain }
+}
+
+async fn make_plain(look: Look, raw: Raw) -> Made {
     if look.is_plant() {
         return grown(look).await;
     }
@@ -71,7 +92,7 @@ pub(super) async fn make(look: Look, raw: Raw) -> Made {
     let (whole, tree) = whole.lit().await;
     work::pause().await;
     let [most, most_far] = look.most_from_afar();
-    let mut far = boxed(&look.frame(), whole.color());
+    let mut far = frame_of(look, whole.color());
     if look.is_spread_goods() {
         let coarse = raw.textured.as_ref().map(|it| coarse::coarser(&it.light, most_far));
         let mut made = with_its_texture(raw.textured, far).await;
@@ -83,8 +104,12 @@ pub(super) async fn make(look: Look, raw: Raw) -> Made {
     if look.is_textured() {
         return with_its_texture(raw.textured, far.simpler_inside(most_far, FAR)).await;
     }
-    // A bridge hangs over the water, and its patch would lie on its road.
-    let patch = if matches!(look, Look::Bridge(_)) { None } else { patch::patch_under(&tree) };
+    // A bridge hangs over the water, and its patch would lie on its road. A quay stands in it.
+    let patch = if matches!(look, Look::Bridge(_) | Look::Quay(_)) {
+        None
+    } else {
+        patch::patch_under(&tree)
+    };
     work::pause().await;
     let middle = if let Some(stand_ins) = stand_ins_of(look) {
         let left = most.saturating_sub(stand_ins.len());
@@ -128,7 +153,7 @@ pub(super) async fn make(look: Look, raw: Raw) -> Made {
 async fn grown(look: Look) -> Made {
     let near = flora::mesh(look, flora::Detail::Some);
     work::pause().await;
-    let far = flora::mesh(look, flora::Detail::Far);
+    let far = flora::portrait(look).unwrap_or_else(|| flora::mesh(look, flora::Detail::Far));
     work::pause().await;
     Made {
         meshes: [near.clone(), near, far],

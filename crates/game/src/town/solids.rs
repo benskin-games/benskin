@@ -7,7 +7,7 @@ use avian3d::prelude::Collider;
 use benskin_sim::map::BuildingKind;
 use bevy::prelude::*;
 
-use super::{FOOT, arena, quarry};
+use super::{FOOT, arena, campus, quarry};
 use crate::parts::{WORKSHOP_BEHIND, WORKSHOP_SIZE};
 
 mod plans;
@@ -42,6 +42,8 @@ struct Plan {
 pub(crate) fn of(kind: BuildingKind, variant: u8, height: f32) -> Vec<Solid> {
     match kind {
         BuildingKind::Veranda => veranda(),
+        BuildingKind::CampusGate => campus::gate(),
+        BuildingKind::MushroomRoofs => campus::benches(),
         BuildingKind::StadiumGate => arena::gate(),
         BuildingKind::Goal => arena::goal(),
         BuildingKind::Floodlight => arena::mast(),
@@ -62,6 +64,10 @@ pub(crate) fn of(kind: BuildingKind, variant: u8, height: f32) -> Vec<Solid> {
         // Their leaves give way.
         BuildingKind::CocoaTree => vec![round(Vec2::ZERO, 0.2, height)],
         BuildingKind::BananaTree => vec![round(Vec2::new(-0.13, 0.0), 0.25, height)],
+        BuildingKind::Lighthouse => {
+            let door = block([-0.6, 0.6, 1.2, 1.72, 2.2]);
+            vec![round(Vec2::new(0.0, -0.3), 1.7, height), door]
+        }
         BuildingKind::Scrapyard => {
             let mut parts = built(&plans::SCRAPYARD, height);
             parts.extend(plans::OLD_BIKES.map(|(from, to)| old_bike(from.into(), to.into())));

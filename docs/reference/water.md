@@ -1,4 +1,4 @@
-# Rivers, the sea and bridges
+# Rivers, the sea, bridges and the quay
 
 This page says where water lies in the large town, what it does to the player, and how to add more.
 The rules are in `crates/sim/src/water.rs`, and the places in `crates/sim/src/layout/waters.rs`.
@@ -156,15 +156,26 @@ have drivers who never wash the bike, always do, or do it when it pays.
 `just demo bike muddy` shows a muddy bike, and `just demo weather rain --speed 40` how it gets muddy.
 `just demo bike washed` pays a man beside the road who washes it, and `just demo place washer` starts beside him.
 
+## The quay
+
+The port has a quay of 100 by 27 m: `QUAYS` in `layout/waters.rs`. It is level ground over the beach and
+the sea, with a wall at three sides. An edge on the wall stops a bike. Its back must lie on dry land,
+and at least 0.5 m of water must be in front of it.
+
+A ship of 77 m lies beside it. The bike cannot get on board. Only something whose middle is on the
+quay may stand there, such as the large crane, whose arm reaches over the ship.
+
 ## How it is drawn
 
 | File in `crates/game/src/` | What it does |
 |---|---|
 | `play/ground/banks.rs` | What the bike touches: the banks, the beds, the roads and rails of bridges |
-| `show/banks_view.rs` | The banks and the water in parts of 120 m, with a simple copy from far. All copies that show are one mesh of ground and one of water. On Least and Light, so are the near ones |
+| `show/banks_view.rs` | The banks and the water in parts of 80 m, with a simple copy from far. All copies that show are one mesh of ground and one of water. On Least and Light, so are the near ones |
 | `show/banks_view/coast.rs` | The beach from far, and the sea to the horizon |
 | `show/open_water.wesl` | The brown river that flows, the sea, its foam, the wet sand |
 | `show/eddies.rs`, `show/eddies.wesl` | The water behind posts, below the mouth of the brook, and brown water in the sea |
+| `play/ground/quays.rs` | The quay, its edge and the ship: what the bike touches |
+| `show/town_view/quays.rs` | The pieces of the wall, and the model of the ship |
 | `show/town_look/bridges.rs` | Which model a bridge has, and where its posts are |
 | `show/mini_map/waters.rs` | Water and beach on the small map |
 
@@ -181,3 +192,18 @@ Banks and water have [their own limit](town-plan.md#limits) of triangles.
 4. Keep 1.5 m between the bank and each building. The map leaves out what stands in the water.
 5. Run `cargo test -p benskin-sim`. The tests check that rivers stay on the ground, end in the sea, and
    that no street turns off on a bridge.
+
+## The great river of the country
+
+`country::great_river` gives one river from its spring to the sea, in metres of the country. It runs from
+Grand Tchop through Fond Brousse to Big Wata. The deep river of each of these maps is a part of it. A test
+keeps the course and the maps together. The brook of Big Wata leaves this river north of the town.
+
+A map also shows the water behind its gates. `Waters::and_behind` cuts each river straight across at the border,
+and takes the part behind it from the next map. So ask `Map::shown` for the water that a player sees.
+
+Between Fond Brousse and the first road, the river fills a lake. It is about 500 m long and up to 140 m wide.
+It is a wider part of the river: `Reach::half_width` grows there. The lake is on the map
+of the first road, south of the first village. `layout/regions/first_road.rs` cuts the river, the lake and the
+brook out of the course. Few trees stand on the shore of a lake (`Waters::is_beside_a_lake`), so that a rider sees
+the water. A path follows the north shore and goes down the river to the road.

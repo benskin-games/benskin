@@ -242,14 +242,27 @@ impl Waves {
             let [here, up, down] = [z, z + side - 1, z + 1].map(|z| &self.height[row(z)]);
             let [wet, wet_up, wet_down] = [z, z + side - 1, z + 1].map(|z| &water[row(z)]);
             let mud = &self.mud[row(z)];
-            for (x, pixel) in pixels.chunks_exact_mut(4).enumerate() {
-                let (left, right) = ((x + side - 1) % side, (x + 1) % side);
+            let paint = |own: f32, muddy: f32, beside: [(f32, f32); 4]| {
                 // At the shore, only the side with water tips.
-                let across =
-                    wet[right] * (here[right] - here[x]) - wet[left] * (here[left] - here[x]);
-                let along = wet_down[x] * (down[x] - here[x]) - wet_up[x] * (up[x] - here[x]);
-                let tips = [across, along].map(byte);
-                pixel.copy_from_slice(&[tips[0], tips[1], (mud[x] * 255.0) as u8, 255]);
+                let [left, right, up, down] = beside.map(|(wet, height)| wet * (height - own));
+                let tips = [right - left, down - up].map(byte);
+                [tips[0], tips[1], (muddy * 255.0) as u8, 255]
+            };
+            for (x, left, right) in [(0, side - 1, 1), (side - 1, side - 2, 0)] {
+                let sides = [(wet[left], here[left]), (wet[right], here[right])];
+                let beside = [sides[0], sides[1], (wet_up[x], up[x]), (wet_down[x], down[x])];
+                pixels[4 * x..][..4].copy_from_slice(&paint(here[x], mud[x], beside));
+            }
+            // As in `step`, for several cells at a time.
+            let inner = side - 2;
+            let [left, own, right] = [0, 1, 2].map(|by| &here[by..][..inner]);
+            let [wet_left, wet_right] = [0, 2].map(|by| &wet[by..][..inner]);
+            let [up, down, wet_up, wet_down, mud] =
+                [up, down, wet_up, wet_down, mud].map(|row| &row[1..][..inner]);
+            for (x, pixel) in pixels[4..][..4 * inner].chunks_exact_mut(4).enumerate() {
+                let sides = [(wet_left[x], left[x]), (wet_right[x], right[x])];
+                let beside = [sides[0], sides[1], (wet_up[x], up[x]), (wet_down[x], down[x])];
+                pixel.copy_from_slice(&paint(own[x], mud[x], beside));
             }
         }
     }

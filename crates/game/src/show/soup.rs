@@ -153,7 +153,7 @@ impl Soup {
             let steps = match place {
                 Place::Same => HashMap::new(),
                 // A box around something round sticks out of it.
-                Place::Inside if becomes_a_box => steps_in(part, 2.0 * DEPTH),
+                Place::Inside if becomes_a_box => steps_in(part, 2.25 * DEPTH),
                 Place::Inside => steps_in(part, DEPTH),
             };
             part.spare(spare);
@@ -161,14 +161,16 @@ impl Soup {
         }
         parts.sort_by(|one, other| other.weight().total_cmp(&one.weight()));
         let mut left = most;
-        let mut kept = Vec::new();
-        for part in parts {
-            if part.triangles.len() <= left {
-                left -= part.triangles.len();
-                kept.extend(part.triangles);
-            }
+        let (mut kept, others): (Vec<_>, Vec<_>) = parts.into_iter().partition(|part| {
+            let has_room = part.triangles.len() <= left;
+            left -= if has_room { part.triangles.len() } else { 0 };
+            has_room
+        });
+        // Without its floor, a house would float.
+        for floor in others.iter().filter(|it| it.is_a_floor()) {
+            kept.iter_mut().filter(|it| it.is_on(floor)).for_each(Part::stand_on_the_ground);
         }
-        Self(kept)
+        Self(kept.into_iter().flat_map(|part| part.triangles).collect())
     }
 
     /// The parts that share no corner with each other.

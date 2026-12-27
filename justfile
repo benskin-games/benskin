@@ -43,6 +43,10 @@ bench *options:
 showroom *options:
     cargo run --profile play -p benskin --features bench --bin showroom -- {{ options }}
 
+# Ride through a gate without a picture, and print how long the frames take: just gates first-road mountain-town
+gates *maps:
+    BEVY_ASSET_ROOT="$PWD/crates/game" cargo run --profile play -p benskin --features bench --bin gates -- {{ maps }}
+
 # Show what changed between two reports of `just bench`
 bench-compare before after:
     node scripts/bench-compare.mjs "{{ before }}" "{{ after }}"

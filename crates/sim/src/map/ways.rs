@@ -2,7 +2,7 @@
 
 use fastrand::Rng;
 
-use super::{Map, ON_IT, apart};
+use super::{Map, ON_IT, Street, apart};
 
 impl Map {
     /// Random numbers that belong to one place, so that nothing new elsewhere changes them.
@@ -11,10 +11,8 @@ impl Map {
         Rng::with_seed(own ^ u64::from(self.seed) ^ what)
     }
 
-    /// Every place where streets cross or one leaves another, once. Where a lane only bends, a rider
-    /// has nothing to choose.
-    #[must_use]
-    pub fn crossings(&self) -> Vec<(f32, f32)> {
+    /// [`Map::crossings`], without a look at what is known.
+    pub(super) fn find_crossings(&self) -> Vec<(f32, f32)> {
         let mut crossings: Vec<(f32, f32)> = Vec::new();
         for (at, street) in self.streets.iter().enumerate() {
             for other in &self.streets[at + 1..] {
@@ -26,6 +24,25 @@ impl Map {
             }
         }
         crossings
+    }
+
+    /// Whether one of the [`Self::crossings`] on this street is within `far` metres of a place. It asks
+    /// only the streets around that place, so it is quick enough for every frame.
+    #[must_use]
+    pub fn has_a_crossing_near(&self, street: &Street, (x, z): (f32, f32), far: f32) -> bool {
+        let near = |it: &&Street| {
+            let place = it.locate(x, z);
+            place.beyond <= far + ON_IT && place.across.abs() <= far + ON_IT
+        };
+        let near: Vec<&Street> = self.streets.iter().filter(near).collect();
+        let mut places = near.iter().enumerate().flat_map(|(at, one)| {
+            near[at + 1..].iter().filter_map(|other| one.meets(other)).collect::<Vec<_>>()
+        });
+        places.any(|at| {
+            apart(at, (x, z)) <= far
+                && street.passes(at)
+                && near.iter().map(|it| it.arms(at)).sum::<u8>() > 2
+        })
     }
 
     /// The crossings, the bends and the ends of the streets: a rider goes straight from one to the
@@ -66,5 +83,32 @@ impl Map {
             }
         }
         next
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_crossing_is_near_exactly_where_the_list_of_all_has_one() {
+        let map = Map::first(1);
+        let crossings = map.crossings();
+        let (mut near, mut all) = (0, 0);
+        for street in &map.streets {
+            for share in [0.0, 0.1, 0.35, 0.5, 0.8, 1.0] {
+                let at = street.point(street.length() * share, 1.0);
+                let of_all = |far: f32| {
+                    crossings.iter().any(|it| street.passes(*it) && apart(*it, at) <= far)
+                };
+                // Two crossings within a metre are one in the list, so the border is not sharp.
+                if of_all(14.0) == of_all(16.0) {
+                    all += 1;
+                    near += u32::from(of_all(15.0));
+                    assert_eq!(map.has_a_crossing_near(street, at, 15.0), of_all(15.0), "{at:?}");
+                }
+            }
+        }
+        assert!(near > 100 && all - near > 100, "{near} of {all}");
     }
 }

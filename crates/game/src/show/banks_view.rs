@@ -7,15 +7,15 @@
 
 use std::collections::BTreeMap;
 
-use benskin_sim::{map::Area, quality::Level, water::Waters};
+use benskin_sim::{map::Area, quality::Level};
 use bevy::{camera::visibility::VisibilityRange, light::NotShadowCaster, prelude::*};
 
 use crate::{
-    ground::Town,
+    ground::{Shape, Town},
     mirror::{Eye, not_mirrored},
     open_water::Rivers,
     quality::{self, QualityChoice},
-    travel::{MapStage, OnEachMap},
+    travel::{MakesAhead, MapStage, OfAMap, OnEachMap, ThisMap},
     view::Earth,
 };
 
@@ -24,8 +24,9 @@ mod sheet;
 
 use sheet::Sheet;
 
-/// Side of a part, in metres.
-const PART: f32 = 120.0;
+/// Side of a part, in metres. The smaller it is, the fewer triangles far away belong to a part that is
+/// near, but on the high levels each part is a mesh of its own.
+const PART: f32 = 80.0;
 /// A copy shows for sure from this much further on, in metres: the camera moves on after this module
 /// has looked. It leaves the joined mesh a little later, so that it does not come and go.
 const FOR_SURE: f32 = 3.0;
@@ -59,8 +60,9 @@ struct Joined {
 impl Part {
     /// Up to how far the pieces show that the bike rides on, and up to how far the copies do.
     fn ends(level: Level) -> (f32, f32) {
+        // They reach to the middle of a part, so its near corner is up to 57 m closer.
         // A river is a thin line from there, and on the light levels the town ends sooner.
-        if level.is_light() { (170.0, 420.0) } else { (240.0, OUT_OF_SIGHT) }
+        if level.is_light() { (142.0, 420.0) } else { (212.0, OUT_OF_SIGHT) }
     }
 
     /// From how far the middle of the part shows like this, and up to how far.
@@ -84,7 +86,7 @@ pub(crate) struct BanksViewPlugin;
 
 impl Plugin for BanksViewPlugin {
     fn build(&self, app: &mut App) {
-        app.on_each_map(MapStage::After, || dress).add_systems(
+        app.makes_ahead::<Banks>().on_each_map(MapStage::After, || dress).add_systems(
             Update,
             (
                 follow_the_level.run_if(resource_exists_and_changed::<QualityChoice>),
@@ -95,11 +97,10 @@ impl Plugin for BanksViewPlugin {
     }
 }
 
-/// The squares of the water in each part of the map with sides of this length, and the middle of that
-/// part.
-fn parts(waters: &Waters, side: f32) -> Vec<(Vec2, Vec<Area>)> {
+/// These squares in each part of the map with sides of this length, and the middle of that part.
+fn parts(squares: &[Area], side: f32) -> Vec<(Vec2, Vec<Area>)> {
     let mut parts: BTreeMap<(i32, i32), Vec<Area>> = BTreeMap::new();
-    for square in waters.squares() {
+    for square in squares {
         let part = (Vec2::from(square.middle()) / side).floor().as_ivec2();
         parts.entry(part.into()).or_default().push(*square);
     }
@@ -107,20 +108,63 @@ fn parts(waters: &Waters, side: f32) -> Vec<(Vec2, Vec<Area>)> {
     parts.into_iter().map(|(part, squares)| (middle(part), squares)).collect()
 }
 
+/// Ground or water with its corners around a middle.
+struct Made {
+    middle: Vec2,
+    part: Option<Part>,
+    ground: Option<Mesh>,
+    water: Option<Mesh>,
+}
+
+impl Made {
+    fn new(sheets: (Sheet, Sheet), middle: Vec2, part: Option<Part>) -> Self {
+        let (ground, water) = sheets;
+        Self { middle, part, ground: ground.mesh(middle), water: water.mesh(middle) }
+    }
+}
+
+/// Everything that this module shows of a map, and the sea beyond it.
+struct Banks {
+    parts: Vec<Made>,
+    sea: Option<(Made, f32)>,
+}
+
+impl OfAMap for Banks {
+    fn of(town: &Town, _: &Shape) -> Self {
+        let waters = &town.0.shown().waters;
+        let [near, far] = [false, true].map(|is_far| Some(Part { is_far }));
+        let around =
+            |middle: Vec2, side: f32| Area::around(middle.into(), (side / 2.0, side / 2.0));
+        let mut all = Vec::new();
+        for (middle, squares) in parts(waters.squares(), PART) {
+            let these = waters.within(&around(middle, PART + 40.0));
+            all.push(Made::new(sheet::near(&these, &squares), middle, near));
+            all.push(Made::new(sheet::far(waters, &these, &squares), middle, far));
+        }
+        for (middle, squares) in parts(&sheet::beyond_the_ground(town.0.shown()), PART) {
+            all.push(Made::new(sheet::near(waters, &squares), middle, near));
+            all.push(Made::new(sheet::far(waters, waters, &squares), middle, far));
+        }
+        let sea = coast::beyond_the_coast(&town.0)
+            .map(|(ground, water, starts)| (Made::new((ground, water), Vec2::ZERO, None), starts));
+        Self { parts: all, sea }
+    }
+}
+
 fn dress(
     mut commands: Commands,
-    town: Res<Town>,
+    map: ThisMap,
     mut meshes: ResMut<Assets<Mesh>>,
     (earth, rivers): (Res<Earth>, Res<Rivers>),
     choice: Option<Res<QualityChoice>>,
 ) {
-    let waters = &town.0.waters;
+    let Banks { parts, sea } = map.part();
     let level = quality::now(choice);
-    let mut show = |ground: Sheet, water: Sheet, middle: Vec2, part: Option<Part>| {
+    let mut show = |Made { middle, part, ground, water }| {
         let place = Transform::from_xyz(middle.x, 0.0, middle.y);
         let mut parent = commands.spawn((Name::new("Banks"), place, Visibility::default()));
-        for (sheet, is_water) in [(ground, false), (water, true)] {
-            let Some(mesh) = sheet.mesh(middle) else { continue };
+        for (mesh, is_water) in [(ground, false), (water, true)] {
+            let Some(mesh) = mesh else { continue };
             let look = part.map(|Part { is_far }| {
                 let mesh = mesh.clone().translated_by(place.translation);
                 Look { mesh, is_water, is_far }
@@ -143,24 +187,11 @@ fn dress(
         }
         parent.id()
     };
-    let around = |middle: Vec2, side: f32| Area::around(middle.into(), (side / 2.0, side / 2.0));
-    for (middle, squares) in parts(waters, PART) {
-        let near = waters.within(&around(middle, PART + 40.0));
-        let (ground, water) = sheet::near(&near, &squares);
-        show(ground, water, middle, Some(Part { is_far: false }));
-        let (ground, water) = sheet::far(waters, &near, &squares);
-        show(ground, water, middle, Some(Part { is_far: true }));
+    for part in parts {
+        show(part);
     }
-    for (squares, area) in sheet::upstream(&town.0) {
-        let middle = area.middle().into();
-        let (ground, water) = sheet::near(waters, &squares);
-        show(ground, water, middle, Some(Part { is_far: false }));
-        let (ground, water) = sheet::far(waters, waters, &squares);
-        show(ground, water, middle, Some(Part { is_far: true }));
-    }
-    let sea = coast::beyond_the_coast(&town.0)
-        .map(|(ground, water, starts)| (show(ground, water, Vec2::ZERO, None), starts));
     if let Some((sea, starts)) = sea {
+        let sea = show(sea);
         commands.entity(sea).insert(OpenSea(starts));
     }
 }

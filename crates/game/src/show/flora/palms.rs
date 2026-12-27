@@ -88,15 +88,14 @@ struct Rosette {
 
 impl Rosette {
     fn grow(&self, plant: &mut Plant, foot: Vec3, detail: Detail, rng: &mut Rng) {
-        // Far away, fewer and wider ones.
-        let (count, wider) = match detail {
-            Detail::Best | Detail::Good => (self.count, 1.0),
-            Detail::Some => (self.count.div_ceil(4) * 3, 1.15),
-            Detail::Far => (self.count.div_ceil(2), 1.4),
+        // Far away, fewer and wider ones. Those that stay keep their place.
+        let (every, wider) = match detail {
+            Detail::Best | Detail::Good | Detail::Some => (1, 1.0),
+            Detail::Far => (2, 1.4),
         };
         let first = rng.f32() * TAU;
-        for number in 0..count {
-            let age = f32::from(number) / f32::from(count.max(2) - 1);
+        for number in 0..self.count {
+            let age = f32::from(number) / f32::from(self.count.max(2) - 1);
             // The golden angle: no leaf hides the one below.
             let turn = first + f32::from(number) * 2.4 + 0.25 * (rng.f32() - 0.5);
             let between = |(old, young): (f32, f32)| old + (young - old) * age;
@@ -111,7 +110,12 @@ impl Rosette {
             let color = self.leaf.color * dry * (0.88 + 0.2 * rng.f32()) * (0.8 + 0.25 * age);
             let paint = Paint { color, ..self.leaf };
             let strip = Strip { paint, wide: self.wide * wider * size, fold: Some(self.fold) };
-            leaf(plant, foot, turn, arch, strip, detail, rng);
+            if number % every == 0 {
+                leaf(plant, foot, turn, arch, strip, detail, rng);
+            } else {
+                // The next ones stay the same.
+                rng.f32();
+            }
         }
     }
 }

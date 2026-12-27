@@ -4,7 +4,7 @@
 use benskin_sim::{map::BuildingKind, quality::Level};
 use bevy::prelude::*;
 
-use super::{Look, Reach};
+use super::{Look, QuayLook, Reach};
 
 mod blocks;
 
@@ -12,7 +12,16 @@ use blocks::Block;
 
 /// The files of its model, if it belongs to the port: the whole one and its light copy.
 pub(super) fn models(look: Look) -> Option<[&'static str; 2]> {
-    let Look::Building(kind, edition) = look else { return None };
+    let (kind, edition) = match look {
+        Look::Building(kind, edition) => (kind, edition),
+        Look::Quay(QuayLook::Wall) => {
+            return Some(["building-quay-wall", "building-quay-wall-simple"]);
+        }
+        Look::Quay(QuayLook::Ship) => {
+            return Some(["building-cargo-ship", "building-cargo-ship-simple"]);
+        }
+        _ => return None,
+    };
     Some(match (kind, edition) {
         (BuildingKind::QuayCrane, _) => ["building-quay-crane", "building-quay-crane-simple"],
         (BuildingKind::YardCrane, _) => ["building-yard-crane", "building-yard-crane-simple"],
@@ -32,6 +41,9 @@ pub(super) fn models(look: Look) -> Option<[&'static str; 2]> {
         (BuildingKind::PortGate, _) => ["building-port-gate", "building-port-gate-simple"],
         (BuildingKind::PortGoods, _) => ["building-port-goods", "building-port-goods-simple"],
         (BuildingKind::DockerBar, _) => ["building-docker-bar", "building-docker-bar-simple"],
+        (BuildingKind::BeachTerrace, _) => {
+            ["building-beach-terrace", "building-beach-terrace-simple"]
+        }
         (BuildingKind::PortTruck, 0) => ["prop-port-truck", "prop-port-truck-simple"],
         (BuildingKind::PortTruck, _) => ["prop-port-truck-2", "prop-port-truck-2-simple"],
         (BuildingKind::ContainerLifter, _) => {
@@ -45,17 +57,19 @@ pub(super) fn models(look: Look) -> Option<[&'static str; 2]> {
 /// Whether its far look shows by itself and not in the mesh of its part of the map. That mesh is
 /// always there, and in something open a rider would see it.
 pub(super) fn stands_alone(look: Look) -> bool {
-    use BuildingKind::{DockerBar, OpenContainer, PortGate};
-    matches!(look, Look::Building(PortGate | DockerBar | OpenContainer, _))
+    use BuildingKind::{BeachTerrace, DockerBar, OpenContainer, PortGate};
+    matches!(look, Look::Building(PortGate | DockerBar | BeachTerrace | OpenContainer, _))
 }
 
 /// The most triangles that its light copy takes, and its boxes.
 pub(super) fn most_from_afar(look: Look) -> [usize; 2] {
     let light = match look {
-        Look::Building(BuildingKind::OpenContainer, _) => 1_800,
+        Look::Building(BuildingKind::OpenContainer | BuildingKind::BeachTerrace, _) => 1_800,
+        Look::Quay(QuayLook::Ship) => 1_900,
         // Its sign and its flag are a part of it.
         Look::Building(BuildingKind::CustomsHouse, _) => 1_600,
         Look::Building(BuildingKind::QuayCrane, _) => 1_500,
+        Look::Quay(QuayLook::Wall) => 1_100,
         Look::Building(BuildingKind::YardCrane | BuildingKind::PortGate, _) => 1_200,
         Look::Building(BuildingKind::PortTruck, _) => 1_000,
         _ => 850,
@@ -69,7 +83,8 @@ pub(super) fn most_from_afar(look: Look) -> [usize; 2] {
 pub(super) fn reach(look: Look, level: Level) -> Reach {
     let is_low =
         matches!(look, Look::Building(BuildingKind::PortGoods | BuildingKind::Forklift, _));
-    let is_high = matches!(look, Look::Building(BuildingKind::QuayCrane, _));
+    let is_high =
+        matches!(look, Look::Building(BuildingKind::QuayCrane, _) | Look::Quay(QuayLook::Ship));
     // From farther away, a wave of the metal is thinner than a dot of the screen, and glitters.
     let has_waves = matches!(
         look,
@@ -79,7 +94,8 @@ pub(super) fn reach(look: Look, level: Level) -> Reach {
         )
     );
     let [whole, middle] = match level {
-        // The crane shows from everywhere, and without its slanted beams it looks broken.
+        // The crane and the ship show from everywhere, and without its slanted beams the crane
+        // looks broken.
         Level::Least if is_high => [0.1, 70.0],
         Level::Light if is_high => [0.2, 90.0],
         Level::Medium if is_high => [40.0, 220.0],
@@ -103,7 +119,12 @@ pub(super) fn reach(look: Look, level: Level) -> Reach {
 }
 
 fn blocks(look: Look) -> &'static [Block] {
-    let Look::Building(kind, edition) = look else { return &[] };
+    let (kind, edition) = match look {
+        Look::Building(kind, edition) => (kind, edition),
+        Look::Quay(QuayLook::Wall) => return &blocks::QUAY_WALL,
+        Look::Quay(QuayLook::Ship) => return &blocks::SHIP,
+        _ => return &[],
+    };
     match (kind, edition) {
         (BuildingKind::QuayCrane, _) => &blocks::QUAY_CRANE,
         (BuildingKind::YardCrane, _) => &blocks::YARD_CRANE,
@@ -115,6 +136,7 @@ fn blocks(look: Look) -> &'static [Block] {
         (BuildingKind::PortGate, _) => &blocks::GATE,
         (BuildingKind::PortGoods, _) => &blocks::GOODS,
         (BuildingKind::DockerBar, _) => &blocks::BAR,
+        (BuildingKind::BeachTerrace, _) => &blocks::BEACH_TERRACE,
         (BuildingKind::PortTruck, 0) => &blocks::BLUE_TRUCK,
         (BuildingKind::PortTruck, _) => &blocks::RED_TRUCK,
         (BuildingKind::ContainerLifter, _) => &blocks::LIFTER,

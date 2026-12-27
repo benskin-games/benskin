@@ -7,13 +7,11 @@ use crate::{
     bike::Bike,
     bindings::Action,
     headlamp::{self, HeadlampSwitch},
-    settings_page::{KeyLetter, Page, Press, SIDE, THUMB, riding, side},
-    view::{CHARCOAL, CREAM, RIPE_PLANTAIN},
+    settings_page::{Corner, KeyLetter, Page, Press, riding},
+    view::{CREAM, RIPE_PLANTAIN},
     weather::Day,
 };
 
-/// Between this button and the one of the settings above it, in logical pixels.
-const GAP: f32 = 8.0;
 /// How many times it blinks in a second.
 const BLINKS: f32 = 1.5;
 
@@ -35,34 +33,30 @@ impl Plugin for LampButtonPlugin {
 
 /// The sign on the switch of any car: the lamp, and three rays in front of it.
 fn build(mut commands: Commands, assets: Res<AssetServer>) {
-    let ray = || (Sign, Node { width: px(9), height: px(3), ..default() }, BackgroundColor(CREAM));
+    let ray =
+        || (Sign, Node { width: px(8), height: px(2.5), ..default() }, BackgroundColor(CREAM));
     let glass = Node {
-        width: px(13),
-        height: px(19),
+        width: px(12),
+        height: px(17),
         border_radius: BorderRadius::right(px(10)),
         ..default()
     };
+    let sign = Node { column_gap: px(3), align_items: AlignItems::Center, ..default() };
     let rays = Node { flex_direction: FlexDirection::Column, row_gap: px(4), ..default() };
     commands.spawn((
         LampButton,
         Press::Lamp,
         Name::new("Headlamp button"),
-        Node {
-            position_type: PositionType::Absolute,
-            top: px(SIDE + THUMB + GAP),
-            width: px(THUMB),
-            height: px(THUMB),
-            column_gap: px(3),
-            align_items: AlignItems::Center,
-            justify_content: JustifyContent::Center,
-            border_radius: BorderRadius::all(px(8)),
-            ..default()
-        },
-        BackgroundColor(CHARCOAL.with_alpha(0.7)),
+        Corner::Lamp.button(),
         Visibility::Hidden,
         children![
-            (rays, children![ray(), ray(), ray()]),
-            (Sign, glass, BackgroundColor(CREAM)),
+            (
+                sign,
+                children![
+                    (rays, children![ray(), ray(), ray()]),
+                    (Sign, glass, BackgroundColor(CREAM)),
+                ]
+            ),
             KeyLetter::on_a_button(Action::Lamp, &assets),
         ],
     ));
@@ -77,18 +71,12 @@ fn color(is_on: bool, is_needed: bool, seconds: f32) -> Color {
 fn show(
     page: Option<Res<Page>>,
     (time, day): (Res<Time<Real>>, Res<Day>),
-    window: Single<&Window>,
     switch: Single<&HeadlampSwitch, With<Bike>>,
-    button: Single<(&mut Node, &mut Visibility), With<LampButton>>,
+    mut button: Single<&mut Visibility, With<LampButton>>,
     mut signs: Query<&mut BackgroundColor, With<Sign>>,
 ) {
     let seen = |yes| if yes { Visibility::Inherited } else { Visibility::Hidden };
-    let (mut node, mut visibility) = button.into_inner();
-    visibility.set_if_neq(seen(riding(page)));
-    let right = px(side(window.width()));
-    if node.right != right {
-        node.right = right;
-    }
+    button.set_if_neq(seen(riding(page)));
     let now = color(switch.0, headlamp::is_needed(&day), time.elapsed_secs());
     for mut sign in &mut signs {
         sign.set_if_neq(BackgroundColor(now));

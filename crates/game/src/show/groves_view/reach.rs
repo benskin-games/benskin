@@ -2,7 +2,7 @@
 
 use benskin_sim::quality::Level;
 
-use super::{cut::Cut, middle::Lead};
+use super::{cut::Cut, grown::Kind, middle::Lead};
 use crate::flora::{Detail, Seen, Span};
 
 /// Where too much grows, every distance is this many times as long as before, until it fits. It never
@@ -21,8 +21,9 @@ pub(super) struct Reach {
     pub(super) bushes: &'static [(f32, Seen)],
     /// The same for the high grass between the houses.
     pub(super) grass: &'static [Blades],
-    /// Up to here from the camera, the trees throw a shadow.
-    pub(super) shadows: f32,
+    /// The copies of the trees that throw a shadow, and up to where. They have few leaves, because each
+    /// step of the shadows draws them again. No share makes these distances shorter.
+    pub(super) casts: &'static [(f32, Seen)],
     /// The rings around the camera, from the nearest to the furthest. What a single one holds comes
     /// again all together.
     pub(super) rings: &'static [Ring],
@@ -43,14 +44,47 @@ pub(super) struct Ring {
     /// that frame late.
     pub(super) casters: u8,
     pub(super) cut: Cut,
+    /// How many slices share the pictures of whole plants, which have a material of their own.
+    pub(super) portraits: u8,
 }
 
 impl Ring {
-    /// One mesh: another one costs a phone more than the plants behind the camera do.
-    const WHOLE: &[Self] =
-        &[Self { steps: (0.0, f32::MAX), lead: Lead::SHORT, casters: 0, cut: Cut::Slices(1) }];
-    const MEDIUM: &[Self] =
-        &[Self { steps: (0.0, f32::MAX), lead: Lead::SHORT, casters: 1, cut: Cut::Squares(12.0) }];
+    /// One mesh of leaves and one of pictures: another one costs a phone more than the plants behind the
+    /// camera do.
+    const WHOLE: &[Self] = &[Self {
+        steps: (0.0, f32::MAX),
+        lead: Lead::SHORT,
+        casters: 0,
+        cut: Cut::Slices(1),
+        portraits: 1,
+    }];
+    const MEDIUM: &[Self] = &[Self {
+        steps: (0.0, f32::MAX),
+        lead: Lead::SHORT,
+        casters: 1,
+        cut: Cut::Squares(12.0),
+        portraits: 1,
+    }];
+
+    /// The first mesh with pictures of whole plants: they come after all others.
+    pub(super) fn portraits_from(&self) -> usize {
+        usize::from(self.casters) + self.cut.count()
+    }
+
+    /// How many meshes it has.
+    pub(super) fn parts(&self) -> usize {
+        self.portraits_from() + usize::from(self.portraits)
+    }
+
+    pub(super) fn kind_of(&self, part: usize) -> Kind {
+        if part < usize::from(self.casters) {
+            Kind::Casters
+        } else if part < self.portraits_from() {
+            Kind::Leaves
+        } else {
+            Kind::Portraits
+        }
+    }
 
     fn holds(&self, until: f32) -> bool {
         until > self.steps.0 && until <= self.steps.1
@@ -65,71 +99,83 @@ const BEST: Seen = Seen::Near(Detail::Best);
 const GOOD: Seen = Seen::Near(Detail::Good);
 pub(super) const SOME: Seen = Seen::Near(Detail::Some);
 const FAR: Seen = Seen::Near(Detail::Far);
-const AFAR: Seen = Seen::Afar;
-const FLAT: Seen = Seen::Flat;
+const PORTRAIT: Seen = Seen::Portrait;
 
 pub(super) fn reach(level: Level) -> Reach {
     match level {
         Level::Least => Reach {
-            trees: &[(10.0, SOME), (28.0, FAR), (62.0, AFAR), (135.0, FLAT)],
-            bushes: &[(12.0, FAR), (40.0, AFAR)],
+            trees: &[(16.0, SOME), (135.0, PORTRAIT)],
+            bushes: &[(10.0, SOME), (45.0, PORTRAIT)],
             grass: &[(9.0, (2, 3)), (18.0, (2, 1)), (45.0, (4, 1))],
-            shadows: 0.0,
+            casts: &[],
             rings: Ring::WHOLE,
             most: 15_500,
         },
         Level::Light => Reach {
-            trees: &[(11.0, SOME), (31.0, FAR), (67.0, AFAR), (157.0, FLAT)],
-            bushes: &[(14.0, FAR), (45.0, AFAR)],
+            trees: &[(20.0, SOME), (157.0, PORTRAIT)],
+            bushes: &[(14.0, SOME), (55.0, PORTRAIT)],
             grass: &[(10.0, (2, 3)), (20.0, (2, 1)), (55.0, (4, 1))],
-            shadows: 0.0,
+            casts: &[],
             rings: Ring::WHOLE,
-            most: 20_000,
+            most: 22_500,
         },
         Level::Medium => Reach {
-            trees: &[(8.0, GOOD), (20.0, SOME), (42.0, FAR), (75.0, AFAR), (250.0, FLAT)],
-            bushes: &[(5.0, GOOD), (13.0, SOME), (26.0, FAR), (62.0, AFAR)],
+            trees: &[(10.0, GOOD), (26.0, SOME), (250.0, PORTRAIT)],
+            bushes: &[(7.0, GOOD), (18.0, SOME), (70.0, PORTRAIT)],
             grass: &[(5.0, (1, 5)), (13.0, (1, 3)), (36.0, (2, 1)), (76.0, (4, 1))],
-            shadows: 25.0,
+            casts: &[(25.0, FAR)],
             rings: Ring::MEDIUM,
             most: 74_000,
         },
         Level::Strong => Reach {
-            trees: &[(20.0, GOOD), (55.0, SOME), (130.0, FAR), (180.0, AFAR), (400.0, FLAT)],
-            bushes: &[(18.0, GOOD), (45.0, SOME), (90.0, FAR), (180.0, AFAR)],
+            trees: &[(16.0, GOOD), (44.0, SOME), (400.0, PORTRAIT)],
+            bushes: &[(11.0, GOOD), (26.0, SOME), (180.0, PORTRAIT)],
             grass: &[(12.0, (1, 6)), (32.0, (1, 3)), (80.0, (2, 1)), (180.0, (4, 1))],
-            shadows: 61.0,
+            casts: &[(15.0, SOME), (61.0, FAR)],
             rings: &[
-                Ring { steps: (0.0, 50.0), lead: Lead::MIDDLE, casters: 0, cut: Cut::Slices(8) },
+                Ring {
+                    steps: (0.0, 50.0),
+                    lead: Lead::MIDDLE,
+                    casters: 2,
+                    cut: Cut::Slices(8),
+                    portraits: 0,
+                },
                 Ring {
                     steps: (50.0, f32::MAX),
                     lead: Lead::WIDE,
                     casters: 3,
                     cut: Cut::Slices(12),
+                    portraits: 6,
                 },
             ],
             most: 360_000,
         },
         Level::Full => Reach {
-            trees: &[
-                (12.0, BEST),
-                (36.0, GOOD),
-                (90.0, SOME),
-                (220.0, FAR),
-                (300.0, AFAR),
-                (720.0, FLAT),
-            ],
-            bushes: &[(10.0, BEST), (28.0, GOOD), (70.0, SOME), (140.0, FAR), (280.0, AFAR)],
+            trees: &[(12.0, BEST), (33.0, GOOD), (78.0, SOME), (720.0, PORTRAIT)],
+            bushes: &[(7.0, BEST), (21.0, GOOD), (47.0, SOME), (280.0, PORTRAIT)],
             grass: &[(15.0, (1, 7)), (42.0, (1, 3)), (100.0, (2, 1)), (280.0, (4, 1))],
-            shadows: 153.0,
+            casts: &[(28.0, SOME), (153.0, FAR)],
             rings: &[
-                Ring { steps: (0.0, 50.0), lead: Lead::LONG, casters: 0, cut: Cut::Slices(20) },
-                Ring { steps: (50.0, 150.0), lead: Lead::WIDE, casters: 4, cut: Cut::Slices(12) },
+                Ring {
+                    steps: (0.0, 50.0),
+                    lead: Lead::LONG,
+                    casters: 2,
+                    cut: Cut::Slices(20),
+                    portraits: 0,
+                },
+                Ring {
+                    steps: (50.0, 150.0),
+                    lead: Lead::WIDE,
+                    casters: 4,
+                    cut: Cut::Slices(12),
+                    portraits: 0,
+                },
                 Ring {
                     steps: (150.0, f32::MAX),
                     lead: Lead::WIDEST,
                     casters: 4,
                     cut: Cut::Slices(16),
+                    portraits: 8,
                 },
             ],
             most: 1_250_000,
@@ -157,33 +203,6 @@ pub(super) fn copies<T: Copy>(
 ) -> impl Iterator<Item = (Span, T)> {
     let spans = steps_of(steps, scale).map(|(from, until, what)| (Span::new(from, until), what));
     spans.filter(move |(span, _)| span.may_show(away, scale.1.lead.margin))
-}
-
-/// The copy of a tree that throws its shadow, if this ring has it: the one that shows at this
-/// distance, but not the ones with the most leaves, because each step of the shadows draws it again.
-/// In the picture itself it shows only between its own distances.
-///
-/// Two rings have different middles. Where they meet, both may throw it, but never none of them.
-pub(super) fn shadow_copy(
-    steps: &'static [(f32, Seen)],
-    away: f32,
-    (share, ring): (f32, &'static Ring),
-) -> Option<(Span, Seen)> {
-    let is_plain = |seen: Seen| ![BEST, GOOD].contains(&seen);
-    let first = steps.iter().find(|it| is_plain(it.1))?.0 * share;
-    let mut plain = steps_of(steps, (share, ring)).filter(|it| is_plain(it.2)).peekable();
-    let (from, until, _) = *plain.peek()?;
-    if until > first && away < from - ring.lead.margin {
-        return None;
-    }
-    let mut last = None;
-    for (from, until, seen) in plain {
-        last = Some((until, (Span::new(from, until), seen)));
-        if away < until {
-            break;
-        }
-    }
-    last.filter(|(until, _)| away < until + ring.lead.margin).map(|it| it.1)
 }
 
 /// From here on, nothing of these steps shows, wherever the camera goes before the next plants come.

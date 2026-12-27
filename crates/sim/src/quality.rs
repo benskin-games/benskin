@@ -97,6 +97,11 @@ pub struct RenderSettings {
     pub puffs: u16,
     /// In how many steps the light goes through the clouds. More steps give them more volume.
     pub cloud_steps: u8,
+    /// How far sharp shadows reach on a dry day without a strong sun, in metres. Without a number,
+    /// only a strong sun and the evening cast them.
+    pub everyday_shadow_distance: Option<u16>,
+    /// Whether the folds of the picture get a soft shade, which only a graphics card can pay for.
+    pub folds: bool,
 }
 
 /// The tier a start begins with: the saved one, or the first-start default.
@@ -191,6 +196,8 @@ impl Level {
                 rain: 60,
                 puffs: 80,
                 cloud_steps: 4,
+                folds: false,
+                everyday_shadow_distance: None,
             },
             Self::Light => RenderSettings {
                 street_lamps: 2,
@@ -212,6 +219,8 @@ impl Level {
                 rain: 170,
                 puffs: 250,
                 cloud_steps: 8,
+                folds: false,
+                everyday_shadow_distance: None,
             },
             Self::Strong => RenderSettings {
                 msaa_samples: 4,
@@ -225,6 +234,8 @@ impl Level {
                 rain: 260,
                 puffs: 400,
                 cloud_steps: 14,
+                folds: false,
+                everyday_shadow_distance: None,
             },
             Self::Full => RenderSettings {
                 msaa_samples: 8,
@@ -235,6 +246,8 @@ impl Level {
                 rain: 380,
                 puffs: 600,
                 cloud_steps: 24,
+                folds: true,
+                everyday_shadow_distance: Some(60),
                 ..Self::Strong.settings()
             },
         }

@@ -76,12 +76,12 @@ pub(crate) fn find_the_legs(
 pub(crate) fn sit(
     time: Res<Time>,
     people: Query<(&Townsperson, Has<Floored>)>,
-    mut sitting: Query<(Entity, &ChildOf, &InheritedVisibility, &mut Sits)>,
+    mut sitting: Query<(Entity, &ChildOf, &InheritedVisibility, &Shown, &mut Sits)>,
     parents: Query<&ChildOf>,
     mut places: Query<&mut Transform>,
 ) {
     let share = 1.0 - (-BENDS * time.delta_secs()).exp();
-    for (model, body, visible, mut sits) in &mut sitting {
+    for (model, body, visible, shown, mut sits) in &mut sitting {
         let Ok((person, is_down)) = people.get(body.parent()) else { continue };
         let wanted = if person.does == Does::Sits { 1.0 } else { 0.0 };
         if wanted == 0.0 && sits.down == 0.0 {
@@ -98,7 +98,7 @@ pub(crate) fn sit(
             let stands = Vec3::NEG_Y * client::SIZE.y / 2.0;
             place.translation = stands.lerp(foot + back, sits.down);
         }
-        if !visible.get() {
+        if !visible.get() || shown.rests {
             continue;
         }
         for &(bone, way) in &sits.bones {

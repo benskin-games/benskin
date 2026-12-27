@@ -13,7 +13,7 @@ use super::{
 const NEXT_TRY: f32 = 1.0;
 /// Between a bar or a shop and what stands in front of it. It is less than what a bike needs, so
 /// the goods of a shop belong to it.
-const DOORSTEP: f32 = 0.15;
+pub(super) const DOORSTEP: f32 = 0.15;
 /// How far past the end of a street the middle of its last building may be, in metres.
 const PAST_THE_END: f32 = 6.5;
 /// Between two houses that stand against each other, at least and at most, in metres. Nobody gets
@@ -63,7 +63,9 @@ impl Map {
             let gap = least + (most - least) * rng.f32();
             let is_built = rng.f32() < life.density();
             let mut next_to = None;
-            let has_goods = street.life == Life::Trade && rng.f32() < 0.6;
+            // The others roll no number: it would move the houses of every other street.
+            let goods = street.life.goods();
+            let has_goods = goods > 0.0 && rng.f32() < goods;
             let has_front = rng.f32() < 0.6;
             let mut kind = life.build(rng);
             if last == Some(kind) && kind != BuildingKind::House {
@@ -92,18 +94,24 @@ impl Map {
                 last = Some(kind);
                 next_to = is_against.then_some(deep);
                 buildings.push(new);
-                buildings.extend(
-                    front.map(|front| {
-                        street.building(front, side, middle, street.setback(), variant)
-                    }),
-                );
+                buildings.extend(front.map(|front| {
+                    street.building(
+                        front,
+                        side,
+                        middle + front.beside_the_door(),
+                        street.setback(),
+                        variant,
+                    )
+                }));
             }
             if has_goods {
                 let from = goods_beside(street) - GOODS_SIZE.1 / 2.0;
                 let goods = street.building(BuildingKind::Goods, side, middle, from, variant);
                 // Past the end of its street, a heap would lie across the edge of the next road.
                 let ends_before = middle + GOODS_SIZE.0 / 2.0 <= street.length();
+                // It would roll down a slope.
                 if ends_before
+                    && !self.is_steep(&goods.area)
                     && self.is_open(&goods.area, crossings)
                     && buildings.iter().all(|it| !it.area.overlaps(goods.area.grown(1.5)))
                 {

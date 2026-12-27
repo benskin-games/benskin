@@ -9,7 +9,7 @@ use bevy::{
 };
 use fastrand::Rng;
 
-use super::{sheet::Cell, span::Span};
+use super::{portrait::Frame, sheet::Cell, span::Span};
 
 /// How far a tip moves in the wind, in metres, for each metre that a leaf stands away from its stem.
 const LEAF_BENDS: f32 = 0.10;
@@ -36,6 +36,19 @@ pub(super) struct Paint {
     pub(super) color: Vec3,
 }
 
+impl Paint {
+    /// What `leafy.wesl` reads from a stem: -1 for bark with deep grooves, -2 for smooth bark, -3 for the
+    /// trunk of a palm, and 0 for a green stem.
+    fn wood(self) -> f32 {
+        match self.cell {
+            Cell::Bark => -1.0,
+            Cell::PaleBark => -2.0,
+            Cell::PalmBark => -3.0,
+            _ => 0.0,
+        }
+    }
+}
+
 /// A leaf that is one long strip.
 #[derive(Debug, Clone, Copy)]
 pub(super) struct Strip {
@@ -45,6 +58,16 @@ pub(super) struct Strip {
     /// How high its edges stand over its middle, as a share of half its width. Nothing for a flat
     /// one, which takes half of the triangles.
     pub(super) fold: Option<f32>,
+}
+
+/// A corner of a triangle, as a picture of the plant needs it.
+#[derive(Debug, Clone, Copy)]
+pub(super) struct Corner {
+    pub(super) at: Vec3,
+    /// Its place in the sheet of leaves.
+    pub(super) place: Vec2,
+    /// What the colours of the sheet are multiplied with, linear.
+    pub(super) color: Vec3,
 }
 
 /// How the trunk moves up here.
@@ -120,7 +143,7 @@ impl Plant {
                         out,
                         paint.color * shade,
                         place,
-                        [bends(at.y), 0.0],
+                        [bends(at.y), paint.wood()],
                     )
                 })
                 .collect();
@@ -276,6 +299,67 @@ impl Plant {
             }
             before = Some(row);
         }
+    }
+
+    /// A row that someone cuts flat, from the middle of its ground up. `half` is half its length, its
+    /// height and half its width.
+    pub(super) fn hedge(&mut self, ground: Vec3, half: Vec3, paint: Paint, shades: [f32; 2]) {
+        // Round its long way: the ground on one side, the edges of the top, and the other side.
+        let round = [(0.0, 1.0), (1.0, 0.8), (1.0, -0.8), (0.0, -1.0)];
+        let mut before: Option<[u32; 2]> = None;
+        for (number, (up, across)) in round.into_iter().enumerate() {
+            let ends = [-1.0, 1.0].map(|along| {
+                let at = ground + half * Vec3::new(along, up, across);
+                let out = Vec3::new(0.0, 0.3 + up, across).normalize();
+                let shade = shades[0] + (shades[1] - shades[0]) * up;
+                let place = paint.cell.place((along + 1.0) / 2.0, number as f32 / 3.0);
+                self.corner(at, out, paint.color * shade, place, [bends(at.y), 0.0])
+            });
+            if let Some([low, high]) = before {
+                self.order.extend([low, high, ends[1], low, ends[1], ends[0]]);
+            }
+            before = Some(ends);
+        }
+    }
+
+    /// A plant as its pictures show it. Two of them stand here, across each other. `portrait.wesl` turns
+    /// both to the camera, and the one shows where the other one does not: together they show the two
+    /// pictures from the sides next to that of the camera.
+    ///
+    /// Their normals say how the plant is turned. The first number of their colours is the width of a
+    /// picture in the album, the second one tells the two apart, and the third one is 1 at the top. The
+    /// second texture coordinates say how far a corner is from the foot, across and up.
+    pub(super) fn portrait(&mut self, frame: Frame, foot: Vec3, turn: Quat, size: f32) {
+        let [left, top, bottom, wide] = frame.place();
+        for (number, along) in [(0.0, Vec3::X), (1.0, Vec3::Z)] {
+            let first = self.corners.len() as u32;
+            for (side, up, down) in [
+                (-1.0, frame.low, bottom),
+                (1.0, frame.low, bottom),
+                (1.0, frame.high, top),
+                (-1.0, frame.high, top),
+            ] {
+                let is_top = f32::from(u8::from(down == top));
+                let (across, up) = (side * frame.wide * size, up * size);
+                self.corners.push(foot + along * across + Vec3::Y * up);
+                self.normals.push(turn * Vec3::X);
+                self.colors.push([wide, number, is_top, 1.0]);
+                self.places.push([left, down]);
+                self.sway.push([across, up]);
+            }
+            self.order.extend([0, 1, 2, 0, 2, 3].map(|corner| first + corner));
+        }
+    }
+
+    /// Its triangles, for a picture of it.
+    pub(super) fn corners_of_faces(&self) -> impl Iterator<Item = [Corner; 3]> {
+        let (faces, _) = self.order.as_chunks::<3>();
+        let corner = |at: u32| {
+            let at = at as usize;
+            let color = Vec4::from(self.colors[at]).truncate();
+            Corner { at: self.corners[at], place: self.places[at].into(), color }
+        };
+        faces.iter().map(move |face| face.map(corner))
     }
 
     /// The corners of its triangles.

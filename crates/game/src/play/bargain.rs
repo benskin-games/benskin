@@ -113,7 +113,9 @@ impl Bargain<'_, '_> {
         let gate = beyond.and_then(|next| town.way_out(next));
         let home = luggage.filter(|_| gate.is_none());
         let home = home.and_then(|_| places.across_the_town(from.into(), place));
-        let to: Vec2 = gate.or(home).or_else(|| places.choose(from.into(), rolls))?.into();
+        let urgent = who.is_urgent().then(|| places.emergency(from.into())).flatten();
+        let to: Vec2 =
+            gate.or(home).or(urgent).or_else(|| places.choose(from.into(), rolls))?.into();
         let mut agreed = self.agree(who, &[from, to], gives_in, day);
         if beyond.is_some() {
             agreed.way = agreed.way.to_the_next_town();

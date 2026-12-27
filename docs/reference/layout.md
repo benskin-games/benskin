@@ -103,7 +103,7 @@ table that says which key or button does what is `crates/game/src/play/bindings.
 | Gamepad right trigger | Accelerate |
 | Gamepad left trigger | Brake. Once the bike has stopped, hold to reverse slowly |
 | Gamepad lower button, held | The turbo |
-| The button Turbo on the screen, held | The turbo, for the thumb that accelerates |
+| The flame on the screen, held | The turbo, for the thumb that accelerates |
 | Gamepad left stick, pressed | Sound the horn. Hold it for a long one |
 | Gamepad right stick | Look around |
 | Gamepad right stick, pressed | Look back behind the bike |
@@ -138,7 +138,7 @@ On foot, these controls move the driver, and nothing else changes place on the s
 Looking around never changes where the bike goes. The camera glides around the bike at the same
 distance. Two seconds after the last look input, it comes back gently behind the moving bike.
 While the bike is stopped, the camera stays where the player left it. A wall or the ground in
-the way brings the camera closer instead.
+the way brings the camera closer instead. So does a pillar or a pole within 60 cm of the camera.
 
 ## Animals who flee, attack or make friends
 
@@ -243,12 +243,16 @@ The rule and its numbers are in `crates/sim/src/watering.rs`.
 | Two egrets | In the grass beside streets of houses, new quarters and quiet streets |
 | Donkey | In the grass beside quiet streets and in the old quarter |
 | Camel | In the grass beside the road out, 100 m from a police check. There is only one |
+| Zebu, goat | In the pens of a cattle market, three zebus or six goats in each. Six more zebus are tied under its shed |
 
 An animal stands, then strolls to another place of its own ground. It runs there when a bike comes
 closer than 7 m. A cat or a duck also runs from the driver on foot at 3 m, and an egret at 8 m. A donkey and
 the camel are used to people. It never goes on a road, and nobody rides over it. So these animals change nothing in
 a ride, and only show from the Medium level up. The player sees a small one from 45 m and a large one
 from 90 m.
+
+The zebus and goats of a market are for sale. They do not run from a bike, and never leave their pen. They
+show on every level: from 160 m, and from 45 m on Low.
 
 The rule and its numbers are in `crates/sim/src/strays.rs` and its folder.
 
@@ -298,8 +302,9 @@ While the player holds it, the bike speeds up to 68 km/h, not 50. The brake is s
 | An empty one is full again after | 9 seconds |
 | It starts again from | A third of its charge, once the player has let go |
 
-The bar on the button shows what is left. It is yellow when the turbo can start, and the button has a
-yellow edge while it pushes. The turbo costs no money. A faster bike turns wider, brakes longer, hits
+One bar beside the thumb that accelerates holds the speed and the turbo. Its light line is the speed, up
+to 50 km/h, and its yellow line is what is left of the turbo. The flame is the button. It is bright when
+the turbo can start or pushes. The turbo costs no money. A faster bike turns wider, brakes longer, hits
 harder and shakes the client more. Only the player has one, and the numbers are in `crates/sim/src/turbo.rs`.
 
 ## Grass
@@ -520,7 +525,8 @@ takes his share, and the next day starts at once. The bike is not repaired.
 
 ### Focus
 
-A bar beside an eye, at the bottom of the screen, shows how attentive the driver still is:
+A bar beside an eye, at the bottom of the screen, shows how attentive the driver still is. It hides while
+the bike answers at once and more than 70% is left:
 
 | What happens | What it does to the bar |
 |---|---|
@@ -533,7 +539,7 @@ A bar beside an eye, at the bottom of the screen, shows how attentive the driver
 
 | Color of the bar | What the player notices |
 |---|---|
-| Cream | The bike answers at once |
+| Cream | The bike still answers at once |
 | Yellow | The bike answers [late](#a-slow-driver) |
 | Red | It answers later still. After 22 hours awake his eyes close for a moment, again and again |
 
@@ -576,7 +582,7 @@ A client without an umbrella also loses patience sooner, as before. The rule is 
 
 ## The counter of the repair shop
 
-It opens when the driver, off his bike, has stood at the shop for one second, and it stops the ride. It
+[Every repair shop](map.md#the-repair-shops) has one. It opens when the driver, off his bike, has stood at the shop for one second, and it stops the ride. It
 opens once for each visit. The kiosk for mobile money serves him the same way, without a screen.
 After he pays, he counts the money for a few seconds before he can walk again. While the settings show, it waits until the player closes them.
 
@@ -777,7 +783,8 @@ map goes on over [the whole country](#the-map-of-the-country).
 | A blue tick | At each shop, bar, bank, kiosk or repair shop where he stopped, and where a client got off. The nearest 48 |
 | Shops, bars and banks | As many as have room, where the driver has been. A larger map shows more |
 | The kiosk | Always |
-| The repair shop | Always. When it is far, its sign waits at the edge |
+| The nearest repair shop | Always. When it is far, its sign waits at the edge |
+| The other repair shops | Where the driver has been. The small map shows all of them |
 | Where each client on the bike goes | While they sit there. When it is far, its sign waits at the edge |
 | The same sign, fainter: where someone who waves wants to go | While one client is on the bike, from 45 m before the person who waves |
 | The point that the player picked, a red flag | Until the driver is 12 m from it. When it is far, its sign waits at the edge |
@@ -822,12 +829,17 @@ A quest can uncover a place in the same way: it calls `Known::visit`. The rule i
 `crates/sim/src/known/seen.rs`. It reads the ridden roads and the visited places that the game already keeps, so
 a saved game from before has its map at once.
 
+The great river goes on where the driver never was, so that it shows the way to the next town. The map draws
+it for 250 m from a place where he saw it. When he saw it on both sides of a part of up to 2,600 m, the map draws the
+whole part. Only its banks show there, also around the lake. The rule is in `crates/sim/src/known/river.rs`, and
+`crates/game/src/show/mini_map/river.rs` draws it.
+
 The name of a town shows once the map is smaller than 0.45 pixels for each metre. Beside it stands the
 share of its streets that the driver saw. A question mark stands behind a gate that he saw but never took. It does not
 say what is there.
 
 The signs that he needs show in the dark too: where his clients go, his picked point and his bike. So do
-his home, the kiosk and the repair shop. On a map smaller than 0.3 pixels for each metre, only these signs
+his home, the kiosk and the nearest repair shop. On a map smaller than 0.3 pixels for each metre, only these signs
 remain, so that the shape of the towns shows. He picks a point only on the map where he is.
 
 Another thread draws the other maps when the large map opens, at half a pixel for each metre, one after the
@@ -849,7 +861,7 @@ past has to come back.
 
 The signs `map-*.png` in `crates/game/assets/icons` are `icons/map-*.svg` of `benskin-assets`, drawn at 96
 by 96 pixels.
-`get-off.png`, `get-on.png` and `kick.png` are the icons of the same names, at the same size.
+`get-off.png`, `get-on.png`, `kick.png` and `flame.png` are the icons of the same names, at the same size.
 `money.png` is `icons/money.svg`, drawn at 64 by 64 pixels.
 `bike-parts.png` holds eleven drawings of `icons/bike*.svg` side by side, each 128 by 128 pixels, in white
 instead of `wall_cream`, because the game gives the colour.
@@ -945,7 +957,8 @@ The bike has two seats. The rule is in `crates/sim/src/pair.rs`.
 
 Whoever got off walks beside the road to the door nearest to the place they asked for, and goes
 inside. A client who got off because of the ride takes the nearest door. So does one who fled, once
-they are out of breath. Nobody vanishes in sight: the game only removes someone in the street more
+they are out of breath. They walk around a car that stands in their way, and wait for one that
+comes. Nobody vanishes in sight: the game only removes someone in the street more
 than 45 m from the bike and behind the camera. The door of each building is in
 `crates/game/src/show/town_look.rs`: a new model needs its own. A house with stairs
 in front also needs `Look::stairs`, the height of each corner of that way.

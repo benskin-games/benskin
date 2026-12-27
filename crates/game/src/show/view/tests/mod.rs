@@ -5,6 +5,7 @@ use std::{
 };
 
 use avian3d::prelude::Collider;
+use benskin_sim::region::Region;
 use benskin_sim::{
     map::{Area, BumpKind},
     parts::{Broken, Part},
@@ -45,6 +46,7 @@ use crate::{
     show::beams::Beam,
     street,
     touch::Halves,
+    travel,
     weather::Day,
 };
 
@@ -61,12 +63,20 @@ fn dressed_street() -> App {
 }
 
 fn dressed_street_at(hour: f32) -> App {
+    dressed_street_of(Region::LargeTown, hour)
+}
+
+/// The same on the map of this region.
+fn dressed_street_of(region: Region, hour: f32) -> App {
     let mut app = App::new();
     app.init_resource::<Assets<Mesh>>().init_resource::<Assets<StandardMaterial>>();
     app.add_plugins((MinimalPlugins, TransformPlugin, InputPlugin))
         .add_plugins((crate::SimulationPlugin, ViewPlugin))
         .insert_resource(Day::under(Sky::always(Weather::Dry)).at_hour(hour))
         .insert_resource(TimeUpdateStrategy::ManualDuration(Duration::from_micros(15_625)));
+    if region != Region::LargeTown {
+        travel::start_on(&mut app, region);
+    }
     app.finish();
     app.cleanup();
     go_to(&mut app, 0.0, 0.0);
@@ -74,7 +84,7 @@ fn dressed_street_at(hour: f32) -> App {
 }
 
 /// Places all over the map: streets, crossings, a yard and the road out.
-const PLACES: [(f32, f32); 40] = [
+const PLACES: [(f32, f32); 43] = [
     (0.0, 0.0),
     (0.0, 90.0),
     (0.0, -30.0),
@@ -104,6 +114,10 @@ const PLACES: [(f32, f32); 40] = [
     // the plantations and the village of the fishermen.
     (-190.0, -540.0),
     (-350.0, -760.0),
+    // In front of the faculty, among the lecture halls, and where the students live.
+    (-390.0, -882.0),
+    (-428.0, -960.0),
+    (-316.0, -904.0),
     (400.0, -470.0),
     (400.0, -830.0),
     // In front of the stadium, on its pitch, and among the traders of its market.
@@ -111,7 +125,7 @@ const PLACES: [(f32, f32); 40] = [
     (472.0, 392.0),
     (400.0, 445.0),
     (-310.0, 330.0),
-    (400.0, 650.0),
+    (520.0, 690.0),
     // The bridge of stone over the large river, a bridge over the brook, and the beach.
     (-408.0, 427.0),
     (-87.0, -650.0),

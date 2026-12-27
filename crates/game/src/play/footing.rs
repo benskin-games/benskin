@@ -39,7 +39,7 @@ impl Footing<'_> {
     fn wet(&self) -> Option<(&Relief, Soils, f32)> {
         let (shape, town) = (self.shape.as_ref()?, self.town.as_ref()?);
         let wetness = self.wetness.as_ref()?.0;
-        (wetness > 0.0).then(|| (&shape.0, town.0.soils(), wetness))
+        (wetness > 0.0).then(|| (&shape.0, town.0.shown().soils(), wetness))
     }
 }
 

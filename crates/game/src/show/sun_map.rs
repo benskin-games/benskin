@@ -4,10 +4,15 @@
 //! another thread works out how high the shade of the houses and of the trees reaches over each place
 //! around the player. The materials read that from one picture: `sun_map.wesl`. The sun moves slowly,
 //! so the picture is made again every few seconds only.
+//!
+//! The picture lies on the metres of the country, and not on those of a map. So it stays right when the
+//! next map takes over around the player.
 
-use std::sync::Arc;
+use std::{f32::consts::SQRT_2, sync::Arc};
 
-use benskin_sim::{grove, map::Area, map::ObjectKind, quality::Level, relief::Relief};
+use benskin_sim::{
+    country::Laid, grove, map::Area, map::ObjectKind, quality::Level, relief::Relief,
+};
 use bevy::{
     asset::RenderAssetUsages,
     ecs::system::SystemParam,
@@ -20,14 +25,15 @@ use bevy::{
 use crate::{
     daylight::Daylight,
     finish::{Finished, TownPaint},
-    flora::{Leafy, PlantPaint},
+    flora::{Leafy, PlantPaint, Portrait},
     ground::{Shape, Town},
+    lingers::Lingers,
     mirror::Eye,
     play::groves::Groves,
     quality::{self, QualityChoice},
     sky::Air,
     town_view::FarShapes,
-    travel::{MapStage, OnEachMap},
+    travel::{MapStage, OnEachMap, SkyTurn, rides_over},
     view::Earth,
     weather::Day,
     wet::Wet,
@@ -55,22 +61,57 @@ impl Plugin for SunMapPlugin {
         if app.world().contains_resource::<Assets<Shader>>() {
             load_shader_library!(app, "sun_map.wesl");
         }
-        app.init_resource::<SunMap>().on_each_map(MapStage::After, || forget).add_systems(
-            Update,
-            (cast, darken)
-                .chain()
-                .run_if(resource_exists::<Assets<Image>>)
-                .run_if(resource_exists::<Town>.and_then(resource_exists::<Shape>)),
-        );
+        app.init_resource::<SunMap>()
+            .on_each_map(MapStage::After, || {
+                (forget.run_if(not(rides_over)), go_on.run_if(rides_over))
+            })
+            .add_systems(
+                Update,
+                (cast, darken)
+                    .chain()
+                    .run_if(resource_exists::<Assets<Image>>)
+                    .run_if(resource_exists::<Town>.and_then(resource_exists::<Shape>)),
+            );
     }
 }
 
 /// What casts a shade on one map.
 struct Casters {
+    laid: Laid,
     relief: Relief,
-    /// The trees that people planted. The others grow in the groves.
+    /// The trees that people planted, on the metres of the map. The others grow in the groves.
     planted: Vec<Crown>,
     groves: Arc<grove::Groves>,
+}
+
+impl Casters {
+    /// The heights of a square of the country, with these parts of the town at their places of the map.
+    fn heights(&self, middle: Vec2, side: usize, houses: Vec<(Vec3, Arc<Mesh>)>) -> Heights {
+        let laid = self.laid;
+        let mut heights = Heights::of_the_ground(middle, side, |x, z| {
+            let (x, z) = laid.back((x, z));
+            self.relief.ground(x, z)
+        });
+        for (at, mesh) in houses {
+            for face in mesh.triangles().into_iter().flatten() {
+                heights.cover(face.vertices.map(|corner| {
+                    let Vec3 { x, y, z } = corner + at;
+                    let (x, z) = laid.out((x, z));
+                    Vec3::new(x, y, z)
+                }));
+            }
+        }
+        let mut grow = |crown: Crown| {
+            heights.grow(&Crown { at: laid.out(crown.at.into()).into(), ..crown });
+        };
+        self.planted.iter().copied().for_each(&mut grow);
+        let reach = side as f32 * CELL / 2.0 * SQRT_2;
+        let around = Area::around(laid.back(middle.into()), (reach, reach));
+        let trees = self.groves.trees(&around).into_iter();
+        let crowns = trees.filter_map(|it| crown_of((it.kind, it.at, it.size), &self.relief));
+        crowns.for_each(grow);
+        heights
+    }
 }
 
 /// What another thread made: the heights around the player, and the picture for one place of the sun.
@@ -86,7 +127,7 @@ struct Known {
     houses: usize,
 }
 
-/// The shade around the player.
+/// The shade around the player, on the metres of the country.
 #[derive(Resource, Default)]
 pub(crate) struct SunMap {
     casters: Option<Arc<Casters>>,
@@ -96,6 +137,8 @@ pub(crate) struct SunMap {
     /// Where the sun stood for the picture that shows.
     sun: Option<Vec3>,
     picture: Option<Handle<Image>>,
+    /// The houses of the last map stand in for those that are still on their way.
+    waits: bool,
     /// The share of the sunlight that the materials take away in the shade.
     strength: f32,
 }
@@ -106,6 +149,13 @@ fn forget(mut map: ResMut<SunMap>) {
     *map = SunMap { picture, strength, ..default() };
 }
 
+/// The next map took over around the player: only its houses are new, and they look the same. What is
+/// made now is still right.
+fn go_on(mut map: ResMut<SunMap>) {
+    map.casters = None;
+    map.waits = true;
+}
+
 /// How many cells the picture has along each side on this level.
 fn side_on(level: Level) -> usize {
     if level.is_light() { 640 } else { 1024 }
@@ -114,8 +164,8 @@ fn side_on(level: Level) -> usize {
 fn cast(
     mut map: ResMut<SunMap>,
     (town, shape, groves): (Res<Town>, Res<Shape>, Option<Res<Groves>>),
-    (day, choice): (Res<Day>, Option<Res<QualityChoice>>),
-    houses: FarShapes,
+    (day, sky, choice): (Res<Day>, Option<Res<SkyTurn>>, Option<Res<QualityChoice>>),
+    (houses, last): (FarShapes, Query<(), With<Lingers>>),
     mut images: ResMut<Assets<Image>>,
     camera: Query<&GlobalTransform, Eye>,
 ) {
@@ -134,16 +184,18 @@ fn cast(
         map.known = Some(Known { heights, middle, houses });
         map.sun = Some(sun);
     }
+    map.waits &= !last.is_empty();
     let Some(eye) = camera.iter().next().map(|eye| eye.translation().xz()) else { return };
     let light = Daylight::at(day.hour());
-    if map.casting.is_some() || light.sun_is_up <= 0.0 {
+    if map.casting.is_some() || map.waits || light.sun_is_up <= 0.0 {
         return;
     }
+    let laid = town.0.region.laid();
     let Some(casters) = map.casters.clone().or_else(|| {
         let groves = groves.as_deref()?.ready()?.clone();
-        let trees = town.0.objects().into_iter().map(|it| (it.kind, it.at, 1.0));
+        let trees = town.0.shown().objects().into_iter().map(|it| (it.kind, it.at, 1.0));
         let planted = trees.filter_map(|tree| crown_of(tree, &shape.0)).collect();
-        Some(Arc::new(Casters { relief: shape.0.clone(), planted, groves }))
+        Some(Arc::new(Casters { laid, relief: shape.0.clone(), planted, groves }))
     }) else {
         return;
     };
@@ -151,9 +203,13 @@ fn cast(
     let reach = side as f32 * CELL / 2.0;
     let there = houses.count();
     let known = map.known.as_ref().filter(|it| {
-        it.heights.side == side && it.houses == there && it.middle.distance(eye) < AGAIN_AFTER
+        it.heights.side == side
+            && it.houses == there
+            && it.middle.distance(laid.out(eye.into()).into()) < AGAIN_AFTER
     });
-    let sun = light.to_the_sun;
+    let sun = sky.map_or(Quat::IDENTITY, |sky| sky.turn()) * light.to_the_sun;
+    let (x, z) = laid.turned((sun.x, sun.z));
+    let sun = Vec3::new(x, sun.y, z);
     if known.is_some() && map.sun.is_some_and(|it| it.angle_between(sun) < SUN_TURNED) {
         return;
     }
@@ -161,24 +217,11 @@ fn cast(
         let (heights, middle) = (known.heights.clone(), known.middle);
         (Work::start(move || cast_by(heights, sun)), middle, there, sun)
     } else {
-        let near = houses.near(eye, reach);
-        let make = move || {
-            let mut heights = Heights::of_the_ground(eye, side, |x, z| casters.relief.ground(x, z));
-            for (at, mesh) in near {
-                for face in mesh.triangles().into_iter().flatten() {
-                    heights.cover(face.vertices.map(|corner| corner + at));
-                }
-            }
-            casters.planted.iter().for_each(|crown| heights.grow(crown));
-            let around = Area::around((eye.x, eye.y), (reach, reach));
-            for tree in casters.groves.trees(&around) {
-                if let Some(crown) = crown_of((tree.kind, tree.at, tree.size), &casters.relief) {
-                    heights.grow(&crown);
-                }
-            }
-            cast_by(Arc::new(heights), sun)
-        };
-        (Work::start(make), eye, there, sun)
+        // The square of the country has corners farther away than that of the map.
+        let near = houses.near(eye, reach * SQRT_2);
+        let middle = Vec2::from(laid.out(eye.into()));
+        let make = move || cast_by(Arc::new(casters.heights(middle, side, near)), sun);
+        (Work::start(make), middle, there, sun)
     };
     map.casting = Some(work);
 }
@@ -236,6 +279,7 @@ struct Shaded<'w> {
     grounds: Option<ResMut<'w, Assets<Wet>>>,
     houses: Option<ResMut<'w, Assets<Finished>>>,
     leaves: Option<ResMut<'w, Assets<Leafy>>>,
+    portraits: Option<ResMut<'w, Assets<Portrait>>>,
 }
 
 /// Gives the picture and its strength to the materials, when they change.
@@ -272,7 +316,13 @@ fn darken(
         paint.extension.show.shade.x = strength;
     }
     if let (Some(one), Some(all)) = (&shaded.plants, &mut shaded.leaves)
-        && let Some(mut paint) = all.get_mut(&one.0)
+        && let Some(mut paint) = all.get_mut(&one.leaves)
+    {
+        paint.base.emissive_texture = Some(picture.clone());
+        paint.extension.shade.x = strength;
+    }
+    if let (Some(one), Some(all)) = (&shaded.plants, &mut shaded.portraits)
+        && let Some(mut paint) = all.get_mut(&one.portraits)
     {
         paint.base.emissive_texture = Some(picture);
         paint.extension.shade.x = strength;

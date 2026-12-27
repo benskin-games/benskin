@@ -4,7 +4,7 @@ use std::collections::BTreeSet;
 
 use benskin_sim::{
     map::{Area, Map},
-    water::{Bridge, BridgeKind, Cell, LEVEL, Reach, River, Waters},
+    water::{Bridge, BridgeKind, Cell, LEVEL, Quay, Reach, River, Waters},
 };
 use bevy::{
     asset::RenderAssetUsages,
@@ -18,6 +18,10 @@ use super::coast::{coast, is_coast};
 const WET: (f32, f32) = (-0.62, -0.25);
 /// Wet sand gets less dark than wet earth: this share of it.
 const WET_SAND: f32 = 0.52;
+/// A bank is never soaked all over, or it would be one flat colour. It has this much of the mud, and its
+/// earth gets darker down to the water instead, as far as this share of its colour.
+const MUD_ON_A_BANK: f32 = 0.36;
+const DAMP: Vec3 = Vec3::new(0.5, 0.46, 0.44);
 /// How far around a corner the light looks for the slope there, in metres.
 const REACH: f32 = 0.6;
 /// The water that lies on the level copy of the ground is this much higher, in metres.
@@ -97,6 +101,13 @@ fn earth(at: Vec3, normal: Vec3) -> Corner {
     Corner { at, normal, marks: Vec2::new(wet, 0.0), flow: Vec2::ZERO, place: Vec4::ONE }
 }
 
+/// A corner of the bank of a river: damp earth, with some mud near the water.
+fn damp(at: Vec3, normal: Vec3) -> Corner {
+    let earth = earth(at, normal);
+    let color = Vec3::ONE.lerp(DAMP, earth.marks.x);
+    Corner { marks: earth.marks * MUD_ON_A_BANK, place: color.extend(1.0), ..earth }
+}
+
 /// A corner of the beach.
 pub(super) fn sand(at: Vec3, normal: Vec3) -> Corner {
     let earth = earth(at, normal);
@@ -110,7 +121,7 @@ fn bank(waters: &Waters, at: Vec3) -> Corner {
     let along = bed(0.0, -REACH) - bed(0.0, REACH);
     let normal = Vec3::new(across, 2.0 * REACH, along).normalize_or(Vec3::Y);
     let is_beach = waters.out_at_sea(at.x, at.z) > BEACH[0].0;
-    if is_beach { sand(at, normal) } else { earth(at, normal) }
+    if is_beach { sand(at, normal) } else { damp(at, normal) }
 }
 
 /// A corner of the water over a bed at this height.
@@ -152,6 +163,28 @@ fn roads(waters: &Waters, squares: &[Area], ground: &mut Sheet) {
     }
 }
 
+/// The stones on the quays, between their walls. A quay belongs to the square of its middle.
+fn quays(waters: &Waters, squares: &[Area], ground: &mut Sheet) {
+    let is_here = |quay: &&Quay| {
+        let (x, z) = quay.area.middle();
+        squares.iter().any(|it| it.contains(x, z))
+    };
+    for quay in waters.quays.iter().filter(is_here) {
+        let Area { low: (west, back), high: (east, front) } = quay.deck();
+        let slope = 0.6;
+        let rows = [(back - slope, 0.002), (back, Quay::HEIGHT), (front, Quay::HEIGHT)];
+        for ends in rows.windows(2) {
+            let corner = |x: f32, (z, height)| earth(Vec3::new(x, height, z), Vec3::Y);
+            ground.add([
+                corner(west, ends[0]),
+                corner(west, ends[1]),
+                corner(east, ends[1]),
+                corner(east, ends[0]),
+            ]);
+        }
+    }
+}
+
 fn cut(waters: &Waters, cells: impl Iterator<Item = Cell>, sheets: &mut (Sheet, Sheet)) {
     for cell in cells {
         let corners = cell.corners.iter().map(|&corner| Vec3::from(corner));
@@ -169,6 +202,7 @@ pub(super) fn near(waters: &Waters, squares: &[Area]) -> (Sheet, Sheet) {
     let mut sheets = default();
     cut(waters, squares.iter().flat_map(|square| waters.cells(square)), &mut sheets);
     roads(waters, squares, &mut sheets.0);
+    quays(waters, squares, &mut sheets.0);
     sheets
 }
 
@@ -201,6 +235,7 @@ pub(super) fn far(all: &Waters, near: &Waters, squares: &[Area]) -> (Sheet, Shee
         let level = |(x, z): (f32, f32)| earth(Vec3::new(x, 0.0, z), Vec3::Y);
         sheets.0.add(corners.map(level));
     }
+    quays(near, squares, &mut sheets.0);
     let is_here = |at: Vec2| squares.iter().any(|it| it.contains(at.x, at.y));
     for river in &all.rivers {
         // Neighbours leave out the same points, because both count them from the start of the river.
@@ -237,20 +272,25 @@ pub(super) fn far(all: &Waters, near: &Waters, squares: &[Area]) -> (Sheet, Shee
     sheets
 }
 
-/// The squares around each river a little further than the ground of the map goes, and the area of
-/// them: nobody knows where the rivers come from. A square is in one list only.
-pub(super) fn upstream(map: &Map) -> Vec<(Vec<Area>, Area)> {
+/// The squares around each river a little further than the ground of the map goes, on both sides of it: the
+/// player does not see the water end. No square is there twice.
+pub(super) fn beyond_the_ground(map: &Map) -> Vec<Area> {
     let waters = &map.waters;
     let Some(first) = waters.squares().first() else { return default() };
     let (side, _) = first.size();
     let mut beyond = BTreeSet::new();
     let around = |river: &River| {
-        let starts: Vec<_> =
-            river.points().iter().take_while(|&&(x, z)| !map.has_ground(x, z)).collect();
-        let edge = Vec2::from(**starts.last()?);
-        let is_seen = |at: &Vec2| at.distance(edge) < f32::from(UPSTREAM) * side;
+        let on_the_ground = |at: &(f32, f32)| map.has_ground(at.0, at.1);
+        // Where the river comes onto the ground or leaves it.
+        let edges =
+            river.points().windows(2).filter(|it| on_the_ground(&it[0]) != on_the_ground(&it[1]));
+        let edges: Vec<_> = edges.map(|it| Vec2::from(it[0])).collect();
+        let is_seen =
+            |at: &Vec2| edges.iter().any(|it| at.distance(*it) < f32::from(UPSTREAM) * side);
+        let outside =
+            river.points().iter().filter(|at| !on_the_ground(at)).map(|&at| Vec2::from(at));
         let mut numbers = BTreeSet::new();
-        for at in starts.into_iter().map(|&at| Vec2::from(at)).filter(is_seen) {
+        for at in outside.filter(is_seen) {
             let number = ((at - Vec2::from(first.low)) / side).floor().as_ivec2();
             // From the north to the south, then from the west to the east.
             numbers.extend(
@@ -265,9 +305,7 @@ pub(super) fn upstream(map: &Map) -> Vec<(Vec<Area>, Area)> {
             let (x, z) = square.middle();
             (!map.has_ground(x, z) && beyond.insert((row, column))).then_some(square)
         });
-        let squares: Vec<_> = squares.collect();
-        let area = squares.iter().copied().reduce(Area::with)?;
-        Some((squares, area))
+        squares.collect::<Vec<_>>()
     };
-    waters.rivers.iter().filter_map(around).collect()
+    waters.rivers.iter().flat_map(around).collect()
 }

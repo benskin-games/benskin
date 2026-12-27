@@ -22,7 +22,7 @@ use crate::{
     rivals::Respected,
     runaway::Prices,
     seeds::{Behaviour, Dice, Seeds},
-    travel::{MapStage, OnEachMap},
+    travel::{MakesAhead, MapStage, OfAMap, OnEachMap, ThisMap},
     weather::Day,
 };
 
@@ -153,13 +153,20 @@ impl Plugin for PolicePlugin {
             .init_resource::<Respected>()
             .init_resource::<HowDrunk>()
             .add_message::<Checked>()
+            .makes_ahead::<Spots>()
             .on_each_map(MapStage::Now, || find_the_spots)
             .add_systems(FixedUpdate, (set_up, answer, pack_up).chain().after(parts::take_hits));
     }
 }
 
-fn find_the_spots(town: Res<Town>, mut spots: ResMut<Spots>) {
-    spots.0 = Places::of(&town.0);
+impl OfAMap for Spots {
+    fn of(town: &Town, _: &Shape) -> Self {
+        Self(Places::of(&town.0))
+    }
+}
+
+fn find_the_spots(map: ThisMap, mut spots: ResMut<Spots>) {
+    *spots = map.part();
 }
 
 /// Whether the police can blame this bike for its light now.

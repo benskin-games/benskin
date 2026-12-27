@@ -96,7 +96,7 @@ impl Waters<'_, '_> {
     pub fn level(&self, point: Vec2) -> Option<f32> {
         let is_open = || {
             let waters = self.rivers.waters()?;
-            let is_free = waters.bridge_at(point.x, point.y).is_none();
+            let is_free = !waters.is_built_over(point.x, point.y);
             (is_free && self.rivers.depth(point) > 0.0).then(|| self.rivers.surface(point))
         };
         let puddle = self.at(point).map(|puddle| puddle.translation.y);

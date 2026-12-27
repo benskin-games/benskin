@@ -217,7 +217,9 @@ fn sounds_of(crash: &Crash) -> &'static [(Sound, f32, f32)] {
 /// How this client complains.
 fn voice(who: Option<&Passenger>) -> Sound {
     match who {
-        Some(Passenger::MarketTrader | Passenger::Businesswoman) => Sound::ShoutWoman,
+        Some(Passenger::MarketTrader | Passenger::Businesswoman | Passenger::ExpectantMother) => {
+            Sound::ShoutWoman
+        }
         _ => Sound::ShoutMan,
     }
 }

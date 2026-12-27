@@ -1,6 +1,7 @@
 // The water of a puddle: small waves, rings of drops, mud, and the sky with the houses in it. The
 // shore is uneven, and shallow water shows the ground. Everything else is the standard material.
 
+import benskin::show::country::in_the_country;
 import bevy_pbr::render::{
     forward_io::{VertexOutput, FragmentOutput},
     mesh_functions::get_tag,
@@ -83,7 +84,8 @@ fn rider_in(ray: vec3<f32>, at: vec3<f32>) -> f32 {
 @fragment
 fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> FragmentOutput {
     var pbr_input = pbr_input_from_standard_material(in, is_front);
-    let place = in.world_position.xz;
+    let on_the_map = in.world_position.xz;
+    let place = in_the_country(on_the_map);
     let to_eye = view.world_position.xyz - in.world_position.xyz;
     // `water.rs` packs the square root of the colour of the soaked earth, and how clear the water is.
     let own_earth = unpack4x8unorm(get_tag(in.instance_index));
@@ -105,8 +107,8 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
 
     var pushed = vec3(0.0);
     if surface.span > 0.0 {
-        let pixel = textureSampleLevel(waves_picture, waves_sampler, place / surface.span, 0.0);
-        pushed = stirred(pixel) * waves_reach(place, surface.span);
+        let pixel = textureSampleLevel(waves_picture, waves_sampler, on_the_map / surface.span, 0.0);
+        pushed = stirred(pixel) * waves_reach(on_the_map, surface.span);
     }
     let near = 1.0 - smoothstep(0.35, 1.0, far / DETAIL_SEEN);
     var tip = vec2(0.0);

@@ -4,7 +4,7 @@
 use super::{Joke, Line, Moment};
 
 /// The angry joke of each passenger, by their name.
-const BITES: [(&str, [Joke; 1]); 6] = [
+const BITES: [(&str, [Joke; 1]); 7] = [
     (
         "Mami Ngo",
         [Joke {
@@ -138,6 +138,29 @@ const BITES: [(&str, [Joke; 1]); 6] = [
                 Line {
                     fr: "Comment j'explique ça à mon boss, moi ?",
                     en: "How do I explain this to my boss?",
+                    unsure: false,
+                },
+            ],
+        }],
+    ),
+    (
+        "Rosine",
+        [Joke {
+            moment: Moment::Bitten,
+            versions: [
+                Line {
+                    fr: "Pas la jambe ! Je dois encore marcher, moi !",
+                    en: "Not the leg! I still have to walk in there!",
+                    unsure: false,
+                },
+                Line {
+                    fr: "Même les bêtes veulent voir le bébé avant l'heure !",
+                    en: "Even the animals want to see the baby early!",
+                    unsure: false,
+                },
+                Line {
+                    fr: "Cours ! Je ne vais pas accoucher chez le véto !",
+                    en: "Go! I am not having this baby at the vet's!",
                     unsure: false,
                 },
             ],

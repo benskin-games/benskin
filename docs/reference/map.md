@@ -21,6 +21,7 @@ Other maps lie behind the toll, one of them [a village in the forest](forest-vil
 | Bus station | -7, -1030 | Gravelly red laterite | Many minibuses and taxis |
 | Housing estate | 760, -470 | Red clay, freshly cut | [Paving stones](roads.md) with lamps, between villas |
 | Lowland | -640, 350 | Grey valley clay | Houses on stilts |
+| Factories | 420, -760 | Red clay, freshly cut | Warehouses, factories and parked trucks around a loop for the trucks, and one dark lane in a bad state through the middle |
 
 [The town plan](town-plan.md) lists the other quarters.
 
@@ -36,9 +37,13 @@ quarter has two ways or more to leave it.
 | Bus station | The painted gate. A bike can ride through it |
 | Housing estate | The water tower |
 | Lowland | The hall of the chief, where the track from the north arrives |
+| Fishing village | The lighthouse, above the beach |
+| University | The faculty, with its arches. Its gate stands beside the avenue, and a bike can ride through it to the lawn |
+| Factories | The power station: its two towers of pipes, 29 metres high, stand on a lane of their own, with a yard of transformers and fuel tanks |
 | Ministries | The tower beside the roundabout, 58 m high |
 | Port | The blue crane on the quay, 38 m high |
 | Stadium | The four masts, 22 m high, and the yellow roof of the stand |
+| Mosque | The green dome and the two minarets of the large mosque, 24 m high, at the end of their street |
 | Scrapyards | The red car on top of each gate, over the words CASSE AUTO |
 
 Each street has random numbers of its own. So a new street changes only houses near it: less than 3 % of the
@@ -46,6 +51,21 @@ town, and none farther than 400 m. They compete for the ground, so one house tha
 
 Three rivers cross the town and end in the sea in the south: see
 [rivers, the sea and bridges](water.md).
+
+## The university
+
+It lies in the north-west, north of the road to the university. Its paths are in
+`data/towns/large-town.toml`, with the lives `campus` and `students`. Its gate and its faculty are in
+`crates/sim/src/layout/quarters/campus.rs`.
+
+| Street | Quality | What stands there |
+|---|---|---|
+| Avenue | 0.87 | The gate, lecture halls and round roofs with benches, far from each other |
+| Path from the avenue to the faculty | 0.5 | Lawns, trees and a lecture hall |
+| West side of the ring | 0.5 | Lecture halls between lawns |
+| East side of the ring | 0.4 | Student rooms, copy shops, kitchens and bars, close to each other |
+| Earth path across the lawns | 0.1 | Almost nobody. It is shorter than both sides of the ring |
+| Earth path to the west | 0.15 | Student rooms and copy shops. It is a second way to the avenue |
 
 ## The centre
 
@@ -60,6 +80,34 @@ The kiosk stands beside the crossroads, across from a monument that shows from f
 landmark of the centre. The workshop stands beside the main street at `z` = -240. Both
 are off the road. A client who runs away stays in the street where they jumped off.
 
+## The repair shops
+
+Besides the workshop on its main street, each town has two to ten more repair shops, and each road between two
+towns has three. The village in the forest has none. In the large town, the next one is about 210 m away on
+average and never more than 550 m, in a straight line. All of them have the same counter, prices and hours, and a
+mechanic. A shop counts as someone who looks after a parked bike.
+
+`crates/sim/src/layout/repair_shops.rs` lists them. To add one, add a line: the middle of its ground, and which
+way it looks. Nobody builds in front of it. The tests in `map/tests/repair_shops.rs` fail when a pole, a vehicle or
+a house closes the way from the road to the counter. `just demo place garage` starts in front of one.
+
+## The fishing village
+
+It lies in the south-east, on pale sand, around `x` = 530 and `z` = 640. Its look comes from photos of
+Londji near Kribi, and of Limbe: long low houses of old boards, some of cement blocks, with ribbed sheets.
+
+| Way | What stands there |
+|---|---|
+| The coast road | Homes, the lighthouse, the bar, the fish shelter and a smoking shed |
+| The path between that road and the beach | Homes close together. It is full of holes |
+| The lanes north of the road | More homes |
+
+Its streets have the life `Life::Fishers`. They are in `data/towns/large-town.toml`, like all others.
+
+`crates/sim/src/clutter/shore.rs` puts the boats and the nets along the shore. A boat on the beach has
+its stern at the water, and lies along the slope. Others float in front of it. Boats are the only things
+beside the houses that the light levels show.
+
 ## The port
 
 It lies in the south-east. `Life::Port` puts containers side by side along its streets, with trucks, bars
@@ -67,15 +115,15 @@ for the dockers and heaps of goods between them.
 
 | Way | Quality | What stands there |
 |---|---|---|
-| Road of the trucks, `z` = 440, then `x` = 1130 | 0.6 and 0.5 | The queue of trucks, the gate and the customs house |
-| Along the quay, `z` = 640 | 0.5 | Containers, and the high crane behind them |
-| Street of the dockers, `x` = 860 | 0.45 | Bars and food stands between the containers |
-| Between the containers, from 860, 440 to 1130, 640 | 0.05 | Shorter, dark, and full of holes |
+| Coast road, from 908, 638 to 1185, 655 | 0.33 | The queue of trucks, the gate and the customs house, containers, bars and food stands |
+| Way to the west side of the quay, from 908, 638 to 897, 691 | 0.21 | Containers and trucks |
+| Way behind the yard, from 1104, 654 to 1118, 539 | 0.31 | Containers, and heaps of goods |
 
 A bike rides through the open lane of the gate, into the yard. It also gets under both cranes. The list
 `STANDING` in `crates/sim/src/layout/quarters/port.rs` says what stands in the yard and on the quay.
 
-The ship, the quay wall and the bar on the beach have models, but do not stand in the game yet.
+The high crane stands on [the quay](water.md#the-quay), at 956, 746. Its arm reaches over the ship. Two bars stand on
+the beach beside it, at 1058 and 1090, 714. No client asks for a ride to them.
 
 ## The ministries
 
@@ -94,6 +142,27 @@ is as dirty as that street.
 
 `crates/game/src/town/solids.rs` says which parts of each are solid. `show/ministry_look.rs` names
 the models and says from how far each one shows.
+
+## The quarter of the mosque
+
+Tailors, embroiderers, butchers and men who grill soya work here, between small old houses. The large
+mosque closes the view along a street from the west, behind the road to the port. The washing place and
+the gate of the court stand beside it.
+
+| Building | Kind | What a bike can do there |
+|---|---|---|
+| Large mosque | `Mosque` | Nothing. Its walls are solid |
+| Gate of the court | `MosqueGate` | Ride through the middle arch, 4.4 m wide |
+| Washing place | `MosqueWash` | Ride in between two posts, up to the basin |
+| Old mosque | `OldMosque` | Nothing. It closes the view along a lane |
+| Two homes under one roof | `PassageHouse` | Ride through the passage, 2.2 m wide |
+
+The streets have the life `Life::Crafts`. Its houses are the closest of the town. They
+start 7.2 m from the middle of the lane, and elsewhere 8 m. Some craftsmen put goods on the road.
+`crates/game/src/town/solids/plans/mosque.rs` says what is solid. `show/mosque_look.rs` names the models
+and says from how far each one shows.
+
+`just demo place mosque` starts in front of the mosque, and `just demo place tailors` in the lanes.
 
 ## Where police checks stand
 
@@ -175,6 +244,7 @@ Houses fill about three quarters of the two sides of a street where people live 
 |---|---|
 | `density` | How many of the lots have a building. Quiet lanes and open roads stay almost empty |
 | `closeness` | How many houses stand against the next one, 30 to 60 cm apart |
+| `goods` | How many of the lots have goods on the road in front of them |
 | `gap` | The way beside all others: 2.5 m or more, so a bike gets through |
 | `smaller` | What people build where a large house has no room |
 | `fills` | How often something fills the ground that is left: a stand, a booth, a small shop or a yard wall. One street has at most three kinds of small ones. 0 keeps a place open, such as a lawn |
@@ -189,7 +259,7 @@ beside landmarks too. It leaves the shortcuts and the stadium free, and 2.5 m ar
 | Tables and chairs, or goods | On the ground of a bar or a shop, right in front of it |
 | Booths that sell phone credit | Between the houses and the shops of the main street, the axis and the streets of the traders |
 | Market stands | Beside the streets of the traders, not on the road |
-| Goods of traders | On the road of every street of traders, on both sides |
+| Goods of traders | On the road of every street of traders, on both sides, and here and there in the quarter of the mosque |
 | Pitches: vegetables, fruit, roots, fish, pots, food, leaves, smoked fish, medicine, papayas, sacks, plantains, tomatoes, sugar cane or cocoa | On every street of traders, from the medium level up. One street sells nine of these kinds, because each kind in view costs a draw call. They fill the road between those goods, and the ground where no house stands. After 13 metres at most, a way of 3 metres stays free. The rule is in `crates/sim/src/market.rs` |
 | People who shop | In front of the goods and the pitches. Each has a part of the front to themselves. Fewer come after 19:30, and very few after 21:30. The rule is in `crates/sim/src/market_day.rs` |
 | Power poles | On the right side of each street but the avenues and the housing estate, about every 38 metres, at least 3 metres from the goods of a trader |
@@ -200,6 +270,9 @@ beside landmarks too. It leaves the shortcuts and the stadium free, and 2.5 m ar
 | Rows of rooms to rent | Among the houses, most of them in the old quarter |
 | Scrapyards | On the quiet streets and beside the open roads |
 | Houses on stilts | In the lowland |
+| Lecture halls, boards with notices, round roofs with benches | At the university, far from each other |
+| Student rooms, copy shops | In the east of the university, close to each other |
+| Stores with a loading dock, blue stores, factories of bricks | Between the factories |
 | Washing on a line, pots on a fire | Beside one house in three, and in front of one kitchen in two |
 | Painted signs | Beside the front of what they speak of: the rows of rooms to rent, the scrapyards, one kitchen in two, and one unfinished house in two. An arrow shows where each street of the traders begins. None takes the ground of a police check |
 | Stones that count the way | Beside the open roads, every 60 metres |
@@ -222,6 +295,7 @@ Some kinds have several looks on the same ground. The `variant` of the building 
 | `StiltHouse` | Two wooden houses on stilts |
 | `EarthHouse` | Two houses of earth under a roof of raffia, in the [forest village](forest-village.md#the-houses) |
 | `TradingHouse` | Two old trading houses |
+| `LectureHall` | Two lecture halls with a gallery |
 | `Unfinished` | Empty frame, or one of two unfinished houses where people live on the ground floor |
 
 A parked vehicle has the paint of its model or one of its coats: another texture for the same mesh.
@@ -259,13 +333,16 @@ draw call. It follows the poles when they move, and hangs red and white rags on 
 ### High voltage
 
 A line of lattice pylons, 32 m high, brings the power from far away to the large town. It comes in beside the
-road to the other towns, passes the factories, follows the boulevard and leaves in the west. `WAY` in
+road to the other towns, passes north of the factories and leaves in the west. `WAY` in
 `crates/sim/src/power/high.rs` has its bends.
 
+A branch of two pylons leaves the line at the factories. Three wires come down from its last pylon to the
+steel frame of the transformer yard, beside the power station. `crates/sim/src/power/branch.rs` has its places.
+
 Each pylon looks for the nearest free place by itself, 135 m from the last one at most. It keeps off
-roads, houses, trees, shortcuts and parked vehicles. The lowest wire hangs over every roof and tree. A
+roads, houses, trees, shortcuts and parked vehicles. The wires hang over every roof, tree and street pole. A
 test checks this, so a tall new building under the line makes it fail. On a hill the pylons and their wires
-stand higher. `crates/game/src/show/pylons.rs` draws them.
+stand higher. `crates/game/src/show/pylons.rs` draws them: up to 700 m away on a light level.
 
 ## Shortcuts
 
@@ -286,13 +363,19 @@ narrowest: a passage with a bench. The others are yards, with a pot on its fire,
 
 ## Cars that drive
 
-Taxis, minibuses, cars, a pickup and a truck drive slowly on the main roads: the main street and the
-avenues. The [quality level](quality.md) sets how many. They appear 155 metres from the bike and go
-away at 180 metres. At the start of a game, and after a jump to another place, they appear from 45
-metres on. So the road is never empty. They keep to the
-right and never overtake. A driver stops for anything solid in front of the car, and for people and
-animals on the road. A car of an avenue lets the main street go first. The rule is in
-`crates/sim/src/cars.rs`.
+Taxis, minibuses, cars, a pickup and a truck drive slowly on the main roads. These are the main
+street, the avenues, and the open roads that go on from them. The [quality level](quality.md) sets
+how many. At the end of its road, a car slows down and turns into the next road, or turns around.
+
+The player never sees a car come or go. A car appears 155 metres from the bike and goes away at 180
+metres, but only behind a house or something else that hides it. In the open, it appears at 255
+metres and goes away at 265 metres. The picture shows no car beyond 250 metres. At the start of a
+game, and after a jump to another place, cars appear from 45 metres on. So the road is never empty.
+The picture shows nothing on its way between two such places: `show/view/leaps.rs` sees to it.
+
+Cars keep to the right and never overtake. A driver stops for anything solid in front of the car,
+and for people and animals on the road. A car of an avenue lets the main street go first. The rule is
+in `crates/sim/src/cars.rs`.
 
 ## The stadium
 
@@ -345,7 +428,16 @@ makes both, and `crates/game/src/show/bumps_view.rs` draws them.
 
 A `Hill` in `Map::hills` is round, with a middle, a radius and a height. It lifts the streets with
 their bumps and holes, the land between them, and whoever stands or rides there.
-The one of the large town is 12 metres high, in `crates/sim/src/layout/quarters/hill.rs`.
+The large town has six:
+
+| Middle, `x`, `z` | Radius | Height | Where |
+|---|---|---|---|
+| -281, -386 | 165 m | 12 m | The hill quarter, in `crates/sim/src/layout/quarters/hill.rs` |
+| 45, -580 | 115 m | 5.7 m | The boulevard to the bus station. This one and those below are in `crates/sim/src/layout/hills.rs` |
+| 740, -640 | 125 m | 6.5 m | The housing estate |
+| -640, 0 | 95 m | 3.9 m | In the west, beyond the old quarter |
+| 590, 300 | 95 m | 3.9 m | East of the stadium |
+| 180, 560 | 95 m | 3.9 m | South of the market |
 
 - It is steepest half way up: 1.5 times its height divided by its radius. No hill is steeper than
   `Hill::STEEPEST`, which is 12%.
@@ -356,6 +448,10 @@ The one of the large town is 12 metres high, in `crates/sim/src/layout/quarters/
   of the ground: its bank is level.
 - A building on a hill stands as high as the ground at its front, so its door is free. A base of stones
   fills what is open under its lower side, and the hill covers the foot of its upper side.
+- In the large town, the hill of the hill quarter is the roundest. On a rounder one, the pieces of the
+  roads would not meet within 3 cm. So a high hill has to be wide, and the ground of a phone has few
+  triangles left for that.
+- Nobody lays goods beside the road where a hill is steep.
 - Where the ground of the large town falls more than 10 cm under a house, only a `HillHouse` stands. Its
   model has a base and stairs of its own, and stands by the first step of those.
 

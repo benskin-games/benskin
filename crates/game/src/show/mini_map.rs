@@ -8,8 +8,8 @@ use std::sync::Arc;
 
 use self::{large::Large, nearby::Trades, paper::Paper};
 use avian3d::prelude::LinearVelocity;
-use benskin_sim::{known::Known, region::Texts};
-use bevy::{asset::embedded_asset, prelude::*};
+use benskin_sim::{known::Known, quality::Platform, region::Texts};
+use bevy::{asset::embedded_asset, prelude::*, render::renderer::RenderDevice};
 
 use crate::{
     bike::Bike,
@@ -17,10 +17,11 @@ use crate::{
     ground::Town,
     on_foot::Player,
     ports::TextStore,
+    quality::QualityChoice,
     rides::GoesTo,
     settings::Spoken,
     settings_page::in_language,
-    travel::{GoThere, Journey, MapStage, OnEachMap},
+    travel::{GoThere, Journey, MakesAhead, MapStage, OnEachMap},
     work::Work,
 };
 
@@ -43,6 +44,7 @@ mod large;
 
 mod nearby;
 mod paper;
+mod river;
 
 mod signs;
 #[cfg(feature = "demo")]
@@ -53,6 +55,9 @@ mod usual;
 
 pub(crate) use usual::price;
 
+/// The longest side of the drawing on a phone, in pixels. Older phones hold no larger picture, and
+/// the drawing of a large town would fill 36 MB on the others.
+const MOST_ON_A_PHONE: u32 = 2048;
 /// A driver who stops this near a shop, a bar or a bank was there, in metres.
 const AT_THE_DOOR: f32 = 12.0;
 /// A client who gets off within this distance is where he wanted to go, in metres.
@@ -169,6 +174,7 @@ impl Plugin for MiniMapPlugin {
             .init_resource::<country::Country>()
             .init_resource::<usual::Shown>()
             .insert_resource(Store(Arc::clone(&self.store)))
+            .makes_ahead::<window::Drawn>()
             .on_each_map(MapStage::Before, || remember)
             .on_each_map(MapStage::Now, || build)
             .add_systems(Startup, build_over)
@@ -177,7 +183,9 @@ impl Plugin for MiniMapPlugin {
                 Update,
                 (
                     (learn, country::open, large::steer, draw_again, (fit, draw)).chain(),
-                    (country::draw_next, country::build, country::place).chain().after(draw),
+                    (country::draw_next, river::follow, country::build, country::place)
+                        .chain()
+                        .after(draw),
                     (usual::draw_line, usual::draw_prices, nearby::come_and_go).after(draw),
                     save,
                     write,
@@ -214,7 +222,7 @@ fn learn(
     let stops = speed.length() < STOPS;
     if stops && !std::mem::replace(&mut *stopped, stops) {
         let client = clients.iter().map(|to| to.0).find(|to| to.distance(at) < WITH_CLIENT);
-        let counters = town.0.kiosk.into_iter().chain(town.0.workshop).map(Vec2::from);
+        let counters = town.0.kiosk.into_iter().chain(town.0.repair_shops()).map(Vec2::from);
         let doors: Vec<_> = trades.iter().flat_map(Trades::places).chain(counters).collect();
         if let Some(place) = client.or_else(|| signs::visited(&doors, at, AT_THE_DOOR)) {
             new |= known.visit(place.into());
@@ -241,7 +249,7 @@ fn save(
     let known = &found.0;
     let rare = (known.shortcuts(), known.visited().len(), known.picked());
     let at_once = std::mem::replace(&mut *kept, rare) != rare;
-    let at_once = at_once || matches!(*journey, Journey::Leaves(..));
+    let at_once = at_once || matches!(*journey, Journey::Leaves(..) | Journey::RidesOver(_));
     *waits |= found.is_changed() && !found.is_added();
     let now = time.elapsed_secs();
     if !*waits || !at_once && last.is_some_and(|last| now - last < SAVES_EVERY) {
@@ -255,11 +263,18 @@ fn save(
     }
 }
 
+/// The longest side that the drawing may have here, in pixels.
+fn most(platform: Platform, chip: Option<u32>) -> u32 {
+    let most = if platform == Platform::Phone { MOST_ON_A_PHONE } else { u32::MAX };
+    most.min(chip.unwrap_or(u32::MAX))
+}
+
 /// Draws the ridden roads again, and the whole map when it is a new one or has one more shortcut. The whole map takes
 /// longer than a frame, so another thread draws it.
 fn draw_again(
     (town, found): (Res<Town>, Res<Found>),
     map: OfThisMap,
+    (choice, chip): (Option<Res<QualityChoice>>, Option<Res<RenderDevice>>),
     mut papers: ResMut<Assets<Paper>>,
     mut images: ResMut<Assets<Image>>,
     mut drawn: Local<Option<(usize, usize)>>,
@@ -274,7 +289,11 @@ fn draw_again(
     let before = drawn.replace(now);
     if town.is_changed() || before.is_none_or(|before| before.0 != now.0) {
         let (town, found) = (town.0.clone(), found.0.clone());
-        *sheet = Some(Work::start(move || paper::draw(&town, &found)));
+        let platform = choice.map_or_else(Platform::of_this_build, |choice| choice.platform);
+        let most = most(platform, chip.map(|chip| chip.limits().max_texture_dimension_2d));
+        *sheet = Some(Work::start(move || {
+            paper::draw_at(paper::fine_within(most, &town), &town, &found)
+        }));
     }
     if before.is_none_or(|before| before == now) {
         return;

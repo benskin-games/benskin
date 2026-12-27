@@ -139,16 +139,25 @@ fn complains(alert: &Alert) -> bool {
     alert.reaction == Reaction::Grumbles && (COMPLAINS.0..COMPLAINS.1).contains(&alert.since)
 }
 
+type WhoReacts = (
+    Entity,
+    &'static ChildOf,
+    &'static GlobalTransform,
+    &'static InheritedVisibility,
+    &'static Shown,
+    &'static mut Startled,
+);
+
 pub(crate) fn react(
     time: Res<Time>,
     bodies: Query<(&Hears, Option<&OtherRider>)>,
-    mut models: Query<(Entity, &ChildOf, &GlobalTransform, &InheritedVisibility, &mut Startled)>,
+    mut models: Query<WhoReacts>,
     parents: Query<&ChildOf>,
     mut places: Query<&mut Transform>,
     falling: Query<(), With<Tumble>>,
 ) {
     let near = |rate: f32| 1.0 - (-rate * time.delta_secs()).exp();
-    for (model, body, place, visible, mut startled) in &mut models {
+    for (model, body, place, visible, shown, mut startled) in &mut models {
         // Nobody who falls or lies on the ground flinches.
         if falling.contains(model) {
             continue;
@@ -175,7 +184,7 @@ pub(crate) fn react(
         let is_still = startled.turned.abs() < 0.01
             && startled.hands.max(startled.complains) < 0.01
             && alert.is_none();
-        if is_still || !visible.get() {
+        if is_still || !visible.get() || shown.rests {
             continue;
         }
         let flinch = alert.map_or(0.0, |alert| flinch(&alert));
@@ -250,5 +259,81 @@ mod tests {
         assert!(!complains(&annoyed(0.0)) && complains(&annoyed(0.8)) && !complains(&annoyed(2.0)));
         assert_eq!(flinch(&annoyed(FLINCH / 2.0)), 0.0);
         assert!(!despairs(&annoyed(0.8)));
+    }
+
+    /// Someone outside the picture stands still, and no clip puts their bones back. Their head and
+    /// their arms must not turn on from where the last frame left them.
+    #[test]
+    fn whoever_starts_outside_the_picture_keeps_their_shape() {
+        use std::time::{Duration, Instant};
+
+        use benskin_sim::noise::Hearer;
+        use bevy::{
+            render::{RenderPlugin, settings::WgpuSettings},
+            time::TimeUpdateStrategy,
+            winit::WinitPlugin,
+        };
+
+        const FRAME: Duration = Duration::from_millis(16);
+
+        use crate::{
+            pedestrians::Pedestrian,
+            walking::{Going, WalkingPlugin},
+        };
+
+        let no_graphics = WgpuSettings { backends: None, ..default() };
+        let mut app = App::new();
+        app.add_plugins((
+            DefaultPlugins
+                .set(RenderPlugin { render_creation: no_graphics.into(), ..default() })
+                .disable::<WinitPlugin>()
+                .disable::<bevy::log::LogPlugin>(),
+            WalkingPlugin,
+            StartlePlugin,
+        ))
+        .insert_resource(TimeUpdateStrategy::ManualDuration(FRAME));
+        app.finish();
+        app.cleanup();
+        let eye =
+            app.world_mut().spawn((Camera3d::default(), Transform::from_xyz(0.0, 1.0, 8.0))).id();
+        let body = app
+            .world_mut()
+            .spawn((
+                Going::default(),
+                Transform::default(),
+                Visibility::default(),
+                Hears::new(Hearer::Child, 3),
+            ))
+            .with_child((Model::Pedestrian(Pedestrian::Schoolboy), Transform::default()))
+            .id();
+        let start = Instant::now();
+        let head = loop {
+            app.update();
+            let world = app.world_mut();
+            if let Some(it) = world.query::<&Startled>().iter(world).next() {
+                break it.bones[2].unwrap();
+            }
+            assert!(start.elapsed() < Duration::from_secs(60), "the model never came");
+        };
+        let hears_a_crash = |app: &mut App, frames: usize| {
+            for frame in 0..frames {
+                let mut hears = app.world_mut().get_mut::<Hears>(body).unwrap();
+                if frame % 100 == 0 {
+                    hears.0.hear((Source::Crash, 90.0), (3.0, 1.0), 5.0, 0.0);
+                }
+                hears.0.step(FRAME.as_secs_f32());
+                app.update();
+            }
+            app.world().get::<Transform>(head).unwrap().rotation
+        };
+        let calm = hears_a_crash(&mut app, 1);
+        let seen = hears_a_crash(&mut app, 60);
+        assert!(calm.angle_between(seen) > 0.1, "the head does not turn in the picture");
+
+        app.world_mut().get_mut::<Transform>(eye).unwrap().rotate_y(PI);
+        let left = hears_a_crash(&mut app, 5);
+        let after = hears_a_crash(&mut app, 200);
+        assert!(after.is_normalized(), "the head grew: {after}");
+        assert!(left.angle_between(after) < 0.01, "the head turned on from {left} to {after}");
     }
 }

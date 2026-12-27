@@ -2,7 +2,7 @@
 
 use std::{cmp::Reverse, collections::BinaryHeap, ops::Range};
 
-use super::{BETWEEN_GOODS, FREE, ON_THE_ROAD, Place, THROUGH_A_WALL, Ways, length, minus};
+use super::{BETWEEN_GOODS, BODY, FREE, ON_THE_ROAD, Place, THROUGH_A_WALL, Ways, length, minus};
 use crate::{
     map::{Area, Lot},
     water::Waters,
@@ -39,6 +39,14 @@ impl Squares {
         }
         squares.cover_the_water(&ways.waters, part);
         squares
+    }
+
+    /// The same squares, with vehicles that stand there now.
+    pub(super) fn past(mut self, vehicles: &[Lot]) -> Self {
+        // A way may pass half a square closer than the middle of a square.
+        let room = BODY + SQUARE / 2.0;
+        vehicles.iter().for_each(|lot| self.cover(&lot.grown(room), THROUGH_A_WALL));
+        self
     }
 
     /// Nobody walks down a steep bank or through a river: people take the bridge.

@@ -7,8 +7,12 @@
 use crate::region::Region;
 
 mod laid;
+mod rivers;
+mod seam;
 
 pub use laid::Laid;
+pub use rivers::{Reach, great_river};
+pub use seam::Seam;
 
 /// A mountain of its own.
 #[derive(Debug, Clone, Copy, PartialEq)]

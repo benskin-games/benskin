@@ -14,6 +14,7 @@ use crate::{
     camera::CameraMode,
     crossing::Crosser,
     edge::Bank,
+    folds::FoldsPlugin,
     ground_look::{self, surface_color},
     ground_photos::GroundPhotosPlugin,
     hazard::{self, Goat},
@@ -24,25 +25,28 @@ use crate::{
     riders::TaxiLook,
     runaway::Runner,
     settings_page::{self, PageInput},
-    show::hard_edges::HardEdgesPlugin,
+    show::{hard_edges::HardEdgesPlugin, plain_film::PlainFilmPlugin},
     sky::SkyPlugin,
     small::SmallPlugin,
     textures::TextureTier,
-    travel::{MapStage, OnEachMap},
+    travel::{MakesAhead, MapStage, OnEachMap},
     water::{self, Pool, WaterPlugin},
     way_home::WalksHome,
     wet::{self, Wet, WetPlugin},
 };
 
 mod ahead;
+mod blocks;
 mod camera;
 mod dressing;
 mod ground_mesh;
 mod input;
 mod joined;
 mod jolt;
+mod leaps;
 mod looks;
 mod seen_ground;
+mod smooth_ground;
 
 use ahead::{see_as_far_as_the_level, shape_the_roads_ahead};
 pub(crate) use camera::follow;
@@ -87,7 +91,7 @@ pub struct ViewPlugin;
 
 impl Plugin for ViewPlugin {
     fn build(&self, app: &mut App) {
-        app.add_plugins((WetPlugin, WaterPlugin, BanksViewPlugin));
+        app.add_plugins((WetPlugin, WaterPlugin, BanksViewPlugin, leaps::LeapsPlugin));
         // The game moves these 64 times a second. In between, a fast screen would show them standing
         // still. Outside the fixed steps, their `Transform` is now where the player sees them, and
         // the next step may undo whatever is written to it there.
@@ -116,7 +120,13 @@ impl Plugin for ViewPlugin {
             .init_resource::<Bindings>()
             .init_resource::<Captured>()
             .init_resource::<WasUsed>()
-            .add_plugins((SkyPlugin, GroundPhotosPlugin, HardEdgesPlugin))
+            .add_plugins((
+                SkyPlugin,
+                GroundPhotosPlugin,
+                HardEdgesPlugin,
+                PlainFilmPlugin,
+                FoldsPlugin,
+            ))
             .init_resource::<jolt::Jolt>()
             .add_systems(Startup, spawn_camera)
             .add_systems(
@@ -126,7 +136,12 @@ impl Plugin for ViewPlugin {
                     .after(PageInput)
                     .run_if(settings_page::riding),
             )
-            .on_each_map(MapStage::After, || (dress_the_map, ground_look::cover_the_ground))
+            .makes_ahead::<dressing::FarGrounds>()
+            .makes_ahead::<ground_look::Covers>()
+            .makes_ahead::<dressing::FirstGround>()
+            .on_each_map(MapStage::After, || {
+                (dress_the_map, dressing::bring_the_first_ground, ground_look::cover_the_ground)
+            })
             .add_systems(
                 Update,
                 (

@@ -8,7 +8,7 @@ use avian3d::prelude::LinearVelocity;
 use benskin_sim::{
     checkpoint::{Response, WATCHED},
     runaway::End,
-    story::{Joke, Language, Line, Moment, PASSENGERS, bites, said_at, strangers::Speaker},
+    story::{Joke, Language, Line, Moment, PASSENGERS, ROSINE, bites, said_at, strangers::Speaker},
     weather::Weather,
 };
 use bevy::{ecs::system::SystemParam, platform::collections::HashMap, prelude::*};
@@ -165,6 +165,7 @@ fn name_of(who: Passenger) -> Option<&'static str> {
         Passenger::Businesswoman => "Sandra",
         Passenger::Groom => "Jojo",
         Passenger::GoatOwner => "Mami Ngo",
+        Passenger::ExpectantMother => "Rosine",
         // Strangers have their own lines: see `strangers`.
         Passenger::ManInCap | Passenger::ManInOpenShirt => return None,
     })
@@ -172,7 +173,8 @@ fn name_of(who: Passenger) -> Option<&'static str> {
 
 /// What a passenger says.
 fn jokes_of(who: Passenger) -> &'static [Joke] {
-    let found = PASSENGERS.iter().find(|passenger| Some(passenger.name) == name_of(who));
+    let found =
+        PASSENGERS.iter().chain([&ROSINE]).find(|passenger| Some(passenger.name) == name_of(who));
     found.map_or(&[], |passenger| passenger.jokes)
 }
 

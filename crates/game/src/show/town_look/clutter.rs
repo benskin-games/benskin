@@ -4,10 +4,7 @@ use std::f32::consts::{FRAC_PI_2, PI};
 
 use benskin_sim::{clutter::Clutter, market::Pitch};
 
-use super::{
-    Part,
-    models::{at, on_a_table},
-};
+use super::{Part, models::at, tables::on_a_table};
 
 /// The models of these things. The street is at `+z`.
 pub(super) fn parts(kind: Clutter) -> Vec<Part> {
@@ -58,6 +55,8 @@ pub(super) fn parts(kind: Clutter) -> Vec<Part> {
             at("prop-plant-tyre-pot", 0.0, 0.45, 2.0),
         ],
         Clutter::Bougainvillea => Vec::new(),
+        // `village.rs` names their files.
+        Clutter::Nets | Clutter::Boat | Clutter::BlueBoat | Clutter::OldBoat => Vec::new(),
         Clutter::Fence => vec![
             at("prop-plant-thorn-fence", 0.0, -1.22, FRAC_PI_2),
             at("prop-plant-thorn-fence", 0.0, 1.22, -FRAC_PI_2),

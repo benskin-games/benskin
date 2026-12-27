@@ -2,6 +2,7 @@
 
 use avian3d::prelude::ColliderDisabled;
 use benskin_sim::{
+    destination::SMOOTHLY,
     hazard::{Source, water_below_rim, wetness_in_a_hole},
     moving, pair,
     relief::Hole,
@@ -12,7 +13,7 @@ use bevy::prelude::*;
 
 use crate::{
     bike::{self, Bike, Fitted},
-    client::Client,
+    client::{Client, Passenger},
     daylight::{MORNING, NIGHT, NIGHT_ENDS},
     moving::Moves,
     parts::Damage,
@@ -247,15 +248,17 @@ pub(crate) fn fill_puddles(
 fn tire_clients(
     day: Res<Day>,
     bike: Single<(&Damage, &Fitted), With<Bike>>,
-    mut clients: Query<(&mut Client, Has<Moves>)>,
+    mut clients: Query<(&mut Client, Has<Moves>, Option<&Passenger>)>,
 ) {
     let (damage, fitted) = *bike;
     let weather = day.weather();
     let share = weather.patience(fitted.0.shelters_from(weather))
         * damage.0.patience()
         * pair::patience(clients.iter().count());
-    for (mut client, moves) in &mut clients {
-        client.set_patience(if moves { share * moving::PATIENCE } else { share });
+    for (mut client, moves, who) in &mut clients {
+        let own = if moves { moving::PATIENCE } else { 1.0 };
+        let own = if who.is_some_and(|who| who.is_urgent()) { SMOOTHLY } else { own };
+        client.set_patience(share * own);
     }
 }
 

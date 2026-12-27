@@ -25,7 +25,7 @@ pub(super) struct Whole(pub(super) Arc<Mesh>);
 
 /// These parts of the town together, in one mesh.
 #[derive(Component)]
-pub(super) struct Together(Vec<Entity>);
+pub(crate) struct Together(Vec<Entity>);
 
 /// The shapes of the town as one sees them from afar, for whoever needs the outline of its houses.
 #[derive(SystemParam)]

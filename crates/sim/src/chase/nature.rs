@@ -7,7 +7,7 @@ use super::{
     homes::is_on_a_road,
     plane::{distance, plus, times, unit},
 };
-use crate::map::{BuildingKind, Lot, Map};
+use crate::map::{BuildingKind, Lot, Lots, Map};
 
 /// How an animal takes people.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -70,7 +70,7 @@ impl Natures {
 
 /// Brings each animal that belongs to someone to the nearest seller without one, beside her stall.
 /// Without a free place, nobody looks after it.
-pub(super) fn bring_to_their_owners(homes: &mut [Home], map: &Map, taken: &[Lot]) {
+pub(super) fn bring_to_their_owners(homes: &mut [Home], map: &Map, taken: &Lots) {
     let stalls = map.buildings().into_iter().filter(|it| it.kind == BuildingKind::Stall);
     let mut stalls: Vec<_> = stalls.collect();
     let mut lots: Vec<Lot> = homes.iter().map(Home::ground).collect();
@@ -98,7 +98,7 @@ pub(super) fn bring_to_their_owners(homes: &mut [Home], map: &Map, taken: &[Lot]
             let ground = home.ground();
             ground.corners().into_iter().all(|(x, z)| map.has_ground(x, z))
                 && !is_on_a_road(map, home.at)
-                && !taken.iter().any(|it| it.overlaps(ground))
+                && !taken.overlap(ground)
                 && !(0..).zip(&lots).any(|(other, it)| other != number && it.overlaps(ground))
         });
         homes[number] = match place {

@@ -120,6 +120,7 @@ pub(super) fn step(
         if shown.plays.is_some() && !(visible.get() && pictures.show(&shown.skins)) {
             if !player.all_paused() {
                 player.pause_all();
+                shown.rests = true;
                 commands.entity(bones).try_remove::<AnimationGraphHandle>();
             }
             continue;
@@ -133,6 +134,7 @@ pub(super) fn step(
         let Some(&movement) = ready.movements.get(name) else { continue };
         if player.all_paused() {
             player.resume_all();
+            shown.rests = false;
             commands.entity(bones).try_insert(AnimationGraphHandle(ready.graph.clone()));
         }
         if shown.plays != Some(name) {

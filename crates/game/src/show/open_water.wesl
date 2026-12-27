@@ -30,6 +30,7 @@ struct Surface {
     mirrors: f32,
     level: f32,
     unused: f32,
+    eddies: Eddies,
 };
 
 @group(constants::MATERIAL_BIND_GROUP) @binding(100) var<uniform> surface: Surface;
@@ -39,8 +40,6 @@ struct Surface {
 // The waves around the player: how the water tips, and what something stirred up.
 @group(constants::MATERIAL_BIND_GROUP) @binding(103) var waves_picture: texture_2d<f32>;
 @group(constants::MATERIAL_BIND_GROUP) @binding(104) var waves_sampler: sampler;
-
-@group(constants::MATERIAL_BIND_GROUP) @binding(105) var<uniform> eddies: Eddies;
 
 // Beyond this distance, a small wave is thinner than a pixel, in metres.
 const DETAIL_SEEN: f32 = 60.0;
@@ -153,7 +152,9 @@ fn carries(place: vec4<f32>, tip: vec2<f32>, seconds: f32) -> vec2<f32> {
     let square = way / BUBBLE;
     let one = hash(fract(floor(square) / 256.0) * 256.0);
     let from_it = length(fract(square) - 0.3 - 0.4 * one.yz);
-    let bubble = (1.0 - smoothstep(0.22, 0.34, from_it)) * step(one.x, thick * 1.1);
+    // Fewer than half of the squares have one, of any size: full rows of squares look like a grid.
+    let wide = 0.5 + 0.5 * fract(one.x * 61.0);
+    let bubble = (1.0 - smoothstep(0.2, 0.34, from_it / wide)) * step(one.x, thick * 0.42);
     // The film between them has holes, or it would look like paint on a road.
     let film = thick * smoothstep(0.3, 0.7, noise(way * vec2(1.1, 5.0) + 13.0).x);
     let foam = mix(max(bubble * 0.8, film * 0.3), film * 0.4, smoothstep(0.25, 0.8, fwidth(square.y) + fwidth(square.x) * 0.3));
@@ -209,7 +210,7 @@ fn surf(at: vec2<f32>, out: f32, seconds: f32) -> f32 {
 
 // How much higher than usual the water is, `out` metres from the beach.
 fn risen(out: f32) -> f32 {
-    return eddies.flood.x * (1.0 - smoothstep(AT_SEA.x, AT_SEA.y, out));
+    return surface.eddies.flood.x * (1.0 - smoothstep(AT_SEA.x, AT_SEA.y, out));
 }
 
 @vertex
@@ -242,7 +243,7 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     let eye = to_eye / far;
     let seconds = globals.time;
     // The clock of the rivers: a flood makes them faster.
-    let flowed = seconds + eddies.flood.y;
+    let flowed = seconds + surface.eddies.flood.y;
 
     // `banks_view.rs` writes how deep the water is, how far out it is from the beach, and where it
     // flows.
@@ -271,7 +272,7 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     let pace = mix(FLOWS.x, FLOWS.y, in.color.w);
     let wild = in.color.w;
     if near > 0.0 {
-        let flow = in.uv_b * mix(FLOWS.x, FLOWS.y, wild) * (1.0 + eddies.flood.z) + vec2(0.0, -0.5) * salt;
+        let flow = in.uv_b * mix(FLOWS.x, FLOWS.y, wild) * (1.0 + surface.eddies.flood.z) + vec2(0.0, -0.5) * salt;
         // Water boils up from the bed in smooth patches. Between them, fast water is rough.
         let smooth_here = noise(vec2(drifted(in.color, flowed), in.color.y) * vec2(0.22, 0.45) + 17.0).x;
         let rough = mix(0.03, mix(0.07, 0.17, wild), smoothstep(0.35, 0.65, smooth_here) * length(in.uv_b));
@@ -282,8 +283,8 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
             tip += (ahead * rushes.x + vec2(-ahead.y, ahead.x) * rushes.y) * near;
             rapid = rushes.z;
         }
-        if eddies.bridge.w > 0.0 && salt < 1.0 {
-            let turns = behind_posts(eddies, place, normalize(in.uv_b + vec2(1e-5, 0.0)), pace, wild, flowed);
+        if surface.eddies.bridge.w > 0.0 && salt < 1.0 {
+            let turns = behind_posts(surface.eddies, place, normalize(in.uv_b + vec2(1e-5, 0.0)), pace, wild, flowed);
             tip += turns.xy * near;
             turned = turns.z * near;
         }
@@ -298,7 +299,7 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     // The water of a river in the sea.
     var fan = vec2(0.0);
     if salt > 0.0 {
-        fan = fans_out(eddies, place, seconds) * vec2(salt, salt * (1.0 - smoothstep(120.0, 320.0, far)));
+        fan = fans_out(surface.eddies, place, seconds) * vec2(salt, salt * (1.0 - smoothstep(120.0, 320.0, far)));
         // Far away, many waves lie in one pixel.
         tip += swell(place, out, seconds) * salt * (1.0 - smoothstep(60.0, 260.0, far));
         foam = max(surf(place, out, seconds) * salt * (1.0 - 0.5 * fan.x), fan.y * 0.75);
@@ -320,10 +321,10 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     let carried_here = carries(in.color, tip, flowed);
     let streaks = carried_here.y;
     let calm = mix(RIVER_SHALLOW, RIVER_DEEP, smoothstep(0.1, 1.6, depth + (streaks - 0.5) * 1.6));
-    let river = mix(calm, RIVER_IN_FLOOD, 0.7 * eddies.flood.w)
+    let river = mix(calm, RIVER_IN_FLOOD, 0.7 * surface.eddies.flood.w)
         * (0.62 + 0.24 * drift + 0.5 * streaks) * clamp(1.0 + 4.0 * dot(tip, in.uv_b), 0.5, 1.6);
-    let joined = joins(eddies, place, in.color, pace, flowed);
-    let two_rivers = mix(river, river * BROOK, joined.x * (1.0 - eddies.flood.w));
+    let joined = joins(surface.eddies, place, in.color, pace, flowed);
+    let two_rivers = mix(river, river * BROOK, joined.x * (1.0 - surface.eddies.flood.w));
     turned = max(turned, joined.y * near);
     let sea = mix(SEA_SHALLOW, SEA_DEEP, smoothstep(0.3, 3.2, depth + (drift - 0.5) * 0.8));
     // The brown water of a river goes on into the sea.

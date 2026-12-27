@@ -4,7 +4,7 @@ use benskin_sim::{
 };
 
 use super::{
-    reach::{Ring, SOME, copies, shadow_copy},
+    reach::{Ring, SOME, copies},
     *,
 };
 use crate::flora::{Copse, Span};
@@ -13,13 +13,17 @@ use crate::flora::{Copse, Span};
 /// to make do with, and the most bytes that go to the graphics chip in one frame.
 fn count(level: Level) -> (usize, f32, usize) {
     let map = Map::first(21);
-    let Reach { trees, bushes, .. } = reach(level);
+    let Reach { trees, casts, bushes, .. } = reach(level);
     let soil = Soil {
         groves: Arc::new(grove::Groves::of(&map)),
         relief: Arc::new(Relief::of(&map)),
         pieces: Arc::default(),
         level,
-        nursery: Arc::new(Nursery::of(level, trees.iter().chain(bushes).map(|it| it.1))),
+        nursery: Arc::new(Nursery::of(
+            level,
+            trees.iter().chain(casts).chain(bushes).map(|it| it.1),
+        )),
+        net: Net::over(map.region),
     };
     let places = map
         .streets
@@ -42,7 +46,8 @@ fn count(level: Level) -> (usize, f32, usize) {
 fn in_one_frame(ring: &Ring, copses: &[Copse]) -> usize {
     let mut sizes: Vec<usize> = copses.iter().map(Copse::bytes).collect();
     sizes.sort_unstable();
-    sizes.iter().rev().take(ring.cut.at_once()).sum()
+    let count = ring.cut.at_once(sizes.iter().rev().copied(), 1.0 / 60.0);
+    sizes.iter().rev().take(count).sum()
 }
 
 #[test]
@@ -91,11 +96,12 @@ fn at_every_distance_the_copies_of_a_plant_show_all_of_it_until_it_fades_out() {
 #[test]
 fn every_tree_that_is_near_enough_throws_a_shadow() {
     for level in [Level::Medium, Level::Strong, Level::Full] {
-        let Reach { trees, rings, shadows, .. } = reach(level);
+        let Reach { rings, casts, .. } = reach(level);
+        let shadows = casts.last().unwrap().0;
         for now in (0..shadows as u16).map(f32::from) {
             let throws = |ring: &&'static Ring| {
                 let mut asides = asides(ring).into_iter();
-                asides.all(|it| shadow_copy(trees, (now + it).max(0.0), (1.0, ring)).is_some())
+                asides.all(|it| copies(casts, (now + it).max(0.0), (1.0, ring)).next().is_some())
             };
             assert!(rings.iter().any(|ring| throws(&ring)), "{level:?}: none at {now} m");
         }

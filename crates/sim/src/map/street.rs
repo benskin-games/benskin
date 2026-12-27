@@ -3,8 +3,10 @@
 use fastrand::Rng;
 
 use super::{
-    Building, BuildingKind, HALF_WIDTH, Life, Lot, Object, ObjectKind, PARKED, Vehicle, VehicleKind,
+    Building, BuildingKind, HALF_WIDTH, Life, Lot, Object, ObjectKind, PARKED, Vehicle,
+    VehicleKind, track::Stops,
 };
+use crate::country::Laid;
 
 /// From the middle of a street to a power pole.
 pub(crate) const POLE_ASIDE: f32 = 6.6;
@@ -18,6 +20,8 @@ const PLANTS_UP_TO: f32 = 26.0;
 pub(crate) const MAIN_SETBACK: f32 = 11.5;
 /// The same for the smaller streets.
 pub(super) const SETBACK: f32 = 8.0;
+/// The same for the lanes of craftsmen, the narrowest ones: just behind the power poles.
+const LANE_SETBACK: f32 = 7.2;
 
 /// Half the width of a path, in metres.
 pub const HALF_PATH: f32 = 0.5;
@@ -53,6 +57,8 @@ pub struct Street {
     pub before: f32,
     /// From its start to its end, with the length 1.
     pub(super) ahead: (f32, f32),
+    /// Where its road wears out and stops, if it does.
+    pub(super) stops: Option<Stops>,
     length: f32,
 }
 
@@ -73,6 +79,12 @@ pub struct OnStreet {
 pub(super) const ON_IT: f32 = 0.05;
 
 impl Street {
+    /// The same street on another map, on which its own lies like this. It is no main street there.
+    pub(super) fn laid(self, laid: Laid) -> Self {
+        let (from, to) = (laid.out(self.from), laid.out(self.to));
+        Self { from, to, ahead: laid.turned(self.ahead), main: false, ..self }
+    }
+
     /// A street that is a lane of its own.
     #[must_use]
     pub fn new(from: (f32, f32), to: (f32, f32), quality: f32, life: Life) -> Self {
@@ -91,6 +103,7 @@ impl Street {
             lane: 0,
             before: 0.0,
             ahead,
+            stops: None,
             length,
         }
     }
@@ -127,7 +140,8 @@ impl Street {
     /// The same street from its end to its start.
     pub(crate) fn turned(self) -> Self {
         let (x, z) = self.ahead;
-        Self { from: self.to, to: self.from, ahead: (-x, -z), ..self }
+        let stops = self.stops.map(Stops::turned);
+        Self { from: self.to, to: self.from, ahead: (-x, -z), stops, ..self }
     }
 
     /// The direction from its start to its end, with the length 1.
@@ -169,8 +183,10 @@ impl Street {
     /// Whether street lamps stand along it. The others are dark at night.
     #[must_use]
     pub fn has_lamps(&self) -> bool {
-        matches!(self.life, Life::Axis | Life::Avenue | Life::Estate | Life::Ministries)
-            || (self.main && self.life == Life::Homes)
+        matches!(
+            self.life,
+            Life::Axis | Life::Avenue | Life::Estate | Life::Campus | Life::Ministries
+        ) || (self.main && self.life == Life::Homes)
     }
 
     /// Its length.
@@ -190,6 +206,7 @@ impl Street {
         match self.life {
             Life::Forest => PATH_SETBACK,
             _ if self.main => MAIN_SETBACK,
+            Life::Crafts => LANE_SETBACK,
             _ => SETBACK,
         }
     }

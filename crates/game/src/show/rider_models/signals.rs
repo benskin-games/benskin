@@ -4,6 +4,7 @@ use benskin_sim::traffic::{Side, Signals};
 use bevy::prelude::*;
 
 use crate::{
+    bones,
     riders::OtherRider,
     riders_view::{LOOKS_ASIDE, arm_up},
     walking::{Model, Shown},
@@ -116,28 +117,20 @@ pub(super) fn find_the_limbs(
 pub(super) fn signal(
     time: Res<Time>,
     riders: Query<&OtherRider>,
-    mut models: Query<(Entity, &ChildOf, &InheritedVisibility, &mut Limbs)>,
+    mut models: Query<(Entity, &ChildOf, &InheritedVisibility, &Shown, &mut Limbs)>,
     parents: Query<&ChildOf>,
-    mut bones: Query<&mut Transform>,
+    mut places: Query<&mut Transform>,
 ) {
     let blend = 1.0 - (-SIGNALS * time.delta_secs()).exp();
-    for (model, rider, visible, mut limbs) in &mut models {
+    for (model, rider, visible, shown, mut limbs) in &mut models {
         let Ok(rider) = riders.get(rider.parent()) else { continue };
         limbs.shows = limbs.shows.towards(Shows::of(rider.signals()), blend);
-        if !visible.get() {
+        if !visible.get() || shown.rests {
             continue;
         }
         let shows = limbs.shows;
         let mut turn = |bone: Entity, turned: &dyn Fn(Quat) -> Quat| {
-            // The turn of what holds this bone, seen from the model.
-            let holder = parents
-                .iter_ancestors(bone)
-                .take_while(|&part| part != model)
-                .filter_map(|part| bones.get(part).ok())
-                .fold(Quat::IDENTITY, |turn, part| part.rotation * turn);
-            if let Ok(mut bone) = bones.get_mut(bone) {
-                bone.rotation = holder.inverse() * turned(holder * bone.rotation);
-            }
+            bones::turn((model, bone), &parents, &mut places, turned);
         };
         for (at, arm) in limbs.arms.iter().enumerate() {
             let (way, how_much) = arm_points(shows, at);
@@ -146,10 +139,7 @@ pub(super) fn signal(
             }
             for &bone in arm {
                 // Each bone lies along its own `y`.
-                turn(bone, &|now| {
-                    let there = Quat::from_rotation_arc(now * Vec3::Y, way);
-                    Quat::IDENTITY.slerp(there, how_much) * now
-                });
+                turn(bone, &|now| bones::towards(now, way, how_much));
             }
         }
         if shows.head.abs() > 0.01 {
@@ -158,7 +148,7 @@ pub(super) fn signal(
         for (at, fingers) in limbs.fingers.iter().enumerate() {
             let (_, how_much) = arm_points(shows, at);
             for &(bone, open) in fingers.iter().flatten().filter(|_| how_much >= 0.01) {
-                if let Ok(mut bone) = bones.get_mut(bone) {
+                if let Ok(mut bone) = places.get_mut(bone) {
                     bone.rotation = bone.rotation.slerp(open, how_much);
                 }
             }

@@ -37,6 +37,7 @@ impl Groves {
             planted: Vec::new(),
             free: some(&self.free),
             waters: self.waters.within(&area.grown(BEACH.1)),
+            behind: self.behind.within(area, Self::grass_within),
         }
     }
 
@@ -44,6 +45,10 @@ impl Groves {
     /// and more the further away it is. Nobody cuts it, so it fills every gap between two houses.
     #[must_use]
     pub fn high_grass(&self, x: f32, z: f32) -> f32 {
+        self.behind.mixed((x, z), || self.own_high_grass(x, z), |it, x, z| it.high_grass(x, z))
+    }
+
+    fn own_high_grass(&self, x: f32, z: f32) -> f32 {
         if !self.ground.iter().any(|it| it.contains(x, z)) {
             return 0.0;
         }
@@ -54,7 +59,7 @@ impl Groves {
             let edge = if street.life.is_tended() { LAWN } else { GRASS_BESIDE_A_STREET };
             high = high.min(beside(edge, place.across.abs().max(place.beyond)));
         }
-        if high == 0.0 {
+        if high == 0.0 || self.waters.is_worked_on(x, z) {
             return 0.0;
         }
         for (lots, edge) in

@@ -3,6 +3,7 @@
 //! when the driver finds a shortcut.
 
 use benskin_sim::{
+    country::Reach,
     known::{Known, Road, Seen},
     map::{Area, BuildingKind, Life, Lot, Map, ObjectKind, Street},
 };
@@ -16,7 +17,7 @@ use bevy::{
 
 use super::waters;
 
-/// How many pixels of the drawing a metre takes.
+/// How many pixels of the drawing a metre takes, if the graphics chip can hold so many.
 const FINE: f32 = 1.5;
 /// The drawing goes on this far past the ground, in metres, so that its edge is never in sight as
 /// a line.
@@ -99,6 +100,13 @@ pub(super) fn area(map: &Map) -> Area {
         whole.high = (whole.high.0.max(ground.high.0), whole.high.1.max(ground.high.1));
     }
     whole.grown(MARGIN)
+}
+
+/// How many pixels a metre takes, so that no side of the drawing has more than `most` of them.
+pub(super) fn fine_within(most: u32, map: &Map) -> f32 {
+    let (width, height) = area(map).size();
+    // Half a pixel less, because a side is rounded up.
+    FINE.min((most as f32 - 0.5) / width.max(height))
 }
 
 /// Pixels in rows, from the corner with the lowest `x` and `z`.
@@ -205,12 +213,13 @@ fn joined(street: &Street, half: f32) -> Lot {
     Lot::around(middle, (street.length() / 2.0 + half / 2.0, half), street.ahead())
 }
 
-/// Draws the map for a driver who knows these roads.
-pub(super) fn draw(map: &Map, known: &Known) -> Image {
+/// The finest drawing.
+#[cfg(test)]
+fn draw(map: &Map, known: &Known) -> Image {
     draw_at(FINE, map, known)
 }
 
-/// The same, with this many pixels for each metre.
+/// Draws the map for a driver who knows these roads, with this many pixels for each metre.
 pub(super) fn draw_at(fine: f32, map: &Map, known: &Known) -> Image {
     // The last number says where the roads are.
     let off_road = |[red, green, blue]: Paint| [red, green, blue, 0];
@@ -260,6 +269,15 @@ pub(super) fn draw_at(fine: f32, map: &Map, known: &Known) -> Image {
         dash(&mut sheet, street, class.half, on_road(class.paint));
     }
     image(sheet, TextureFormat::Rgba8UnormSrgb)
+}
+
+/// Draws a part of the river of the country, where no other map is known. No road is on it.
+pub(super) fn draw_river(fine: f32, area: &Area, river: &[Reach]) -> [Image; 2] {
+    let off_road = |[red, green, blue]: Paint| [red, green, blue, 0];
+    let mut sheet = Sheet::new(area, fine, off_road(BUSH));
+    waters::draw_river(&mut sheet, river, off_road);
+    let nobody_rode = Sheet { pixels: vec![[0]], width: 1, low: area.low, fine: 1.0 };
+    [image(sheet, TextureFormat::Rgba8UnormSrgb), image(nobody_rode, TextureFormat::R8Unorm)]
 }
 
 /// A line of dashes along a way.

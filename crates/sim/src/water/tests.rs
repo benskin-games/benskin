@@ -3,6 +3,8 @@
 use super::*;
 use crate::{clutter, map::Map, relief::Relief, spots::Places, waiting::WaitingPlaces};
 
+mod lake;
+
 /// The town that the game shows.
 fn town() -> Map {
     Map::first(21)
@@ -362,7 +364,7 @@ fn nothing_stands_in_the_water() {
     for pit in map.pits(&[]) {
         assert!(!map.waters.is_near(pit.at.0, pit.at.1, 5.0), "a hole at {:?}", pit.at);
     }
-    for kept in clutter::clutter(&map) {
+    for kept in clutter::clutter(&map).into_iter().filter(|it| !it.kind.floats()) {
         assert!(kept.area.corners().into_iter().all(is_dry), "{:?}", kept.area);
     }
 }

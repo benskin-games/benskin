@@ -16,11 +16,14 @@ const NUMBERS = { VEC2: 2, VEC3: 3, VEC4: 4 };
 /** The smallest step that each kind of number keeps. Weights stay: their sum must be 1. */
 const STEPS = { POSITION: 2 ** -13, NORMAL: 2 ** -6, TEXCOORD_0: 2 ** -13 };
 
-/** The models of which a phone shows a light copy only: `on_a_phone` in `show/town_look.rs`, and `file_on` in
+/** The models of which a phone shows a light copy only: `on_a_phone` in `show/town_look/worn.rs`, and `file_on` in
  *  `show/walking/model.rs`. */
 const ONLY_LIGHT = [
+  "building-beach-bar", "building-fish-shelter", "building-fisher-house", "building-fisher-house-2",
+  "building-lighthouse", "building-smokehouse", "prop-fishing-boat", "prop-fishing-boat-2",
+  "prop-fishing-boat-upturned", "prop-net-heap",
   "building-scrapyard", "building-statue-fisherman", "building-statue-market-mother", "building-statue-railway",
-  "building-statue-runner",
+  "building-statue-runner", "building-beach-terrace", "building-cargo-ship", "building-quay-wall",
   "prop-plant-banana", "prop-tea-basket", "prop-tree-cocoa", "prop-tree-kapok-foot", "prop-tree-old-baobab",
   "prop-goods-cassava-sticks", "prop-goods-cocoa", "prop-goods-coffee", "prop-goods-crayfish",
   "prop-goods-ginger", "prop-goods-herbs", "prop-goods-kola", "prop-goods-medicine", "prop-goods-ndole",
@@ -47,13 +50,24 @@ const ONLY_LIGHT = [
   "prop-wreck-car", "prop-wreck-hatchback", "prop-wreck-minibus",
 ];
 
+/**
+ * The fine copies of whoever walks: people and animals. Only a computer shows them.
+ * Those of vehicles are not here: a phone on its highest level shows them.
+ */
+const FINE_LIVING =
+  /^models\/(bandit|bike-owner|crossing|driver|goat|grill-cook|handcart-pusher|hen|mechanic|night-guard|passenger|rider|stall-owner|street|uniform|zebu)(-[a-z-]+)?-fine\.glb$/;
+
 /** The files that the game never opens on a phone, below the folder of the assets. */
 const NEVER_OPENED = [
   // `add-textures.mjs` brings the textures of a phone. Those of a computer may lie here.
   /^textures$/,
   // `side` in `show/photos.rs` gives a phone the photos of 512 px.
   /^(ground|walls)\/[^/]+-1024\.png$/,
+  // `has_a_fine_copy` in `show/walking/far.rs`.
+  FINE_LIVING,
   new RegExp(`^models/(${ONLY_LIGHT.join("|")})\\.glb$`),
+  // The detailed buildings show on a computer only: `detailed_on` in `show/town_look/detailed.rs`.
+  /^models\/building-.+-fine(-light)?\.glb$/,
 ];
 
 /** Whether a phone needs this file or folder, given from the folder of the assets on. */

@@ -19,7 +19,7 @@ use crate::{
     settings_page::Page,
     textures,
     thrown::Thrown,
-    travel::Stays,
+    travel::{Over, Stays},
 };
 
 use super::jolt::Jolt;
@@ -47,6 +47,9 @@ const CAMERA_CLEARANCE: f32 = 0.35;
 /// How far behind itself the camera looks for ground or a wall that it would come too close to, in
 /// metres.
 const CAMERA_FEELER: f32 = 3.0;
+/// A post nearer to the camera than this would cover a third of the picture for a moment, as the camera
+/// swings past it. The camera goes in front of it instead, by the same distance, in metres.
+const BESIDE_A_POST: f32 = 0.6;
 /// Closest the camera comes to the bike when something is in its way, in metres.
 const CLOSEST_CAMERA: f32 = 0.05;
 /// A roof this low over the middle of the bike is in the way of the usual camera, in metres.
@@ -140,6 +143,13 @@ pub(crate) struct Orbit {
 }
 
 impl Orbit {
+    /// Keeps its place behind the bike on the metres of the next map.
+    fn ride_over(&mut self, over: &Over) {
+        self.bike = over.place(self.bike);
+        let ahead = over.turn() * Quat::from_rotation_y(self.heading) * Vec3::NEG_Z;
+        self.heading = (-ahead.x).atan2(-ahead.z);
+    }
+
     /// Follows a bike at `bike` for `seconds`.
     pub(super) fn follow(
         &mut self,
@@ -188,7 +198,7 @@ impl CameraClock<'_> {
 }
 
 pub(crate) fn follow(
-    (clock, crash): (CameraClock, Crash),
+    (clock, crash, over): (CameraClock, Crash, Option<Res<Over>>),
     (look, mode, page): (Res<CameraLook>, Res<CameraMode>, Option<Res<Page>>),
     bike: BikePlace,
     walker: Option<Single<Walker, Without<Camera3d>>>,
@@ -220,6 +230,9 @@ pub(crate) fn follow(
         let bike = camera.translation - shot.target() - shot.arm(heading, look);
         Orbit { bike, heading, look, looks_back: false, reach: 1.0, shot, aside: 0.0 }
     });
+    if let Some(over) = over.filter(DetectChanges::is_changed) {
+        orbit.ride_over(&over);
+    }
     let seconds = clock.seconds();
     let own = walker.map(|walker| walker.0).into_iter().chain([bike_entity]);
     let filter = SpatialQueryFilter::default().with_excluded_entities(own);
@@ -256,6 +269,7 @@ pub(crate) fn follow(
         let target = place + orbit.shot.target();
         let free = orbit.bike + orbit.shot.target() + orbit.shot.arm(orbit.heading, orbit.look);
         let cleared = clear_camera(&spatial, &solids, &filter, target, free);
+        let cleared = before_a_post(&spatial, &solids, &filter, target, cleared);
         let distance = free.distance(target).max(CLOSEST_CAMERA);
         let room = cleared.distance(target) / distance;
         // The camera comes closer at once, and goes back to its distance little by little.
@@ -282,6 +296,31 @@ pub(crate) fn follow(
 
 /// What the camera may not pass through, with how it moves.
 type Solids<'w, 's> = Query<'w, 's, &'static RigidBody, Without<Sensor>>;
+
+/// Brings the camera in front of a post, a pole or a corner that is beside it.
+fn before_a_post(
+    spatial: &SpatialQuery,
+    solids: &Solids,
+    filter: &SpatialQueryFilter,
+    target: Vec3,
+    camera: Vec3,
+) -> Vec3 {
+    let Ok(direction) = Dir3::new(camera - target) else { return camera };
+    // Between a wall and the driver there is no room for more.
+    if camera.distance(target) < 2.0 * BESIDE_A_POST {
+        return camera;
+    }
+    let stands = |entity| solids.get(entity).is_ok_and(RigidBody::is_static);
+    let nearest = spatial.project_point_predicate(camera, true, filter, &stands);
+    let Some(post) = nearest.map(|it| it.point) else { return camera };
+    let away = post - camera;
+    // The ground or a roof is no post.
+    if away.length() >= BESIDE_A_POST || away.y.abs() > away.xz().length() {
+        return camera;
+    }
+    let before_it = (post - target).dot(*direction) - BESIDE_A_POST;
+    target + *direction * before_it.clamp(CLOSEST_CAMERA, camera.distance(target))
+}
 
 /// Brings the camera in front of the wall or ground between it and the point it looks at. Whatever
 /// moves, such as another moto-taxi, passes without a jump of the camera.
