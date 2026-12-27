@@ -70,6 +70,7 @@ pub mod money_plate;
 pub(crate) mod mosque_look;
 pub mod moving_view;
 pub mod mud_view;
+pub(crate) mod needless_shadows;
 pub mod neighbours;
 pub mod officers;
 pub mod on_foot_view;
