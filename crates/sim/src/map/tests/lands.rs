@@ -61,3 +61,19 @@ fn every_brook_runs_down_and_none_of_its_water_leans() {
         }
     }
 }
+
+#[test]
+fn no_two_bridges_cross_each_other() {
+    let mut crossed = Vec::new();
+    for map in lands() {
+        let bridges = &map.waters.bridges;
+        for (number, one) in bridges.iter().enumerate() {
+            for other in &bridges[number + 1..] {
+                if one.area().overlaps(other.area()) {
+                    crossed.push((map.region, *one, *other));
+                }
+            }
+        }
+    }
+    assert!(crossed.is_empty(), "{crossed:#?}");
+}
