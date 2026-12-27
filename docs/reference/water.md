@@ -217,8 +217,10 @@ A boardwalk has no rail. Whoever rides over its edge falls into deep water, and 
 2.4 seconds. It costs nothing. A place on the planks is safe when they go on for 0.6 m on every side
 (`play/deep_water.rs`). The lake does not rise after a rain.
 
-Checks only stand on the firm land beside the lake. In 85 of 100 of them, the man in uniform is an impostor
-(`Officer::picked_in`).
+A real check needs a road, so it only stands on the firm land beside the lake. In 85 of 100 of them, the
+man in uniform is an impostor (`Officer::picked_in`). On the wide boardwalks stand two thieves with a
+branch and a bike (`spots/planks.rs`). Nobody warns the driver about them. To see them, run
+`just demo police planks`.
 
 `play/ground/decks.rs` makes the decks solid, `show/decks_view.rs` draws them and their posts, and
 `show/banks_view/lake.rs` draws the lake from far. Ask `Waters::has_a_stand` whether somebody can stand at

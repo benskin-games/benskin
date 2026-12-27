@@ -16,9 +16,11 @@ use crate::{
 };
 
 mod lanes;
+mod planks;
 mod ways;
 
 use lanes::{Lane, OnLane};
+pub use planks::ON_PLANKS;
 use ways::{Choice, Turns, Ways};
 pub(crate) use ways::{careful_speed, legs};
 
@@ -67,6 +69,8 @@ pub struct Spot {
     pub side: f32,
     /// The quality of the road there.
     pub road: f32,
+    /// Whether it is on a boardwalk, where only thieves in uniform stand.
+    pub on_planks: bool,
     /// Which list of [`Places`] holds the spots of a second officer. Open land has none.
     around: Option<usize>,
 }
@@ -133,7 +137,7 @@ fn apart(region: Region) -> f32 {
         Region::SecondRoad => 480.0,
         Region::MarketTown => 42.0,
         Region::SlopeTown => 50.0,
-        Region::LakeTown => 45.0,
+        Region::LakeTown => 170.0,
     }
 }
 
@@ -187,6 +191,10 @@ impl Places {
             places.spots.push(Spot { around, ..*spot });
             places.lines.push(*line);
         }
+        for thieves in planks::stands(map, &ways, &solid) {
+            places.spots.push(thieves.spot);
+            places.lines.push(thieves.line);
+        }
         places.lanes = ways.lanes;
         places
     }
@@ -221,9 +229,13 @@ impl Places {
     }
 
     /// Where the colleague stands who warns the driver about this check, and the direction to the
-    /// driver from there. A colleague stands beside the same lane, also behind a bend.
+    /// driver from there. A colleague stands beside the same lane, also behind a bend. There is none
+    /// beside a boardwalk.
     #[must_use]
     pub fn colleague(&self, spot: &Spot) -> Option<((f32, f32), (f32, f32))> {
+        if spot.on_planks {
+            return None;
+        }
         let line = self.lines[self.spots.iter().position(|it| it == spot)?];
         Some(colleague(&self.lanes[line.lane], line, spot))
     }
@@ -269,7 +281,14 @@ fn stands(map: &Map, ways: &Ways, solid: &[Lot]) -> Vec<Stand> {
                 if ways.before(line, towards).any(|(away, _)| TOO_CLOSE.contains(&away)) {
                     continue;
                 }
-                let sides = [1.0, -1.0].map(|side| Spot { at, from, side, road, around: None });
+                let sides = [1.0, -1.0].map(|side| Spot {
+                    at,
+                    from,
+                    side,
+                    road,
+                    around: None,
+                    on_planks: false,
+                });
                 // Where the lane bends more, the officers would not see who comes.
                 let first_seen = lane.at(line.along + towards * WATCHED).0;
                 if sides[0].seen_from(first_seen.0, first_seen.1).1.abs() > ROOM {

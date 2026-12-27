@@ -90,7 +90,14 @@ fn the_open_land_is_wide_enough_to_ride_around_a_check() {
 
 #[test]
 fn a_check_only_appears_far_ahead_on_the_same_street() {
-    let spot = Spot { at: (0.0, -200.0), from: (0.0, 1.0), side: 1.0, road: 0.5, around: None };
+    let spot = Spot {
+        at: (0.0, -200.0),
+        from: (0.0, 1.0),
+        side: 1.0,
+        road: 0.5,
+        around: None,
+        on_planks: false,
+    };
     assert!(spot.is_ahead_of((1.0, -50.0), (0.0, -1.0)));
     assert!(!spot.is_ahead_of((1.0, -100.0), (0.0, -1.0)), "in sight");
     assert!(!spot.is_ahead_of((1.0, -50.0), (0.0, 1.0)), "behind the driver");
@@ -100,7 +107,8 @@ fn a_check_only_appears_far_ahead_on_the_same_street() {
 #[test]
 fn the_side_of_the_officer_is_seen_from_the_driver() {
     for from in [(0.0, 1.0), (0.0, -1.0), (1.0, 0.0), (-1.0, 0.0)] {
-        let spot = Spot { at: (3.0, 4.0), from, side: 1.0, road: 0.5, around: None };
+        let spot =
+            Spot { at: (3.0, 4.0), from, side: 1.0, road: 0.5, around: None, on_planks: false };
         // The right hand of someone who looks at the line.
         let right = (from.1, -from.0);
         let at = (3.0 + 30.0 * from.0 + 5.0 * right.0, 4.0 + 30.0 * from.1 + 5.0 * right.1);
@@ -267,11 +275,21 @@ fn a_driver_meets_about_six_checks_on_ten_kilometres_of_every_map() {
             assert!(checks < 6.0, "{checks}");
             continue;
         }
-        // A boardwalk has no room for a check. Officers only stand on the firm land beside the lake.
-        if region == Region::LakeTown {
-            assert!((0.3..=1.5).contains(&checks), "{checks}");
-            continue;
-        }
         assert!((5.0..=7.0).contains(&checks), "{region:?}: {checks}");
     }
+}
+
+#[test]
+fn thieves_on_a_boardwalk_leave_room_for_a_bike() {
+    let map = Map::of(Region::LakeTown, SEED);
+    let places = Places::of(&map);
+    let (planks, land): (Vec<&Spot>, Vec<&Spot>) = places.spots.iter().partition(|it| it.on_planks);
+    println!("{} places on the planks, {} on land", planks.len(), land.len());
+    assert!(planks.len() > 100 && !land.is_empty());
+    for spot in planks {
+        assert!(map.waters.has_a_deck_at(spot.at.0, spot.at.1), "{spot:?}");
+        assert!(places.colleague(spot).is_none() && places.around(spot).is_empty(), "{spot:?}");
+    }
+    // Beside the thieves, a bike and its load pass.
+    const { assert!(1.9 + ON_PLANKS - 0.35 > 2.0) };
 }
