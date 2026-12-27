@@ -235,33 +235,44 @@ mod tests {
     }
 
     #[test]
-    fn nobody_pays_twice_for_a_trail_bike_that_waits_at_the_scrapyard() {
+    fn nobody_pays_twice_for_a_bike_that_waits_at_the_scrapyard() {
+        for item in [Item::TrailBike, Item::Scooter] {
+            waits_at_the_scrapyard(item);
+        }
+    }
+
+    fn waits_at_the_scrapyard(item: Item) {
         let tariffs = Tariffs::shipped().unwrap();
         let rich = Wallet { cash: 900_000, mobile: 0 };
         let (mut bike, mut wallet) = (OnTheBike::default(), rich);
-        bike.kit = Kit::default().with(Item::TrailBike);
+        bike.kit = Kit::default().with(item);
         bike.loan.lose_the_bike(&mut bike.kit, &mut wallet, &tariffs);
         let before = wallet.cash;
         let mut fill =
             |goods| Order { goods, pays: Pays::Cash }.fill(&mut bike, &mut wallet, &tariffs);
-        let trail = Goods::Object(Item::TrailBike);
-        assert_eq!(fill(trail), None);
+        let other = Goods::Object(item);
+        assert_eq!(fill(other), None);
         assert!(fill(Goods::OwnBike).is_some());
-        assert_eq!(fill(trail).map(|visit| visit.paid), Some(0), "he swaps his two bikes again");
+        assert_eq!(fill(other).map(|visit| visit.paid), Some(0), "he swaps his two bikes again");
         assert_eq!(wallet.cash, before - tariffs.theft.buy_back);
     }
 
     #[test]
     fn a_driver_with_two_bikes_swaps_them_for_nothing_without_any_money() {
+        let shop = Tariffs::shipped().unwrap().shop;
+        swaps_for_nothing(Item::TrailBike, BikeKind::Trail, shop.trail_bike);
+        swaps_for_nothing(Item::Scooter, BikeKind::Scooter, shop.scooter);
+    }
+
+    fn swaps_for_nothing(item: Item, other: BikeKind, price: i64) {
         let tariffs = Tariffs::shipped().unwrap();
-        let order = Order { goods: Goods::Object(Item::TrailBike), pays: Pays::Cash };
-        let price = tariffs.shop.trail_bike;
+        let order = Order { goods: Goods::Object(item), pays: Pays::Cash };
         let (mut bike, mut wallet) = (OnTheBike::default(), Wallet { cash: price, mobile: 0 });
         assert_eq!(
             order.fill(&mut bike, &mut wallet, &tariffs).map(|visit| visit.paid),
             Some(price)
         );
-        for kind in [BikeKind::Taxi, BikeKind::Trail] {
+        for kind in [BikeKind::Taxi, other] {
             assert_eq!(order.price_now(bike, wallet, &tariffs), Some(0));
             assert!(order.fill(&mut bike, &mut wallet, &tariffs).is_some());
             assert_eq!((bike.kit.rides(), wallet), (kind, Wallet::default()));

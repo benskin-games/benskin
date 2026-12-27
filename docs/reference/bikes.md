@@ -10,7 +10,7 @@ The player rides one of three bikes. Every other rider has the taxi.
 | Highest speed of the open throttle | 144 km/h. The air stops it before | 115 km/h | 101 km/h |
 | Pace in a town | 50 km/h at 72% of the throttle | The same | The same |
 | Grip in a turn on a dry road | All | 85% | All |
-| How much it feels of high grass | All | Half | 40% more |
+| How much it feels of grass | All | Half | 40% more of short grass, the same of high grass |
 | How much it feels of wet ground | All | 55% | 30% more |
 | How fast it starts, and how fast its handlebar turns | Usual | Usual | 20% and 40% faster |
 | Springs | [Short](suspension.md#the-springs) | [Twice as long, and softer](suspension.md#the-springs) | [Short, and harder on holes](suspension.md#the-springs) |

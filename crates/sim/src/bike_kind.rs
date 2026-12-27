@@ -12,7 +12,8 @@ const TRAIL_FEELS_WET: f32 = 0.55;
 const SCOOTER_TOP_SPEED: f32 = 0.7;
 const SCOOTER_PICKUP: f32 = 1.2;
 const SCOOTER_HANDS: f32 = 1.4;
-/// How much more its small, smooth wheels feel of high grass and of wet ground.
+/// How much more its small, smooth wheels feel of short grass and of wet ground. High grass
+/// holds back the taxi just as much.
 const SCOOTER_FEELS_GRASS: f32 = 1.4;
 const SCOOTER_FEELS_WET: f32 = 1.3;
 
@@ -159,6 +160,8 @@ mod tests {
         assert!(after(20, scooter) < after(20, taxi), "it stays behind on an open road");
         assert!(scooter.top_speed > 1.8 * TOP_SPEED, "it keeps the pace of a town");
         assert!(scooter.next_steer(0.0, 1.0, STEP) > taxi.next_steer(0.0, 1.0, STEP));
+        assert!(BikeKind::Scooter.feels_grass(0.3) > 1.3 * BikeKind::Taxi.feels_grass(0.3));
+        assert_eq!(kinds.map(|kind| kind.feels_grass(1.0)), [1.0; 2], "nothing is thicker");
         let [taxi, scooter] = kinds.map(|kind| gets_to(in_grass(kind)));
         assert!(scooter > 1.0 && scooter <= taxi, "{scooter} against {taxi} m/s in grass");
     }
