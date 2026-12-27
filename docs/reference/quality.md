@@ -215,7 +215,8 @@ On Full, some buildings show a detailed model with a picture 4096 pixels wide. T
 nobody sees one change while they come closer. The model holds a picture 1024 pixels wide, which shows at once. The
 large one is in `<model>.jpg`. `show/town_view/large.rs` loads one to four of them at a time, the nearest
 first. So the memory to unpack them does not grow with the number of buildings. The whole model shows up to 45 m. It has up to 75,000 triangles,
-and 100,000 for a villa with the wall of its yard. Its light copy has 20,000, wears the same picture and shows
+and 100,000 for a villa with the wall of its yard or a building longer or higher than 20 m. The tests of
+`benskin-assets` check these limits. Its light copy has 20,000, wears the same picture and shows
 up to 880 m. The graphics card gets the picture squeezed to an eighth of its size. The lists are `DETAILED` and
 `TOGETHER` in `show/town_look/detailed.rs`, and the package of
 a phone leaves these files out.
