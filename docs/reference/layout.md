@@ -292,9 +292,26 @@ whatever moves, such as a rider.
 The picture is a PNG in the folder `Benskin`, inside the folder of the system for pictures. No picture replaces
 another.
 
+## The speed
+
+On flat ground, only the engine and the air limit the player's bike. Downhill, the throttle asks for
+144 km/h at most. On flat tar it reaches 100 km/h after about
+18 seconds of open throttle, and about 130 km/h in the end. The town slows it down: traffic, holes, bumps
+and bends. The faster the bike, the wider it turns and the longer it brakes.
+
+| What | How it changes the speed |
+|---|---|
+| The throttle | Half of it keeps the pace of a town, about 25 km/h. Only the last part opens the engine fully |
+| Riding slowly, on Shift | 18 km/h |
+| A bad engine, a hill, two clients, luggage | The engine wins less against the air, or the bike brakes longer |
+| A loose mudguard, an old bike | The bike reaches only a share of the speed |
+
+The gears shift by themselves, and the player hears it. The other riders keep to 50 km/h. The numbers are in
+`crates/sim/src/riding.rs` and `crates/sim/src/gears.rs`. They are choices for the game, not measurements.
+
 ## The turbo
 
-While the player holds it, the bike speeds up to 68 km/h, not 50. The brake is stronger than the turbo.
+While the player holds it, the bike gains speed two to three times as fast. The brake is stronger than the turbo.
 
 | What | Value |
 |---|---|
@@ -303,7 +320,7 @@ While the player holds it, the bike speeds up to 68 km/h, not 50. The brake is s
 | It starts again from | A third of its charge, once the player has let go |
 
 One bar beside the thumb that accelerates holds the speed and the turbo. Its light line is the speed, up
-to 50 km/h, and its yellow line is what is left of the turbo. The flame is the button. It is bright when
+to 144 km/h, and its yellow line is what is left of the turbo. The flame is the button. It is bright when
 the turbo can start or pushes. The turbo costs no money. A faster bike turns wider, brakes longer, hits
 harder and shakes the client more. Only the player has one, and the numbers are in `crates/sim/src/turbo.rs`.
 
@@ -314,8 +331,8 @@ rule. The thicker the grass, the stronger it is.
 
 | What | On the road | In thick short grass | In the highest grass |
 |---|---|---|---|
-| Top speed | 50 km/h | 42 km/h | 25 km/h |
-| Top speed with the turbo | 68 km/h | 56 km/h | 34 km/h |
+| Most that the throttle asks for | 144 km/h | 58 km/h | 25 km/h |
+| The same for other riders | 50 km/h | 42 km/h | 25 km/h |
 | Sharpest turn | 100% | 90% | 70% |
 | Speed of the hands on the handlebar | 100% | 86% | 60% |
 
@@ -484,7 +501,7 @@ shops by day.
 
 If the thief rides off, a colleague may come by. At a stand, one always does. The player then rides the
 colleague's bike, and has their own back once they are close to the thief. Without a colleague, or after a
-lost chase, the owner lends an old bike, and its price is a debt. It reaches 80% of the top speed. The
+lost chase, the owner lends an old bike, and its price is a debt. It reaches 80% of the top speed, and its engine pulls less. The
 player's own bike waits at [the repair shop](#the-counter-of-the-repair-shop) until they buy it back.
 Nobody is hurt.
 

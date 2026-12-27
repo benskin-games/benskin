@@ -21,10 +21,11 @@ use crate::{landmark_look, town::is_scenery, town_look::Look, wares};
 /// What shows at most this far from the player is there before they see the map, in metres. The haze
 /// hides nearly all of what comes later.
 pub(super) const AT_THE_START: f32 = 700.0;
-/// What shows after so many metres is there too: a full turbo rides them in 3 seconds.
+/// What shows after so many metres is there too: a bike that starts there needs 8 seconds for them.
 pub(super) const FIRST_RIDE: f32 = 60.0;
-/// The files of a look come this long before anybody sees it, in metres: 8 seconds on a full turbo.
-pub(super) const AHEAD: f32 = 150.0;
+/// The files of a look come this long before anybody sees it, in metres: 4 seconds of the fastest
+/// ride.
+pub(super) const AHEAD: f32 = 180.0;
 /// A look goes this much later than it came, in metres, so that nobody loads it twice in a row.
 const LATER: f32 = 100.0;
 /// How far from its middle a part of the map reaches, in metres.
