@@ -12,7 +12,7 @@ use benskin_sim::{
 use bevy::prelude::*;
 
 use crate::{
-    bike::{self, Bike},
+    bike::{self, Bike, Fitted},
     client::Client,
     drunk::HowDrunk,
     ground::{Shape, Town},
@@ -254,17 +254,25 @@ fn check_at(places: &Places, spot: &Spot, check: Check, shape: &Shape) -> impl B
     )
 }
 
+type Ridden = (
+    &'static Transform,
+    &'static LinearVelocity,
+    &'static Damage,
+    &'static HeadlampSwitch,
+    &'static Fitted,
+);
+
 fn answer(
     time: Res<Time>,
     (prices, seeds, drunk): (Res<Prices>, Res<Seeds>, Res<HowDrunk>),
-    bike: Single<(&Transform, &LinearVelocity, &Damage, &HeadlampSwitch), With<Bike>>,
+    bike: Single<Ridden, With<Bike>>,
     mut checks: Query<(&mut Check, &Transform)>,
     mut clients: Query<&mut Client>,
     (mut purse, mut day, mut luck): (ResMut<Purse>, ResMut<Day>, ResMut<Luck>),
     mut checked: MessageWriter<Checked>,
 ) {
     let luck = luck.0.of(seeds.of(Behaviour::Police));
-    let (place, velocity, damage, switch) = *bike;
+    let (place, velocity, damage, switch, fitted) = *bike;
     for (mut check, line) in &mut checks {
         if check.answer.is_some() {
             continue;
@@ -283,7 +291,8 @@ fn answer(
         let officer = check.officer;
         let papers_valid = checkpoint::papers_are_valid(luck.f32());
         let lacks_light = check.lacks_light;
-        let fault = Fault::found(papers_valid, clients.iter().count(), lacks_light, drunk.0);
+        let crowd = fitted.0.rides().crowd(clients.iter().count());
+        let fault = Fault::found(papers_valid, crowd, lacks_light, drunk.0);
         let escaped = checkpoint::gets_away(luck.f32(), drunk.0);
         let tariffs = &prices.0.checkpoint;
         let outcome = checkpoint::resolve(officer, response, fault, escaped, tariffs);

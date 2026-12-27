@@ -1,7 +1,7 @@
 //! The things themselves: on the rack, on the road and in front of a new home.
 
 use avian3d::prelude::Collider;
-use benskin_sim::moving::Piece;
+use benskin_sim::{bike_kind::BikeKind, moving::Piece};
 use bevy::prelude::*;
 
 use super::Moves;
@@ -13,6 +13,8 @@ use crate::{
 
 /// How far the rack is behind the middle of the bike, in metres.
 const BEHIND: f32 = 1.2;
+/// What falls out of a box falls over its end, this much further back, in metres.
+const OVER_THE_END: f32 = 0.45;
 /// Height of the rack above the middle of the bike, in metres.
 const RACK: f32 = 0.35;
 /// How long the driver needs to pick something up, in seconds.
@@ -81,6 +83,11 @@ pub(super) fn tie_on(
     }
 }
 
+/// How much further back the load of this bike falls than that of the usual one, in metres.
+pub(super) fn further_back(kind: BikeKind) -> f32 {
+    kind.longer() + if kind.has_a_box() { OVER_THE_END } else { 0.0 }
+}
+
 /// This thing, on its way from the rack to the road.
 pub(crate) fn falling(
     piece: Piece,
@@ -134,16 +141,18 @@ pub(super) fn set_down(
     mut commands: Commands,
     movers: Query<&Moves>,
     shape: Option<Res<Shape>>,
-    bikes: Query<&Transform, With<Bike>>,
+    bikes: Query<(&Transform, Option<&Fitted>), With<Bike>>,
 ) {
-    let (Ok(moves), Ok(bike), Some(shape)) = (movers.get(gone.entity), bikes.single(), shape)
+    let (Ok(moves), Ok((bike, fitted)), Some(shape)) =
+        (movers.get(gone.entity), bikes.single(), shape)
     else {
         return;
     };
     if moves.on_the_rack.is_empty() {
         return;
     }
-    let mut at = bike.translation - bike::heading(bike) * SET_DOWN;
+    let mut at =
+        bike.translation - bike::heading(bike) * (SET_DOWN + bike::kind_of(fitted).longer());
     at.y = shape.0.height(at.x, at.z);
     commands.spawn((
         Name::new("Things of someone who moved"),
@@ -176,25 +185,28 @@ pub(super) fn forget(
     }
 }
 
-/// A wide load touches what the bike alone would pass, and so does the end of a long bike.
+/// A wide load touches what the bike alone would pass, and so does the end of a long bike or the cabin of a
+/// tricycle.
 pub(super) fn widen(
     mut commands: Commands,
     bike: Single<(Entity, &Fitted), With<Bike>>,
     movers: Query<&Moves>,
-    mut now: Local<(Option<f32>, f32)>,
+    mut now: Local<(Option<f32>, BikeKind)>,
 ) {
     let wide = |moves: &Moves| {
         let widest = moves.on_the_rack.iter().map(|piece| piece.half_width());
         widest.fold(0.0, f32::max)
     };
     let (bike, fitted) = *bike;
-    let longer = fitted.0.rides().longer();
+    let kind = fitted.0.rides();
     let load = movers.iter().next().map(wide).filter(|&half| 2.0 * half > bike::SIZE.x);
-    let next = (load, longer);
+    // Nothing sticks out of a box.
+    let load = load.filter(|_| !kind.has_a_box());
+    let next = (load, kind);
     if *now != next {
         *now = next;
         let width = load.map_or(0.0, |half| 2.0 * half);
-        let collider: Collider = bike::collider_with_a_load(width, BEHIND, longer);
+        let collider: Collider = bike::collider_with_a_load(width, BEHIND, kind);
         commands.entity(bike).insert(collider);
     }
 }

@@ -2,6 +2,7 @@
 
 use avian3d::prelude::LinearVelocity;
 use benskin_sim::{
+    climb::Room,
     destination::Destinations,
     hurry::Deadline,
     pair,
@@ -292,7 +293,8 @@ pub(crate) fn get_on(
         client.insert(Travels::default());
     }
     // They sit for the rules. The player sees them come.
-    let climbs = Climbs::client((seat, Some(who)), 0.0, place, waited.translation, false);
+    let bike = (place, Room::of(seats.kind()));
+    let climbs = Climbs::client((seat, Some(who)), 0.0, bike, waited.translation, false);
     commands.entity(waits).insert(climbs);
 }
 

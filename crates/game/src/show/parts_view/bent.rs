@@ -36,9 +36,44 @@ const DENT: (f32, f32) = (0.08, 0.7);
 /// Radius of the edge of the wheel, in metres.
 pub(super) const EDGE: f32 = 0.31;
 
+/// How the parts of the tricycle hang that are not where those of a bike are. What goes along its whole width
+/// still holds at its left end.
+fn hangs_on_the_tricycle(name: &str) -> Option<(Vec3, Vec3)> {
+    Some(match name {
+        "rack" => (Vec3::new(1.70, 0.32, 0.45), Vec3::new(-0.2, 0.0, 0.0)),
+        "guard_front" => (Vec3::new(-0.47, 0.585, 0.44), Vec3::new(-0.2, 0.0, 0.0)),
+        "guard_right" => (Vec3::new(0.90, 0.29, -0.57), Vec3::new(0.0, 0.0, 0.15)),
+        "exhaust" => (Vec3::new(1.26, 0.30, 0.20), Vec3::new(0.0, 0.1, -0.15)),
+        "chain" => (Vec3::new(0.41, -0.05, 0.44), Vec3::new(-0.12, 0.0, 0.0)),
+        "brake_rear" => (Vec3::new(0.41, -0.05, 0.44), Vec3::new(-0.1, 0.0, 0.0)),
+        "tail_lamp" => (Vec3::new(0.03, 0.0, 0.57), Vec3::new(-0.12, 0.0, 0.0)),
+        _ => return None,
+    })
+}
+
+/// The same for the tricycle with a box, whose front half is the usual bike. Its rack is the rail of the box, and
+/// the part on its right is the step of the client.
+fn hangs_on_the_box(name: &str) -> Option<(Vec3, Vec3)> {
+    Some(match name {
+        "rack" => (Vec3::new(2.24, 1.10, 0.62), Vec3::new(-0.07, 0.0, 0.03)),
+        "guard_right" => (Vec3::new(0.66, 0.62, -0.60), Vec3::new(0.0, 0.0, -0.35)),
+        "brake_rear" => (Vec3::new(0.50, -0.13, 0.43), Vec3::new(-0.1, 0.0, 0.0)),
+        "tail_lamp" => (Vec3::new(0.0, 0.0, 0.54), Vec3::new(-0.12, 0.0, 0.0)),
+        _ => return None,
+    })
+}
+
 /// How a part hangs on this bike. On the long one, the rack is further back, and what goes along all of it
 /// bends only a little: its end would sink into the ground.
 pub(super) fn hangs(kind: BikeKind, (name, held, turn): (&str, Vec3, Vec3)) -> Transform {
+    let own = match kind {
+        BikeKind::Keke => hangs_on_the_tricycle(name),
+        BikeKind::Cargo => hangs_on_the_box(name),
+        BikeKind::Taxi | BikeKind::Trail | BikeKind::Scooter | BikeKind::Giant => None,
+    };
+    if let Some((held, turn)) = own {
+        return around(held, turn);
+    }
     match (kind, name) {
         (BikeKind::Giant, "rack") => around(held + Vec3::X * kind.longer(), turn),
         (BikeKind::Giant, "exhaust" | "guard_right") => around(held, turn * LONG_BENDS),

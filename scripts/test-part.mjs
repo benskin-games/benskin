@@ -5,28 +5,37 @@ import { execFileSync, spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
 /** The first part also checks the format and the lints, and rides: this many seconds. */
-const FIRST = 70;
-/** Seconds of what is slow, measured on GitHub on 2026-12-25. A wrong number only makes the parts less even. */
+const FIRST = 75;
+/** Seconds of what is slow, with the time to link it, measured on GitHub on 2026-12-27. A wrong number only makes the parts less even. */
 const SLOW = {
-  "--test ride_past": 260,
-  "--lib": 205,
-  "--test edge": 180,
-  "--test settings_page": 180,
-  "--test riders": 75,
-  "--test cars": 45,
-  "--test bevy": 35,
-  "--test bike_motion": 26,
-  "--test games": 25,
-  "--test ground": 25,
-  "--test power": 25,
-  "--test counter": 24,
-  "--test other_riders": 22,
-  "--test town": 21,
-  "--test parts": 20,
-  "--test walking": 19,
+  "--lib": 1900,
+  "--test settings_page": 540,
+  "--test ride_past": 210,
+  "--test solid_vehicles": 170,
+  "--test street_people": 130,
+  "--test bike_motion": 115,
+  "--test riders": 110,
+  "--test cars": 105,
+  "--test power": 105,
+  "--test counter": 100,
+  "--test games": 95,
+  "--test officers": 90,
+  "--test walking": 85,
+  "--test other_riders": 85,
+  "--test ground": 75,
+  "--test bike_joined": 75,
+  "--test edge": 75,
+  "--test water": 70,
+  "--test passengers": 70,
+  "--test town": 70,
+  "--test bike_model": 65,
+  "--test seeds": 65,
+  "--test parts": 60,
+  "--test bevy": 60,
+  "--test broken_bike": 60,
 };
 /** Seconds of any other file of tests, with the time to link it. */
-const OTHER = 12;
+const OTHER = 30;
 
 /** What `cargo test` runs, as its own options: all libraries, all programs, each file of tests, the examples in the docs. */
 export function unitsOf(metadata) {

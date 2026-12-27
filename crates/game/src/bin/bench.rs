@@ -16,6 +16,7 @@ use benskin::{
     bike_motion::BikeMotionPlugin,
     bike_view::BikeViewPlugin,
     breakage::BreakageViewPlugin,
+    cabin::CabinPlugin,
     camera::CameraMode,
     cars::CarsPlugin,
     cars_view::CarsViewPlugin,
@@ -147,7 +148,7 @@ fn bench() -> Result<AppExit, Box<dyn std::error::Error>> {
             WalkingPlugin,
             (PuffsViewPlugin, AirWavePlugin),
             (DriverViewPlugin, FootDownViewPlugin, StandUpViewPlugin),
-            (PassengerViewPlugin, ClimbingViewPlugin),
+            (PassengerViewPlugin, CabinPlugin, ClimbingViewPlugin),
         ))
         .add_plugins((
             StreetPeoplePlugin,

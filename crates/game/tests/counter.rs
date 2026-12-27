@@ -355,6 +355,7 @@ fn every_button_fits_every_screen_and_a_thumb() {
             Press::Choose(UMBRELLA),
             Press::Choose(PADLOCK),
             Press::Choose(Goods::Object(Item::Finish)),
+            Press::Choose(Goods::Object(Item::Cargo)),
             Press::Pay(Pays::Cash),
             Press::Pay(Pays::Phone),
             Press::Close,
