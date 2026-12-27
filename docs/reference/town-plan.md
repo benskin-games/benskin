@@ -99,6 +99,7 @@ larger one. So each town is a map of its own. The road to the others leaves at t
 | Market town, Mbouda | `market_town.rs` | A large market beside the national road, with cattle, below the Bamboutos | 1.8 km wide |
 | Forest village | `forest_village.rs` | [Groups of houses in the forest](forest-village.md), joined by paths of one metre | 1,940 m by 1,960 m, larger than the town |
 | Slope town, Buea | `slope_town.rs` | Black earth on the slope of the highest mountain, students, fog | 1.2 km wide, 1.5 km long. Its own road leaves the first road above the third village |
+| Lake town, Pied Sec | `lake_town.rs` | Wooden houses on posts [over a lake](water.md#the-lake-and-its-boardwalks), joined by narrow boardwalks. The market and the road to Grand Tchop are on dry land | 1 km wide, 1.3 km long |
 
 The two roads and the two towns are there with the least that a rider needs to go through them. Only the builder of a
 map edits its file.

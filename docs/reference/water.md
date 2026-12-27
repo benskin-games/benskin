@@ -199,6 +199,28 @@ Banks and water have [their own limit](town-plan.md#limits) of triangles.
 5. Run `cargo test -p benskin-sim`. The tests check that rivers stay on the ground, end in the sea, and
    that no street turns off on a bridge.
 
+## The lake and its boardwalks
+
+Pied Sec stands over a lake. Its shore and its island are rings of points in `data/towns/lake-town.toml`.
+
+| Part | What it does | Where |
+|---|---|---|
+| `Lake` | Knows on a grid of 4 m how far each place is from the shore. The bank is 5 m wide, then mud, then a bed 2.3 m under the water | `water/lake.rs` |
+| Walks | A lane with `life = "stilts"` is a boardwalk wherever the ground under it is lower than the land: 2.5 m wide, or as wide as its `walk` says | `water/deck.rs` |
+| Landing stages | A boardwalk that ends over the water ends in 5 m by 5 m of planks, enough to turn a bike | `water/deck.rs` |
+| Yards | Each house over the water stands on its own deck, which touches its boardwalk | `water/deck.rs` |
+| Boards and edges | The decks, cut so that no two pieces lie over each other. The bike rides on them, and the player sees them | `water/deck/boards.rs` |
+| Boats | They lie beside the boardwalks and between the houses | `clutter/lagoon.rs` |
+| People | They stand and talk on the planks before the houses, where there is room | `townsfolk/haunts.rs` |
+
+A boardwalk has no rail. Whoever rides over its edge falls into deep water, and is back on the planks after
+2.4 seconds. It costs nothing. A place on the planks is safe when they go on for 0.6 m on every side
+(`play/deep_water.rs`). The lake does not rise after a rain.
+
+`play/ground/decks.rs` makes the decks solid, `show/decks_view.rs` draws them and their posts, and
+`show/banks_view/lake.rs` draws the lake from far. Ask `Waters::has_a_stand` whether somebody can stand at
+a place, and `Waters::carries` whether a house can.
+
 ## The great river of the country
 
 `country::great_river` gives one river from its spring to the sea, in metres of the country. It runs from

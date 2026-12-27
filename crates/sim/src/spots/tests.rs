@@ -267,6 +267,11 @@ fn a_driver_meets_about_six_checks_on_ten_kilometres_of_every_map() {
             assert!(checks < 6.0, "{checks}");
             continue;
         }
+        // A boardwalk has no room for a check. Officers only stand on the firm land beside the lake.
+        if region == Region::LakeTown {
+            assert!((0.3..=1.5).contains(&checks), "{checks}");
+            continue;
+        }
         assert!((5.0..=7.0).contains(&checks), "{region:?}: {checks}");
     }
 }

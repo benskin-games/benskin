@@ -42,6 +42,7 @@ The national football team is Les Zébus Têtus.
 | Grand Tchop | `market-town` | The big meal: the largest market | Mbouda |
 | Black Ground | `slope-town` | Black earth, below the volcano | Buea |
 | Fond Brousse | `forest-village` | Deep in the bush, where the path ends | A village of the forest |
+| Pied Sec | `lake-town` | Dry foot: what nobody has there | The towns on posts of the lagoons in West Africa. A proposal: a person has not accepted it yet |
 
 `Region::villages` holds the small villages along the two roads, each with its ground.
 
