@@ -95,7 +95,7 @@ pub(crate) type Eye =
     (With<Camera3d>, Without<UnderWater>, Without<LooksAround>, Without<LooksBack>);
 
 /// The cameras that draw what water, smooth things and the mirrors of the bike show.
-type Small = Or<(With<UnderWater>, With<LooksAround>, With<LooksBack>)>;
+pub(crate) type Small = Or<(With<UnderWater>, With<LooksAround>, With<LooksBack>)>;
 
 /// The camera of the player and the small ones.
 pub(crate) type AllCameras = With<Camera3d>;
