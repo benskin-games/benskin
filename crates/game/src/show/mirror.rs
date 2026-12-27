@@ -8,10 +8,11 @@ use bevy::{
     camera::{
         RenderTarget,
         primitives::Aabb,
-        visibility::{CascadesVisibleEntities, RenderLayers, VisibilitySystems, VisibleEntities},
+        visibility::{RenderLayers, VisibilitySystems, VisibleEntities},
     },
     core_pipeline::tonemapping::{DebandDither, Tonemapping},
-    light::SimulationLightSystems,
+    light::{Cascades, SimulationLightSystems},
+    math::Vec3A,
     prelude::*,
     render::{render_resource::TextureFormat, renderer::RenderDevice},
 };
@@ -25,8 +26,9 @@ use crate::{
     hazard::Puddle,
     mirror_copies::{self, Mirrored, WaterCopy},
     river_level::RiverLevel,
+    smaller_picture::OverTheScreen,
     stir::FLOODED_FROM,
-    town_view::FarTown,
+    town_view::{FarTown, Tallest},
     travel::Stays,
     view,
     weather::Wetness,
@@ -130,7 +132,9 @@ impl Plugin for MirrorPlugin {
                     save_triangles
                         .after(VisibilitySystems::CheckVisibility)
                         .before(VisibilitySystems::MarkNewlyHiddenEntitiesInvisible),
-                    leave_out_shadows.after(SimulationLightSystems::CheckLightVisibility),
+                    leave_out_shadows
+                        .after(SimulationLightSystems::UpdateDirectionalLightCascades)
+                        .before(SimulationLightSystems::UpdateLightFrusta),
                 ),
             );
     }
@@ -290,8 +294,9 @@ fn is_worth_it(size: f32, distance: f32) -> bool {
 /// Whether the camera looks around, and whether it looks back.
 type WhichOne = (Has<LooksAround>, Has<LooksBack>);
 
-/// Whether it is a copy for the water, a part of the town seen from far, and a plant.
-type Kinds = (Has<WaterCopy>, Has<FarTown>, Has<MeshMaterial3d<Leafy>>);
+/// Whether it is a copy for the water, a part of the town seen from far and its tallest house, and whether
+/// it is a plant.
+type Kinds = (Has<WaterCopy>, (Has<FarTown>, Option<&'static Tallest>), Has<MeshMaterial3d<Leafy>>);
 
 /// Each thing in a mirror costs its triangles a second time, so small things stay out of it, and
 /// things that have a simple copy too. The cameras that look around and back sit inside the player.
@@ -316,15 +321,16 @@ fn save_triangles(
             }
             // What else has no known size, such as the glow of the lamps, stays.
             things.get(*thing).map_or(true, |(place, bounds, mirrored, kinds)| {
-                let (is_copy, is_far, is_plant) = kinds;
+                let (is_copy, (is_far, tallest), is_plant) = kinds;
                 let has_a_copy = mirrored.is_some_and(|mirrored| mirrored.0.is_some());
                 let middle = place.transform_point(bounds.center.into());
                 let size = place.radius_vec3a(bounds.half_extents);
                 let distance = middle.distance(camera.translation());
-                // A part of the town is wide, but its houses are not: their height counts, from
-                // the nearest one.
+                // A part of the town is wide and, on a slope, much higher than its houses. The height
+                // of the houses counts, from the nearest one.
                 let (size, distance) = if is_far {
-                    (2.0 * bounds.half_extents.y, distance - size)
+                    let height = tallest.map_or(2.0 * bounds.half_extents.y, |it| it.0);
+                    (height, to_the_box(place, bounds, camera.translation()))
                 } else {
                     (size, distance)
                 };
@@ -342,13 +348,24 @@ fn save_triangles(
     }
 }
 
-/// The engine draws the shadows again for each camera. The water moves too much to show them, and the
-/// picture around is too small, so both do without.
-fn leave_out_shadows(small: Query<Entity, Small>, mut lights: Query<&mut CascadesVisibleEntities>) {
+/// How far a place is from the nearest side of the box around something. Inside, it is 0.
+fn to_the_box(place: &GlobalTransform, bounds: &Aabb, from: Vec3) -> f32 {
+    let inside = Vec3A::from(place.affine().inverse().transform_point3(from));
+    let nearest = inside.clamp(bounds.min(), bounds.max());
+    place.transform_point(nearest.into()).distance(from)
+}
+
+/// The engine draws the shadows again for each camera, and looks through the whole town for them. The
+/// water moves too much to show them, the picture around is too small, and the camera of the screen
+/// sees no street, so all of them do without. The empty list stays, because the engine asks for one of each camera.
+fn leave_out_shadows(
+    small: Query<Entity, Or<(Small, With<OverTheScreen>)>>,
+    mut lights: Query<&mut Cascades>,
+) {
     for camera in &small {
-        for mut casters in &mut lights {
-            if let Some(cascades) = casters.entities.get_mut(&camera) {
-                cascades.iter_mut().for_each(|cascade| cascade.entities.clear());
+        for mut light in &mut lights {
+            if let Some(steps) = light.cascades.get_mut(&camera) {
+                steps.clear();
             }
         }
     }

@@ -16,6 +16,7 @@ use crate::{
     headlamp::Flip,
     photo::PhotoAsk,
     shake::Shakes,
+    smaller_picture::Sharpness,
     theft::Guard,
     touch::OnButtons,
     view::{CREAM, RIPE_PLANTAIN},
@@ -77,6 +78,7 @@ impl Plugin for SettingsPagePlugin {
             .init_resource::<Dashboard>()
             .init_resource::<ModelDetail>()
             .init_resource::<Shakes>()
+            .init_resource::<Sharpness>()
             .add_message::<PhotoAsk>()
             .init_resource::<OnButtons>()
             .init_resource::<ManualGears>()

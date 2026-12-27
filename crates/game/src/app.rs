@@ -28,6 +28,7 @@ use crate::{
     lamp_button::LampButtonPlugin,
     look::LookPlugin,
     mini_map::MiniMapPlugin,
+    minister::{KeepRiversPlugin, RiverTalkPlugin},
     money_plate::MoneyPlatePlugin,
     on_foot_view::SeatButtonPlugin,
     photo::{self, PhotoPlugin},
@@ -42,7 +43,6 @@ use crate::{
     sound::SoundPlugin,
     speech::SpeechPlugin,
     speech_bubble::SpeechBubblePlugin,
-    stand_button::StandButtonPlugin,
     strangers::StrangersTalkPlugin,
     theft::night::NightPlugin,
     theft_view::TheftButtonsPlugin,
@@ -118,7 +118,7 @@ fn build_with<Store: TextStore>(store: impl Fn(&str) -> Store, graphics: WgpuSet
         SettingsPagePlugin,
         (
             LampButtonPlugin,
-            (TurboButtonPlugin, StandButtonPlugin, GearShiftPlugin),
+            (TurboButtonPlugin, GearShiftPlugin),
             KickButtonPlugin,
             NightPlugin,
             NightPagePlugin,
@@ -133,13 +133,14 @@ fn build_with<Store: TextStore>(store: impl Fn(&str) -> Store, graphics: WgpuSet
             SeedsPlugin::new(games.store(Kept::Seed), unforeseen).asked(asked_seed()),
             SavingsPlugin::new(games.store(Kept::Savings)),
             KeepRespectPlugin::new(games.store(Kept::Riders)),
+            KeepRiversPlugin::new(games.store(Kept::Rivers)),
         ),
         CounterPagePlugin,
         (
             YardsMemoryPlugin::new(games.store(Kept::Yards)),
             FallenPolesMemoryPlugin::new(games.store(Kept::Poles)),
         ),
-        (SpeechPlugin, StrangersTalkPlugin, SpeechBubblePlugin),
+        (SpeechPlugin, StrangersTalkPlugin, RiverTalkPlugin, SpeechBubblePlugin),
         MiniMapPlugin::new(games.store(Kept::Map)),
     ));
     if photo::platform_offers() {
@@ -154,6 +155,7 @@ fn build_with<Store: TextStore>(store: impl Fn(&str) -> Store, graphics: WgpuSet
     #[cfg(not(target_arch = "wasm32"))]
     app.add_plugins(crate::memory_parts::MemoryPartsPlugin::new(platform_store));
     crate::play::one_thread::run_frames_on_one_thread_on_phones(&mut app);
+    crate::play::one_thread::prepare_drawing_on_one_thread_on_android(&mut app);
     app
 }
 

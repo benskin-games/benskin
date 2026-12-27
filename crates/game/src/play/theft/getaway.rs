@@ -6,6 +6,7 @@
 
 use avian3d::prelude::*;
 use benskin_sim::{
+    bike_kind::BikeKind,
     map::{Map, Street},
     parts::Broken,
     shop::Kit,
@@ -50,6 +51,8 @@ pub(super) struct Own {
 #[derive(Component, Debug)]
 pub struct StolenBike {
     flight: Flight,
+    /// What the thief rides away on.
+    pub(crate) kind: BikeKind,
     /// Something only while the driver can still get it back.
     own: Option<Own>,
     /// How long nobody has chased it, in seconds.
@@ -153,7 +156,7 @@ pub(super) fn start(
     }
     commands.spawn((
         Name::new("Stolen bike"),
-        StolenBike { flight, own: has_help.then_some(own), since: 0.0 },
+        StolenBike { flight, kind: own.kit.rides(), own: has_help.then_some(own), since: 0.0 },
         Transform::from_translation(at),
         Visibility::default(),
     ));

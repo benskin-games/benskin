@@ -106,7 +106,6 @@ table that says which key or button does what is `crates/game/src/play/bindings.
 | Gamepad lower button, held | The turbo |
 | The flame on the screen, held | The turbo, for the thumb that accelerates |
 | Gamepad left stick, down | Stand on the footrests |
-| The button `Debout`, held | The same, for the thumb that accelerates. Only a touchscreen has it, above the speed, once the hints for the thumbs are gone |
 | Gamepad left stick, pressed | Sound the horn. Hold it for a long one |
 | Gamepad right stick | Look around |
 | Gamepad right stick, pressed | Look back behind the bike |
@@ -635,6 +634,7 @@ After he pays, he counts the money for a few seconds before he can walk again. W
 |---|---|
 | Repair | Shows only when a part is broken. It repairs every part that the money can pay |
 | Umbrella, luxurious finish | Bought once, and [they stay on the bike](#what-the-bike-can-carry) |
+| Trail bike, scooter, giant, kéké, cargo tricycle | Bought once each. After that, the card [swaps the bikes](bikes.md#how-the-player-gets-another-bike), for nothing |
 | Padlock | Bought once. It [holds up a thief](#a-parked-bike-can-be-stolen) |
 | Own bike | Shows only while the player rides the old bike of the owner. It comes back from the scrapyard with everything that was on it |
 | Pay in cash, pay by phone | Each one uses only its own money. A debt on the phone does not stop a payment in cash |
@@ -645,6 +645,7 @@ board waits for each repair and each purchase.
 
 `check.png` and `padlock.png` in `crates/game/assets/icons` are the SVG icons of `benskin-assets`.
 `umbrella.png` and `finish.png` are its images `bike-umbrella` and `bike-luxury`, without their background.
+`trail.png`, `giant.png`, `keke.png` and `cargo.png` are pictures of the models of [those bikes](bikes.md).
 
 ## What the game keeps between two starts
 
@@ -735,6 +736,7 @@ button of a gamepad goes to another one.
 | Full screen | Off or on. Every start is in a window, so the game does not save this one |
 | Relief | Auto, on or off. The [relief](model-look.md) of what people built |
 | Rounder shapes | Auto, on or off. More triangles on round things |
+| Sharpness | 50% to 100% of [the pixels of each side](quality.md#the-pixels-of-a-phone), at first 100%. Less gives more frames per second. Text stays sharp. Only on a computer |
 | Town names | As in the dashboard. Only on a screen less than 404 px high, which has no room for it there |
 
 Auto follows [the level](quality.md) of the picture, and the page says what that gives. Relief shows from
@@ -987,7 +989,7 @@ mudguard, seat, mirror, engine, chain, brakes, shocks and tail lamp.
 
 ## Two clients at once
 
-The bike has two seats. The rule is in `crates/sim/src/pair.rs`.
+A bike has two seats, and [the giant](bikes.md#six-clients-on-the-giant) has six. [The kéké](bikes.md#three-clients-in-the-kéké) has three, and the cargo tricycle one. The rule is in `crates/sim/src/pair.rs`.
 
 | What | With two clients |
 |---|---|
@@ -998,7 +1000,7 @@ The bike has two seats. The rule is in `crates/sim/src/pair.rs`.
 | Brakes | 80% of their strength |
 | Bumps | Each client feels them 15% harder |
 | A crash | Breaks more parts |
-| An honest officer | Fines the driver, even with valid papers. The amount is `crowd_fine` in `data/tariffs.toml` |
+| An honest officer | Fines the driver, even with valid papers. Each client after the first costs `crowd_fine` in `data/tariffs.toml` |
 
 `just ride` compares a driver who takes everyone along, one who takes nobody and one who chooses.
 
@@ -1042,7 +1044,8 @@ in `crates/sim/src/bandit.rs`, the times in `data/tariffs.toml`. `Cast` in
 
 Some clients take their things along: two suitcases, a mattress and a bag, or a whole room. Beside any
 market, some bring a large pig home, alive. Their things stand beside them, so the player sees from the
-road what the ride will be. The rule is in `crates/sim/src/moving.rs`.
+road what the ride will be. A driver with [the cargo tricycle](bikes.md#heavy-loads-in-the-cargo-tricycle) gets
+sacks and fridges too. The rule is in `crates/sim/src/moving.rs`.
 
 | What | How it works |
 |---|---|
@@ -1061,7 +1064,7 @@ No button asks for a choice. How the player rides is the answer:
 | Refuse | Rides on | Nothing |
 | Tie the ropes | Stands still for 3 s at most | Time |
 | Go back | Stands next to what fell for 1 s, up to 3.5 m away | Time |
-| Leave it | Rides on | The client keeps `lost` or `lost_animal` back from the pay |
+| Leave it | Rides on | The client keeps `lost`, `lost_heavy` or `lost_animal` back from the pay |
 
 `just ride` compares a driver who refuses, one who never looks back, one who ties the ropes all the
 time and one who looks back. `Everyone` in `crates/game/src/play/moving.rs` picks the luggage for a test

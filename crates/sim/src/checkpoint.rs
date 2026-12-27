@@ -6,6 +6,7 @@
 use crate::{
     Outcome,
     drink::Drunk,
+    region::Region,
     tariffs::{CheckpointTariffs, Durations},
     weather::Weather,
 };
@@ -75,8 +76,8 @@ pub enum Fault {
     Drunk,
     /// The papers are not valid.
     Papers,
-    /// Two clients sit on the bike.
-    Crowd,
+    /// More than one client sits on the bike: this many too many.
+    Crowd(usize),
     /// The driver rides in the rain without a light.
     Light,
 }
@@ -95,7 +96,7 @@ impl Fault {
         } else if !papers_valid {
             Some(Self::Papers)
         } else if clients > 1 {
-            Some(Self::Crowd)
+            Some(Self::Crowd(clients - 1))
         } else {
             lacks_light.then_some(Self::Light)
         }
@@ -134,6 +135,18 @@ impl Officer {
             ..0.4 => Self::Honest,
             ..0.7 => Self::Corrupt,
             _ => Self::Impostor,
+        }
+    }
+
+    /// The same for a check on this map. The town on the lake is out of the way, so almost everybody in
+    /// uniform there is a thief. A few honest officers stay: who always flees pays for it.
+    #[must_use]
+    pub fn picked_in(region: Region, roll: f32) -> Self {
+        match (region, roll) {
+            (Region::LakeTown, ..0.1) => Self::Honest,
+            (Region::LakeTown, ..0.15) => Self::Corrupt,
+            (Region::LakeTown, _) => Self::Impostor,
+            _ => Self::picked(roll),
         }
     }
 }
@@ -205,7 +218,7 @@ pub fn resolve(
     match (officer, response) {
         (Officer::Honest, Response::Stop) => match fault {
             None => cost(0, 5),
-            Some(Fault::Crowd) => cost(tariffs.crowd_fine, 20),
+            Some(Fault::Crowd(too_many)) => cost(tariffs.crowd_fine * too_many as i64, 20),
             Some(Fault::Light) => cost(tariffs.light_fine, 20),
             Some(Fault::Papers) => cost(fine, 20),
             // He waits until he can stand straight.

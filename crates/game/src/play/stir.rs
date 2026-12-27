@@ -5,7 +5,7 @@ use avian3d::prelude::LinearVelocity;
 use bevy::{ecs::system::SystemParam, prelude::*};
 
 use crate::{
-    bike::{self, Motorbike},
+    bike::{self, Fitted, Motorbike},
     cars::Car,
     hazard::{PUDDLE_SIZE, Puddle},
     river_level::RiverLevel,
@@ -170,12 +170,11 @@ fn wheel(speed: f32) -> f32 {
 }
 
 fn roll(
-    mut bikes: Query<(&Transform, &LinearVelocity, &mut Tracks), With<Motorbike>>,
+    mut bikes: Query<(&Transform, &LinearVelocity, &mut Tracks, Option<&Fitted>), With<Motorbike>>,
     mut stirs: MessageWriter<Stirs>,
 ) {
-    for (bike, velocity, mut tracks) in &mut bikes {
-        let half = bike::heading(bike) * (bike::WHEELBASE / 2.0);
-        let wheels = [bike.translation + half, bike.translation - half];
+    for (bike, velocity, mut tracks, fitted) in &mut bikes {
+        let wheels = bike::wheels(bike, bike::kind_of(fitted));
         tracks.follow(wheels, wheel(velocity.length()), &mut stirs);
     }
 }

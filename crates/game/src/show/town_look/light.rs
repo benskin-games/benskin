@@ -205,7 +205,13 @@ impl Look {
             return Reach { middle, ..super::detailed::REACH };
         }
         if self != self.plain() {
-            return super::detailed::REACH;
+            let reach = super::detailed::REACH;
+            if !self.plain().is_textured() {
+                return reach;
+            }
+            // The low things of the port and the small houses of the mosque are gone earlier.
+            let Reach { middle, .. } = self.plain().reach_from_afar(level);
+            return Reach { middle: middle.min(reach.middle), ..reach };
         }
         if self.is_spread_goods() {
             return goods_look::reach(level);
@@ -240,6 +246,9 @@ impl Look {
                 Level::Light if is_yard => Reach { whole: 0.2, middle: 30.0 },
                 Level::Least => Reach { whole: 6.0, middle: 28.0 },
                 Level::Light => Reach { whole: 6.5, middle: 30.0 },
+                Level::Medium if matches!(self, Self::Vehicle(it) if it.has_three_wheels()) => {
+                    Reach { whole: 14.0, middle: 110.0 }
+                }
                 Level::Medium => Reach { whole: 25.0, middle: 110.0 },
                 Level::Strong => Reach { whole: 60.0, middle: 250.0 },
                 Level::Full => Reach { whole: 120.0, middle: 500.0 },
@@ -339,6 +348,7 @@ impl Look {
             )
         );
         let is_stall = matches!(self, Self::Building(BuildingKind::Stall, _));
+        let is_on_stilts = matches!(self, Self::Building(BuildingKind::StiltHouse, _));
         let is_pole = matches!(self, Self::Object(ObjectKind::PowerPole | ObjectKind::BrokenLamp));
         match (level, self.is_small()) {
             // Two of them can face each other across a street, with 2,000 triangles each, and two
@@ -358,6 +368,8 @@ impl Look {
             // Many of them stand close together, with up to 4,500 triangles each.
             (Level::Medium, true) => Reach { whole: 20.0, middle: 85.0 },
             (Level::Medium, false) if is_stall => Reach { whole: 20.0, middle: 130.0 },
+            // On a lake nothing stands in front of the houses, so many show at once.
+            (Level::Medium, false) if is_on_stilts => Reach { whole: 30.0, middle: 90.0 },
             // Close by, a house has 12,000 triangles.
             (Level::Medium, false) => Reach { whole: 42.0, middle: 130.0 },
             (Level::Strong, true) => Reach { whole: 80.0, middle: 250.0 },

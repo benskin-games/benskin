@@ -26,6 +26,7 @@ mod bike;
 mod clients;
 mod command;
 mod crash;
+mod fish;
 mod map;
 mod place;
 mod police;
@@ -75,6 +76,7 @@ const MODULES: &[Module] = &[
     Module { name: "client", what: "Who rides or waits", units: clients::UNITS },
     Module { name: "crash", what: "The bike rides into something by itself", units: crash::UNITS },
     Module { name: "crossing", what: "Who crosses the street", units: street::CROSSINGS },
+    Module { name: "fish", what: "The former minister in the river", units: fish::UNITS },
     Module { name: "map", what: "The large map of the country", units: map::UNITS },
     Module { name: "people", what: "Those who live in the town", units: street::PEOPLE },
     Module { name: "place", what: "Where the ride starts", units: place::UNITS },
@@ -105,6 +107,9 @@ pub fn main() -> AppExit {
             let mut app = app::build(store);
             if let Some(platform) = options.platform {
                 app.world_mut().resource_mut::<crate::quality::QualityChoice>().platform = platform;
+            }
+            if let Some(sharpness) = options.sharpness {
+                app.insert_resource(sharpness);
             }
             stage(&mut app, unit, options.map, |scene| options.change(scene));
             app.add_systems(

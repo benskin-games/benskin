@@ -65,7 +65,9 @@ pub(super) struct Made {
 
 /// Makes the meshes of `look`, with pauses.
 pub(super) async fn make(look: Look, mut raw: Raw) -> Made {
-    let detailed = raw.textured.take_if(|_| look != look.plain());
+    // One whose plain model wears a picture too only takes other files.
+    let is_apart = look != look.plain() && !look.plain().is_textured();
+    let detailed = raw.textured.take_if(|_| is_apart);
     let made = make_plain(look.plain(), raw).await;
     match detailed {
         Some(detailed) => in_detail(made, detailed).await,
@@ -246,6 +248,10 @@ async fn with_its_texture(raw: Option<RawTextured>, far: Soup) -> Made {
         smooth::round_off(&mut rolling.frame, ROUND);
         work::pause().await;
         smooth::round_off(&mut rolling.wheel, ROUND);
+        if let Some(front) = &mut rolling.front {
+            work::pause().await;
+            smooth::round_off(front, ROUND);
+        }
         made.rolling = Some(rolling);
     }
     made

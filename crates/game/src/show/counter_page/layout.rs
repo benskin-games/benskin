@@ -117,6 +117,11 @@ pub(super) fn build(mut commands: Commands, assets: &AssetServer) {
             Cards,
             ChildOf(screen),
             Node {
+                display: Display::Grid,
+                grid_auto_rows: GridTrack::minmax(
+                    MinTrackSizingFunction::Px(0.0),
+                    MaxTrackSizingFunction::Fraction(1.0),
+                ),
                 flex_grow: 1.0,
                 flex_shrink: 1.0,
                 min_height: px(0),
@@ -174,11 +179,14 @@ fn build_card<W: Bundle, F: Bundle>(
         Item::Umbrella => "icons/umbrella.png",
         Item::Padlock => "icons/padlock.png",
         Item::Finish => "icons/finish.png",
+        Item::TrailBike => "icons/trail.png",
+        Item::Scooter => "icons/scooter.png",
+        Item::Giant => "icons/giant.png",
+        Item::Keke => "icons/keke.png",
+        Item::Cargo => "icons/cargo.png",
     };
     let card = Node {
-        // The three cards share the room, whatever their words need.
-        flex_grow: 1.0,
-        flex_basis: px(0),
+        // The cards share the room, whatever their words need.
         min_width: px(0),
         min_height: px(0),
         max_height: px(HIGHEST),

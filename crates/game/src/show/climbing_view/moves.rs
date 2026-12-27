@@ -85,13 +85,17 @@ const DRIVER_IN_FRONT: Over = Over {
 };
 
 /// From 0 before `from` to 1 after `to`, slow at both ends.
-fn ramp(share: f32, from: f32, to: f32) -> f32 {
+pub(super) fn ramp(share: f32, from: f32, to: f32) -> f32 {
     let share = ((share - from) / (to - from)).clamp(0.0, 1.0);
     share * share * (3.0 - 2.0 * share)
 }
 
 /// Goes through these places, one after the other, and cuts the corners.
-fn through<const N: usize>(from: Vec3, places: [(Vec3, f32, f32); N], share: f32) -> Vec3 {
+pub(super) fn through<const N: usize>(
+    from: Vec3,
+    places: [(Vec3, f32, f32); N],
+    share: f32,
+) -> Vec3 {
     places.into_iter().fold(from, |at, (to, starts, ends)| at.lerp(to, ramp(share, starts, ends)))
 }
 
@@ -110,12 +114,23 @@ fn sits_aside(seated: &Body) -> bool {
 }
 
 /// The legs and the arms, those near to where they stand first.
-fn limbs(side: f32) -> ([Limb; 2], [Limb; 2]) {
+pub(super) fn sides(side: f32) -> ([Limb; 2], [Limb; 2]) {
     if side < 0.0 {
         ([LEFT_LEG, RIGHT_LEG], [LEFT_ARM, RIGHT_ARM])
     } else {
         ([RIGHT_LEG, LEFT_LEG], [RIGHT_ARM, LEFT_ARM])
     }
+}
+
+/// The seated body with all of its joints on their way from those of the one on foot.
+pub(super) fn turn_the_rest<'a>(seated: &Body<'a>, on_foot: &Body<'_>, share: f32) -> Body<'a> {
+    let mut body = seated.clone();
+    body.turn_towards(on_foot, |bone| {
+        let is_arm =
+            ["Arm", "Hand", "Finger", "Thumb", "Shoulder"].iter().any(|it| bone.contains(it));
+        1.0 - if is_arm { ramp(share, 0.0, 0.5) } else { ramp(share, 0.1, 0.7) }
+    });
+    body
 }
 
 /// The body at this share of the way from `on_foot`, at 0, to `seated`, at 1.
@@ -125,19 +140,14 @@ pub(super) fn climb<'a>(
     way: Way,
     share: f32,
 ) -> Option<Body<'a>> {
-    let mut body = seated.clone();
-    body.turn_towards(on_foot, |bone| {
-        let is_arm =
-            ["Arm", "Hand", "Finger", "Thumb", "Shoulder"].iter().any(|it| bone.contains(it));
-        1.0 - if is_arm { ramp(share, 0.0, 0.5) } else { ramp(share, 0.1, 0.7) }
-    });
+    let mut body = turn_the_rest(seated, on_foot, share);
     if sits_aside(seated) {
         sit_down_aside(&mut body, seated, on_foot, way.side, share)?;
     } else {
         go_over(&mut body, seated, on_foot, way, share)?;
     }
 
-    let (_, [near, far]) = limbs(way.side);
+    let (_, [near, far]) = sides(way.side);
     let hold = |body: &mut Body<'a>, limb: Limb, at: Transform, share: f32| {
         let Some((now, elbow)) = body.seen(limb[2]).zip(body.points(limb)) else { return };
         let goal = Transform::from_translation(now.translation.lerp(at.translation, share))
@@ -171,7 +181,7 @@ fn go_over(
         (false, true) => CLIENT_IN_FRONT,
     };
     let (sits, stands) = (seated.seen("Hips")?, on_foot.seen("Hips")?);
-    let ([near, far], _) = limbs(side);
+    let ([near, far], _) = sides(side);
     let (ground, rest) = (on_foot.seen(near[2])?, seated.seen(near[2])?);
 
     // The foot that carries them.
@@ -283,7 +293,7 @@ fn sit_down_aside(
     body.put("Hips", Transform::from_translation(hips).with_rotation(bent * turned));
     let faces = turned * sits.rotation.inverse() * Vec3::X * side;
 
-    let ([near, far], _) = limbs(side);
+    let ([near, far], _) = sides(side);
     for (limb, late) in [(near, 0.0), (far, 0.06)] {
         let (from, to) = (on_foot.seen(limb[2])?, seated.seen(limb[2])?);
         // On the ground until the hips are on the seat. One foot comes up after the other.

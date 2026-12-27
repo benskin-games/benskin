@@ -49,7 +49,7 @@ fn every_part_of_a_road_with_houses_is_a_village_with_a_name_of_its_own() {
             }
         }
     }
-    assert_eq!(names.len(), 10);
+    assert_eq!(names.len(), 11);
 }
 
 #[test]

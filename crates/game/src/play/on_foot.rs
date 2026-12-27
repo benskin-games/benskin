@@ -4,7 +4,10 @@
 //! and loses patience.
 
 use avian3d::prelude::*;
-use benskin_sim::on_foot::{Push, RUNNING_SPEED, WALKING_SPEED, next_velocity};
+use benskin_sim::{
+    climb::Room,
+    on_foot::{Push, RUNNING_SPEED, WALKING_SPEED, next_velocity},
+};
 use bevy::{
     ecs::{query::QueryFilter, system::SystemParam},
     prelude::*,
@@ -12,7 +15,7 @@ use bevy::{
 
 use crate::{
     bar::AtTheBar,
-    bike::{self, Bike},
+    bike::{self, Bike, Fitted},
     bike_motion::OnStand,
     busy::Busy,
     client::{self, Client},
@@ -34,10 +37,8 @@ pub const HEIGHT: f32 = 1.75;
 pub(crate) const STOPPED: f32 = 0.1;
 /// How far from the middle of the bike he can get on, in metres.
 const REACH: f32 = 2.2;
-/// Where he can get off, from the middle of the bike, in metres: right is positive, then back. The
-/// first place without anything in the way wins, and most riders get off on the left.
-const BESIDE: [Vec2; 4] =
-    [Vec2::new(-0.75, 0.0), Vec2::new(0.75, 0.0), Vec2::new(0.0, 1.5), Vec2::new(0.0, -1.5)];
+/// How much nearer than whoever goes around the bike he can get off behind it or before it, in metres.
+const NEARER: f32 = 0.1;
 /// Room between the ground and the shape that looks for something in the way, in metres: an uneven
 /// road is not in the way.
 const OVER_THE_GROUND: f32 = 0.35;
@@ -78,7 +79,7 @@ pub enum Seat {
 }
 
 type OnTheBike = (With<Bike>, Without<OnFoot>);
-type Ridden = (Entity, &'static Transform, &'static LinearVelocity);
+type Ridden = (Entity, &'static Transform, &'static LinearVelocity, &'static Fitted);
 
 /// The player: on the bike, or on foot. `F` tells them apart from whatever else a system moves.
 #[derive(SystemParam)]
@@ -122,6 +123,13 @@ pub(crate) fn offer(bike: &Transform, speed: f32, walker: Option<&Transform>) ->
     }
 }
 
+/// Where he can get off, from the middle of the bike, in metres: right is positive, then back. The
+/// first place without anything in the way wins, and most riders get off on the left.
+fn places(room: Room) -> [Vec2; 4] {
+    let (beside, away) = (room.beside, room.around - NEARER);
+    [Vec2::new(-beside, 0.0), Vec2::new(beside, 0.0), Vec2::new(0.0, away), Vec2::new(0.0, -away)]
+}
+
 /// Lets the driver leave the bike and come back.
 pub struct OnFootPlugin;
 
@@ -147,8 +155,8 @@ pub(crate) fn standing(shape: &Shape, x: f32, z: f32) -> Vec3 {
 }
 
 type Walker = (Entity, &'static Transform, AnyBusy);
-/// A kick needs the same leg.
-type CanGetOff = (OnTheBike, Without<Knocked>, Without<Kicks>);
+/// A kick needs the same leg. In deep water, the bike would stay on the bed of the river.
+type CanGetOff = (OnTheBike, Without<Knocked>, Without<Kicks>, Without<Sinks>);
 
 fn change_seat(
     mut commands: Commands,
@@ -163,7 +171,8 @@ fn change_seat(
     if asked.read().count() == 0 {
         return;
     }
-    let (bike, place, velocity) = *bike;
+    let (bike, place, velocity, fitted) = *bike;
+    let room = Room::of(fitted.0.rides());
     let walker = walker.map(|walker| *walker);
     if walker.is_some_and(|(.., (works, kicks))| works || kicks) {
         return;
@@ -171,15 +180,15 @@ fn change_seat(
     match offer(place, velocity.length(), walker.map(|walker| walker.1)) {
         Some(Seat::GetOff) => {
             let filter = SpatialQueryFilter::from_excluded_entities([bike]);
-            let room = Collider::capsule(RADIUS, HEIGHT - 2.0 * RADIUS - OVER_THE_GROUND);
+            let stands = Collider::capsule(RADIUS, HEIGHT - 2.0 * RADIUS - OVER_THE_GROUND);
             let is_free = |at: &Vec3| {
                 let middle = *at + Vec3::Y * OVER_THE_GROUND / 2.0;
-                let there = spatial.shape_intersections(&room, middle, Quat::IDENTITY, &filter);
+                let there = spatial.shape_intersections(&stands, middle, Quat::IDENTITY, &filter);
                 there.into_iter().all(|it| sensors.contains(it))
             };
             let ahead = bike::heading(place);
             let beside = |at: Vec2| place.translation + *place.right() * at.x - ahead * at.y;
-            let places = BESIDE.map(beside).map(|at| standing(&shape, at.x, at.z));
+            let places = places(room).map(beside).map(|at| standing(&shape, at.x, at.z));
             let Some(at) = places.into_iter().find(is_free) else {
                 info!("there is no room to get off the bike");
                 return;
@@ -187,7 +196,7 @@ fn change_seat(
             let view = (-ahead.x).atan2(-ahead.z);
             commands.entity(bike).insert((OnStand, RigidBody::Static, LinearVelocity::ZERO));
             commands.spawn((
-                (Climbs::driver((bike, place), at, true), hands_full()),
+                (Climbs::driver((bike, place), room, at, true), hands_full()),
                 Name::new("Driver on foot"),
                 OnFoot { view },
                 RigidBody::Dynamic,
@@ -202,7 +211,7 @@ fn change_seat(
         }
         Some(Seat::GetOn) => {
             if let Some((walker, at, _)) = walker {
-                let climbs = Climbs::driver((bike, place), at.translation, false);
+                let climbs = Climbs::driver((bike, place), room, at.translation, false);
                 commands.entity(walker).insert((climbs, hands_full()));
             }
         }
@@ -334,7 +343,7 @@ mod tests {
     #[test]
     fn he_gets_on_only_next_to_the_bike_wherever_he_got_off() {
         let bike = Transform::default();
-        for at in BESIDE {
+        for at in places(Room::BIKE) {
             let walker = Transform::from_xyz(at.x, 0.4, at.y);
             assert_eq!(offer(&bike, 0.0, Some(&walker)), Some(Seat::GetOn));
         }

@@ -3,6 +3,7 @@
 
 use crate::{
     Outcome,
+    bike_kind::BikeKind,
     shop::{Item, Kit},
     tariffs::Tariffs,
     wallet::{Pays, Wallet},
@@ -33,6 +34,19 @@ impl Loan {
         self != Self::None
     }
 
+    /// Whether this thing waits at the scrapyard, on the driver's own bike or beside it.
+    #[must_use]
+    pub fn keeps(self, item: Item) -> bool {
+        matches!(self, Self::OldBike { waits } if waits.has(item))
+    }
+
+    /// The same for a driver on this kind of bike: the owner lends an old taxi, never
+    /// another bike.
+    #[must_use]
+    pub fn on(self, kind: BikeKind) -> Self {
+        if kind == BikeKind::Taxi { self } else { Self::None }
+    }
+
     /// Share of the top speed that the bike still reaches.
     #[must_use]
     pub fn top_speed(self) -> f32 {
@@ -56,8 +70,13 @@ impl Loan {
         wallet: &mut Wallet,
         tariffs: &Tariffs,
     ) -> Outcome {
-        if !self.is_old() {
-            *self = Self::OldBike { waits: *kit };
+        match self {
+            Self::None => *self = Self::OldBike { waits: *kit },
+            // The bikes that he bought in the meantime wait beside his usual one.
+            Self::OldBike { waits } => {
+                let bikes = Item::ALL.into_iter().filter(|it| it.bike().is_some() && kit.has(*it));
+                *waits = bikes.fold(*waits, Kit::with).on(waits.rides());
+            }
         }
         *kit = Kit::default();
         let paid = tariffs.theft.lent_bike;
@@ -84,7 +103,8 @@ impl Loan {
             return None;
         }
         *self = Self::None;
-        *kit = Item::ALL.into_iter().filter(|&item| waits.has(item)).fold(*kit, Kit::with);
+        let both = Item::ALL.into_iter().filter(|&item| waits.has(item)).fold(*kit, Kit::with);
+        *kit = both.on(waits.rides());
         Some(Outcome { paid, delay: tariffs.time.shop_visit, ..Outcome::default() })
     }
 }
@@ -137,5 +157,41 @@ mod tests {
         kit = kit.with(Item::Padlock);
         loan.lose_the_bike(&mut kit, &mut wallet, &tariffs);
         assert_eq!((loan, kit), (Loan::OldBike { waits: own }, Kit::default()));
+    }
+
+    #[test]
+    fn a_stolen_trail_bike_always_comes_back_with_the_usual_one() {
+        let tariffs = tariffs();
+        let rich = Wallet { cash: 1_000_000, mobile: 0 };
+        for before in [true, false] {
+            let (mut kit, mut loan, mut wallet) = (Kit::default(), Loan::default(), rich);
+            if before {
+                kit = kit.with(Item::TrailBike);
+            }
+            loan.lose_the_bike(&mut kit, &mut wallet, &tariffs);
+            assert_eq!(kit, Kit::default());
+            if !before {
+                kit = kit.with(Item::TrailBike);
+                assert!(!loan.on(kit.rides()).is_old(), "his own new bike is not slow");
+                loan.lose_the_bike(&mut kit, &mut wallet, &tariffs);
+            }
+            assert!(loan.buy_back(Pays::Cash, &mut kit, &mut wallet, &tariffs).is_some());
+            assert!(kit.has(Item::TrailBike), "bought before the first theft: {before}");
+            // He rides again what he rode when the first thief came.
+            assert_eq!(kit.rides() == BikeKind::Trail, before);
+        }
+    }
+
+    #[test]
+    fn a_thief_never_makes_one_of_three_bikes_disappear() {
+        let tariffs = tariffs();
+        let mut wallet = Wallet { cash: 1_000_000, mobile: 0 };
+        let (mut kit, mut loan) = (Kit::default().with(Item::TrailBike), Loan::default());
+        loan.lose_the_bike(&mut kit, &mut wallet, &tariffs);
+        kit = kit.with(Item::Scooter);
+        loan.lose_the_bike(&mut kit, &mut wallet, &tariffs);
+        assert!(loan.keeps(Item::TrailBike) && loan.keeps(Item::Scooter));
+        assert!(loan.buy_back(Pays::Cash, &mut kit, &mut wallet, &tariffs).is_some());
+        assert_eq!(kit, Kit::default().with(Item::Scooter).with(Item::TrailBike));
     }
 }

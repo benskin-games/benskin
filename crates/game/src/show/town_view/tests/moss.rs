@@ -89,8 +89,8 @@ fn detailed() -> HashMap<Look, [Mesh; 2]> {
     app.cleanup();
     app.update();
     let looks: Vec<Look> = Look::all()
-        .filter(|look| has_an_old_roof(*look))
         .map(|look| look.on(Level::Full))
+        .filter(|look| has_an_old_roof(*look))
         .filter(|look| *look != look.plain())
         .collect();
     // Only these stand on the map, all beside the player.

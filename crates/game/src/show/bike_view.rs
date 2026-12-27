@@ -6,19 +6,16 @@
 
 use std::f32::consts::FRAC_PI_2;
 
-use benskin_sim::quality::Level;
+use benskin_sim::{bike_kind::BikeKind, quality::Level};
 use bevy::{prelude::*, world_serialization::WorldInstanceReady};
 
 use crate::{
-    bike::{self, Bike},
+    bike::{self, Bike, Fitted},
+    bike_motion::Frame,
     driver_view::Astride,
     quality::{self, QualityChoice},
     view::{CHARCOAL, CREAM, DRIVER_SIZE, RIPE_PLANTAIN, body_mesh, painted},
 };
-
-/// The bike with all its parts, and the same parts with fewer triangles.
-const WHOLE_MODEL: &str = "models/player-bike.glb";
-pub(crate) const LIGHT_MODEL: &str = "models/player-bike-light.glb";
 
 /// Middle of the two axles along the model, which looks towards `-x`, in metres.
 pub(crate) const BETWEEN_THE_AXLES: f32 = -0.059;
@@ -44,12 +41,35 @@ pub struct BikeModel;
 
 /// The file that a [`BikeModel`] shows.
 #[derive(Component, Debug, Clone, Copy, PartialEq, Eq)]
-pub struct BikeFile(pub &'static str);
+pub struct BikeFile {
+    /// Which bike it is.
+    pub kind: BikeKind,
+    /// Whether it has the same parts with fewer triangles.
+    pub is_light: bool,
+}
 
 impl BikeFile {
     /// The bike is always close to the camera, so only the slowest devices get the light one.
-    fn of(level: Level) -> Self {
-        Self(if level <= Level::Light { LIGHT_MODEL } else { WHOLE_MODEL })
+    fn of(kind: BikeKind, level: Level) -> Self {
+        Self { kind, is_light: level <= Level::Light }
+    }
+
+    /// Where it is among the assets.
+    pub(crate) fn path(self) -> &'static str {
+        match (self.kind, self.is_light) {
+            (BikeKind::Taxi, false) => "models/player-bike.glb",
+            (BikeKind::Taxi, true) => "models/player-bike-light.glb",
+            (BikeKind::Trail, false) => "models/player-trail.glb",
+            (BikeKind::Trail, true) => "models/player-trail-light.glb",
+            (BikeKind::Scooter, false) => "models/player-scooter.glb",
+            (BikeKind::Scooter, true) => "models/player-scooter-light.glb",
+            (BikeKind::Giant, false) => "models/player-giant.glb",
+            (BikeKind::Giant, true) => "models/player-giant-light.glb",
+            (BikeKind::Keke, false) => "models/player-keke.glb",
+            (BikeKind::Keke, true) => "models/player-keke-light.glb",
+            (BikeKind::Cargo, false) => "models/player-cargo.glb",
+            (BikeKind::Cargo, true) => "models/player-cargo-light.glb",
+        }
     }
 }
 
@@ -91,10 +111,7 @@ pub struct BikeViewPlugin;
 
 impl Plugin for BikeViewPlugin {
     fn build(&self, app: &mut App) {
-        app.add_systems(
-            Update,
-            (show, change_the_model.run_if(resource_exists_and_changed::<QualityChoice>)),
-        );
+        app.add_systems(Update, (show, change_the_model.run_if(another_model_may_be_wanted)));
     }
 }
 
@@ -104,12 +121,13 @@ fn show(
     mut meshes: ResMut<Assets<Mesh>>,
     mut materials: ResMut<Assets<StandardMaterial>>,
     choice: Option<Res<QualityChoice>>,
-    bikes: Query<Entity, Added<Bike>>,
+    bikes: Query<(Entity, &Fitted), Added<Bike>>,
 ) {
-    let file = BikeFile::of(quality::now(choice));
+    let level = quality::now(choice);
     // The model and the boxes look towards `-x`, and the bike towards `-z`.
     let turned = Quat::from_rotation_y(-FRAC_PI_2);
-    for bike in &bikes {
+    for (bike, fitted) in &bikes {
+        let file = BikeFile::of(fitted.0.rides(), level);
         let paint = MeshMaterial3d(materials.add(Color::WHITE));
         let mut part = |name: &'static str, mesh: Mesh, place: Vec3| {
             let look = (Mesh3d(meshes.add(mesh)), paint.clone());
@@ -150,22 +168,33 @@ fn model(file: BikeFile, assets: &AssetServer) -> impl Bundle {
         Name::new("Bike model"),
         BikeModel,
         file,
-        WorldAssetRoot(assets.load(GltfAssetLabel::Scene(0).from_asset(file.0))),
+        WorldAssetRoot(assets.load(GltfAssetLabel::Scene(0).from_asset(file.path()))),
         Transform::from_xyz(0.0, 0.0, -BETWEEN_THE_AXLES)
             .with_rotation(Quat::from_rotation_y(-FRAC_PI_2)),
     )
 }
 
-/// Loads the other model when the player picks another quality. The old one shows until then.
+/// Whether the player picked another quality, or something changed on the bike.
+fn another_model_may_be_wanted(
+    choice: Option<Res<QualityChoice>>,
+    fitted: Query<(), (With<Bike>, Changed<Fitted>)>,
+) -> bool {
+    choice.is_some_and(|choice| choice.is_changed()) || !fitted.is_empty()
+}
+
+/// Loads the model of another quality or of another bike. The old one shows until then.
 fn change_the_model(
     mut commands: Commands,
     assets: Res<AssetServer>,
-    choice: Res<QualityChoice>,
-    looks: Query<(Entity, &Children), With<BikeLook>>,
+    choice: Option<Res<QualityChoice>>,
+    bikes: Query<&Fitted, With<Bike>>,
+    looks: Query<(Entity, &Children, &ChildOf), With<BikeLook>>,
     models: Query<(&BikeFile, Has<HasParts>)>,
 ) {
-    let wanted = BikeFile::of(choice.level());
-    for (look, children) in &looks {
+    let level = quality::now(choice);
+    for (look, children, bike) in &looks {
+        let Ok(fitted) = bikes.get(bike.parent()) else { continue };
+        let wanted = BikeFile::of(fitted.0.rides(), level);
         // A model that still loads and that nobody wants any more would replace the right one.
         for child in children.iter() {
             if models.get(child).is_ok_and(|(file, is_ready)| !is_ready && *file != wanted) {
@@ -196,7 +225,7 @@ fn wheel_mesh() -> Mesh {
 
 type IsABox = (With<Driver>, Without<Astride>);
 
-/// What the new model takes the place of: the boxes, or the model of another quality.
+/// What the new model takes the place of: the boxes, or the model of another quality or bike.
 type Replaced = Or<(With<BikeBoxes>, With<BikeModel>)>;
 
 /// Once the model shows, only the driver can still be a box. A model before this one leaves too.
@@ -206,6 +235,7 @@ fn leave_only_the_driver(
     parents: Query<&ChildOf>,
     boxes: Query<(Entity, &ChildOf), Replaced>,
     drivers: Query<(Entity, &ChildOf), IsABox>,
+    files: Query<&BikeFile>,
 ) {
     commands.entity(ready.entity).insert(HasParts);
     let Ok(look) = parents.get(ready.entity).map(ChildOf::parent) else { return };
@@ -215,6 +245,9 @@ fn leave_only_the_driver(
         }
     }
     let Ok(bike) = parents.get(look).map(ChildOf::parent) else { return };
+    if let Ok(file) = files.get(ready.entity) {
+        commands.entity(bike).insert(Frame::of(file.kind));
+    }
     for (driver, _) in drivers.iter().filter(|(_, child)| child.parent() == bike) {
         commands.entity(driver).insert(driver_on(DRIVER_SEAT));
     }

@@ -20,6 +20,7 @@ use crate::{
 };
 
 mod coast;
+mod lake;
 mod sheet;
 
 use sheet::Sheet;

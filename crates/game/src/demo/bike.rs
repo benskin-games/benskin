@@ -1,5 +1,6 @@
 use avian3d::prelude::LinearVelocity;
 use benskin_sim::{
+    bike_kind::BikeKind,
     crossing::Kind,
     dirt::Dirt,
     parts::{Broken, Part},
@@ -13,9 +14,11 @@ use super::{AfterTheScene, Scene, Stage, Unit, place::beside_a_washer, ready::is
 use crate::{
     bike::{self, Bike},
     camera::CameraMode,
+    counter::AtTheCounter,
     crossing::add_party,
     flight::StandAsked,
     ground::{Shape, Town},
+    look::Device,
     on_foot::ChangeSeat,
     riders::Traffic,
     soiled::{DriverShoes, Soiled},
@@ -86,6 +89,18 @@ pub(super) const UNITS: &[Unit] = &[
         stand_all_the_time(app, scene);
         app.add_systems(FixedUpdate, jump.before(bike::drive).run_if(is_ready));
     }),
+    unit(
+        "jump-alone",
+        "On a touchscreen, the driver stands up by himself for the jump",
+        |app, scene| {
+            scene.speed = Some(JUMPS_AT);
+            scene.client = None;
+            let touch = |mut device: ResMut<Device>| _ = device.set_if_neq(Device::Touch);
+            app.add_systems(Stage, from_the_side.in_set(AfterTheScene))
+                .add_systems(FixedPreUpdate, touch.run_if(is_ready))
+                .add_systems(FixedUpdate, jump.before(bike::drive).run_if(is_ready));
+        },
+    ),
     unit("muddy", "Mud of the street on the bike and on the shoes", |app, _| {
         app.add_systems(Stage, muddy.in_set(AfterTheScene));
     }),
@@ -102,6 +117,32 @@ pub(super) const UNITS: &[Unit] = &[
     unit("finish", "The luxurious finish", |_, scene| {
         scene.kit = Kit::default().with(Item::Finish);
     }),
+    unit("trail", "The tall bike with coarse tyres and long springs", |_, scene| {
+        scene.kit = Kit::default().on(BikeKind::Trail);
+    }),
+    unit("scooter", "The light scooter with small wheels", |_, scene| {
+        scene.kit = Kit::default().on(BikeKind::Scooter);
+    }),
+    unit("giant", "The long bike for six clients", |_, scene| {
+        scene.kit = Kit::default().on(BikeKind::Giant);
+    }),
+    unit("keke", "The yellow tricycle with a roof", |app, scene| {
+        scene.kit = Kit::default().on(BikeKind::Keke);
+        app.add_systems(Stage, from_the_side.in_set(AfterTheScene));
+    }),
+    unit("cargo", "The blue tricycle with a steel box for heavy loads", |app, scene| {
+        scene.kit = Kit::default().on(BikeKind::Cargo);
+        app.add_systems(Stage, from_the_side.in_set(AfterTheScene));
+    }),
+    unit("shop", "The counter that sells other bikes and swaps them", |app, scene| {
+        scene.money = 150_000;
+        let stop = |mut there: MessageWriter<AtTheCounter>, mut was: Local<bool>| {
+            if !std::mem::replace(&mut *was, true) {
+                there.write(AtTheCounter);
+            }
+        };
+        app.add_systems(FixedUpdate, stop.run_if(is_ready));
+    }),
     unit("old", "The old bike that the owner lends", |app, _| {
         let lend = |mut lent: Single<&mut Lent, With<Bike>>| {
             lent.0 = Loan::OldBike { waits: Kit::default() };
@@ -110,7 +151,7 @@ pub(super) const UNITS: &[Unit] = &[
     }),
 ];
 
-fn from_the_side(mode: Option<ResMut<CameraMode>>) {
+pub(super) fn from_the_side(mode: Option<ResMut<CameraMode>>) {
     if let Some(mut mode) = mode {
         *mode = CameraMode::ThreeQuarter;
     }

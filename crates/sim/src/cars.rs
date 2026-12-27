@@ -12,17 +12,22 @@ pub use lane::{Lane, appears, appears_in_view, lanes, turns};
 
 /// What drives, in this order, again and again. Each one leaves half of the road free. Those that
 /// a low level shows come first, and most cars of a town are taxis.
-pub const DRIVES: [VehicleKind; 10] = [
+pub const DRIVES: [VehicleKind; 15] = [
     VehicleKind::Taxi,
     VehicleKind::Minibus,
     VehicleKind::Car,
     VehicleKind::Taxi,
+    VehicleKind::Keke,
+    VehicleKind::Tricycle,
     VehicleKind::Taxi,
     VehicleKind::Pickup,
     VehicleKind::Hatchback,
+    VehicleKind::SandTricycle,
     VehicleKind::Taxi,
     VehicleKind::StationWagon,
+    VehicleKind::Keke,
     VehicleKind::Truck,
+    VehicleKind::GoodsTricycle,
 ];
 
 /// From the middle of the road to the middle of a car.

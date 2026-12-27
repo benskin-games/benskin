@@ -8,6 +8,7 @@ pub mod grass;
 
 pub mod arena;
 pub mod bandit;
+pub mod bike_kind;
 pub mod breakage;
 pub mod bystander;
 pub mod cars;
@@ -59,6 +60,7 @@ pub mod reaction;
 pub mod region;
 pub mod relief;
 pub mod riding;
+pub mod riverside;
 pub mod runaway;
 pub mod scrapyards;
 pub mod seeds;

@@ -14,6 +14,7 @@ use crate::{
     bike_mirrors::LooksBack,
     daylight::STREET_LAMP,
     mirror::{Eye, only_behind},
+    redraw::Redraw,
     travel::Stays,
 };
 
@@ -108,7 +109,8 @@ pub(crate) struct GlowPlugin;
 impl Plugin for GlowPlugin {
     fn build(&self, app: &mut App) {
         // After everything has its place for this frame, or a glow would trail behind its lamp.
-        app.add_systems(Startup, prepare)
+        app.add_message::<AssetEvent<Mesh>>()
+            .add_systems(Startup, prepare)
             .add_systems(PostUpdate, (draw, draw_behind).after(TransformSystems::Propagate));
     }
 }
@@ -227,23 +229,23 @@ type Glows<'w, 's> =
 fn draw(
     camera: Single<&Transform, Eye>,
     glows: Glows,
-    mut meshes: ResMut<Assets<Mesh>>,
+    mut redraw: Redraw,
     drawn: Single<(&Mesh3d, &mut Visibility), With<Drawn>>,
 ) {
     let (mesh, visibility) = drawn.into_inner();
-    show(&camera, &glows, &mut meshes, mesh, visibility);
+    show(&camera, &glows, &mut redraw, mesh, visibility);
 }
 
 fn draw_behind(
     camera: Single<(&Transform, &Camera), With<LooksBack>>,
     glows: Glows,
-    mut meshes: ResMut<Assets<Mesh>>,
+    mut redraw: Redraw,
     drawn: Single<(&Mesh3d, &mut Visibility), With<DrawnBehind>>,
 ) {
     let (place, camera) = *camera;
     if camera.is_active {
         let (mesh, visibility) = drawn.into_inner();
-        show(place, &glows, &mut meshes, mesh, visibility);
+        show(place, &glows, &mut redraw, mesh, visibility);
     }
 }
 
@@ -251,7 +253,7 @@ fn draw_behind(
 fn show(
     camera: &Transform,
     glows: &Glows,
-    meshes: &mut Assets<Mesh>,
+    redraw: &mut Redraw,
     mesh: &Mesh3d,
     mut visibility: Mut<Visibility>,
 ) {
@@ -263,8 +265,7 @@ fn show(
         return;
     }
     visibility.set_if_neq(Visibility::Inherited);
-    // The handle is ours, so the mesh is always there.
-    let _ = meshes.insert(mesh.id(), shapes.mesh());
+    redraw.put(mesh, shapes.mesh());
 }
 
 #[cfg(test)]

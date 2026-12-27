@@ -82,6 +82,7 @@ impl Relief {
         let built = self.waters.built_near(x, z, EDGE_SEEN);
         let paving = paving(&roads);
         let road = match built {
+            _ if self.waters.has_a_deck_at(x, z) => (-EDGE_SEEN, -1.0),
             Some(Built { kind: BridgeKind::Wood, inside: 0.0.., .. }) => (-EDGE_SEEN, -1.0),
             Some(Built { kind: BridgeKind::Wood, .. }) | None => (asphalt, paving),
             Some(Built { kind, inside, most }) => {

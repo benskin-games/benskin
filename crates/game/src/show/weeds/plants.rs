@@ -1,6 +1,6 @@
 //! The triangles of the grass, the weeds and the stones of one square.
 
-use std::f32::consts::{PI, TAU};
+use std::f32::consts::TAU;
 
 use benskin_sim::{
     map::Area,
@@ -28,6 +28,10 @@ const STONES: f32 = 14.0;
 const MOWN: (f32, f32) = (0.12, 0.27);
 /// Where the leaves are dry, their colour goes this much towards that of straw.
 const DRIEST: f32 = 0.75;
+/// Tufts of a lawn are not made for places that are further apart than this, in metres.
+const WIDEST: f32 = 0.6;
+/// How deep the foot of a tuft is in the ground, in metres.
+const SINKS: f32 = 0.02;
 const STRAW: Color = Color::srgb_u8(0x9c, 0x98, 0x4e);
 
 /// The triangles of a square of plants.
@@ -95,8 +99,8 @@ impl Plants {
         self.corners.len() as u32 - 1
     }
 
-    /// Pictures of grass that cross each other. The thicker the grass around it, the higher.
-    fn tuft(&mut self, foot: Vec3, thick: f32, growth: Growth, rng: &mut fastrand::Rng) {
+    /// Pictures of grass that open to all sides. The thicker the grass around it, the higher.
+    pub(super) fn tuft(&mut self, foot: Vec3, thick: f32, growth: Growth, rng: &mut fastrand::Rng) {
         let kind = rng.f32();
         let is_rich = growth.kind == Kind::Rich;
         // Its height and its width, in metres.
@@ -107,8 +111,7 @@ impl Plants {
         } else if is_rich && kind > 0.86 {
             (Cell::Weed, 0.3, 0.55)
         } else if is_rich && kind > 0.3 {
-            // Wider than the way to the next one, so that together they cover the ground.
-            (Cell::Lawn, 0.12 + 0.14 * thick, 1.5 * growth.apart)
+            (Cell::Lawn, 0.18 + 0.16 * thick, 0.45 + 0.2 * thick)
         } else {
             (Cell::Grass, 0.2 + 0.24 * thick, 0.6 + 0.25 * thick)
         };
@@ -119,88 +122,69 @@ impl Plants {
         let dries = if matches!(cell, Cell::Grass | Cell::Lawn) { DRIEST } else { 0.0 };
         let dry = dries * rng.f32() * rng.f32();
         let color = LinearRgba::WHITE.mix(&dried(), dry) * (0.85 + 0.35 * rng.f32());
-        if cell == Cell::Lawn || !is_rich {
-            self.pictures(foot, (cell, size), color, 0.15, growth.pictures, rng);
-        } else {
-            self.cone(foot, (cell, size), color, rng);
-        }
+        // The low ones lie more, the high ones and the flowers stand.
+        let (leans, count) = match cell {
+            Cell::Lawn => ((0.35, 0.9), growth.pictures),
+            _ if is_rich => ((0.4, 0.8), 3),
+            _ => ((0.3, 0.7), growth.pictures),
+        };
+        self.tufts(foot, (cell, size), color, leans, count, rng);
     }
 
     /// One place of the turf. Low and high places are next to each other, as in grass that nobody
     /// cuts.
-    fn turf(&mut self, foot: Vec3, thick: f32, growth: Growth, rng: &mut fastrand::Rng) {
+    pub(super) fn turf(&mut self, foot: Vec3, thick: f32, growth: Growth, rng: &mut fastrand::Rng) {
         let high = (0.13 + 0.25 * thick) * (0.6 + 0.8 * rng.f32() * rng.f32().sqrt());
-        let size = Vec2::new(growth.apart * (0.8 + 0.8 * thick + 0.6 * rng.f32()), high);
+        let wide = growth.apart * (1.0 + 0.8 * thick + 0.6 * rng.f32());
+        // A short tuft is a small one, or it would be a strip on the bare earth at the edge.
+        let size = Vec2::new(wide.min(2.4 * high), high);
         // The sun dries thin grass first.
         let dry = 0.75 * rng.f32() * (0.25 * rng.f32() + 0.75 * (1.0 - thick)).max(0.0);
         let color = LinearRgba::WHITE.mix(&dried(), dry) * (0.8 + 0.4 * rng.f32());
-        self.pictures(foot, (Cell::Lawn, size), color, 0.8, growth.pictures, rng);
+        self.tufts(foot, (Cell::Lawn, size), color, (0.3, 0.85), growth.pictures, rng);
     }
 
     /// One place of a lawn: gardeners water it and cut it, so it is green and thick. Its blades differ
     /// in height and in shade, or it would look like a carpet.
-    fn lawn(&mut self, foot: Vec3, growth: Growth, rng: &mut fastrand::Rng) {
+    pub(super) fn lawn(&mut self, foot: Vec3, growth: Growth, rng: &mut fastrand::Rng) {
         let (low, high) = MOWN;
         let tall = rng.f32();
-        let size = Vec2::new(growth.apart * (1.1 + 0.6 * rng.f32()), low + (high - low) * tall);
+        // On a light level the next one is far away: a tuft that reaches it would be a long line.
+        let wide = growth.apart.min(WIDEST) * (1.4 + 0.6 * rng.f32());
+        let size = Vec2::new(wide, low + (high - low) * tall);
         // Little light reaches the short blades between the tall ones.
         let color = LinearRgba::WHITE * (0.72 + 0.4 * tall + 0.16 * rng.f32());
-        self.pictures(foot, (Cell::Lawn, size), color, 0.7, growth.pictures, rng);
+        self.tufts(foot, (Cell::Lawn, size), color, (0.3, 0.8), growth.pictures, rng);
     }
 
-    /// Pictures that open outwards from one foot to all sides, so that it is as full from above.
-    fn cone(
+    /// Tufts that lean out to all sides, each from a foot of its own. No two of them cross, so that nobody
+    /// sees a cross from above.
+    fn tufts(
         &mut self,
-        foot: Vec3,
+        middle: Vec3,
         (cell, size): (Cell, Vec2),
         color: LinearRgba,
-        rng: &mut fastrand::Rng,
-    ) {
-        const PICTURES: u8 = 3;
-        let (first, when) = (rng.f32() * TAU, rng.f32());
-        for picture in 0..PICTURES {
-            let turn = first + (f32::from(picture) + 0.5 * rng.f32()) * TAU / f32::from(PICTURES);
-            let (out, aside) =
-                (Vec3::new(turn.cos(), 0.0, turn.sin()), Vec3::new(-turn.sin(), 0.0, turn.cos()));
-            let aside = aside * size.x / 2.0;
-            let tip = foot + (Vec3::Y * 0.85 + out * (0.4 + 0.4 * rng.f32())) * size.y;
-            let foot = foot - Vec3::Y * 0.04;
-            let mut corner = |at: Vec3, across: f32, up: f32| {
-                let sway = [0.16 * size.y * up, when];
-                self.corner(at, color * (0.5 + 0.62 * up), cell.place(across, up), sway)
-            };
-            let [a, b] =
-                [corner(foot - aside * 0.35, 0.0, 0.0), corner(foot + aside * 0.35, 1.0, 0.0)];
-            let [c, d] = [corner(tip + aside, 1.0, 1.0), corner(tip - aside, 0.0, 1.0)];
-            self.triangles.extend([[a, b, c], [a, c, d]]);
-        }
-    }
-
-    /// Flat pictures around one foot. Their upper edge leans out by up to `leans` times their height.
-    fn pictures(
-        &mut self,
-        foot: Vec3,
-        (cell, size): (Cell, Vec2),
-        color: LinearRgba,
-        leans: f32,
+        (upright, flat): (f32, f32),
         count: u8,
         rng: &mut fastrand::Rng,
     ) {
-        // The lower edge of short grass is ragged, and the ground must not cut it straight.
-        let sinks = if cell == Cell::Lawn { 0.005 } else { 0.04 };
         let (first, when) = (rng.f32() * TAU, rng.f32());
-        for picture in 0..count {
-            let turn = first + PI * f32::from(picture) / f32::from(count);
-            let way = Vec3::new(turn.cos(), 0.0, turn.sin());
-            let aside = way * size.x / 2.0;
-            let over = Vec3::new(-way.z, 0.0, way.x) * size.y * leans * (rng.f32() * 2.0 - 1.0);
-            let (low, top) = (foot - Vec3::Y * sinks, foot + Vec3::Y * size.y + over);
+        for number in 0..count {
+            let turn = first + (f32::from(number) + 0.6 * rng.f32()) * TAU / f32::from(count);
+            let out = Vec3::new(turn.cos(), 0.0, turn.sin());
+            let aside = Vec3::new(-out.z, 0.0, out.x) * size.x;
+            let foot = middle + out * size.x * 0.12 * rng.f32() + aside * 0.4 * (rng.f32() - 0.5);
+            let leans = upright + (flat - upright) * rng.f32();
+            let tip = foot
+                + (Vec3::Y * (1.0 - 0.3 * leans) + out * leans) * size.y * (0.8 + 0.4 * rng.f32());
+            let foot = foot - Vec3::Y * SINKS;
             let mut corner = |at: Vec3, across: f32, up: f32| {
                 let sway = [0.16 * size.y * up, when];
+                let at = at + aside * (across - 0.5);
                 self.corner(at, color * (0.5 + 0.62 * up), cell.place(across, up), sway)
             };
-            let [a, b] = [corner(low - aside, 0.0, 0.0), corner(low + aside, 1.0, 0.0)];
-            let [c, d] = [corner(top + aside, 1.0, 1.0), corner(top - aside, 0.0, 1.0)];
+            let [a, b] = [corner(foot, 0.0, 0.0), corner(foot, 1.0, 0.0)];
+            let [c, d] = [corner(tip, 1.0, 1.0), corner(tip, 0.0, 1.0)];
             self.triangles.extend([[a, b, c], [a, c, d]]);
         }
     }
@@ -211,7 +195,7 @@ impl Plants {
         let color = surface_color(Surface::RedEarth)
             .to_linear()
             .mix(&LinearRgba::rgb(0.38, 0.33, 0.28), 0.4 + 0.6 * rng.f32());
-        let turn = Quat::from_rotation_y(rng.f32() * std::f32::consts::TAU);
+        let turn = Quat::from_rotation_y(rng.f32() * TAU);
         let top = foot + turn * Vec3::new(0.2, 0.75, 0.1) * size;
         let base = [(1.0, 0.0), (0.0, 0.8), (-1.1, 0.0), (0.0, -0.9)]
             .map(|(x, z)| foot + turn * Vec3::new(x, -0.1, z) * size);

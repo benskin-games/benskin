@@ -5,13 +5,12 @@ use benskin_sim::{
     climb::Side,
     comfort::{self, Comfort, Mood},
     hurry::Hurry,
-    pair,
     seeds::kind_at_turn,
 };
 use bevy::prelude::*;
 
 use crate::{
-    bike::{self, Bike},
+    bike::{self, Bike, Fitted},
     chase::Bitten,
     climbing::end_the_ride,
     good_name::Driving,
@@ -50,10 +49,13 @@ pub enum Passenger {
     ManInOpenShirt,
     /// She is about to have a baby, and has to get to the hospital.
     ExpectantMother,
+    /// He fishes, and has a score to settle with [the fish that speaks](crate::minister). He is not
+    /// among [everyone](Self::ALL): he only waits once it stole from the driver.
+    Fisherman,
 }
 
 impl Passenger {
-    /// Every passenger.
+    /// Every passenger, but for the fisherman.
     pub const ALL: [Self; 9] = [
         Self::LateStudent,
         Self::MarketTrader,
@@ -100,7 +102,8 @@ impl Passenger {
             Self::MarketTrader | Self::GoatOwner | Self::ManInCap | Self::ManInOpenShirt => {
                 Hurry::Ordinary
             }
-            Self::Grandfather => Hurry::Unhurried,
+            // To follow the river takes time.
+            Self::Grandfather | Self::Fisherman => Hurry::Unhurried,
         }
     }
 
@@ -182,14 +185,22 @@ pub(crate) fn seated(who: Passenger) -> impl Bundle {
     (Name::new("Client"), Client::default(), who, Transform::from_translation(seat()))
 }
 
+type Shakes = (
+    &'static LinearVelocity,
+    &'static Swallowed,
+    &'static Sprung,
+    Option<&'static Damage>,
+    Option<&'static Fitted>,
+);
+
 pub(crate) fn feel_the_road(
-    bike: Single<(&LinearVelocity, &Swallowed, &Sprung, Option<&Damage>), With<Bike>>,
+    bike: Single<Shakes, With<Bike>>,
     mut clients: Query<&mut Client>,
     town: Option<Res<Town>>,
     mut last_velocity: Local<Vec3>,
     mut bumped: MessageWriter<Bumped>,
 ) {
-    let (velocity, swallowed, sprung, damage) = *bike;
+    let (velocity, swallowed, sprung, damage, fitted) = *bike;
     let velocity = swallowed.of_the_wheels(velocity);
     let broken = damage.map(|damage| damage.0).unwrap_or_default();
     // The next map turns the bike, and nobody feels that.
@@ -199,7 +210,7 @@ pub(crate) fn feel_the_road(
     let changed = velocity - *last_velocity;
     // Soft springs do nothing against the brakes.
     let jolt = changed.with_y(sprung.0.felt * changed.y).length();
-    let jolt = broken.felt(pair::felt(jolt, clients.iter().count()));
+    let jolt = broken.felt(bike::kind_of(fitted).felt(jolt, clients.iter().count()));
     *last_velocity = velocity;
     for mut client in &mut clients {
         client.comfort.jolt(jolt);

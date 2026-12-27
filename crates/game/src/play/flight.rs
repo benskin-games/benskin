@@ -11,10 +11,11 @@ use benskin_sim::{
 use bevy::prelude::*;
 
 use crate::{
-    bike::{self, Bike, Wobbling},
+    bike::{self, Bike, Fitted, Wobbling},
     bike_motion::OnStand,
     ground::Shape,
     knock::Knocked,
+    look::Device,
     parts,
     springs::{Sprung, Swallowed},
 };
@@ -24,6 +25,8 @@ use crate::{
 const LEAVES: f32 = 0.1;
 /// A shorter hop changes nothing for the driver, in seconds: one of the wheels is hardly up.
 const HOPS: f32 = 0.25;
+/// How long a driver who stood up by himself waits after the landing, in seconds.
+const SETTLES: f32 = 0.3;
 
 /// Whether the player holds the control that makes the driver stand.
 #[derive(Resource, Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -56,6 +59,10 @@ pub struct Flight {
     came: Vec3,
     /// How long the springs hold a part of the last hole, in seconds.
     holds: f32,
+    /// Whether it is a jump, until the bike is steady on the ground again.
+    is_a_jump: bool,
+    /// How long the bike has been back on the ground, in seconds.
+    landed: f32,
 }
 
 impl Flight {
@@ -63,6 +70,15 @@ impl Flight {
     #[must_use]
     pub fn is_on(&self) -> bool {
         self.is_on
+    }
+
+    /// Follows a jump from its start until the bike is steady again. Says whether one starts now.
+    fn follow(&mut self, in_for_a_jump: bool, seconds: f32) -> bool {
+        self.landed = if self.is_on { 0.0 } else { self.landed + seconds };
+        let was = self.is_a_jump;
+        self.is_a_jump =
+            if self.is_on { was || in_for_a_jump } else { was && self.landed < SETTLES };
+        self.is_a_jump && !was
     }
 
     /// How the bike rides now.
@@ -87,17 +103,32 @@ impl Plugin for FlightPlugin {
     }
 }
 
-type Rides = (&'static Transform, &'static LinearVelocity, Has<OnStand>, Has<Knocked>);
+type Rides = (
+    &'static Transform,
+    &'static LinearVelocity,
+    &'static Flight,
+    Has<OnStand>,
+    Has<Knocked>,
+    Option<&'static Fitted>,
+);
+
+/// The thumbs of a player on a touchscreen are busy, so the driver stands up by himself.
+fn stands_by_himself(device: Option<Res<Device>>) -> bool {
+    device.is_some_and(|device| *device == Device::Touch)
+}
 
 fn stand_up(
     time: Res<Time>,
-    asked: Res<StandAsked>,
+    (asked, device): (Res<StandAsked>, Option<Res<Device>>),
     bike: Single<Rides, With<Bike>>,
     mut stance: ResMut<Stance>,
 ) {
-    let (place, velocity, on_stand, knocked) = *bike;
-    let can = velocity.dot(bike::heading(place)) > SITS_BELOW && !on_stand && !knocked;
-    let next = stance.later(asked.0 && can, time.delta_secs());
+    let (place, velocity, flight, on_stand, knocked, fitted) = *bike;
+    // There is a roof over the driver of a tricycle.
+    let has_room = !bike::kind_of(fitted).has_a_roof();
+    let can = has_room && velocity.dot(bike::heading(place)) > SITS_BELOW && !on_stand && !knocked;
+    let wants = asked.0 || (flight.is_a_jump && stands_by_himself(device));
+    let next = stance.later(wants && can, time.delta_secs());
     stance.set_if_neq(next);
 }
 
@@ -110,18 +141,30 @@ type Flying = (
     &'static mut Swallowed,
     &'static mut Wobbling,
     Has<Knocked>,
+    Option<&'static Fitted>,
 );
 /// While the physics move it.
 type PlayersBike = (With<Bike>, Without<RigidBodyDisabled>);
 
 fn fly(
     (time, shape, stance): (Res<Time>, Res<Shape>, Res<Stance>),
+    device: Option<Res<Device>>,
     collisions: Collisions,
     bike: Option<Single<Flying, PlayersBike>>,
 ) {
     let Some(bike) = bike else { return };
-    let (entity, place, sprung, mut velocity, mut flight, mut swallowed, mut wobbling, knocked) =
-        bike.into_inner();
+    let (
+        entity,
+        place,
+        sprung,
+        mut velocity,
+        mut flight,
+        mut swallowed,
+        mut wobbling,
+        knocked,
+        fitted,
+    ) = bike.into_inner();
+    let kind = bike::kind_of(fitted);
     let springs = sprung.0;
     let touches = collisions
         .collisions_with(entity)
@@ -138,18 +181,26 @@ fn fly(
         let lands = touches && flight.holds > LEAVES;
         *swallowed = if lands { default() } else { swallowed.later(before) };
     }
-    if was_on == flight.is_on || knocked {
+    let ahead = bike::heading(place);
+    let slope = || bike::slope_under(&shape, place, kind);
+    let speeds = (velocity.dot(ahead), velocity.y);
+    let in_for_a_jump = flight.is_on && flight::is_a_jump(speeds, height(&shape, place), slope());
+    let jumps = flight.follow(in_for_a_jump, time.delta_secs());
+    if knocked {
         return;
     }
-    let ahead = bike::heading(place);
     if flight.is_on {
-        if stance.stands() {
-            velocity.y += flight::leap(velocity.dot(ahead), velocity.y);
+        // Whoever stands up by himself pushes off as he does.
+        let pushes = if stands_by_himself(device) { jumps } else { !was_on && stance.stands() };
+        if pushes {
+            velocity.y += flight::leap(speeds.0, speeds.1);
         }
         return;
     }
-    let Vec3 { x, z, .. } = place.translation;
-    let slope = shape.0.climb(x, z, (ahead.x, ahead.z), bike::WHEELBASE);
+    if !was_on {
+        return;
+    }
+    let slope = slope();
     let (_, pitch, _) = place.rotation.to_euler(EulerRot::YXZ);
     let landing = Landing::new((came.dot(ahead), came.y), pitch, slope);
     let too_hard = landing.too_hard(&springs, stance.stands());
@@ -172,10 +223,15 @@ fn fly(
     }
 }
 
+/// How far the wheels are above the ground, in metres.
+fn height(shape: &Shape, place: &Transform) -> f32 {
+    let Vec3 { x, y, z } = place.translation;
+    y - bike::SIZE.y / 2.0 - shape.0.height(x, z)
+}
+
 /// Whether the ground is further below the wheels than they hang down.
 fn is_over(shape: &Shape, place: &Transform, springs: &Springs) -> bool {
-    let Vec3 { x, y, z } = place.translation;
-    y - bike::SIZE.y / 2.0 - shape.0.height(x, z) > springs.front.hangs.max(springs.rear.hangs)
+    height(shape, place) > springs.front.hangs.max(springs.rear.hangs)
 }
 
 #[cfg(test)]

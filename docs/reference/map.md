@@ -264,7 +264,7 @@ beside landmarks too. It leaves the shortcuts and the stadium free, and 2.5 m ar
 | People who shop | In front of the goods and the pitches. Each has a part of the front to themselves. Fewer come after 19:30, and very few after 21:30. The rule is in `crates/sim/src/market_day.rs` |
 | Power poles | On the right side of each street but the avenues and the housing estate, about every 38 metres, at least 3 metres from the goods of a trader |
 | Broken lamps | Opposite some poles, where traders sell |
-| Taxis, cars, hatchbacks, station wagons, pickups, minibuses, tricycles, trucks, dump trucks, tankers | Beside the roads, never on them, and never within 14 metres of a crossing. Most stand on the avenues. None stands in the streets of the traders, where the goods leave no room |
+| Taxis, cars, hatchbacks, station wagons, pickups, minibuses, tricycles for goods, yellow tricycles for people, trucks, dump trucks, tankers | Beside the roads, never on them, and never within 14 metres of a crossing. Most stand on the avenues. None stands in the streets of the traders, where the goods leave no room |
 | Trees, palms, banana plants, bushes | Behind and between the houses, most of them on the quiet street. From the medium level up, twelve kinds stand among the plain ones: mango, almond, flamboyant, ashoka, papaya, eucalyptus, coconut, traveller's palm, bamboo, maize, raffia and cocoyam |
 | Clutter: sand, blocks, a mixer or a scaffold of a builder, furniture, gates, pots, a sewing machine, rubbish, a full container, broken machines, ashes, bins, flowers, thorn fences, the water of someone who [washes bikes](water.md#pay-for-a-wash) | Beside a wall of the building that it belongs to, from the medium level up; the water shows on every level. It keeps off every road, shortcut and police check, and leaves a passage free. The rule is in `crates/sim/src/clutter.rs` |
 | Rows of rooms to rent | Among the houses, most of them in the old quarter |
@@ -300,6 +300,9 @@ Some kinds have several looks on the same ground. The `variant` of the building 
 
 A parked vehicle has the paint of its model or one of its coats: another texture for the same mesh.
 The `variant` of the vehicle picks it, from the list in `crates/game/src/show/coats.rs`. Taxis are yellow.
+
+`VehicleKind::instead` chooses the load of a parked tricycle: nothing, sand or goods. It also puts a yellow tricycle,
+the kéké, in the place of one parked taxi in five. Neither takes more ground, so nothing else on the map moves.
 
 `crates/sim/src/map/beside/parking.rs` places the parked vehicles in two rounds. The first round puts one here and
 there along every street. The second one fills the streets where people live and trade with short rows, three
@@ -363,7 +366,7 @@ narrowest: a passage with a bench. The others are yards, with a pot on its fire,
 
 ## Cars that drive
 
-Taxis, minibuses, cars, a pickup and a truck drive slowly on the main roads. These are the main
+Taxis, minibuses, cars, a pickup, a truck and tricycles drive slowly on the main roads. These are the main
 street, the avenues, and the open roads that go on from them. The [quality level](quality.md) sets
 how many. At the end of its road, a car slows down and turns into the next road, or turns around.
 
@@ -376,6 +379,14 @@ The picture shows nothing on its way between two such places: `show/view/leaps.r
 Cars keep to the right and never overtake. A driver stops for anything solid in front of the car,
 and for people and animals on the road. A car of an avenue lets the main street go first. The rule is
 in `crates/sim/src/cars.rs`.
+
+`DRIVES` in the same file lists what drives. The light levels show its first three or four, so tricycles drive from the
+medium level up. Beside the road, they stand on every level. One sees who sits on a tricycle:
+`crates/game/src/show/tricycle_drivers.rs` puts a driver on each one that drives, and two passengers in each kéké.
+On the medium level, the bench of a kéké is empty: three people have as many triangles as four cars. The benches
+follow at once when the player picks another quality.
+There, a parked tricycle also shows its light copy from 14 metres on, and a car from 25 metres on.
+`just demo traffic tricycles` brings them in front of the bike.
 
 ## The stadium
 
@@ -438,16 +449,8 @@ makes both, and `crates/game/src/show/bumps_view.rs` draws them.
 
 A `Hill` in `Map::hills` is round, with a middle, a radius and a height. It lifts the streets with
 their bumps and holes, the land between them, and whoever stands or rides there.
-The large town has six:
-
-| Middle, `x`, `z` | Radius | Height | Where |
-|---|---|---|---|
-| -281, -386 | 165 m | 12 m | The hill quarter, in `crates/sim/src/layout/quarters/hill.rs` |
-| 45, -580 | 115 m | 5.7 m | The boulevard to the bus station. This one and those below are in `crates/sim/src/layout/hills.rs` |
-| 740, -640 | 125 m | 6.5 m | The housing estate |
-| -640, 0 | 95 m | 3.9 m | In the west, beyond the old quarter |
-| 590, 300 | 95 m | 3.9 m | East of the stadium |
-| 180, 560 | 95 m | 3.9 m | South of the market |
+The large town has one, 12 m high, with a radius of 165 m around -281, -386: the hill quarter, in
+`crates/sim/src/layout/quarters/hill.rs`. Its plateaus are [land](#land).
 
 - It is steepest half way up: 1.5 times its height divided by its radius. No hill is steeper than
   `Hill::STEEPEST`, which is 12%.
@@ -470,6 +473,10 @@ The large town has six:
 The mountain town, the market town and the village in the forest have a `Land` in `Map::land`. It is the
 ridges and valleys under the whole map. The brooks of the map shape them.
 [Shape the land of a map](../how-to/shape-the-land.md) says how to make one.
+
+The large town stands in the plain at the sea. Its land in `data/relief/large-town.toml` has five low plateaus of
+3 to 6 m between the rivers, with level tops. The market place, the main street and the edge of the ground stay in
+the plain.
 
 - The houses of a town stand up to about 70 m above each other. No street climbs by more than about 10%.
 - It is a grid of heights 20 m apart. Between them the ground is round everywhere, so the pieces of the roads

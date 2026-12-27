@@ -50,6 +50,7 @@ pub use play::flight;
 pub use play::floored;
 pub use play::gearbox;
 pub use play::kick;
+pub use play::minister;
 pub use play::springs;
 pub use play::{
     bike, bindings, bumps, busy, cars, chase, client, crossing, daylight, deep_water, edge,
@@ -60,13 +61,17 @@ pub use play::{
 pub(crate) use play::{footing, river_level, standing, work};
 pub use show::bar_view;
 pub(crate) use show::bike_in_water;
+pub use show::cabin;
+pub(crate) use show::chair;
 pub use show::floored_view;
 pub(crate) use show::folds;
 pub use show::gear_view;
 pub use show::kick_view;
+pub use show::minister_view;
 pub use show::pebbles;
 pub use show::price_tag;
 pub use show::sitting;
+pub use show::smaller_picture;
 pub use show::town_name;
 pub use show::{
     air_wave, beyond, bike_joined, bike_view, bumps_view, cables, camera, cars_view, chase_view,
@@ -80,13 +85,14 @@ pub use show::{
 };
 pub(crate) use show::{
     banks_view, bounce, dome, eddies, figure, flora, glow, ground_look, ground_photos, horizon,
-    lingers, mirror, mirror_copies, mosque_look, open_water, patch, photos, roof_garden, round,
-    shade, shore, small, smooth, soil_look, soup, tumble, ui, vehicle_look, wall_photos, water,
-    waves, wet,
+    lingers, mirror, mirror_copies, mosque_look, open_water, patch, photos, redraw, roof_garden,
+    round, shade, shore, small, smooth, soil_look, soup, tumble, ui, vehicle_look, wall_photos,
+    water, waves, wet,
 };
 pub use show::{bike_mirrors, bike_plate, pitch_view};
 
 pub use show::climbing_view;
+pub use show::decks_view;
 pub use show::foundations;
 pub(crate) use show::limb;
 pub(crate) use show::pay_button;
@@ -100,8 +106,9 @@ pub(crate) use show::village_look;
 pub use play::{tired, turbo};
 pub use show::groves_view;
 pub use show::pylons;
+pub use show::tricycle_drivers;
 pub use show::wash_button;
-pub use show::{focus_view, stand_button, stand_up, turbo_button};
+pub use show::{focus_view, stand_up, turbo_button};
 
 pub use play::townsfolk;
 pub(crate) use show::bones;
@@ -162,7 +169,7 @@ impl Plugin for SimulationPlugin {
             (turbo::TurboPlugin, gearbox::GearboxPlugin, flight::FlightPlugin),
             play::groves::GrovesPlugin,
             (kick::KickPlugin, climbing::ClimbingPlugin),
-            (soiled::SoiledPlugin, washing::WashingPlugin),
+            (soiled::SoiledPlugin, washing::WashingPlugin, minister::MinisterPlugin),
         ));
         play::one_thread::run_fixed_step_on_one_thread(app);
     }
@@ -212,9 +219,13 @@ pub fn add_game_plugins(app: &mut App, store: impl ports::TextStore) {
                 driver_view::DriverViewPlugin,
                 foot_down::FootDownViewPlugin,
                 stand_up::StandUpViewPlugin,
+                cabin::CabinPlugin,
             ),
             town_view::TownViewPlugin,
-            (cars::CarsPlugin, cars_view::CarsViewPlugin, coats::CoatsPlugin),
+            (
+                (cars::CarsPlugin, cars_view::CarsViewPlugin, coats::CoatsPlugin),
+                tricycle_drivers::TricycleDriversPlugin,
+            ),
             (
                 pebbles::PebblesPlugin,
                 (
@@ -235,12 +246,16 @@ pub fn add_game_plugins(app: &mut App, store: impl ports::TextStore) {
             (yards::YardsPlugin, yards_view::YardsViewPlugin, poles_view::PolesViewPlugin),
             moving_view::MovingViewPlugin,
             beyond::BeyondPlugin,
-            (foundations::FoundationsPlugin, show::dam_view::DamViewPlugin),
+            (
+                foundations::FoundationsPlugin,
+                decks_view::DecksViewPlugin,
+                show::dam_view::DamViewPlugin,
+            ),
             strays::StraysPlugin,
             (onlookers::OnlookersPlugin, onlookers_view::OnlookersViewPlugin),
             (townsfolk::TownsfolkPlugin, townsfolk_view::TownsfolkViewPlugin),
             // Without an umbrella, the rain is felt.
-            (duck::DuckPlugin, wet_clothes::WetClothesPlugin),
+            (duck::DuckPlugin, wet_clothes::WetClothesPlugin, minister_view::MinisterViewPlugin),
             (lens_drops::LensDropsPlugin, rain_sign::RainSignPlugin),
         ),
         quality::QualityPlugin::new(store),

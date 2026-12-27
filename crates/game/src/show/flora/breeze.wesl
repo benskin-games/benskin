@@ -41,6 +41,20 @@ fn shows(code: f32, away: f32) -> i32 {
     return early(i32(round(clamp((away - start) / fade(start), 0.0, 1.0) * 16.0)) - 16);
 }
 
+// No triangle of a copy that shows is wider than this, in metres.
+const WIDEST: f32 = 9.0;
+
+// Whether a corner belongs to a copy that shows nothing at this distance, and so do the corners next to
+// it. The code is the one of `shows`.
+fn is_away(code: f32, away: f32) -> bool {
+    let until = floor(code / 1024.0);
+    let start = code - until * 1024.0;
+    return away < start - WIDEST || away > until + fade(until) + WIDEST;
+}
+
+// Where no camera sees a corner: the graphics chip leaves out what lies there before it paints.
+const NOWHERE: vec4<f32> = vec4(0.0, 0.0, 2.0, 1.0);
+
 // In which order the pixels of a square of four by four go.
 const ORDER: array<i32, 16> = array(0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5);
 

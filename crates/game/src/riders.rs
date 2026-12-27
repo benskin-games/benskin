@@ -6,6 +6,7 @@ use std::f32::consts::PI;
 
 use avian3d::prelude::*;
 use benskin_sim::{
+    bike_kind::BikeKind,
     contact::{Wobble, touch_shock},
     traffic::{Choice, Manner, Rider, Signals},
 };
@@ -43,7 +44,7 @@ const END: f32 = street::HALF_LENGTH - 10.0;
 /// The near end of the riders' part of the main street of the large town, along `z`, in metres.
 const NEAR_END: f32 = street::ENDS.1 - 10.0;
 /// A rider starts at least this far from the player, in metres.
-const OUT_OF_SIGHT: f32 = 150.0;
+pub(crate) const OUT_OF_SIGHT: f32 = 150.0;
 /// The riders on the street.
 #[derive(Resource, Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Traffic {
@@ -247,7 +248,7 @@ pub(crate) fn load_behind(manner: Manner) -> f32 {
 
 /// The bike, as wide as its load.
 fn collider(manner: Manner) -> Collider {
-    bike::collider_with_a_load(2.0 * manner.half_width(), load_behind(manner))
+    bike::collider_with_a_load(2.0 * manner.half_width(), load_behind(manner), BikeKind::Taxi)
 }
 
 /// `look` decides the rider and the colour of the bike.

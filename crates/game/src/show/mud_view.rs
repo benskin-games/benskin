@@ -4,7 +4,7 @@
 //! the place of their skinned mesh while there is mud on it. The twin follows whatever the first
 //! material becomes, so other code changes that one and never the twin.
 
-use benskin_sim::{dirt::Dirt, soil::Soil};
+use benskin_sim::{bike_kind::BikeKind, dirt::Dirt, soil::Soil};
 use bevy::{
     asset::{embedded_asset, embedded_path},
     camera::visibility::{RenderLayers, VisibilitySystems},
@@ -125,7 +125,9 @@ fn fades((all, none): (f32, f32), at: f32) -> f32 {
 /// How much of the mud reaches a place on the model of the bike, from 0 to 1.
 fn on_the_bike(at: Vec3) -> f32 {
     let half = bike::WHEELBASE / 2.0;
-    let from_a_wheel = [BETWEEN_THE_AXLES - half, BETWEEN_THE_AXLES + half]
+    let rear = BETWEEN_THE_AXLES + half;
+    // The rear wheel of the long bike is further back, where the others have nothing.
+    let from_a_wheel = [BETWEEN_THE_AXLES - half, rear, rear + BikeKind::Giant.longer()]
         .map(|x| at.xy().distance(Vec2::new(x, AXLE)))
         .into_iter()
         .fold(f32::MAX, f32::min);

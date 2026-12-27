@@ -43,6 +43,9 @@ fn coats(kind: VehicleKind) -> &'static [Coat] {
         VehicleKind::Pickup => &PICKUPS,
         VehicleKind::StationWagon => &STATION_WAGONS,
         VehicleKind::Tricycle => &TRICYCLES,
+        VehicleKind::SandTricycle => &[SAND_TRICYCLE_RED],
+        VehicleKind::GoodsTricycle => &[GOODS_TRICYCLE_GREEN],
+        VehicleKind::Keke => &[KEKE_WORN],
         VehicleKind::DumpTruck => &DUMP_TRUCKS,
         VehicleKind::Tanker => &TANKERS,
     }
@@ -91,6 +94,9 @@ const TRICYCLES: [Coat; 3] = [
     coat("prop-tricycle-green-small", [0x49, 0x7e, 0x40]),
     coat("prop-tricycle-yellow-small", [0xe5, 0xb5, 0x35]),
 ];
+const SAND_TRICYCLE_RED: Coat = coat("prop-tricycle-sand-red-small", [0xc5, 0x40, 0x33]);
+const GOODS_TRICYCLE_GREEN: Coat = coat("prop-tricycle-goods-green-small", [0x49, 0x7e, 0x40]);
+const KEKE_WORN: Coat = coat("prop-keke-worn-small", [0xcf, 0xa3, 0x46]);
 const SAND_TRUCK: Coat = coat("prop-dump-truck-sand-small", [0xeb, 0xdf, 0xc9]);
 /// Half of them carry sand from the river, and the others the red earth of the quarry.
 const DUMP_TRUCKS: [Coat; 3] =

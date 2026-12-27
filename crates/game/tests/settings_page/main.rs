@@ -33,7 +33,6 @@ use benskin::{
     settings::{SettingsPlugin, Spoken},
     settings_page::{Page, Press, SettingsPagePlugin, Sheet, Tab},
     sound::Volumes,
-    stand_button::StandButtonPlugin,
     touch::Halves,
     turbo::Turbo,
     turbo_button::TurboButtonPlugin,
@@ -73,6 +72,7 @@ mod page;
 mod picture_mode;
 mod pull;
 mod screen;
+mod sharpness;
 mod stand;
 mod town_name;
 mod turbo;
@@ -117,13 +117,7 @@ fn fill(mut app: App, tier: MemoryStore, map: MemoryStore, asks: bool) -> App {
             LookPlugin::new(MemoryStore::default()),
             QualityPlugin::new(tier),
             SettingsPlugin::new(MemoryStore::default()),
-            (
-                SettingsPagePlugin,
-                LampButtonPlugin,
-                TurboButtonPlugin,
-                StandButtonPlugin,
-                GearShiftPlugin,
-            ),
+            (SettingsPagePlugin, LampButtonPlugin, TurboButtonPlugin, GearShiftPlugin),
             HintWordsPlugin,
             MiniMapPlugin::new(map),
             (MoneyPlatePlugin, BikePlatePlugin),

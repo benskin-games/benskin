@@ -5,7 +5,7 @@ use avian3d::prelude::*;
 use benskin_sim::{
     contact::Wobble,
     crash::Obstacle,
-    moving, pair,
+    moving,
     riding::{Handling, RUBS},
     shop::Kit,
     slip,
@@ -14,7 +14,6 @@ use benskin_sim::{
 use bevy::prelude::*;
 
 use crate::{
-    client::Client,
     climbing::Climbs,
     deep_water::Sinks,
     flight::{Flight, Stance},
@@ -29,14 +28,20 @@ use crate::{
     parts::{Damage, Obstructs},
     power::PLAYER_LAYER,
     reaction::{self, Reactions},
+    second_client::Seats,
     soiled::Soiled,
-    springs::{Sprung, Swallowed},
+    springs::{self, Sprung, Swallowed},
     theft::Lent,
     travel,
     travel::Stays,
     turbo::Turbo,
     weather::Day,
 };
+
+mod shape;
+
+use shape::collider;
+pub(crate) use shape::{collider_with_a_load, half_width, kind_of, slope_under, wheels};
 
 /// How long a held brake keeps the bike still before it reverses, in seconds.
 const STILL_BEFORE_REVERSE: f32 = 0.5;
@@ -54,10 +59,6 @@ const FELL_THROUGH: f32 = 0.6;
 
 /// Size of the grey-box bike, in metres.
 pub const SIZE: Vec3 = Vec3::new(0.6, 1.0, 1.9);
-
-/// Height and length of what touches another bike in a load wider than the bike, in metres. It is
-/// low on purpose: a bike only touches another one at the height of its own collider.
-const LOAD: Vec3 = Vec3::new(0.0, 0.3, 0.5);
 
 /// Any moto-taxi on the street.
 #[derive(Component, Default)]
@@ -90,7 +91,7 @@ impl Default for Feel {
 impl Feel {
     /// How the bike rides with this kit, in this weather.
     pub(crate) fn with(&self, kit: Fitted, weather: Weather) -> Handling {
-        self.0.with_grip(kit.0.grip(weather))
+        kit.0.rides().tunes(self.0).with_grip(kit.0.grip(weather))
     }
 }
 
@@ -137,26 +138,12 @@ impl Plugin for BikePlugin {
             .init_resource::<Gearbox>()
             .init_resource::<Stance>()
             .add_systems(Startup, spawn.in_set(crate::Builds::Bike))
-            .add_systems(FixedUpdate, (climb_back, drive, pitch).chain());
+            .add_systems(
+                FixedUpdate,
+                (springs::come_with_the_bike, climb_back, drive, pitch).chain(),
+            );
         reaction::add(app);
     }
-}
-
-/// Rounded front and back, like wheels: a box would stop dead at a speed bump.
-pub(crate) fn collider() -> Collider {
-    let radius = SIZE.x / 2.0;
-    let front = Vec3::new(0.0, radius - SIZE.y / 2.0, radius - SIZE.z / 2.0);
-    Collider::capsule_endpoints(radius, front, front.with_z(-front.z))
-}
-
-/// The same with a load of this width, this far behind the middle of the bike, in metres.
-pub(crate) fn collider_with_a_load(width: f32, behind: f32) -> Collider {
-    if width <= SIZE.x {
-        return collider();
-    }
-    let load = Collider::cuboid(width, LOAD.y, LOAD.z);
-    let bike = (Vec3::ZERO, Quat::IDENTITY, collider());
-    Collider::compound(vec![bike, (Vec3::Z * behind, Quat::IDENTITY, load)])
 }
 
 /// Where a bike stands at `x`, `z` on the ground, pointing towards -z.
@@ -263,9 +250,9 @@ pub(crate) fn drive(
     mut bikes: Query<Ridden, (WithPhysics, Without<Knocked>, Without<Sinks>)>,
     puddles: Query<&CollidingEntities, With<Puddle>>,
     footing: Footing,
-    (clients, climbers, movers): (Query<(), With<Client>>, Climbers, Query<&Moves>),
+    (seats, climbers, movers): (Seats, Climbers, Query<&Moves>),
 ) {
-    let load = pair::braking(clients.iter().count());
+    let load = seats.kind().braking(seats.taken());
     let seconds = time.delta_secs();
     // What the player asked a moment ago, when the driver is tired or drunk.
     let controls = reactions.pass(*controls, seconds);
@@ -289,12 +276,14 @@ pub(crate) fn drive(
     ) in &mut bikes
     {
         let broken = damage.map(|damage| damage.0).unwrap_or_default();
-        let loan = lent.map(|lent| lent.0).unwrap_or_default();
         let forward = heading(transform);
         let right = *transform.right();
         let current = velocity.dot(forward);
         let Vec3 { x, z, .. } = transform.translation;
-        let grip = ground.grip(transform.translation);
+        // The other riders all ride the usual bike.
+        let kind = kind_of(fitted);
+        let loan = lent.map(|lent| lent.0.on(kind)).unwrap_or_default();
+        let grip = kind.bites(ground.grip(transform.translation));
         friction.set_if_neq(rubbing(grip));
         let ride = match asked {
             Some(_) => Handling::OTHERS,
@@ -307,10 +296,10 @@ pub(crate) fn drive(
                 .with_top_speed(broken.top_speed() * loan.top_speed()),
         };
         let ride = match movers.iter().next().filter(|_| asked.is_none()) {
-            Some(moves) => moving::loaded(ride, moves.on_the_rack()),
+            Some(moves) => moving::loaded_on(kind, ride, moves.on_the_rack()),
             None => ride,
         }
-        .through_grass(ground.grass(transform.translation))
+        .through_grass(kind.feels_grass(ground.grass(transform.translation)))
         .uphill(shape.0.steep_with_banks(x, z, (forward.x, forward.z)))
         .on_ground(grip);
         let ride = flight.map_or(ride, |flight| flight.hold(ride, *stance));
@@ -340,7 +329,7 @@ pub(crate) fn drive(
         let sideways = slip::sideways(velocity.dot(right), grip, in_a_puddle, seconds);
         velocity.0 = forward * speed + right * sideways;
         velocity.y = fall;
-        let animal: f32 = movers.iter().filter(|_| asked.is_none()).map(Moves::pull).sum();
+        let animal: f32 = movers.iter().filter(|_| asked.is_none()).map(|it| it.pull(kind)).sum();
         let turn = steer + wobbling.0.turn() + broken.pull(speed) + animal;
         spin.0 = Vec3::Y * ride.turn_rate(speed, turn);
         wobbling.0 = wobbling.0.later(seconds);
@@ -351,15 +340,13 @@ pub(crate) fn drive(
 /// Lays both wheels on the ground. Only the pitch changes, so the bike never falls over.
 fn pitch(
     (shape, time, stance): (Res<Shape>, Res<Time>, Res<Stance>),
-    mut bikes: Query<(&mut Transform, Option<&Flight>), WithPhysics>,
+    mut bikes: Query<(&mut Transform, Option<&Flight>, Option<&Fitted>), WithPhysics>,
 ) {
-    for (mut bike, flight) in &mut bikes {
+    for (mut bike, flight, fitted) in &mut bikes {
         let rate = flight.map_or(PITCH_RATE, |flight| flight.levels(*stance, PITCH_RATE));
         let blend = 1.0 - (-rate * time.delta_secs()).exp();
         let (yaw, pitch, _) = bike.rotation.to_euler(EulerRot::YXZ);
-        let Vec3 { x, z, .. } = bike.translation;
-        let ahead = heading(&bike);
-        let slope = shape.0.climb(x, z, (ahead.x, ahead.z), WHEELBASE);
+        let slope = slope_under(&shape, &bike, kind_of(fitted));
         let next = pitch + (slope.clamp(-MAX_PITCH, MAX_PITCH) - pitch) * blend;
         if next != pitch {
             bike.rotation = Quat::from_euler(EulerRot::YXZ, yaw, next, 0.0);
