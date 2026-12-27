@@ -34,6 +34,10 @@ const ON_THE_BENCH: Chair = Chair {
 const PASSENGERS: [(Passenger, f32); 2] =
     [(Passenger::Businesswoman, 1.0), (Passenger::LateStudent, -1.0)];
 
+/// Someone on the bench of a kéké in the traffic.
+#[derive(Component)]
+struct OnTheBench;
+
 impl Chair {
     /// The same seat on this side of the bench.
     fn on(self, side: f32) -> Self {
@@ -46,21 +50,14 @@ pub struct TricycleDriversPlugin;
 
 impl Plugin for TricycleDriversPlugin {
     fn build(&self, app: &mut App) {
-        app.add_systems(Update, (get_on, find_the_bones)).add_systems(
+        app.add_systems(Update, (get_on, fill_the_benches, find_the_bones).chain()).add_systems(
             PostUpdate,
             sit.after(AnimationSystems).before(TransformSystems::Propagate),
         );
     }
 }
 
-fn get_on(
-    mut commands: Commands,
-    mut number: Local<u32>,
-    tier: Option<Res<QualityChoice>>,
-    cars: Query<(Entity, &Car), Added<Car>>,
-) {
-    // Three people in one kéké have as many triangles as four cars.
-    let has_room = tier.is_none_or(|choice| choice.level() >= Level::Strong);
+fn get_on(mut commands: Commands, mut number: Local<u32>, cars: Query<(Entity, &Car), Added<Car>>) {
     for (entity, car) in &cars {
         let who = Model::Rider(RiderKind::of(*number));
         let steers = Keeps { clip: STEER, at: Some(STRAIGHT) };
@@ -78,16 +75,43 @@ fn get_on(
                     Transform::default(),
                     Visibility::Hidden,
                 ));
-                for (who, side) in PASSENGERS.into_iter().filter(|_| has_room) {
-                    let rides = Keeps { clip: RIDE, at: Some(0.0) };
-                    let (who, seat) = (Model::Passenger(who), ON_THE_BENCH.on(side));
-                    body.with_child((who, rides, seat, Transform::default(), Visibility::Hidden));
-                }
             }
             _ => continue,
         }
         body.insert((Going::default(), DrawnNear(NEAR)));
         *number += 1;
+    }
+}
+
+/// The player may pick another quality while kékés drive.
+fn fill_the_benches(
+    mut commands: Commands,
+    tier: Option<Res<QualityChoice>>,
+    cars: Query<(Entity, Ref<Car>)>,
+    seated: Query<(Entity, &ChildOf), With<OnTheBench>>,
+) {
+    // Three people in one kéké have as many triangles as four cars.
+    let has_room = tier.as_ref().is_none_or(|choice| choice.level() >= Level::Strong);
+    let is_new_tier = tier.is_some_and(|choice| choice.is_changed());
+    for (keke, car) in &cars {
+        if car.kind() != VehicleKind::Keke || !(is_new_tier || car.is_added()) {
+            continue;
+        }
+        let mut here = seated.iter().filter(|(_, seat)| seat.parent() == keke).peekable();
+        if !has_room {
+            here.for_each(|(person, _)| commands.entity(person).despawn());
+        } else if here.peek().is_none() {
+            for (who, side) in PASSENGERS {
+                commands.entity(keke).with_child((
+                    Model::Passenger(who),
+                    OnTheBench,
+                    Keeps { clip: RIDE, at: Some(0.0) },
+                    ON_THE_BENCH.on(side),
+                    Transform::default(),
+                    Visibility::Hidden,
+                ));
+            }
+        }
     }
 }
 
