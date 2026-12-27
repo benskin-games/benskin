@@ -81,9 +81,12 @@ impl Models<'_> {
         let is_wheel = |name: &str| name.starts_with("wheel");
         let nodes = self.scenes.get(file)?.nodes.iter().filter_map(|node| self.nodes.get(node));
         let wheels: Vec<_> = nodes.filter(|node| is_wheel(&node.name)).collect();
-        let left = wheels.iter().find(|node| node.name == "wheel_rear_left")?;
-        let mut wheel = self.mesh_of(left)?.rotated_by(turn());
-        wheel.asset_usage = RenderAssetUsages::default();
+        let wheel = |name: &str| {
+            let node = wheels.iter().find(|node| node.name == name)?;
+            let mut wheel = self.mesh_of(node)?.rotated_by(turn());
+            wheel.asset_usage = RenderAssetUsages::default();
+            Some(wheel)
+        };
         let at = wheels.iter().map(|node| turn() * node.transform.translation).collect();
         let front = self.lit(file, "headlamp_glass", FRONT, before)?;
         let back = self.lit(file, "tail_lamp", REAR, before)?;
@@ -92,7 +95,8 @@ impl Models<'_> {
         glass.merge(&back).ok()?;
         Some(Rolling {
             frame: self.join(file, |name| !is_wheel(name))?.rotated_by(turn()),
-            wheel,
+            wheel: wheel("wheel_rear_left")?,
+            front: wheel("wheel_front"),
             at,
             glass,
             lamps,

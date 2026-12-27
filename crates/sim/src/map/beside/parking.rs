@@ -92,7 +92,12 @@ impl Map {
         self.fill_the_kerbs(&mut vehicles, (&buildings, &lamps, &objects), &crossings, &relief);
         // The place chooses it, so that no other vehicle changes it.
         for vehicle in &mut vehicles {
-            vehicle.variant = self.numbers_of(vehicle.area.middle(), PARKED).u8(..);
+            let mut rng = self.numbers_of(vehicle.area.middle(), PARKED);
+            vehicle.variant = rng.u8(..);
+            let other = vehicle.instead(rng.u8(..));
+            if relief.twist(&other) <= MOST_TWIST {
+                *vehicle = other;
+            }
         }
         vehicles
     }
@@ -175,6 +180,16 @@ impl Map {
                 *next = (along - street.length(), looked);
             }
         }
+    }
+}
+
+impl Vehicle {
+    /// Another kind in the middle of the same place: see [`VehicleKind::instead`].
+    fn instead(self, number: u8) -> Self {
+        let kind = self.kind.instead(number);
+        let (length, width, _) = kind.size();
+        let half = (length / 2.0, width / 2.0);
+        Self { kind, area: Lot::around(self.area.middle(), half, self.towards), ..self }
     }
 }
 

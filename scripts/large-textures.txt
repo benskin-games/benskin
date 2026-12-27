@@ -82,6 +82,8 @@ prop-hatchback-blue.png              5ab86729fcad2f9ef0227fd2052c97fd17d40f49  a
 prop-hatchback-cream.png             5ab86729fcad2f9ef0227fd2052c97fd17d40f49  1884d8532b451fed1661f9decd92eaf7d4a4e09880c0fd909835aae6e617b964
 prop-hatchback-green.png             5ab86729fcad2f9ef0227fd2052c97fd17d40f49  96f85fcb70ccb390c56433c7329771ab0680a535001142b285403b11d4c0d748
 prop-hatchback.png                   b8b2cfdadd5d97935791836872877aed8e9fcffe  efd36cd9f18c4542dc25c0e20ca71cf050210300df9b1cd5b0213a4a521e246c
+prop-keke-worn.png                   4be7669470399b9293e14b21e8037ac16238bafc  f87aa8f94666266cbcce5660eb36c6a457bbad7ad4601ff8a5ecc173844a52ed
+prop-keke.png                        4be7669470399b9293e14b21e8037ac16238bafc  bfd8f72f3093a8b6012317656bb8baca6aa61c8e4315081396df7f27964fe27c
 prop-minibus-ambulance.png           5ab86729fcad2f9ef0227fd2052c97fd17d40f49  8d683d0a8fe454ba0b6ce4eae67bb0cb4638694d65b23825d3dae917a05c74b3
 prop-minibus-blue.png                5ab86729fcad2f9ef0227fd2052c97fd17d40f49  af4279b70fbcc7ee646a0376f09455b00ee8e18f4752d20aa66c64cd68e4c057
 prop-minibus-worn.png                5ab86729fcad2f9ef0227fd2052c97fd17d40f49  7ff2af4b03436d42faaf70cc08b2e5aeba88995b1d093464e9168c91c314a235
@@ -104,10 +106,14 @@ prop-tanker-blue.png                 5ab86729fcad2f9ef0227fd2052c97fd17d40f49  b
 prop-tanker.png                      b8b2cfdadd5d97935791836872877aed8e9fcffe  71b82f979df7b599cb929b4b92bfe1bea8ea863f569625d48f3980f513603629
 prop-taxi-worn.png                   5ab86729fcad2f9ef0227fd2052c97fd17d40f49  9e28b52c2d0eb21f12ca9fa681b5164ec8bfda3b4f7596b58361171958a1e23b
 prop-taxi.png                        b8b2cfdadd5d97935791836872877aed8e9fcffe  523d3ec002eb1a2dfaed1e2de4da55bfd9512de81c2013f91849045a1cb739db
-prop-tricycle-blue.png               5ab86729fcad2f9ef0227fd2052c97fd17d40f49  a3287f613d859689179c2335878a979d5d4d0657d80bd60dd9c5277fc8873651
-prop-tricycle-green.png              5ab86729fcad2f9ef0227fd2052c97fd17d40f49  b178b4d326ff63ce412a194bdf9a633e2aea6e90645ea3d42d8fcea830945dd8
-prop-tricycle-yellow.png             5ab86729fcad2f9ef0227fd2052c97fd17d40f49  1ba9cc89310f394202f91f9cc0761d95281513502b150f85dc4867b9bc71055d
-prop-tricycle.png                    b8b2cfdadd5d97935791836872877aed8e9fcffe  ba8441889b75bacd81af9410ace8bb7abecfd419560549654dba837e2e81a7e3
+prop-tricycle-blue.png               4be7669470399b9293e14b21e8037ac16238bafc  1138824737f1db084da8551328a13fe7baa8efff2de276c9cb72c4dd53d5a31a
+prop-tricycle-goods-green.png        4be7669470399b9293e14b21e8037ac16238bafc  88877d18722e5ef4a84624448e50189757c4e153fd642209dec571ce38c642cf
+prop-tricycle-goods.png              4be7669470399b9293e14b21e8037ac16238bafc  2afb97ef12b7c92ae246eff29e06a2587eaaacf75aad9d46945a3a15ee699b05
+prop-tricycle-green.png              4be7669470399b9293e14b21e8037ac16238bafc  dbbf475202d3cd396f6db1eec74793c98cbda8051a75013b49d32af2f98b13cf
+prop-tricycle-sand-red.png           4be7669470399b9293e14b21e8037ac16238bafc  c049a3ac59814dbf4fd59913200068fe298f1b6598efecf8196e29305e0dd617
+prop-tricycle-sand.png               4be7669470399b9293e14b21e8037ac16238bafc  02a50df0f7bf923f06c2385f05f49560df1d3b04e061f06e2f35072eafb9685d
+prop-tricycle-yellow.png             4be7669470399b9293e14b21e8037ac16238bafc  9e66e4034b8c9ce48c5a6f19ac08252893415b93aa91230c1922b04940c6d3e4
+prop-tricycle.png                    4be7669470399b9293e14b21e8037ac16238bafc  b0b4692365c45fb9daef3c42264e6ee97a370e389430451cf3f7ad27ee7c4844
 prop-truck-blue.png                  5ab86729fcad2f9ef0227fd2052c97fd17d40f49  c8fb146f54b4e0ccee6252ccf48adf9426d898e435753093aa5a2a20a7e171d7
 prop-truck-red.png                   5ab86729fcad2f9ef0227fd2052c97fd17d40f49  beddaa5896cfc7b202f925034c6e14ab72e7f1ec90431416ccde1f6ceddbdaad
 prop-truck-yellow.png                5ab86729fcad2f9ef0227fd2052c97fd17d40f49  48328a53025d6f9a8317122e6c6316edea4e84a42ca3aab4e44b22c0ba286804

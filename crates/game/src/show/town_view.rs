@@ -147,6 +147,8 @@ struct Rolling<Part> {
     frame: Part,
     /// The wheel of the left side. The one of the right side is the same, turned around.
     wheel: Part,
+    /// The only wheel in front, of a vehicle that has three.
+    front: Option<Part>,
     /// The middle of each wheel.
     at: Vec<Vec3>,
     /// The glass of its lamps while they shine.
@@ -157,10 +159,15 @@ struct Rolling<Part> {
 impl Rolling<Mesh> {
     /// The same with a handle in place of each mesh.
     fn kept(self, mut keep: impl FnMut(Mesh) -> Handle<Mesh>) -> Rolling<Handle<Mesh>> {
-        let Self { frame, wheel, at, glass, lamps } = self;
-        Rolling { frame: keep(frame), wheel: keep(wheel), at, glass: keep(glass), lamps }
+        let Self { frame, wheel, front, at, glass, lamps } = self;
+        let front = front.map(&mut keep);
+        Rolling { frame: keep(frame), wheel: keep(wheel), front, at, glass: keep(glass), lamps }
     }
 }
+
+/// The only wheel in front.
+#[derive(Component)]
+struct InFront;
 
 /// One of the three looks of something: 0 is the whole model.
 #[derive(Component)]
@@ -266,19 +273,23 @@ fn dress(
                 ));
             }
             let wheels = rolling.zip(textured).into_iter();
-            for (wheel, paint, &at) in
-                wheels.flat_map(|(it, paint)| it.at.iter().map(move |at| (&it.wheel, paint, at)))
+            for (rolling, paint, &at) in
+                wheels.flat_map(|(it, paint)| it.at.iter().map(move |at| (it, paint, at)))
             {
+                let front = rolling.front.as_ref().filter(|_| at.x == 0.0);
                 let around = Quat::from_rotation_y(if at.x > 0.0 { 0.0 } else { PI });
-                thing.spawn((
+                let mut thing = thing.spawn((
                     Detail(0),
                     Wheel,
                     Streamed,
-                    Mesh3d(wheel.clone()),
+                    Mesh3d(front.unwrap_or(&rolling.wheel).clone()),
                     MeshMaterial3d(paint.clone()),
                     range(look, 0, level, drives),
                     Transform::from_translation(at).with_rotation(around),
                 ));
+                if front.is_some() {
+                    thing.insert(InFront);
+                }
             }
             if let Some(rolling) = rolling {
                 thing.spawn((

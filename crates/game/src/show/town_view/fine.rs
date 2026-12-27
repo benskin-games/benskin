@@ -88,8 +88,11 @@ type Vehicles<'w, 's> = Query<
     With<Dressed>,
 >;
 
-type Shown<'w, 's> =
-    Query<'w, 's, (Option<&'static Detail>, &'static mut Mesh3d, Has<Wheel>, Has<LitGlass>)>;
+type Shown<'w, 's> = Query<
+    'w,
+    's,
+    (Option<&'static Detail>, &'static mut Mesh3d, Has<Wheel>, Has<InFront>, Has<LitGlass>),
+>;
 
 /// Gives a vehicle its fine model while the player is close to it.
 pub(super) fn choose(
@@ -111,12 +114,18 @@ pub(super) fn choose(
         let rolls = plain.rolling.get(look).filter(|_| drives);
         let away = eye.translation().distance(place.translation());
         for &child in children {
-            let Ok((detail, mut mesh, is_wheel, is_glass)) = parts.get_mut(child) else { continue };
+            let Ok((detail, mut mesh, is_wheel, is_in_front, is_glass)) = parts.get_mut(child)
+            else {
+                continue;
+            };
             if !is_glass && detail.is_none_or(|it| it.0 > 0) {
                 continue;
             }
             let pair = match (rolls, &own.rolling) {
                 (Some(plain), Some(fine)) if is_glass => [&plain.glass, &fine.glass],
+                (Some(plain), Some(fine)) if is_in_front => {
+                    [&plain.front, &fine.front].map(|it| it.as_ref().unwrap_or(&plain.wheel))
+                }
                 (Some(plain), Some(fine)) if is_wheel => [&plain.wheel, &fine.wheel],
                 (Some(plain), Some(fine)) => [&plain.frame, &fine.frame],
                 _ => [whole, &own.whole],
