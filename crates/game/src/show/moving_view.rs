@@ -117,9 +117,9 @@ fn place(number: usize, at: f32) -> Transform {
     Transform::from_xyz(0.0, at, 0.0).with_rotation(Quat::from_rotation_y(turned))
 }
 
-/// Everything behind the seat, and what is on it.
+/// Everything behind the seat: what is on it, and how much longer its bike is.
 #[derive(Component)]
-struct Rack(Vec<Piece>);
+struct Rack(Vec<Piece>, f32);
 
 /// What leans on the rack.
 #[derive(Component)]
@@ -144,17 +144,19 @@ fn load_up(
     let mover = movers.iter().next().filter(|&(client, _)| !is_climbing(&climbers, client));
     let wanted = mover.map(|(_, moves)| moves.on_the_rack());
     let shown = racks.iter().next();
-    if shown.map(|(_, rack)| rack.0.as_slice()) == wanted {
+    let bike = bikes.single().ok();
+    let kind = bike::kind_of(bike.and_then(|(_, holder)| fitted.get(holder.parent()).ok()));
+    let longer = kind.longer();
+    if shown.map(|(_, rack)| (rack.0.as_slice(), rack.1)) == wanted.map(|it| (it, longer)) {
         return;
     }
     if let Some((rack, _)) = shown {
         commands.entity(rack).despawn();
     }
-    let (Some(pieces), Ok((bike, holder))) = (wanted, bikes.single()) else { return };
-    let longer = bike::kind_of(fitted.get(holder.parent()).ok()).longer();
+    let (Some(pieces), Some((bike, _))) = (wanted, bike) else { return };
     let fine = !quality::now(tier).is_light();
     let mut painted = |what| known.painted(what, &mut meshes, &paint);
-    let rack = (Name::new("Rack"), Rack(pieces.to_vec()), ChildOf(bike));
+    let rack = (Name::new("Rack"), Rack(pieces.to_vec(), longer), ChildOf(bike));
     let there = Transform::from_translation(RACK + Vec3::Z * longer);
     let rack = commands.spawn((rack, painted(Drawn::Carrier(fine)), there));
     let rack = rack.id();

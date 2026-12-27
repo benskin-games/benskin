@@ -35,7 +35,8 @@ client gets on, agrees on a price and gets off as on the other bikes.
 | Fine | An honest officer asks for `crowd_fine` for each client after the first |
 | Map | The small map shows where all six want to go |
 
-Strangers and people who move house still ride alone.
+Strangers and people who move house still ride alone. With more than two clients on board, the counter refuses
+every other bike until enough of them got off. A torn seat on the giant keeps its shape, and only the rack bends.
 
 ## How the player gets another bike
 

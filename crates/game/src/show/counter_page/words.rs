@@ -101,6 +101,9 @@ impl Says {
             }
             Self::Pay(Pays::Phone) => ("Payer par téléphone", "Pay by phone"),
             Self::Pay(_) => ("Payer en espèces", "Pay in cash"),
+            Self::Holds(pays) if account.lacks_seats(chosen.goods, pays) => {
+                ("Trop de clients à bord", "Too many clients on board")
+            }
             Self::Holds(_) if account.swaps_to(chosen.goods).is_some() => FREE,
             Self::Holds(pays) => {
                 // Not enough for every broken part: the player reads what they would pay.
