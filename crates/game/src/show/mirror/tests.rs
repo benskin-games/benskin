@@ -63,6 +63,31 @@ fn the_water_shows_a_house_or_its_copy_and_no_small_hen() {
 }
 
 #[test]
+fn a_single_tree_is_no_green_stain_in_the_water_of_the_level_with_copies() {
+    for (shows_copies, looks_back, is_shown) in
+        [(true, false, false), (true, true, true), (false, false, true)]
+    {
+        let mut world = World::new();
+        world.insert_resource(Mirror { shows_copies, ..default() });
+        let bounds = Aabb::from_min_max(Vec3::splat(-4.0), Vec3::splat(4.0));
+        let leaves = MeshMaterial3d::<Leafy>(Handle::default());
+        let tree = world.spawn((GlobalTransform::from_xyz(0.0, 0.0, -15.0), bounds, leaves)).id();
+        let mut seen = VisibleEntities::default();
+        seen.get_mut(TypeId::of::<Mesh3d>()).push(tree);
+        let mut camera = world.spawn((GlobalTransform::IDENTITY, seen));
+        if looks_back {
+            camera.insert(LooksBack);
+        } else {
+            camera.insert(UnderWater);
+        }
+        let camera = camera.id();
+        world.run_system_once(save_triangles).unwrap();
+        let seen = world.get::<VisibleEntities>(camera).unwrap();
+        assert_eq!(seen.get(TypeId::of::<Mesh3d>()).len(), usize::from(is_shown));
+    }
+}
+
+#[test]
 fn the_water_shows_a_part_of_the_town_only_when_it_is_near_or_has_a_tower() {
     let mut world = World::new();
     world.init_resource::<Mirror>();
