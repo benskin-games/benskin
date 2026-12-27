@@ -7,6 +7,7 @@ use std::{f32::consts::FRAC_PI_2, time::Duration};
 
 use avian3d::prelude::LinearVelocity;
 use benskin_sim::{
+    gears,
     map::{BuildingKind, HALF_WIDTH, Life, Map},
     riding::TOP_SPEED,
 };
@@ -93,15 +94,14 @@ type Tone = (f32, f32);
 
 impl Scene {
     fn of(speed: f32, throttle: f32, hour: f32, day: &Day, market: f32) -> Self {
-        // Faster than the usual top speed, with the turbo, only the engine is heard to turn faster.
+        // Faster than the pace of a town, only the gears are heard.
         let share = speed.abs() / TOP_SPEED;
-        let speed = share.min(1.0);
         let throttle = throttle.max(0.0);
         let rainfall = day.rainfall();
         Self {
-            revs: share * FROM_SPEED + throttle * (1.0 - FROM_SPEED),
+            revs: gears::turns(speed) * FROM_SPEED + throttle * (1.0 - FROM_SPEED),
             throttle,
-            speed,
+            speed: share.min(1.0),
             night: (passed(EVENING, hour) - passed(DAWN, hour)).clamp(0.0, 1.0),
             market,
             // A light rain is still heard.

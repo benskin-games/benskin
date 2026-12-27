@@ -369,6 +369,10 @@ fn turn_solid(
         let there = space.shape_intersections(solid, place.translation, place.rotation, &filter);
         if !there.into_iter().any(|it| people.contains(it)) {
             commands.entity(entity).remove::<(ColliderDisabled, Settles)>();
+            // The physics does not follow what moves while it is not solid: without this, a pole that
+            // lies would only stop a bike where it stood.
+            let follow = |mut at: Mut<Position>| at.set_changed();
+            commands.entity(entity).entry::<Position>().and_modify(follow);
         }
     }
 }

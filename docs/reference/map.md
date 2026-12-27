@@ -457,10 +457,11 @@ The large town has six:
 
 ## Land
 
-The mountain town has a `Land` in `Map::land`: ridges and valleys under the whole map, shaped by five brooks.
+The mountain town and the market town have a `Land` in `Map::land`: ridges and valleys under the whole map,
+shaped by their brooks.
 [Shape the land of a map](../how-to/shape-the-land.md) says how to make one.
 
-- Its houses stand between 5 m and 65 m above the zero of the map. No street climbs by more than 10%.
+- The houses of a town stand up to about 70 m above each other. No street climbs by more than about 10%.
 - It is a grid of heights 20 m apart. Between them the ground is round everywhere, so the pieces of the roads
   meet.
 - Each map counts heights from its own zero, and `Region::zero` says how high that is above the sea. Whoever
