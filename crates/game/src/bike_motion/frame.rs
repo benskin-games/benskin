@@ -103,6 +103,18 @@ impl Frame {
         mudguard_slides: true,
     };
 
+    /// The tricycle with a steel box: `player-cargo.glb`. Its front half is the usual bike.
+    pub const CARGO: Self = Self {
+        wheels: [WHEEL_RADIUS, 0.286],
+        swingarm: 0.523,
+        slopes: 0.259,
+        shock: 0.261,
+        shock_share: 1.0,
+        longer: BikeKind::Cargo.longer(),
+        balances: false,
+        ..Self::TAXI
+    };
+
     /// How the model of this kind of bike is built.
     #[must_use]
     pub const fn of(kind: BikeKind) -> Self {
@@ -112,6 +124,7 @@ impl Frame {
             BikeKind::Scooter => Self::SCOOTER,
             BikeKind::Giant => Self::GIANT,
             BikeKind::Keke => Self::KEKE,
+            BikeKind::Cargo => Self::CARGO,
         }
     }
 

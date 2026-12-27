@@ -15,6 +15,7 @@ const LOAD: Vec3 = Vec3::new(0.0, 0.3, 0.5);
 /// Where the wide part of a tricycle starts and ends, behind the middle of the bike, how high it is, and how
 /// far its middle is above that of the bike, in metres. The ground never touches it.
 const CABIN: (f32, f32) = (-0.45, 1.72);
+const BOX: (f32, f32) = (0.59, 2.31);
 const CABIN_HIGH: f32 = 0.5;
 const CABIN_UP: f32 = 0.12;
 
@@ -39,7 +40,7 @@ pub(crate) fn collider_with_a_load(width: f32, behind: f32, kind: BikeKind) -> C
         parts.push((Vec3::Z * (behind + longer), Quat::IDENTITY, load));
     }
     if kind.width() > SIZE.x {
-        let (from, to) = CABIN;
+        let (from, to) = if kind.has_a_box() { BOX } else { CABIN };
         let cabin = Collider::cuboid(kind.width(), CABIN_HIGH, to - from);
         parts.push((Vec3::new(0.0, CABIN_UP, f32::midpoint(from, to)), Quat::IDENTITY, cabin));
     }

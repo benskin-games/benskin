@@ -9,6 +9,7 @@
 use std::f32::consts::TAU;
 
 use crate::{
+    bike_kind::BikeKind,
     comfort::is_felt,
     map::{Life, Map, STRIP},
     passenger::RIDE_LENGTH,
@@ -49,6 +50,8 @@ const WRIGGLES: (f32, f32) = (0.1, 0.03);
 pub const CALMS: f32 = 5.0;
 /// What the bike loses of its brakes, its pull and its grip for each thing on the rack.
 const HEAVIER: f32 = 0.05;
+/// Of all the clients that the driver knows, this share moves something large once he has a box for it.
+const SHARE_FOR_A_BOX: f32 = 0.45;
 
 /// One thing on the rack.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -61,6 +64,10 @@ pub enum Piece {
     Mattress,
     /// A large pig, alive.
     Pig,
+    /// A sack of fifty kilograms.
+    Sack,
+    /// A fridge, on its back.
+    Fridge,
 }
 
 /// What someone takes along to their new home.
@@ -74,23 +81,32 @@ pub enum Luggage {
     Household,
     /// A large pig from the market. It lies across the rack.
     Pig,
+    /// A trader with six full sacks. They only go in a box.
+    Sacks,
+    /// A family with a fridge and all the rest. It only goes in a box.
+    WholeHome,
 }
 
 impl Luggage {
     /// Every kind.
-    pub const ALL: [Self; 4] = [Self::Suitcases, Self::Student, Self::Household, Self::Pig];
+    pub const ALL: [Self; 6] =
+        [Self::Suitcases, Self::Student, Self::Household, Self::Pig, Self::Sacks, Self::WholeHome];
     /// The kinds that people take along everywhere.
     const OF_A_MOVE: [Self; 3] = [Self::Suitcases, Self::Student, Self::Household];
+    /// The same for a driver with a box.
+    const FOR_A_BOX: [Self; 3] = [Self::Household, Self::Sacks, Self::WholeHome];
 
     /// The things, from the bottom to the top.
     #[must_use]
     pub fn pieces(self) -> &'static [Piece] {
-        use Piece::{Bag, Mattress, Suitcase};
+        use Piece::{Bag, Fridge, Mattress, Sack, Suitcase};
         match self {
             Self::Suitcases => &[Suitcase, Suitcase],
             Self::Student => &[Bag, Mattress],
             Self::Household => &[Suitcase, Suitcase, Bag, Mattress],
             Self::Pig => &[Piece::Pig],
+            Self::Sacks => &[Sack; 6],
+            Self::WholeHome => &[Fridge, Suitcase, Suitcase, Bag, Bag, Mattress],
         }
     }
 
@@ -103,6 +119,16 @@ impl Luggage {
         let turn = (roll / SHARE * Self::OF_A_MOVE.len() as f32) as usize;
         Self::OF_A_MOVE.get(turn).copied()
     }
+
+    /// The same for a driver whose tricycle has a box: more people ask him, and they bring more.
+    #[must_use]
+    pub fn for_a_box(roll: f32, beside_a_market: bool) -> Option<Self> {
+        if (SHARE_FOR_A_BOX..SHARE_FOR_A_BOX + SHARE).contains(&roll) && beside_a_market {
+            return Some(Self::Pig);
+        }
+        let turn = (roll / SHARE_FOR_A_BOX * Self::FOR_A_BOX.len() as f32) as usize;
+        Self::FOR_A_BOX.get(turn).copied()
+    }
 }
 
 impl Piece {
@@ -112,6 +138,12 @@ impl Piece {
         self == Self::Pig
     }
 
+    /// Whether it only goes in a box.
+    #[must_use]
+    pub fn is_heavy(self) -> bool {
+        matches!(self, Self::Sack | Self::Fridge)
+    }
+
     /// Half of its width on the rack, in metres: a pig sticks out on both sides.
     #[must_use]
     pub fn half_width(self) -> f32 {
@@ -119,29 +151,50 @@ impl Piece {
             Self::Suitcase | Self::Bag => 0.3,
             Self::Mattress => 0.45,
             Self::Pig => 0.62,
+            Self::Sack => 0.42,
+            Self::Fridge => 0.57,
         }
     }
 
     /// How many ordinary things it weighs.
     fn weight(self) -> f32 {
-        if self.is_alive() { 4.0 } else { 1.0 }
+        match self {
+            Self::Suitcase | Self::Bag | Self::Mattress => 1.0,
+            Self::Sack | Self::Fridge => 2.0,
+            Self::Pig => 4.0,
+        }
     }
 
     /// What the client adds to the fare for it, in FCFA.
     fn price(self, moving: &MovingTariffs) -> i64 {
-        if self.is_alive() { moving.animal } else { moving.piece }
+        match self {
+            Self::Suitcase | Self::Bag | Self::Mattress => moving.piece,
+            Self::Sack | Self::Fridge => moving.heavy,
+            Self::Pig => moving.animal,
+        }
     }
 
     /// What the client keeps back when it stays on the road, in FCFA.
     fn worth(self, moving: &MovingTariffs) -> i64 {
-        if self.is_alive() { moving.lost_animal } else { moving.lost }
+        match self {
+            Self::Suitcase | Self::Bag | Self::Mattress => moving.lost,
+            Self::Sack | Self::Fridge => moving.lost_heavy,
+            Self::Pig => moving.lost_animal,
+        }
     }
 }
 
 /// How the player's bike rides with these things on the rack.
 #[must_use]
 pub fn loaded(ride: Handling, pieces: &[Piece]) -> Handling {
-    let share = 1.0 - HEAVIER * pieces.iter().map(|it| it.weight()).sum::<f32>();
+    loaded_on(BikeKind::default(), ride, pieces)
+}
+
+/// The same on this kind of bike.
+#[must_use]
+pub fn loaded_on(kind: BikeKind, ride: Handling, pieces: &[Piece]) -> Handling {
+    let weight = pieces.iter().map(|it| it.weight()).sum::<f32>() * kind.feels_loads();
+    let share = 1.0 - HEAVIER * weight;
     ride.with_braking(share).with_pickup(share).with_grip(share)
 }
 
@@ -258,122 +311,4 @@ pub fn paid(promised: i64, missing: &[Piece], moving: &MovingTariffs) -> i64 {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::map::PlaceKind;
-    use crate::tariffs::Tariffs;
-
-    fn falls(ropes: &mut Ropes, jolts: usize, speed_change: f32) -> usize {
-        (0..jolts).filter(|_| ropes.jolt(speed_change)).count()
-    }
-
-    #[test]
-    fn a_careful_ride_never_loosens_the_ropes() {
-        let mut ropes = Ropes::default();
-        assert_eq!(falls(&mut ropes, 1_000, 1.1), 0);
-        assert_eq!(ropes, Ropes::default());
-    }
-
-    #[test]
-    fn the_load_leans_before_anything_falls() {
-        let mut ropes = Ropes::default();
-        let warned = (0..100).find(|_| ropes.jolt(2.0) || ropes.lean());
-        assert!(warned.is_some() && ropes.lean() && ropes.loose() < 1.0);
-        assert_eq!(falls(&mut ropes, 4, 2.0), 1);
-    }
-
-    #[test]
-    fn a_short_stop_ties_the_ropes_again() {
-        let mut ropes = Ropes::default();
-        falls(&mut ropes, 5, 2.0);
-        assert!(!ropes.tie(0.5) && ropes.loose() > 0.0);
-        assert!(ropes.tie(TIES), "the driver hears it once");
-        assert!(!ropes.tie(1.0));
-    }
-
-    #[test]
-    fn a_crash_throws_something_off_at_once() {
-        assert!(Ropes::default().jolt(8.0));
-    }
-
-    #[test]
-    fn a_pig_gets_free_on_the_best_road_and_a_stop_in_time_holds_it() {
-        let (mut pig, mut ropes) = (Struggle::default(), Ropes::default());
-        assert!((0..700).any(|_| pig.pass(0.1, 10.0, &mut ropes)));
-        let (mut pig, mut ropes) = (Struggle::default(), Ropes::default());
-        for _ in 0..6_000 {
-            assert!(!pig.pass(0.1, 10.0, &mut ropes));
-            if ropes.lean() {
-                ropes.tie(TIES);
-            }
-        }
-    }
-
-    #[test]
-    fn a_pig_pulls_to_both_sides_then_rests_and_a_slow_bike_calms_it() {
-        let mut pig = Struggle::default();
-        let (mut fast, mut slow) = (Ropes::default(), Ropes::default());
-        let pulls: Vec<_> = (0..140)
-            .map(|_| {
-                pig.pass(0.1, 10.0, &mut fast);
-                pig.pull()
-            })
-            .collect();
-        assert!(pulls[..110].iter().all(|&it| it == 0.0), "it rests first");
-        assert!(pulls.iter().any(|&it| it > 0.2) && pulls.iter().any(|&it| it < -0.2));
-        let mut pig = Struggle::default();
-        (0..140).for_each(|_| assert!(!pig.pass(0.1, CALMS - 1.0, &mut slow)));
-        assert!(0.0 < slow.loose() && slow.loose() < 0.5 * fast.loose());
-    }
-
-    fn of_1_000(beside_a_market: bool, wanted: impl Fn(Luggage) -> bool) -> usize {
-        let all = (0..1_000_u16).map(|it| f32::from(it) / 1_000.0);
-        all.filter_map(|roll| Luggage::of(roll, beside_a_market)).filter(|&it| wanted(it)).count()
-    }
-
-    #[test]
-    fn a_few_clients_move_house_and_pigs_only_come_from_the_market() {
-        for luggage in Luggage::OF_A_MOVE {
-            for market in [false, true] {
-                let count = of_1_000(market, |it| it == luggage);
-                assert!((45..=55).contains(&count), "{luggage:?}: {count} of 1,000");
-            }
-        }
-        assert_eq!(of_1_000(false, |it| it == Luggage::Pig), 0);
-        assert!((145..=155).contains(&of_1_000(true, |it| it == Luggage::Pig)));
-    }
-
-    #[test]
-    fn the_market_has_its_street_and_its_place_and_the_main_street_has_none() {
-        let map = Map::first(1);
-        assert!(is_beside_a_market(&map, (70.7, -80.0)) && is_beside_a_market(&map, (66.0, 448.0)));
-        assert!(!is_beside_a_market(&map, (5.0, 0.0)));
-    }
-
-    #[test]
-    fn people_bring_a_pig_from_every_market() {
-        let map = Map::first(1);
-        assert!(map.markets().any(|it| it.kind == PlaceKind::CattleMarket));
-        assert!(map.markets().all(|it| is_beside_a_market(&map, it.at)));
-    }
-
-    #[test]
-    fn each_thing_makes_the_bike_heavier() {
-        let braking = |luggage: Luggage| loaded(Handling::PLAYER, luggage.pieces()).braking;
-        assert_eq!(loaded(Handling::PLAYER, &[]), Handling::PLAYER);
-        assert!(braking(Luggage::Household) < braking(Luggage::Suitcases));
-        assert!(braking(Luggage::Pig) > 0.7 * Handling::PLAYER.braking);
-    }
-
-    #[test]
-    fn each_thing_pays_more_and_each_lost_one_costs() {
-        let moving = Tariffs::shipped().unwrap().moving;
-        let extra = |luggage| price(luggage, &moving);
-        assert!(extra(Luggage::Household) > extra(Luggage::Suitcases));
-        assert_eq!(extra(Luggage::Pig), moving.animal);
-        assert_eq!(paid(5_000, &[], &moving), 5_000);
-        assert_eq!(paid(5_000, &[Piece::Bag], &moving), 5_000 - moving.lost);
-        assert_eq!(paid(5_000, &[Piece::Pig], &moving), 5_000 - moving.lost_animal);
-        assert_eq!(paid(100, &[Piece::Bag; 4], &moving), 0);
-    }
-}
+mod tests;
