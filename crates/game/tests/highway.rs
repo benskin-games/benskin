@@ -39,8 +39,9 @@ fn ahead(at: Vec2) -> Vec2 {
         (ends[0], way, along, at.distance(ends[0] + way.normalize() * along))
     });
     let parts: Vec<_> = parts.collect();
-    let on =
-        (0..parts.len()).min_by(|one, other| parts[*one].3.total_cmp(&parts[*other].3)).unwrap();
+    let on = (0..parts.len())
+        .min_by(|one, other| parts[*one].3.total_cmp(&parts[*other].3))
+        .unwrap_or(0);
     let mut left = parts[on].2 + LOOKS;
     for (from, way, ..) in &parts[on..] {
         if left <= way.length() {
