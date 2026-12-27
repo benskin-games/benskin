@@ -132,6 +132,7 @@ impl BuildingKind {
             Self::ScrapGate => (9.23, 1.88, 5.99),
             Self::PartsShop => (6.67, 4.57, 3.88),
             Self::MechanicShed => (9.27, 7.21, 3.74),
+            Self::RepairShop => (5.8, 4.28, 3.74),
             Self::QuayCrane => (19.3, 51.9, 37.8),
             Self::YardCrane => (26.4, 11.8, 19.5),
             Self::Containers => (12.6, 7.6, 10.4),
