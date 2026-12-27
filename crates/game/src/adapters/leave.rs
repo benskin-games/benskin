@@ -6,7 +6,7 @@
 
 use std::{
     iter,
-    sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel},
+    sync::mpsc::{Receiver, Sender, channel},
     time::{Duration, Instant},
 };
 
@@ -44,7 +44,7 @@ fn stop(pool: &TaskPool, longest: Duration) -> bool {
 
 fn hears(told: &Receiver<()>, until: Instant) -> bool {
     let left = until.saturating_duration_since(Instant::now());
-    !matches!(told.recv_timeout(left), Err(RecvTimeoutError::Timeout))
+    told.recv_timeout(left).is_ok()
 }
 
 fn rest(tell: &Sender<()>) {

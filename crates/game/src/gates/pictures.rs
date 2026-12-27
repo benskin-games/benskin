@@ -17,7 +17,7 @@ use bevy::{
 
 use super::{FRAME, put, saved};
 use crate::{
-    app,
+    adapters, app,
     quality::QualityChoice,
     town_view::Veil,
     travel::{self, Journey},
@@ -60,7 +60,7 @@ pub(super) fn take(
     app.insert_resource(TimeUpdateStrategy::ManualDuration(Duration::from_secs_f32(FRAME)))
         .insert_resource(Plan { out, gate, waits: 0, since: None })
         .add_systems(First, move |world: &mut World| go_on(world, looks_back));
-    app.run();
+    adapters::run(&mut app);
 }
 
 fn go_on(world: &mut World, looks_back: bool) {

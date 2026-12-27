@@ -192,48 +192,48 @@ fn showroom() -> Result<AppExit, Box<dyn std::error::Error>> {
     }
     let store = MemoryStore::default();
     store.save(tier.name())?;
-    Ok(App::new()
-        .add_plugins(
-            DefaultPlugins
-                .set(WindowPlugin {
-                    primary_window: Some(Window {
-                        title: "Benskin showroom".into(),
-                        resolution: (960, 720).into(),
-                        resizable: false,
-                        ..default()
-                    }),
+    let mut app = App::new();
+    app.add_plugins(
+        DefaultPlugins
+            .set(WindowPlugin {
+                primary_window: Some(Window {
+                    title: "Benskin showroom".into(),
+                    resolution: (960, 720).into(),
+                    resizable: false,
                     ..default()
-                })
-                .set(AssetPlugin { meta_check: AssetMetaCheck::Never, ..default() }),
-        )
-        .add_plugins((
-            SimulationPlugin,
-            ViewPlugin,
-            BikeViewPlugin,
-            BikeMotionPlugin,
-            ModelTexturesPlugin,
-            (DriverViewPlugin, FootDownViewPlugin),
-            (PassengerViewPlugin, CabinPlugin),
-            TownViewPlugin,
-            WalkingPlugin,
-            QualityPlugin::new(store).on(platform),
-        ))
-        .insert_resource(detail)
-        // The same steps on every computer, so that two runs show the same.
-        .insert_resource(TimeUpdateStrategy::ManualDuration(Duration::from_millis(50)))
-        .insert_resource(Plan {
-            shots,
-            tier,
-            out,
-            wait: FIRST_WAIT,
-            started: Instant::now(),
-            on_stage: None,
-        })
-        .add_systems(PostStartup, build_the_stage)
-        .add_systems(PreUpdate, set_the_scene)
-        .add_systems(PostUpdate, look_at_the_stage.before(TransformSystems::Propagate))
-        .add_systems(Last, take_pictures)
-        .run())
+                }),
+                ..default()
+            })
+            .set(AssetPlugin { meta_check: AssetMetaCheck::Never, ..default() }),
+    )
+    .add_plugins((
+        SimulationPlugin,
+        ViewPlugin,
+        BikeViewPlugin,
+        BikeMotionPlugin,
+        ModelTexturesPlugin,
+        (DriverViewPlugin, FootDownViewPlugin),
+        (PassengerViewPlugin, CabinPlugin),
+        TownViewPlugin,
+        WalkingPlugin,
+        QualityPlugin::new(store).on(platform),
+    ))
+    .insert_resource(detail)
+    // The same steps on every computer, so that two runs show the same.
+    .insert_resource(TimeUpdateStrategy::ManualDuration(Duration::from_millis(50)))
+    .insert_resource(Plan {
+        shots,
+        tier,
+        out,
+        wait: FIRST_WAIT,
+        started: Instant::now(),
+        on_stage: None,
+    })
+    .add_systems(PostStartup, build_the_stage)
+    .add_systems(PreUpdate, set_the_scene)
+    .add_systems(PostUpdate, look_at_the_stage.before(TransformSystems::Propagate))
+    .add_systems(Last, take_pictures);
+    Ok(benskin::adapters::run(&mut app))
 }
 
 fn build_the_stage(
