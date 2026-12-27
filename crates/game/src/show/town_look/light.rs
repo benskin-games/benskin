@@ -246,6 +246,9 @@ impl Look {
                 Level::Light if is_yard => Reach { whole: 0.2, middle: 30.0 },
                 Level::Least => Reach { whole: 6.0, middle: 28.0 },
                 Level::Light => Reach { whole: 6.5, middle: 30.0 },
+                Level::Medium if matches!(self, Self::Vehicle(it) if it.has_three_wheels()) => {
+                    Reach { whole: 14.0, middle: 110.0 }
+                }
                 Level::Medium => Reach { whole: 25.0, middle: 110.0 },
                 Level::Strong => Reach { whole: 60.0, middle: 250.0 },
                 Level::Full => Reach { whole: 120.0, middle: 500.0 },

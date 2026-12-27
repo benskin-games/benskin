@@ -18,7 +18,7 @@ pub const DRIVES: [VehicleKind; 15] = [
     VehicleKind::Car,
     VehicleKind::Taxi,
     VehicleKind::Keke,
-    VehicleKind::GoodsTricycle,
+    VehicleKind::Tricycle,
     VehicleKind::Taxi,
     VehicleKind::Pickup,
     VehicleKind::Hatchback,
@@ -27,7 +27,7 @@ pub const DRIVES: [VehicleKind; 15] = [
     VehicleKind::StationWagon,
     VehicleKind::Keke,
     VehicleKind::Truck,
-    VehicleKind::Tricycle,
+    VehicleKind::GoodsTricycle,
 ];
 
 /// From the middle of the road to the middle of a car.

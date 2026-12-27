@@ -11,6 +11,7 @@ use benskin::{
     crossing::{Crosser, CrossingPlugin, Crossings, add_party},
     ground::{Shape, Town},
     headlamp::HeadlampSwitch,
+    quality::QualityChoice,
     riders::{OtherRider, RidersPlugin, Traffic, from_the_front},
     tricycle_drivers::TricycleDriversPlugin,
     walking::Model,
@@ -20,6 +21,7 @@ use benskin_sim::{
     cars::{DRIVES, LINE, LOST, Lane, SHOWS, lanes},
     crossing::Kind,
     map::VehicleKind,
+    quality::{Platform, Quality},
     relief::Relief,
     riding::Handling,
     weather::{Sky, Weather},
@@ -344,4 +346,20 @@ fn someone_sits_on_every_tricycle_that_drives() {
         open += drivers;
     }
     assert!(open >= 4, "{open}");
+}
+
+#[test]
+fn the_bench_of_a_tricycle_is_empty_where_the_picture_has_few_triangles() {
+    let mut app = start(DRIVES.len() as u8, |app| {
+        app.add_plugins(TricycleDriversPlugin)
+            .insert_resource(QualityChoice { tier: Quality::Low, platform: Platform::Computer });
+    });
+    app.update();
+    let world = app.world_mut();
+    let mut people = world.query::<&Model>();
+    let count = |wanted: fn(&Model) -> bool, people: &mut QueryState<&Model>, world: &World| {
+        people.iter(world).filter(|who| wanted(who)).count()
+    };
+    assert!(count(|who| matches!(who, Model::Rider(_)), &mut people, world) >= 4);
+    assert_eq!(count(|who| matches!(who, Model::Passenger(_)), &mut people, world), 0);
 }
