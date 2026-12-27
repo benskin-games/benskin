@@ -42,7 +42,7 @@ pub enum Goods {
 
 impl Goods {
     /// Everything, in the order of the screen.
-    pub const ALL: [Self; 8] = [
+    pub const ALL: [Self; 10] = [
         Self::Repair,
         Self::OwnBike,
         Self::Object(Item::Umbrella),
@@ -51,6 +51,8 @@ impl Goods {
         Self::Object(Item::TrailBike),
         Self::Object(Item::Scooter),
         Self::Object(Item::Giant),
+        Self::Object(Item::Keke),
+        Self::Object(Item::Cargo),
     ];
 
     /// Whether it always shows, as a card. The others are a line, only while there is something to
@@ -283,7 +285,7 @@ mod tests {
 
     #[test]
     fn nobody_pays_twice_for_a_bike_that_waits_at_the_scrapyard() {
-        for item in [Item::TrailBike, Item::Scooter, Item::Giant] {
+        for item in [Item::TrailBike, Item::Scooter, Item::Giant, Item::Keke, Item::Cargo] {
             waits_at_the_scrapyard(item);
         }
     }
@@ -310,6 +312,20 @@ mod tests {
         swaps_for_nothing(Item::TrailBike, BikeKind::Trail, shop.trail_bike);
         swaps_for_nothing(Item::Scooter, BikeKind::Scooter, shop.scooter);
         swaps_for_nothing(Item::Giant, BikeKind::Giant, shop.giant);
+        swaps_for_nothing(Item::Keke, BikeKind::Keke, shop.keke);
+        swaps_for_nothing(Item::Cargo, BikeKind::Cargo, shop.cargo);
+    }
+
+    #[test]
+    fn three_clients_may_move_from_the_giant_to_the_tricycle_but_not_four() {
+        let tariffs = Tariffs::shipped().unwrap();
+        let kit = Kit::default().with(Item::Keke).with(Item::Giant);
+        let order = Order { goods: Goods::Object(Item::Keke), pays: Pays::Cash };
+        for (clients, expected) in [(3, BikeKind::Keke), (4, BikeKind::Giant)] {
+            let mut bike = OnTheBike { kit, clients, ..default() };
+            order.fill(&mut bike, &mut Wallet { cash: 900_000, mobile: 0 }, &tariffs);
+            assert_eq!(bike.kit.rides(), expected, "{clients} clients");
+        }
     }
 
     #[test]

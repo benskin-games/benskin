@@ -41,7 +41,7 @@ use crate::{
 mod shape;
 
 use shape::collider;
-pub(crate) use shape::{collider_with_a_load, kind_of, slope_under, wheels};
+pub(crate) use shape::{collider_with_a_load, half_width, kind_of, slope_under, wheels};
 
 /// How long a held brake keeps the bike still before it reverses, in seconds.
 const STILL_BEFORE_REVERSE: f32 = 0.5;
@@ -296,7 +296,7 @@ pub(crate) fn drive(
                 .with_top_speed(broken.top_speed() * loan.top_speed()),
         };
         let ride = match movers.iter().next().filter(|_| asked.is_none()) {
-            Some(moves) => moving::loaded(ride, moves.on_the_rack()),
+            Some(moves) => moving::loaded_on(kind, ride, moves.on_the_rack()),
             None => ride,
         }
         .through_grass(kind.feels_grass(ground.grass(transform.translation)))
@@ -329,7 +329,7 @@ pub(crate) fn drive(
         let sideways = slip::sideways(velocity.dot(right), grip, in_a_puddle, seconds);
         velocity.0 = forward * speed + right * sideways;
         velocity.y = fall;
-        let animal: f32 = movers.iter().filter(|_| asked.is_none()).map(Moves::pull).sum();
+        let animal: f32 = movers.iter().filter(|_| asked.is_none()).map(|it| it.pull(kind)).sum();
         let turn = steer + wobbling.0.turn() + broken.pull(speed) + animal;
         spin.0 = Vec3::Y * ride.turn_rate(speed, turn);
         wobbling.0 = wobbling.0.later(seconds);

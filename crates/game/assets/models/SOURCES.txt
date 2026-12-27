@@ -568,8 +568,12 @@ passenger-wholesaler-small.png      9a1c1a65832b52e3a13c19c4aefa087bc1cecf11  CC
 passenger-wholesaler.glb            0123f6c49e6c69b1ac40a4645f6ee2e8b3da0a44  CC-BY-4.0  1a0f0bc1a1b600cafe242c0cab382733e4a0296f040c7313b13793c6ee1b8ea1
 player-bike-light.glb             83f18719921fee03d460401e2e72ae48f6b1a033  CC-BY-4.0  5f921c2e769e025ac73e0f04c8f8eef489362da12ef586a470e9cc3c27769895
 player-bike.glb                   83f18719921fee03d460401e2e72ae48f6b1a033  CC-BY-4.0  3b50baf84bf0a3247f68278b3abbf9b9457d2221b6cbce0ee140ba4906e4e314
+player-cargo-light.glb            03fb41d966d15b9eb9f2f5ab4c2cf439d1808b7c  CC-BY-4.0  fae9555466dbd1afbf0daea0d0baf042fe80f8d98196fd06ddbaea3bbe9ab8db
+player-cargo.glb                  03fb41d966d15b9eb9f2f5ab4c2cf439d1808b7c  CC-BY-4.0  508917b258d156abcaa30666bd918c19953822a1986788d4ae4d54e7b2a88c6d
 player-giant-light.glb            d2aced5e32930d14140c3bbbb20a204e70dbe21c  CC-BY-4.0  88efb4a4d8f8beed66a7ec6a660eae800955f77403657d271da66dd7f27dffa4
 player-giant.glb                  d2aced5e32930d14140c3bbbb20a204e70dbe21c  CC-BY-4.0  b43e92869927db29ba5161adb9a05e9cb4ea21d05781f76fb89b9d5860be55bd
+player-keke-light.glb             0dc9013b7df39eeb7ee04b630f72dc46b1dc6dec  CC-BY-4.0  512254f424efc25b09488756c1e977e282dbb243efdaf4e686b6a2bdc02256fb
+player-keke.glb                   0dc9013b7df39eeb7ee04b630f72dc46b1dc6dec  CC-BY-4.0  1cd857c88b844b884a6b20956076b9f5c95da05c4bad1bf538930efd62926b31
 player-scooter-light.glb          6e63813a308340625c2ca9e6fd4d4ab6a6eeeaa6  CC-BY-4.0  8204c1ed5a537e4219b6e50485abf3489c7818770aac195d7930dae5e0a59758
 player-scooter.glb                6e63813a308340625c2ca9e6fd4d4ab6a6eeeaa6  CC-BY-4.0  5de791519c90bcb70df516c25fc5b439bd83653fca898e2d97d05e8cde18992d
 player-trail-light.glb            f3bf48ec9db2b68e875a202999e00311ef599100  CC-BY-4.0  912ca3d27a953e9b213d0a396691c41ba6cd7c382b6127dce8b75a5e7786b4d8
@@ -779,10 +783,10 @@ prop-hoop-tyre-light.glb            9a1c1a65832b52e3a13c19c4aefa087bc1cecf11  CC
 prop-hoop-tyre.glb                  9a1c1a65832b52e3a13c19c4aefa087bc1cecf11  CC-BY-4.0  d28e64e2f47792c6a3146a1ef3a997846f4b2d79ea582805b379926c972a60b3
 prop-jerrycan-light.glb             9a1c1a65832b52e3a13c19c4aefa087bc1cecf11  CC-BY-4.0  8763bc5610d95b564f8c16f7d8585cd8d410245ba578d4629cd0b4e701a8fd9d
 prop-jerrycan.glb                   9a1c1a65832b52e3a13c19c4aefa087bc1cecf11  CC-BY-4.0  fa4865fc0d2e3606325c92375cdad3aaeb5420fdb4a1f817459d168ab0196c20
-prop-keke-fine.glb                  4be7669470399b9293e14b21e8037ac16238bafc  CC-BY-4.0  e01ba44b16db6086752705948684035a2815318c11710ae6e2cd2d135fd182e6
-prop-keke-light.glb                 4be7669470399b9293e14b21e8037ac16238bafc  CC-BY-4.0  fcf7271d835915283d39ab777c24980bc0534a818df802042e602197bfd4a191
-prop-keke-worn-small.png            4be7669470399b9293e14b21e8037ac16238bafc  CC-BY-4.0  51ccc7ba614996c877d8bb16a34d8e6bf8cc87592ae241fb5f16c830cf4cf588
-prop-keke.glb                       4be7669470399b9293e14b21e8037ac16238bafc  CC-BY-4.0  d2a0850f1a8b81b45a9c56464ad7d8e72b0ee447d713e4ed6dc925a2f750dfd3
+prop-keke-fine.glb                  0dc9013b7df39eeb7ee04b630f72dc46b1dc6dec  CC-BY-4.0  ec6dc8925f324c23015b4a05e82f4dd769380538a70440a9249995769ea1b225
+prop-keke-light.glb                 0dc9013b7df39eeb7ee04b630f72dc46b1dc6dec  CC-BY-4.0  98b8fdc85094377769cd77acf626f33ebf18a1e65e372bd0b1350a70fea82cd7
+prop-keke-worn-small.png            0dc9013b7df39eeb7ee04b630f72dc46b1dc6dec  CC-BY-4.0  b574047a454cba2738a9caf51b6a962d6577787b44328630bb422ae52b95f4f1
+prop-keke.glb                       0dc9013b7df39eeb7ee04b630f72dc46b1dc6dec  CC-BY-4.0  dad7be90525099e34167e58c67564f2d407ef141600e42f13a28f2651f2f4798
 prop-mattress.glb                 877d26abbda7f30a825ffa502d624c2f44f961e5  CC-BY-4.0  eb54a22581954ffae61002e535555d422f6556af6d58f23a9625eed902cf0619
 prop-minibus-ambulance-small.png    5ab86729fcad2f9ef0227fd2052c97fd17d40f49  CC-BY-4.0  d8fb1a9f61062f4d31dc50fbfad50cf9c4d91e1bf54347beba674b677d5f179e
 prop-minibus-blue-small.png         5ab86729fcad2f9ef0227fd2052c97fd17d40f49  CC-BY-4.0  2563c39c948f799118f071e73e24d6170040acd8fa880410dd28faf4ae987fc5

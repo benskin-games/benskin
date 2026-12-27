@@ -6,7 +6,7 @@
 //!
 //! Each mirror shows its own side of the picture, as if the driver had set it well.
 
-use benskin_sim::{parts::Part, quality::Level};
+use benskin_sim::{bike_kind::BikeKind, parts::Part, quality::Level};
 use bevy::{
     camera::RenderTarget,
     core_pipeline::tonemapping::{DebandDither, Tonemapping},
@@ -15,8 +15,8 @@ use bevy::{
 };
 
 use crate::{
-    bike::Bike,
-    bike_view::{BikeModel, HasParts},
+    bike::{Bike, Fitted},
+    bike_view::{BikeFile, BikeModel, HasParts},
     mirror::{Eye, behind_the_bike},
     parts::Damage,
     quality::{self, QualityChoice},
@@ -33,6 +33,9 @@ const NEAR: f32 = 1.5;
 const FIELD: f32 = 0.7;
 /// Where the camera is: above the middle of the bike, in metres.
 const HIGH: f32 = 0.75;
+/// How far behind the middle of a tricycle it is, in metres.
+const BEHIND_A_CABIN: f32 = 1.8;
+const BEHIND_A_BOX: f32 = 2.4;
 /// It looks this much down, in radians, so that the road takes more than half of the picture.
 const DOWN: f32 = 0.06;
 /// How rough the glass is while it mirrors like chrome.
@@ -76,16 +79,21 @@ fn prepare(mut commands: Commands, mut materials: ResMut<Assets<StandardMaterial
     commands.insert_resource(Looks { chrome, street });
 }
 
+type NewModel = (With<BikeModel>, Added<HasParts>);
+
 /// Gives each mirror of a new model its glass. The model has only a painted one.
 fn put_glass(
     mut commands: Commands,
     looks: Res<Looks>,
     mut meshes: ResMut<Assets<Mesh>>,
-    models: Query<Entity, (With<BikeModel>, Added<HasParts>)>,
+    models: Query<(Entity, &BikeFile), NewModel>,
     children: Query<&Children>,
     names: Query<&Name>,
 ) {
-    for part in models.iter().flat_map(|model| children.iter_descendants(model)) {
+    let parts = models.iter().flat_map(|(model, file)| {
+        children.iter_descendants(model).map(move |part| (part, file.kind))
+    });
+    for (part, kind) in parts {
         let Some(side) = names.get(part).ok().and_then(|name| Side::of_part(name)) else {
             continue;
         };
@@ -93,7 +101,7 @@ fn put_glass(
             Name::new("Mirror glass"),
             Glass(side),
             ChildOf(part),
-            Mesh3d(meshes.add(side.mesh())),
+            Mesh3d(meshes.add(side.mesh(kind))),
             MeshMaterial3d(looks.chrome.clone()),
             Transform::default(),
         ));
@@ -206,32 +214,39 @@ fn show_the_street(
 }
 
 /// The place of the camera on a bike that is here.
-fn over(bike: &Transform) -> Transform {
+fn over(bike: &Transform, kind: BikeKind) -> Transform {
     let back = Quat::from_rotation_y(std::f32::consts::PI) * Quat::from_rotation_x(-DOWN);
-    Transform::from_translation(bike.transform_point(Vec3::Y * HIGH))
+    // The mirrors of a tricycle look past its cabin or its load, so the camera is behind that.
+    let behind = match kind {
+        BikeKind::Keke => BEHIND_A_CABIN,
+        BikeKind::Cargo => BEHIND_A_BOX,
+        BikeKind::Taxi | BikeKind::Trail | BikeKind::Scooter | BikeKind::Giant => 0.0,
+    };
+    Transform::from_translation(bike.transform_point(Vec3::new(0.0, HIGH, behind)))
         .with_rotation(bike.rotation * back)
 }
 
 /// The camera that looks back, and nothing else.
 type Back = (With<LooksBack>, Without<Glass>);
+type OnlyTheBike = (With<Bike>, Without<LooksBack>);
 
 /// Moves the camera with the bike. It draws only while the player sees a glass from close.
 pub(crate) fn look_back(
     tier: Option<Res<QualityChoice>>,
     eye: Query<&Transform, Eye>,
-    bike: Query<&Transform, (With<Bike>, Without<LooksBack>)>,
+    bike: Query<(&Transform, &Fitted), OnlyTheBike>,
     glasses: Glasses<&GlobalTransform>,
     camera: Single<(&mut Transform, &mut Camera), Back>,
 ) {
     let (mut place, mut camera) = camera.into_inner();
-    let (Ok(eye), Ok(bike)) = (eye.single(), bike.single()) else { return };
+    let (Ok(eye), Ok((bike, fitted))) = (eye.single(), bike.single()) else { return };
     let (away, is_ahead) = from_the_eye(eye, glasses.iter());
     let is_on = away <= NEAR && is_ahead && size_on(quality::now(tier)).is_some();
     if camera.is_active != is_on {
         camera.is_active = is_on;
     }
     if is_on {
-        *place = over(bike);
+        *place = over(bike, fitted.0.rides());
     }
 }
 

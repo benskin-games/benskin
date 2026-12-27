@@ -6,6 +6,7 @@ mod layout;
 mod till;
 mod words;
 
+use benskin_sim::shop::Item;
 use bevy::{prelude::*, window::PrimaryWindow};
 
 pub use self::till::Chosen;
@@ -24,10 +25,14 @@ use crate::{
 // Sizes are in logical pixels.
 /// From one card to the next, and from one line to the next.
 const APART: f32 = 8.0;
-/// A screen as narrow as a phone held upright has its cards below each other.
+/// How many cards stand side by side, and how many on a screen as narrow as a phone held upright.
+const COLUMNS: usize = 4;
+const NARROW_COLUMNS: usize = 2;
 const NARROW: f32 = 500.0;
-/// A lower screen has no room for pictures.
-const LOW: f32 = 360.0;
+/// A screen lower than this has room for one row only, or a thumb misses the cards.
+const ONE_ROW: f32 = 350.0;
+/// With less height of the screen for each row of cards, there is no room for pictures.
+const LOW: f32 = 220.0;
 /// How much of its colour something keeps when the player cannot choose or pay it.
 const FADED: f32 = 0.35;
 
@@ -62,7 +67,7 @@ fn close(mut commands: Commands, screen: Entity) {
 
 type IsShelf = (With<Shelf>, Without<Cards>, Without<Screen>);
 
-/// Fills the screen, away from a notch, with the cards below each other on a narrow one.
+/// Fills the screen, away from a notch, with fewer cards side by side on a narrow one.
 fn fit(
     window: Single<Ref<Window>, With<PrimaryWindow>>,
     screen: Single<(&mut Node, Ref<Screen>)>,
@@ -74,10 +79,17 @@ fn fit(
         node.width = px(window.width());
         node.height = px(window.height());
         node.padding = UiRect::axes(px(side(window.width())), px(APART));
-        let is_narrow = window.width() < NARROW;
-        cards.flex_direction = if is_narrow { FlexDirection::Column } else { FlexDirection::Row };
+        let all = Item::ALL.len();
+        let columns = match window.size() {
+            size if size.x < NARROW => NARROW_COLUMNS,
+            size if size.y < ONE_ROW => all,
+            _ => COLUMNS,
+        };
+        let (from, to) = (MinTrackSizingFunction::Px(0.0), MaxTrackSizingFunction::Fraction(1.0));
+        cards.grid_template_columns = RepeatedGridTrack::minmax(columns as u16, from, to);
+        let row = window.height() / all.div_ceil(columns) as f32;
         for mut shelf in &mut shelves {
-            shelf.display = if window.height() < LOW { Display::None } else { Display::Flex };
+            shelf.display = if row < LOW { Display::None } else { Display::Flex };
         }
     }
 }
