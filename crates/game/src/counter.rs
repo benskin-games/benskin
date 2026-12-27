@@ -42,13 +42,14 @@ pub enum Goods {
 
 impl Goods {
     /// Everything, in the order of the screen.
-    pub const ALL: [Self; 6] = [
+    pub const ALL: [Self; 7] = [
         Self::Repair,
         Self::OwnBike,
         Self::Object(Item::Umbrella),
         Self::Object(Item::Padlock),
         Self::Object(Item::Finish),
         Self::Object(Item::TrailBike),
+        Self::Object(Item::Scooter),
     ];
 
     /// Whether it always shows, as a card. The others are a line, only while there is something to
@@ -109,13 +110,13 @@ impl Order {
                 *broken = Broken::default();
                 outcome
             }
-            // He has it already: he leaves on his other bike, and keeps his money.
-            Goods::Object(Item::TrailBike) if kit.has(Item::TrailBike) => {
-                *kit = kit.swapped()?;
+            // He has it already: he leaves on it or on his taxi, and keeps his money.
+            Goods::Object(item) if item.bike().is_some() && kit.has(item) => {
+                *kit = kit.swapped(item)?;
                 Outcome { delay: tariffs.time.shop_visit, ..Outcome::default() }
             }
             // It waits at the scrapyard, and he never pays for a second one.
-            Goods::Object(Item::TrailBike) if loan.keeps(Item::TrailBike) => return None,
+            Goods::Object(item) if item.bike().is_some() && loan.keeps(item) => return None,
             Goods::Object(item) => shop::buy(item, self.pays, kit, wallet, tariffs).ok()?,
         };
         Some(Visit { paid: outcome.paid + outcome.repair, delay: outcome.delay })

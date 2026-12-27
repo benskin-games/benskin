@@ -61,6 +61,7 @@ impl Says {
                 Item::Padlock => ("Cadenas", "Padlock"),
                 Item::Finish => ("Finition de luxe", "Luxury finish"),
                 Item::TrailBike => ("Moto tout-terrain", "Trail bike"),
+                Item::Scooter => ("Scooter", "Scooter"),
             },
             Self::Price(goods) if account.is_done(goods) => ("Déjà acheté", "Already bought"),
             Self::Price(goods) if account.swaps_to(goods).is_some() => FREE,
@@ -79,6 +80,12 @@ impl Says {
                 "Forte hors de la route, moins rapide dessus.",
                 "Strong off the road, slower on it.",
             ),
+            Self::Effect(Item::Scooter) => {
+                ("Vif en ville, faible dans les trous.", "Quick in town, weak on holes.")
+            }
+            Self::Pay(_) if account.swaps_to(chosen.goods) == Some(BikeKind::Scooter) => {
+                ("Prendre le scooter", "Take the scooter")
+            }
             Self::Pay(_) if account.swaps_to(chosen.goods) == Some(BikeKind::Trail) => {
                 ("Prendre la tout-terrain", "Take the trail bike")
             }

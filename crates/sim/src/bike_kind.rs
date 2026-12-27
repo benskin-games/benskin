@@ -8,6 +8,13 @@ const TRAIL_GRIP: f32 = 0.85;
 /// How much its tyres still feel of high grass and of wet ground, from 0 to 1.
 const TRAIL_FEELS_GRASS: f32 = 0.5;
 const TRAIL_FEELS_WET: f32 = 0.55;
+/// Share of the top speed that the light scooter has, and how much quicker it starts and turns.
+const SCOOTER_TOP_SPEED: f32 = 0.7;
+const SCOOTER_PICKUP: f32 = 1.2;
+const SCOOTER_HANDS: f32 = 1.4;
+/// How much more its small, smooth wheels feel of high grass and of wet ground.
+const SCOOTER_FEELS_GRASS: f32 = 1.4;
+const SCOOTER_FEELS_WET: f32 = 1.3;
 
 /// Which bike the player rides.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
@@ -17,11 +24,13 @@ pub enum BikeKind {
     Taxi,
     /// A tall bike with coarse tyres and long springs: slower on a road, at home beside it.
     Trail,
+    /// A light scooter with small wheels: quick in a town, weak on holes, grass and wet ground.
+    Scooter,
 }
 
 impl BikeKind {
     /// Every kind of bike.
-    pub const ALL: [Self; 2] = [Self::Taxi, Self::Trail];
+    pub const ALL: [Self; 3] = [Self::Taxi, Self::Trail, Self::Scooter];
 
     /// The name of the kind, as the command line and the saved game write it.
     #[must_use]
@@ -29,6 +38,7 @@ impl BikeKind {
         match self {
             Self::Taxi => "taxi",
             Self::Trail => "trail",
+            Self::Scooter => "scooter",
         }
     }
 
@@ -44,6 +54,7 @@ impl BikeKind {
         match self {
             Self::Taxi => Springs::TAXI,
             Self::Trail => Springs::OFF_ROAD,
+            Self::Scooter => Springs::SMALL_WHEELS,
         }
     }
 
@@ -53,6 +64,10 @@ impl BikeKind {
         match self {
             Self::Taxi => usual,
             Self::Trail => usual.with_top_speed(TRAIL_TOP_SPEED).with_grip(TRAIL_GRIP),
+            Self::Scooter => usual
+                .with_top_speed(SCOOTER_TOP_SPEED)
+                .with_pickup(SCOOTER_PICKUP)
+                .with_hands(SCOOTER_HANDS),
         }
     }
 
@@ -62,6 +77,7 @@ impl BikeKind {
         match self {
             Self::Taxi => thickness,
             Self::Trail => thickness * TRAIL_FEELS_GRASS,
+            Self::Scooter => (thickness * SCOOTER_FEELS_GRASS).min(1.0),
         }
     }
 
@@ -71,6 +87,7 @@ impl BikeKind {
         match self {
             Self::Taxi => grip,
             Self::Trail => DRY - (DRY - grip) * TRAIL_FEELS_WET,
+            Self::Scooter => DRY - (DRY - grip) * SCOOTER_FEELS_WET,
         }
     }
 }
@@ -108,9 +125,9 @@ mod tests {
 
     #[test]
     fn the_trail_bike_wins_in_grass_and_loses_on_an_open_road() {
-        let [taxi, trail] = BikeKind::ALL.map(|kind| gets_to(in_grass(kind)));
+        let [taxi, trail, _] = BikeKind::ALL.map(|kind| gets_to(in_grass(kind)));
         assert!(trail > 1.2 * taxi, "{trail} against {taxi} m/s in grass");
-        let [taxi, trail] = BikeKind::ALL.map(|kind| kind.tunes(Handling::PLAYER).top_speed);
+        let [taxi, trail, _] = BikeKind::ALL.map(|kind| kind.tunes(Handling::PLAYER).top_speed);
         assert!(trail < taxi && trail > 2.0 * TOP_SPEED, "{trail} against {taxi} m/s");
     }
 
@@ -126,8 +143,33 @@ mod tests {
 
     #[test]
     fn coarse_tyres_turn_wider_on_a_dry_road() {
-        let [taxi, trail] =
+        let [taxi, trail, _] =
             BikeKind::ALL.map(|kind| kind.tunes(Handling::PLAYER).turn_rate(TOP_SPEED, 1.0));
         assert!(trail < taxi);
+    }
+
+    #[test]
+    fn the_scooter_wins_in_a_town_and_loses_everywhere_else() {
+        let kinds = [BikeKind::Taxi, BikeKind::Scooter];
+        let after = |seconds: u8, ride: Handling| {
+            (0..64 * u32::from(seconds)).fold(0.0, |speed, _| ride.next_speed(speed, 1.0, STEP))
+        };
+        let [taxi, scooter] = kinds.map(|kind| kind.tunes(Handling::PLAYER));
+        assert!(after(1, scooter) > after(1, taxi), "it leaves the lights first");
+        assert!(after(20, scooter) < after(20, taxi), "it stays behind on an open road");
+        assert!(scooter.top_speed > 1.8 * TOP_SPEED, "it keeps the pace of a town");
+        assert!(scooter.next_steer(0.0, 1.0, STEP) > taxi.next_steer(0.0, 1.0, STEP));
+        let [taxi, scooter] = kinds.map(|kind| gets_to(in_grass(kind)));
+        assert!(scooter > 1.0 && scooter <= taxi, "{scooter} against {taxi} m/s in grass");
+    }
+
+    #[test]
+    fn small_wheels_slip_first_on_wet_ground_but_never_lose_all_grip() {
+        for soil in Soil::ALL {
+            let wet = soil.grip(1.0);
+            let bites = BikeKind::Scooter.bites(wet);
+            assert!(bites <= wet && bites > 0.1, "{soil:?}: {bites} against {wet}");
+        }
+        assert_eq!(BikeKind::Scooter.bites(DRY), DRY);
     }
 }

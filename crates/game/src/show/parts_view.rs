@@ -30,6 +30,8 @@ const BROKEN_MODEL: &str = "models/bike-broken.glb";
 const BROKEN_PLACE: Vec3 = Vec3::new(-0.031, 0.176, 0.060);
 /// How much smaller the headlamp of the trail bike is, and where its broken glass is then.
 const TRAIL_LAMP: (f32, Vec3) = (0.86, Vec3::new(-0.125, 0.295, 0.052));
+/// The same for the lamp of the scooter, which is high in the cover of its handlebar.
+const SCOOTER_LAMP: (f32, Vec3) = (0.72, Vec3::new(-0.110, 0.473, 0.046));
 /// The parts of the bike that another shape replaces, and the number of its mesh in the file.
 const REPLACED: [(Part, &str, usize); 4] = [
     (Part::Seat, "seat", 0),
@@ -186,10 +188,10 @@ fn mend(
 /// there.
 fn broken_place(kind: BikeKind, part: Part) -> Option<Transform> {
     match (kind, part) {
-        // The shape is that of a low mudguard, and this one is high above the wheel.
-        (BikeKind::Trail, Part::Mudguard) => None,
-        (BikeKind::Trail, Part::Headlamp) => {
-            let (smaller, place) = TRAIL_LAMP;
+        // The shape is that of a low mudguard over a large wheel.
+        (BikeKind::Trail | BikeKind::Scooter, Part::Mudguard) => None,
+        (BikeKind::Trail | BikeKind::Scooter, Part::Headlamp) => {
+            let (smaller, place) = if kind == BikeKind::Trail { TRAIL_LAMP } else { SCOOTER_LAMP };
             Some(Transform::from_translation(place).with_scale(Vec3::splat(smaller)))
         }
         _ => Some(Transform::from_translation(BROKEN_PLACE)),

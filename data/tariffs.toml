@@ -66,6 +66,8 @@ padlock = 3000
 finish = 15000
 # A second bike, for the bad roads: about a month of good days.
 trail_bike = 30000
+# A light one for the town, slower and weaker on bad roads.
+scooter = 20000
 
 [theft]
 # Someone looks after the parked bike for a while.
