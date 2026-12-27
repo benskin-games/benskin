@@ -211,6 +211,7 @@ Pied Sec stands over a lake. Its shore and its island are rings of points in `da
 | Yards | Each house over the water stands on its own deck, which touches its boardwalk | `water/deck.rs` |
 | Boards and edges | The decks, cut so that no two pieces lie over each other. The bike rides on them, and the player sees them | `water/deck/boards.rs` |
 | Boats | They lie beside the boardwalks and between the houses | `clutter/lagoon.rs` |
+| People | They stand and talk on the planks before the houses, where there is room | `townsfolk/haunts.rs` |
 
 A boardwalk has no rail. Whoever rides over its edge falls into deep water, and is back on the planks after
 2.4 seconds. It costs nothing. A place on the planks is safe when they go on for 0.6 m on every side
