@@ -1,6 +1,9 @@
 //! Shows the dam that nobody finished: bare concrete, the iron rods that wait for the next metre, a few
 //! boards, bags of cement that the rain made hard, and the red ribbon of the day it was opened.
 
+mod letters;
+mod sign;
+
 use benskin_sim::{dam::Dam, quality::Level};
 use bevy::{camera::visibility::VisibilityRange, prelude::*};
 
@@ -33,7 +36,10 @@ pub struct DamViewPlugin;
 
 impl Plugin for DamViewPlugin {
     fn build(&self, app: &mut App) {
-        app.add_systems(Update, dress.run_if(resource_exists::<TownPaint>));
+        app.add_systems(
+            Update,
+            ((dress, sign::put_up).run_if(resource_exists::<TownPaint>), sign::paint_again),
+        );
     }
 }
 

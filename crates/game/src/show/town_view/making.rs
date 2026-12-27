@@ -125,7 +125,9 @@ async fn make_plain(look: Look, raw: Raw) -> Made {
         return made;
     }
     if look.is_textured() {
-        return with_its_texture(raw.textured, far.simpler_inside(most_far, FAR)).await;
+        let is_a_vehicle = matches!(look, Look::Vehicle(_));
+        let textured = raw.textured.map(|it| if is_a_vehicle { it.dusty() } else { it });
+        return with_its_texture(textured, far.simpler_inside(most_far, FAR)).await;
     }
     // A bridge hangs over the water, and its patch would lie on its road. A quay stands in it.
     let patch = if matches!(look, Look::Bridge(_) | Look::Quay(_)) {

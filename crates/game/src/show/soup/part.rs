@@ -41,6 +41,8 @@ pub(super) struct Triangle {
     pub(super) is_roof: bool,
     /// Where each corner is on the common sheet of `facades.rs`, if it shows a picture of a whole model.
     pub(super) face: Option<[Vec2; 3]>,
+    /// Where the model has its origin. Its places on the surface count from there.
+    pub(super) origin: Vec3,
 }
 
 impl Triangle {
@@ -55,6 +57,7 @@ impl Triangle {
             is_known: false,
             is_roof: false,
             face: None,
+            origin: Vec3::ZERO,
         }
     }
 

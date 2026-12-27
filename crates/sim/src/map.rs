@@ -41,7 +41,7 @@ pub use days::Days;
 pub use hill::Hill;
 pub use lamp::{LAMP_SPACING, StreetLamp};
 pub use land::Land;
-pub(crate) use land::brooks;
+pub(crate) use land::{brooks, brooks_in_the_country};
 pub use life::Life;
 pub use lots::Lots;
 pub use object::{Crop, Object, ObjectKind, Vehicle, VehicleKind};

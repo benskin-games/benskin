@@ -42,8 +42,11 @@ pub(super) const OUT: (f32, f32) = (-60.0, 60.0);
 pub(super) const BEACH: [(f32, f32); 4] = [(-9.0, 0.0), (-2.5, -0.55), (0.0, LEVEL), (7.0, -1.3)];
 /// From far, one of so many points of a river is enough.
 const EVERY: usize = 2;
-/// The rivers are drawn this far beyond the edge of the ground, in squares.
-const UPSTREAM: u8 = 9;
+/// The rivers are drawn this far beyond the edge of the ground, in squares. The plants hide a brook sooner,
+/// so it ends earlier than a river does.
+const UPSTREAM: (u8, u8) = (3, 9);
+/// Up to this half of its width it is a brook, in metres.
+const BROOK: f32 = 3.5;
 /// Some flat pieces of ground or of water.
 #[derive(Default)]
 pub(super) struct Sheet {
@@ -352,8 +355,9 @@ pub(super) fn beyond_the_ground(map: &Map) -> Vec<Area> {
         let edges =
             river.points().windows(2).filter(|it| on_the_ground(&it[0]) != on_the_ground(&it[1]));
         let edges: Vec<_> = edges.map(|it| Vec2::from(it[0])).collect();
+        let upstream = if river.half_width <= BROOK { UPSTREAM.0 } else { UPSTREAM.1 };
         let is_seen =
-            |at: &Vec2| edges.iter().any(|it| at.distance(*it) < f32::from(UPSTREAM) * side);
+            |at: &Vec2| edges.iter().any(|it| at.distance(*it) < f32::from(upstream) * side);
         let outside =
             river.points().iter().filter(|at| !on_the_ground(at)).map(|&at| Vec2::from(at));
         let mut numbers = BTreeSet::new();
