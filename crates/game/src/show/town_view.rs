@@ -40,12 +40,14 @@ mod cloth;
 mod coarse;
 mod copies;
 mod crowns;
+mod facades;
 mod far;
 mod far_groups;
 mod files;
 mod fine;
 mod food;
 mod gone;
+mod large;
 mod light_copies;
 mod loading;
 mod looks;
@@ -86,12 +88,13 @@ impl Plugin for TownViewPlugin {
             app.add_plugins(FloraPlugin);
         }
         app.init_resource::<mipmaps::Shrinking>()
+            .init_resource::<large::LargePictures>()
             .init_resource::<Loading>()
             .init_resource::<FarTowns>()
             .init_resource::<Better>()
             .init_resource::<Veil>()
             .init_resource::<pictures::Pictures>()
-            .add_plugins((FinishPlugin, PatchPlugin))
+            .add_plugins((FinishPlugin, PatchPlugin, facades::add_to))
             .makes_ahead::<loading::Stands>()
             .on_each_map(MapStage::Now, || (loading::list, veil::close.run_if(not(rides_over))))
             .add_systems(
@@ -107,7 +110,7 @@ impl Plugin for TownViewPlugin {
                         loading::take,
                     )
                         .chain(),
-                    (pictures::load, mipmaps::shrink, mipmaps::show)
+                    (pictures::load, large::load, mipmaps::shrink, mipmaps::show)
                         .run_if(resource_exists::<Assets<Image>>),
                     (name_the_looks, bridges::build, quays::build),
                     undress.run_if(resource_changed::<Looks>.or_else(quality_changed)),
