@@ -10,7 +10,7 @@ import benskin::show::aged::{age_at, dirty, luck_at, peeled, rusty, splash};
 import benskin::show::country::in_the_country;
 import benskin::show::moss::moss;
 import benskin::show::patterns::{bumped, shows, stones};
-import benskin::show::sun_map::{hash, noise, under_the_sun};
+import benskin::show::sun_map::{hash, noise, under_the_sun, without_needless_shadows};
 import bevy_pbr::render::{
     forward_io::{VertexOutput, FragmentOutput},
     pbr_fragment::pbr_input_from_standard_material,
@@ -382,6 +382,7 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     pbr_input.material.base_color = mix(pbr_input.material.base_color, vec4(window.color, 1.0), pane);
     pbr_input.material.perceptual_roughness = mix(pbr_input.material.perceptual_roughness, window.roughness, pane);
 
+    pbr_input.flags = without_needless_shadows(pbr_input.flags, pbr_input.N);
     var out: FragmentOutput;
     out.color = under_the_sun(apply_pbr_lighting(pbr_input), pbr_input, finish.shade.x);
     out.color = main_pass_post_lighting_processing(pbr_input, out.color);

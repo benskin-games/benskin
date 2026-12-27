@@ -6,6 +6,7 @@
 import benskin::show::country::{in_the_country, turned_to_the_country};
 import bevy_pbr::render::{
     mesh_view_bindings::{lights, view},
+    mesh_types::MESH_FLAGS_SHADOW_RECEIVER_BIT,
     mesh_view_types::DIRECTIONAL_LIGHT_FLAGS_SHADOWS_ENABLED_BIT,
     pbr_bindings::{emissive_texture, emissive_sampler},
     pbr_types::PbrInput,
@@ -99,6 +100,14 @@ fn not_dazzled(color: vec4<f32>) -> vec4<f32> {
     let over = max(most - limit, 0.0);
     let eased = min(most, limit) + over / (1.0 + over / DAZZLES_MORE);
     return vec4(color.rgb * (eased / max(most, 0.0001)), color.a);
+}
+
+// The flags of a surface before the engine lights it. A side that faces away from the sun gets no light
+// from it, so the engine need not look for a shadow there. That costs many reads of the shadow map for
+// each pixel. No other light of the game casts a shadow.
+fn without_needless_shadows(flags: u32, normal: vec3<f32>) -> u32 {
+    let is_lit = dot(normal, lights.directional_lights[0].direction_to_light) > 0.0;
+    return select(flags & ~MESH_FLAGS_SHADOW_RECEIVER_BIT, flags, is_lit);
 }
 
 // Takes the light of the sun from what lies in the shade. `strength` is the share that it takes.
