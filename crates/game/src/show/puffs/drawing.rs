@@ -10,7 +10,7 @@ use bevy::{
 };
 
 use super::pool::{Puff, Puffs};
-use crate::{mirror::Eye, sky::StreetLight, travel::Stays};
+use crate::{mirror::Eye, redraw::Redraw, sky::StreetLight, travel::Stays};
 
 /// Side of the picture of one puff, in pixels. There are two side by side: a round drop and a cloud.
 const PICTURE: u32 = 64;
@@ -149,7 +149,7 @@ pub(super) fn draw(
     puffs: Res<Puffs>,
     light: Res<StreetLight>,
     camera: Single<&Transform, Eye>,
-    mut meshes: ResMut<Assets<Mesh>>,
+    mut redraw: Redraw,
     drawn: Single<(&Mesh3d, &mut Visibility), With<Drawn>>,
 ) {
     let (mesh, mut visibility) = drawn.into_inner();
@@ -161,6 +161,5 @@ pub(super) fn draw(
         return;
     }
     visibility.set_if_neq(Visibility::Inherited);
-    // The handle is ours, so the mesh is always there.
-    let _ = meshes.insert(mesh.id(), next);
+    redraw.put(mesh, next);
 }
