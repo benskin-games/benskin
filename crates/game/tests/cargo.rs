@@ -66,7 +66,8 @@ fn moving_house(kind: BikeKind, luggage: Luggage) -> App {
     let mut next = waving
         .iter_mut(world)
         .filter(|(waving, _, who)| waving.waits() && !who.is_stranger() && !who.is_urgent());
-    let at = next.next().map(|(_, place, _)| place.translation.xz()).expect("someone waits");
+    let Some((_, place, _)) = next.next() else { unreachable!("someone waits") };
+    let at = place.translation.xz();
     put_the_bike(&mut app, at - Vec2::X * 2.0, 0.0);
     hold(&mut app, LONG_STOP);
     put_the_bike(&mut app, MIDDLE, 0.0);
@@ -98,7 +99,7 @@ fn someone_sits_in_the_box_with_six_sacks_and_nobody_else_gets_in() {
     let mut app = moving_house(BikeKind::Cargo, Luggage::Sacks);
     let world = app.world_mut();
     let mut movers = world.query::<(&Moves, &Transform)>();
-    let (moves, place) = movers.single(world).expect("one client");
+    let Ok((moves, place)) = movers.single(world) else { unreachable!("there is one client") };
     assert_eq!(moves.on_the_rack(), Luggage::Sacks.pieces());
     assert!((1.1..1.4).contains(&place.translation.z), "in front of the load: {place:?}");
     assert_eq!(count::<Client>(&mut app), 1);
