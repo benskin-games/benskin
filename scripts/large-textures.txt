@@ -82,8 +82,8 @@ prop-hatchback-blue.png              5ab86729fcad2f9ef0227fd2052c97fd17d40f49  a
 prop-hatchback-cream.png             5ab86729fcad2f9ef0227fd2052c97fd17d40f49  1884d8532b451fed1661f9decd92eaf7d4a4e09880c0fd909835aae6e617b964
 prop-hatchback-green.png             5ab86729fcad2f9ef0227fd2052c97fd17d40f49  96f85fcb70ccb390c56433c7329771ab0680a535001142b285403b11d4c0d748
 prop-hatchback.png                   b8b2cfdadd5d97935791836872877aed8e9fcffe  efd36cd9f18c4542dc25c0e20ca71cf050210300df9b1cd5b0213a4a521e246c
-prop-keke-worn.png                   4be7669470399b9293e14b21e8037ac16238bafc  f87aa8f94666266cbcce5660eb36c6a457bbad7ad4601ff8a5ecc173844a52ed
-prop-keke.png                        4be7669470399b9293e14b21e8037ac16238bafc  bfd8f72f3093a8b6012317656bb8baca6aa61c8e4315081396df7f27964fe27c
+prop-keke-worn.png                   0dc9013b7df39eeb7ee04b630f72dc46b1dc6dec  8083963eabf0471662f934f155e1eb2004271667ba723c2e2eb5b2bdaacd00a1
+prop-keke.png                        0dc9013b7df39eeb7ee04b630f72dc46b1dc6dec  9a0f98bfb55c877c758d95e2252215f295ee0d20f9ad8efe7c8278fd492715cd
 prop-minibus-ambulance.png           5ab86729fcad2f9ef0227fd2052c97fd17d40f49  8d683d0a8fe454ba0b6ce4eae67bb0cb4638694d65b23825d3dae917a05c74b3
 prop-minibus-blue.png                5ab86729fcad2f9ef0227fd2052c97fd17d40f49  af4279b70fbcc7ee646a0376f09455b00ee8e18f4752d20aa66c64cd68e4c057
 prop-minibus-worn.png                5ab86729fcad2f9ef0227fd2052c97fd17d40f49  7ff2af4b03436d42faaf70cc08b2e5aeba88995b1d093464e9168c91c314a235

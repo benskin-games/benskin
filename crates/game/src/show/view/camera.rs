@@ -266,7 +266,7 @@ pub(crate) fn follow(
         let neck = Quat::from_rotation_y(heading) * leans * Vec3::Y * NECK;
         let turned = Quat::from_rotation_y(heading - orbit.look.x);
         let up = stance.map_or(0.0, |stance| stand_up::smooth(*stance));
-        let chest = CHEST + stand_up::EYES_GO * up;
+        let chest = CHEST + stand_up::EYES_GO * up - Vec3::Y * pose.frame.lowers;
         camera.translation = *bike * pose.look() * chest + neck + turned * Vec3::NEG_Z * EYES;
         camera.rotation = turned * leans * Quat::from_rotation_x(orbit.look.y - EYES_DOWN);
     } else {

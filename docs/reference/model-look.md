@@ -196,6 +196,11 @@ outer rings come again less often. Small slices go to the graphics chip together
 because each makes that frame longer. A larger one goes alone, and a test stops at 7 MiB. More slices make
 each mesh smaller. A device with fewer frames sends more in each, or the plants would come too late.
 
+In each mesh, the plants near the camera come first. `draw_order.rs` draws all plants after the houses and
+before the ground. So the graphics chip skips most of what is hidden. In a picture
+of leaves, the shader stops at the empty parts before it works out the light. With several samples in a
+pixel, the engine does not do that itself.
+
 | Level | Trees reach | Bushes reach | High grass reaches | Triangles in view with their shadows, most |
 |---|---|---|---|---|
 | Least | 150 m | 51 m | 51 m | 15,500 |
@@ -204,8 +209,10 @@ each mesh smaller. A device with fewer frames sends more in each, or the plants 
 | Strong | 441 m | 199 m | 199 m | 360,000 |
 | Full | 793 m | 309 m | 309 m | 1,250,000 |
 
-A tuft of high grass near the camera opens to all sides like a cone. It is as full from above as
-from the side. Farther away it is one flat picture. The ground under it is green too, without any
+A tuft of high grass near the camera opens to all sides. It is as full from above as from the side.
+Each of its pictures has a foot of its own, and the blades in it start narrow and arch out. The low
+grass and the lawns are built the same way: no two pictures cross, or they would be an X from above.
+Farther away it is one flat picture. The ground under it is green too, without any
 triangles: `weeds::planted` tells the ground where short grass grows, and that includes all high grass.
 
 Nothing appears at once. The mesh holds a copy of each plant for each step of detail, and each copy says

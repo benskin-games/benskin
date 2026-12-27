@@ -65,7 +65,7 @@ fn the_road_meets_its_sides_without_a_visible_line() {
     assert!(met > 1_000, "only {met} corners meet");
 }
 
-/// The two triangles that keep the other shader ready must be made like the ground, or it is not theirs.
+/// The triangles that keep the other shader ready must be made like the ground, or it is not theirs.
 #[test]
 fn all_ground_has_the_corners_that_the_other_ground_has() {
     let mut app = dressed_street();
@@ -74,10 +74,10 @@ fn all_ground_has_the_corners_that_the_other_ground_has() {
     let handles: Vec<_> = grounds.iter(world).map(|it| it.0.clone()).collect();
     let meshes = world.resource::<Assets<Mesh>>();
     let parts = |mesh: &Mesh| mesh.attributes().map(|(it, _)| it.name).collect::<Vec<_>>();
-    let other = parts(&crate::show::dry_ground::nothing());
+    let others = crate::show::dry_ground::nothings().map(|it| parts(&it));
     assert!(!handles.is_empty());
     for handle in handles {
         let ground = meshes.get(&handle).expect("the ground has a shape");
-        assert_eq!(parts(ground), other);
+        assert!(others.contains(&parts(ground)), "nothing keeps {:?} ready", parts(ground));
     }
 }

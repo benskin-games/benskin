@@ -2,14 +2,14 @@
 //!
 //! The chip keeps room in each pixel for all that a shader could do, and the ground covers half of the
 //! picture. So `wet.wesl` makes two shaders: `@if(DRY)` knows no puddle, no ring of rain and no stream.
-//! Making a shader takes a moment, and what wears it is not there until then. Two triangles without any
-//! size wear the one that the ground does not need now, so nothing vanishes when the rain comes.
+//! Making a shader takes a moment, and what wears it is not there until then. A few triangles
+//! without any size wear the one that the ground does not need now, so nothing vanishes when the rain comes.
 
 use bevy::{
     asset::RenderAssetUsages,
     camera::visibility::{NoFrustumCulling, VisibilityRange},
     light::NotShadowCaster,
-    mesh::PrimitiveTopology,
+    mesh::{Indices, PrimitiveTopology},
     prelude::*,
     render::{render_resource::RenderPipelineDescriptor, renderer::RenderDevice},
 };
@@ -59,13 +59,19 @@ impl Plugin for DryGroundPlugin {
     }
 }
 
-/// A triangle without any size, with all that the pieces of the ground have at their corners.
-pub(crate) fn nothing() -> Mesh {
-    Mesh::new(PrimitiveTopology::TriangleList, RenderAssetUsages::RENDER_WORLD)
+/// Triangles without any size, with all that the pieces of the ground have at their corners. The banks of
+/// rivers have more there than the streets and the fields.
+pub(crate) fn nothings() -> [Mesh; 2] {
+    let street = Mesh::new(PrimitiveTopology::TriangleList, RenderAssetUsages::RENDER_WORLD)
         .with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, vec![[0.0; 3]; 3])
         .with_inserted_attribute(Mesh::ATTRIBUTE_NORMAL, vec![[0.0, 1.0, 0.0]; 3])
         .with_inserted_attribute(Mesh::ATTRIBUTE_UV_0, vec![[0.0; 2]; 3])
-        .with_inserted_indices(bevy::mesh::Indices::U32(vec![0, 1, 2]))
+        .with_inserted_indices(Indices::U32(vec![0, 1, 2]));
+    let bank = street
+        .clone()
+        .with_inserted_attribute(Mesh::ATTRIBUTE_UV_1, vec![[0.0; 2]; 3])
+        .with_inserted_attribute(Mesh::ATTRIBUTE_COLOR, vec![[1.0; 4]; 3]);
+    [street, bank]
 }
 
 fn wear_the_other(
@@ -76,7 +82,6 @@ fn wear_the_other(
 ) {
     let Some(ground) = grounds.get(&earth.0).cloned() else { return };
     let other = grounds.add(ground);
-    let look = (Mesh3d(meshes.add(nothing())), MeshMaterial3d(other.clone()));
     let always = (NoFrustumCulling, NotShadowCaster, Stays, not_mirrored());
     // Some pieces of the ground fade out with the distance. That is another shader too.
     let fades = VisibilityRange {
@@ -84,8 +89,12 @@ fn wear_the_other(
         end_margin: EVERYWHERE..2.0 * EVERYWHERE,
         use_aabb: false,
     };
-    commands.spawn((Name::new("The other ground"), look.clone(), always.clone()));
-    commands.spawn((Name::new("The other ground, far away"), look, always, fades));
+    for nothing in nothings() {
+        let look = (Mesh3d(meshes.add(nothing)), MeshMaterial3d(other.clone()));
+        commands.spawn((Name::new("The other ground"), look.clone(), always.clone()));
+        let far = (look, always.clone(), fades.clone());
+        commands.spawn((Name::new("The other ground, far away"), far));
+    }
     commands.insert_resource(Other(other));
 }
 

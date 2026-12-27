@@ -7,6 +7,8 @@ use bevy::prelude::*;
 
 use super::shapes::Shape;
 
+mod heavy;
+
 const DARK: Color = Color::srgb(0.07, 0.07, 0.08);
 const STEEL: Color = Color::srgb(0.32, 0.33, 0.35);
 const FOAM: Color = Color::srgb(0.86, 0.72, 0.36);
@@ -48,6 +50,8 @@ pub(super) fn height(piece: Piece) -> f32 {
         Piece::Bag => BAG.y - 0.015,
         Piece::Mattress => 2.0 * MATTRESS.y,
         Piece::Pig => 0.65,
+        Piece::Sack => heavy::SACK.y - 0.015,
+        Piece::Fridge => heavy::FRIDGE.y,
     }
 }
 
@@ -60,6 +64,8 @@ pub(super) fn thing(piece: Piece, number: usize, fine: bool) -> Shape {
         Piece::Suitcase => all.add(&suitcase(SHELLS[number % SHELLS.len()], fine), middle),
         Piece::Bag => all.add(&bag(fine), Transform::from_xyz(0.0, BAG.y / 2.0, 0.0)),
         Piece::Mattress => all.add(&mattress(fine), middle),
+        Piece::Sack => all.add(&heavy::sack(fine), Transform::IDENTITY),
+        Piece::Fridge => all.add(&heavy::fridge(fine), Transform::IDENTITY),
         // The model of the pig shows it.
         Piece::Pig => {}
     }
@@ -183,6 +189,8 @@ pub(super) fn strips(piece: Piece) -> Shape {
     let (half, radius, middle) = match piece {
         Piece::Suitcase => (Vec2::new(SUITCASE.y, SUITCASE.z) / 2.0, 0.05, SUITCASE.y / 2.0),
         Piece::Bag => (Vec2::new(BAG.y, BAG.z) / 2.0, 0.075, BAG.y / 2.0),
+        Piece::Sack => (heavy::SACK.yz() / 2.0, 0.09, heavy::SACK.y / 2.0),
+        Piece::Fridge => (heavy::FRIDGE.yz() / 2.0, 0.03, heavy::FRIDGE.y / 2.0),
         // It has its own ropes.
         Piece::Mattress => return Shape::default(),
         Piece::Pig => (PIG, PIG.min_element() * 0.98, PIG_MIDDLE),
