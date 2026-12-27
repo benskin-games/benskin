@@ -30,3 +30,19 @@ impl Bindings {
         (self.pads == from).then(|| Self { pads: to, ..self.clone() })
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::bindings::{Column, Input};
+
+    #[test]
+    fn a_gamepad_that_the_player_arranged_stays_as_it_is() {
+        let mut arranged = Bindings::default();
+        assert!(arranged.suited_to_gears(true).is_some());
+        let button = Input::Pad(PadPart::Button(GamepadButton::DPadUp));
+        arranged.put(Action::Kick, Column::Pad, button);
+        assert!(arranged.suited_to_gears(true).is_none());
+        assert!(arranged.suited_to_gears(false).is_none());
+    }
+}
