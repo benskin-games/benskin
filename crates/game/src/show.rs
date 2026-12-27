@@ -119,6 +119,7 @@ pub mod theft_view;
 pub mod thrown;
 pub mod town_detail;
 pub mod town_look;
+pub mod town_name;
 pub mod town_view;
 pub mod townsfolk_view;
 pub mod travel_view;

@@ -138,6 +138,7 @@ pub(super) fn plan(seed: u32) -> Plan {
         kiosk: None,
         workshop: None,
         hills: Vec::new(),
+        land: None,
         rivers: Vec::new(),
     }
 }

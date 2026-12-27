@@ -66,6 +66,18 @@ pub enum MoneyPlace {
     Bottom,
 }
 
+/// Where the name of a town shows when the player comes to it.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum NamePlace {
+    /// Above the speed and the turbo.
+    #[default]
+    BottomRight,
+    /// Above the small map, where that is there too.
+    BottomLeft,
+    /// It does not show.
+    Hidden,
+}
+
 /// When the money shows.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub enum MoneyShows {
@@ -113,6 +125,14 @@ impl Named for MoneyPlace {
     ];
 }
 
+impl Named for NamePlace {
+    const ALL: &'static [(Self, &'static str, &'static str, &'static str)] = &[
+        (Self::BottomRight, "bottom-right", "Bas droite", "Bottom right"),
+        (Self::BottomLeft, "bottom-left", "Bas gauche", "Bottom left"),
+        (Self::Hidden, HIDDEN, "Caché", "Hidden"),
+    ];
+}
+
 impl Named for MoneyShows {
     const ALL: &'static [(Self, &'static str, &'static str, &'static str)] = &[
         (Self::Changes, "changes", "Par moments", "At times"),
@@ -149,6 +169,8 @@ pub struct Dashboard {
     pub hints: bool,
     /// Whether a face shows above a client who is not calm.
     pub faces: bool,
+    /// Where the name of a town shows.
+    pub town_name: NamePlace,
 }
 
 impl Default for Dashboard {
@@ -164,6 +186,7 @@ impl Default for Dashboard {
             money_place: MoneyPlace::default(),
             hints: true,
             faces: true,
+            town_name: NamePlace::default(),
         }
     }
 }
@@ -187,11 +210,13 @@ pub enum Item {
     Hints,
     /// Whether the faces show.
     Faces,
+    /// Where the name of a town shows.
+    TownName,
 }
 
 impl Item {
     /// Every setting.
-    pub const ALL: [Self; 8] = [
+    pub const ALL: [Self; 9] = [
         Self::Map,
         Self::MapPlace,
         Self::Bike,
@@ -200,6 +225,7 @@ impl Item {
         Self::MoneyPlace,
         Self::Hints,
         Self::Faces,
+        Self::TownName,
     ];
 
     /// The name in the saved settings.
@@ -213,6 +239,7 @@ impl Item {
             Self::MoneyPlace => "money-place",
             Self::Hints => "hints",
             Self::Faces => "faces",
+            Self::TownName => "town-name",
         }
     }
 
@@ -228,6 +255,7 @@ impl Item {
             Self::MoneyPlace => ("Place de l’argent", "Money position"),
             Self::Hints => ("Aide des pouces", "Thumb hints"),
             Self::Faces => ("Visages", "Faces"),
+            Self::TownName => ("Nom des villes", "Town names"),
         };
         in_language(language, french, english)
     }
@@ -261,6 +289,7 @@ impl Dashboard {
             Item::MoneyPlace => self.money_place.names(),
             Item::Hints => self.hints.names(),
             Item::Faces => self.faces.names(),
+            Item::TownName => self.town_name.names(),
         };
         (saved.into(), french.into(), english.into())
     }
@@ -286,6 +315,7 @@ impl Dashboard {
             Item::MoneyPlace => self.money_place = self.money_place.next(forward),
             Item::Hints => self.hints = !self.hints,
             Item::Faces => self.faces = !self.faces,
+            Item::TownName => self.town_name = self.town_name.next(forward),
         }
     }
 
@@ -317,75 +347,11 @@ impl Dashboard {
             Some(Item::MoneyPlace) => set(&mut self.money_place, Named::read(value)),
             Some(Item::Hints) => set(&mut self.hints, Named::read(value)),
             Some(Item::Faces) => set(&mut self.faces, Named::read(value)),
+            Some(Item::TownName) => set(&mut self.town_name, Named::read(value)),
             None => {}
         }
     }
 }
 
 #[cfg(test)]
-mod tests {
-    use std::collections::BTreeSet;
-
-    use super::*;
-
-    fn read(text: &str) -> Dashboard {
-        let mut dashboard = Dashboard::default();
-        for (name, value) in text.lines().filter_map(|line| line.split_once(' ')) {
-            dashboard.read(name, value);
-        }
-        dashboard
-    }
-
-    #[test]
-    fn every_setting_changes_and_comes_back_from_its_text() {
-        let mut dashboard = Dashboard::default();
-        for item in Item::ALL {
-            let before = dashboard;
-            dashboard.change(item, true);
-            assert_ne!(dashboard, before, "{item:?}");
-            assert_eq!(read(&dashboard.to_text()), dashboard, "{item:?}");
-        }
-    }
-
-    #[test]
-    fn a_damaged_line_keeps_the_ordinary_value() {
-        assert_eq!(read("map maybe\nmoney-size big\nmoney-place moon\nnoise 1\n"), default());
-        assert_eq!(read("map 9000\n").map_size, Size::LARGEST);
-    }
-
-    #[test]
-    fn a_size_stops_at_both_ends_of_its_range() {
-        let after = |larger| (0..20).fold(Size::default(), |size, _| size.beside(larger));
-        assert_eq!((after(false), after(true)), (Size::SMALLEST, Size::LARGEST));
-    }
-
-    #[test]
-    fn the_smallest_map_is_one_step_from_a_hidden_one() {
-        let mut dashboard = Dashboard::default();
-        dashboard.change(Item::Map, false);
-        assert!(dashboard.map);
-        for _ in 0..2 {
-            dashboard.change(Item::Map, false);
-            assert!(!dashboard.map);
-        }
-        assert_eq!(read(&dashboard.to_text()), dashboard);
-        dashboard.change(Item::Map, true);
-        assert_eq!((dashboard.map, dashboard.map_size), (true, Size::SMALLEST));
-        assert!(dashboard.bike, "the map leaves the bike alone");
-    }
-
-    #[test]
-    fn every_setting_has_its_own_name_and_each_value_has_one() {
-        for language in Language::ALL {
-            let names: BTreeSet<_> = Item::ALL.map(|item| item.label(language)).into();
-            assert_eq!(names.len(), Item::ALL.len());
-            for item in Item::ALL {
-                let mut dashboard = Dashboard::default();
-                for _ in 0..3 {
-                    dashboard.change(item, true);
-                    assert!(!dashboard.value(item, language).is_empty(), "{item:?}");
-                }
-            }
-        }
-    }
-}
+mod tests;

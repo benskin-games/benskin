@@ -63,6 +63,7 @@ pub use show::kick_view;
 pub use show::pebbles;
 pub use show::price_tag;
 pub use show::sitting;
+pub use show::town_name;
 pub use show::{
     air_wave, beyond, bike_joined, bike_view, bumps_view, cables, camera, cars_view, chase_view,
     coats, counter_page, crossing_view, cut, dashboard, driver_view, finish, first_start,
