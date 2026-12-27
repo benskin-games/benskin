@@ -1,7 +1,9 @@
 //! The country on the large map.
 
+use std::sync::Arc;
+
 use super::*;
-use crate::mini_map::river;
+use crate::{adapters::MemoryStore, mini_map::river, ports::TextStore};
 
 const HALF: Vec2 = Vec2::new(640.0, 360.0);
 
@@ -124,4 +126,27 @@ fn the_river_stays_while_the_game_draws_a_map_again() {
     app.world_mut().resource_mut::<Country>().here = here;
     app.update();
     assert_eq!(runs(&app), before);
+}
+
+#[test]
+fn the_town_that_he_left_is_drawn_on_the_way_to_the_next_map() {
+    let mut app = App::new();
+    app.add_plugins((TaskPoolPlugin::default(), AssetPlugin::default()));
+    app.init_asset::<Image>().init_asset::<Paper>();
+    app.world_mut().spawn(MaterialNode::<Paper>::default());
+    let store = MemoryStore::default();
+    store.save("ridden 0 0\n").unwrap();
+    // He opened the map once, and closed it.
+    let here = Some(place(Region::LargeTown, &[(0.0, 0.0)]));
+    app.insert_resource(Store(Arc::new(store)))
+        .insert_resource(Country { here, ..default() })
+        .insert_resource(Town(Map::of(Region::FirstRoad, street::SEED)))
+        .init_resource::<Page>()
+        .init_resource::<Found>()
+        .add_systems(Update, open);
+    app.update();
+    let country = app.world().resource::<Country>();
+    assert_eq!(country.here.as_ref().map(|here| here.region), Some(Region::FirstRoad));
+    let waits: Vec<_> = country.waits.iter().map(|it| it.0).collect();
+    assert_eq!(waits, [Region::LargeTown]);
 }

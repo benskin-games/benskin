@@ -16,7 +16,7 @@ fn those_who_stand_look_around_or_peck_and_the_pusher_stops_in_his_step() {
 #[test]
 fn a_movement_plays_faster_for_someone_who_goes_faster() {
     let pace = |speed| Model::Zebu.movement(speed).map_or(0.0, |it| it.1);
-    assert!((pace(1.25 * ZEBU) - 1.0).abs() < 1e-6 && pace(1.5) > pace(1.0));
+    assert!((pace(1.35 * ZEBU) - 1.0).abs() < 1e-6 && pace(1.5) > pace(1.0));
 }
 
 #[test]

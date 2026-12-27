@@ -143,8 +143,14 @@ fn stop_there(
     mut stop: Local<Stop>,
     mut there: MessageWriter<AtTheCounter>,
 ) {
-    let Some(workshop) = town.0.workshop else { return };
-    if stop.is_served(walker.map(|walker| *walker), workshop.into(), time.delta_secs()) {
+    let walker = walker.map(|walker| *walker);
+    // No two counters are so near that one stop could be at both.
+    let nearest = walker.and_then(|(place, _)| {
+        town.0.nearest_repair_shop(place.translation.x, place.translation.z)
+    });
+    // Without a walker or a shop, the last stop is over.
+    let (walker, counter) = nearest.map_or((None, Vec2::ZERO), |at| (walker, at.into()));
+    if stop.is_served(walker, counter, time.delta_secs()) {
         there.write(AtTheCounter);
     }
 }

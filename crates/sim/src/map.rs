@@ -179,7 +179,8 @@ pub struct Map {
     pub gates: Vec<Gate>,
     /// Where a driver deposits money, if anywhere. It looks towards the lowest `x`.
     pub kiosk: Option<(f32, f32)>,
-    /// Where a driver repairs the bike, if anywhere. It looks towards the highest `x`.
+    /// Where a driver repairs the bike on the main street, if anywhere. It looks towards the highest `x`.
+    /// [`Map::repair_shops`] has the others too.
     pub workshop: Option<(f32, f32)>,
     /// The hills. Without any, and without a land, the ground is level apart from its bumps.
     pub hills: Vec<Hill>,
@@ -211,6 +212,18 @@ impl Map {
     pub fn lifts(&self, x: f32, z: f32) -> f32 {
         let land = self.land.as_ref().map_or(0.0, |land| land.lifts(x, z));
         land + self.hills.iter().map(|hill| hill.lifts(x, z)).sum::<f32>()
+    }
+
+    /// The counter of every repair shop: the one on the main street, then the others.
+    pub fn repair_shops(&self) -> impl Iterator<Item = (f32, f32)> + Clone + use<> {
+        self.workshop.into_iter().chain(layout::repair_shops::counters(self.region))
+    }
+
+    /// The counter of the repair shop nearest to `x`, `z`, if the map has any.
+    #[must_use]
+    pub fn nearest_repair_shop(&self, x: f32, z: f32) -> Option<(f32, f32)> {
+        let away = |it: &(f32, f32)| (it.0 - x).hypot(it.1 - z);
+        self.repair_shops().min_by(|one, other| away(one).total_cmp(&away(other)))
     }
 
     /// The large town.
