@@ -15,6 +15,8 @@ The mountain town is the example: `data/relief/mountain-town.toml`.
    - `brooks`: water that a rider sees. Lead it behind the houses and straight across the streets. Each
      crossing gets a bridge.
    - `valleys`: dry valleys. They come every 400 to 700 m, and each one joins a brook or another valley.
+   - `flanks`: how high the hills stand over their valleys, as a share of old hills. Leave it out for old hills.
+     The town on the slope has small ravines, with 0.18.
    - `level`: the gates, and what is too large for a slope: a market, a station, a pitch.
 3. Give each water its `heights`, from its first point to its last one. They only go down. Where two
    waters meet, both have the same height.
