@@ -11,6 +11,7 @@ use fastrand::Rng;
 use crate::{
     arena::{self, Arena},
     clutter::clutter,
+    dam::Dam,
     map::{
         Area, Behind, Building, BuildingKind, HALF_WIDTH, Life, Lot, Map, ObjectKind, PlaceKind,
         Street, smooth,
@@ -159,6 +160,7 @@ impl Groves {
                 .chain(ways.map(|it| it.grown(BESIDE_A_WAY)))
                 .chain(doors)
                 .chain(stadium)
+                .chain(Dam::of(map).map(|it| it.site()))
                 .chain(arena::pitches(&buildings))
                 .collect(),
             waters: map.waters.clone(),
