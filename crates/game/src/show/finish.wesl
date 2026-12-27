@@ -6,8 +6,10 @@
 //
 // Photos of real walls, roofs and boards give the grain. The colours stay those of the model.
 
-import benskin::show::aged::{age_at, dirty, luck_at, peeled, rusty, shows, splash};
+import benskin::show::aged::{age_at, dirty, luck_at, peeled, rusty, splash};
 import benskin::show::country::in_the_country;
+import benskin::show::moss::moss;
+import benskin::show::patterns::{bumped, shows, stones};
 import benskin::show::sun_map::{hash, noise, under_the_sun};
 import bevy_pbr::render::{
     forward_io::{VertexOutput, FragmentOutput},
@@ -99,20 +101,6 @@ fn photo(layer: i32, wide: f32, it: Place) -> vec4<f32> {
     let texel = textureSampleGrad(photos, photo_sampler, it.at * turn, layer, it.right * turn, it.down * turn);
     let leans = (texel.ba - 0.5) * 2.0;
     return vec4(texel.r * texel.r * 4.0, texel.g, leans.x, -leans.y);
-}
-
-// Stones in rows, each one half a stone further than the one below: how much of the joint shows here
-// from 0 to 1, and a number for the stone.
-fn stones(place: vec2<f32>, size: vec2<f32>, joint: f32, pixel: f32) -> vec2<f32> {
-    let row = floor(place.y / size.y);
-    let shifted = vec2(place.x / size.x + 0.5 * (row - 2.0 * floor(row / 2.0)), place.y / size.y);
-    let part = fract(shifted);
-    let edge = min(part, 1.0 - part) * size;
-    // Wider than a pixel, so that a joint fades and does not crawl.
-    let soft = max(joint * 0.6, pixel);
-    let near = min(edge.x, edge.y);
-    let gap = (1.0 - smoothstep(joint * 0.5, joint * 0.5 + soft, near)) * min(joint * 1.6 / soft, 1.0);
-    return vec2(gap * shows(0.5 / size.y, pixel), hash(floor(shifted) + 17.0));
 }
 
 // Paint over plaster: hollows of the trowel, stains, thin cracks, and places where it has come off
@@ -303,22 +291,15 @@ fn glass(color: vec3<f32>, normal: vec3<f32>, to_eye: vec3<f32>) -> Surface {
     return it;
 }
 
-// The normal of a surface with these slopes, in metres to a pixel to the east and to the south.
-fn bumped(normal: vec3<f32>, east: vec3<f32>, south: vec3<f32>, slope: vec2<f32>) -> vec3<f32> {
-    let one = cross(south, normal);
-    let other = cross(normal, east);
-    let area = dot(east, one);
-    let turned = abs(area) * normal - sign(area) * (slope.x * one + slope.y * other);
-    return normalize(select(normal, turned, abs(area) > 1e-12));
-}
-
 @fragment
 fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> FragmentOutput {
 @if(VISIBILITY_RANGE_DITHER)
     visibility_range_dither(in.position, in.visibility_range_dither);
 
     var pbr_input = pbr_input_from_standard_material(in, is_front);
-    let kind = i32(round(in.color.a));
+    // `Soup::mesh` adds 64 on a roof where moss may grow.
+    let code = i32(round(in.color.a));
+    let kind = code & 63;
     let at = in.uv;
     // Always asked for, because a chip only knows them outside of a condition.
     let along = fwidth(at);
@@ -367,18 +348,27 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
         let fine = noise(through * 11.0) - 0.5;
         it.color *= 1.0 + (0.34 * wide + 0.34 * fine * shows(11.0, place.pixel));
     }
+    var grown = 0.0;
+    if code > 63 {
+        let green = moss(country.xz, sqrt(length(east.xz) * length(south.xz)));
+        grown = green.cover;
+        it.color = mix(it.color * mix(vec3(1.0), vec3(0.62, 0.70, 0.45), green.film), green.color, grown);
+        it.height += green.height;
+        it.falls *= 1.0 - 0.8 * grown;
+        it.roughness = mix(it.roughness, 0.98, max(grown, green.film));
+    }
     // Also always asked for.
     let slope = vec2(dpdx(it.height), dpdy(it.height))
         - vec2(dot(it.falls, place.right), dot(it.falls, place.down));
     // The models without the detail have glass too.
     let detail = select(finish.show.x, 1.0, kind == GLASS);
-    if detail > 0.0 && kind > 0 {
+    if detail > 0.0 && code > 0 {
         pbr_input.material.base_color = vec4(mix(plain, it.color, detail), 1.0);
         pbr_input.material.perceptual_roughness = it.roughness;
         if kind == SHEET {
             // Some models have their own ribs.
             let turn = at.x / RIB * 6.2832;
-            let seen = shows(1.0 / RIB, along.x) * detail;
+            let seen = shows(1.0 / RIB, along.x) * detail * (1.0 - 0.6 * grown);
             let across = east * place.right.x + south * place.down.x;
             pbr_input.N = normalize(
                 pbr_input.N + across / max(length(across), 1e-6) * sin(turn) * 0.42 * seen

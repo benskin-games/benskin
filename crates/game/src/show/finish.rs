@@ -156,6 +156,8 @@ impl Plugin for FinishPlugin {
         // A test has nothing to draw with.
         if app.world().contains_resource::<AssetServer>() {
             load_shader_library!(app, "aged.wesl");
+            load_shader_library!(app, "moss.wesl");
+            load_shader_library!(app, "patterns.wesl");
             embedded_asset!(app, "finish.wesl");
             app.add_plugins(MaterialPlugin::<Finished>::default());
         } else {
@@ -257,11 +259,16 @@ fn show_the_detail(
     let detail = if has_relief { 1.0 } else { 0.0 };
     // The chip of a phone draws the rust and the dirt with fewer patterns.
     let aged = if level.is_light() { 0.0 } else { 1.0 };
-    if (shown.show.both.x, shown.show.shade.y) != (detail, aged)
-        && let Some(mut paint) = paints.get_mut(&paint.0)
-    {
-        paint.extension.show.both.x = detail;
-        paint.extension.show.shade.y = aged;
+    // The detailed buildings have a material of their own, for the moss on their roofs.
+    let others = paints.iter().filter(|(_, it)| {
+        let Show { both, shade } = it.extension.show;
+        (both.x, shade.y) != (detail, aged)
+    });
+    for id in others.map(|(id, _)| id).collect::<Vec<_>>() {
+        if let Some(mut paint) = paints.get_mut(id) {
+            paint.extension.show.both.x = detail;
+            paint.extension.show.shade.y = aged;
+        }
     }
 }
 

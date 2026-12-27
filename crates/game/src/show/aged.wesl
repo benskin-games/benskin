@@ -4,6 +4,7 @@
 // `at` is the place on the surface, in metres, as the mesh has it. The simple copy of a house has the
 // same places as the full one, so the marks stay where they are when the player comes closer.
 
+import benskin::show::patterns::shows;
 import benskin::show::sun_map::{hash, noise};
 
 // Thick rust, fresh rust and what it colours as the rain carries it down, all linear.
@@ -15,11 +16,6 @@ const OLD_WOOD: vec3<f32> = vec3(0.19, 0.15, 0.115);
 // Soot and the thin green film on a wall that stays wet, linear.
 const SOOT: vec3<f32> = vec3(0.050, 0.044, 0.036);
 const ALGAE: vec3<f32> = vec3(0.070, 0.082, 0.040);
-
-// How much of a pattern shows whose details are this many to a metre. Below a pixel, it would crawl.
-fn shows(per_metre: f32, pixel: f32) -> f32 {
-    return 1.0 - smoothstep(0.25, 0.7, per_metre * pixel);
-}
 
 // How old the house at this place of the country is, from 0 for one that somebody keeps to 1.
 fn age_at(at: vec3<f32>) -> f32 {
