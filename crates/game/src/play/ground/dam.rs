@@ -1,4 +1,4 @@
-//! The blocks of the unfinished dam, which stop a bike. `show/dam_view.rs` shows them.
+//! The blocks and the sign of the unfinished dam, which stop a bike. `show/dam_view.rs` shows them.
 
 use avian3d::prelude::*;
 use benskin_sim::{crash::Obstacle, dam::Dam};
@@ -23,12 +23,18 @@ pub(super) fn spawn(mut commands: Commands, town: Res<Town>, shape: Res<Shape>) 
         let middle = Vec3::new(from.midpoint(to), Dam::FOOT + high / 2.0, 0.0);
         (middle, Quat::IDENTITY, Collider::cuboid(to - from, high, 2.0 * block.half))
     });
+    let ((aside, up), (wide, high, thick)) = (Dam::SIGN, Dam::SIGN_SIZE);
+    let sign = (
+        Vec3::new(aside, high / 2.0, up),
+        Quat::from_rotation_y(Dam::SIGN_TURNS),
+        Collider::cuboid(wide, high, thick),
+    );
     commands.spawn((
         Name::new("Dam"),
         Works,
         Obstructs(Obstacle::Wall),
         RigidBody::Static,
-        Collider::compound(solid.to_vec()),
+        Collider::compound(solid.into_iter().chain([sign]).collect()),
         place,
     ));
 }
