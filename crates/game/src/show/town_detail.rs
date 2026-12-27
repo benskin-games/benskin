@@ -115,11 +115,11 @@ impl Better {
     }
 
     /// Starts on the copy of the nearest of `things` that lacks one, when there is room for it. Each
-    /// thing comes with its distance.
-    fn start(&mut self, grade: Grade, things: impl Iterator<Item = (Look, f32)>) {
+    /// thing comes with its distance. Tells whether it looked and found none.
+    fn start(&mut self, grade: Grade, things: impl Iterator<Item = (Look, f32)>) -> bool {
         if self.making.len() >= at_once() || self.plain.keys().all(|look| !self.lacks(*look, grade))
         {
-            return;
+            return false;
         }
         let next = things
             .filter(|(look, _)| self.lacks(*look, grade))
@@ -131,8 +131,12 @@ impl Better {
             // On the few shared threads, the far town and the ground would wait behind it.
             self.making.push((look, grade, Steps::aside(work)));
         }
+        next.is_none()
     }
 }
+
+/// Frames without a search after one that found nothing to make: asking all things of a town takes long.
+const REST: u8 = 15;
 
 /// Copies in the making at the same time: a quarter of the cores, and never many.
 fn at_once() -> usize {
@@ -181,6 +185,7 @@ pub(crate) fn improve(
     looks: Query<(&Look, &GlobalTransform)>,
     camera: Query<&GlobalTransform, Eye>,
     mut details: Query<(&Detail, &ChildOf, &mut Mesh3d)>,
+    mut rest: Local<u8>,
 ) {
     let level = quality::now(choice);
     let grade = Grade::of(level, *asked);
@@ -199,13 +204,15 @@ pub(crate) fn improve(
             }
         }
     }
-    if grade != Grade::Plain {
+    *rest = rest.saturating_sub(1);
+    if grade != Grade::Plain && *rest == 0 {
         let eye = camera.iter().next().map_or(Vec3::ZERO, GlobalTransform::translation);
         let things = looks.iter();
-        better.start(
+        let found_none = better.start(
             grade,
             things.map(|(look, at)| (look.on(level), at.translation().distance_squared(eye))),
         );
+        *rest = if found_none { REST } else { 0 };
     }
 }
 
