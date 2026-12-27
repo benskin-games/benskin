@@ -149,6 +149,7 @@ pub(super) fn plan() -> Plan {
         kiosk: None,
         workshop: None,
         hills: HILLS.map(|(middle, radius, height)| Hill { middle, radius, height }).to_vec(),
+        land: None,
         rivers: Vec::new(),
     }
 }

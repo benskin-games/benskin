@@ -10,9 +10,11 @@ use super::{
     Looks, New,
     beyond::{self, Beyond},
     built::{BuiltThing, all_things},
+    facades::Facades,
     far::FarTowns,
     files::{Files, Shelf, are_settled, open},
     food,
+    large::LargePictures,
     making::{Made, make},
     memory::holds_the_whole_map,
     mipmaps::Shrinking,
@@ -232,9 +234,9 @@ pub(super) fn take(
     time: Res<Time<Real>>,
     (mut loading, mut veil): (ResMut<Loading>, ResMut<Veil>),
     mut looks: ResMut<Looks>,
-    (mut better, mut far): (ResMut<Better>, ResMut<FarTowns>),
+    (mut better, mut far, mut facades): (ResMut<Better>, ResMut<FarTowns>, ResMut<Facades>),
     (mut meshes, mut materials): (ResMut<Assets<Mesh>>, ResMut<Assets<StandardMaterial>>),
-    mut shrinking: ResMut<Shrinking>,
+    (mut shrinking, mut large): (ResMut<Shrinking>, ResMut<LargePictures>),
 ) {
     let Some((_, steps)) = &mut loading.making else { return };
     let Some(done) = veil.go_on(steps) else { return };
@@ -243,9 +245,24 @@ pub(super) fn take(
         if let Some(source) = made.source.take() {
             better.know(look, source);
         }
+        if let Some(facade) = made.facade.take() {
+            let spots = facades.hang(facade.patches);
+            let shapes = [made.middle.as_mut(), Some(&mut made.far)];
+            for (mesh, shape) in made.meshes[1..].iter_mut().zip(shapes) {
+                if let Some(shape) = shape {
+                    shape.wear(&facade.sides, &spots);
+                    *mesh = shape.mesh_with_faces();
+                }
+            }
+        }
         if look.plain().shows_from_afar() && !look.stands_alone() {
             loading.far_is_done = false;
             far.know(look.plain(), std::mem::take(&mut made.far), time.elapsed_secs());
+        }
+        let small = made.paint.as_ref().and_then(|paint| paint.base_color_texture.clone());
+        if let Some((model, small)) = look.large_picture().zip(small) {
+            let turn = loading.needs.get(&look).map_or(f32::INFINITY, |need| need.turn);
+            large.ask(model, small, turn);
         }
         looks.know(look, made, (&mut meshes, &mut materials), &mut shrinking);
     }

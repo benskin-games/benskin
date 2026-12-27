@@ -209,7 +209,11 @@ const RISES_BY: f32 = 0.02;
 fn river_ahead(camera: &Transform, rivers: &RiverLevel) -> Option<f32> {
     let (from, ahead) = (camera.translation.xz(), camera.forward().xz().normalize_or_zero());
     let mut places = RIVER_AHEAD.into_iter().map(|metres| from + ahead * metres);
-    let level = rivers.surface(places.find(|&at| rivers.depth(at) > 0.0)?);
+    let at = places.find(|&at| rivers.depth(at) > 0.0)?;
+    if rivers.runs_down(at) {
+        return None;
+    }
+    let level = rivers.surface(at);
     // It rises in small steps, because each new height costs an upload.
     let level = LEVEL + ((level - LEVEL) / RISES_BY).round() * RISES_BY;
     (camera.translation.y > level).then_some(level)

@@ -130,6 +130,7 @@ impl Soup {
             let is_round = part.is_a_stone();
             is_a_lump.resize(all.len() + part.triangles.len(), is_round);
             let has_ribs = part.has_ribs();
+            let is_long = part.is_long(along);
             let of = Of {
                 across: part.width_across(along),
                 size: part.size(),
@@ -148,14 +149,14 @@ impl Soup {
                     known => known,
                 };
                 // A sheet or a board says its own way. On all others, up is up.
-                let is_long = part.is_long(along)
-                    && matches!(stuff, Stuff::Sheet | Stuff::RibbedSheet | Stuff::Wood);
+                let has_a_way =
+                    is_long && matches!(stuff, Stuff::Sheet | Stuff::RibbedSheet | Stuff::Wood);
                 let way = match stuff {
                     // The boards of a wall lie on each other.
                     Stuff::Boards => Vec3::Y.cross(normal),
                     // The rain runs down between the ribs of a wall.
                     Stuff::Sheet if normal.y.abs() < 0.3 && part.size().y > 1.0 => Vec3::Y,
-                    _ if is_long => along,
+                    _ if has_a_way => along,
                     _ => Vec3::Y,
                 };
                 let on_the_face = way - normal * way.dot(normal);

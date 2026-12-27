@@ -28,6 +28,8 @@ pub(super) struct Course {
     pub(super) heights: Vec<f32>,
     /// How far from the line each of these heights is, at each point: on its left less than 0.
     pub(super) aways: Vec<Vec<f32>>,
+    /// How much of these heights the ground has at each point: 1 but for a spring, where it is 0.
+    pub(super) deep: Vec<f32>,
     /// To the right of the line at each point, as long as makes the ground on both sides meet there.
     rights: Vec<Point>,
     /// How far down the whole line each point is.
@@ -167,7 +169,14 @@ impl Course {
             .step_by(TOGETHER)
             .map(|first| around(&points[first..=(first + TOGETHER).min(last)]));
         let reach = widest(&aways);
-        Self { around: around.collect(), points, heights, aways, rights, alongs, reach }
+        let deep = vec![1.0; points.len()];
+        Self { around: around.collect(), points, heights, aways, deep, rights, alongs, reach }
+    }
+
+    /// The same course, which gets as deep as it says over so many metres from its first point.
+    pub(super) fn deeper_over(mut self, metres: f32) -> Self {
+        self.deep = self.alongs.iter().map(|along| (along / metres).min(1.0)).collect();
+        self
     }
 
     /// Pulls both sides towards the line where they are further from it than `most` says, and by which
@@ -360,8 +369,10 @@ impl Course {
         }
         let part = |line: RangeInclusive<usize>| {
             let (points, aways) = (&self.points[line.clone()], &self.aways[line.clone()]);
-            let more = (self.rights[line.clone()].to_vec(), self.alongs[line].to_vec());
-            Self::with_rights(points.to_vec(), self.heights.clone(), aways.to_vec(), more)
+            let more = (self.rights[line.clone()].to_vec(), self.alongs[line.clone()].to_vec());
+            let part =
+                Self::with_rights(points.to_vec(), self.heights.clone(), aways.to_vec(), more);
+            Self { deep: self.deep[line].to_vec(), ..part }
         };
         lines.into_iter().map(part).collect()
     }
