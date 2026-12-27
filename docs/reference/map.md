@@ -438,16 +438,8 @@ makes both, and `crates/game/src/show/bumps_view.rs` draws them.
 
 A `Hill` in `Map::hills` is round, with a middle, a radius and a height. It lifts the streets with
 their bumps and holes, the land between them, and whoever stands or rides there.
-The large town has six:
-
-| Middle, `x`, `z` | Radius | Height | Where |
-|---|---|---|---|
-| -281, -386 | 165 m | 12 m | The hill quarter, in `crates/sim/src/layout/quarters/hill.rs` |
-| 45, -580 | 115 m | 5.7 m | The boulevard to the bus station. This one and those below are in `crates/sim/src/layout/hills.rs` |
-| 740, -640 | 125 m | 6.5 m | The housing estate |
-| -640, 0 | 95 m | 3.9 m | In the west, beyond the old quarter |
-| 590, 300 | 95 m | 3.9 m | East of the stadium |
-| 180, 560 | 95 m | 3.9 m | South of the market |
+The large town has one, 12 m high, with a radius of 165 m around -281, -386: the hill quarter, in
+`crates/sim/src/layout/quarters/hill.rs`. Its plateaus are [land](#land).
 
 - It is steepest half way up: 1.5 times its height divided by its radius. No hill is steeper than
   `Hill::STEEPEST`, which is 12%.
@@ -470,6 +462,10 @@ The large town has six:
 The mountain town, the market town and the village in the forest have a `Land` in `Map::land`. It is the
 ridges and valleys under the whole map. The brooks of the map shape them.
 [Shape the land of a map](../how-to/shape-the-land.md) says how to make one.
+
+The large town stands in the plain at the sea. Its land in `data/relief/large-town.toml` has five low plateaus of
+3 to 6 m between the rivers, with level tops. The market place, the main street and the edge of the ground stay in
+the plain.
 
 - The houses of a town stand up to about 70 m above each other. No street climbs by more than about 10%.
 - It is a grid of heights 20 m apart. Between them the ground is round everywhere, so the pieces of the roads

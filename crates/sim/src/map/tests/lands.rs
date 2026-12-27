@@ -37,15 +37,18 @@ fn houses_stand_in_the_valleys_and_up_on_the_ridges() {
         let mut ups: Vec<f32> = ups.map(|(x, z)| map.lifts(x, z)).collect();
         ups.sort_by(f32::total_cmp);
         let (low, high) = (ups[ups.len() / 20], ups[ups.len() * 19 / 20]);
-        assert!(high - low > 30.0, "from {low} to {high} m");
+        // The town at the sea lies low.
+        let least = if map.region == Region::LargeTown { 5.0 } else { 30.0 };
+        assert!(high - low > least, "from {low} to {high} m");
     }
 }
 
 #[test]
 fn every_brook_runs_down_and_none_of_its_water_leans() {
     for map in lands() {
-        // Black Ground is one slope, with three ravines.
-        let least = if map.region == Region::SlopeTown { 3 } else { 5 };
+        // Black Ground is one slope with three ravines, and the town at the sea has its three rivers.
+        let is_with_three = matches!(map.region, Region::SlopeTown | Region::LargeTown);
+        let least = if is_with_three { 3 } else { 5 };
         assert!(map.waters.rivers.len() >= least);
         for river in &map.waters.rivers {
             for ends in river.points().windows(2) {
