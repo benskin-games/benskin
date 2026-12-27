@@ -88,7 +88,9 @@ impl Region {
         match self {
             // The town rises from the road of the coast.
             Self::MountainTown => -15.0,
-            Self::SecondRoad | Self::MarketTown | Self::LakeTown => 23.0,
+            Self::SecondRoad | Self::MarketTown => 23.0,
+            // The lake lies on the high plateau above the market.
+            Self::LakeTown => 78.0,
             Self::LargeTown | Self::FirstRoad | Self::ForestVillage | Self::SlopeTown => 0.0,
         }
     }

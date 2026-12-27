@@ -2,7 +2,7 @@
 
 use std::{process::ExitCode, time::Duration};
 
-use benskin_sim::map::Map;
+use benskin_sim::{map::Map, riding::TOWN_THROTTLE};
 use bevy::{prelude::*, time::TimeUpdateStrategy};
 
 use crate::{
@@ -127,7 +127,8 @@ impl Bot {
         let to_aim = aim - position;
         let yaw = bike.rotation.to_euler(EulerRot::YXZ).0;
         let turn = wrapped(f32::atan2(-to_aim.x, -to_aim.y) - yaw);
-        let throttle = if turn.abs() > 0.6 || position.distance(stop) < 20.0 { 0.35 } else { 1.0 };
+        let slowly = turn.abs() > 0.6 || position.distance(stop) < 20.0;
+        let throttle = if slowly { 0.35 } else { TOWN_THROTTLE };
         Controls { throttle, steer: (turn * 1.5).clamp(-1.0, 1.0) }
     }
 }

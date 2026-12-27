@@ -11,6 +11,8 @@ use fastrand::Rng;
 
 use super::{portrait::Frame, sheet::Cell, span::Span};
 
+mod lathe;
+
 /// How far a tip moves in the wind, in metres, for each metre that a leaf stands away from its stem.
 const LEAF_BENDS: f32 = 0.10;
 /// How far a trunk moves for each metre of its height. It grows with the square of the height.
