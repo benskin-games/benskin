@@ -41,8 +41,8 @@ fn shows(code: f32, away: f32) -> i32 {
     return early(i32(round(clamp((away - start) / fade(start), 0.0, 1.0) * 16.0)) - 16);
 }
 
-// No triangle of a plant is wider than this, in metres.
-const WIDEST: f32 = 4.0;
+// No triangle of a copy that shows is wider than this, in metres.
+const WIDEST: f32 = 9.0;
 
 // Whether a corner belongs to a copy that shows nothing at this distance, and so do the corners next to
 // it. The code is the one of `shows`.
