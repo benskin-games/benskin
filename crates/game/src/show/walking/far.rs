@@ -1,4 +1,4 @@
-//! More triangles for people near the camera, and fewer for what moves far away.
+//! More triangles for people and animals near the camera, and fewer for what moves far away.
 //!
 //! On the Strong and Full levels of a computer, whoever is near wears the mesh of their fine copy, with
 //! its fingers, its ears and its folds. On the Medium and Strong levels, whoever is far wears the
@@ -64,23 +64,12 @@ fn is_welded(level: Level, was_welded: bool, distance: f32) -> bool {
 }
 
 impl Model {
-    /// Whether it has a fine copy, for a computer that shows it from near: every person has one. The
-    /// package of a phone leaves them out: see `scripts/pack-models.mjs`.
+    /// Whether it has a fine copy, for a computer that shows it from near: everything that lives has
+    /// one. The package of a phone leaves them out: see `scripts/pack-models.mjs`.
     pub(super) fn has_a_fine_copy(self) -> bool {
-        let is_a_person = matches!(
-            self,
-            Self::Pusher
-                | Self::Driver
-                | Self::Passenger(_)
-                | Self::Pedestrian(_)
-                | Self::Neighbour(_)
-                | Self::Officer(_)
-                | Self::Accomplice
-                | Self::Bandit
-                | Self::Rider(_)
-                | Self::Worker(_)
-        );
-        is_a_person && Platform::of_this_build() == Platform::Computer
+        let is_a_thing =
+            matches!(self, Self::Handcart | Self::PoliceCar | Self::Football | Self::Tyre);
+        !is_a_thing && Platform::of_this_build() == Platform::Computer
     }
 }
 
@@ -225,7 +214,7 @@ mod tests {
     }
 
     #[test]
-    fn only_the_best_levels_show_fine_people_and_only_near() {
+    fn only_the_best_levels_show_fine_copies_and_only_near() {
         let fine = |distance| Level::ALL.map(|level| is_fine(level, false, distance));
         assert_eq!(fine(5.0), [false, false, false, true, true]);
         assert_eq!(fine(28.0), [false, false, false, false, true]);

@@ -206,7 +206,8 @@ fn draw(region: Region, text: &str, days: Days) -> Pictures {
 }
 
 /// When the large map opens: uncovers what the driver saw here, and asks for the drawings of the
-/// other maps that he knows something new about.
+/// other maps that he knows something new about. Whoever opened it before and rides to another map gets
+/// the drawing of the last one on the way, so that it is there when the map opens again.
 pub(super) fn open(
     (page, town, found, store): (Res<Page>, Res<Town>, Res<Found>, Res<Store>),
     map: OfThisMap,
@@ -215,8 +216,10 @@ pub(super) fn open(
     mut was_open: Local<bool>,
 ) {
     let is_open = page.shows_map();
-    let opens = is_open && !std::mem::replace(&mut *was_open, is_open);
-    if !opens && !(is_open && town.is_changed()) {
+    // This also has to see that the map closes.
+    let was_open = std::mem::replace(&mut *was_open, is_open);
+    let opens = is_open && !was_open;
+    if !opens && !(country.here.is_some() && town.is_changed()) {
         return;
     }
     let here = Place::of(&town.0, &found.0);
