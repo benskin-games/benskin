@@ -108,6 +108,9 @@ pub fn main() -> AppExit {
             if let Some(platform) = options.platform {
                 app.world_mut().resource_mut::<crate::quality::QualityChoice>().platform = platform;
             }
+            if let Some(sharpness) = options.sharpness {
+                app.insert_resource(sharpness);
+            }
             stage(&mut app, unit, options.map, |scene| options.change(scene));
             app.add_systems(
                 Startup,

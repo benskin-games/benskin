@@ -11,12 +11,17 @@ use benskin::{
     crossing::{Crosser, CrossingPlugin, Crossings, add_party},
     ground::{Shape, Town},
     headlamp::HeadlampSwitch,
+    quality::QualityChoice,
     riders::{OtherRider, RidersPlugin, Traffic, from_the_front},
+    tricycle_drivers::TricycleDriversPlugin,
+    walking::Model,
     weather::Day,
 };
 use benskin_sim::{
-    cars::{LINE, LOST, Lane, SHOWS, lanes},
+    cars::{DRIVES, LINE, LOST, Lane, SHOWS, lanes},
     crossing::Kind,
+    map::VehicleKind,
+    quality::{Platform, Quality},
     relief::Relief,
     riding::Handling,
     weather::{Sky, Weather},
@@ -315,4 +320,46 @@ fn no_car_comes_or_goes_while_the_player_can_see_it() {
         before = now;
     }
     assert!(changes > 4, "only {changes} cars came or went");
+}
+
+#[test]
+fn someone_sits_on_every_tricycle_that_drives() {
+    let mut app = start(DRIVES.len() as u8, |app| _ = app.add_plugins(TricycleDriversPlugin));
+    app.update();
+    let world = app.world_mut();
+    let mut people = world.query::<(&Model, &ChildOf)>();
+    let mut cars = world.query::<(Entity, &Car)>();
+    let mut count = |car, wanted: fn(&Model) -> bool| {
+        people.iter(world).filter(|(who, on)| on.parent() == car && wanted(who)).count()
+    };
+    let mut open = 0;
+    for (car, kind) in cars.iter(world).map(|(it, car)| (it, car.kind())) {
+        use VehicleKind::{GoodsTricycle, Keke, SandTricycle, Tricycle};
+        let expected = match kind {
+            Keke => [1, 2],
+            Tricycle | SandTricycle | GoodsTricycle => [1, 0],
+            _ => [0, 0],
+        };
+        let drivers = count(car, |it| matches!(it, Model::Rider(_)));
+        let passengers = count(car, |it| matches!(it, Model::Passenger(_)));
+        assert_eq!([drivers, passengers], expected, "{kind:?}");
+        open += drivers;
+    }
+    assert!(open >= 4, "{open}");
+}
+
+#[test]
+fn the_bench_of_a_tricycle_is_empty_where_the_picture_has_few_triangles() {
+    let mut app = start(DRIVES.len() as u8, |app| {
+        app.add_plugins(TricycleDriversPlugin)
+            .insert_resource(QualityChoice { tier: Quality::Low, platform: Platform::Computer });
+    });
+    app.update();
+    let world = app.world_mut();
+    let mut people = world.query::<&Model>();
+    let count = |wanted: fn(&Model) -> bool, people: &mut QueryState<&Model>, world: &World| {
+        people.iter(world).filter(|who| wanted(who)).count()
+    };
+    assert!(count(|who| matches!(who, Model::Rider(_)), &mut people, world) >= 4);
+    assert_eq!(count(|who| matches!(who, Model::Passenger(_)), &mut people, world), 0);
 }

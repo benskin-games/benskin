@@ -736,6 +736,7 @@ button of a gamepad goes to another one.
 | Full screen | Off or on. Every start is in a window, so the game does not save this one |
 | Relief | Auto, on or off. The [relief](model-look.md) of what people built |
 | Rounder shapes | Auto, on or off. More triangles on round things |
+| Sharpness | 50% to 100% of [the pixels of each side](quality.md#the-pixels-of-a-phone), at first 100%. Less gives more frames per second. Text stays sharp. Only on a computer |
 | Town names | As in the dashboard. Only on a screen less than 404 px high, which has no room for it there |
 
 Auto follows [the level](quality.md) of the picture, and the page says what that gives. Relief shows from

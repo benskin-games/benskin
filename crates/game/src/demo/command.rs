@@ -15,6 +15,7 @@ use super::{MODULES, Module, Scene, Unit, place};
 use crate::{
     daylight::by_the_clock,
     savings::{item_name, part_name},
+    smaller_picture::Sharpness,
 };
 
 mod picture;
@@ -37,6 +38,7 @@ Options, after the unit:
   --busy               Everybody of a normal game is in the street too
   --tier low           low, medium or high
   --platform phone     Draw what this tier draws there: phone or computer
+  --sharpness 75       Draw the street with fewer pixels on a computer: 100, 85, 75, 67 or 50
   --picture out.png    Take a picture after some seconds, then stop
   --after 6            How many seconds
   --branch name        Try another branch, or a pull request: --branch 304
@@ -66,6 +68,7 @@ pub(super) struct Options {
     busy: bool,
     pub(super) tier: Option<Quality>,
     pub(super) platform: Option<Platform>,
+    pub(super) sharpness: Option<Sharpness>,
     pub(super) picture: Option<Picture>,
 }
 
@@ -144,6 +147,11 @@ impl Options {
                     let platform = Platform::from_name(value()?);
                     options.platform =
                         Some(platform.ok_or("--platform needs phone, browser or computer")?);
+                }
+                "--sharpness" => {
+                    let sharpness = Sharpness::from_text(value()?);
+                    options.sharpness =
+                        Some(sharpness.ok_or("--sharpness needs 100, 85, 75, 67 or 50")?);
                 }
                 "--picture" => picture = Some(PathBuf::from(value()?)),
                 "--after" => after = Some(number(option, value()?, 0.0, 600.0)?),

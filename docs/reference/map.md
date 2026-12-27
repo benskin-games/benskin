@@ -264,7 +264,7 @@ beside landmarks too. It leaves the shortcuts and the stadium free, and 2.5 m ar
 | People who shop | In front of the goods and the pitches. Each has a part of the front to themselves. Fewer come after 19:30, and very few after 21:30. The rule is in `crates/sim/src/market_day.rs` |
 | Power poles | On the right side of each street but the avenues and the housing estate, about every 38 metres, at least 3 metres from the goods of a trader |
 | Broken lamps | Opposite some poles, where traders sell |
-| Taxis, cars, hatchbacks, station wagons, pickups, minibuses, tricycles, trucks, dump trucks, tankers | Beside the roads, never on them, and never within 14 metres of a crossing. Most stand on the avenues. None stands in the streets of the traders, where the goods leave no room |
+| Taxis, cars, hatchbacks, station wagons, pickups, minibuses, tricycles for goods, yellow tricycles for people, trucks, dump trucks, tankers | Beside the roads, never on them, and never within 14 metres of a crossing. Most stand on the avenues. None stands in the streets of the traders, where the goods leave no room |
 | Trees, palms, banana plants, bushes | Behind and between the houses, most of them on the quiet street. From the medium level up, twelve kinds stand among the plain ones: mango, almond, flamboyant, ashoka, papaya, eucalyptus, coconut, traveller's palm, bamboo, maize, raffia and cocoyam |
 | Clutter: sand, blocks, a mixer or a scaffold of a builder, furniture, gates, pots, a sewing machine, rubbish, a full container, broken machines, ashes, bins, flowers, thorn fences, the water of someone who [washes bikes](water.md#pay-for-a-wash) | Beside a wall of the building that it belongs to, from the medium level up; the water shows on every level. It keeps off every road, shortcut and police check, and leaves a passage free. The rule is in `crates/sim/src/clutter.rs` |
 | Rows of rooms to rent | Among the houses, most of them in the old quarter |
@@ -300,6 +300,9 @@ Some kinds have several looks on the same ground. The `variant` of the building 
 
 A parked vehicle has the paint of its model or one of its coats: another texture for the same mesh.
 The `variant` of the vehicle picks it, from the list in `crates/game/src/show/coats.rs`. Taxis are yellow.
+
+`VehicleKind::instead` chooses the load of a parked tricycle: nothing, sand or goods. It also puts a yellow tricycle,
+the kéké, in the place of one parked taxi in five. Neither takes more ground, so nothing else on the map moves.
 
 `crates/sim/src/map/beside/parking.rs` places the parked vehicles in two rounds. The first round puts one here and
 there along every street. The second one fills the streets where people live and trade with short rows, three
@@ -363,7 +366,7 @@ narrowest: a passage with a bench. The others are yards, with a pot on its fire,
 
 ## Cars that drive
 
-Taxis, minibuses, cars, a pickup and a truck drive slowly on the main roads. These are the main
+Taxis, minibuses, cars, a pickup, a truck and tricycles drive slowly on the main roads. These are the main
 street, the avenues, and the open roads that go on from them. The [quality level](quality.md) sets
 how many. At the end of its road, a car slows down and turns into the next road, or turns around.
 
@@ -376,6 +379,13 @@ The picture shows nothing on its way between two such places: `show/view/leaps.r
 Cars keep to the right and never overtake. A driver stops for anything solid in front of the car,
 and for people and animals on the road. A car of an avenue lets the main street go first. The rule is
 in `crates/sim/src/cars.rs`.
+
+`DRIVES` in the same file lists what drives. The light levels show its first three or four, so tricycles drive from the
+medium level up. Beside the road, they stand on every level. One sees who sits on a tricycle:
+`crates/game/src/show/tricycle_drivers.rs` puts a driver on each one that drives, and two passengers in each kéké.
+On the medium level, the bench of a kéké is empty: three people have as many triangles as four cars.
+There, a parked tricycle also shows its light copy from 14 metres on, and a car from 25 metres on.
+`just demo traffic tricycles` brings them in front of the bike.
 
 ## The stadium
 

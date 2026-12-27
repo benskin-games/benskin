@@ -28,13 +28,17 @@ anti-aliasing off. Where a chip does not offer 8, Full takes 4.
 
 A phone has more pixels than its graphics chip can paint sixty times a second. So the street of a phone is
 a smaller picture, which the game stretches over the screen: `show/smaller_picture.rs`. Signs, text and buttons
-keep all pixels of the screen. A computer always paints every pixel.
+keep all pixels of the screen.
 
 | Tier of a phone | The short side of the picture |
 |---|---|
 | `low` | 720 pixels at most |
 | `medium` | 900 pixels at most |
 | `high` | All of them |
+
+A computer paints every pixel at first. The player can lower the [sharpness](layout.md#the-settings-page) on the
+settings page: to 85%, 75%, 67% or 50% of the width and of the height. The graphics card then paints fewer
+pixels in each frame, at every level.
 
 ## The sides of the far houses
 

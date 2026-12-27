@@ -69,6 +69,7 @@ pub use show::minister_view;
 pub use show::pebbles;
 pub use show::price_tag;
 pub use show::sitting;
+pub use show::smaller_picture;
 pub use show::town_name;
 pub use show::{
     air_wave, beyond, bike_joined, bike_view, bumps_view, cables, camera, cars_view, chase_view,
@@ -103,6 +104,7 @@ pub(crate) use show::village_look;
 pub use play::{tired, turbo};
 pub use show::groves_view;
 pub use show::pylons;
+pub use show::tricycle_drivers;
 pub use show::wash_button;
 pub use show::{focus_view, stand_up, turbo_button};
 
@@ -213,7 +215,10 @@ pub fn add_game_plugins(app: &mut App, store: impl ports::TextStore) {
                 stand_up::StandUpViewPlugin,
             ),
             town_view::TownViewPlugin,
-            (cars::CarsPlugin, cars_view::CarsViewPlugin, coats::CoatsPlugin),
+            (
+                (cars::CarsPlugin, cars_view::CarsViewPlugin, coats::CoatsPlugin),
+                tricycle_drivers::TricycleDriversPlugin,
+            ),
             (
                 pebbles::PebblesPlugin,
                 (

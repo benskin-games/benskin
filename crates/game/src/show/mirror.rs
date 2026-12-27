@@ -26,6 +26,7 @@ use crate::{
     hazard::Puddle,
     mirror_copies::{self, Mirrored, WaterCopy},
     river_level::RiverLevel,
+    smaller_picture::OverTheScreen,
     stir::FLOODED_FROM,
     town_view::{FarTown, Tallest},
     travel::Stays,
@@ -355,9 +356,12 @@ fn to_the_box(place: &GlobalTransform, bounds: &Aabb, from: Vec3) -> f32 {
 }
 
 /// The engine draws the shadows again for each camera, and looks through the whole town for them. The
-/// water moves too much to show them, and the picture around is too small, so both do without. The
-/// empty list stays, because the engine asks for one of each camera.
-fn leave_out_shadows(small: Query<Entity, Small>, mut lights: Query<&mut Cascades>) {
+/// water moves too much to show them, the picture around is too small, and the camera of the screen
+/// sees no street, so all of them do without. The empty list stays, because the engine asks for one of each camera.
+fn leave_out_shadows(
+    small: Query<Entity, Or<(Small, With<OverTheScreen>)>>,
+    mut lights: Query<&mut Cascades>,
+) {
     for camera in &small {
         for mut light in &mut lights {
             if let Some(steps) = light.cascades.get_mut(&camera) {

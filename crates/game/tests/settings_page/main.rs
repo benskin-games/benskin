@@ -72,6 +72,7 @@ mod page;
 mod picture_mode;
 mod pull;
 mod screen;
+mod sharpness;
 mod stand;
 mod town_name;
 mod turbo;
