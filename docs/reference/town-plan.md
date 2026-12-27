@@ -271,6 +271,8 @@ The tests of `region.rs` check each of these for every map:
   it through another gate.
 - Every street hangs together with the others and has ground under it. No two areas of the ground
   overlap. `ground_beside` finds the ground beside bends for you.
+- Streets meet beside a bridge, never on it: `layout/bridge_ends.rs` moves a crossroads past the rails.
+- A building, tree or lamp that would stand on a road is left out: `map/on_the_road.rs`.
 - The borders of the ground lie at a multiple of 20 along `z`, and at 10 past one along `x`.
 - The map stays under 2,000 metres on each side.
 - A town has a kiosk, a workshop, a market and one main street, at `x` = 0 along `z`. The other riders
