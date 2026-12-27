@@ -2,6 +2,8 @@
 // shore is uneven, and shallow water shows the ground. Everything else is the standard material.
 
 import benskin::show::country::in_the_country;
+@if(DULL)
+import benskin::show::dull_light::glossy_light;
 import benskin::show::haze::developed;
 import bevy_pbr::render::{
     forward_io::{VertexOutput, FragmentOutput},
@@ -148,6 +150,9 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     pbr_input.material.base_color = vec4(mix(bottom, own, thick * covered), 1.0);
     var out: FragmentOutput;
     pbr_input.material.reflectance *= through_the_clouds(surface.rain);
+@if(DULL)
+    out.color = glossy_light(pbr_input);
+@if(!DULL)
     out.color = apply_pbr_lighting(pbr_input);
 
     let eye = to_eye / far;
