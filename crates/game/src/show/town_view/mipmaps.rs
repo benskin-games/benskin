@@ -4,7 +4,7 @@
 use std::sync::LazyLock;
 
 use bevy::{
-    asset::RenderAssetUsages,
+    asset::{AssetMut, RenderAssetUsages},
     image::{
         CompressedImageFormatSupport, CompressedImageFormats, ImageFilterMode, ImageSampler,
         ImageSamplerDescriptor,
@@ -14,7 +14,10 @@ use bevy::{
 };
 
 use super::{squeeze, veil::Veil};
-use crate::work::{Steps, Work, now, pause};
+use crate::{
+    finish::Finished,
+    work::{Steps, Work, now, pause},
+};
 
 /// Bytes of one texel.
 const TEXEL: usize = 4;
@@ -103,6 +106,7 @@ pub(super) fn show(
     mut shrinking: ResMut<Shrinking>,
     mut images: ResMut<Assets<Image>>,
     mut materials: ResMut<Assets<StandardMaterial>>,
+    mossy: Option<ResMut<Assets<Finished>>>,
     mut veil: ResMut<Veil>,
 ) {
     let Shrinking { working, large, .. } = shrinking.bypass_change_detection();
@@ -119,15 +123,23 @@ pub(super) fn show(
         return;
     }
     // A material keeps the picture that it had until somebody writes to it.
-    let wearers: Vec<_> = materials
-        .iter()
-        .filter(|(_, it)| it.base_color_texture.as_ref() == Some(&shown))
-        .map(|(id, _)| id)
-        .collect();
+    wear_again(&mut materials, &shown, |it| it);
+    if let Some(mut mossy) = mossy {
+        wear_again(&mut mossy, &shown, |it| &it.base);
+    }
+}
+
+/// Writes to the materials that show this picture.
+fn wear_again<Paint: Asset>(
+    paints: &mut Assets<Paint>,
+    shown: &Handle<Image>,
+    base: impl Fn(&Paint) -> &StandardMaterial,
+) {
+    let wears_it = |paint: &Paint| base(paint).base_color_texture.as_ref() == Some(shown);
+    let wearers: Vec<_> = paints.iter().filter(|(_, it)| wears_it(it)).map(|(id, _)| id).collect();
     for id in wearers {
-        if let Some(mut material) = materials.get_mut(id) {
-            material.base_color_texture = Some(shown.clone());
-        }
+        // This tells the engine that it changed.
+        paints.get_mut(id).map(AssetMut::into_inner);
     }
 }
 
@@ -226,5 +238,24 @@ mod tests {
         let odd = now(with_smaller_copies(picture(6, |_| [9; 4])));
         assert_eq!(odd.texture_descriptor.mip_level_count, 1);
         assert_eq!(odd.data.unwrap().len(), 36 * TEXEL);
+    }
+
+    #[test]
+    fn a_building_with_moss_takes_its_new_picture_too() {
+        let mut app = App::new();
+        app.add_plugins((MinimalPlugins, AssetPlugin::default()))
+            .init_asset::<Image>()
+            .init_asset::<Finished>();
+        let shown = app.world().resource::<Assets<Image>>().reserve_handle();
+        let base = StandardMaterial { base_color_texture: Some(shown.clone()), ..default() };
+        let mossy = Finished { base, extension: default() };
+        let mossy = app.world_mut().resource_mut::<Assets<Finished>>().add(mossy);
+        app.update();
+        app.world_mut().resource_mut::<Messages<AssetEvent<Finished>>>().clear();
+        let mut paints = app.world_mut().resource_mut::<Assets<Finished>>();
+        wear_again(&mut paints, &shown, |it| &it.base);
+        app.update();
+        let mut told = app.world_mut().resource_mut::<Messages<AssetEvent<Finished>>>();
+        assert!(told.drain().any(|it| it.is_modified(&mossy)));
     }
 }
