@@ -138,7 +138,7 @@ impl Bases {
 /// The bases of a town, by the square that they stand in.
 fn parts(town: &Town, shape: &Shape) -> BTreeMap<(i32, i32), Bases> {
     let mut parts: BTreeMap<_, Bases> = BTreeMap::new();
-    let has_hills = |map: &Map| !map.hills.is_empty();
+    let has_hills = |map: &Map| !map.hills.is_empty() || map.land.is_some();
     if !has_hills(&town.0) && !town.0.shown().joins().any(|(_, map)| has_hills(map)) {
         return parts;
     }

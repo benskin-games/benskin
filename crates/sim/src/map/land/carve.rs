@@ -1,0 +1,213 @@
+//! Makes the ground of a map from its water. Each valley climbs from its water, and a ridge stands where
+//! two valleys meet. `docs/how-to/shape-the-land.md` says how to draw one.
+//!
+//! It only adds, multiplies and takes square roots, so each machine makes the same ground.
+
+use serde::Deserialize;
+
+use super::STEP;
+use crate::relief::noise;
+
+type Place = (f32, f32);
+
+/// The longest piece of a water, in metres.
+const PIECE: f32 = 20.0;
+/// Water further away than this hardly shapes the ground, in metres.
+const REACH: f32 = 1000.0;
+/// Beside the flat ground at the water, a flank gets steeper over so many metres.
+const EASES: f32 = 50.0;
+/// Then it climbs by so much for each metre.
+const FLANK: f32 = 0.092;
+/// It ends in the broad back of a hill, about so many metres up.
+const TOP: f32 = 26.0;
+/// No ground climbs by more for each metre.
+const STEEPEST: f32 = 0.1;
+/// Around a level place, the ground goes back to its own height over so many metres.
+const LEVELS_OVER: f32 = 75.0;
+
+/// What a file says about the ground of a map.
+#[derive(Debug, Deserialize)]
+pub(super) struct Drawn {
+    /// The height above the sea that is zero on the map.
+    zero: f32,
+    pub(super) low: Place,
+    high: Place,
+    brooks: Vec<Water>,
+    valleys: Vec<Water>,
+    level: Vec<Level>,
+}
+
+/// Water that shapes the ground, from its start to its end.
+#[derive(Debug, Deserialize)]
+struct Water {
+    /// So many metres of ground are flat on each side.
+    flat: f32,
+    /// From the first point to the last one, as far from each other.
+    heights: Vec<f32>,
+    points: Vec<Place>,
+}
+
+/// A place where the ground is level: at its own height when the file names none.
+#[derive(Debug, Deserialize)]
+struct Level {
+    at: Place,
+    radius: f32,
+    height: Option<f32>,
+}
+
+/// A short straight piece of a water, with the height at both ends.
+struct Piece {
+    from: Place,
+    way: Place,
+    length: f32,
+    heights: (f32, f32),
+    flat: f32,
+}
+
+impl Drawn {
+    /// How many heights stand side by side, and one behind the other.
+    pub(super) fn size(&self) -> (usize, usize) {
+        let count = |low: f32, high: f32| ((high - low) / STEP).max(0.0) as usize + 1;
+        (count(self.low.0, self.high.0), count(self.low.1, self.high.1))
+    }
+
+    /// The heights of the ground over the zero of the map, row by row.
+    pub(super) fn carve(&self) -> Vec<f32> {
+        let (columns, rows) = self.size();
+        let waters = self.brooks.iter().chain(&self.valleys);
+        let pieces: Vec<Piece> = waters.flat_map(Water::pieces).collect();
+        let place = |at: usize| {
+            let (column, row) = (at % columns, at / columns);
+            (self.low.0 + column as f32 * STEP, self.low.1 + row as f32 * STEP)
+        };
+        let mut heights: Vec<f32> =
+            (0..columns * rows).map(|at| height(&pieces, place(at))).collect();
+        cut_what_is_steep(&mut heights, columns);
+        for level in &self.level {
+            level.press(&mut heights, place);
+        }
+        cut_what_is_steep(&mut heights, columns);
+        heights.into_iter().map(|height| height - self.zero).collect()
+    }
+}
+
+impl Water {
+    fn pieces(&self) -> Vec<Piece> {
+        let ends = || self.points.windows(2).map(|it| (it[0], it[1]));
+        let whole: f32 = ends().map(|(from, to)| away(from, to)).sum();
+        let mut before = 0.0;
+        let mut all = Vec::new();
+        for (from, to) in ends() {
+            let length = away(from, to);
+            let count = (length / PIECE).ceil();
+            let way = ((to.0 - from.0) / count, (to.1 - from.1) / count);
+            for number in (0..count as u16).map(f32::from) {
+                let high = |number: f32| self.height((before + length * number / count) / whole);
+                all.push(Piece {
+                    from: (from.0 + way.0 * number, from.1 + way.1 * number),
+                    way,
+                    length: length / count,
+                    heights: (high(number), high(number + 1.0)),
+                    flat: self.flat,
+                });
+            }
+            before += length;
+        }
+        all
+    }
+
+    /// The height of the water at this share of its way.
+    fn height(&self, share: f32) -> f32 {
+        let last = self.heights.len().saturating_sub(1);
+        let at = share.clamp(0.0, 1.0) * last as f32;
+        let first = at as usize;
+        let high = |at: usize| self.heights.get(at.min(last)).copied().unwrap_or(0.0);
+        high(first) + (high(first + 1) - high(first)) * (at - first as f32)
+    }
+}
+
+impl Level {
+    /// Makes the ground level here.
+    fn press(&self, heights: &mut [f32], place: impl Fn(usize) -> Place) {
+        let outside = |at: usize| away(place(at), self.at) - self.radius;
+        let own = || {
+            let under = heights.iter().enumerate().filter(|(at, _)| outside(*at) <= STEP);
+            let (sum, count) =
+                under.fold((0.0, 0.0), |(sum, count), (_, high)| (sum + high, count + 1.0));
+            sum / f32::max(count, 1.0)
+        };
+        let middle = self.height.unwrap_or_else(own);
+        for (at, height) in heights.iter_mut().enumerate() {
+            let share = (outside(at) / LEVELS_OVER).clamp(0.0, 1.0);
+            *height = middle + (*height - middle) * share * share * (3.0 - 2.0 * share);
+        }
+    }
+}
+
+/// The height of a place. All water around it pulls it to its own height, the nearest by far most.
+fn height(pieces: &[Piece], (x, z): Place) -> f32 {
+    let (mut pulls, mut water, mut nears) = (0.0, 0.0, 0.0);
+    for piece in pieces {
+        let (here_x, here_z) = (x - piece.from.0, z - piece.from.1);
+        let ahead = here_x * piece.way.0 + here_z * piece.way.1;
+        let share = (ahead / (piece.length * piece.length)).clamp(0.0, 1.0);
+        let away = away((here_x, here_z), (piece.way.0 * share, piece.way.1 * share));
+        let beside = (away - piece.flat).max(0.0);
+        let squared = beside * beside + 100.0;
+        let away = squared.sqrt();
+        let near = (1.0 - away / REACH).max(1e-3);
+        let pull = near * near * piece.length / (squared * squared);
+        pulls += pull;
+        water += pull * (piece.heights.0 + (piece.heights.1 - piece.heights.0) * share);
+        nears += pull / away;
+    }
+    let nearest = ((1.33 / nears).sqrt().sqrt() - 9.0).max(0.0);
+    let swell = |seed: u32, length: f32| noise(seed, x / length, z / length);
+    let flank = flank(nearest * (1.0 + 0.25 * swell(1, 330.0))) * (1.0 + 0.35 * swell(2, 1000.0));
+    water / pulls + flank + 1.2 * swell(3, 140.0) * (nearest / 80.0).min(1.0)
+}
+
+/// How high a flank is this far from the flat ground beside its water.
+fn flank(away: f32) -> f32 {
+    let near = away.min(EASES);
+    let high = FLANK * (near * near / (2.0 * EASES) + (away - EASES).max(0.0));
+    let over = (high / TOP - 0.45).max(0.0) / 0.55;
+    if over == 0.0 { high } else { TOP * (0.45 + 0.55 * over / (1.0 + 0.6 * over)) }
+}
+
+/// Cuts off what is too steep. The low ground stays, so that all water still runs down.
+fn cut_what_is_steep(heights: &mut [f32], columns: usize) {
+    const AROUND: [(isize, isize); 8] =
+        [(1, 0), (0, 1), (1, 1), (1, -1), (2, 1), (1, 2), (2, -1), (1, -2)];
+    let around = AROUND.map(|(right, down)| {
+        let far = away((0.0, 0.0), (right as f32, down as f32)) * STEP;
+        (right, down, far * STEEPEST)
+    });
+    let count = heights.len();
+    loop {
+        let mut most = 0.0_f32;
+        for at in (0..count).chain((0..count).rev()) {
+            let (column, row) = (at % columns, at / columns);
+            for (right, down, climbs) in around {
+                for (right, down) in [(right, down), (-right, -down)] {
+                    let beside = column.checked_add_signed(right).filter(|it| *it < columns);
+                    let low = beside.zip(row.checked_add_signed(down)).and_then(|(column, row)| {
+                        heights.get(row * columns + column).map(|low| low + climbs)
+                    });
+                    if let Some(low) = low.filter(|low| *low < heights[at]) {
+                        most = most.max(heights[at] - low);
+                        heights[at] = low;
+                    }
+                }
+            }
+        }
+        if most < 1e-3 {
+            return;
+        }
+    }
+}
+
+fn away(from: Place, to: Place) -> f32 {
+    let (x, z) = (to.0 - from.0, to.1 - from.1);
+    (x * x + z * z).sqrt()
+}

@@ -131,7 +131,7 @@ pub(super) fn shown_normal(relief: &Relief, x: f32, z: f32, reach: f32) -> Vec3 
 }
 
 /// How the hills fall here towards `+x` and `+z` for each metre, along the ground.
-pub(super) fn hill_slope(relief: &Relief, x: f32, z: f32) -> Vec3 {
+pub(crate) fn hill_slope(relief: &Relief, x: f32, z: f32) -> Vec3 {
     let falls = |towards| -relief.steep(x, z, towards);
     Vec3::new(falls((1.0, 0.0)), 0.0, falls((0.0, 1.0)))
 }
