@@ -132,9 +132,11 @@ fn fly(
     if swallowed.is_empty() {
         flight.holds = 0.0;
     } else {
+        // The clients have not felt the hole itself yet, so the springs hold all of it for this step.
+        let before = if flight.holds > 0.0 { time.delta_secs() } else { 0.0 };
         flight.holds += time.delta_secs();
         let lands = touches && flight.holds > LEAVES;
-        *swallowed = if lands { default() } else { swallowed.later(time.delta_secs()) };
+        *swallowed = if lands { default() } else { swallowed.later(before) };
     }
     if was_on == flight.is_on || knocked {
         return;
