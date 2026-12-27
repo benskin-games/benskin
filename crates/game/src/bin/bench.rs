@@ -68,6 +68,7 @@ use benskin::{
     townsfolk_view::TownsfolkViewPlugin,
     travel,
     travel_view::TravelViewPlugin,
+    tricycle_drivers::TricycleDriversPlugin,
     view::ViewPlugin,
     walking::WalkingPlugin,
     wares::WaresViewPlugin,
@@ -186,7 +187,7 @@ fn bench() -> Result<AppExit, Box<dyn std::error::Error>> {
             app.add_plugins((
                 RidersViewPlugin,
                 RiderModelsPlugin,
-                CarsViewPlugin,
+                (CarsViewPlugin, TricycleDriversPlugin),
                 TheftViewPlugin,
                 OnlookersViewPlugin,
                 TownsfolkViewPlugin,
