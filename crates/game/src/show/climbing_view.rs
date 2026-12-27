@@ -5,6 +5,7 @@
 //! exactly as the others look, for every person, with no change to a model.
 
 mod body;
+mod boxed;
 mod cabin;
 mod leg;
 mod moves;
@@ -17,6 +18,7 @@ use bevy::{
 
 use self::{
     body::Body,
+    boxed::climb_in,
     cabin::step_in,
     moves::{Way, climb},
 };
@@ -134,7 +136,8 @@ pub(crate) fn move_the_bones(
     mut places: Query<&mut Transform>,
 ) {
     let (bike, fitted) = *bike;
-    let door = Room::of(fitted.0.rides()).door;
+    let kind = fitted.0.rides();
+    let door = Room::of(kind).door;
     for (walker, climbs) in &climbers {
         let Some(share) = climbs.share() else { continue };
         let Some((who, seat, passenger)) = people.on(climbs.seat) else { continue };
@@ -162,6 +165,8 @@ pub(crate) fn move_the_bones(
             drives: passenger.is_none(),
         };
         let body = match door {
+            Some(_) if way.drives && kind.has_a_box() => climb(&seated, &on_foot, way, share),
+            Some(door) if kind.has_a_box() => climb_in(&seated, &on_foot, side, door, share),
             // The driver has a door of his own, beside him.
             Some(door) => {
                 step_in(&seated, &on_foot, side, if way.drives { 0.0 } else { door }, share)

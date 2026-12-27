@@ -65,6 +65,16 @@ pub(super) const UNITS: &[Unit] = &[
     unit("moves", "Someone moves house, with a whole room", |app, scene| {
         brings(app, scene, Luggage::Household);
     }),
+    unit("sacks", "A trader brings six full sacks to the blue tricycle", |app, scene| {
+        in_the_box(app, scene, Luggage::Sacks);
+    }),
+    unit(
+        "fridge",
+        "A whole home with its fridge, in the box of the blue tricycle",
+        |app, scene| {
+            in_the_box(app, scene, Luggage::WholeHome);
+        },
+    ),
     unit("pig", "Someone brings a live pig home", |app, scene| brings(app, scene, Luggage::Pig)),
     unit("gets-off", "The client is there, pays and gets off", |app, scene| {
         sits(scene, Passenger::Businesswoman);
@@ -82,6 +92,12 @@ pub(super) const UNITS: &[Unit] = &[
         stranger(app, Passenger::ManInCap, true);
     }),
 ];
+
+fn in_the_box(app: &mut App, scene: &mut Scene, luggage: Luggage) {
+    scene.kit = Kit::default().on(BikeKind::Cargo);
+    brings(app, scene, luggage);
+    app.add_systems(Stage, from_the_side.in_set(AfterTheScene));
+}
 
 fn sits(scene: &mut Scene, who: Passenger) {
     scene.client = Some(who);

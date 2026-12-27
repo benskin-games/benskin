@@ -568,6 +568,8 @@ passenger-wholesaler-small.png      9a1c1a65832b52e3a13c19c4aefa087bc1cecf11  CC
 passenger-wholesaler.glb            0123f6c49e6c69b1ac40a4645f6ee2e8b3da0a44  CC-BY-4.0  1a0f0bc1a1b600cafe242c0cab382733e4a0296f040c7313b13793c6ee1b8ea1
 player-bike-light.glb             83f18719921fee03d460401e2e72ae48f6b1a033  CC-BY-4.0  5f921c2e769e025ac73e0f04c8f8eef489362da12ef586a470e9cc3c27769895
 player-bike.glb                   83f18719921fee03d460401e2e72ae48f6b1a033  CC-BY-4.0  3b50baf84bf0a3247f68278b3abbf9b9457d2221b6cbce0ee140ba4906e4e314
+player-cargo-light.glb            dfc6df5af656421ba9150be8dbfa3e08550a088d  CC-BY-4.0  fae9555466dbd1afbf0daea0d0baf042fe80f8d98196fd06ddbaea3bbe9ab8db
+player-cargo.glb                  dfc6df5af656421ba9150be8dbfa3e08550a088d  CC-BY-4.0  508917b258d156abcaa30666bd918c19953822a1986788d4ae4d54e7b2a88c6d
 player-giant-light.glb            d2aced5e32930d14140c3bbbb20a204e70dbe21c  CC-BY-4.0  88efb4a4d8f8beed66a7ec6a660eae800955f77403657d271da66dd7f27dffa4
 player-giant.glb                  d2aced5e32930d14140c3bbbb20a204e70dbe21c  CC-BY-4.0  b43e92869927db29ba5161adb9a05e9cb4ea21d05781f76fb89b9d5860be55bd
 player-keke-light.glb             0dc9013b7df39eeb7ee04b630f72dc46b1dc6dec  CC-BY-4.0  512254f424efc25b09488756c1e977e282dbb243efdaf4e686b6a2bdc02256fb
