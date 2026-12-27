@@ -689,6 +689,7 @@ button of a gamepad goes to another one.
 | Full screen | Off or on. Every start is in a window, so the game does not save this one |
 | Relief | Auto, on or off. The [relief](model-look.md) of what people built |
 | Rounder shapes | Auto, on or off. More triangles on round things |
+| Town names | As in the dashboard. Only on a screen less than 404 px high, which has no room for it there |
 
 Auto follows [the level](quality.md) of the picture, and the page says what that gives. Relief shows from
 Medium up, and rounder shapes from Strong up.
@@ -706,6 +707,7 @@ the bike and the money show beside the page. A page that covers the screen has n
 | Money position | Top, top left or bottom. It stays clear of the small map and of the bike |
 | Thumb hints | Yes or no. The marks under the thumbs stay. Only without a map position, so not on a computer |
 | Faces | Yes or no, for the worried and the angry face above a client |
+| Town names | Bottom right, bottom left or hidden. The name stays clear of the small map, the bike and the speed |
 
 The player hears each volume while they choose it.
 
@@ -1042,6 +1044,7 @@ The game draws these buttons, and the map.
 | A client who leans out of the bike | For three seconds or more before they can jump off with the fare |
 | A yellow coin | Beside a client who is there and pays at the next stop. Above a client who fled, while the player can still catch them |
 | Cash in yellow, which a thief could take, and mobile money in cream | At the top, for two seconds when the money changes, and while the bike has stopped |
+| The name of a town or a village | In a lower corner, for five seconds after the player rides into it. A road has no name, and neither have the villages along it |
 | The last change of the money, in FCFA | Under both amounts, for two seconds |
 
 ## What the player hears
