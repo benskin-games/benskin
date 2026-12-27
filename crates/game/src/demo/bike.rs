@@ -1,5 +1,6 @@
 use avian3d::prelude::LinearVelocity;
 use benskin_sim::{
+    bike_kind::BikeKind,
     crossing::Kind,
     dirt::Dirt,
     parts::{Broken, Part},
@@ -101,6 +102,9 @@ pub(super) const UNITS: &[Unit] = &[
     }),
     unit("finish", "The luxurious finish", |_, scene| {
         scene.kit = Kit::default().with(Item::Finish);
+    }),
+    unit("trail", "The tall bike with coarse tyres and long springs", |_, scene| {
+        scene.kit = Kit::default().on(BikeKind::Trail);
     }),
     unit("old", "The old bike that the owner lends", |app, _| {
         let lend = |mut lent: Single<&mut Lent, With<Bike>>| {

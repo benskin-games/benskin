@@ -22,7 +22,7 @@ The rules are in `crates/sim/src/suspension.rs`. A bike in the game holds its va
   not change.
 - The other riders have the same springs under them, but their model does not show them.
 
-To add a bike, write its `Springs` and its `Frame`, and put `Sprung` and `Frame` on the bike.
+[The two bikes of the player](bikes.md) each bring their own `Springs` and `Frame`.
 
 ## In the air
 

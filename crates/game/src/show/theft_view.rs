@@ -2,15 +2,18 @@
 //! colleagues look after a bike. A bike that is not the player's own has a dull paint.
 
 mod buttons;
+mod stolen_trail;
 
 use std::f32::consts::PI;
 
+use benskin_sim::bike_kind::BikeKind;
 use bevy::prelude::*;
 
 pub use self::buttons::TheftButtonsPlugin;
 use crate::{
     bike,
     bike_mirrors::Glass,
+    bike_motion::Frame,
     bike_view::{BETWEEN_THE_AXLES, BikeModel},
     figure::{bike_and_rider, someone},
     on_foot::{HEIGHT, Player},
@@ -43,7 +46,8 @@ impl Plugin for TheftViewPlugin {
             Update,
             (
                 dress_the_thief,
-                (dress_the_stolen_bike, dress_the_stands).run_if(resource_exists::<Bikes>),
+                (dress_the_stolen_bike, stolen_trail::make, dress_the_stands)
+                    .run_if(resource_exists::<Bikes>),
                 show_the_stands,
                 dull_the_paint,
             ),
@@ -76,26 +80,26 @@ fn dress_the_thief(
 
 fn dress_the_stolen_bike(
     mut commands: Commands,
-    bikes: Res<Bikes>,
+    (bikes, assets): (Res<Bikes>, Res<AssetServer>),
     mut meshes: ResMut<Assets<Mesh>>,
     mut materials: ResMut<Assets<StandardMaterial>>,
-    stolen: Query<Entity, Added<StolenBike>>,
+    stolen: Query<(Entity, &StolenBike), Added<StolenBike>>,
 ) {
-    for stolen in &stolen {
-        let Some(ridden) = bikes.ridden(STOLEN) else { continue };
+    for (entity, stolen) in &stolen {
         let stand_in = (
             StandIn,
             Mesh3d(meshes.add(bike_and_rider(RIPE_PLANTAIN, CREAM))),
             MeshMaterial3d(materials.add(Color::WHITE)),
         );
         // He covers his face now. He sits as a passenger does, but on the seat of the driver.
-        let ground = Vec3::NEG_Y * bike::SIZE.y / 2.0;
+        let lift = Frame::of(stolen.kind).lift;
+        let ground = Vec3::Y * (lift - bike::SIZE.y / 2.0);
         let ahead = Model::Bandit.ahead();
         let seat = ground + Vec3::Z * (BEHIND - BETWEEN_THE_AXLES - IN_FRONT);
         let bike = ground - Vec3::Z * BETWEEN_THE_AXLES;
         let sits = Keeps { clip: RIDE, at: Some(0.0) };
         commands
-            .entity(stolen)
+            .entity(entity)
             .insert((Going::default(), DrawnNear(THIEF_NEAR)))
             .with_child(stand_in)
             .with_child((
@@ -103,11 +107,14 @@ fn dress_the_stolen_bike(
                 sits,
                 Transform::from_translation(seat).with_rotation(ahead),
             ))
-            .with_child((
-                Transform::from_translation(bike).with_rotation(ahead),
-                Visibility::default(),
-                children![ridden],
-            ));
+            .with_children(|stolen_bike| {
+                let place = Transform::from_translation(bike).with_rotation(ahead);
+                let mut place = stolen_bike.spawn((place, Visibility::default()));
+                match stolen.kind {
+                    BikeKind::Taxi => _ = bikes.ridden(STOLEN).map(|it| _ = place.with_child(it)),
+                    BikeKind::Trail => _ = place.with_child(stolen_trail::of(&assets)),
+                }
+            });
     }
 }
 

@@ -30,7 +30,7 @@ use crate::{
     power::PLAYER_LAYER,
     reaction::{self, Reactions},
     soiled::Soiled,
-    springs::{Sprung, Swallowed},
+    springs::{self, Sprung, Swallowed},
     theft::Lent,
     travel,
     travel::Stays,
@@ -90,7 +90,7 @@ impl Default for Feel {
 impl Feel {
     /// How the bike rides with this kit, in this weather.
     pub(crate) fn with(&self, kit: Fitted, weather: Weather) -> Handling {
-        self.0.with_grip(kit.0.grip(weather))
+        kit.0.rides().tunes(self.0).with_grip(kit.0.grip(weather))
     }
 }
 
@@ -137,7 +137,10 @@ impl Plugin for BikePlugin {
             .init_resource::<Gearbox>()
             .init_resource::<Stance>()
             .add_systems(Startup, spawn.in_set(crate::Builds::Bike))
-            .add_systems(FixedUpdate, (climb_back, drive, pitch).chain());
+            .add_systems(
+                FixedUpdate,
+                (springs::come_with_the_bike, climb_back, drive, pitch).chain(),
+            );
         reaction::add(app);
     }
 }
@@ -294,7 +297,9 @@ pub(crate) fn drive(
         let right = *transform.right();
         let current = velocity.dot(forward);
         let Vec3 { x, z, .. } = transform.translation;
-        let grip = ground.grip(transform.translation);
+        // The other riders all ride the usual bike.
+        let kind = fitted.map(|fitted| fitted.0.rides()).unwrap_or_default();
+        let grip = kind.bites(ground.grip(transform.translation));
         friction.set_if_neq(rubbing(grip));
         let ride = match asked {
             Some(_) => Handling::OTHERS,
@@ -310,7 +315,7 @@ pub(crate) fn drive(
             Some(moves) => moving::loaded(ride, moves.on_the_rack()),
             None => ride,
         }
-        .through_grass(ground.grass(transform.translation))
+        .through_grass(kind.feels_grass(ground.grass(transform.translation)))
         .uphill(shape.0.steep_with_banks(x, z, (forward.x, forward.z)))
         .on_ground(grip);
         let ride = flight.map_or(ride, |flight| flight.hold(ride, *stance));
