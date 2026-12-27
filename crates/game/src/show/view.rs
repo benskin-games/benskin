@@ -47,6 +47,7 @@ mod joined;
 mod jolt;
 mod leaps;
 mod looks;
+mod mouse;
 mod seen_ground;
 mod smooth_ground;
 
@@ -134,10 +135,10 @@ impl Plugin for ViewPlugin {
             .add_systems(Startup, spawn_camera)
             .add_systems(
                 PreUpdate,
-                read_input
+                (read_input.run_if(settings_page::riding), mouse::share_with_the_page)
+                    .chain()
                     .after(bevy::input::InputSystems)
-                    .after(PageInput)
-                    .run_if(settings_page::riding),
+                    .after(PageInput),
             )
             .makes_ahead::<dressing::FarGrounds>()
             .makes_ahead::<ground_look::Covers>()

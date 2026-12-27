@@ -49,6 +49,9 @@ pub struct Street {
     pub paving: bool,
     /// Whether the other streets give way to it: its road goes on through each crossroads.
     pub main: bool,
+    /// Whether it is a part of the road from one town to the next, which the state keeps smooth. Its
+    /// `quality` still says what a way over it costs.
+    pub highway: bool,
     /// From its middle to the edge of its road, in metres: [`HALF_WIDTH`], or less for a path.
     pub half_width: f32,
     /// Who lives and works there.
@@ -100,6 +103,7 @@ impl Street {
             quality,
             paving: false,
             main: false,
+            highway: false,
             half_width: HALF_WIDTH,
             life,
             lane: 0,

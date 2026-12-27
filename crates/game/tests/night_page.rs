@@ -3,29 +3,35 @@
 
 use std::time::Duration;
 
+use avian3d::prelude::Position;
 use benskin::{
     SimulationPlugin,
     adapters::MemoryStore,
+    bar::BarAsk,
+    bar_view::BarViewPlugin,
     bike::Bike,
     ground::Shape,
     hud::HudPlugin,
     look::LookPlugin,
+    on_foot::{ChangeSeat, HEIGHT, OnFoot},
     parts::Damage,
     ports::TextStore,
     purse::Purse,
     quality::QualityPlugin,
     savings::SavingsPlugin,
     settings::{SettingsPlugin, Spoken},
-    settings_page::{NightPagePlugin, SettingsPagePlugin},
+    settings_page::{BarPagePlugin, NightPagePlugin, Page, SettingsPagePlugin},
     theft::{
         TheftPlugin,
         night::{Morning, NightPlugin},
     },
+    town::Built,
     view::ViewPlugin,
     weather::Day,
 };
 use benskin_sim::{
-    night::Bill, parts::Broken, relief::Relief, story::Language, tariffs::Tariffs, wallet::Wallet,
+    map::BuildingKind, night::Bill, parts::Broken, relief::Relief, story::Language,
+    tariffs::Tariffs, wallet::Wallet,
 };
 use bevy::{
     a11y::AccessibilityPlugin,
@@ -34,13 +40,14 @@ use bevy::{
     input::{
         ButtonState, InputPlugin,
         keyboard::{Key, KeyboardInput, NativeKey},
+        mouse::MouseButtonInput,
     },
     mesh::MeshPlugin,
     prelude::*,
     text::TextPlugin,
     time::TimeUpdateStrategy,
     ui::UiPlugin,
-    window::PrimaryWindow,
+    window::{CursorGrabMode, CursorOptions, PrimaryWindow},
 };
 
 #[derive(Resource, Default)]
@@ -52,6 +59,11 @@ fn keep(mut mornings: MessageReader<Morning>, mut bills: ResMut<Bills>) {
 
 /// The bike rests in the street, with a broken wheel and a broken engine.
 fn start(money: Wallet) -> App {
+    start_with(money, |_| {})
+}
+
+/// The same, with more of the game.
+fn start_with(money: Wallet, add_more: impl FnOnce(&mut App)) -> App {
     let savings = MemoryStore::default();
     let Wallet { cash, mobile } = money;
     let text = format!("cash {cash}\nmobile {mobile}\nslept 0 0 0\nbroken wheel\nbroken engine\n");
@@ -75,6 +87,7 @@ fn start(money: Wallet) -> App {
         .insert_resource(Shape(Relief::flat()))
         .init_resource::<Bills>()
         .add_systems(Last, keep);
+    add_more(&mut app);
     app.world_mut().spawn((PrimaryWindow, Window::default()));
     app.finish();
     app.cleanup();
@@ -190,4 +203,68 @@ fn a_driver_without_money_cannot_repair_on_credit() {
     tap(&mut app, KeyCode::KeyB);
     tap(&mut app, KeyCode::KeyR);
     assert_eq!((broken(&mut app), wallet(&app)), (before, poor));
+}
+
+/// Clicks on the street, as a player does who wants to look around.
+fn click_on_the_street(app: &mut App) {
+    let world = app.world_mut();
+    let mut windows = world.query_filtered::<(Entity, &mut Window), With<PrimaryWindow>>();
+    let Ok((window, mut size)) = windows.single_mut(world) else { unreachable!("no window") };
+    size.focused = true;
+    for state in [ButtonState::Pressed, ButtonState::Released] {
+        app.world_mut().write_message(MouseButtonInput {
+            button: MouseButton::Left,
+            state,
+            window,
+        });
+        app.update();
+    }
+}
+
+/// Whether the player sees the pointer and can move it to a button.
+fn has_a_pointer(app: &mut App) -> bool {
+    let world = app.world_mut();
+    let mut cursors = world.query_filtered::<&CursorOptions, With<PrimaryWindow>>();
+    cursors
+        .single(world)
+        .is_ok_and(|cursor| cursor.visible && cursor.grab_mode == CursorGrabMode::None)
+}
+
+#[test]
+fn the_pointer_shows_on_the_page_of_the_night_and_hides_when_the_ride_goes_on() {
+    let mut app = start(Wallet { cash: 90_000, mobile: 0 });
+    click_on_the_street(&mut app);
+    assert!(!has_a_pointer(&mut app));
+    tap(&mut app, KeyCode::KeyB);
+    assert!(shows(&mut app, "End the day here?") && has_a_pointer(&mut app));
+    tap(&mut app, KeyCode::Escape);
+    assert!(!has_a_pointer(&mut app), "he rides on");
+    wait_until(&mut app, 26.0);
+    assert!(shows(&mut app, "Work all night") && has_a_pointer(&mut app));
+    tap(&mut app, KeyCode::Enter);
+    assert!(shows(&mut app, "Day 2") && has_a_pointer(&mut app));
+    tap(&mut app, KeyCode::Enter);
+    assert!(!has_a_pointer(&mut app), "the next day began");
+}
+
+#[test]
+fn the_pointer_shows_in_a_bar() {
+    let mut app = start_with(Wallet { cash: 5_000, mobile: 0 }, |app| {
+        app.add_plugins((BarViewPlugin, BarPagePlugin));
+    });
+    click_on_the_street(&mut app);
+    app.world_mut().write_message(ChangeSeat);
+    // He gets off the bike first.
+    (0..200).for_each(|_| app.update());
+    let world = app.world_mut();
+    let mut buildings = world.query::<(&Built, &Transform)>();
+    let bar = buildings.iter(world).find(|(built, _)| built.0 == BuildingKind::Bar);
+    let bar = *bar.unwrap().1;
+    let mut walkers = world.query_filtered::<&mut Position, With<OnFoot>>();
+    walkers.single_mut(world).unwrap().0 = bar.transform_point(Vec3::new(0.0, HEIGHT / 2.0, 6.0));
+    (0..5).for_each(|_| app.update());
+    assert!(!has_a_pointer(&mut app));
+    app.world_mut().write_message(BarAsk::Enter);
+    (0..5).for_each(|_| app.update());
+    assert!(app.world().resource::<Page>().shows_bar() && has_a_pointer(&mut app));
 }

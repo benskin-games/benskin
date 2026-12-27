@@ -5,7 +5,8 @@
 
 use crate::{
     map::{
-        Area, Behind, BumpKind, Hill, Land, Map, STRIP, SpeedBump, Street, WORN, quality, smooth,
+        Area, Behind, BumpKind, Hill, Land, Map, STRIP, SpeedBump, Street, WORN, evenness, quality,
+        smooth,
     },
     water::{Bridge, Quay, Waters},
 };
@@ -40,6 +41,9 @@ const ASPHALT_HEIGHT: f32 = 0.03;
 const ROUGHNESS: [f32; 3] = [1.25, 1.0, 0.12];
 /// How much of the depth of the ruts remains on the same roads.
 const RUTS: [f32; 3] = [2.2, 1.0, 0.0];
+/// How much of the swells and bumps remains on a road between two towns: a fast bike feels the road, and
+/// stays on it.
+const LEFT_ON_A_HIGHWAY: f32 = 0.05;
 /// Noise above which asphalt remains, on the same roads. The noise goes from -1 to 1.
 const ASPHALT: [f32; 3] = [1.3, ASPHALT_FROM, -1.2];
 /// Half the width of the uneven ground of a street that is not a main one.
@@ -138,7 +142,11 @@ impl Relief {
         // Water is as high as the ground at the middle of its hole, which can be outside.
         let asked = area.grown(ASKED_AROUND + holes.iter().map(reach).fold(0.0, f32::max));
         let near = |street: &&Street| {
-            let far = if street.main { STRIP } else { SIDE_STREET };
+            let far = match street {
+                Street { highway: true, .. } => Street::HIGHWAY_REACHES,
+                Street { main: true, .. } => STRIP,
+                _ => SIDE_STREET,
+            };
             street.area(0.0).grown(far).overlaps(asked)
         };
         Self {
@@ -303,11 +311,16 @@ impl Relief {
         let quality = self.quality(x, z);
         let (ruts, asphalt) = (self.ruts(seed, quality, x, z), self.asphalt(seed, quality, x, z));
         let bumps = bumps * by_quality(ROUGHNESS, quality) * self.driven_on(x, z);
-        share * (swell + bumps - ruts + ASPHALT_HEIGHT * asphalt)
+        let uneven = mix(1.0, LEFT_ON_A_HIGHWAY, evenness(&self.streets, x, z));
+        share * (uneven * (swell + bumps - ruts) + ASPHALT_HEIGHT * asphalt)
     }
 
     fn quality(&self, x: f32, z: f32) -> f32 {
-        if self.streets.is_empty() { WORN } else { quality(&self.streets, x, z) }
+        if self.streets.is_empty() {
+            return WORN;
+        }
+        // Nothing is left of the wear of a highway.
+        mix(quality(&self.streets, x, z), 1.0, evenness(&self.streets, x, z))
     }
 
     /// Depth of the two ruts that cars left, side by side.
