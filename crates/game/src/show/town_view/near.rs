@@ -103,8 +103,12 @@ pub(super) fn needs(standing: &[Standing], player: Vec2, level: Level) -> HashMa
     // What flies apart in a crash, and the cars that drive, can be anywhere.
     // The light levels have no pitch that sells what wears the picture of the market.
     let is_there = |ware: &Look| !(level.is_light() && ware.is_spread_goods());
-    let anywhere =
-        wares::PARTS.map(Look::Ware).into_iter().filter(is_there).chain(DRIVES.map(Look::Vehicle));
+    let anywhere = wares::PARTS
+        .map(Look::Ware)
+        .into_iter()
+        .filter(is_there)
+        .chain(DRIVES.map(Look::Vehicle))
+        .chain(Look::off_a_terrace().filter(|_| level == Level::Full));
     let mut needs: HashMap<Look, Need> = anywhere.map(|look| (look, Need::ANY_TIME)).collect();
     for thing in standing {
         let look = thing.look.on(level);

@@ -12,6 +12,7 @@ use bevy::prelude::*;
 use crate::speech::in_language;
 
 pub mod fixed;
+mod gears;
 mod keys;
 mod pad;
 mod saved;
@@ -54,10 +55,14 @@ pub enum Action {
     Settings,
     /// Shows which key does what.
     Overview,
+    /// Only for a player who shifts the gears.
+    GearUp,
+    /// Only for a player who shifts the gears.
+    GearDown,
 }
 
 impl Action {
-    /// Every action, in the order of the page.
+    /// Every action that each player has, in the order of the page.
     pub const ALL: [Self; 19] = [
         Self::Accelerate,
         Self::Brake,
@@ -80,6 +85,17 @@ impl Action {
         Self::Overview,
     ];
 
+    /// Those of a player who [shifts the gears](crate::gearbox).
+    pub const GEARS: [Self; 2] = [Self::GearUp, Self::GearDown];
+
+    /// How many there are in all.
+    const COUNT: usize = Self::ALL.len() + Self::GEARS.len();
+
+    /// All of them, also the gears.
+    pub(crate) fn every() -> impl Iterator<Item = Self> {
+        Self::ALL.into_iter().chain(Self::GEARS)
+    }
+
     /// Those that make the device in use ride.
     pub(crate) const RIDES: [Self; 5] =
         [Self::Accelerate, Self::Brake, Self::SteerLeft, Self::SteerRight, Self::Turbo];
@@ -92,7 +108,7 @@ impl Action {
         };
         use KeyCode::{
             ArrowDown, ArrowLeft, ArrowRight, ArrowUp, KeyA, KeyB, KeyC, KeyD, KeyE, KeyF, KeyG,
-            KeyL, KeyM, KeyP, KeyR, KeyS, KeyT, KeyV, KeyW, KeyX, ShiftLeft, Space,
+            KeyL, KeyM, KeyP, KeyQ, KeyR, KeyS, KeyT, KeyV, KeyW, KeyX, KeyZ, ShiftLeft, Space,
         };
         let button = |button| Some(PadPart::Button(button));
         let left_stick = |toward| Some(PadPart::Stick(Side::Left, toward));
@@ -117,6 +133,9 @@ impl Action {
             // Escape and Start open the settings too, whatever the player changes.
             Self::Settings => ([Some(KeyP), None], None),
             Self::Overview => ([Some(KeyC), None], button(DPadRight)),
+            // Their buttons come with [the setting](gears).
+            Self::GearUp => ([Some(KeyQ), None], None),
+            Self::GearDown => ([Some(KeyZ), None], None),
         }
     }
 
@@ -142,6 +161,8 @@ impl Action {
             Self::Photo => "photo",
             Self::Settings => "settings",
             Self::Overview => "overview",
+            Self::GearUp => "gear-up",
+            Self::GearDown => "gear-down",
         }
     }
 
@@ -166,6 +187,8 @@ impl Action {
             Self::Photo => ("Mode photo", "Picture mode"),
             Self::Settings => ("Réglages", "Settings"),
             Self::Overview => ("Voir les touches", "See the controls"),
+            Self::GearUp => ("Vitesse supérieure", "Next gear"),
+            Self::GearDown => ("Vitesse inférieure", "Lower gear"),
         };
         in_language(language, french, english)
     }
@@ -200,19 +223,23 @@ impl Column {
 /// What each action uses.
 #[derive(Resource, Debug, Clone, PartialEq, Eq)]
 pub struct Bindings {
-    keys: [[Option<KeyCode>; 2]; Action::ALL.len()],
-    pads: [Option<PadPart>; Action::ALL.len()],
+    keys: [[Option<KeyCode>; 2]; Action::COUNT],
+    pads: [Option<PadPart>; Action::COUNT],
     /// What the player's own keyboard types with a key: the key W of one keyboard is the Z of another.
     typed: BTreeMap<KeyCode, char>,
 }
 
 impl Default for Bindings {
     fn default() -> Self {
-        Self {
-            keys: Action::ALL.map(|action| action.first().0),
-            pads: Action::ALL.map(|action| action.first().1),
+        let mut first = Self {
+            keys: [[None; 2]; Action::COUNT],
+            pads: [None; Action::COUNT],
             typed: BTreeMap::new(),
+        };
+        for action in Action::every() {
+            (first.keys[action as usize], first.pads[action as usize]) = action.first();
         }
+        first
     }
 }
 
@@ -242,7 +269,7 @@ impl Bindings {
     #[must_use]
     pub fn holder(&self, input: Input) -> Option<(Action, Column)> {
         let boxes = |action| Column::ALL.map(|column| (action, column));
-        let mut boxes = Action::ALL.into_iter().flat_map(boxes);
+        let mut boxes = Action::every().flat_map(boxes);
         boxes.find(|(action, column)| self.at(*action, *column) == Some(input))
     }
 

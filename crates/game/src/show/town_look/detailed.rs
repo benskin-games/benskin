@@ -7,7 +7,7 @@ use super::{Look, Part, Reach, Worn};
 use benskin_sim::{map::BuildingKind, quality::Level};
 
 /// Each plain model with a detailed one, that one, and its light copy, which wears the same picture.
-const DETAILED: [[&str; 3]; 51] = [
+const DETAILED: [[&str; 3]; 57] = [
     ["building-shop", "building-shop-fine", "building-shop-fine-light"],
     ["building-shop-planks", "building-shop-planks-fine", "building-shop-planks-fine-light"],
     [
@@ -107,12 +107,38 @@ const DETAILED: [[&str; 3]; 51] = [
         "building-monument-rider-fine-light",
     ],
     ["building-zebu-statue", "building-zebu-statue-fine", "building-zebu-statue-fine-light"],
+    ["building-flats", "building-flats-fine", "building-flats-fine-light"],
+    [
+        "building-half-finished-home",
+        "building-half-finished-home-fine",
+        "building-half-finished-home-fine-light",
+    ],
+    [
+        "building-half-finished-home-2",
+        "building-half-finished-home-2-fine",
+        "building-half-finished-home-2-fine-light",
+    ],
+    ["building-room-row", "building-room-row-fine", "building-room-row-fine-light"],
+    ["building-room-row-2", "building-room-row-2-fine", "building-room-row-2-fine-light"],
+    ["building-unfinished", "building-unfinished-fine", "building-unfinished-fine-light"],
 ];
 
-/// A look that is detailed as a whole: a house with the wall and the gate of its yard, or a market with
-/// its goods. Its model stands in the middle of the ground.
+/// The same for what stands on the terrace of a bar, once a hit sends it flying.
+const OFF_A_TERRACE: [[&str; 3]; 8] = [
+    ["prop-bottle-crates", "prop-bottle-crates-fine", "prop-bottle-crates-fine-light"],
+    ["prop-chair-blue", "prop-chair-blue-fine", "prop-chair-blue-fine-light"],
+    ["prop-chair-red", "prop-chair-red-fine", "prop-chair-red-fine-light"],
+    ["prop-chair-white", "prop-chair-white-fine", "prop-chair-white-fine-light"],
+    ["prop-grill", "prop-grill-fine", "prop-grill-fine-light"],
+    ["prop-parasol-green", "prop-parasol-green-fine", "prop-parasol-green-fine-light"],
+    ["prop-parasol-red", "prop-parasol-red-fine", "prop-parasol-red-fine-light"],
+    ["prop-plastic-table", "prop-plastic-table-fine", "prop-plastic-table-fine-light"],
+];
+
+/// A look that is detailed as a whole: a house with the wall and the gate of its yard, the terrace of a
+/// bar, or a market with its goods. Its model stands in the middle of the ground.
 type Together = (BuildingKind, u8, [&'static str; 2]);
-const TOGETHER: [Together; 7] = [
+const TOGETHER: [Together; 9] = [
     (BuildingKind::Villa, 0, ["building-villa-yard-fine", "building-villa-yard-fine-light"]),
     (BuildingKind::Villa, 1, ["building-brick-villa-fine", "building-brick-villa-fine-light"]),
     (BuildingKind::Villa, 2, ["building-brick-villa-2-fine", "building-brick-villa-2-fine-light"]),
@@ -120,6 +146,8 @@ const TOGETHER: [Together; 7] = [
     (BuildingKind::YardWall, 0, ["building-yard-wall-fine", "building-yard-wall-fine-light"]),
     (BuildingKind::StadiumStand, 0, ["building-stadium-fine", "building-stadium-fine-light"]),
     (BuildingKind::HillShed, 0, ["building-market-shed-fine", "building-market-shed-fine-light"]),
+    (BuildingKind::Terrace, 0, ["building-terrace-fine", "building-terrace-fine-light"]),
+    (BuildingKind::Terrace, 1, ["building-terrace-2-fine", "building-terrace-2-fine-light"]),
 ];
 
 /// The houses of the hill, by the number of their look, each with its own foundation of stones.
@@ -143,7 +171,7 @@ impl Look {
     /// distance. Nobody sees a building change while they come closer.
     pub(super) fn detailed_on(self, level: Level) -> Self {
         if level != Level::Full {
-            return self;
+            return self.plain();
         }
         match self {
             Self::Building(kind, edition) if self.in_detail().is_some() => {
@@ -156,8 +184,10 @@ impl Look {
 
     /// The detailed model of a building, and where it stands.
     pub(super) fn in_detail(self) -> Option<Worn> {
-        let (Self::Building(kind, edition) | Self::Detailed(kind, edition)) = self else {
-            return None;
+        let (kind, edition) = match self {
+            Self::Building(kind, edition) | Self::Detailed(kind, edition) => (kind, edition),
+            Self::OffATerrace(_) => return detailed(&self.parts(), &OFF_A_TERRACE),
+            _ => return None,
         };
         if kind == BuildingKind::HillHouse {
             let files = *ON_THE_HILL.get(usize::from(edition))?;
@@ -166,7 +196,12 @@ impl Look {
         let whole = TOGETHER.into_iter().find(|it| (it.0, it.1) == (kind, edition));
         whole
             .map(|it| Worn { files: it.2, place: Transform::IDENTITY })
-            .or_else(|| detailed(&self.parts()))
+            .or_else(|| detailed(&self.parts(), &DETAILED))
+    }
+
+    /// What a hit sends off the terrace of a bar.
+    pub(crate) fn off_a_terrace() -> impl Iterator<Item = Self> {
+        OFF_A_TERRACE.into_iter().map(|names| Self::OffATerrace(names[0]))
     }
 
     /// The model whose large picture is in a file of its own, beside it.
@@ -175,10 +210,11 @@ impl Look {
         Some(self.in_detail()?.files[0])
     }
 
-    /// The building that this look shows in detail, or the look itself.
+    /// The look that this one shows in detail, or the look itself.
     pub(crate) fn plain(self) -> Self {
         match self {
             Self::Detailed(kind, edition) => Self::Building(kind, edition),
+            Self::OffATerrace(part) => Self::Ware(part),
             _ => self,
         }
     }
@@ -193,10 +229,10 @@ fn overturned(model: &str) -> Option<Look> {
         .map(|it| Look::Detailed(BuildingKind::Stall, it.1))
 }
 
-/// The detailed model of a building that is made of a single one, at the place of the plain one.
-fn detailed(parts: &[Part]) -> Option<Worn> {
+/// The detailed model of something that is made of a single one, at the place of the plain one.
+fn detailed(parts: &[Part], models: &[[&'static str; 3]]) -> Option<Worn> {
     let [Part::Model(plain, place)] = parts else { return None };
-    let [_, whole, light] = DETAILED.into_iter().find(|names| names[0] == *plain)?;
+    let [_, whole, light] = *models.iter().find(|names| names[0] == *plain)?;
     Some(Worn { files: [whole, light], place: *place })
 }
 
@@ -229,6 +265,20 @@ mod tests {
             assert_eq!(Look::Ware(model).on(Level::Strong), Look::Ware(model));
         }
         assert_eq!(Look::Ware("prop-drum").on(Level::Full), Look::Ware("prop-drum"));
+    }
+
+    #[test]
+    fn what_flies_off_a_terrace_keeps_its_look() {
+        for edition in 0..2 {
+            for part in Look::Building(BuildingKind::Terrace, edition).parts() {
+                let Part::Model(name, _) = part else { panic!("a terrace is made of models") };
+                let look = Look::OffATerrace(name);
+                assert!(look.on(Level::Full).in_detail().is_some(), "{name} turns plain");
+                assert_eq!(look.on(Level::Strong), Look::Ware(name));
+                let [detailed, plain] = [look, look.plain()].map(|it| it.reach(Level::Full).middle);
+                assert_eq!(detailed, plain, "{name} shows from too far");
+            }
+        }
     }
 
     #[test]

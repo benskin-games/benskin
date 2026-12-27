@@ -45,7 +45,8 @@ const HALF_PIECE: f32 = PIECE_LENGTH / 2.0;
 const HERE: Band = Band { enter: 100.0, leave: 130.0 };
 /// The same for the other streets, where no other rider goes: further than the player sees holes.
 const HERE_BESIDE: Band = Band { enter: 40.0, leave: 70.0 };
-/// The work on a stretch starts this much before it exists, in metres: 2 seconds at the top speed.
+/// The work on a stretch starts this much before it exists, in metres: 0.7 seconds at 162 km/h with the
+/// turbo. The slowest stretch takes less than 0.1 seconds, even in a build for tests.
 const PREPARED: f32 = 30.0;
 /// The same for the other streets: many of them can be near at once, and riders are slower there.
 const PREPARED_BESIDE: f32 = 15.0;

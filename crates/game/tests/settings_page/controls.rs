@@ -8,7 +8,7 @@ use bevy::input::gamepad::{
 use super::*;
 
 /// The place of the row that opens the page.
-const ROW: usize = 20;
+const ROW: usize = 21;
 
 fn held(app: &App, action: Action, column: Column) -> Option<Input> {
     app.world().resource::<Bindings>().at(action, column)

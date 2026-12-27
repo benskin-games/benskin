@@ -9,7 +9,7 @@ use super::{
 use crate::{
     country::{Laid, Reach, great_river},
     map::{BuildingKind, Crop, Hill, Layout},
-    region::Gate,
+    region::{Gate, RoadVillage},
     soil::Soil,
     water::River,
 };
@@ -87,6 +87,14 @@ const VILLAGES: [Village; 3] = [
             &[(-430.0, 30.0), (-370.0, 20.0), (-325.0, 70.0)],
         ],
     },
+];
+
+/// The names of the villages: a short stop near the large town, the place where the road turns back, and
+/// the one where it forks.
+pub(super) const NAMED: [RoadVillage; 3] = [
+    RoadVillage { name: "Small Stop", area: VILLAGES[0].area },
+    RoadVillage { name: "Demi-Tour", area: VILLAGES[1].area },
+    RoadVillage { name: "Two Road", area: VILLAGES[2].area },
 ];
 
 /// The hills between the villages. The ground is wider there, so that it is level at its edge.
