@@ -32,9 +32,9 @@ pub(crate) fn number(assets: &AssetServer) -> impl Bundle {
 }
 
 /// Shifts the gears and shows which one is in. `TurboButtonPlugin` spawns the number.
-pub struct GearViewPlugin;
+pub struct GearShiftPlugin;
 
-impl Plugin for GearViewPlugin {
+impl Plugin for GearShiftPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<Gearbox>()
             .init_resource::<Bindings>()

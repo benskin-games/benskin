@@ -21,7 +21,7 @@ use crate::{
     focus_view::FocusViewPlugin,
     fullscreen::{self, FullscreenPlugin},
     games::{Games, GamesPlugin, Kept},
-    gear_view::GearViewPlugin,
+    gear_view::GearShiftPlugin,
     horn::HornPlugin,
     hud::HintWordsPlugin,
     kick_view::KickButtonPlugin,
@@ -116,7 +116,7 @@ fn build_with<Store: TextStore>(store: impl Fn(&str) -> Store, graphics: WgpuSet
         SettingsPagePlugin,
         (
             LampButtonPlugin,
-            (TurboButtonPlugin, GearViewPlugin),
+            (TurboButtonPlugin, GearShiftPlugin),
             KickButtonPlugin,
             NightPlugin,
             NightPagePlugin,
