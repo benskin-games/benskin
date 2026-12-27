@@ -29,7 +29,7 @@ const APART: f32 = 8.0;
 const COLUMNS: usize = 4;
 const NARROW_COLUMNS: usize = 2;
 const NARROW: f32 = 500.0;
-/// A screen lower than this has room for one row only.
+/// A screen lower than this has room for one row only, or a thumb misses the cards.
 const ONE_ROW: f32 = 350.0;
 /// With less height of the screen for each row of cards, there is no room for pictures.
 const LOW: f32 = 220.0;
