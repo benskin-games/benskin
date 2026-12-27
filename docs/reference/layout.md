@@ -92,7 +92,7 @@ table that says which key or button does what is `crates/game/src/play/bindings.
 | T, held | [The turbo](#the-turbo). It opens the throttle too |
 | Down arrow or S | Brake. Once the bike has stopped, hold to reverse slowly |
 | Left and right arrows, or A and D | Steer |
-| Move the mouse after a click | Look around. The click captures the mouse, and Escape frees it as it opens the settings |
+| Move the mouse after a click | Look around. The click captures the mouse, and Escape frees it as it opens the settings. The other pages free it only while they are open |
 | Space | Sound the horn. Hold it for a long one |
 | Middle mouse button, held | Look back behind the bike |
 | Left thumb, dragged sideways | Steer |
@@ -875,7 +875,8 @@ whole part. Only its banks show there, also around the lake. The rule is in `cra
 `crates/game/src/show/mini_map/river.rs` draws it.
 
 The name of a town shows once the map is smaller than 0.45 pixels for each metre. Beside it stands the
-share of its streets that the driver saw. A question mark stands behind a gate that he saw but never took. It does not
+share of its streets that the driver saw. The name of a village beside a road has smaller letters and no
+share. It shows once the driver was there, on a map between 0.12 and 0.45 pixels for each metre. A question mark stands behind a gate that he saw but never took. It does not
 say what is there.
 
 The signs that he needs show in the dark too: where his clients go, his picked point and his bike. So do
