@@ -26,7 +26,8 @@ const JOINED: (f32, f32) = (300.0, 270.0);
 #[derive(Component)]
 pub(super) struct Whole(pub(super) Arc<Mesh>);
 
-/// The height of the tallest house in a part, in metres. The part itself is higher on a slope.
+/// The height of the tallest thing in the mesh of a part, such as a house or a ship, in metres. The part
+/// itself is higher on a slope. Poles and lamps are in no such mesh, so they never count.
 #[derive(Component, Debug, Clone, Copy, PartialEq)]
 pub(crate) struct Tallest(pub(crate) f32);
 
@@ -160,10 +161,28 @@ pub(super) fn show_the_far_groups(
 
 #[cfg(test)]
 mod tests {
-    use benskin_sim::quality::{Platform, Quality};
+    use benskin_sim::{
+        map::BuildingKind,
+        quality::{Platform, Quality},
+    };
     use bevy::ecs::system::RunSystemOnce;
 
     use super::*;
+    use crate::town_look::Look;
+
+    #[test]
+    fn the_tallest_house_counts_and_not_the_slope_under_it() {
+        let house = Look::Building(BuildingKind::House, 0);
+        let on_the_slope = |height: f32| BuiltThing {
+            look: house,
+            place: Transform::from_xyz(0.0, height, 0.0).with_scale(Vec3::splat(1.5)),
+            region: Some((0, 0)),
+            coat: None,
+        };
+        let tallest = Tallest::of(&[on_the_slope(0.0), on_the_slope(40.0)]);
+        assert_eq!(tallest, Tallest(house.size().y * 1.5));
+        assert_eq!(Tallest::of(&[]), Tallest(0.0));
+    }
 
     /// The number of triangles on the screen, and of meshes that show them.
     fn counts(world: &mut World) -> (usize, usize) {
