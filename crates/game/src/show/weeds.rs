@@ -54,7 +54,7 @@ struct Growth {
     reach: f32,
     /// From one place for a plant to the next, in metres.
     apart: f32,
-    /// Flat pictures of a tuft, which cross each other. Each has two triangles.
+    /// Pictures of a tuft, which lean out to different sides. Each has two triangles.
     pictures: u8,
     kind: Kind,
 }
