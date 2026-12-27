@@ -37,6 +37,29 @@ fn actions(has_photo: bool) -> impl Iterator<Item = Action> {
     Action::ALL.into_iter().filter(move |action| has_photo || *action != Action::Photo)
 }
 
+/// The lines of actions that are not in [`Action::ALL`]. The thumbs have [lines of their own](thumbs).
+pub(super) fn others(
+    sheet: Sheet,
+    actions: &[Action],
+    bindings: &Bindings,
+    language: Language,
+) -> Vec<Line> {
+    let columns = match sheet {
+        Sheet::Keys => &[Column::Key, Column::OtherKey][..],
+        Sheet::Gamepad => &[Column::Pad],
+        Sheet::Thumbs => return Vec::new(),
+    };
+    let lines = actions.iter().map(|&action| {
+        let held = columns.iter().filter_map(|column| bindings.at(action, *column));
+        let mut held: Vec<_> = held.map(|held| bindings.name(held, language)).collect();
+        if held.is_empty() {
+            held.push("–".into());
+        }
+        (action.name(language), held)
+    });
+    lines.collect()
+}
+
 fn keys(bindings: &Bindings, has_photo: bool, language: Language) -> Vec<Line> {
     let say = |french, english| in_language(language, french, english);
     let key = |key| bindings.name(Input::Key(key), language);
@@ -122,6 +145,7 @@ fn thumbs(halves: Halves, language: Language) -> Vec<Line> {
         ),
         (say("Carte", "Map"), vec![say("Toucher la carte", "Touch the map").into()]),
         (Action::Turbo.name(language), on_screen()),
+        (Action::Stand.name(language), on_screen()),
         (Action::Lamp.name(language), on_screen()),
         (Action::Kick.name(language), on_screen()),
         (Action::ChangeSeat.name(language), on_screen()),

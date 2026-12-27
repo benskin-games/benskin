@@ -4,7 +4,7 @@
 use std::sync::LazyLock;
 
 use bevy::{
-    asset::RenderAssetUsages,
+    asset::{AssetMut, RenderAssetUsages},
     image::{
         CompressedImageFormatSupport, CompressedImageFormats, ImageFilterMode, ImageSampler,
         ImageSamplerDescriptor,
@@ -14,7 +14,10 @@ use bevy::{
 };
 
 use super::{squeeze, veil::Veil};
-use crate::work::{Steps, Work, now, pause};
+use crate::{
+    finish::Finished,
+    work::{Steps, Work, now, pause},
+};
 
 /// Bytes of one texel.
 const TEXEL: usize = 4;
@@ -26,9 +29,11 @@ const FROM_THE_SIDE: u16 = 8;
 #[derive(Resource, Default)]
 pub(super) struct Shrinking {
     waiting: Vec<(Handle<Image>, Handle<Image>)>,
+    /// Those of `waiting` that `large.rs` brings, by what they replace. They are squeezed at any size.
+    apart: Vec<Handle<Image>>,
     working: Vec<(Handle<Image>, Steps<Image>)>,
-    /// Large pictures take whole seconds. So they have threads of their own, a few at a time: the shared
-    /// threads are few, and the town would wait behind them.
+    /// Large pictures take whole seconds. So they have threads of their own: the shared ones are few, and
+    /// the town would wait behind them. `large.rs` brings a few at a time.
     large: Vec<(Handle<Image>, Work<Image>)>,
 }
 
@@ -49,6 +54,25 @@ impl Shrinking {
         self.large.retain(|it| it.0 != shown);
         self.waiting.push((loaded, shown));
     }
+
+    /// The same for a large picture with a file of its own.
+    pub(super) fn replace_with_large(&mut self, shown: Handle<Image>, loaded: Handle<Image>) {
+        self.apart.push(shown.clone());
+        self.replace(shown, loaded);
+    }
+
+    /// Whether another picture is on its way to the place of this one.
+    pub(super) fn works_on(&self, shown: &Handle<Image>) -> bool {
+        self.waiting.iter().any(|it| it.1 == *shown)
+            || self.working.iter().any(|it| it.0 == *shown)
+            || self.large.iter().any(|it| it.0 == *shown)
+    }
+
+    /// What was to take the place of this one never comes.
+    pub(super) fn give_up(&mut self, shown: &Handle<Image>) {
+        self.waiting.retain(|it| it.1 != *shown);
+        self.apart.retain(|it| it != shown);
+    }
 }
 
 /// Another thread makes the copies of each picture that is loaded.
@@ -61,13 +85,11 @@ pub(super) fn shrink(
         return;
     }
     let squeezes = formats.is_some_and(|it| it.0.contains(CompressedImageFormats::BC));
-    let Shrinking { waiting, working, large } = &mut *shrinking;
+    let Shrinking { waiting, apart, working, large } = &mut *shrinking;
     waiting.retain(|(loaded, shown)| {
         let Some(image) = images.get(loaded) else { return true };
-        let is_large = image.width() >= squeeze::LARGE;
-        if is_large && large.len() >= large_at_once() {
-            return true;
-        }
+        let has_a_file = apart.iter().position(|it| it == shown).map(|at| apart.swap_remove(at));
+        let is_large = has_a_file.is_some() || image.width() >= squeeze::LARGE;
         // The material keeps the loaded picture until its copies are ready.
         let image = if loaded == shown { Some(image.clone()) } else { images.remove(loaded) };
         match image {
@@ -83,11 +105,6 @@ pub(super) fn shrink(
     });
 }
 
-/// How many large pictures get their copies at the same time: a quarter of the cores.
-fn large_at_once() -> usize {
-    std::thread::available_parallelism().map_or(1, |cores| cores.get() / 4).clamp(1, 4)
-}
-
 /// A large picture with its smaller copies, squeezed when the graphics chip can read that.
 async fn ready(image: Image, squeezes: bool) -> Image {
     let image = with_smaller_copies(image).await;
@@ -99,6 +116,7 @@ pub(super) fn show(
     mut shrinking: ResMut<Shrinking>,
     mut images: ResMut<Assets<Image>>,
     mut materials: ResMut<Assets<StandardMaterial>>,
+    mossy: Option<ResMut<Assets<Finished>>>,
     mut veil: ResMut<Veil>,
 ) {
     let Shrinking { working, large, .. } = shrinking.bypass_change_detection();
@@ -115,15 +133,23 @@ pub(super) fn show(
         return;
     }
     // A material keeps the picture that it had until somebody writes to it.
-    let wearers: Vec<_> = materials
-        .iter()
-        .filter(|(_, it)| it.base_color_texture.as_ref() == Some(&shown))
-        .map(|(id, _)| id)
-        .collect();
+    wear_again(&mut materials, &shown, |it| it);
+    if let Some(mut mossy) = mossy {
+        wear_again(&mut mossy, &shown, |it| &it.base);
+    }
+}
+
+/// Writes to the materials that show this picture.
+fn wear_again<Paint: Asset>(
+    paints: &mut Assets<Paint>,
+    shown: &Handle<Image>,
+    base: impl Fn(&Paint) -> &StandardMaterial,
+) {
+    let wears_it = |paint: &Paint| base(paint).base_color_texture.as_ref() == Some(shown);
+    let wearers: Vec<_> = paints.iter().filter(|(_, it)| wears_it(it)).map(|(id, _)| id).collect();
     for id in wearers {
-        if let Some(mut material) = materials.get_mut(id) {
-            material.base_color_texture = Some(shown.clone());
-        }
+        // This tells the engine that it changed.
+        paints.get_mut(id).map(AssetMut::into_inner);
     }
 }
 
@@ -222,5 +248,24 @@ mod tests {
         let odd = now(with_smaller_copies(picture(6, |_| [9; 4])));
         assert_eq!(odd.texture_descriptor.mip_level_count, 1);
         assert_eq!(odd.data.unwrap().len(), 36 * TEXEL);
+    }
+
+    #[test]
+    fn a_building_with_moss_takes_its_new_picture_too() {
+        let mut app = App::new();
+        app.add_plugins((MinimalPlugins, AssetPlugin::default()))
+            .init_asset::<Image>()
+            .init_asset::<Finished>();
+        let shown = app.world().resource::<Assets<Image>>().reserve_handle();
+        let base = StandardMaterial { base_color_texture: Some(shown.clone()), ..default() };
+        let mossy = Finished { base, extension: default() };
+        let mossy = app.world_mut().resource_mut::<Assets<Finished>>().add(mossy);
+        app.update();
+        app.world_mut().resource_mut::<Messages<AssetEvent<Finished>>>().clear();
+        let mut paints = app.world_mut().resource_mut::<Assets<Finished>>();
+        wear_again(&mut paints, &shown, |it| &it.base);
+        app.update();
+        let mut told = app.world_mut().resource_mut::<Messages<AssetEvent<Finished>>>();
+        assert!(told.drain().any(|it| it.is_modified(&mossy)));
     }
 }

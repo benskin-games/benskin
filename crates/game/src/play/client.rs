@@ -19,6 +19,7 @@ use crate::{
     parts::Damage,
     rides::Travels,
     second_client::Seat,
+    springs::{Sprung, Swallowed},
     way_home::GotOff,
 };
 
@@ -186,19 +187,23 @@ pub(crate) fn seated(who: Passenger) -> impl Bundle {
 }
 
 pub(crate) fn feel_the_road(
-    bike: Single<(&LinearVelocity, Option<&Damage>), With<Bike>>,
+    bike: Single<(&LinearVelocity, &Swallowed, &Sprung, Option<&Damage>), With<Bike>>,
     mut clients: Query<&mut Client>,
     town: Option<Res<Town>>,
     mut last_velocity: Local<Vec3>,
     mut bumped: MessageWriter<Bumped>,
 ) {
-    let (&LinearVelocity(velocity), damage) = *bike;
+    let (velocity, swallowed, sprung, damage) = *bike;
+    let velocity = swallowed.of_the_wheels(velocity);
     let broken = damage.map(|damage| damage.0).unwrap_or_default();
     // The next map turns the bike, and nobody feels that.
     if town.is_some_and(|town| town.is_changed()) {
         *last_velocity = velocity;
     }
-    let jolt = broken.felt(pair::felt(velocity.distance(*last_velocity), clients.iter().count()));
+    let changed = velocity - *last_velocity;
+    // Soft springs do nothing against the brakes.
+    let jolt = changed.with_y(sprung.0.felt * changed.y).length();
+    let jolt = broken.felt(pair::felt(jolt, clients.iter().count()));
     *last_velocity = velocity;
     for mut client in &mut clients {
         client.comfort.jolt(jolt);

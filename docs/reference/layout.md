@@ -2,7 +2,7 @@
 
 | Path | Holds | Depends on |
 |---|---|---|
-| `crates/sim` | Rules of encounters, [the maps](town-plan.md#other-towns) and the gates between them, the map with its streets, buildings and [kinds of earth](soils.md), the shape of the ground, the [forest](forest-village.md#the-forest), how a bike rides, other moto-taxis and what their riders think of the driver, how fast the driver walks and runs, cars on the main roads, a touch between two bikes, what weight does in a [crash](crashes.md), what a hit does to a bench, people and animals who cross, animals at the puddles, potholes, puddles, goats, weather, client comfort, money, clients who flee, thieves who steal a parked bike, purchases, simulated days, the lines of the passengers, officers, bandits, runaway clients and other riders | No engine |
+| `crates/sim` | Rules of encounters, [the maps](town-plan.md#other-towns) and the gates between them, the map with its streets, buildings and [kinds of earth](soils.md), the shape of the ground, the [forest](forest-village.md#the-forest), how a bike rides, other moto-taxis and what their riders think of the driver, how fast the driver walks and runs, cars on the main roads, a touch between two bikes, what weight does in a [crash](crashes.md), what a hit does to a bench, the springs of each bike, a bike in the air, people and animals who cross, animals at the puddles, potholes, puddles, goats, weather, client comfort, money, clients who flee, thieves who steal a parked bike, purchases, simulated days, the lines of the passengers, officers, bandits, runaway clients and other riders | No engine |
 | `crates/game` | App, bike, clients who get on, pay or flee, the purse and the kiosk, broken parts, thieves who steal a parked bike and the chase after them, people who move house with their things, the counter of the repair shop, what the game keeps between two starts, police checks, other moto-taxis, cars that drive, people who work beside the street, people and animals who cross, models of animals, passengers and pedestrians that walk, wait, wave, ride and run, with the things they hold, models of the houses, stalls and trees, uneven ground, the asphalt, earth, cracks and paint that it shows, tufts of grass and stones beside the roads, the ground and the town around the bike, speed bumps of asphalt and of rubber, street with potholes, puddles and goats, the bank at the edge of the ground, wooden bench that breaks, stalls, tables and goods that fly apart, street lamps, power poles and pylons with their cables and the low wires that stop a bike, switch of the headlamp, bulbs of shops and stalls, the glow around them, model of the bike and how it moves, model of the driver on it, the driver who gets off and walks, or whom a crash throws off, light of each hour, light that the ground sends back, sky with a pale horizon, rain, splashes, spray and dust, the water that shines on a wet street and on puddles, cameras, picture mode, input, settings and their page, marks and hints for the thumbs, signs above the clients, texture limits of each tier, frame log, the count of [what takes the memory](../how-to/track-memory.md) | Bevy, Avian, `crates/sim`, `crates/streaming` |
 | `crates/game/assets` | The clean models with the other coats of the zebu, and `SOURCES.txt`: where each one comes from. `just` adds [the font](#the-settings-page) | `benskin-assets` |
 | `crates/streaming` | [Texture streaming](texture-streaming.md), and what is near the viewer. Knows nothing about Benskin | Bevy |
@@ -90,9 +90,10 @@ table that says which key or button does what is `crates/game/src/play/bindings.
 | Up arrow or W | Accelerate |
 | Left Shift, held with the throttle | Ride slowly, at 18 km/h. A faster bike coasts down to it |
 | T, held | [The turbo](#the-turbo). It opens the throttle too |
+| Left Ctrl or J, held | [Stand on the footrests](suspension.md#in-the-air), for jumps and landings |
 | Down arrow or S | Brake. Once the bike has stopped, hold to reverse slowly |
 | Left and right arrows, or A and D | Steer |
-| Move the mouse after a click | Look around. The click captures the mouse, and Escape frees it as it opens the settings |
+| Move the mouse after a click | Look around. The click captures the mouse, and Escape frees it as it opens the settings. The other pages free it only while they are open |
 | Space | Sound the horn. Hold it for a long one |
 | Middle mouse button, held | Look back behind the bike |
 | Left thumb, dragged sideways | Steer |
@@ -104,10 +105,13 @@ table that says which key or button does what is `crates/game/src/play/bindings.
 | Gamepad left trigger | Brake. Once the bike has stopped, hold to reverse slowly |
 | Gamepad lower button, held | The turbo |
 | The flame on the screen, held | The turbo, for the thumb that accelerates |
+| Gamepad left stick, down | Stand on the footrests |
+| The button `Debout`, held | The same, for the thumb that accelerates. Only a touchscreen has it, above the speed, once the hints for the thumbs are gone |
 | Gamepad left stick, pressed | Sound the horn. Hold it for a long one |
 | Gamepad right stick | Look around |
 | Gamepad right stick, pressed | Look back behind the bike |
 | E, or the upper button of a gamepad | Get off the bike once it has stopped, and get back on beside it |
+| Q and Z, or the upper right and upper left buttons of a gamepad | Only with [manual gears](#the-gears): the next gear and the lower one. Then right on the cross kicks, down on the cross ends the day, and the overview and the picture mode have no button |
 | X, or the upper right button of a gamepad, or the button with a kicking man | [Kick an animal away](#a-kick), on foot or from the bike |
 | R, or the left button of a gamepad | On foot beside the bike, [mend a small part](#repairs-at-the-roadside) |
 | G, or the right button of a gamepad | On foot beside the bike, [pay someone to look after it](#a-parked-bike-can-be-stolen) |
@@ -292,9 +296,45 @@ whatever moves, such as a rider.
 The picture is a PNG in the folder `Benskin`, inside the folder of the system for pictures. No picture replaces
 another.
 
+## The speed
+
+On flat ground, only the engine and the air limit the player's bike. Downhill, the throttle asks for
+144 km/h at most. On flat tar it reaches 100 km/h after about
+18 seconds of open throttle, and about 130 km/h in the end. The town slows it down: traffic, holes, bumps
+and bends. The faster the bike, the wider it turns and the longer it brakes.
+
+| What | How it changes the speed |
+|---|---|
+| The throttle | Half of it keeps the pace of a town, about 25 km/h. Only the last part opens the engine fully |
+| Riding slowly, on Shift | 18 km/h |
+| A bad engine, a hill, two clients, luggage | The engine wins less against the air, or the bike brakes longer |
+| A loose mudguard, an old bike | The bike reaches only a share of the speed |
+
+The gears shift by themselves, and the player hears it. The other riders keep to 50 km/h. The numbers are in
+`crates/sim/src/riding.rs` and `crates/sim/src/gears.rs`. They are choices for the game, not measurements.
+
+### The gears
+
+At first the bike shifts by itself. On a computer, the player can shift: the settings have a row for it, and
+a phone does not. The number of the gear is then beside the speed. It turns yellow when the next gear pulls
+harder.
+
+| Gear | Ends at | Pulls well from |
+|---|---|---|
+| 1 | 25 km/h | 0 km/h |
+| 2 | 47 km/h | 15 km/h |
+| 3 | 72 km/h | 28 km/h |
+| 4 | 104 km/h | 43 km/h |
+| 5 | The engine and the air | 63 km/h |
+
+In a gear that fits, the engine wins a fifth more against the ground than it does by itself. The last gear
+gives nothing extra, so the top speed stays the same. In a gear that is too high, it has as little as a quarter of its
+push. A bike that is too fast for its gear slows down on its engine. There is no clutch and the engine never
+stops. A bike that stands still goes back to the first gear.
+
 ## The turbo
 
-While the player holds it, the bike speeds up to 68 km/h, not 50. The brake is stronger than the turbo.
+While the player holds it, the bike gains speed two to three times as fast. The brake is stronger than the turbo.
 
 | What | Value |
 |---|---|
@@ -303,9 +343,14 @@ While the player holds it, the bike speeds up to 68 km/h, not 50. The brake is s
 | It starts again from | A third of its charge, once the player has let go |
 
 One bar beside the thumb that accelerates holds the speed and the turbo. Its light line is the speed, up
-to 50 km/h, and its yellow line is what is left of the turbo. The flame is the button. It is bright when
+to 144 km/h, and its yellow line is what is left of the turbo. The flame is the button. It is bright when
 the turbo can start or pushes. The turbo costs no money. A faster bike turns wider, brakes longer, hits
 harder and shakes the client more. Only the player has one, and the numbers are in `crates/sim/src/turbo.rs`.
+
+## The springs and jumps
+
+[Suspension, jumps and standing](suspension.md) says what the springs of each bike take, and what a driver who
+stands can do in the air.
 
 ## Grass
 
@@ -314,8 +359,8 @@ rule. The thicker the grass, the stronger it is.
 
 | What | On the road | In thick short grass | In the highest grass |
 |---|---|---|---|
-| Top speed | 50 km/h | 42 km/h | 25 km/h |
-| Top speed with the turbo | 68 km/h | 56 km/h | 34 km/h |
+| Most that the throttle asks for | 144 km/h | 58 km/h | 25 km/h |
+| The same for other riders | 50 km/h | 42 km/h | 25 km/h |
 | Sharpest turn | 100% | 90% | 70% |
 | Speed of the hands on the handlebar | 100% | 86% | 60% |
 
@@ -484,7 +529,7 @@ shops by day.
 
 If the thief rides off, a colleague may come by. At a stand, one always does. The player then rides the
 colleague's bike, and has their own back once they are close to the thief. Without a colleague, or after a
-lost chase, the owner lends an old bike, and its price is a debt. It reaches 80% of the top speed. The
+lost chase, the owner lends an old bike, and its price is a debt. It reaches 80% of the top speed, and its engine pulls less. The
 player's own bike waits at [the repair shop](#the-counter-of-the-repair-shop) until they buy it back.
 Nobody is hurt.
 
@@ -551,7 +596,7 @@ delay away. It never helps a drunk one. The rules are in `crates/sim/src/focus.r
 
 | Thing | What the player sees | What it does |
 |---|---|---|
-| Umbrella | It opens by itself in the rain and in a strong sun, and closes after them | [Nobody minds the rain](#rain-without-an-umbrella), and the client keeps the patience of a dry day. While it is open, a fast bike turns wider |
+| Umbrella | It opens by itself in the rain, and closes after it. It stays closed in a strong sun | [Nobody minds the rain](#rain-without-an-umbrella), and the client keeps the patience of a dry day. While it is open, a fast bike turns wider |
 | Luxurious finish | A red seat with a backrest, lamps that shine, and caps on the wheels | Nothing more yet |
 
 The game loads the model of a thing only when the bike has it.
@@ -680,6 +725,7 @@ button of a gamepad goes to another one.
 | Look speed | 50% to 200% |
 | Up and down | Normal or inverted |
 | Thumbs | Normal or swapped |
+| Gears | Automatic or manual: [the gears](#the-gears). Only on a computer |
 | Controls | Opens [the overview of the controls](#the-overview-of-the-controls) |
 | Language | French or English, for this page, the words of the hints and what people say. The first start uses French |
 
@@ -689,6 +735,7 @@ button of a gamepad goes to another one.
 | Full screen | Off or on. Every start is in a window, so the game does not save this one |
 | Relief | Auto, on or off. The [relief](model-look.md) of what people built |
 | Rounder shapes | Auto, on or off. More triangles on round things |
+| Town names | As in the dashboard. Only on a screen less than 404 px high, which has no room for it there |
 
 Auto follows [the level](quality.md) of the picture, and the page says what that gives. Relief shows from
 Medium up, and rounder shapes from Strong up.
@@ -706,6 +753,7 @@ the bike and the money show beside the page. A page that covers the screen has n
 | Money position | Top, top left or bottom. It stays clear of the small map and of the bike |
 | Thumb hints | Yes or no. The marks under the thumbs stay. Only without a map position, so not on a computer |
 | Faces | Yes or no, for the worried and the angry face above a client |
+| Town names | Bottom right, bottom left or hidden. The name stays clear of the small map, the bike and the speed |
 
 The player hears each volume while they choose it.
 
@@ -835,7 +883,8 @@ whole part. Only its banks show there, also around the lake. The rule is in `cra
 `crates/game/src/show/mini_map/river.rs` draws it.
 
 The name of a town shows once the map is smaller than 0.45 pixels for each metre. Beside it stands the
-share of its streets that the driver saw. A question mark stands behind a gate that he saw but never took. It does not
+share of its streets that the driver saw. The name of a village beside a road has smaller letters and no
+share. It shows once the driver was there, on a map between 0.12 and 0.45 pixels for each metre. A question mark stands behind a gate that he saw but never took. It does not
 say what is there.
 
 The signs that he needs show in the dark too: where his clients go, his picked point and his bike. So do
@@ -1042,6 +1091,7 @@ The game draws these buttons, and the map.
 | A client who leans out of the bike | For three seconds or more before they can jump off with the fare |
 | A yellow coin | Beside a client who is there and pays at the next stop. Above a client who fled, while the player can still catch them |
 | Cash in yellow, which a thief could take, and mobile money in cream | At the top, for two seconds when the money changes, and while the bike has stopped |
+| The name of a town or a village | In a lower corner, for five seconds after the player rides into it. A road has no name, but each village along it has one. The name of such a village comes back only after the player was 30 m outside it |
 | The last change of the money, in FCFA | Under both amounts, for two seconds |
 
 ## What the player hears
@@ -1061,7 +1111,10 @@ The files are in `crates/game/assets/sounds`, where `SOURCES.txt` says where eac
 | Horn | The player sounds it. Riders who hear it give way more often |
 | Skid | The player brakes above 22 km/h |
 | Splash | The bike enters a puddle |
-| Light hit, hard hit | A jolt from the road, or from something in the way |
+| Light hit | A jolt from the road |
+| Crash | The bike or a vehicle hits something. It follows from [what was hit, and how fast](noise.md#a-crash) |
+| Goat, hens, zebu or pig that cries | It runs from a noise, a kick or a bike. Each kind cries once in 3.5 seconds |
+| People who gasp | Two people or more react to a hard crash |
 | A part that breaks | The headlamp, the mirror, the mudguard or the seat breaks |
 | Theft warning | A client jumps off with the fare, or a bandit takes the cash |
 | Man or woman who shouts | A client starts to complain. Also the man, when two bikes touch |

@@ -5,19 +5,23 @@
 //! low end. The market lies half way up, with the gardens of the old administration above it on the
 //! left. At the top, old houses stand close together under the forest.
 //!
-//! One hill, far larger than the map, lifts the whole town. Its large roads follow the real ones, turned
-//! so that the mountain is in the north. The small ones between them either follow the slope and stay
-//! level, or climb it. `docs/how-to/draw-a-town.md` says how such a town is drawn.
+//! The foot of the mountain lifts the whole town, and three brooks cut ravines into it. Its large roads
+//! follow the real ones, turned so that the mountain is in the north. The small ones between them
+//! either follow the slope and stay level, or climb it. `docs/how-to/draw-a-town.md` says how such a
+//! town is drawn.
+
+use std::sync::LazyLock;
 
 use super::{Area, Field, Gate, Plan, Point, Region, Standing, Zone, ground_beside};
 use crate::{
     layout::drawn,
-    map::{BuildingKind, BumpKind, Crop, Hill, Layout, Place, PlaceKind, SpeedBump, Street},
+    map::{self, BuildingKind, BumpKind, Crop, Land, Layout, Place, PlaceKind, SpeedBump, Street},
     soil::Soil,
 };
 
-/// The foot of the mountain. The town lies on its lower half, and its top is behind the last house.
-const SLOPE: Hill = Hill { middle: (0.0, -1_250.0), radius: 2_000.0, height: 100.0 };
+/// The foot of the mountain, which lifts the whole town, and the ravines in it.
+const LAND: &str = include_str!("../../../../../data/relief/slope-town.toml");
+static GROUND: LazyLock<Option<Land>> = LazyLock::new(|| Land::drawn(LAND).ok());
 
 /// What `scripts/town/export.py` wrote for `scripts/town/buea.py`.
 const STREETS: &str = include_str!("../../../../../data/towns/slope-town.toml");
@@ -128,8 +132,9 @@ pub(super) fn plan() -> Plan {
         lanes,
         kiosk: Some((16.0, 5.0)),
         workshop: Some((-16.0, -118.0)),
-        hills: vec![SLOPE],
-        rivers: Vec::new(),
+        hills: Vec::new(),
+        land: GROUND.clone(),
+        rivers: map::brooks(LAND).unwrap_or_default(),
     }
 }
 

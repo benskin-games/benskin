@@ -10,7 +10,9 @@ use bevy::{
 };
 
 use super::{
-    Rolling, food,
+    Rolling,
+    dusty::dusty,
+    food,
     light_copies::{is_food, light_copy},
     parts::{BEFORE, Models},
     pictures::Pictures,
@@ -35,6 +37,8 @@ pub(super) struct RawTextured {
     pub(super) whole: Mesh,
     pub(super) light: Mesh,
     pub(super) paint: StandardMaterial,
+    /// The picture that it wears, if it has one of its own.
+    pub(super) picture: Option<Image>,
     /// Its wheels and its lamps, when it has some.
     pub(super) rolling: Option<Rolling<Mesh>>,
 }
@@ -43,6 +47,13 @@ impl RawTextured {
     fn moved(self, place: Transform) -> Self {
         let [whole, light] = [self.whole, self.light].map(|mesh| mesh.transformed_by(place));
         Self { whole, light, ..self }
+    }
+
+    /// The same vehicle with the dust of the roads on it.
+    pub(super) fn dusty(self) -> Self {
+        let [whole, light] = [self.whole, self.light].map(dusty);
+        let rolling = self.rolling.map(|it| Rolling { frame: dusty(it.frame), ..it });
+        Self { whole, light, rolling, ..self }
     }
 
     /// Adds another model with the same texture.
@@ -159,7 +170,10 @@ impl Shelf<'_> {
     fn textured(&mut self, whole: &Handle<Gltf>, light: &Handle<Gltf>) -> Option<RawTextured> {
         let own = self.models.paint_of(whole);
         let shared = || Some(self.pictures.paint(self.models.named(whole)?, &self.images));
+        let picture = own.as_ref().and_then(|it| it.base_color_texture.as_ref());
+        let picture = picture.and_then(|it| self.images.get(it)).cloned();
         Some(RawTextured {
+            picture,
             whole: self.models.join(whole, |_| true)?,
             light: self.models.join(light, |_| true)?,
             paint: own.or_else(shared)?,

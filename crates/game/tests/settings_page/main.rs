@@ -14,6 +14,7 @@ use benskin::{
     finish::ModelDetail,
     first_start::FirstStartPlugin,
     fullscreen::{Fullscreen, FullscreenPlugin},
+    gear_view::GearShiftPlugin,
     ground::Shape,
     headlamp::HeadlampSwitch,
     hud::{HintWordsPlugin, HudPlugin},
@@ -32,6 +33,7 @@ use benskin::{
     settings::{SettingsPlugin, Spoken},
     settings_page::{Page, Press, SettingsPagePlugin, Sheet, Tab},
     sound::Volumes,
+    stand_button::StandButtonPlugin,
     touch::Halves,
     turbo::Turbo,
     turbo_button::TurboButtonPlugin,
@@ -64,12 +66,15 @@ mod bike_plate;
 mod controls;
 mod dashboard;
 mod first_start;
+mod gears;
 mod lamp_and_seat;
 mod map;
 mod page;
 mod picture_mode;
 mod pull;
 mod screen;
+mod stand;
+mod town_name;
 mod turbo;
 
 const SCREEN: Vec2 = Vec2::new(844.0, 390.0);
@@ -112,7 +117,13 @@ fn fill(mut app: App, tier: MemoryStore, map: MemoryStore, asks: bool) -> App {
             LookPlugin::new(MemoryStore::default()),
             QualityPlugin::new(tier),
             SettingsPlugin::new(MemoryStore::default()),
-            (SettingsPagePlugin, LampButtonPlugin, TurboButtonPlugin),
+            (
+                SettingsPagePlugin,
+                LampButtonPlugin,
+                TurboButtonPlugin,
+                StandButtonPlugin,
+                GearShiftPlugin,
+            ),
             HintWordsPlugin,
             MiniMapPlugin::new(map),
             (MoneyPlatePlugin, BikePlatePlugin),

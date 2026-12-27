@@ -21,6 +21,7 @@ use crate::{
     focus_view::FocusViewPlugin,
     fullscreen::{self, FullscreenPlugin},
     games::{Games, GamesPlugin, Kept},
+    gear_view::GearShiftPlugin,
     horn::HornPlugin,
     hud::HintWordsPlugin,
     kick_view::KickButtonPlugin,
@@ -42,10 +43,12 @@ use crate::{
     sound::SoundPlugin,
     speech::SpeechPlugin,
     speech_bubble::SpeechBubblePlugin,
+    stand_button::StandButtonPlugin,
     strangers::StrangersTalkPlugin,
     theft::night::NightPlugin,
     theft_view::TheftButtonsPlugin,
     tired::TiredPlugin,
+    town_name::TownNamePlugin,
     travel,
     travel_view::TravelViewPlugin,
     turbo_button::TurboButtonPlugin,
@@ -114,7 +117,13 @@ fn build_with<Store: TextStore>(store: impl Fn(&str) -> Store, graphics: WgpuSet
         (LookPlugin::new(store("look")), BindingsPlugin::new(store("controls"))),
         SettingsPlugin::new(store("settings")),
         SettingsPagePlugin,
-        (LampButtonPlugin, TurboButtonPlugin, KickButtonPlugin, NightPlugin, NightPagePlugin),
+        (
+            LampButtonPlugin,
+            (TurboButtonPlugin, StandButtonPlugin, GearShiftPlugin),
+            KickButtonPlugin,
+            NightPlugin,
+            NightPagePlugin,
+        ),
         (SoundPlugin, ShakePlugin),
         HornPlugin,
         (HintWordsPlugin, TiredPlugin, FocusViewPlugin),
@@ -141,7 +150,7 @@ fn build_with<Store: TextStore>(store: impl Fn(&str) -> Store, graphics: WgpuSet
     if fullscreen::platform_offers() {
         app.add_plugins(FullscreenPlugin);
     }
-    app.add_plugins(TravelViewPlugin);
+    app.add_plugins((TravelViewPlugin, TownNamePlugin));
     app.add_plugins(BikePlatePlugin);
     // Not through `store`: the command looks in the folder of this device, also beside a demo.
     #[cfg(not(target_arch = "wasm32"))]

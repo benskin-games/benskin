@@ -1,4 +1,4 @@
-//! What a hard rain does to the rivers: they rise, and the sea does not. [`Sky::flood`] says how full
+//! What a hard rain does to the rivers: they rise, and the sea and a lake do not. [`Sky::flood`] says how full
 //! they are.
 //!
 //! [`Sky::flood`]: crate::weather::Sky::flood
@@ -12,6 +12,8 @@ pub const FASTER: f32 = 0.8;
 /// So far out from the beach, in metres, a river starts to take the level of the sea, and so far out
 /// it has it. On land, the numbers are less than 0. `open_water.wesl` has them too.
 const TAKES_THE_LEVEL_OF_THE_SEA: (f32, f32) = (-22.0, -2.0);
+/// The bank of a lake is this wide, in metres.
+const AROUND_A_LAKE: f32 = 6.0;
 
 impl Waters {
     /// How much higher than usual the water is at a place, in metres, when the rivers are this full.
@@ -20,8 +22,11 @@ impl Waters {
         if flood <= 0.0 { 0.0 } else { RISES * flood * self.river_share(x, z) }
     }
 
-    /// How much of the water at a place is a river's: 1 on land, 0 in the sea.
+    /// How much of the water at a place is a river's: 1 on land, 0 in the sea and in a lake.
     fn river_share(&self, x: f32, z: f32) -> f32 {
+        if self.out_on_the_lake(x, z) > -AROUND_A_LAKE {
+            return 0.0;
+        }
         let (river, sea) = TAKES_THE_LEVEL_OF_THE_SEA;
         let share = ((self.out_at_sea(x, z) - river) / (sea - river)).clamp(0.0, 1.0);
         1.0 - share * share * (3.0 - 2.0 * share)
@@ -51,6 +56,7 @@ impl Waters {
         cell.is_under_water()
             || cell.corners.iter().any(|it| it[1] < LEVEL + RISES - 1e-3)
                 && self.out_at_sea(middle(0), middle(2)) < TAKES_THE_LEVEL_OF_THE_SEA.1
+                && self.out_on_the_lake(middle(0), middle(2)) < -AROUND_A_LAKE
     }
 }
 

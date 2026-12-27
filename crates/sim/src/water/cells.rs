@@ -6,7 +6,7 @@
 
 use super::{
     LEVEL, Waters,
-    course::Course,
+    course::{Course, Point},
     strips::{self, Line, Strip, Strips},
 };
 use crate::map::Area;
@@ -43,8 +43,21 @@ impl Waters {
     #[must_use]
     pub fn cells(&self, square: &Area) -> Vec<Cell> {
         let (low, high) = (square.low, square.high);
+        let around = [(low.0, low.1), (low.0, high.1), (high.0, high.1), (high.0, low.1)];
+        self.cells_in(square, vec![around.to_vec()])
+    }
+
+    /// The same for a square on a hill, where the ground is flat only in each of its `parts`: they go
+    /// around counter-clockwise from above, and cover it once.
+    pub(crate) fn cells_in(&self, square: &Area, parts: Vec<Vec<Point>>) -> Vec<Cell> {
+        let (low, high) = (square.low, square.high);
         let corners = [(low.0, low.1), (low.0, high.1), (high.0, high.1), (high.0, low.1)];
-        let mut pieces = vec![corners.map(|(x, z)| [f64::from(x), 0.0, f64::from(z)]).to_vec()];
+        let level = |part: Vec<Point>| part.into_iter().map(|(x, z)| [x, 0.0, z]).collect();
+        // The town on a lake is level, so a square with the lake in it has one part.
+        let pieces = self.lake.as_ref().and_then(|lake| lake.pieces(square));
+        let pieces = pieces.unwrap_or_else(|| parts.into_iter().map(level).collect());
+        let wide = |piece: Vec<[f32; 3]>| piece.iter().map(|at| at.map(f64::from)).collect();
+        let mut pieces: Vec<Vec<Corner>> = pieces.into_iter().map(wide).collect();
         for course in self.courses() {
             let bed = course.level_bed(square, corners);
             let near = if bed.is_some() { Vec::new() } else { course.within(square) };

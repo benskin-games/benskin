@@ -19,6 +19,7 @@ use benskin_sim::{
     crash::Obstacle,
     map::{BuildingKind, Life},
     quality::{Platform, Quality},
+    riding::TOWN_THROTTLE,
     scrapyards,
 };
 use bevy::{prelude::*, time::TimeUpdateStrategy};
@@ -57,7 +58,7 @@ fn repair(app: &mut App) {
     }
 }
 
-/// Rides to each place after the other, and looks at the world at every step.
+/// Rides to each place after the other at the pace of a town, and looks at the world at every step.
 fn ride_to(app: &mut App, stops: &[(f32, f32)], mut look: impl FnMut(&mut App, Vec3)) -> bool {
     for &stop in stops {
         let stop = Vec2::from(stop);
@@ -70,7 +71,7 @@ fn ride_to(app: &mut App, stops: &[(f32, f32)], mut look: impl FnMut(&mut App, V
                 break;
             }
             let turn = -bike.forward().xz().angle_to(way);
-            let throttle = if turn.abs() > 0.5 { 0.3 } else { 1.0 };
+            let throttle = if turn.abs() > 0.5 { 0.3 } else { TOWN_THROTTLE };
             app.insert_resource(Controls { throttle, steer: (2.0 * turn).clamp(-1.0, 1.0) });
             repair(app);
             app.update();

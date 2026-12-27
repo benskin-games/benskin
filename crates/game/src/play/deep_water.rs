@@ -1,5 +1,6 @@
 //! What water does to the player: a brook slows a bike and a walker down, and in deep water both sink and
-//! drift down the river, then find themselves on the bank again. It costs nothing. After a torrential rain, a brook is deep too.
+//! drift down the river, then find themselves on the bank again, or on the boardwalk they fell from. It
+//! costs nothing. After a torrential rain, a brook is deep too.
 
 use avian3d::prelude::*;
 use benskin_sim::water::WADED;
@@ -32,6 +33,8 @@ const IN_IT: f32 = 0.1;
 const HANGS: f32 = -0.3;
 /// Someone is safe this far from every bank, in metres.
 const SAFE: f32 = 1.5;
+/// Someone on a deck is safe this far from its edge, in metres. A boardwalk is 2.5 m wide.
+const SAFE_ON_PLANKS: f32 = 0.6;
 /// How hard a bike or a person hits the water, as in [`Stirs`].
 const SPLASH: f32 = 1.0;
 
@@ -105,7 +108,9 @@ fn sink(
     let seconds = time.delta_secs();
     for (player, mut place, mut velocity, walks, mut safe, sinks) in &mut players {
         let Vec3 { x, z, .. } = place.translation;
-        if !waters.is_near(x, z, SAFE) {
+        let foot = place.translation.y - if walks { on_foot::HEIGHT } else { bike::SIZE.y } / 2.0;
+        let is_on_planks = || foot > HANGS && waters.has_planks_around(x, z, SAFE_ON_PLANKS);
+        if !waters.is_near(x, z, SAFE) || is_on_planks() {
             safe.0 = Some(*place);
             if sinks.is_some() {
                 commands.entity(player).remove::<Sinks>();
@@ -113,7 +118,6 @@ fn sink(
             continue;
         }
         let depth = level.depth(place.translation.xz());
-        let foot = place.translation.y - if walks { on_foot::HEIGHT } else { bike::SIZE.y } / 2.0;
         let is_deep = depth > WADED;
         if depth > 0.0 && foot <= level.surface(place.translation.xz()) - IN_IT.min(depth / 2.0) {
             let current = if is_deep { level.current(place.translation.xz()) } else { Vec2::ZERO };
@@ -124,7 +128,7 @@ fn sink(
             }
         }
         // Nobody rides or walks out of it, so once they sink, the time always runs.
-        if sinks.is_none() && (foot > HANGS || !is_deep) {
+        if sinks.is_none() && (!is_deep || foot > HANGS + level.hill(place.translation.xz())) {
             continue;
         }
         let before = sinks.as_ref().map_or(0.0, |sinks| sinks.0);

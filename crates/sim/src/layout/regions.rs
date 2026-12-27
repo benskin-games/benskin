@@ -3,14 +3,18 @@
 
 use super::{Field, Point, Standing, drawn, lane};
 use crate::{
-    map::{Area, Days, Hill, Life, Lot, Map, Place, SpeedBump, Street, Zone, end_in_tracks},
-    region::{Gate, Region, RegionKind},
+    map::{
+        Area, Days, Hill, Land, Life, Lot, Map, Place, SpeedBump, Street, Zone, end_in_tracks,
+        join_the_towns,
+    },
+    region::{Gate, Region, RegionKind, RoadVillage},
     shortcut,
     water::{River, Waters},
 };
 
 mod first_road;
 mod forest_village;
+mod lake_town;
 mod market_town;
 mod mountain_town;
 mod second_road;
@@ -34,7 +38,8 @@ pub(super) struct Plan {
     /// Where they repair the bike: 16 m west of such a street.
     pub(super) workshop: Option<Point>,
     pub(super) hills: Vec<Hill>,
-    /// Its rivers. Roads that cross them get a bridge. No hill reaches one.
+    pub(super) land: Option<Land>,
+    /// Its rivers. Roads that cross them get a bridge.
     pub(super) rivers: Vec<River>,
 }
 
@@ -48,14 +53,17 @@ pub(crate) fn map(region: Region, seed: u32) -> Map {
         Region::MarketTown => market_town::plan(),
         Region::ForestVillage => forest_village::plan(seed),
         Region::SlopeTown => slope_town::plan(),
+        Region::LakeTown => lake_town::plan(),
     };
     let ground: Vec<Area> = plan.zones.iter().map(|zone| zone.area).chain(plan.open).collect();
     let mut streets = super::numbered(plan.lanes);
     // Everyone who asks for the quality of a road expects the main ones first.
     streets.sort_by_key(|street| !street.main);
     end_in_tracks(&mut streets, &plan.gates);
+    join_the_towns(&mut streets, &plan.gates);
     let waters = match region {
         Region::ForestVillage => forest_village::waters(&streets),
+        Region::LakeTown => lake_town::waters(&streets),
         _ => Waters::new(plan.rivers, &[]).with_bridges(&streets, &[]),
     };
     let waters = waters.on(ground.iter().flat_map(Area::squares));
@@ -74,6 +82,7 @@ pub(crate) fn map(region: Region, seed: u32) -> Map {
         kiosk: plan.kiosk,
         workshop: plan.workshop,
         hills: plan.hills,
+        land: plan.land,
         days: Days::default(),
         sees: Default::default(),
     };
@@ -88,6 +97,10 @@ pub(crate) fn map(region: Region, seed: u32) -> Map {
     if region.kind() == RegionKind::Town {
         map.shortcuts = shortcut::places::find(&map);
     }
+    if region == Region::LakeTown {
+        // Each house over the water stands on planks of its own.
+        map.waters = map.waters.clone().with_yards(&map.buildings());
+    }
     map
 }
 
@@ -96,11 +109,21 @@ pub(crate) fn map(region: Region, seed: u32) -> Map {
 pub(super) fn standing(region: Region) -> &'static [Standing] {
     match region {
         Region::LargeTown | Region::ForestVillage => &[],
+        Region::LakeTown => &lake_town::STANDING,
         Region::FirstRoad => &first_road::STANDING,
         Region::MountainTown => &mountain_town::STANDING,
         Region::SecondRoad => &second_road::STANDING,
         Region::MarketTown => &market_town::STANDING,
         Region::SlopeTown => &slope_town::STANDING,
+    }
+}
+
+/// The villages along this road, in the order of the way.
+pub(crate) fn villages(region: Region) -> &'static [RoadVillage] {
+    match region {
+        Region::FirstRoad => &first_road::NAMED,
+        Region::SecondRoad => &second_road::NAMED,
+        _ => &[],
     }
 }
 
@@ -112,7 +135,7 @@ pub(crate) fn hamlets(region: Region) -> &'static [Point] {
 /// The fields that the file of this map has.
 pub(super) fn fields(region: Region) -> &'static [Field] {
     match region {
-        Region::LargeTown | Region::ForestVillage => &[],
+        Region::LargeTown | Region::ForestVillage | Region::LakeTown => &[],
         Region::FirstRoad => &first_road::FIELDS,
         Region::MountainTown => &mountain_town::FIELDS,
         Region::SecondRoad => &second_road::FIELDS,

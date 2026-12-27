@@ -75,8 +75,24 @@ impl Region {
             Self::MarketTown => ((5_236.59, -269.67), -2.2354),
             Self::ForestVillage => ((2_369.07, 216.46), 3.0969),
             Self::SlopeTown => ((1_374.33, -2_831.74), -0.1744),
+            Self::LakeTown => ((4_421.51, 1_225.0), 0.9882),
         };
         Laid { at, turn }
+    }
+
+    /// How high the zero of this map lies above the sea, in metres. Each map counts its heights from its
+    /// own zero, so that both sides of a gate meet: the test `the_ground_of_two_maps_meets_at_their_gate`
+    /// says the new numbers.
+    #[must_use]
+    pub fn zero(self) -> f32 {
+        match self {
+            // The town rises from the road of the coast.
+            Self::MountainTown => -15.0,
+            Self::SecondRoad | Self::MarketTown => 23.0,
+            // The lake lies on the high plateau above the market.
+            Self::LakeTown => 78.0,
+            Self::LargeTown | Self::FirstRoad | Self::ForestVillage | Self::SlopeTown => 0.0,
+        }
     }
 }
 
@@ -110,6 +126,25 @@ mod tests {
         // North of a map that is turned to the right by a quarter is in the east.
         let laid = Laid { at: (10.0, 20.0), turn: std::f32::consts::FRAC_PI_2 };
         assert!(away(laid.out((0.0, -5.0)), (15.0, 20.0)) < 0.01);
+    }
+
+    #[test]
+    fn the_ground_of_two_maps_meets_at_their_gate() {
+        let maps = Region::ALL.map(|region| Map::of(region, SEED));
+        for map in &maps {
+            for gate in &map.gates {
+                let there = maps.iter().find(|it| it.region == gate.to).expect("a map");
+                let back = there.gate_to(map.region).expect("a gate back");
+                let high = |map: &Map, at: Point| map.region.zero() + map.lifts(at.0, at.1);
+                let (here, there) = (high(map, gate.at), high(there, back.at));
+                let name = map.region;
+                assert!(
+                    (here - there).abs() < 0.02,
+                    "{name:?} at {here}, {:?} at {there}",
+                    gate.to
+                );
+            }
+        }
     }
 
     #[test]

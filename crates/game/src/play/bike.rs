@@ -17,7 +17,9 @@ use crate::{
     client::Client,
     climbing::Climbs,
     deep_water::Sinks,
+    flight::{Flight, Stance},
     footing::Footing,
+    gearbox::{Engine, Gearbox},
     ground::Shape,
     ground::Town,
     hazard::Puddle,
@@ -28,6 +30,7 @@ use crate::{
     power::PLAYER_LAYER,
     reaction::{self, Reactions},
     soiled::Soiled,
+    springs::{Sprung, Swallowed},
     theft::Lent,
     travel,
     travel::Stays,
@@ -58,12 +61,12 @@ const LOAD: Vec3 = Vec3::new(0.0, 0.3, 0.5);
 
 /// Any moto-taxi on the street.
 #[derive(Component, Default)]
-#[require(Wobbling, Driven, HeldStill, Obstructs(Obstacle::Bike))]
+#[require(Wobbling, Driven, HeldStill, Sprung, Obstructs(Obstacle::Bike))]
 pub struct Motorbike;
 
 /// The player's bike.
 #[derive(Component)]
-#[require(Motorbike, Damage, Fitted, Lent, Soiled, Hands, HeadlampSwitch, Stays)]
+#[require(Motorbike, Damage, Fitted, Lent, Soiled, Hands, HeadlampSwitch, Stays, Swallowed, Flight)]
 pub struct Bike;
 
 /// What the player fitted to the bike.
@@ -131,6 +134,8 @@ impl Plugin for BikePlugin {
         app.init_resource::<Controls>()
             .init_resource::<Feel>()
             .init_resource::<Turbo>()
+            .init_resource::<Gearbox>()
+            .init_resource::<Stance>()
             .add_systems(Startup, spawn.in_set(crate::Builds::Bike))
             .add_systems(FixedUpdate, (climb_back, drive, pitch).chain());
         reaction::add(app);
@@ -212,6 +217,7 @@ type Ridden = (
     &'static mut Driven,
     &'static mut HeldStill,
     Option<&'static mut Hands>,
+    Option<&'static Flight>,
 );
 /// A bike far from the player only slides along the street.
 type WithPhysics = (With<Motorbike>, Without<RigidBodyDisabled>);
@@ -250,8 +256,8 @@ fn climb_back(
 type Climbers<'w, 's> = Query<'w, 's, (), With<Climbs>>;
 
 pub(crate) fn drive(
-    (controls, feel, turbo, day): (Res<Controls>, Res<Feel>, Res<Turbo>, Res<Day>),
-    mut reactions: ResMut<Reactions>,
+    (controls, feel, day): (Res<Controls>, Res<Feel>, Res<Day>),
+    (engine, stance, mut reactions): (Engine, Res<Stance>, ResMut<Reactions>),
     (time, shape): (Res<Time>, Res<Shape>),
     // Nobody drives a bike that was just hit, nor one that sinks.
     mut bikes: Query<Ridden, (WithPhysics, Without<Knocked>, Without<Sinks>)>,
@@ -279,10 +285,11 @@ pub(crate) fn drive(
         mut driven,
         mut still,
         hands,
+        flight,
     ) in &mut bikes
     {
         let broken = damage.map(|damage| damage.0).unwrap_or_default();
-        let top_speed = broken.top_speed() * lent.map_or(1.0, |lent| lent.0.top_speed());
+        let loan = lent.map(|lent| lent.0).unwrap_or_default();
         let forward = heading(transform);
         let right = *transform.right();
         let current = velocity.dot(forward);
@@ -292,11 +299,12 @@ pub(crate) fn drive(
         let ride = match asked {
             Some(_) => Handling::OTHERS,
             // The turbo comes first, so a bad engine weakens it too.
-            None => turbo
-                .push(feel.with(fitted.copied().unwrap_or_default(), day.weather()))
+            None => engine
+                .drives(feel.with(fitted.copied().unwrap_or_default(), day.weather()), current)
                 .with_braking(load * broken.braking())
                 .with_hands(hands_of_the_driver)
-                .with_pickup(broken.pickup()),
+                .with_pickup(broken.pickup() * loan.pickup())
+                .with_top_speed(broken.top_speed() * loan.top_speed()),
         };
         let ride = match movers.iter().next().filter(|_| asked.is_none()) {
             Some(moves) => moving::loaded(ride, moves.on_the_rack()),
@@ -305,6 +313,7 @@ pub(crate) fn drive(
         .through_grass(ground.grass(transform.translation))
         .uphill(shape.0.steep_with_banks(x, z, (forward.x, forward.z)))
         .on_ground(grip);
+        let ride = flight.map_or(ride, |flight| flight.hold(ride, *stance));
         let speed = match asked {
             Some(asked) => ride.speed_towards(current, asked.speed, asked.brakes, seconds),
             // It waits for whoever gets on or off.
@@ -315,7 +324,7 @@ pub(crate) fn drive(
             None => {
                 still.0 = 0.0;
                 let pull = if broken.chain_holds(time.elapsed_secs()) { 1.0 } else { 0.0 };
-                ride.next_speed(current, controls.throttle * pull * top_speed, seconds)
+                ride.next_speed(current, controls.throttle * pull, seconds)
             }
         };
         let steer = match (asked, hands) {
@@ -340,9 +349,13 @@ pub(crate) fn drive(
 }
 
 /// Lays both wheels on the ground. Only the pitch changes, so the bike never falls over.
-fn pitch(shape: Res<Shape>, time: Res<Time>, mut bikes: Query<&mut Transform, WithPhysics>) {
-    let blend = 1.0 - (-PITCH_RATE * time.delta_secs()).exp();
-    for mut bike in &mut bikes {
+fn pitch(
+    (shape, time, stance): (Res<Shape>, Res<Time>, Res<Stance>),
+    mut bikes: Query<(&mut Transform, Option<&Flight>), WithPhysics>,
+) {
+    for (mut bike, flight) in &mut bikes {
+        let rate = flight.map_or(PITCH_RATE, |flight| flight.levels(*stance, PITCH_RATE));
+        let blend = 1.0 - (-rate * time.delta_secs()).exp();
         let (yaw, pitch, _) = bike.rotation.to_euler(EulerRot::YXZ);
         let Vec3 { x, z, .. } = bike.translation;
         let ahead = heading(&bike);

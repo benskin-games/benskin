@@ -248,6 +248,7 @@ for i, (c, pts, name) in enumerate(R):
                 moved.add(len(out))
         extra = ", main = true" if name in P.C.get("MAIN", P.C.get("STRAIGHT", ())) else ""
         extra += ", paving = true" if (k in PAVED and c == 0) else ""
+        extra += ", walk = %.1f" % P.C["WALKS"][name] if name in P.C.get("WALKS", ()) else ""
         nm = name if name not in ("", "x") else ""
         out.append(
             '  { quarter = "%s", life = "%s", quality = %.2f%s, points = [%s] },%s'
@@ -284,6 +285,11 @@ print(
 )
 print("\n".join(out))
 print("]")
+if P.C.get("LAKE"):
+    print("\n# The shore of the lake, then the islands in it. The last point of each joins the first one.\nlake = [")
+    for shore in P.C["LAKE"]:
+        print("  [%s]," % ", ".join("[%.1f, %.1f]" % v for v in P.cat(shore + shore[:1], 8)[:-1]))
+    print("]")
 # the large power lines follow the best roads from one place of POWER to the next
 ways = {}
 for line in out:

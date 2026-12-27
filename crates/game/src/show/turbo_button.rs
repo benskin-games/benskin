@@ -2,13 +2,14 @@
 //! lies near the thumb that accelerates.
 
 use avian3d::prelude::LinearVelocity;
-use benskin_sim::riding::TOP_SPEED;
+use benskin_sim::riding::WIDE_OPEN;
 use bevy::prelude::*;
 
 use crate::{
     bike::Bike,
     bindings::Action,
     dashboard::{Dashboard, MapPlace},
+    gear_view,
     hud::{Learned, thumbs_need_the_corners},
     look::Device,
     on_foot::OnFoot,
@@ -26,14 +27,16 @@ const INSET: f32 = 3.0;
 const FROM_THE_SIDE: f32 = 72.0;
 /// Under the hints for the thumbs, and above the bar of the system.
 const FROM_THE_BOTTOM: f32 = 20.0;
-/// Room for two digits, so that the bar never changes its size.
-const DIGITS: f32 = 30.0;
+/// Room for three digits, so that the bar never changes its size.
+const DIGITS: f32 = 44.0;
 /// How long the line of the speed is, and the one of the turbo after it.
 const SPEED: f32 = 56.0;
 const CHARGE: f32 = 30.0;
 const LINE: f32 = 5.0;
 /// How much of the colour an empty line keeps.
 const EMPTY: f32 = 0.25;
+/// How wide the whole bar is at most.
+const WIDTH: f32 = 260.0;
 /// From metres per second to kilometres per hour.
 const KMH: f32 = 3.6;
 
@@ -114,6 +117,7 @@ fn build(mut commands: Commands, assets: Res<AssetServer>) {
                 Name::new("Speed in words"),
                 children![(number, children![(Number, words("0", BODY))]), words("km/h", SMALL),]
             ),
+            gear_view::number(&assets),
             (
                 lines,
                 children![
@@ -147,12 +151,20 @@ fn show(
 }
 
 /// Whether the bar is on the left: beside the thumb that accelerates, or away from the small map.
-fn is_on_the_left(thumbs: bool, halves: Halves, dashboard: &Dashboard) -> bool {
+pub(crate) fn is_on_the_left(thumbs: bool, halves: Halves, dashboard: &Dashboard) -> bool {
     if thumbs {
         halves.swapped
     } else {
         dashboard.map && dashboard.map_place == MapPlace::BottomRight
     }
+}
+
+/// The part of the screen that the bar takes, for whatever must stay clear of it.
+pub(crate) fn bar_area(screen: Vec2, on_the_left: bool) -> Rect {
+    let size = Vec2::new(WIDTH, THUMB + 2.0 * INSET);
+    let left = if on_the_left { FROM_THE_SIDE } else { screen.x - FROM_THE_SIDE - size.x };
+    let corner = Vec2::new(left, screen.y - FROM_THE_BOTTOM - size.y);
+    Rect::from_corners(corner, corner + size)
 }
 
 fn place(
@@ -188,7 +200,7 @@ fn measure(
         return;
     }
     number.0 = now.to_string();
-    let share = (f32::from(now) / KMH / TOP_SPEED).min(1.0);
+    let share = (f32::from(now) / KMH / WIDE_OPEN).min(1.0);
     for (_, mut node) in lines.iter_mut().filter(|(full, _)| **full == Full::Speed) {
         node.width = percent(100.0 * share);
     }
@@ -215,9 +227,9 @@ mod tests {
     use super::*;
 
     #[test]
-    fn the_fastest_ride_has_two_digits() {
+    fn the_fastest_ride_has_three_digits() {
         assert_eq!((kmh(0.0), kmh(10.0)), (0, 36));
-        assert!(kmh(turbo::TOP_SPEED) < 100);
+        assert!(kmh(turbo::TOP_SPEED) < 1_000);
     }
 
     #[test]

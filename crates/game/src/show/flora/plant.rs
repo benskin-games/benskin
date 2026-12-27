@@ -11,6 +11,8 @@ use fastrand::Rng;
 
 use super::{portrait::Frame, sheet::Cell, span::Span};
 
+mod lathe;
+
 /// How far a tip moves in the wind, in metres, for each metre that a leaf stands away from its stem.
 const LEAF_BENDS: f32 = 0.10;
 /// How far a trunk moves for each metre of its height. It grows with the square of the height.
@@ -167,10 +169,11 @@ impl Plant {
         shades: [f32; 2],
         rng: &mut Rng,
     ) {
-        self.broad_twig((foot, tip), aside.normalize_or(Vec3::X), normals, paint, shades, rng);
+        self.picture((foot, tip, 0.0), aside.normalize_or(Vec3::X), normals, paint, shades, rng);
     }
 
-    /// The same, as many times as wide as its picture as `aside` is long.
+    /// A picture that is a plant of its own: its foot stands on the ground, at any height of the map. It is
+    /// as many times as wide as usual as `aside` is long.
     pub(super) fn broad_twig(
         &mut self,
         (foot, tip): (Vec3, Vec3),
@@ -180,10 +183,23 @@ impl Plant {
         shades: [f32; 2],
         rng: &mut Rng,
     ) {
+        self.picture((foot, tip, foot.y), aside, normals, paint, shades, rng);
+    }
+
+    /// The wind moves it more, the higher it is over the `ground`.
+    fn picture(
+        &mut self,
+        (foot, tip, ground): (Vec3, Vec3, f32),
+        aside: Vec3,
+        normals: [Vec3; 2],
+        paint: Paint,
+        shades: [f32; 2],
+        rng: &mut Rng,
+    ) {
         let up = tip - foot;
         let half = aside * up.length() / paint.cell.height() / 2.0;
         let when = rng.f32();
-        let moves = [bends(foot.y), bends(tip.y) + up.length() * LEAF_BENDS];
+        let moves = [bends(foot.y - ground), bends(tip.y - ground) + up.length() * LEAF_BENDS];
         let mut corner = |at: Vec3, across: f32, high: usize| {
             let place = paint.cell.place(across, high as f32);
             let out = half * (across - 0.5) * 0.6;

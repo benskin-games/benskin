@@ -6,6 +6,7 @@
 use crate::{
     Outcome,
     drink::Drunk,
+    region::Region,
     tariffs::{CheckpointTariffs, Durations},
     weather::Weather,
 };
@@ -134,6 +135,18 @@ impl Officer {
             ..0.4 => Self::Honest,
             ..0.7 => Self::Corrupt,
             _ => Self::Impostor,
+        }
+    }
+
+    /// The same for a check on this map. The town on the lake is out of the way, so almost everybody in
+    /// uniform there is a thief. A few honest officers stay: who always flees pays for it.
+    #[must_use]
+    pub fn picked_in(region: Region, roll: f32) -> Self {
+        match (region, roll) {
+            (Region::LakeTown, ..0.1) => Self::Honest,
+            (Region::LakeTown, ..0.15) => Self::Corrupt,
+            (Region::LakeTown, _) => Self::Impostor,
+            _ => Self::picked(roll),
         }
     }
 }

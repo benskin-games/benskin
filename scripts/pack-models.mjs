@@ -67,7 +67,11 @@ const NEVER_OPENED = [
   FINE_LIVING,
   new RegExp(`^models/(${ONLY_LIGHT.join("|")})\\.glb$`),
   // The detailed buildings show on a computer only: `detailed_on` in `show/town_look/detailed.rs`.
-  /^models\/building-.+-fine(-light)?\.glb$/,
+  /^models\/(building|beside|prop-sign)-.+-fine(-light\.glb|\.glb|\.jpg)$/,
+  // A phone keeps the fine vehicles, which have names of the same form.
+  /^models\/prop-(barrier|billboard|branch|cooking|drum|power-pole|road-divider|road-sign|traffic-cone|washing-line)-fine(-light\.glb|\.glb|\.jpg)$/,
+  // What stands on a terrace.
+  /^models\/prop-(bottle-crates|chair-[a-z]+|grill|parasol-[a-z]+|plastic-table)-fine(-light\.glb|\.glb|\.jpg)$/,
 ];
 
 /** Whether a phone needs this file or folder, given from the folder of the assets on. */

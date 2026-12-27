@@ -71,8 +71,14 @@ sand like the one of Kribi. The sea is as deep as a person about 7 metres out.
 The brown water of a river spreads in the green sea, further for a wide mouth. A line of foam shows where
 the two meet. `Waters::mouths` finds each mouth.
 
-Without rain, all water is level, 0.8 m under the ground. That keeps the shape of the ground simple, and a mirror
-for the water needs one height only.
+Without rain, all water is 0.8 m under the ground beside it. On level ground it is level too, and one mirror shows
+the houses in it.
+
+## Water on a slope
+
+On a hill or a [land](map.md#land), water, banks and bridges lie on the ground and lean with it
+(`Relief::cells`, `Relief::deck`). Water that falls by 5% or more is as wild as a shallow brook. It has no
+mirror. A river that starts on its map starts at a spring (`River::from_a_spring`): it gets deep over 24 m.
 
 ## The bridges
 
@@ -196,6 +202,31 @@ Banks and water have [their own limit](town-plan.md#limits) of triangles.
 4. Keep 1.5 m between the bank and each building. The map leaves out what stands in the water.
 5. Run `cargo test -p benskin-sim`. The tests check that rivers stay on the ground, end in the sea, and
    that no street turns off on a bridge.
+
+## The lake and its boardwalks
+
+Pied Sec stands over a lake. Its shore and its island are rings of points in `data/towns/lake-town.toml`.
+
+| Part | What it does | Where |
+|---|---|---|
+| `Lake` | Knows on a grid of 4 m how far each place is from the shore. The bank is 5 m wide, then mud, then a bed 2.3 m under the water | `water/lake.rs` |
+| Walks | A lane with `life = "stilts"` is a boardwalk wherever the ground under it is lower than the land: 2.5 m wide, or as wide as its `walk` says | `water/deck.rs` |
+| Landing stages | A boardwalk that ends over the water ends in 5 m by 5 m of planks, enough to turn a bike | `water/deck.rs` |
+| Yards | Each house over the water stands on its own deck, which touches its boardwalk | `water/deck.rs` |
+| Boards and edges | The decks, cut so that no two pieces lie over each other. The bike rides on them, and the player sees them | `water/deck/boards.rs` |
+| Boats | They lie beside the boardwalks and between the houses | `clutter/lagoon.rs` |
+| People | They stand and talk on the planks before the houses, where there is room | `townsfolk/haunts.rs` |
+
+A boardwalk has no rail. Whoever rides over its edge falls into deep water, and is back on the planks after
+2.4 seconds. It costs nothing. A place on the planks is safe when they go on for 0.6 m on every side
+(`play/deep_water.rs`). The lake does not rise after a rain.
+
+Checks only stand on the firm land beside the lake. In 85 of 100 of them, the man in uniform is an impostor
+(`Officer::picked_in`).
+
+`play/ground/decks.rs` makes the decks solid, `show/decks_view.rs` draws them and their posts, and
+`show/banks_view/lake.rs` draws the lake from far. Ask `Waters::has_a_stand` whether somebody can stand at
+a place, and `Waters::carries` whether a house can.
 
 ## The great river of the country
 

@@ -27,19 +27,22 @@ pub(crate) struct RidesOver;
 #[derive(Resource)]
 pub(crate) struct Over {
     laid: Laid,
+    /// How much higher the zero of the last map lies than that of this one, in metres.
+    rise: f32,
     kept: Mutex<HashSet<Entity>>,
 }
 
 impl Over {
     /// On the metres of the map `to`, for someone who comes from the map `from`.
     pub(super) fn between(from: Region, to: Region) -> Self {
-        Self { laid: from.laid().seen_from(to.laid()), kept: Mutex::default() }
+        let rise = from.zero() - to.zero();
+        Self { laid: from.laid().seen_from(to.laid()), rise, kept: Mutex::default() }
     }
 
     /// The same place on this map.
     pub(crate) fn place(&self, at: Vec3) -> Vec3 {
         let (x, z) = self.laid.out((at.x, at.z));
-        Vec3::new(x, at.y, z)
+        Vec3::new(x, at.y + self.rise, z)
     }
 
     /// The same place on this map, `x` before `z`.

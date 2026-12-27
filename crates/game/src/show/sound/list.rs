@@ -75,6 +75,26 @@ pub enum Sound {
     DogBark,
     /// A dog growls before it bites.
     DogGrowl,
+    /// Metal scrapes along metal.
+    CrashScrape,
+    /// Sheet metal folds.
+    CrashCrunch,
+    /// Metal, glass and pieces at once.
+    CrashSmash,
+    /// Planks break and fall.
+    CrashWood,
+    /// The bike hits a body.
+    CrashThud,
+    /// A goat runs away.
+    GoatFright,
+    /// Hens run away.
+    HensFright,
+    /// A zebu runs away.
+    ZebuFright,
+    /// A pig runs away.
+    PigFright,
+    /// People see a hard crash.
+    PeopleGasp,
 }
 
 /// What the bars play, one after the other.
@@ -94,7 +114,7 @@ pub(super) const TUNE_LEVEL: f32 = 0.45;
 /// Sounds whose volume the player sets together.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Group {
-    /// The bike, the hits, the voices and the dogs.
+    /// The bike, the hits, the voices and the animals.
     Effects,
     /// The street, the rain, the wind and the water.
     Street,
@@ -104,7 +124,7 @@ pub enum Group {
 
 impl Sound {
     /// Every sound.
-    pub const ALL: [Self; 35] = [
+    pub const ALL: [Self; 45] = [
         Self::EngineLow,
         Self::EngineMid,
         Self::StreetDay,
@@ -140,6 +160,16 @@ impl Sound {
         Self::ShoutHey,
         Self::DogBark,
         Self::DogGrowl,
+        Self::CrashScrape,
+        Self::CrashCrunch,
+        Self::CrashSmash,
+        Self::CrashWood,
+        Self::CrashThud,
+        Self::GoatFright,
+        Self::HensFright,
+        Self::ZebuFright,
+        Self::PigFright,
+        Self::PeopleGasp,
     ];
 
     /// Its file, without the folder and the ending.
@@ -181,6 +211,16 @@ impl Sound {
             Self::ShoutHey => "shout-hey",
             Self::DogBark => "dog-bark",
             Self::DogGrowl => "dog-growl",
+            Self::CrashScrape => "crash-scrape",
+            Self::CrashCrunch => "crash-crunch",
+            Self::CrashSmash => "crash-smash",
+            Self::CrashWood => "crash-wood",
+            Self::CrashThud => "crash-thud",
+            Self::GoatFright => "goat-fright",
+            Self::HensFright => "hens-fright",
+            Self::ZebuFright => "zebu-fright",
+            Self::PigFright => "pig-fright",
+            Self::PeopleGasp => "people-gasp",
         }
     }
 
@@ -214,6 +254,10 @@ impl Sound {
             Self::WarningTheft => 0.45,
             Self::ShoutMan | Self::ShoutWoman | Self::ShoutFright | Self::ShoutHey => 0.45,
             Self::DogBark | Self::DogGrowl => 0.45,
+            Self::CrashScrape | Self::CrashCrunch | Self::CrashSmash | Self::CrashWood => 0.75,
+            Self::CrashThud => 1.0,
+            Self::GoatFright | Self::PigFright => 0.35,
+            Self::HensFright | Self::ZebuFright | Self::PeopleGasp => 0.45,
             _ => TUNE_LEVEL,
         }
     }

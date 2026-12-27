@@ -6,6 +6,9 @@ use serde::Deserialize;
 use super::{Point, lane};
 use crate::map::{Life, Street};
 
+/// Half the width of a small boardwalk, in metres: two bikes just pass each other.
+const BOARDWALK: f32 = 1.25;
+
 /// A town file.
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -14,6 +17,9 @@ struct Drawn {
     /// The large power lines, each from its source to its end. All their points are corners of lanes.
     #[serde(default)]
     power: Vec<Vec<Point>>,
+    /// The shore of its lake, then the islands in it. The last point of each joins the first one.
+    #[serde(default)]
+    lake: Vec<Vec<Point>>,
 }
 
 /// What a town file says, ready for a map.
@@ -23,6 +29,8 @@ pub(super) struct Town {
     pub(super) lanes: Vec<Vec<Street>>,
     /// Its large power lines, the first ones from the power station.
     pub(super) power: Vec<Vec<Point>>,
+    /// The shore of its lake, then the islands in it.
+    pub(super) lake: Vec<Vec<Point>>,
 }
 
 /// One lane of it.
@@ -41,6 +49,9 @@ struct DrawnLane {
     /// Whether paving stones cover it.
     #[serde(default)]
     paving: bool,
+    /// Half the width of a boardwalk, in metres, where it is not [`BOARDWALK`].
+    #[serde(default)]
+    walk: Option<f32>,
     /// Its corners. Where another lane meets it, both have the same one.
     points: Vec<Point>,
 }
@@ -56,10 +67,13 @@ pub(super) fn town(file: &str) -> Result<Town, toml::de::Error> {
         let mut lane = lane(&it.points, it.quality, it.life);
         for street in &mut lane {
             (street.main, street.paving) = (it.main, it.paving);
+            if it.life == Life::Stilts {
+                street.half_width = it.walk.unwrap_or(BOARDWALK);
+            }
         }
         lane
     });
-    Ok(Town { lanes: laid.collect(), power: town.power })
+    Ok(Town { lanes: laid.collect(), power: town.power, lake: town.lake })
 }
 
 #[cfg(test)]

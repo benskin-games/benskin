@@ -37,9 +37,9 @@ use crate::{
 
 /// How long the picture takes to go dark before a gate, and to come back after it, in seconds.
 const FADES: f32 = 0.7;
-/// The work on the next map starts this far from the gate, in metres: 21 seconds on
-/// a full turbo. A computer needs 3 of them for a town, and a slow phone about 12.
-const PREPARED: f32 = 400.0;
+/// The work on the next map starts this far from the gate, in metres: 13 seconds of
+/// the fastest ride. A computer needs 3 of them for a town, and a slow phone about 12.
+const PREPARED: f32 = 600.0;
 
 /// When a system builds its part of a map. The parts of one follow each other, in the order of the
 /// schedules that start the game.
@@ -115,6 +115,10 @@ impl Journey {
     }
 }
 
+/// The player rode through a gate, and is on this map now. A game that opens on a map sends none.
+#[derive(Message, Debug, Clone, Copy, PartialEq, Eq)]
+pub struct CameTo(pub Region);
+
 /// A map with all the parts that another thread makes.
 type Prepared = (Land, Ready);
 
@@ -141,11 +145,12 @@ impl Plugin for TravelPlugin {
             // Who is on the street of a game depends on its seed and on its map.
             .configure_sets(OpenGame, (ReadSeeds, GoThere).chain())
             .init_schedule(RidesOver)
+            .add_message::<CameTo>()
             .init_resource::<SkyTurn>()
             .add_systems(Update, over::turn_the_sky)
             .add_systems(PreUpdate, (change_the_map.run_if(is_dark), ride_over).chain())
             .add_systems(FixedUpdate, (prepare, leave, pass_time).chain().before(bike::drive))
-            .add_plugins(nights::plugin);
+            .add_plugins((nights::plugin, villages::plugin));
     }
 }
 
@@ -320,6 +325,10 @@ fn go_to(world: &mut World, ((map, relief), ready): Prepared, arrives: Arrives) 
         world.run_schedule(schedule);
     }
     world.remove_resource::<Ready>();
+    if matches!(arrives, Arrives::From(_) | Arrives::Over(_)) {
+        let region = world.resource::<Town>().0.region;
+        world.write_message(CameTo(region));
+    }
     info!("the player is on the map {} now", world.resource::<Town>().0.region.key());
 }
 
@@ -362,6 +371,7 @@ mod lands;
 pub(crate) mod nights;
 mod over;
 mod ready;
+mod villages;
 pub(crate) use lands::start_after;
 use lands::{Land, land_after};
 pub use lands::{asked_region, land, start_on};
@@ -369,6 +379,7 @@ use nights::Today;
 pub(crate) use over::{Over, RidesOver, SkyTurn};
 use ready::{Kinds, Ready};
 pub(crate) use ready::{MakesAhead, OfAMap, ThisMap};
+pub use villages::RodeInto;
 
 #[cfg(test)]
 mod tests;

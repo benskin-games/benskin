@@ -25,6 +25,7 @@ use benskin::{
     crossing::{CrossingPlugin, Crossings},
     crossing_view::CrossingViewPlugin,
     daylight,
+    decks_view::DecksViewPlugin,
     driver_view::DriverViewPlugin,
     floored_view::FlooredViewPlugin,
     focus_view::FocusViewPlugin,
@@ -56,6 +57,7 @@ use benskin::{
     riders_view::RidersViewPlugin,
     runaway_view::RunawayViewPlugin,
     show::dam_view::DamViewPlugin,
+    stand_up::StandUpViewPlugin,
     strays::StraysPlugin,
     street_people::StreetPeoplePlugin,
     theft::TheftPlugin,
@@ -135,7 +137,7 @@ fn bench() -> Result<AppExit, Box<dyn std::error::Error>> {
                 GrovesViewPlugin,
                 BeyondPlugin,
             ),
-            (FoundationsPlugin, DamViewPlugin),
+            (FoundationsPlugin, DecksViewPlugin, DamViewPlugin),
             PropsViewPlugin,
             PurseViewPlugin,
             RunawayViewPlugin,
@@ -143,7 +145,7 @@ fn bench() -> Result<AppExit, Box<dyn std::error::Error>> {
             PoliceViewPlugin,
             WalkingPlugin,
             (PuffsViewPlugin, AirWavePlugin),
-            (DriverViewPlugin, FootDownViewPlugin),
+            (DriverViewPlugin, FootDownViewPlugin, StandUpViewPlugin),
             (PassengerViewPlugin, ClimbingViewPlugin),
         ))
         .add_plugins((

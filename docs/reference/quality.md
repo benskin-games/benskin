@@ -24,6 +24,14 @@ A browser on a computer counts as a browser. The code asks for the level, never 
 Some graphics chips do not offer 2 samples: Medium then turns
 anti-aliasing off. Where a chip does not offer 8, Full takes 4.
 
+## The sides of the far houses
+
+A far house has about 30 triangles, on every level. It still shows its doors, its windows, its goods and
+its rust, for it wears pictures of its own model. When a model loads, another thread paints its four
+walls and its roof from it: `show/soup/facade.rs`. All pictures share one sheet: two layers
+of 2,048 by 2,048 texels, in `show/town_view/facades.rs`. The look at half distance wears the same
+pictures, so the house keeps its face when the player comes. When the sheet is full, the next models keep plain colours.
+
 ## The shade of the sun
 
 By day, everything that people built and every tree casts a shade on every level, also on Light. No
@@ -203,12 +211,24 @@ whole model:
 The pitches of a market stand side by side. There the whole food shows up to 4 m on Medium, 12 m on
 Strong and 20 m on Full. On Medium, its light copy shows up to 9 m.
 
+On Medium, houses on stilts and houses of boards change to their far look at 90 m, not 130 m. On a lake,
+nothing hides them. The whole model of a house on stilts shows up to 30 m.
+
 On Full, some buildings show a detailed model with a picture 4096 pixels wide. They do so at every distance, so
-nobody sees one change while they come closer. The whole model shows up to 45 m. It has up to 75,000 triangles,
-and 100,000 for a villa with the wall of its yard. Its light copy has 20,000, wears the same picture and shows
+nobody sees one change while they come closer. The model holds a picture 1024 pixels wide, which shows at once. The
+large one is in `<model>.jpg`. `show/town_view/large.rs` loads one to four of them at a time, the nearest
+first. So the memory to unpack them does not grow with the number of buildings. The whole model shows up to 45 m. It has up to 75,000 triangles.
+A villa with the wall of its yard has up to 100,000, and so has a building longer or higher than 20 m. The tests of
+`benskin-assets` check these limits. Its light copy has 20,000, wears the same picture and shows
 up to 880 m. The graphics card gets the picture squeezed to an eighth of its size. The lists are `DETAILED` and
 `TOGETHER` in `show/town_look/detailed.rs`, and the package of
 a phone leaves these files out.
+
+What people keep beside their houses has detailed models too, such as `beside-sand-fine.glb`. One model and one
+picture of 2048 pixels hold the whole group. The list is `BESIDE` in the same file.
+
+The signs, the poles, the cones and the other things of the street have them as well, such as
+`prop-sign-menu-fine.glb`. The list is `STREET`. A cone that flies off a bike keeps its look.
 
 The buildings of the university also have a light copy, which Least and Light show as their whole model.
 

@@ -8,6 +8,7 @@ use crate::{
     dashboard::{Dashboard, Item},
     finish::ModelDetail,
     fullscreen::Fullscreen,
+    gearbox::ManualGears,
     look::{LookChoice, LookSettings},
     quality::QualityPicker,
     settings::{Spoken, beside},
@@ -34,10 +35,12 @@ pub(super) enum Row {
     /// Opens [the overview of the controls](super::overview).
     Controls,
     Shakes,
+    /// Who shifts, where [the build offers it](crate::gearbox::OFFERED).
+    Gears,
 }
 
 impl Row {
-    pub(super) const ALL: [Self; 22] = [
+    pub(super) const ALL: [Self; 24] = [
         Self::Camera,
         Self::Picture,
         Self::Fullscreen,
@@ -58,8 +61,11 @@ impl Row {
         Self::Volume(Group::Radio),
         Self::Relief,
         Self::Round,
+        Self::Gears,
+        // The last one of the game, so one step up from the first.
         Self::Controls,
         Self::Shakes,
+        Self::Dashboard(Item::TownName),
     ];
 
     pub(super) fn label(self, language: Language) -> &'static str {
@@ -75,6 +81,7 @@ impl Row {
             Self::Round => ("Formes arrondies", "Rounder shapes"),
             Self::Shakes => ("Vibration de la manette", "Gamepad vibration"),
             Self::Controls => ("Commandes", "Controls"),
+            Self::Gears => ("Vitesses", "Gears"),
             Self::Dashboard(item) => return item.label(language),
             Self::Volume(group) => return group.label(language),
         };
@@ -136,6 +143,7 @@ pub(super) struct Choices<'w> {
     volumes: ResMut<'w, Volumes>,
     detail: ResMut<'w, ModelDetail>,
     shakes: ResMut<'w, Shakes>,
+    gears: ResMut<'w, ManualGears>,
 }
 
 impl Choices<'_> {
@@ -158,6 +166,8 @@ impl Choices<'_> {
             Row::Shakes if self.shakes.0 => name("Oui", "On"),
             Row::Shakes => name("Non", "Off"),
             Row::Controls => name("Voir", "See"),
+            Row::Gears if self.gears.0 => name("Manuelles", "Manual"),
+            Row::Gears => name("Automatiques", "Automatic"),
             Row::Dashboard(item) => self.dashboard.value(item, language),
             Row::Volume(group) => percent_of(self.volumes.of(group)),
             Row::Relief => {
@@ -200,6 +210,7 @@ impl Choices<'_> {
             Row::Relief => self.detail.relief = beside(&ASKED, self.detail.relief, forward),
             Row::Round => self.detail.round = beside(&ASKED, self.detail.round, forward),
             Row::Shakes => self.shakes.0 = !self.shakes.0,
+            Row::Gears => self.gears.0 = !self.gears.0,
             // `drive` opens its page.
             Row::Controls => {}
         }

@@ -14,7 +14,7 @@ impl Look {
     /// posts of lamps and wires are too thin. A pole can fall too, so it is in no mesh of the far town.
     pub(crate) fn shows_from_afar(self) -> bool {
         !matches!(
-            self,
+            self.plain(),
             Self::Building(
                 BuildingKind::Display | BuildingKind::SchoolBell | BuildingKind::Stretcher,
                 _,
@@ -199,7 +199,12 @@ impl Look {
             let (whole, middle) = if level == Level::Least { (3.0, 28.0) } else { (3.5, 30.0) };
             return Reach { whole, middle };
         }
-        if matches!(self, Self::Detailed(..)) {
+        if matches!(self, Self::OffATerrace(_)) {
+            // A chair is too small for the reach of a house.
+            let Reach { middle, .. } = self.plain().reach_from_afar(level);
+            return Reach { middle, ..super::detailed::REACH };
+        }
+        if self != self.plain() {
             return super::detailed::REACH;
         }
         if self.is_spread_goods() {
@@ -334,6 +339,7 @@ impl Look {
             )
         );
         let is_stall = matches!(self, Self::Building(BuildingKind::Stall, _));
+        let is_on_stilts = matches!(self, Self::Building(BuildingKind::StiltHouse, _));
         let is_pole = matches!(self, Self::Object(ObjectKind::PowerPole | ObjectKind::BrokenLamp));
         match (level, self.is_small()) {
             // Two of them can face each other across a street, with 2,000 triangles each, and two
@@ -353,6 +359,8 @@ impl Look {
             // Many of them stand close together, with up to 4,500 triangles each.
             (Level::Medium, true) => Reach { whole: 20.0, middle: 85.0 },
             (Level::Medium, false) if is_stall => Reach { whole: 20.0, middle: 130.0 },
+            // On a lake nothing stands in front of the houses, so many show at once.
+            (Level::Medium, false) if is_on_stilts => Reach { whole: 30.0, middle: 90.0 },
             // Close by, a house has 12,000 triangles.
             (Level::Medium, false) => Reach { whole: 42.0, middle: 130.0 },
             (Level::Strong, true) => Reach { whole: 80.0, middle: 250.0 },

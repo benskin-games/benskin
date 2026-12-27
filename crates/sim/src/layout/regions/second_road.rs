@@ -6,6 +6,7 @@
 use super::{Area, Field, Gate, Plan, Point, Region, Standing, Zone, ground_beside, lane};
 use crate::{
     map::{BuildingKind, Crop, Hill, Layout, Life, Place, PlaceKind, Street},
+    region::RoadVillage,
     soil::Soil,
 };
 
@@ -47,6 +48,12 @@ const THIRD: [Point; 6] = [
 const VILLAGES: [Area; 2] = [
     Area { low: (430.0, -640.0), high: (710.0, -260.0) },
     Area { low: (-590.0, -100.0), high: (-370.0, 260.0) },
+];
+
+/// The names of the villages: the cattle of the first one, and the baobab of the second one.
+pub(super) const NAMED: [RoadVillage; 2] = [
+    RoadVillage { name: "Grandes Cornes", area: VILLAGES[0] },
+    RoadVillage { name: "Vieille Ombre", area: VILLAGES[1] },
 ];
 
 /// The hills. No two of them overlap, so each one is as steep as it says.
@@ -142,6 +149,7 @@ pub(super) fn plan() -> Plan {
         kiosk: None,
         workshop: None,
         hills: HILLS.map(|(middle, radius, height)| Hill { middle, radius, height }).to_vec(),
+        land: None,
         rivers: Vec::new(),
     }
 }

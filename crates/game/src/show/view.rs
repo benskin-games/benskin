@@ -25,7 +25,9 @@ use crate::{
     riders::TaxiLook,
     runaway::Runner,
     settings_page::{self, PageInput},
-    show::{hard_edges::HardEdgesPlugin, plain_film::PlainFilmPlugin},
+    show::{
+        hard_edges::HardEdgesPlugin, plain_film::PlainFilmPlugin, shared_note::SharedNotePlugin,
+    },
     sky::SkyPlugin,
     small::SmallPlugin,
     textures::TextureTier,
@@ -45,6 +47,7 @@ mod joined;
 mod jolt;
 mod leaps;
 mod looks;
+mod mouse;
 mod seen_ground;
 mod smooth_ground;
 
@@ -52,11 +55,11 @@ use ahead::{see_as_far_as_the_level, shape_the_roads_ahead};
 pub(crate) use camera::follow;
 use camera::{look_around, spawn_camera};
 use dressing::{dress_the_ground, dress_the_map, join_the_far_look, prepare_the_ground};
-pub(crate) use ground_mesh::{earth_mesh, show_slope};
+pub(crate) use ground_mesh::{earth_mesh, hill_slope, show_slope};
 #[cfg(test)]
 pub(crate) use input::keyboard_controls;
 use input::{WasUsed, read_input};
-use joined::{join_the_distance, join_the_outlines};
+use joined::{Making, join_the_distance, join_the_outlines};
 pub(crate) use looks::{SHORE, body_mesh, matte, painted};
 use looks::{add_look, dress_clients, dress_puddles, pool};
 pub(crate) use seen_ground::SeenGround;
@@ -113,6 +116,7 @@ impl Plugin for ViewPlugin {
             .insert_resource(Pools { mesh: pool, material: puddle })
             .add_plugins(StreamingPlugin::<StandardMaterial>::new(TextureTier::Low.config()))
             .init_resource::<CameraLook>()
+            .init_resource::<Making>()
             .init_resource::<CameraMode>()
             .init_resource::<LookInput>()
             .init_resource::<LookSettings>()
@@ -125,16 +129,17 @@ impl Plugin for ViewPlugin {
                 GroundPhotosPlugin,
                 HardEdgesPlugin,
                 PlainFilmPlugin,
+                SharedNotePlugin,
                 FoldsPlugin,
             ))
             .init_resource::<jolt::Jolt>()
             .add_systems(Startup, spawn_camera)
             .add_systems(
                 PreUpdate,
-                read_input
+                (read_input.run_if(settings_page::riding), mouse::share_with_the_page)
+                    .chain()
                     .after(bevy::input::InputSystems)
-                    .after(PageInput)
-                    .run_if(settings_page::riding),
+                    .after(PageInput),
             )
             .makes_ahead::<dressing::FarGrounds>()
             .makes_ahead::<ground_look::Covers>()

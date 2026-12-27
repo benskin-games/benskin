@@ -10,7 +10,7 @@ The code is in `crates/game/src/show/town_view`.
 | Moment | What happens |
 |---|---|
 | Before the player sees the map | Everything that shows within 700 m comes, and so do the plants. The picture is dark and the ride waits, for a minute at most |
-| During the ride | A model comes 150 m before anybody can see it. The nearest comes first, and six load at a time |
+| During the ride | A model comes 180 m before anybody can see it. The nearest comes first, and six load at a time |
 | Later | A model goes when the last thing that shows it is 100 m farther than that |
 | Behind [a gate](town-plan.md#open-gates) | What the new map does not have goes. The picture stays as it is |
 | Behind a gate, when the next map was not ready | What the new map does not have goes. The picture stays dark until the first models are there |
@@ -60,7 +60,7 @@ Other threads make the models, so the ride goes on.
 
 ## The next map
 
-A thread of its own makes the next map while the player is less than 400 m from the gate. It makes the
+A thread of its own makes the next map while the player is less than 600 m from the gate. It makes the
 ground, the power lines, the places of the police and everything else that takes long. The frame that
 changes the map only puts them in place. `just gates` rides through a gate and prints how long its frames take.
 With `--pictures <folder>` it takes pictures just before and after that frame, and counts their triangles
@@ -70,7 +70,7 @@ To add such a part, give it `OfAMap`, name it with `makes_ahead`, and ask `ThisM
 that builds the map. A part depends on the map alone. What also depends on the game, such as the homes of
 the animals, comes a little later and a few at a time.
 
-The models that show first on the next map load while the player is less than 300 m from the gate.
+The models that show first on the next map load while the player is less than 380 m from the gate.
 
 The picture never goes dark at [a gate](town-plan.md#open-gates) when the next map is ready. The ground and the far houses
 of the last map stay until the next map has made its own, which takes 60 frames or more. The code is in

@@ -411,6 +411,16 @@ One number from 0 to 1 says how good a road is. The ground reads it. A low numbe
 ruts, rougher earth, less asphalt and more holes. Between two streets that follow each other, it
 changes over 40 metres.
 
+## Highways
+
+The roads from one town to the next are smooth tar from side to side, without a hole or a rut. A bike at
+its top speed keeps its wheels on the ground there. `crates/sim/src/map/highway.rs` has the rule: each lane
+with asphalt that goes through a gate is a highway, from its start to its end. So a road gets better 40 metres
+before it leaves a town. The lanes in the villages, the old tracks over the hills and the path into the forest stay as bad as they were.
+
+The `quality` of a highway still changes with the nights. It decides what a client pays and how often the police
+check, as on every street. The ground does not read it.
+
 ## Speed bumps
 
 `Map::first` lists them. Both kinds go from one side of the road to the other.
@@ -428,24 +438,16 @@ makes both, and `crates/game/src/show/bumps_view.rs` draws them.
 
 A `Hill` in `Map::hills` is round, with a middle, a radius and a height. It lifts the streets with
 their bumps and holes, the land between them, and whoever stands or rides there.
-The large town has six:
-
-| Middle, `x`, `z` | Radius | Height | Where |
-|---|---|---|---|
-| -281, -386 | 165 m | 12 m | The hill quarter, in `crates/sim/src/layout/quarters/hill.rs` |
-| 45, -580 | 115 m | 5.7 m | The boulevard to the bus station. This one and those below are in `crates/sim/src/layout/hills.rs` |
-| 740, -640 | 125 m | 6.5 m | The housing estate |
-| -640, 0 | 95 m | 3.9 m | In the west, beyond the old quarter |
-| 590, 300 | 95 m | 3.9 m | East of the stadium |
-| 180, 560 | 95 m | 3.9 m | South of the market |
+The large town has one, 12 m high, with a radius of 165 m around -281, -386: the hill quarter, in
+`crates/sim/src/layout/quarters/hill.rs`. Its plateaus are [land](#land).
 
 - It is steepest half way up: 1.5 times its height divided by its radius. No hill is steeper than
   `Hill::STEEPEST`, which is 12%.
 - Uphill, a bike pulls harder in a lower gear, and wins back 60% of what the slope takes. So a tired
   engine still starts there. The bank of a brook counts as a slope, so high grass
   on it stops nobody. The bumps of a road do not count as a hill.
-- A hill that reaches any water would leave a step there. In the large town, so would a hill at the edge
-  of the ground: its bank is level.
+- Water on a hill runs down with it, and so do its banks and bridges. In the large town, a hill at the edge
+  of the ground would leave a step: the bank there is level.
 - A building on a hill stands as high as the ground at its front, so its door is free. A base of stones
   fills what is open under its lower side, and the hill covers the foot of its upper side.
 - In the large town, the hill of the hill quarter is the roundest. On a rounder one, the pieces of the
@@ -454,6 +456,22 @@ The large town has six:
 - Nobody lays goods beside the road where a hill is steep.
 - Where the ground of the large town falls more than 10 cm under a house, only a `HillHouse` stands. Its
   model has a base and stairs of its own, and stands by the first step of those.
+
+## Land
+
+The mountain town, the market town and the village in the forest have a `Land` in `Map::land`. It is the
+ridges and valleys under the whole map. The brooks of the map shape them.
+[Shape the land of a map](../how-to/shape-the-land.md) says how to make one.
+
+The large town stands in the plain at the sea. Its land in `data/relief/large-town.toml` has five low plateaus of
+3 to 6 m between the rivers, with level tops. The market place, the main street and the edge of the ground stay in
+the plain.
+
+- The houses of a town stand up to about 70 m above each other. No street climbs by more than about 10%.
+- It is a grid of heights 20 m apart. Between them the ground is round everywhere, so the pieces of the roads
+  meet.
+- Each map counts heights from its own zero, and `Region::zero` says how high that is above the sea. Whoever
+  rides through a gate keeps the same height above the ground.
 
 ## Grass
 
