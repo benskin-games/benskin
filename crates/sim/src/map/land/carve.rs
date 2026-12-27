@@ -3,7 +3,7 @@
 //!
 //! It only adds, multiplies and takes square roots, so each machine makes the same ground.
 
-use serde::{Deserialize, Deserializer, de::Error};
+use serde::Deserialize;
 
 use super::STEP;
 use crate::relief::noise;
@@ -31,7 +31,7 @@ pub(super) struct Drawn {
     /// The height above the sea that is zero on the map.
     zero: f32,
     /// How high its hills stand over their valleys, as a share of old ones.
-    #[serde(default = "old", deserialize_with = "over_zero")]
+    #[serde(default = "old")]
     flanks: f32,
     /// Makes a plain and plateaus out of its hills.
     terrace: Option<Terrace>,
@@ -45,12 +45,6 @@ pub(super) struct Drawn {
 /// The share of old hills.
 fn old() -> f32 {
     1.0
-}
-
-/// Refuses a share that would divide by zero.
-fn over_zero<'de, D: Deserializer<'de>>(file: D) -> Result<f32, D::Error> {
-    let share = f32::deserialize(file)?;
-    if share > 0.0 { Ok(share) } else { Err(D::Error::custom("flanks must be over zero")) }
 }
 
 /// A plain at zero up to one height of the hills, and a level plateau, so many metres high, from another.
@@ -96,6 +90,13 @@ struct Piece {
 }
 
 impl Drawn {
+    /// Without what would divide by zero.
+    pub(super) fn is_sound(&self) -> bool {
+        self.flanks > 0.0
+            && self.terrace.is_none_or(|terrace| terrace.to > terrace.from)
+            && self.level.iter().all(|level| level.over > 0.0)
+    }
+
     /// How many heights stand side by side, and one behind the other.
     pub(super) fn size(&self) -> (usize, usize) {
         let count = |low: f32, high: f32| ((high - low) / STEP).max(0.0) as usize + 1;
@@ -228,15 +229,15 @@ fn round_off(heights: &mut Vec<f32>, columns: usize) {
     const PLAIN: f32 = 0.03;
     let last = heights.len() - 1;
     for beside in [1, columns].repeat(4) {
-        let is_end =
-            |at: usize| beside == 1 && (at.is_multiple_of(columns) || at % columns == columns - 1);
+        let is_end = |at: usize| match beside {
+            1 => at.is_multiple_of(columns) || at % columns == columns - 1,
+            _ => at < columns || at + columns > last,
+        };
         let mean = |at: usize| {
             if is_end(at) {
                 return heights[at];
             }
-            let (one, other) =
-                (heights[at.saturating_sub(beside)], heights[(at + beside).min(last)]);
-            (one + 2.0 * heights[at] + other) / 4.0
+            (heights[at - beside] + 2.0 * heights[at] + heights[at + beside]) / 4.0
         };
         *heights = (0..=last).map(mean).collect();
     }
@@ -280,4 +281,19 @@ fn cut_what_is_steep(heights: &mut [f32], columns: usize) {
 fn away(from: Place, to: Place) -> f32 {
     let (x, z) = (to.0 - from.0, to.1 - from.1);
     (x * x + z * z).sqrt()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::round_off;
+
+    #[test]
+    fn rounding_keeps_a_slope_up_to_every_edge() {
+        let slope = |at: usize| 1.0 + (at % 5) as f32 + (at / 5) as f32;
+        let mut heights: Vec<f32> = (0..30).map(slope).collect();
+        round_off(&mut heights, 5);
+        for (at, height) in heights.iter().enumerate() {
+            assert!((height - slope(at) + 0.03).abs() < 1e-4, "{height} at {at}");
+        }
+    }
 }

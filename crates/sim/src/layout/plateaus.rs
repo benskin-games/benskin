@@ -14,6 +14,8 @@ pub(super) static PLATEAUS: LazyLock<Option<Land>> = LazyLock::new(|| Land::draw
 
 #[cfg(test)]
 mod tests {
+    use std::collections::BTreeSet;
+
     use super::*;
     use crate::{
         map::{Hill, Map},
@@ -53,6 +55,59 @@ mod tests {
                 let (x, z) = (from.0 + (to.0 - from.0) * share, from.1 + (to.1 - from.1) * share);
                 assert!(relief.lifted(x, z).abs() < 1e-6, "at {x}, {z}");
             }
+        }
+    }
+
+    /// The squares of the ground that are on a plateau, one list for each of them.
+    fn tops(map: &Map) -> Vec<Vec<(i16, i16)>> {
+        let is_up = |(x, z): (i16, i16)| map.lifts(f32::from(x), f32::from(z)) > 1.0;
+        let mut left: BTreeSet<_> = (-840..1260)
+            .step_by(20)
+            .flat_map(|x| (-1240..800).step_by(20).map(move |z| (x, z)))
+            .filter(|at| is_up(*at) && map.hills.iter().all(|hill| !is_on(hill, *at)))
+            .collect();
+        let mut tops = Vec::new();
+        while let Some(first) = left.pop_first() {
+            let mut top = vec![first];
+            let mut at = 0;
+            while let Some(&(x, z)) = top.get(at) {
+                let around = [(x + 20, z), (x - 20, z), (x, z + 20), (x, z - 20)];
+                top.extend(around.into_iter().filter(|it| left.remove(it)));
+                at += 1;
+            }
+            tops.push(top);
+        }
+        tops
+    }
+
+    fn is_on(hill: &Hill, (x, z): (i16, i16)) -> bool {
+        (f32::from(x) - hill.middle.0).hypot(f32::from(z) - hill.middle.1) < hill.radius
+    }
+
+    #[test]
+    fn a_street_climbs_every_plateau() {
+        let map = Map::first(21);
+        let tops = tops(&map);
+        assert_eq!(
+            tops.len(),
+            5,
+            "{:?}",
+            tops.iter().map(|it| (it[0], it.len())).collect::<Vec<_>>()
+        );
+        for top in tops {
+            let height = |at: &(i16, i16)| map.lifts(f32::from(at.0), f32::from(at.1));
+            let highest = top.iter().map(height).fold(0.0, f32::max);
+            let is_high = |(x, z): (f32, f32)| {
+                let square = |at: &(i16, i16)| {
+                    (f32::from(at.0) - x).abs().max((f32::from(at.1) - z).abs()) <= 10.0
+                };
+                map.lifts(x, z) > highest * 0.8 && top.iter().any(square)
+            };
+            let climbs = map.streets.iter().any(|street| {
+                (0..street.length() as u16 / 10)
+                    .any(|step| is_high(street.point(f32::from(step) * 10.0, 0.0)))
+            });
+            assert!(climbs, "no street climbs the plateau at {:?}", top[0]);
         }
     }
 

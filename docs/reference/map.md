@@ -464,7 +464,7 @@ ridges and valleys under the whole map. The brooks of the map shape them.
 [Shape the land of a map](../how-to/shape-the-land.md) says how to make one.
 
 The large town stands in the plain at the sea. Its land in `data/relief/large-town.toml` has five low plateaus of
-4 to 6 m between the rivers, with level tops. The market place, the main street and the edge of the ground stay in
+3 to 6 m between the rivers, with level tops. The market place, the main street and the edge of the ground stay in
 the plain.
 
 - The houses of a town stand up to about 70 m above each other. No street climbs by more than about 10%.
