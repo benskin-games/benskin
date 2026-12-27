@@ -135,7 +135,7 @@ fn fit(
     };
     let Some(size) = size else {
         if shown.is_some() {
-            commands.entity(eye).insert(RenderTarget::default());
+            commands.entity(eye).insert(RenderTarget::default()).remove::<ShadowLodOrigin>();
             camera.output_mode = CameraOutputMode::default();
             // The engine does not see that the camera paints on something else. It reads the size again when
             // the projection changes.
@@ -230,7 +230,7 @@ mod tests {
         };
         assert_eq!(change_to(100), (false, false));
         assert_eq!(change_to(75), (true, true));
-        assert!(!change_to(100).0, "a window needs no opaque picture");
+        assert_eq!(change_to(100), (false, false), "a window needs neither");
     }
 
     #[test]
