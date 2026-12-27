@@ -60,7 +60,7 @@ fn fit(
     choice: Res<QualityChoice>,
     window: Single<&Window, With<PrimaryWindow>>,
     mut images: ResMut<Assets<Image>>,
-    eye: Single<(Entity, Option<&RenderTarget>), Eye>,
+    eye: Single<(Entity, Option<&RenderTarget>, &mut Projection), Eye>,
     sheet: Query<Entity, With<Sheet>>,
     over: Query<Entity, With<OverTheScreen>>,
 ) {
@@ -69,7 +69,7 @@ fn fit(
     if screen.min_element() == 0 {
         return;
     }
-    let (eye, target) = *eye;
+    let (eye, target, mut projection) = eye.into_inner();
     let size = size_for(screen, short_side_on(*choice));
     let shown = match target {
         Some(RenderTarget::Image(image)) => Some((image.scale_factor, image.handle.clone())),
@@ -78,6 +78,9 @@ fn fit(
     let Some(size) = size else {
         if shown.is_some() {
             commands.entity(eye).insert(RenderTarget::default());
+            // The engine does not see that the camera paints on something else. It reads the size again when
+            // the projection changes.
+            projection.set_changed();
             sheet.iter().chain(&over).for_each(|it| commands.entity(it).despawn());
         }
         return;
@@ -123,7 +126,30 @@ fn fit(
 
 #[cfg(test)]
 mod tests {
+    use bevy::{ecs::system::RunSystemOnce, window::WindowResolution};
+
     use super::*;
+
+    #[test]
+    fn the_street_gets_all_its_pixels_back_when_the_player_picks_a_higher_level() {
+        let mut world = World::new();
+        world.init_resource::<Assets<Image>>();
+        let resolution = WindowResolution::new(2244, 1008);
+        world.spawn((Window { resolution, ..default() }, PrimaryWindow));
+        let eye = world.spawn((Camera3d::default(), Projection::default())).id();
+        let mut fits_on = |tier| {
+            world.insert_resource(QualityChoice { tier, platform: Platform::Phone });
+            world.clear_trackers();
+            world.run_system_once(fit).expect("there is a window and a camera");
+            let eye = world.entity(eye);
+            let is_small = matches!(eye.get::<RenderTarget>(), Some(RenderTarget::Image(_)));
+            (is_small, eye.get_ref::<Projection>().is_some_and(|it| it.is_changed()))
+        };
+        assert_eq!(fits_on(Quality::Low), (true, false));
+        // The engine reads the size of the new target only when the projection changes.
+        assert_eq!(fits_on(Quality::High), (false, true));
+        assert_eq!(fits_on(Quality::High), (false, false));
+    }
 
     #[test]
     fn a_large_screen_gets_a_smaller_picture_of_the_same_shape() {
