@@ -152,7 +152,9 @@ fn carries(place: vec4<f32>, tip: vec2<f32>, seconds: f32) -> vec2<f32> {
     let square = way / BUBBLE;
     let one = hash(fract(floor(square) / 256.0) * 256.0);
     let from_it = length(fract(square) - 0.3 - 0.4 * one.yz);
-    let bubble = (1.0 - smoothstep(0.22, 0.34, from_it)) * step(one.x, thick * 1.1);
+    // Fewer than half of the squares have one, of any size: full rows of squares look like a grid.
+    let wide = 0.5 + 0.5 * fract(one.x * 61.0);
+    let bubble = (1.0 - smoothstep(0.2, 0.34, from_it / wide)) * step(one.x, thick * 0.42);
     // The film between them has holes, or it would look like paint on a road.
     let film = thick * smoothstep(0.3, 0.7, noise(way * vec2(1.1, 5.0) + 13.0).x);
     let foam = mix(max(bubble * 0.8, film * 0.3), film * 0.4, smoothstep(0.25, 0.8, fwidth(square.y) + fwidth(square.x) * 0.3));

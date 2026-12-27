@@ -80,7 +80,7 @@ async fn in_detail(plain: Made, detailed: RawTextured) -> Made {
         smooth::round_off(mesh, ROUND);
     }
     let [.., far] = plain.meshes;
-    // The pictures of its sides are for the far look alone: the light copy has its own.
+    // Only the far look wears the pictures of the plain model: the light copy has its own.
     Made { meshes: [whole, light, far], middle: None, source: None, paint: Some(paint), ..plain }
 }
 
@@ -232,4 +232,26 @@ async fn with_its_texture(look: Look, raw: Option<RawTextured>, far: Soup) -> Ma
         made.rolling = Some(rolling);
     }
     made
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_detailed_building_keeps_its_own_light_copy() {
+        let boxes = |size| Soup::boxed(Vec3::ZERO, Vec3::splat(size), [1.0; 4]);
+        let mut plain = work::now(with_its_texture(None, boxes(1.0)));
+        plain.middle = Some(boxes(1.0));
+        let detailed = RawTextured {
+            whole: boxes(2.0).mesh(),
+            light: boxes(2.0).mesh(),
+            paint: StandardMaterial::default(),
+            picture: None,
+            rolling: None,
+        };
+        let made = work::now(in_detail(plain, detailed));
+        // `loading.rs` puts the middle shape in the place of the light copy.
+        assert!(made.middle.is_none(), "the plain model would take its place");
+    }
 }
