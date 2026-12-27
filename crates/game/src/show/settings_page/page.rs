@@ -209,7 +209,7 @@ impl Page {
         self.shows == Shows::FirstStart
     }
 
-    pub(super) fn covers_the_ride(&self) -> bool {
+    pub(crate) fn covers_the_ride(&self) -> bool {
         self.shows != Shows::Ride
     }
 
