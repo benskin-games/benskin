@@ -52,9 +52,9 @@ impl Waters {
         self.quays.iter().any(|quay| quay.area.distance(x, z) < Quay::WORKED_ON)
     }
 
-    /// Whether people built something over the ground here: a bridge or a quay.
+    /// Whether people built something over the ground here: a bridge, a quay or a deck.
     #[must_use]
     pub fn is_built_over(&self, x: f32, z: f32) -> bool {
-        self.bridge_at(x, z).is_some() || self.has_a_quay_at(x, z)
+        self.bridge_at(x, z).is_some() || self.has_a_quay_at(x, z) || self.has_a_deck_at(x, z)
     }
 }

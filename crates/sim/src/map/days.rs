@@ -76,7 +76,7 @@ impl Street {
     fn has_a_road_that_changes(&self) -> bool {
         !self.paving
             && !self.is_path()
-            && !matches!(self.life, Life::Ministries | Life::Hamlet | Life::Forest)
+            && !matches!(self.life, Life::Ministries | Life::Stilts | Life::Hamlet | Life::Forest)
     }
 
     /// The state of its road once it changed by this much. Nothing makes a road better than the best or

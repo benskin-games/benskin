@@ -118,9 +118,10 @@ valleys = [
   { flat = 3, heights = [73.2, 69.6, 67.0], points = [[1773, 837], [1779, 809], [1789, 782], [1806, 756], [1826, 730], [1840, 703], [1841, 675], [1829, 644], [1808, 612]] },
 ]
 
-# Where the ground is level: around the gate, and under what is large.
+# Where the ground is level: around the gates, and under what is large.
 level = [
   { at = [928, 322], radius = 72, height = 23.0 },  # the gate to the mountain town
+  { at = [-565, -812], radius = 100, height = 78.0 },  # the gate to the town on the lake
   { at = [138, 76], radius = 105 },  # the market
   { at = [640, 250], radius = 36 },  # the cattle market
   { at = [-250, -287], radius = 38 },  # the station

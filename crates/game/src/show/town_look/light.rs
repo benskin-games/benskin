@@ -339,6 +339,7 @@ impl Look {
             )
         );
         let is_stall = matches!(self, Self::Building(BuildingKind::Stall, _));
+        let is_on_stilts = matches!(self, Self::Building(BuildingKind::StiltHouse, _));
         let is_pole = matches!(self, Self::Object(ObjectKind::PowerPole | ObjectKind::BrokenLamp));
         match (level, self.is_small()) {
             // Two of them can face each other across a street, with 2,000 triangles each, and two
@@ -358,6 +359,8 @@ impl Look {
             // Many of them stand close together, with up to 4,500 triangles each.
             (Level::Medium, true) => Reach { whole: 20.0, middle: 85.0 },
             (Level::Medium, false) if is_stall => Reach { whole: 20.0, middle: 130.0 },
+            // On a lake nothing stands in front of the houses, so many show at once.
+            (Level::Medium, false) if is_on_stilts => Reach { whole: 30.0, middle: 90.0 },
             // Close by, a house has 12,000 triangles.
             (Level::Medium, false) => Reach { whole: 42.0, middle: 130.0 },
             (Level::Strong, true) => Reach { whole: 80.0, middle: 250.0 },
