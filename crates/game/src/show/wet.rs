@@ -6,13 +6,19 @@ use std::path::PathBuf;
 use benskin_sim::soil::MOST_SOILS;
 use bevy::{
     asset::{AssetPath, embedded_asset, embedded_path},
-    pbr::{ExtendedMaterial, MaterialExtension},
+    mesh::MeshVertexBufferLayoutRef,
+    pbr::{ExtendedMaterial, MaterialExtension, MaterialExtensionKey, MaterialExtensionPipeline},
     prelude::*,
-    render::render_resource::{AsBindGroup, ShaderType},
+    render::render_resource::{
+        AsBindGroup, RenderPipelineDescriptor, ShaderType, SpecializedMeshPipelineError,
+    },
     shader::{ShaderRef, load_shader_library},
 };
 
-use crate::{show::beams::Beams, soil_look::Look};
+use crate::{
+    show::{beams::Beams, dull_light::Dull},
+    soil_look::Look,
+};
 
 /// Any ground that can be wet.
 pub(crate) type Wet = ExtendedMaterial<StandardMaterial, Water>;
@@ -22,7 +28,10 @@ pub(crate) type Wet = ExtendedMaterial<StandardMaterial, Water>;
 ///
 /// The water on top of a material, and what covers the ground below it. `wet.wesl` reads it.
 #[derive(Asset, AsBindGroup, TypePath, Debug, Clone, Default)]
+#[bind_group_data(Dull)]
 pub(crate) struct Water {
+    /// Whether it has the cheaper light of a phone: `dull_light.rs`.
+    pub(crate) dull: Dull,
     #[uniform(100)]
     pub(crate) sheet: Sheet,
     #[uniform(100)]
@@ -104,6 +113,22 @@ impl MaterialExtension for Water {
     fn fragment_shader() -> ShaderRef {
         embedded(embedded_path!("wet.wesl"))
     }
+
+    fn specialize(
+        _: &MaterialExtensionPipeline,
+        pipeline: &mut RenderPipelineDescriptor,
+        _: &MeshVertexBufferLayoutRef,
+        key: MaterialExtensionKey<Self>,
+    ) -> Result<(), SpecializedMeshPipelineError> {
+        key.bind_group_data.tell(pipeline);
+        Ok(())
+    }
+}
+
+impl From<&Water> for Dull {
+    fn from(it: &Water) -> Self {
+        it.dull
+    }
 }
 
 /// Rain or dust in the air.
@@ -147,6 +172,7 @@ impl Plugin for WetPlugin {
                 load_shader_library!(app, "ground_parts.wesl");
                 load_shader_library!(app, "ground_stones.wesl");
                 load_shader_library!(app, "ground.wesl");
+                load_shader_library!(app, "plain_ground.wesl");
                 load_shader_library!(app, "runoff.wesl");
             }
             embedded_asset!(app, "wet.wesl");

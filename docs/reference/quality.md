@@ -74,6 +74,12 @@ Little light reaches the ground under a table, the corner of two walls, or the e
 darkens such places: `show/folds.rs`. It reads how far away each pixel is, so it draws nothing a second
 time and costs the processor nothing. No other level has it.
 
+## The cheaper light and ground of a phone
+
+On Light and Least, a cheaper light falls on the ground, the town and the plants: `show/dull_light.wesl`. It
+knows the sun, the sky, the ground and the lamps. Smooth things there no longer shine. The ground reads 6 pictures for each
+pixel in place of 12 or more, and leaves out small stones, moss and patches of tar: `show/plain_ground.wesl`.
+
 ## The finest ground
 
 On Full, the ground has more than on the other levels. [The kind of earth](soils.md#stones-moss-and-lawn) decides
@@ -121,7 +127,7 @@ never stands on a speed bump. The rules of the weather are the same on all level
 
 | Level | Moving water around the player | What the water mirrors |
 |---|---|---|
-| Least and Light | 128 by 128 cells of 10 cm | The sky. In a puddle, also the dark shape of a rider |
+| Least and Light | 64 by 64 cells of 20 cm | The sky. In a puddle, also the dark shape of a rider |
 | Medium and up | 256 by 256 cells of 6 cm | The real street and its riders, up to 32 m away |
 
 For the real mirror, the game draws the street a second time, from below. It does so while a puddle is

@@ -2,6 +2,7 @@
 // that it sees. `Plant::portrait` in `flora/plant.rs` writes the mesh, and `flora/portrait.rs` paints the
 // pictures. Everything else is the standard material.
 
+import benskin::show::dull_light::dull_light;
 import benskin::show::flora::breeze::{NOWHERE, blown, early, in_the_country, is_of_the_other, shows};
 import benskin::show::sun_map::{under_the_sun, without_needless_shadows};
 import bevy_pbr::render::{
@@ -111,7 +112,11 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     );
     pbr_input.flags = without_needless_shadows(pbr_input.flags, pbr_input.N);
     var out: FragmentOutput;
-    out.color = under_the_sun(apply_pbr_lighting(pbr_input), pbr_input, shade.x);
+@if(DULL)
+    let lit = dull_light(pbr_input);
+@if(!DULL)
+    let lit = apply_pbr_lighting(pbr_input);
+    out.color = under_the_sun(lit, pbr_input, shade.x);
     out.color = main_pass_post_lighting_processing(pbr_input, out.color);
     return out;
 }

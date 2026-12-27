@@ -203,7 +203,11 @@ pub fn add_game_plugins(app: &mut App, store: impl ports::TextStore) {
         kick_view::KickViewPlugin,
         // One call takes 15 plugins at most.
         (
-            (runaway_view::RunawayViewPlugin, cut::CutPlugin),
+            (
+                runaway_view::RunawayViewPlugin,
+                cut::CutPlugin,
+                show::hidden_street::HiddenStreetPlugin,
+            ),
             (purse_view::PurseViewPlugin, price_tag::PriceTagPlugin, show::asleep::AsleepPlugin),
             parts_view::PartsViewPlugin,
             police::PolicePlugin,

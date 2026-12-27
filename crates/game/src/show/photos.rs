@@ -73,15 +73,26 @@ impl Album {
             }));
         }
         let work = self.shrinking.take_if(|work| work.is_ready())?;
-        let depth_or_array_layers = self.names.len() as u32;
+        let mut data = work.finish();
+        let depth_or_array_layers = no_cube(&mut data, self.names.len()) as u32;
         let layers = Extent3d { width: side, height: side, depth_or_array_layers };
         let format = TextureFormat::Rgba8Unorm;
         let usage = RenderAssetUsages::RENDER_WORLD;
         let mut image = Image::new_uninit(layers, TextureDimension::D2, format, usage);
         image.texture_descriptor.mip_level_count = side.ilog2() + 1;
-        image.data = Some(work.finish());
+        image.data = Some(data);
         Some(image)
     }
+}
+
+/// OpenGL takes a picture with 6 square layers for a cube, or with a multiple of 6 for several, and the
+/// shader then reads something else. One empty layer more avoids that. Returns the number of layers.
+fn no_cube(data: &mut Vec<u8>, photos: usize) -> usize {
+    if photos == 0 || !photos.is_multiple_of(6) {
+        return photos;
+    }
+    data.resize(data.len() / photos * (photos + 1), 0);
+    photos + 1
 }
 
 /// Square photos of `side` texels, each followed by all its smaller copies.
@@ -128,6 +139,16 @@ mod tests {
         assert_eq!(all.len(), 2 * 21 * TEXEL);
         assert!(all[..21 * TEXEL].iter().all(|&it| it == 10));
         assert!(all[21 * TEXEL..].iter().all(|&it| it == 200));
+    }
+
+    #[test]
+    fn no_album_looks_like_a_cube() {
+        for (photos, layers) in [(1, 1), (5, 5), (6, 7), (7, 7), (12, 13)] {
+            let mut data = vec![9; photos * 21 * TEXEL];
+            assert_eq!(no_cube(&mut data, photos), layers);
+            assert_eq!(data.len(), layers * 21 * TEXEL);
+            assert!(data[..photos * 21 * TEXEL].iter().all(|&it| it == 9));
+        }
     }
 
     #[test]
