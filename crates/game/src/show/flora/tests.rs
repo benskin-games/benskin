@@ -19,6 +19,26 @@ fn a_plant_has_fewer_triangles_from_further_away() {
     }
 }
 
+/// The graphics chip leaves out each corner of a copy that is so far from where it shows. A wider
+/// triangle would keep a corner and show a long splinter.
+#[test]
+fn no_triangle_is_wider_than_the_shader_says() {
+    /// As `crates/sim/src/grove.rs` grows them.
+    const LARGEST_PLANT: f32 = 1.5;
+    let shader = include_str!("breeze.wesl");
+    let (_, after) = shader.split_once("const WIDEST: f32 = ").unwrap();
+    let widest: f32 = after.split_once(';').unwrap().0.parse().unwrap();
+    for look in plants() {
+        // The far copies of the groves only throw a shadow, so they always are hundreds of metres away.
+        for detail in [Detail::Best, Detail::Good, Detail::Some] {
+            let faces = grown(look, detail).unwrap().faces();
+            let edges = faces.iter().flat_map(|&[a, b, c]| [(a, b), (b, c), (c, a)]);
+            let most = edges.map(|(a, b)| a.xz().distance(b.xz())).fold(0.0, f32::max);
+            assert!(most * LARGEST_PLANT < widest, "{look:?} {detail:?}: {most} m");
+        }
+    }
+}
+
 #[test]
 fn a_plant_stands_on_the_ground_and_keeps_its_size() {
     for look in plants() {
