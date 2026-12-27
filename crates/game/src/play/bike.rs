@@ -41,7 +41,7 @@ use crate::{
 mod shape;
 
 use shape::collider;
-pub(crate) use shape::{collider_with_a_load, kind_of, slope_under, wheels};
+pub(crate) use shape::{collider_with_a_load, half_width, kind_of, slope_under, wheels};
 
 /// How long a held brake keeps the bike still before it reverses, in seconds.
 const STILL_BEFORE_REVERSE: f32 = 0.5;

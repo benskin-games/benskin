@@ -363,3 +363,23 @@ fn the_bench_of_a_tricycle_is_empty_where_the_picture_has_few_triangles() {
     assert!(count(|who| matches!(who, Model::Rider(_)), &mut people, world) >= 4);
     assert_eq!(count(|who| matches!(who, Model::Passenger(_)), &mut people, world), 0);
 }
+
+#[test]
+fn the_benches_follow_the_quality_that_the_player_picks_while_tricycles_drive() {
+    let mut app = start(DRIVES.len() as u8, |app| {
+        app.add_plugins(TricycleDriversPlugin)
+            .insert_resource(QualityChoice { tier: Quality::High, platform: Platform::Computer });
+    });
+    app.update();
+    let mut people = app.world_mut().query::<&Model>();
+    let mut on_benches = |app: &App| {
+        people.iter(app.world()).filter(|who| matches!(who, Model::Passenger(_))).count()
+    };
+    let all = on_benches(&app);
+    assert!(all >= 2, "{all}");
+    for (tier, expected) in [(Quality::Low, 0), (Quality::High, all)] {
+        app.world_mut().resource_mut::<QualityChoice>().tier = tier;
+        app.update();
+        assert_eq!(on_benches(&app), expected, "{tier:?}");
+    }
+}

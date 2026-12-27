@@ -178,6 +178,8 @@ pub struct ShopTariffs {
     pub scooter: i64,
     /// Another bike, long enough for six clients.
     pub giant: i64,
+    /// A tricycle with a roof and a bench for three clients.
+    pub keke: i64,
 }
 
 /// Money around a stolen bike.
@@ -225,8 +227,9 @@ impl Tariffs {
         if ![offices, villas, banks].iter().all(|share| (0.0..1.0).contains(share)) {
             return Err(TariffError::WrongVariation);
         }
-        let ShopTariffs { umbrella, padlock, finish, trail_bike, scooter, giant } = tariffs.shop;
-        if [umbrella, padlock, finish, trail_bike, scooter, giant]
+        let ShopTariffs { umbrella, padlock, finish, trail_bike, scooter, giant, keke } =
+            tariffs.shop;
+        if [umbrella, padlock, finish, trail_bike, scooter, giant, keke]
             .iter()
             .any(|price| price.is_negative())
         {

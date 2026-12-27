@@ -26,12 +26,21 @@ pub enum Item {
     Scooter,
     /// Another bike, long enough for six clients.
     Giant,
+    /// A tricycle with a roof and a bench for three clients.
+    Keke,
 }
 
 impl Item {
     /// Every object sold at the counter.
-    pub const ALL: [Self; 6] =
-        [Self::Umbrella, Self::Padlock, Self::Finish, Self::TrailBike, Self::Scooter, Self::Giant];
+    pub const ALL: [Self; 7] = [
+        Self::Umbrella,
+        Self::Padlock,
+        Self::Finish,
+        Self::TrailBike,
+        Self::Scooter,
+        Self::Giant,
+        Self::Keke,
+    ];
 
     /// Price of the object, in FCFA.
     #[must_use]
@@ -43,6 +52,7 @@ impl Item {
             Self::TrailBike => tariffs.trail_bike,
             Self::Scooter => tariffs.scooter,
             Self::Giant => tariffs.giant,
+            Self::Keke => tariffs.keke,
         }
     }
 
@@ -54,6 +64,7 @@ impl Item {
             Self::TrailBike => Some(BikeKind::Trail),
             Self::Scooter => Some(BikeKind::Scooter),
             Self::Giant => Some(BikeKind::Giant),
+            Self::Keke => Some(BikeKind::Keke),
         }
     }
 }
@@ -67,6 +78,7 @@ pub struct Kit {
     trail_bike: bool,
     scooter: bool,
     giant: bool,
+    keke: bool,
     rides: BikeKind,
 }
 
@@ -81,6 +93,7 @@ impl Kit {
             Item::TrailBike => self.trail_bike,
             Item::Scooter => self.scooter,
             Item::Giant => self.giant,
+            Item::Keke => self.keke,
         }
     }
 
@@ -94,6 +107,7 @@ impl Kit {
             Item::TrailBike => self.trail_bike = true,
             Item::Scooter => self.scooter = true,
             Item::Giant => self.giant = true,
+            Item::Keke => self.keke = true,
         }
         self.on(item.bike().unwrap_or(self.rides))
     }
@@ -119,17 +133,23 @@ impl Kit {
     }
 
     /// Whether an umbrella is open over the driver and the client. It opens by itself in the rain,
-    /// and closes after it.
+    /// and closes after it. Nobody opens one under a roof.
+    #[must_use]
+    pub fn opens_the_umbrella(self, weather: Weather) -> bool {
+        self.umbrella && !self.rides.has_a_roof() && weather == Weather::Rain
+    }
+
+    /// Whether this weather reaches neither the driver nor the client: an umbrella or a roof is over them.
     #[must_use]
     pub fn shelters_from(self, weather: Weather) -> bool {
-        self.umbrella && weather == Weather::Rain
+        self.opens_the_umbrella(weather) || (self.rides.has_a_roof() && weather == Weather::Rain)
     }
 
     /// Share of the grip that is left to the bike in this weather. A fast bike turns wider under an
     /// open umbrella, and a slow one feels nothing.
     #[must_use]
     pub fn grip(self, weather: Weather) -> f32 {
-        if self.shelters_from(weather) { GRIP_IN_THE_WIND } else { 1.0 }
+        if self.opens_the_umbrella(weather) { GRIP_IN_THE_WIND } else { 1.0 }
     }
 }
 
@@ -326,6 +346,17 @@ mod tests {
         assert_eq!(Item::Scooter.price(&tariffs.shop), tariffs.shop.scooter);
         assert_eq!(Item::TrailBike.price(&tariffs.shop), tariffs.shop.trail_bike);
         assert_eq!(Item::Giant.price(&tariffs.shop), tariffs.shop.giant);
+        assert_eq!(Item::Keke.price(&tariffs.shop), tariffs.shop.keke);
+    }
+
+    #[test]
+    fn a_roof_keeps_the_rain_away_and_no_umbrella_opens_under_it() {
+        for kit in [Kit::default(), Kit::default().with(Item::Umbrella)] {
+            let keke = kit.with(Item::Keke);
+            assert!(keke.shelters_from(Weather::Rain) && !keke.shelters_from(Weather::Dry));
+            assert!(!keke.opens_the_umbrella(Weather::Rain));
+            assert_eq!(keke.grip(Weather::Rain), 1.0, "the wind has no umbrella to pull on");
+        }
     }
 
     #[test]

@@ -383,7 +383,8 @@ in `crates/sim/src/cars.rs`.
 `DRIVES` in the same file lists what drives. The light levels show its first three or four, so tricycles drive from the
 medium level up. Beside the road, they stand on every level. One sees who sits on a tricycle:
 `crates/game/src/show/tricycle_drivers.rs` puts a driver on each one that drives, and two passengers in each kéké.
-On the medium level, the bench of a kéké is empty: three people have as many triangles as four cars.
+On the medium level, the bench of a kéké is empty: three people have as many triangles as four cars. The benches
+follow at once when the player picks another quality.
 There, a parked tricycle also shows its light copy from 14 metres on, and a car from 25 metres on.
 `just demo traffic tricycles` brings them in front of the bike.
 

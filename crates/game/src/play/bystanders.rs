@@ -13,7 +13,7 @@ use benskin_sim::{
 use bevy::prelude::*;
 
 use crate::{
-    bike::{self, Bike, Motorbike},
+    bike::{self, Bike, Fitted, Motorbike},
     client::Client,
     crossing::{self, RealBike, Scared},
     floor::Floor,
@@ -70,12 +70,14 @@ type OnFoot = (With<Bystander>, Without<Motorbike>);
 type Person =
     (Entity, &'static Bystander, &'static Transform, Option<&'static mut Astray>, Has<Floored>);
 type Bikes = (RealBike, Without<Bystander>);
+type Rides =
+    (Entity, &'static Transform, &'static LinearVelocity, Has<Bike>, Option<&'static Fitted>);
 
 /// Everyone looks at the bikes that come at them.
 fn meet(
     mut commands: Commands,
     things: Res<Things>,
-    bikes: Query<(Entity, &Transform, &LinearVelocity, Has<Bike>), Bikes>,
+    bikes: Query<Rides, Bikes>,
     mut people: Query<Person, OnFoot>,
     mut clients: Query<&mut Client>,
     (mut falls, mut scared): (MessageWriter<KnockedOver>, MessageWriter<Scared>),
@@ -84,11 +86,11 @@ fn meet(
         let at = place.translation.xz();
         // Whoever lies there only rolls aside.
         let can_fall = person.can_fall && !is_down;
-        let met = bikes.iter().find_map(|(bike, place, velocity, is_the_players)| {
+        let met = bikes.iter().find_map(|(bike, place, velocity, is_the_players, fitted)| {
             let seen = bystander::Bike {
                 at: place.translation.xz().into(),
                 velocity: velocity.xz().into(),
-                half_width: bike::SIZE.x / 2.0,
+                half_width: bike::half_width(bike::kind_of(fitted)),
                 half_length: bike::SIZE.z / 2.0,
             };
             Some((bike, velocity.length(), is_the_players, meets(&seen, at.into(), can_fall)?))

@@ -6,7 +6,9 @@ use benskin_sim::{
 };
 use bevy::prelude::*;
 
-use super::{AfterTheScene, Scene, Stage, Unit, place::before, ready::is_ready, unit};
+use super::{
+    AfterTheScene, Scene, Stage, Unit, bike::from_the_side, place::before, ready::is_ready, unit,
+};
 use crate::{
     bike::Bike,
     client::{self, Client, Passenger},
@@ -56,6 +58,10 @@ pub(super) const UNITS: &[Unit] = &[
         scene.kit = Kit::default().on(BikeKind::Giant);
         app.add_systems(Stage, five_more.in_set(AfterTheScene));
     }),
+    unit("three", "Three clients in the yellow tricycle", |app, scene| {
+        scene.kit = Kit::default().on(BikeKind::Keke);
+        app.add_systems(Stage, (two_more, from_the_side).in_set(AfterTheScene));
+    }),
     unit("moves", "Someone moves house, with a whole room", |app, scene| {
         brings(app, scene, Luggage::Household);
     }),
@@ -96,6 +102,15 @@ fn waits_at(app: &mut App, passenger: Passenger, (x, z): (f32, f32)) {
         };
     app.insert_resource(Traffic { clients: 1, ..Traffic::EMPTY })
         .add_systems(Stage, stand.in_set(AfterTheScene));
+}
+
+/// They sit beside the one who is there already, and go nowhere.
+fn two_more(mut commands: Commands, bike: Single<Entity, With<Bike>>) {
+    for (number, who) in [Passenger::Grandfather, Passenger::Businesswoman].into_iter().enumerate()
+    {
+        let sits = (client::seated(who), Seat::after(number + 1), Travels::default());
+        commands.spawn((sits, ChildOf(*bike)));
+    }
 }
 
 /// They sit behind the one who is there already, and go nowhere.

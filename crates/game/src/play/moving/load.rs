@@ -1,7 +1,7 @@
 //! The things themselves: on the rack, on the road and in front of a new home.
 
 use avian3d::prelude::Collider;
-use benskin_sim::moving::Piece;
+use benskin_sim::{bike_kind::BikeKind, moving::Piece};
 use bevy::prelude::*;
 
 use super::Moves;
@@ -176,25 +176,26 @@ pub(super) fn forget(
     }
 }
 
-/// A wide load touches what the bike alone would pass, and so does the end of a long bike.
+/// A wide load touches what the bike alone would pass, and so does the end of a long bike or the cabin of a
+/// tricycle.
 pub(super) fn widen(
     mut commands: Commands,
     bike: Single<(Entity, &Fitted), With<Bike>>,
     movers: Query<&Moves>,
-    mut now: Local<(Option<f32>, f32)>,
+    mut now: Local<(Option<f32>, BikeKind)>,
 ) {
     let wide = |moves: &Moves| {
         let widest = moves.on_the_rack.iter().map(|piece| piece.half_width());
         widest.fold(0.0, f32::max)
     };
     let (bike, fitted) = *bike;
-    let longer = fitted.0.rides().longer();
+    let kind = fitted.0.rides();
     let load = movers.iter().next().map(wide).filter(|&half| 2.0 * half > bike::SIZE.x);
-    let next = (load, longer);
+    let next = (load, kind);
     if *now != next {
         *now = next;
         let width = load.map_or(0.0, |half| 2.0 * half);
-        let collider: Collider = bike::collider_with_a_load(width, BEHIND, longer);
+        let collider: Collider = bike::collider_with_a_load(width, BEHIND, kind);
         commands.entity(bike).insert(collider);
     }
 }

@@ -31,6 +31,22 @@ const GIANT_SHAKEN: f32 = 0.05;
 const GIANT_SHARED: f32 = 0.85;
 /// How much further back its rear wheel is than on the usual bike, in metres.
 const GIANT_LONGER: f32 = 1.2;
+/// Share of the top speed that the tricycle has, and how much slower it starts and turns.
+const KEKE_TOP_SPEED: f32 = 0.5;
+const KEKE_PICKUP: f32 = 0.6;
+const KEKE_HANDS: f32 = 0.7;
+const KEKE_TURNING: f32 = 0.75;
+/// How much more its three small wheels feel of short grass.
+const KEKE_FEELS_GRASS: f32 = 1.4;
+/// How many clients sit on its bench, side by side.
+const KEKE_SEATS: usize = 3;
+/// Share of its braking that it loses with each client after the first.
+const KEKE_HEAVIER: f32 = 0.08;
+/// How much further back its rear axle is than on the usual bike, in metres.
+const KEKE_LONGER: f32 = 0.8;
+/// How wide its body is, and how wide a bike with two wheels is, in metres.
+const KEKE_WIDTH: f32 = 1.2;
+const BIKE_WIDTH: f32 = 0.6;
 
 /// The most clients that any bike of the player carries.
 pub const MOST_SEATS: usize = GIANT_SEATS;
@@ -47,11 +63,13 @@ pub enum BikeKind {
     Scooter,
     /// A bike of 3.2 m that welders made longer: slow and wide in a bend, with six places.
     Giant,
+    /// A yellow tricycle with a roof: slow, dry, and with a bench for three.
+    Keke,
 }
 
 impl BikeKind {
     /// Every kind of bike.
-    pub const ALL: [Self; 4] = [Self::Taxi, Self::Trail, Self::Scooter, Self::Giant];
+    pub const ALL: [Self; 5] = [Self::Taxi, Self::Trail, Self::Scooter, Self::Giant, Self::Keke];
 
     /// The name of the kind, as the command line and the saved game write it.
     #[must_use]
@@ -61,6 +79,7 @@ impl BikeKind {
             Self::Trail => "trail",
             Self::Scooter => "scooter",
             Self::Giant => "giant",
+            Self::Keke => "keke",
         }
     }
 
@@ -78,13 +97,44 @@ impl BikeKind {
             Self::Trail => Springs::OFF_ROAD,
             Self::Scooter => Springs::SMALL_WHEELS,
             Self::Giant => Springs::LONG,
+            Self::Keke => Springs::THREE_WHEELS,
         }
     }
 
     /// How many clients it carries behind the driver.
     #[must_use]
     pub fn seats(self) -> usize {
-        if self == Self::Giant { GIANT_SEATS } else { pair::SEATS }
+        match self {
+            Self::Taxi | Self::Trail | Self::Scooter => pair::SEATS,
+            Self::Giant => GIANT_SEATS,
+            Self::Keke => KEKE_SEATS,
+        }
+    }
+
+    /// How many of this many clients the police count as one too many on a bike, from the second one on. A
+    /// tricycle is built for all of its clients.
+    #[must_use]
+    pub fn crowd(self, clients: usize) -> usize {
+        if self == Self::Keke { clients.min(1) } else { clients }
+    }
+
+    /// Whether it has a roof. Rain reaches nobody under it.
+    #[must_use]
+    pub fn has_a_roof(self) -> bool {
+        self == Self::Keke
+    }
+
+    /// Whether it falls over when nobody holds it. It leans in a bend, and stands on its stand or on a
+    /// foot.
+    #[must_use]
+    pub fn balances(self) -> bool {
+        self != Self::Keke
+    }
+
+    /// How wide it is behind the driver, in metres.
+    #[must_use]
+    pub fn width(self) -> f32 {
+        if self == Self::Keke { KEKE_WIDTH } else { BIKE_WIDTH }
     }
 
     /// Whether one more client finds a seat.
@@ -96,26 +146,37 @@ impl BikeKind {
     /// Share of its braking that it keeps with this many clients.
     #[must_use]
     pub fn braking(self, clients: usize) -> f32 {
-        if self == Self::Giant {
-            1.0 - GIANT_HEAVIER * pair::more_than_one(clients)
-        } else {
-            pair::braking(clients)
+        match self {
+            Self::Taxi | Self::Trail | Self::Scooter => pair::braking(clients),
+            Self::Giant => 1.0 - GIANT_HEAVIER * pair::more_than_one(clients),
+            Self::Keke => 1.0 - KEKE_HEAVIER * pair::more_than_one(clients),
         }
     }
 
     /// Share of a client's patience that is left with this many clients on it.
     #[must_use]
     pub fn patience(self, clients: usize) -> f32 {
-        if self == Self::Giant && clients > 1 { GIANT_SHARED } else { pair::patience(clients) }
+        match self {
+            Self::Taxi | Self::Trail | Self::Scooter => pair::patience(clients),
+            Self::Giant => {
+                if clients > 1 {
+                    GIANT_SHARED
+                } else {
+                    1.0
+                }
+            }
+            // Each of them has a place of their own.
+            Self::Keke => 1.0,
+        }
     }
 
     /// What each of this many clients feels of a sudden speed change, in metres per second.
     #[must_use]
     pub fn felt(self, speed_change: f32, clients: usize) -> f32 {
-        if self == Self::Giant {
-            speed_change * (1.0 + GIANT_SHAKEN * pair::more_than_one(clients))
-        } else {
-            pair::felt(speed_change, clients)
+        match self {
+            Self::Taxi | Self::Trail | Self::Scooter => pair::felt(speed_change, clients),
+            Self::Giant => speed_change * (1.0 + GIANT_SHAKEN * pair::more_than_one(clients)),
+            Self::Keke => speed_change,
         }
     }
 
@@ -126,6 +187,7 @@ impl BikeKind {
         match self {
             Self::Taxi | Self::Trail | Self::Scooter => 0.0,
             Self::Giant => GIANT_LONGER,
+            Self::Keke => KEKE_LONGER,
         }
     }
 
@@ -144,6 +206,11 @@ impl BikeKind {
                 .with_pickup(GIANT_PICKUP)
                 .with_hands(GIANT_HANDS)
                 .with_turning(GIANT_TURNING),
+            Self::Keke => usual
+                .with_top_speed(KEKE_TOP_SPEED)
+                .with_pickup(KEKE_PICKUP)
+                .with_hands(KEKE_HANDS)
+                .with_turning(KEKE_TURNING),
         }
     }
 
@@ -154,6 +221,7 @@ impl BikeKind {
             Self::Taxi | Self::Giant => thickness,
             Self::Trail => thickness * TRAIL_FEELS_GRASS,
             Self::Scooter => (thickness * SCOOTER_FEELS_GRASS).min(1.0),
+            Self::Keke => (thickness * KEKE_FEELS_GRASS).min(1.0),
         }
     }
 
@@ -161,7 +229,7 @@ impl BikeKind {
     #[must_use]
     pub fn bites(self, grip: f32) -> f32 {
         match self {
-            Self::Taxi | Self::Giant => grip,
+            Self::Taxi | Self::Giant | Self::Keke => grip,
             Self::Trail => DRY - (DRY - grip) * TRAIL_FEELS_WET,
             Self::Scooter => DRY - (DRY - grip) * SCOOTER_FEELS_WET,
         }
@@ -252,9 +320,8 @@ mod tests {
     }
 
     #[test]
-    fn six_clients_fit_on_the_giant_and_two_on_every_other_bike() {
-        for kind in BikeKind::ALL {
-            let seats = if kind == BikeKind::Giant { 6 } else { 2 };
+    fn six_clients_fit_on_the_giant_three_on_the_tricycle_and_two_on_every_other_bike() {
+        for (kind, seats) in BikeKind::ALL.into_iter().zip([2, 2, 2, 6, 3]) {
             let free = (0..=MOST_SEATS).filter(|&clients| kind.has_a_free_seat(clients)).count();
             assert_eq!(free, seats, "{kind:?}");
         }
@@ -278,5 +345,22 @@ mod tests {
         assert!(giant.next_speed(0.0, 1.0, STEP) > 0.0);
         let turns = |ride: Handling| ride.turn_rate(TOP_SPEED / 3.0, 1.0);
         assert!(turns(giant) < 0.7 * turns(taxi), "{} and {}", turns(giant), turns(taxi));
+    }
+
+    #[test]
+    fn three_clients_on_the_tricycle_have_a_place_of_their_own() {
+        let keke = BikeKind::Keke;
+        assert_eq!((keke.patience(3), keke.felt(2.0, 3)), (1.0, 2.0));
+        assert!(keke.braking(3) < 1.0 && keke.braking(3) > BikeKind::Taxi.braking(2));
+        assert_eq!([1, 2, 3].map(|clients| keke.crowd(clients)), [1, 1, 1], "none is too many");
+        assert_eq!(BikeKind::Giant.crowd(6), 6);
+    }
+
+    #[test]
+    fn the_tricycle_keeps_the_pace_of_a_town_and_is_the_slowest_on_an_open_road() {
+        let speeds = BikeKind::ALL.map(|kind| kind.tunes(Handling::PLAYER).top_speed);
+        let [.., keke] = speeds;
+        assert!(speeds[..4].iter().all(|&speed| speed > keke), "{speeds:?}");
+        assert!(keke > 1.3 * TOP_SPEED, "{keke} m/s");
     }
 }

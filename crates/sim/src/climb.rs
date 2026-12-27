@@ -2,7 +2,7 @@
 //!
 //! Places are seen from the middle of the bike, as `x` to its right and `z` to its back, in metres.
 
-use crate::hurry::Hurry;
+use crate::{bike_kind::BikeKind, hurry::Hurry};
 
 /// How far beside the bike someone stands before they get on, and after they got off, in metres.
 pub const BESIDE: f32 = 0.75;
@@ -12,10 +12,35 @@ const THERE: f32 = 0.15;
 const WALKS_AT_MOST: f32 = 6.0;
 /// Nobody walks around a bike nearer to its middle than this, in metres.
 pub const AROUND: f32 = 1.6;
-/// Someone this far to a side is past the bike, in metres.
-const PAST: f32 = 0.45;
+/// Someone who is this much nearer to the bike than its side is still past it, in metres.
+const PAST: f32 = 0.3;
 /// How long the driver needs, in seconds.
 const DRIVER: f32 = 1.3;
+
+/// The room that people need around a bike to get on it, from its middle, in metres.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Room {
+    /// How far beside it they stand.
+    pub beside: f32,
+    /// How far from it they go around it.
+    pub around: f32,
+    /// How far behind its middle the clients get in, when it has a door. Without one, they get on beside
+    /// their seat.
+    pub door: Option<f32>,
+}
+
+impl Room {
+    /// A bike with two wheels.
+    pub const BIKE: Self = Self { beside: BESIDE, around: AROUND, door: None };
+    /// A tricycle with a cabin.
+    pub const CABIN: Self = Self { beside: 1.0, around: 2.1, door: Some(0.75) };
+
+    /// The room around this kind of bike.
+    #[must_use]
+    pub fn of(kind: BikeKind) -> Self {
+        if kind == BikeKind::Keke { Self::CABIN } else { Self::BIKE }
+    }
+}
 
 /// A side of the bike.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -59,6 +84,7 @@ pub struct Climb {
     side: Side,
     /// How far the seat is behind the middle of the bike, in metres.
     seat: f32,
+    room: Room,
     since: f32,
     lasts: f32,
 }
@@ -77,13 +103,19 @@ impl Climb {
     /// They come to this side of the bike, then get on.
     #[must_use]
     pub fn on(side: Side, seat: f32, hurry: Option<Hurry>) -> Self {
-        Self { now: Now::Comes, side, seat, since: 0.0, lasts: lasts(hurry) }
+        Self { now: Now::Comes, side, seat, room: Room::BIKE, since: 0.0, lasts: lasts(hurry) }
     }
 
     /// They get off on this side.
     #[must_use]
     pub fn off(side: Side, seat: f32, hurry: Option<Hurry>) -> Self {
-        Self { now: Now::GetsOff, side, seat, since: 0.0, lasts: lasts(hurry) }
+        Self { now: Now::GetsOff, side, seat, room: Room::BIKE, since: 0.0, lasts: lasts(hurry) }
+    }
+
+    /// The same around a bike that needs more room.
+    #[must_use]
+    pub fn around(self, room: Room) -> Self {
+        Self { room, ..self }
     }
 
     /// The side of the bike where they stand before or after.
@@ -115,13 +147,14 @@ impl Climb {
     #[must_use]
     pub fn next_place(&self, (x, z): (f32, f32)) -> (f32, f32) {
         let side = self.side.sign();
-        let spot = (side * BESIDE, self.seat);
-        if x * side >= PAST {
+        let Room { beside, around, .. } = self.room;
+        let spot = (side * beside, self.seat);
+        if x * side >= beside - PAST {
             spot
-        } else if z.abs() >= AROUND - THERE {
+        } else if z.abs() >= around - THERE {
             (spot.0, z)
         } else {
-            (x.clamp(-BESIDE, BESIDE) * if x.abs() > AROUND { 0.0 } else { 1.0 }, AROUND)
+            (x.clamp(-beside, beside) * if x.abs() > around { 0.0 } else { 1.0 }, around)
         }
     }
 
@@ -131,7 +164,7 @@ impl Climb {
         if self.now != Now::Comes {
             return self.since >= self.lasts;
         }
-        let away = (x - self.side.sign() * BESIDE).hypot(z - self.seat);
+        let away = (x - self.side.sign() * self.room.beside).hypot(z - self.seat);
         if away < THERE || self.since > WALKS_AT_MOST {
             self.now = Now::GetsOn;
             self.since = 0.0;
@@ -149,7 +182,11 @@ mod tests {
     /// Walks someone from this place to the seat. Returns how long it took, and how near to the bike
     /// they came, as a share of its half width and half length.
     fn walk(from: (f32, f32), side: Side) -> (f32, f32) {
-        let mut climb = Climb::on(side, 0.65, Some(Hurry::Ordinary));
+        walk_around(Room::BIKE, (0.3, 0.95), from, side)
+    }
+
+    fn walk_around(room: Room, half: (f32, f32), from: (f32, f32), side: Side) -> (f32, f32) {
+        let mut climb = Climb::on(side, 0.65, Some(Hurry::Ordinary)).around(room);
         let ((mut x, mut z), mut seconds, mut nearest) = (from, 0.0, f32::MAX);
         while !climb.go((x, z), STEP) {
             if climb.share().is_none() {
@@ -157,7 +194,7 @@ mod tests {
                 let (dx, dz) = (to.0 - x, to.1 - z);
                 let step = (2.0 * STEP / dx.hypot(dz).max(1e-6)).min(1.0);
                 (x, z) = (x + dx * step, z + dz * step);
-                nearest = nearest.min((x.abs() / 0.3).max(z.abs() / 0.95));
+                nearest = nearest.min((x.abs() / half.0).max(z.abs() / half.1));
             }
             seconds += STEP;
         }
@@ -175,6 +212,15 @@ mod tests {
         for from in [(3.5, 0.0), (0.8, 0.0), (0.8, -0.9), (0.0, 1.8), (0.0, -1.8), (2.0, 3.0)] {
             let (seconds, nearest) = walk(from, Side::Left);
             assert!(nearest > 1.0, "through the bike from {from:?}");
+            assert!(seconds < WALKS_AT_MOST, "{seconds} s from {from:?}");
+        }
+    }
+
+    #[test]
+    fn nobody_walks_through_the_tricycle() {
+        for from in [(3.5, 0.0), (1.1, 0.5), (0.0, 2.4), (2.0, 3.0)] {
+            let (seconds, nearest) = walk_around(Room::CABIN, (0.6, 1.75), from, Side::Left);
+            assert!(nearest > 1.0, "through the tricycle from {from:?}");
             assert!(seconds < WALKS_AT_MOST, "{seconds} s from {from:?}");
         }
     }

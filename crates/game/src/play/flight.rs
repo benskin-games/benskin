@@ -103,8 +103,14 @@ impl Plugin for FlightPlugin {
     }
 }
 
-type Rides =
-    (&'static Transform, &'static LinearVelocity, &'static Flight, Has<OnStand>, Has<Knocked>);
+type Rides = (
+    &'static Transform,
+    &'static LinearVelocity,
+    &'static Flight,
+    Has<OnStand>,
+    Has<Knocked>,
+    Option<&'static Fitted>,
+);
 
 /// The thumbs of a player on a touchscreen are busy, so the driver stands up by himself.
 fn stands_by_himself(device: Option<Res<Device>>) -> bool {
@@ -117,8 +123,10 @@ fn stand_up(
     bike: Single<Rides, With<Bike>>,
     mut stance: ResMut<Stance>,
 ) {
-    let (place, velocity, flight, on_stand, knocked) = *bike;
-    let can = velocity.dot(bike::heading(place)) > SITS_BELOW && !on_stand && !knocked;
+    let (place, velocity, flight, on_stand, knocked, fitted) = *bike;
+    // There is a roof over the driver of a tricycle.
+    let has_room = !bike::kind_of(fitted).has_a_roof();
+    let can = has_room && velocity.dot(bike::heading(place)) > SITS_BELOW && !on_stand && !knocked;
     let wants = asked.0 || (flight.is_a_jump && stands_by_himself(device));
     let next = stance.later(wants && can, time.delta_secs());
     stance.set_if_neq(next);
