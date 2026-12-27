@@ -121,7 +121,7 @@ never stands on a speed bump. The rules of the weather are the same on all level
 
 | Level | Moving water around the player | What the water mirrors |
 |---|---|---|
-| Least and Light | 128 by 128 cells of 10 cm | The sky. In a puddle, also the dark shape of a rider |
+| Least and Light | 64 by 64 cells of 20 cm | The sky. In a puddle, also the dark shape of a rider |
 | Medium and up | 256 by 256 cells of 6 cm | The real street and its riders, up to 32 m away |
 
 For the real mirror, the game draws the street a second time, from below. It does so while a puddle is

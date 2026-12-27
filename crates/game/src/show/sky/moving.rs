@@ -134,11 +134,36 @@ pub(super) fn move_showers(
         let upright = falling.shower.place(middle, time.elapsed_secs());
         place.translation = middle + lean * (upright - middle);
         place.rotation = lean;
-        if let Some(mut material) = materials.get_mut(&material.0) {
-            // Nothing lights these thin lines, so they take the light of the street from here.
-            let color = falling.color.to_linear().to_vec3() * light.level();
-            material.base.base_color = LinearRgba::from_vec3(color).with_alpha(strength).into();
-            material.extension.shown.x = (falling.share)(&air);
+        // Nothing lights these thin lines, so they take the light of the street from here.
+        let color = falling.color.to_linear().to_vec3() * light.level();
+        let next = (LinearRgba::from_vec3(color).with_alpha(strength), (falling.share)(&air));
+        if materials.get(&material.0).is_some_and(|now| looks_other(now, next))
+            && let Some(mut material) = materials.get_mut(&material.0)
+        {
+            (material.base.base_color, material.extension.shown.x) = (next.0.into(), next.1);
         }
+    }
+}
+
+/// Whether a shower of this colour, with this share of its drops, looks other than it does now.
+fn looks_other(now: &InTheAir, (color, share): (LinearRgba, f32)) -> bool {
+    let shown = now.base.base_color.to_linear().to_f32_array();
+    is_seen(now.extension.shown.x, share)
+        || shown.into_iter().zip(color.to_f32_array()).any(|(now, next)| is_seen(now, next))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_shower_waits_until_someone_would_see_the_change() {
+        let grey = LinearRgba::new(0.5, 0.5, 0.5, 0.4);
+        let mut now = InTheAir { base: Color::from(grey).into(), extension: FadesNear::default() };
+        now.extension.shown.x = 0.6;
+        assert!(!looks_other(&now, (grey, 0.6)));
+        assert!(!looks_other(&now, (grey.with_alpha(0.401), 0.601)));
+        assert!(looks_other(&now, (grey.with_alpha(0.41), 0.6)));
+        assert!(looks_other(&now, (grey, 0.61)));
     }
 }
