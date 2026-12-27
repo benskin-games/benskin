@@ -206,12 +206,21 @@ pub(super) fn page_width_of(rail: f32, screen: f32, whole: bool) -> (f32, f32, f
     }
 }
 
-/// How many rows the dashboard of a high screen has, the longest part of the settings.
+/// How many rows the dashboard of a high screen has, without the names of the towns.
 const MOST_ROWS: f32 = 7.0;
 
 /// Whether a screen this high has room for every row.
 pub(super) fn fits_every_row(height: f32) -> bool {
-    height >= HEADER + 2.0 * PADDING + LOWEST_ROW * MOST_ROWS
+    has_room_for(MOST_ROWS, height)
+}
+
+/// Whether the dashboard has room for the names of the towns too.
+pub(super) fn fits_town_names(height: f32) -> bool {
+    has_room_for(MOST_ROWS + 1.0, height)
+}
+
+fn has_room_for(rows: f32, height: f32) -> bool {
+    height >= HEADER + 2.0 * PADDING + LOWEST_ROW * rows
 }
 
 type OnlyLines = Without<Panel>;
@@ -232,6 +241,7 @@ pub(super) fn fit(
     let every_row = fits_every_row(window.height());
     let mut next = *page;
     next.high = every_row;
+    next.highest = fits_town_names(window.height());
     next.fullscreen = fullscreen.is_some() && every_row;
     next.places_the_map = every_row
         && !matches!(hands, (Some(device), Some(learned)) if thumbs_need_the_corners(*device, *learned));
