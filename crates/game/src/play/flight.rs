@@ -111,11 +111,13 @@ type Flying = (
     &'static mut Wobbling,
     Has<Knocked>,
 );
+/// While the physics move it.
+type PlayersBike = (With<Bike>, Without<RigidBodyDisabled>);
 
 fn fly(
     (time, shape, stance): (Res<Time>, Res<Shape>, Res<Stance>),
     collisions: Collisions,
-    bike: Option<Single<Flying, (With<Bike>, Without<RigidBodyDisabled>)>>,
+    bike: Option<Single<Flying, PlayersBike>>,
 ) {
     let Some(bike) = bike else { return };
     let (entity, place, sprung, mut velocity, mut flight, mut swallowed, mut wobbling, knocked) =
