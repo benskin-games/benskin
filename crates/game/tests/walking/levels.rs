@@ -151,6 +151,10 @@ fn a_strong_computer_shows_people_near_the_camera_with_twice_the_triangles() {
         app.update();
     }
     app.insert_resource(on_a_phone(Quality::Low));
-    settle(&mut app);
-    assert!(triangles(&mut app, Who::Handcart).iter().all(|&it| it < 24_000));
+    let start = Instant::now();
+    // The light copies load from files, so they need more frames on a slow machine.
+    while !triangles(&mut app, Who::Handcart).iter().all(|&it| it > 0 && it < 24_000) {
+        assert!(start.elapsed() < LONGEST_LOAD, "the fine man never left");
+        app.update();
+    }
 }
