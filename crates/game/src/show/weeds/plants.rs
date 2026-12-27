@@ -135,7 +135,9 @@ impl Plants {
     /// cuts.
     pub(super) fn turf(&mut self, foot: Vec3, thick: f32, growth: Growth, rng: &mut fastrand::Rng) {
         let high = (0.13 + 0.25 * thick) * (0.6 + 0.8 * rng.f32() * rng.f32().sqrt());
-        let size = Vec2::new(growth.apart * (1.0 + 0.8 * thick + 0.6 * rng.f32()), high);
+        let wide = growth.apart * (1.0 + 0.8 * thick + 0.6 * rng.f32());
+        // A short tuft is a small one, or it would be a strip on the bare earth at the edge.
+        let size = Vec2::new(wide.min(2.4 * high), high);
         // The sun dries thin grass first.
         let dry = 0.75 * rng.f32() * (0.25 * rng.f32() + 0.75 * (1.0 - thick)).max(0.0);
         let color = LinearRgba::WHITE.mix(&dried(), dry) * (0.8 + 0.4 * rng.f32());
