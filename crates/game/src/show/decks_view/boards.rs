@@ -15,15 +15,15 @@ use crate::ground::decks::SLOPE;
 /// How high the beam along the edge is, in metres. The posts start behind it.
 const BEAM: f32 = 0.17;
 /// From one post to the next, in metres.
-const APART: f32 = 2.4;
+const APART: f32 = 3.2;
 /// Half as thick as the thinnest and the thickest post, in metres.
 const THICK: (f32, f32) = (0.055, 0.09);
 /// So far outside the edge a post stands, in metres.
 const BESIDE: f32 = 0.05;
 /// Sides of a post.
-const SIDES: u8 = 6;
+const SIDES: u8 = 5;
 /// One post in so many goes up over the planks: people tie their pirogues to it.
-const TIED: usize = 5;
+const TIED: usize = 4;
 /// How high such a post is over the planks, in metres.
 const OVER: (f32, f32) = (0.3, 0.75);
 /// Nobody sees deeper into the brown water, in metres.
@@ -179,7 +179,7 @@ impl Post {
         let high = self.top.y - self.foot.y;
         for side in 0..SIDES {
             let (one, next) = (around(side + 1), around(side));
-            let place = |side: u8, along: f32| Vec2::new(0.03 + f32::from(side) * 0.02, along);
+            let place = |side: u8, along: f32| Vec2::new(0.03 + f32::from(side) * 0.024, along);
             faces.add(
                 [
                     (self.top + one * self.half, one, place(side + 1, 0.0)),

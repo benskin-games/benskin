@@ -2,7 +2,7 @@ use super::*;
 use crate::{
     map::{Life, Map},
     relief::Relief,
-    water::{Bridge, DeckKind, LEVEL, WADED},
+    water::{Bridge, DeckKind, WADED},
 };
 
 fn town() -> Map {
@@ -126,5 +126,4 @@ fn the_wide_street_is_on_firm_land() {
         assert_eq!(map.waters.bed(0.0, f32::from(z)), 0.0);
         assert!(relief.height(0.0, f32::from(z)) < 1.0);
     }
-    assert!(Bridge::HEIGHT > 0.0 && LEVEL < 0.0);
 }

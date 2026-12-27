@@ -17,7 +17,7 @@ mod wood;
 /// The planks of a square of the map with this side are one mesh, in metres.
 const PLANKS: f32 = 120.0;
 /// The same for the posts: they are small, and only the near ones show.
-const POSTS: f32 = 60.0;
+const POSTS: f32 = 40.0;
 
 /// What a mesh of this module shows.
 #[derive(Component, Debug, Clone, Copy, PartialEq, Eq)]
@@ -33,7 +33,7 @@ impl Part {
             (Self::Planks, Level::Least | Level::Light) => 260.0,
             (Self::Planks, Level::Medium) => 420.0,
             (Self::Planks, _) => 700.0,
-            (Self::Posts, Level::Least | Level::Light) => 75.0,
+            (Self::Posts, Level::Least | Level::Light) => 60.0,
             (Self::Posts, Level::Medium) => 110.0,
             (Self::Posts, _) => 190.0,
         };
@@ -139,7 +139,7 @@ mod tests {
         // In the middle of the town, on the light level: more than what the camera sees at once.
         let around = Vec2::new(80.0, 200.0);
         let (planks, posts) =
-            (triangles(Part::Planks, around, 260.0), triangles(Part::Posts, around, 75.0));
+            (triangles(Part::Planks, around, 260.0), triangles(Part::Posts, around, 60.0));
         println!("{planks} triangles of planks, {posts} of posts");
         assert!(planks > 1_000 && planks < 30_000, "{planks}");
         assert!(posts > 200 && posts < 8_000, "{posts}");

@@ -228,12 +228,6 @@ impl Waters {
         Self { quays: quays.to_vec(), ..self }
     }
 
-    /// The same waters with a lake inside the first of these shores and outside of the others. The last
-    /// point of each joins the first one.
-    pub(crate) fn with_lake(self, shores: &[Vec<Point>]) -> Self {
-        Self { lake: Lake::inside(shores), ..self }
-    }
-
     /// The same waters, which know in which of these squares of the ground they are.
     pub(crate) fn on(self, squares: impl IntoIterator<Item = Area>) -> Self {
         let is_cut = |square: &Area| {
@@ -268,20 +262,6 @@ impl Waters {
     #[must_use]
     pub fn shore(&self) -> &[Point] {
         self.sea.as_ref().map_or(&[], |sea| &sea.points)
-    }
-
-    /// The shore of the lake, then the islands in it. The last point of each joins the first one. Empty
-    /// without a lake.
-    #[must_use]
-    pub fn lake_shores(&self) -> &[Vec<Point>] {
-        self.lake.as_ref().map_or(&[], Lake::shores)
-    }
-
-    /// How far out from the nearest shore of the lake a place is: less than 0 on land. Without a lake,
-    /// every place is far inland.
-    #[must_use]
-    pub fn out_on_the_lake(&self, x: f32, z: f32) -> f32 {
-        self.lake.as_ref().map_or(f32::MIN, |lake| lake.out(x, z))
     }
 
     /// The height of the bank, of the beach or of the bed: 0 on dry level ground. A bridge changes

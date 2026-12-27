@@ -6,7 +6,7 @@
 
 use std::sync::Arc;
 
-use super::{LEVEL, course::Point};
+use super::{LEVEL, Waters, course::Point};
 use crate::map::{Area, Lot};
 
 /// From one corner of the grid to the next, in metres. A square of the ground has whole cells of it.
@@ -246,6 +246,28 @@ impl Lake {
             }
         }
         Some(pieces)
+    }
+}
+
+impl Waters {
+    /// The same waters with a lake inside the first of these shores and outside of the others. The last
+    /// point of each joins the first one.
+    pub(crate) fn with_lake(self, shores: &[Vec<Point>]) -> Self {
+        Self { lake: Lake::inside(shores), ..self }
+    }
+
+    /// The shore of the lake, then the islands in it. The last point of each joins the first one. Empty
+    /// without a lake.
+    #[must_use]
+    pub fn lake_shores(&self) -> &[Vec<Point>] {
+        self.lake.as_ref().map_or(&[], Lake::shores)
+    }
+
+    /// How far out from the nearest shore of the lake a place is: less than 0 on land. Without a lake,
+    /// every place is far inland.
+    #[must_use]
+    pub fn out_on_the_lake(&self, x: f32, z: f32) -> f32 {
+        self.lake.as_ref().map_or(f32::MIN, |lake| lake.out(x, z))
     }
 }
 

@@ -72,7 +72,7 @@ impl Life {
             Self::Axis | Self::Trade | Self::Crafts => 0.97,
             Self::Ministries | Self::Port | Self::Fishers => 0.95,
             Self::Station | Self::Estate | Self::OldHomes | Self::Homes | Self::Students => 0.94,
-            Self::Stilts => 0.9,
+            Self::Stilts => 0.84,
             Self::Avenue => 0.88,
             Self::Works => 0.8,
             Self::Lowland => 0.8,
@@ -134,7 +134,7 @@ impl Life {
             // Close together, as beside a real beach. Here and there one sees the sea.
             Self::Fishers => (PASSAGE, 4.0),
             // A pirogue passes between two yards.
-            Self::Stilts => (2.6, 6.5),
+            Self::Stilts => (2.6, 7.5),
             Self::Works => (5.0, 12.0),
             Self::Quiet | Self::Quarry | Self::OpenRoad => (4.0, 10.0),
             Self::Hamlet | Self::Forest => (3.5, 8.0),

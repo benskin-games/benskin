@@ -18,6 +18,8 @@ const SLOPES_DOWN: f32 = 0.16;
 const SKIRT: f32 = 1.4;
 /// Two corners this close are the same one, in metres.
 const SAME: f32 = 0.002;
+/// Twice the size of the smallest triangle, in square metres.
+const NO_SURFACE: f32 = 1e-4;
 /// Side of a square of the list of corners, in metres.
 const SQUARE: f32 = 2.0;
 
@@ -68,7 +70,7 @@ impl Corners {
 /// wheel would trip where two boards meet.
 fn solid(boards: &[Board], edges: &[Edge]) -> (Vec<Vec3>, Vec<[u32; 3]>) {
     let known = Corners::of(boards);
-    let (mut corners, mut triangles) = (Vec::new(), Vec::new());
+    let (mut corners, mut triangles) = (Vec::<Vec3>::new(), Vec::new());
     let top = |at: Vec2| Vec3::new(at.x, Bridge::HEIGHT, at.y);
     for board in boards {
         let around = board.corners.iter().zip(board.corners.iter().cycle().skip(1));
@@ -86,6 +88,11 @@ fn solid(boards: &[Board], edges: &[Edge]) -> (Vec<Vec3>, Vec<[u32; 3]>) {
         triangles
             .extend((0..count).map(|it| [first, first + 1 + it, first + 1 + (it + 1) % count]));
     }
+    // Where two boards almost follow one line, a triangle can have no surface.
+    triangles.retain(|it: &[u32; 3]| {
+        let [one, two, three] = it.map(|corner| corners[corner as usize]);
+        (two - one).cross(three - one).y > NO_SURFACE
+    });
     for edge in edges {
         let (from, to, out) = (Vec2::from(edge.from), Vec2::from(edge.to), Vec2::from(edge.out));
         let (away, down) = if edge.is_on_land { (SLOPE, SLOPES_DOWN) } else { (0.0, SKIRT) };
@@ -146,7 +153,7 @@ mod tests {
             .iter()
             .partition(|it| it.iter().any(|&at| corners[at as usize].y < Bridge::HEIGHT));
         assert!(planks.len() > 10_000, "{}", planks.len());
-        assert!(planks.iter().all(|it| normal(it).y > -1e-3));
+        assert!(planks.iter().all(|it| normal(it).y > 0.0));
         for (wall, edge) in walls.chunks(2).zip(&edges) {
             let out = Vec2::from(edge.out);
             assert!(wall.iter().all(|it| normal(it).xz().dot(out) > 0.0), "{edge:?}");
