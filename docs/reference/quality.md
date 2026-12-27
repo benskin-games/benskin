@@ -80,7 +80,7 @@ On Light and Least, a cheaper light falls on the ground, the town and the plants
 knows the sun, the sky, the ground and the lamps. Smooth things there no longer shine. The ground reads 6 pictures for each
 pixel in place of 12 or more, and leaves out small stones, moss and patches of tar: `show/plain_ground.wesl`.
 
-People, bikes and small things have the same cheaper light. What is smooth there still shows a bright spot
+People, bikes, small things, water and mud have the same cheaper light. What is smooth there still shows a bright spot
 from the sun and a little of the sky. `show/engine_paint.rs` puts `engine_paint.wesl` in the place of the shader of the engine for that.
 
 ## The finest ground
@@ -96,6 +96,9 @@ what lies on it.
 The evening casts these shadows from 16:00 until the sun sets at 18:30. When the weather or the hour
 changes, all shadows get darker or paler together, and they always reach equally far.
 The moon and the lamps cast none. The browser draws one cascade at most.
+
+Each frame, `show/needless_shadows.rs` follows the light from every thing down to the lowest ground around.
+A thing whose shadow cannot fall into the picture is not drawn into the shadow map.
 
 The level also sets how many cars drive around the player. It is 3 on Least, 4 on Light,
 8 on Medium, 12 on Strong and 16 on Full. Every level has the same parked vehicles.

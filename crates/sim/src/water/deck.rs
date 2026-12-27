@@ -18,6 +18,8 @@ const YARD: (f32, f32) = (2.4, 0.45);
 const ASHORE: f32 = 3.0;
 /// Lower than this, the ground beside a boardwalk needs planks over it.
 const TOO_LOW: f32 = -0.02;
+/// Lower than this, a road on firm land goes down the bank of the lake.
+const DOWN_THE_BANK: f32 = -0.15;
 /// Between two places over water, a boardwalk stays a deck over so much dry land, in metres.
 const SHORT: f32 = 5.0;
 /// Half the size of the landing stage at the end of a boardwalk: enough to turn a bike around.
@@ -102,6 +104,17 @@ impl Decks {
     }
 }
 
+/// Whether a street gets planks where it leads over the lake: each one of the houses on stilts, and one of
+/// the firm land whose road goes down the bank. Beside the planks of another one, a low road is a step.
+fn needs_planks(lake: &Lake, street: &Street) -> bool {
+    let steps = street.length().ceil() as u16;
+    let is_low = |step| {
+        let (x, z) = street.point(f32::from(step).min(street.length()), 0.0);
+        lake.height(x, z) < DOWN_THE_BANK
+    };
+    street.life == Life::Stilts || (0..=steps).any(is_low)
+}
+
 /// The parts of a street over the lake, from where to where along it.
 fn over_the_lake(lake: &Lake, street: &Street) -> Vec<(f32, f32)> {
     let steps = street.length().ceil().max(1.0) as u16;
@@ -143,8 +156,8 @@ fn landings(lake: &Lake, streets: &[Street]) -> Vec<Deck> {
             .count()
             == 1
     };
-    let stilts = streets.iter().filter(|it| it.life == Life::Stilts);
-    let ends = stilts.flat_map(ends).filter(|(at, _)| lake.out(at.0, at.1) > 0.0 && is_alone(*at));
+    let walks = streets.iter().filter(|it| needs_planks(lake, it));
+    let ends = walks.flat_map(ends).filter(|(at, _)| lake.out(at.0, at.1) > 0.0 && is_alone(*at));
     let deck = |(at, ahead)| Deck {
         area: Lot::around(at, (LANDING, LANDING), ahead),
         kind: DeckKind::Walk,
@@ -162,11 +175,11 @@ fn yard(house: &Building) -> Lot {
 }
 
 impl Waters {
-    /// The same waters with a boardwalk wherever a street of stilts leads over the lake.
+    /// The same waters with a boardwalk wherever a street leads over the lake.
     pub(crate) fn with_boardwalks(self, streets: &[Street]) -> Self {
         let Some(lake) = &self.lake else { return self };
-        let stilts = streets.iter().filter(|it| it.life == Life::Stilts);
-        let mut walks: Vec<Deck> = stilts.flat_map(|street| walk(lake, street)).collect();
+        let streets_over_it = streets.iter().filter(|it| needs_planks(lake, it));
+        let mut walks: Vec<Deck> = streets_over_it.flat_map(|street| walk(lake, street)).collect();
         // The large ones come first: their planks go on through each crossing.
         walks.sort_by(|one, other| other.area.size().1.total_cmp(&one.area.size().1));
         walks.extend(landings(lake, streets));

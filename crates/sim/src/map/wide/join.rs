@@ -28,6 +28,8 @@ struct Border {
     at: Place,
     /// Straight away from each line, to the side of `is_own`.
     inwards: [Place; 2],
+    /// Whether the border bends away from the map that says where it lies.
+    opens: bool,
     /// Whether the narrow side is the one of this map, and not the one of the next.
     is_own: bool,
 }
@@ -37,7 +39,8 @@ impl Border {
     fn behind(&self, (x, z): Place) -> f32 {
         let (x, z) = (x - self.at.0, z - self.at.1);
         let [one, other] = self.inwards.map(|inwards| -x * inwards.0 - z * inwards.1);
-        let outside = one.max(other);
+        // Beyond both lines of a border that bends away from its map, beyond one of any other.
+        let outside = if self.opens { one.min(other) } else { one.max(other) };
         if self.is_own { outside } else { -outside }
     }
 }
@@ -53,9 +56,10 @@ impl Join {
         let back = there.gate_to(map.region).filter(|_| !is_own);
         let (at, inwards) =
             back.map_or((gate.at, gate.inwards), |it| (laid.out(it.at), laid.turned(it.inwards)));
-        let inwards = [bend, -bend].map(|turn| Laid { at: (0.0, 0.0), turn }.turned(inwards));
+        let inwards = [bend[0], -bend[1]].map(|turn| Laid { at: (0.0, 0.0), turn }.turned(inwards));
+        let opens = bend.iter().any(|&half| half < 0.0);
         let rise = gate.to.zero() - map.region.zero();
-        Self { gate, laid, rise, border: Border { at, inwards, is_own } }
+        Self { gate, laid, rise, border: Border { at, inwards, opens, is_own } }
     }
 
     /// How far behind the border at the gate a place is, in metres: below 0 on this map.
