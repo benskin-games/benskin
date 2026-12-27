@@ -50,6 +50,8 @@ const BEACH: [(f32, f32); 5] =
     [(-9.0, 0.0), (-2.5, -0.55), (0.0, LEVEL), (7.0, -1.3), (16.0, -4.0)];
 /// Up to so many metres from a bridge a river is narrow, and from so many as wide as elsewhere.
 const NARROW: (f32, f32) = (16.0, 34.0);
+/// A river is as deep as it says so many metres from its spring.
+const SPRING: f32 = 24.0;
 /// How far in front of a building or a tree the bank starts.
 const KEEPS_AWAY: f32 = 1.5;
 /// A river is a lake where it is at least this wide with its banks, in metres.
@@ -119,6 +121,13 @@ impl River {
         });
         let aways = aways.collect();
         Self { half_width, depth, bank, course: Course::new(line, heights, aways) }
+    }
+
+    /// The same river when it starts at a spring: its first point. It gets as deep as it says over some
+    /// metres, so nobody falls into its end.
+    #[must_use]
+    pub fn from_a_spring(self) -> Self {
+        Self { course: self.course.deeper_over(SPRING), ..self }
     }
 
     /// Makes the river no wider than about its half width and its bank near these places, for people

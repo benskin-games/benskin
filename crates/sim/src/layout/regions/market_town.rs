@@ -189,6 +189,7 @@ pub(super) fn plan() -> Plan {
             Hill { middle: (-250.0, 610.0), radius: 145.0, height: 8.0 },
             Hill { middle: (420.0, 610.0), radius: 145.0, height: 9.0 },
         ],
+        land: None,
         rivers: vec![
             River::through(&BROOK, 2.4, 1.6, 2.6),
             River::through(&SMALL_BROOK, 1.0, 0.35, 3.7),

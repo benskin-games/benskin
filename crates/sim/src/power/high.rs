@@ -104,7 +104,7 @@ impl HighVoltage {
 
 /// How far the hills lift the ground here, in metres.
 pub(super) fn lifted(map: &Map, (x, z): Point) -> f32 {
-    map.hills.iter().map(|hill| hill.lifts(x, z)).sum()
+    map.lifts(x, z)
 }
 
 impl Around<'_> {

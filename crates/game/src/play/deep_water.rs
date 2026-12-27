@@ -128,7 +128,7 @@ fn sink(
             }
         }
         // Nobody rides or walks out of it, so once they sink, the time always runs.
-        if sinks.is_none() && (foot > HANGS || !is_deep) {
+        if sinks.is_none() && (!is_deep || foot > HANGS + level.hill(place.translation.xz())) {
             continue;
         }
         let before = sinks.as_ref().map_or(0.0, |sinks| sinks.0);

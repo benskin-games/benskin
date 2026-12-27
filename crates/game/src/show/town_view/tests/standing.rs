@@ -6,7 +6,7 @@ use avian3d::{collision::collider::contact_query::intersection_test, prelude::Co
 use benskin_sim::{
     clutter,
     map::{BuildingKind, VehicleKind},
-    water::{Bridge, Waters},
+    water::Waters,
 };
 
 use super::*;
@@ -89,8 +89,9 @@ impl Seen {
 
     pub(super) fn height(&mut self, x: f32, z: f32) -> f32 {
         // No piece of the ground lies there: the player sees the road of the bridge.
-        if self.waters.bridge_at(x, z).is_some() {
-            return Bridge::HEIGHT;
+        if let Some(bridge) = self.waters.bridge_at(x, z) {
+            let (along, across) = bridge.locate(x, z);
+            return self.shape.0.deck(bridge).height(along, across);
         }
         // The yards between the streets have no bumps.
         let Some(at) = self.pieces.iter().position(|it| it.area().contains(x, z)) else {

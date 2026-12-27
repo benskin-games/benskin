@@ -131,7 +131,7 @@ struct Banks {
 }
 
 impl OfAMap for Banks {
-    fn of(town: &Town, _: &Shape) -> Self {
+    fn of(town: &Town, shape: &Shape) -> Self {
         let waters = &town.0.shown().waters;
         let [near, far] = [false, true].map(|is_far| Some(Part { is_far }));
         let around =
@@ -139,12 +139,12 @@ impl OfAMap for Banks {
         let mut all = Vec::new();
         for (middle, squares) in parts(waters.squares(), PART) {
             let these = waters.within(&around(middle, PART + 40.0));
-            all.push(Made::new(sheet::near(&these, &squares), middle, near));
-            all.push(Made::new(sheet::far(waters, &these, &squares), middle, far));
+            all.push(Made::new(sheet::near(&shape.0, &these, &squares), middle, near));
+            all.push(Made::new(sheet::far(&shape.0, waters, &these, &squares), middle, far));
         }
         for (middle, squares) in parts(&sheet::beyond_the_ground(town.0.shown()), PART) {
-            all.push(Made::new(sheet::near(waters, &squares), middle, near));
-            all.push(Made::new(sheet::far(waters, waters, &squares), middle, far));
+            all.push(Made::new(sheet::near(&shape.0, waters, &squares), middle, near));
+            all.push(Made::new(sheet::far(&shape.0, waters, waters, &squares), middle, far));
         }
         let sea = coast::beyond_the_coast(&town.0)
             .map(|(ground, water, starts)| (Made::new((ground, water), Vec2::ZERO, None), starts));

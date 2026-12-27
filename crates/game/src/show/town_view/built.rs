@@ -38,7 +38,7 @@ pub(super) fn all_things(map: &Map, shape: &Shape) -> Vec<BuiltThing> {
     });
     let bridges = map.waters.bridges.iter().map(|&it| {
         let look = BridgeLook::of(&it);
-        (Look::Bridge(look), Span(it).place().with_scale(look.stretched(&it)))
+        (Look::Bridge(look), Span(it, shape.0.deck(&it)).place().with_scale(look.stretched(&it)))
     });
     let quays = map.waters.quays.iter().flat_map(super::quays::parts);
     let all = buildings
