@@ -286,6 +286,12 @@ impl VehicleKind {
         [(-front.0, front.1), front, (-rear.0, rear.1), rear]
     }
 
+    /// Whether it is a tricycle. These are small, and have as many triangles as a car or more.
+    #[must_use]
+    pub fn has_three_wheels(self) -> bool {
+        matches!(self, Self::Tricycle | Self::SandTricycle | Self::GoodsTricycle | Self::Keke)
+    }
+
     /// What stands here, by any number, where a driver of this kind parked. It never takes more ground:
     /// tricycles carry different loads, and some taxis have three wheels.
     pub(super) fn instead(self, number: u8) -> Self {
