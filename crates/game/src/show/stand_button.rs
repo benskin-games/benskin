@@ -1,6 +1,7 @@
 //! The button that makes the driver stand on the footrests, for the thumb that accelerates. It lies above
 //! the bar of the speed. A keyboard and a gamepad have their own, so only a touchscreen shows it.
 
+use benskin_sim::story::Language;
 use bevy::prelude::*;
 
 use crate::{
@@ -10,11 +11,12 @@ use crate::{
     hud::{Learned, thumbs_need_the_corners},
     look::Device,
     on_foot::OnFoot,
-    settings_page::{Page, Press, THUMB, riding},
+    settings::Spoken,
+    settings_page::{Page, Press, THUMB, TITLE_FONT, riding},
     touch::Halves,
     turbo_button::{bar_area, is_on_the_left},
-    ui::PLATE,
-    view::{CHARCOAL, RIPE_PLANTAIN},
+    ui::{PLATE, SMALL},
+    view::{CHARCOAL, CREAM, RIPE_PLANTAIN},
 };
 
 // Sizes are in logical pixels.
@@ -22,30 +24,45 @@ use crate::{
 const APART: f32 = 8.0;
 /// The yellow line around it while the driver stands.
 const LINE: f32 = 3.0;
-const ICON: f32 = 30.0;
+/// Wide enough for its word in both languages.
+const WIDTH: f32 = 76.0;
 
 #[derive(Component)]
 struct StandButton;
+/// What is written on it.
+#[derive(Component)]
+struct Word;
 
 /// Shows the button. It needs `SettingsPagePlugin`, which reads the presses.
 pub struct StandButtonPlugin;
 
 impl Plugin for StandButtonPlugin {
     fn build(&self, app: &mut App) {
-        app.add_systems(Startup, build)
-            .add_systems(Update, (show, place, light.run_if(resource_changed::<Stance>)));
+        app.add_systems(Startup, build).add_systems(
+            Update,
+            (
+                show,
+                place,
+                light.run_if(resource_changed::<Stance>),
+                write.run_if(resource_exists_and_changed::<Spoken>),
+            ),
+        );
     }
 }
 
 fn build(mut commands: Commands, assets: Res<AssetServer>) {
-    let icon = Node { width: px(ICON), height: px(ICON), ..default() };
+    let font = TextFont {
+        font: assets.load(TITLE_FONT).into(),
+        font_size: FontSize::Px(SMALL),
+        ..default()
+    };
     commands.spawn((
         StandButton,
         Press::Stand,
         Name::new("Stand button"),
         Node {
             position_type: PositionType::Absolute,
-            width: px(THUMB),
+            width: px(WIDTH),
             height: px(THUMB),
             align_items: AlignItems::Center,
             justify_content: JustifyContent::Center,
@@ -56,8 +73,19 @@ fn build(mut commands: Commands, assets: Res<AssetServer>) {
         BackgroundColor(CHARCOAL.with_alpha(PLATE)),
         BorderColor::all(Color::NONE),
         Visibility::Hidden,
-        children![(icon, ImageNode::new(assets.load("icons/stand.png")))],
+        children![(Word, Text::default(), font, TextColor(CREAM), TextLayout::no_wrap())],
     ));
+}
+
+fn word(language: Language) -> &'static str {
+    match language {
+        Language::Fr => "Debout",
+        Language::En => "Stand",
+    }
+}
+
+fn write(spoken: Res<Spoken>, mut words: Single<&mut Text, With<Word>>) {
+    words.0 = word(spoken.0).into();
 }
 
 fn shows(device: Device, rides: bool) -> bool {
@@ -81,8 +109,8 @@ pub(crate) fn area(device: Device, screen: Vec2, on_the_left: bool) -> Rect {
     let bar = bar_area(screen, on_the_left);
     let under = [bar, focus_view::area(screen)].into_iter().filter(|it| !it.is_empty());
     let bottom = under.map(|it| it.min.y).fold(screen.y, f32::min) - APART;
-    let left = if on_the_left { bar.min.x } else { bar.max.x - THUMB };
-    Rect::new(left, bottom - THUMB, left + THUMB, bottom)
+    let left = if on_the_left { bar.min.x } else { bar.max.x - WIDTH };
+    Rect::new(left, bottom - THUMB, left + WIDTH, bottom)
 }
 
 fn place(

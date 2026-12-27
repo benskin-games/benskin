@@ -116,7 +116,7 @@ driver has 29,000, because he is always near. The fine copy of a zebu, goat, pig
 30,000, that of a cat 20,000 and that of a bird 16,000. [Only a strong computer](quality.md) shows these copies,
 and the package of a phone leaves them out.
 
-A very large building is made of several parts. Each [bike of the player](bikes.md) has 42,000, and the game
+A very large building is made of several parts. Each [bike of the player](bikes.md) has 40,000, and the game
 grows the plants itself.
 
 ## Where 60 frames per second holds
