@@ -8,7 +8,7 @@ use crate::{
         Area, Behind, BumpKind, Hill, Land, Map, STRIP, SpeedBump, Street, WORN, evenness, quality,
         smooth,
     },
-    water::{Quay, Waters},
+    water::{Bridge, Quay, Waters},
 };
 
 mod cover;
@@ -186,6 +186,9 @@ impl Relief {
         }
         if self.waters.has_a_quay_at(x, z) {
             return Quay::HEIGHT;
+        }
+        if self.waters.has_a_deck_at(x, z) {
+            return Bridge::HEIGHT;
         }
         self.own_ground(x, z)
     }

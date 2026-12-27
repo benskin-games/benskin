@@ -73,6 +73,9 @@ impl Land {
     /// Returns what is wrong with the file.
     pub(crate) fn drawn(file: &str) -> Result<Self, toml::de::Error> {
         let drawn: carve::Drawn = toml::from_str(file)?;
+        if !drawn.is_sound() {
+            return Err(serde::de::Error::custom("a relief file would divide by zero"));
+        }
         Ok(Self { low: drawn.low, columns: drawn.size().0, heights: drawn.carve().into() })
     }
 
@@ -153,6 +156,11 @@ mod tests {
             assert!((land.lifts(x, z) - 15.0).abs() < 0.01, "{}", land.lifts(x, z));
         }
         assert!(Land::drawn("zero = 1.0").is_err());
+        let with = |more: &str| Land::drawn(&format!("{more}\n{VALLEY}"));
+        assert!(with("flanks = 0.5").is_ok() && with("flanks = 0.0").is_err());
+        let terrace = |to: f32| with(&format!("terrace = {{ from = 5, to = {to}, height = 4 }}"));
+        assert!(terrace(14.0).is_ok() && terrace(5.0).is_err());
+        assert!(Land::drawn(&VALLEY.replace("height = 25", "height = 25, over = 0")).is_err());
     }
 
     #[test]

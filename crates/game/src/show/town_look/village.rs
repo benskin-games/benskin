@@ -83,6 +83,8 @@ pub(super) fn reach(look: Look, level: Level) -> Reach {
         (Look::Beside(Clutter::Nets), Level::Full) => [60.0, 100.0],
         (_, Level::Least) => [0.1, 24.0],
         (_, Level::Light) => [0.2, 30.0],
+        // On a lake nothing stands in front of the houses, so many show at once.
+        (Look::Building(BuildingKind::BoardHouse, _), Level::Medium) => [25.0, 90.0],
         (_, Level::Medium) => [25.0, 130.0],
         (_, Level::Strong) => [50.0, 250.0],
         (_, Level::Full) => [90.0, 500.0],
