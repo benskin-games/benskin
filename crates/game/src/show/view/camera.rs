@@ -17,6 +17,7 @@ use crate::{
     look::{self, Look as CameraLook, LookInput, LookSettings},
     mirror::{Eye, seen_by_the_player},
     on_foot::{self, OnFoot},
+    river_level::RiverLevel,
     settings_page::Page,
     stand_up, textures,
     thrown::Thrown,
@@ -205,7 +206,7 @@ pub(crate) fn follow(
     walker: Option<Single<Walker, Without<Camera3d>>>,
     camera: Single<(&mut Transform, &mut Projection), Eye>,
     mut orbit: Local<Option<Orbit>>,
-    (spatial, solids): (SpatialQuery, Solids),
+    (spatial, solids, water): (SpatialQuery, Solids, RiverLevel),
 ) {
     let (bike_entity, bike, moving) = *bike;
     let (mut camera, mut projection) = camera.into_inner();
@@ -278,6 +279,11 @@ pub(crate) fn follow(
         // The camera comes closer at once, and goes back to its distance little by little.
         orbit.reach = orbit.reach.min(room);
         camera.translation = target.lerp(cleared, (orbit.reach / room).min(1.0));
+        // From below, the water would not show, and the river would look dry.
+        if water.depth(camera.translation.xz()) > 0.0 {
+            let over_it = water.surface(camera.translation.xz()) + CAMERA_CLEARANCE;
+            camera.translation.y = camera.translation.y.max(over_it);
+        }
         // Close to a wall, the driver would be under the edge of the picture.
         let near = (camera.translation - target).xz().length();
         let down = (LOOKS_DOWN * (near - TOO_CLOSE).max(0.0)).min(orbit.shot.target().y)
