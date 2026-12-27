@@ -44,8 +44,8 @@ pub(super) fn hill_looks(
             Slope::Hill(number) => map.hills[number].middle,
             Slope::Land(row, column) => ((column as f32 + 0.5) * PART, (row as f32 + 0.5) * PART),
         };
-        let looks = [YARD_CELLS, 1].map(|cells| {
-            let (corners, triangles) = ground::smooth_grid(relief, &own, cells);
+        let grids = [ground::smooth_grid(relief, &own, YARD_CELLS), ground::far_grid(relief, &own)];
+        let looks = grids.map(|(corners, triangles)| {
             level(relief, corners, triangles, known).translated_by(-Vec3::new(x, 0.0, z))
         });
         ((x, z), looks)
@@ -69,7 +69,10 @@ fn slope_under(middle: (f32, f32), map: &Map) -> Option<Slope> {
     let hill = map.hills.iter().position(|hill| hill.touches(&square)).map(Slope::Hill);
     hill.or_else(|| {
         let part = |at: f32| (at / PART).floor() as i32;
-        map.land.as_ref().map(|_| Slope::Land(part(middle.1), part(middle.0)))
+        // The ground behind a gate lies on the land of the next map.
+        let behind = || map.joins().find(|(join, _)| join.over_there(middle).is_some());
+        let has_land = map.land.is_some() || behind().is_some_and(|(_, it)| it.land.is_some());
+        has_land.then(|| Slope::Land(part(middle.1), part(middle.0)))
     })
 }
 

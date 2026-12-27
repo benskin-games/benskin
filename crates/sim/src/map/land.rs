@@ -8,7 +8,7 @@ use std::sync::Arc;
 use serde::Deserialize;
 
 use super::Area;
-use crate::water::River;
+use crate::{country::Laid, water::River};
 
 mod carve;
 
@@ -45,10 +45,22 @@ struct Brook {
 ///
 /// Returns what is wrong with the file.
 pub(crate) fn brooks(file: &str) -> Result<Vec<River>, toml::de::Error> {
+    brooks_in_the_country(file, Laid::COUNTRY)
+}
+
+/// The same on a map that lies in the country like this. Their width follows the metres of the country, so
+/// that a river has the same banks on two maps.
+///
+/// # Errors
+///
+/// Returns what is wrong with the file.
+pub(crate) fn brooks_in_the_country(file: &str, laid: Laid) -> Result<Vec<River>, toml::de::Error> {
     let Wet { brooks } = toml::from_str(file)?;
     let river = |it: Brook| {
-        let river = River::through(&it.points, it.half_width, it.depth, it.bank);
-        if it.spring { river.from_a_spring() } else { river }
+        let points: Vec<_> = it.points.into_iter().map(|at| laid.out(at)).collect();
+        let river = River::through(&points, it.half_width, it.depth, it.bank);
+        let river = if it.spring { river.from_a_spring() } else { river };
+        if laid == Laid::COUNTRY { river } else { river.laid(Laid::COUNTRY.seen_from(laid)) }
     };
     Ok(brooks.into_iter().map(river).collect())
 }
