@@ -27,6 +27,7 @@ mod landmark;
 mod life;
 mod lots;
 mod object;
+mod on_the_road;
 mod row;
 mod runners;
 mod street;

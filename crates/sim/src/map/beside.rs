@@ -71,7 +71,10 @@ impl Map {
         let buses = self.streets.iter().filter_map(|it| warnings::broken_bus(self.region, it));
         let ground: Vec<_> = buses.map(|it| it.area.grown(BESIDE_A_VEHICLE.0)).collect();
         buildings.retain(|it| ground.iter().all(|bus| !it.area.overlaps(*bus)));
-        self.aged(buildings)
+        let mut buildings = self.aged(buildings);
+        // Beside a bend, and where a landmark brings a building of its own along.
+        buildings.retain(|it| self.leaves_the_roads(it));
+        buildings
     }
 
     /// The buildings without what fills the ground between them.
@@ -136,6 +139,7 @@ impl Map {
             let hangs_free = object.kind != ObjectKind::WashingLine
                 || buildings.iter().all(|it| !it.area.overlaps(line));
             if hangs_free
+                && self.is_beside_the_roads(object.at)
                 && buildings.iter().all(leaves_a_way)
                 && lamps.iter().all(|it| far(it.at, object.kind.room() + 0.5))
                 && objects.iter().all(|it| far(it.at, object.kind.room() + it.kind.room()))
@@ -195,6 +199,7 @@ impl Map {
             self.counters().all(|it| Area::around(it, AROUND_A_STOP).distance(x, z) > 1.0);
         self.ground.iter().any(|ground| ground.grown(-room).contains(x, z))
             && off_the_streets
+            && self.is_beside_the_roads((x, z))
             && leaves_the_stops
             && !self.waters.is_near(x, z, room + 1.0)
             && self.leaves_the_shortcuts((x, z), room)
