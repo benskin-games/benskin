@@ -15,6 +15,8 @@ use super::{
 const APART: f32 = 3.5;
 /// From the edge of the road to someone who stands beside it, at least and at most, in metres.
 const BESIDE: (f32, f32) = (1.2, 2.8);
+/// The same beside a boardwalk: on the planks between it and the porch of a house.
+const BEFORE_A_PORCH: (f32, f32) = (0.65, 1.05);
 /// The room around someone who stands, or around a few who talk, in metres. The body is in it.
 const ROOM: f32 = 0.55;
 /// From the front of a shop to whoever buys there: the first of these with room, in metres.
@@ -197,7 +199,8 @@ fn beside(street: &Street) -> impl Iterator<Item = Haunt> {
     steps.flat_map(move |step| {
         [-1.0, 1.0].map(|side| {
             let seed = mixed(u64::from(step) << 1 | u64::from(side > 0.0));
-            let (least, most) = BESIDE;
+            let is_over_water = street.life == Life::Stilts;
+            let (least, most) = if is_over_water { BEFORE_A_PORCH } else { BESIDE };
             let out = street.half_width + least + (most - least) * share_of(seed);
             let along = f32::from(step) * APART + 1.6 * share_of(mixed(seed)) - 0.8;
             let (at, middle) = (street.point(along, side * out), street.point(along, 0.0));

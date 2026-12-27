@@ -2,7 +2,9 @@ use super::*;
 use crate::{
     map::{Life, Map},
     relief::Relief,
+    townsfolk::{Haunt, HauntKind, Haunts},
     water::{Bridge, DeckKind, WADED},
+    way_home::Ways,
 };
 
 fn town() -> Map {
@@ -126,4 +128,15 @@ fn the_wide_street_is_on_firm_land() {
         assert_eq!(map.waters.bed(0.0, f32::from(z)), 0.0);
         assert!(relief.height(0.0, f32::from(z)) < 1.0);
     }
+}
+
+#[test]
+fn people_meet_on_the_planks_before_the_houses() {
+    let map = town();
+    let (haunts, ways) = (Haunts::of(&map), Ways::of(&map, Vec::new(), &[]));
+    let on_planks =
+        |it: &&Haunt| it.kind == HauntKind::Roadside && map.waters.has_a_deck_at(it.at.0, it.at.1);
+    let places = haunts.all().iter().filter(on_planks);
+    let count = places.filter(|it| ways.has_room(it.at, 0.55)).count();
+    assert!(count > 400, "{count}");
 }
