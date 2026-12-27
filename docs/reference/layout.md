@@ -92,7 +92,7 @@ table that says which key or button does what is `crates/game/src/play/bindings.
 | T, held | [The turbo](#the-turbo). It opens the throttle too |
 | Down arrow or S | Brake. Once the bike has stopped, hold to reverse slowly |
 | Left and right arrows, or A and D | Steer |
-| Move the mouse after a click | Look around. The click captures the mouse, and Escape frees it as it opens the settings |
+| Move the mouse after a click | Look around. The click captures the mouse, and Escape frees it as it opens the settings. The other pages free it only while they are open |
 | Space | Sound the horn. Hold it for a long one |
 | Middle mouse button, held | Look back behind the bike |
 | Left thumb, dragged sideways | Steer |
