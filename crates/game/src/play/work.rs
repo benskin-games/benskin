@@ -19,7 +19,7 @@ use std::{
 #[cfg(target_arch = "wasm32")]
 use bevy::platform::{cell::SyncCell, time::Instant};
 #[cfg(not(target_arch = "wasm32"))]
-use bevy::tasks::{AsyncComputeTaskPool, Task, block_on, futures::check_ready};
+use bevy::tasks::{AsyncComputeTaskPool, Task, block_on};
 
 /// Phones get hot, and slow, when all their cores work. More threads than this do not help a computer.
 #[cfg(not(target_arch = "wasm32"))]
@@ -117,7 +117,7 @@ impl<T: Send + 'static> Work<T> {
 /// frame, up to the next [`pause`].
 pub(crate) struct Steps<T> {
     #[cfg(not(target_arch = "wasm32"))]
-    task: Task<T>,
+    work: Option<Work<T>>,
     #[cfg(target_arch = "wasm32")]
     work: SyncCell<Pin<Box<dyn Future<Output = T> + Send>>>,
 }
@@ -125,9 +125,19 @@ pub(crate) struct Steps<T> {
 impl<T: Send + 'static> Steps<T> {
     pub(crate) fn start(work: impl Future<Output = T> + Send + 'static) -> Self {
         #[cfg(not(target_arch = "wasm32"))]
-        return Self { task: AsyncComputeTaskPool::get().spawn(work) };
+        return Self {
+            work: Some(Work { worker: Worker::Shared(AsyncComputeTaskPool::get().spawn(work)) }),
+        };
         #[cfg(target_arch = "wasm32")]
         return Self { work: SyncCell::new(Box::pin(work)) };
+    }
+
+    /// The same for work of whole seconds that nobody waits for: see [`Work::aside`].
+    pub(crate) fn aside(work: impl Future<Output = T> + Send + Sync + 'static) -> Self {
+        #[cfg(not(target_arch = "wasm32"))]
+        return Self { work: Some(Work::aside(move || now(work))) };
+        #[cfg(target_arch = "wasm32")]
+        return Self::start(work);
     }
 
     /// The value, once it is there. Ask once in each frame, and never again after the value came. A
@@ -136,7 +146,7 @@ impl<T: Send + 'static> Steps<T> {
         #[cfg(not(target_arch = "wasm32"))]
         {
             let _ = slice;
-            check_ready(&mut self.task)
+            self.work.take_if(|work| work.is_ready()).map(Work::finish)
         }
         #[cfg(target_arch = "wasm32")]
         {
@@ -214,6 +224,11 @@ pub(crate) fn now<T>(work: impl Future<Output = T>) -> T {
 
 #[cfg(test)]
 mod tests {
+    use std::{
+        sync::{Arc, Mutex},
+        time::Instant,
+    };
+
     use super::*;
 
     #[test]
@@ -231,5 +246,27 @@ mod tests {
             on_all_cores(&items, |_| std::thread::current().id()).iter().all(|it| *it == own)
         });
         assert!(threads.finish());
+    }
+
+    #[test]
+    fn steps_aside_go_on_while_the_shared_threads_are_busy() {
+        let threads = AsyncComputeTaskPool::get_or_init(Default::default).thread_num();
+        let busy = Arc::new(Mutex::new(()));
+        let held = busy.lock().unwrap();
+        for _ in 0..threads {
+            let busy = busy.clone();
+            AsyncComputeTaskPool::get().spawn(async move { drop(busy.lock()) }).detach();
+        }
+        let mut steps = Steps::aside(async { 7 });
+        let start = Instant::now();
+        let done = loop {
+            let done = steps.go_on(Duration::ZERO);
+            if done.is_some() || start.elapsed() > Duration::from_secs(20) {
+                break done;
+            }
+            std::thread::yield_now();
+        };
+        drop(held);
+        assert_eq!(done, Some(7));
     }
 }

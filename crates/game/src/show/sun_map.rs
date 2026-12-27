@@ -132,7 +132,8 @@ struct Known {
 pub(crate) struct SunMap {
     casters: Option<Arc<Casters>>,
     known: Option<Known>,
-    /// What is made now, for this middle, with this many parts of the town and this sun.
+    /// What is made now, for this middle, with this many parts of the town and this sun. A thread of
+    /// its own makes it: a small computer loads the whole town on one shared thread, which would wait.
     casting: Option<(Work<Cast>, Vec2, usize, Vec3)>,
     /// Where the sun stood for the picture that shows.
     sun: Option<Vec3>,
@@ -200,11 +201,13 @@ fn cast(
         return;
     };
     map.casters = Some(casters.clone());
-    let reach = side as f32 * CELL / 2.0;
-    let there = houses.count();
+    // The square of the country has corners farther away than that of the map.
+    let reach = side as f32 * CELL / 2.0 * SQRT_2;
+    let near = |middle: Vec2| houses.near(laid.back(middle.into()).into(), reach);
     let known = map.known.as_ref().filter(|it| {
         it.heights.side == side
-            && it.houses == there
+            // Houses farther away also come one after the other, but their shade does not reach here.
+            && it.houses == near(it.middle).count()
             && it.middle.distance(laid.out(eye.into()).into()) < AGAIN_AFTER
     });
     let sun = sky.map_or(Quat::IDENTITY, |sky| sky.turn()) * light.to_the_sun;
@@ -215,13 +218,13 @@ fn cast(
     }
     let work = if let Some(known) = known {
         let (heights, middle) = (known.heights.clone(), known.middle);
-        (Work::start(move || cast_by(heights, sun)), middle, there, sun)
+        (Work::aside(move || cast_by(heights, sun)), middle, known.houses, sun)
     } else {
-        // The square of the country has corners farther away than that of the map.
-        let near = houses.near(eye, reach * SQRT_2);
         let middle = Vec2::from(laid.out(eye.into()));
+        let near: Vec<_> = near(middle).map(|(at, mesh)| (at, Arc::clone(mesh))).collect();
+        let there = near.len();
         let make = move || cast_by(Arc::new(casters.heights(middle, side, near)), sun);
-        (Work::start(make), middle, there, sun)
+        (Work::aside(make), middle, there, sun)
     };
     map.casting = Some(work);
 }

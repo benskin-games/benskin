@@ -32,20 +32,14 @@ pub(crate) struct Together(Vec<Entity>);
 pub(crate) struct FarShapes<'w, 's>(Query<'w, 's, (&'static FarTown, &'static Whole)>);
 
 impl FarShapes<'_, '_> {
-    /// How many parts of the town are there.
-    pub(crate) fn count(&self) -> usize {
-        self.0.iter().len()
-    }
-
     /// The parts that reach into the square of this half width around `middle`, each with its place.
-    pub(crate) fn near(&self, middle: Vec2, half: f32) -> Vec<(Vec3, Arc<Mesh>)> {
-        let is_near = |at: Vec3| (at.xz() - middle).abs().max_element() < half + REGION;
+    pub(crate) fn near(&self, middle: Vec2, half: f32) -> impl Iterator<Item = (Vec3, &Arc<Mesh>)> {
+        let is_near = move |at: Vec3| (at.xz() - middle).abs().max_element() < half + REGION;
         self.0
             .iter()
             .map(|(town, whole)| (town.0, middle_of(town.0), whole))
-            .filter(|(region, at, _)| region.is_none() || is_near(*at))
-            .map(|(_, at, whole)| (at, Arc::clone(&whole.0)))
-            .collect()
+            .filter(move |(region, at, _)| region.is_none() || is_near(*at))
+            .map(|(_, at, whole)| (at, &whole.0))
     }
 }
 
@@ -203,5 +197,16 @@ mod tests {
         world.run_system_once(join_the_parts).unwrap();
         world.resource_mut::<QualityChoice>().platform = Platform::Phone;
         assert_eq!(counts(&mut world), (4 * 12, 4));
+    }
+
+    #[test]
+    fn a_shade_asks_only_for_the_houses_near_it() {
+        let mut world = World::new();
+        for region in [None, Some((0, 0)), Some((3, 0)), Some((20, 0))] {
+            world.spawn((FarTown(region), Whole(Arc::new(Cuboid::default().mesh().build()))));
+        }
+        let count = |shapes: FarShapes| shapes.near(Vec2::ZERO, 300.0).count();
+        // The road out of the centre is always near.
+        assert_eq!(world.run_system_once(count).unwrap(), 3);
     }
 }
