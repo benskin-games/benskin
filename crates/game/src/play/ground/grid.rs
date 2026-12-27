@@ -231,6 +231,18 @@ pub fn yards_grid(relief: &Relief, map: &Map) -> (Vec<Vec3>, Vec<[u32; 3]>) {
     smooth_grid(relief, &yards(map), YARD_CELLS)
 }
 
+/// Whether the smooth ground of the square around this middle climbs. The top of a plateau does not.
+pub(super) fn is_sloped(relief: &Relief, (x, z): (f32, f32)) -> bool {
+    const SIDES: [f32; 3] = [-HALF_PIECE, 0.0, HALF_PIECE];
+    let half = PIECE_LENGTH / 2.0;
+    if !relief.is_hilly(&Area::around((x, z), (half, half))) {
+        return false;
+    }
+    let height = relief.lifted(x, z);
+    let around = SIDES.iter().flat_map(|right| SIDES.map(|down| (x + right, z + down)));
+    around.into_iter().any(|(x, z)| (relief.lifted(x, z) - height).abs() > 1e-3)
+}
+
 /// The smooth ground of these squares, as corners around the origin of the map. Level ground has two
 /// triangles for each block: one large triangle looks the same as many small ones. On a hill, each
 /// square has this many cells on each side. The squares come row by row: `z` changes last.
@@ -240,11 +252,8 @@ pub fn smooth_grid(
     squares: &[(f32, f32)],
     cells: u16,
 ) -> (Vec<Vec3>, Vec<[u32; 3]>) {
-    let half = PIECE_LENGTH / 2.0;
-    let (hilly, level): (Vec<_>, Vec<_>) = squares
-        .iter()
-        .copied()
-        .partition(|&middle| relief.is_hilly(&Area::around(middle, (half, half))));
+    let (hilly, level): (Vec<_>, Vec<_>) =
+        squares.iter().copied().partition(|&middle| is_sloped(relief, middle));
     let borders = even(cells);
     let cells = hilly.iter().flat_map(|(x, z)| {
         let rows = borders.windows(2);
@@ -271,7 +280,7 @@ pub fn smooth_grid(
 
 /// The rows of these squares, and rows with the same two ends as one block. The squares come row by
 /// row: `z` changes last.
-fn blocks(yards: &[(f32, f32)]) -> Vec<Area> {
+pub(super) fn blocks(yards: &[(f32, f32)]) -> Vec<Area> {
     let half = PIECE_LENGTH / 2.0;
     let next = |one: &(f32, f32), other: &(f32, f32)| {
         one.1 == other.1 && other.0 - one.0 < PIECE_LENGTH * 1.5
