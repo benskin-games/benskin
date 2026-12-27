@@ -159,6 +159,7 @@ impl Look {
                 | BuildingKind::ScrapGate
                 | BuildingKind::PartsShop
                 | BuildingKind::MechanicShed
+                | BuildingKind::RepairShop
                 | BuildingKind::QuayCrane
                 | BuildingKind::YardCrane
                 | BuildingKind::Containers
