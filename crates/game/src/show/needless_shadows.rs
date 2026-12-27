@@ -12,6 +12,7 @@ use bevy::{
     },
     light::{CascadeShadowConfig, SimulationLightSystems},
     math::Vec3A,
+    platform::collections::HashMap,
     prelude::*,
 };
 
@@ -19,11 +20,13 @@ use crate::ground::Shape;
 
 /// The way of the light goes this much deeper than the lowest ground that was found, in metres: a brook
 /// can lie between two places.
-const DEEPER: f32 = 3.0;
-/// The lowest ground is asked for at places so far apart, and again after the player went so far, in metres.
-const APART: f32 = 8.0;
+const DEEPER: f32 = 4.0;
+/// So many places on each side of the camera say how low the ground is.
+const PLACES: i32 = 13;
+/// The corners of the picture are this much further away than its middle.
+const CORNERS: f32 = 1.6;
 /// The soft edge of a shadow, and limbs that reach out of the box around a person, in metres.
-const SOFT: f32 = 0.6;
+const SOFT: f32 = 1.0;
 
 /// Leaves out the shadows that nobody can see.
 pub(crate) struct NeedlessShadowsPlugin;
@@ -69,17 +72,41 @@ impl Wedge<'_> {
     }
 }
 
-/// The lowest ground around a place, and that place.
-type Lowest = Option<(Vec2, f32, f32)>;
+/// The lowest ground around the camera. While the player rides, only the places that come new into reach
+/// are asked for: each one takes the processor a few microseconds.
+#[derive(Default)]
+struct Lowest {
+    /// How far the places lie apart, in metres.
+    apart: f32,
+    middle: IVec2,
+    heights: HashMap<IVec2, f32>,
+    lowest: f32,
+}
 
-/// The lowest ground up to `reach` metres from here.
-fn lowest_around(at: Vec2, reach: f32, shape: &Shape) -> f32 {
-    let steps = (reach / APART).ceil() as i16;
-    let places = (-steps..=steps).flat_map(|x| (-steps..=steps).map(move |z| (x, z)));
-    places
-        .map(|(x, z)| at + Vec2::new(x.into(), z.into()) * APART)
-        .map(|it| shape.0.ground(it.x, it.y))
-        .fold(f32::MAX, f32::min)
+impl Lowest {
+    /// The lowest ground up to `reach` metres from here.
+    fn around(&mut self, at: Vec2, reach: f32, shape: &Res<Shape>) -> f32 {
+        // One place more, because the camera is not at the middle one.
+        let apart = reach / (PLACES - 1) as f32;
+        let middle = (at / apart).round().as_ivec2();
+        let is_new = shape.is_changed() || self.apart != apart;
+        if is_new {
+            self.heights.clear();
+        } else if self.middle == middle {
+            return self.lowest;
+        }
+        self.heights.retain(|it, _| (*it - middle).abs().max_element() <= PLACES);
+        for (x, z) in (-PLACES..=PLACES).flat_map(|x| (-PLACES..=PLACES).map(move |z| (x, z))) {
+            let place = middle + IVec2::new(x, z);
+            self.heights.entry(place).or_insert_with(|| {
+                let at = place.as_vec2() * apart;
+                shape.0.ground(at.x, at.y)
+            });
+        }
+        let lowest = self.heights.values().copied().fold(f32::MAX, f32::min);
+        (self.apart, self.middle, self.lowest) = (apart, middle, lowest);
+        lowest
+    }
 }
 
 type Sun<'a> = (&'a GlobalTransform, &'a CascadeShadowConfig, &'a mut CascadesVisibleEntities);
@@ -97,13 +124,7 @@ fn leave_out(
         let Some(&reach) = steps.bounds.last().filter(|_| light.y < 0.0) else { continue };
         for (&camera, seen) in &mut casters.entities {
             let Ok((place, frustum)) = cameras.get(camera) else { continue };
-            // The corners of the picture are further away than its middle.
-            let (at, around) = (place.translation().xz(), reach * 1.6 + APART);
-            let still_right = known.filter(|(from, for_reach, _)| {
-                !shape.is_changed() && *for_reach == around && from.distance(at) < APART
-            });
-            let (.., lowest) = *known
-                .insert(still_right.unwrap_or_else(|| (at, around, lowest_around(at, around, &shape))));
+            let lowest = known.around(place.translation().xz(), reach * CORNERS, &shape) - DEEPER;
             let mut from = 0.0;
             for (number, (step, &until)) in seen.iter_mut().zip(&steps.bounds).enumerate() {
                 if crate::probe::without("casters") || number > 0 && crate::probe::without("farcasters") {
@@ -120,7 +141,7 @@ fn leave_out(
                     let affine = place.affine();
                     let middle = affine.transform_point3a(bounds.center);
                     let wide = |way: Vec3A| bounds.relative_radius(&way, &affine.matrix3);
-                    let falls = middle.y + wide(Vec3A::Y) - (lowest - DEEPER);
+                    let falls = middle.y + wide(Vec3A::Y) - lowest;
                     let way = light * (falls.max(0.0) / -light.y);
                     wedge.may_show(middle, way, wide)
                 });
@@ -128,5 +149,56 @@ fn leave_out(
                 from = until * (1.0 - steps.overlap_proportion);
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const HOUSE: Vec3 = Vec3::new(5.0, 4.0, 5.0);
+    /// The sun stands high, and the light also goes a little to the right.
+    const NOON: Vec3 = Vec3::new(0.3, -1.0, 0.0);
+
+    /// Whether a house here may throw a shadow into a picture that looks north from the origin. The light
+    /// goes on until the level ground.
+    fn may_show(at: Vec3, light: Vec3, depths: (f32, f32)) -> bool {
+        let place = GlobalTransform::from_xyz(0.0, 2.0, 0.0);
+        let lens = PerspectiveProjection { aspect_ratio: 16.0 / 9.0, ..default() };
+        let camera = Projection::Perspective(lens).compute_frustum(&place);
+        let eye = place.translation_vec3a();
+        let wedge = Wedge { camera: &camera, eye, ahead: Vec3A::NEG_Z, depths };
+        let way = light * ((at.y + HOUSE.y) / -light.y);
+        wedge.may_show(at.into(), way.into(), |to| to.abs().dot(HOUSE.into()))
+    }
+
+    #[test]
+    fn a_house_in_the_picture_keeps_its_shadow() {
+        assert!(may_show(Vec3::new(0.0, 4.0, -15.0), NOON, (0.0, 24.0)));
+    }
+
+    #[test]
+    fn a_house_behind_the_player_needs_a_shadow_only_when_it_falls_ahead() {
+        let behind = Vec3::new(0.0, 4.0, 12.0);
+        let evening = Vec3::new(0.0, -0.2, -1.0);
+        assert!(!may_show(behind, NOON, (0.0, 24.0)));
+        assert!(may_show(behind, evening, (0.0, 24.0)));
+    }
+
+    #[test]
+    fn a_house_beside_the_picture_needs_a_shadow_only_when_it_falls_into_it() {
+        let left = Vec3::new(-30.0, 4.0, -10.0);
+        let low = Vec3::new(1.0, -0.3, 0.0);
+        assert!(!may_show(left, NOON, (0.0, 24.0)));
+        assert!(may_show(left, low, (0.0, 24.0)));
+        assert!(!may_show(left, low.with_x(-1.0), (0.0, 24.0)));
+    }
+
+    #[test]
+    fn a_near_house_is_in_no_far_step_and_a_far_one_in_no_near_step() {
+        let [near, far] = [-8.0, -45.0].map(|z| Vec3::new(0.0, 4.0, z));
+        let steps = [(0.0, 24.0), (19.0, 60.0)];
+        assert_eq!(steps.map(|step| may_show(near, NOON, step)), [true, false]);
+        assert_eq!(steps.map(|step| may_show(far, NOON, step)), [false, true]);
     }
 }
