@@ -63,9 +63,10 @@ pub(super) fn light(
             mesh.0 = right.clone();
         }
     }
-    if (light.is_changed() || looks.is_added())
+    let color = (lamps::on_the_ground() * (THROUGH_THE_CLOTH * light.lamps)).into();
+    if materials.get(&looks.shine).is_some_and(|shine| shine.base_color != color)
         && let Some(mut shine) = materials.get_mut(&looks.shine)
     {
-        shine.base_color = (lamps::on_the_ground() * (THROUGH_THE_CLOTH * light.lamps)).into();
+        shine.base_color = color;
     }
 }

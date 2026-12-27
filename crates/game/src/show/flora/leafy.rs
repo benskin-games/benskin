@@ -3,9 +3,13 @@
 use bevy::{
     asset::{AssetPath, embedded_asset, embedded_path},
     light::NotShadowCaster,
-    pbr::{ExtendedMaterial, MaterialExtension},
+    mesh::MeshVertexBufferLayoutRef,
+    pbr::{ExtendedMaterial, MaterialExtension, MaterialExtensionKey, MaterialExtensionPipeline},
     prelude::*,
-    render::{render_resource::AsBindGroup, renderer::RenderDevice},
+    render::{
+        render_resource::{AsBindGroup, RenderPipelineDescriptor, SpecializedMeshPipelineError},
+        renderer::RenderDevice,
+    },
     shader::{ShaderRef, load_shader_library},
 };
 
@@ -19,6 +23,7 @@ use super::{
 use crate::{
     ground::Town,
     quality::{self, QualityChoice},
+    show::dull_light::Dull,
     town_look::Look,
     travel::{MapStage, OnEachMap},
     work::Work,
@@ -31,7 +36,10 @@ pub(crate) type Leafy = ExtendedMaterial<StandardMaterial, Wind>;
 /// Moves the corners of a plant in the wind and where somebody touches it, and darkens what lies in the
 /// shade. `leafy.wesl` does it.
 #[derive(Asset, AsBindGroup, TypePath, Debug, Clone, Default)]
+#[bind_group_data(Dull)]
 pub(crate) struct Wind {
+    /// Whether it has the cheaper light of a phone: `dull_light.rs`.
+    pub(crate) dull: Dull,
     /// The share of the sunlight that the shade takes away, from 0 to 1. Then how the map lies in the
     /// country, as in [`Laid`](benskin_sim::country::Laid): how far it is turned, and where its zero is.
     #[uniform(100)]
@@ -58,6 +66,22 @@ impl MaterialExtension for Wind {
             AssetPath::from_path_buf(embedded_path!("leafy.wesl")).with_source("embedded"),
         )
     }
+
+    fn specialize(
+        _: &MaterialExtensionPipeline,
+        pipeline: &mut RenderPipelineDescriptor,
+        _: &MeshVertexBufferLayoutRef,
+        key: MaterialExtensionKey<Self>,
+    ) -> Result<(), SpecializedMeshPipelineError> {
+        key.bind_group_data.tell(pipeline);
+        Ok(())
+    }
+}
+
+impl From<&Wind> for Dull {
+    fn from(it: &Wind) -> Self {
+        it.dull
+    }
 }
 
 /// The pictures of plants that stand far away.
@@ -65,7 +89,10 @@ pub(crate) type Portrait = ExtendedMaterial<StandardMaterial, Turning>;
 
 /// Turns a picture of a plant to the camera, and darkens it in the shade. `portrait.wesl` does it.
 #[derive(Asset, AsBindGroup, TypePath, Debug, Clone, Default)]
+#[bind_group_data(Dull)]
 pub(crate) struct Turning {
+    /// Whether it has the cheaper light of a phone: `dull_light.rs`.
+    pub(crate) dull: Dull,
     /// As in [`Wind`].
     #[uniform(100)]
     pub(crate) shade: Vec4,
@@ -80,6 +107,22 @@ impl MaterialExtension for Turning {
         ShaderRef::Path(
             AssetPath::from_path_buf(embedded_path!("portrait.wesl")).with_source("embedded"),
         )
+    }
+
+    fn specialize(
+        _: &MaterialExtensionPipeline,
+        pipeline: &mut RenderPipelineDescriptor,
+        _: &MeshVertexBufferLayoutRef,
+        key: MaterialExtensionKey<Self>,
+    ) -> Result<(), SpecializedMeshPipelineError> {
+        key.bind_group_data.tell(pipeline);
+        Ok(())
+    }
+}
+
+impl From<&Turning> for Dull {
+    fn from(it: &Turning) -> Self {
+        it.dull
     }
 }
 

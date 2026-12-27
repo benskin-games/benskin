@@ -25,6 +25,8 @@ pub(crate) const LAMPS_SHOW: f32 = 200.0;
 const SPRING: f32 = 0.12;
 /// Farther from the camera than this, nobody sees a wheel follow the road, in metres.
 const SPRINGS_SHOW: f32 = 60.0;
+/// Farther than this, nobody sees that a wheel turns, in metres.
+const TURNS_SHOW: f32 = 90.0;
 /// How wide their glow is, beside the one of a bike. These lamps are lower, and the road cuts a wide
 /// glow in a hard line.
 const GLOW: f32 = 0.6;
@@ -143,14 +145,20 @@ fn roll(
     for (car, mut wheel, mut axle) in &mut wheels {
         let Ok((car, place)) = cars.get(car.parent()) else { continue };
         let radius = axle.0.get_or_insert(wheel.translation.y).max(0.1);
-        let is_near = eye.as_ref().is_none_or(|eye| {
-            eye.translation().distance_squared(place.translation) < SPRINGS_SHOW * SPRINGS_SHOW
-        });
-        if car.is_here() && is_near {
+        let is_within = |metres: f32| {
+            eye.as_ref().is_none_or(|eye| {
+                eye.translation().distance_squared(place.translation) < metres * metres
+            })
+        };
+        if car.is_here() && is_within(SPRINGS_SHOW) {
             wheel.translation.y = radius
                 + sprung(place, wheel.translation.with_y(radius), |at| {
                     cars::road(&shape, &town, at)
                 });
+        }
+        // A wheel that turns has a new place in the world, and that costs more than the turn.
+        if car.speed() == 0.0 || !is_within(TURNS_SHOW) {
+            continue;
         }
         let step = Quat::from_rotation_x((car.speed() * time.delta_secs() / radius) % TAU);
         wheel.rotation = (step * wheel.rotation).normalize();

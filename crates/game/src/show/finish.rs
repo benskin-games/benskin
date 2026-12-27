@@ -6,13 +6,15 @@ use std::collections::HashMap;
 use benskin_sim::{quality::Level, soil::Soil};
 use bevy::{
     asset::{AssetPath, RenderAssetUsages, embedded_asset, embedded_path},
-    mesh::MeshVertexAttribute,
-    pbr::{ExtendedMaterial, MaterialExtension},
+    mesh::{MeshVertexAttribute, MeshVertexBufferLayoutRef},
+    pbr::{ExtendedMaterial, MaterialExtension, MaterialExtensionKey, MaterialExtensionPipeline},
     prelude::*,
     render::{
         RenderApp,
         mesh::allocator::MeshAllocatorSettings,
-        render_resource::{AsBindGroup, ShaderType},
+        render_resource::{
+            AsBindGroup, RenderPipelineDescriptor, ShaderType, SpecializedMeshPipelineError,
+        },
     },
     shader::{ShaderRef, load_shader_library},
 };
@@ -20,7 +22,9 @@ use bevy::{
 use crate::{
     ground::Town,
     quality::{self, QualityChoice},
-    round, smooth, soil_look,
+    round,
+    show::dull_light::Dull,
+    smooth, soil_look,
     travel::{MapStage, OnEachMap},
     wall_photos::{self, WallPhotos},
 };
@@ -104,10 +108,13 @@ const RED_DUST: Vec3 = Vec3::new(0.45, 0.19, 0.08);
 /// list, so that the houses are one thing to draw and not one each. `finish_parts.wesl` has the same
 /// numbers. The standard material has the numbers below 50.
 #[derive(Asset, AsBindGroup, TypePath, Debug, Clone, Default)]
+#[bind_group_data(Dull)]
 #[data(50, Show, binding_array(101))]
 // The town of a phone has no such pictures, so a list would only cost it time.
 #[cfg_attr(not(target_os = "android"), bindless(index_table(range(50..54), binding(100))))]
 pub(crate) struct Finish {
+    /// Whether it has the cheaper light of a phone: `dull_light.rs`.
+    pub(crate) dull: Dull,
     pub(crate) show: Show,
     /// Photos of real walls, roofs and boards, one on each layer: `wall_photos.rs`.
     #[texture(51, dimension = "2d_array")]
@@ -145,6 +152,22 @@ impl MaterialExtension for Finish {
         ShaderRef::Path(
             AssetPath::from_path_buf(embedded_path!("finish.wesl")).with_source("embedded"),
         )
+    }
+
+    fn specialize(
+        _: &MaterialExtensionPipeline,
+        pipeline: &mut RenderPipelineDescriptor,
+        _: &MeshVertexBufferLayoutRef,
+        key: MaterialExtensionKey<Self>,
+    ) -> Result<(), SpecializedMeshPipelineError> {
+        key.bind_group_data.tell(pipeline);
+        Ok(())
+    }
+}
+
+impl From<&Finish> for Dull {
+    fn from(it: &Finish) -> Self {
+        it.dull
     }
 }
 

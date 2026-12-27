@@ -209,8 +209,10 @@ pixel, the engine does not do that itself.
 | Strong | 441 m | 199 m | 199 m | 360,000 |
 | Full | 793 m | 309 m | 309 m | 1,250,000 |
 
-A tuft of high grass near the camera opens to all sides like a cone. It is as full from above as
-from the side. Farther away it is one flat picture. The ground under it is green too, without any
+A tuft of high grass near the camera opens to all sides. It is as full from above as from the side.
+Each of its pictures has a foot of its own, and the blades in it start narrow and arch out. The low
+grass and the lawns are built the same way: no two pictures cross, or they would be an X from above.
+Farther away it is one flat picture. The ground under it is green too, without any
 triangles: `weeds::planted` tells the ground where short grass grows, and that includes all high grass.
 
 Nothing appears at once. The mesh holds a copy of each plant for each step of detail, and each copy says
