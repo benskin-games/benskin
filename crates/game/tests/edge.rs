@@ -18,6 +18,7 @@ use benskin_sim::{
     clutter::clutter,
     power::high::HighVoltage,
     riding::Handling,
+    turbo,
     weather::{Sky, Weather},
 };
 use bevy::{prelude::*, time::TimeUpdateStrategy};
@@ -126,6 +127,14 @@ fn ways(slant: f32) -> (Vec<Way>, usize) {
     (ways, missing)
 }
 
+/// Gives a bike that is turned like this its speed at once.
+fn push(app: &mut App, turn: f32, speed: f32) {
+    let world = app.world_mut();
+    let mut bikes = world.query_filtered::<&mut LinearVelocity, With<Bike>>();
+    let Ok(mut velocity) = bikes.single_mut(world) else { unreachable!("there is one bike") };
+    velocity.0 = Quat::from_rotation_y(turn) * Vec3::NEG_Z * speed;
+}
+
 fn ride(app: &mut App, frames: u32) -> Vec<(Vec3, f32)> {
     let mut places = Vec::new();
     for _ in 0..frames {
@@ -138,7 +147,7 @@ fn ride(app: &mut App, frames: u32) -> Vec<(Vec3, f32)> {
     places
 }
 
-fn never_leaves_the_ground(slant: f32) {
+fn never_leaves_the_ground(slant: f32, speed: f32) {
     let map = street::map();
     let (ways, missing) = ways(slant);
     assert!(missing <= 1 && ways.len() > 8, "only {} ways, {missing} are missing", ways.len());
@@ -147,9 +156,15 @@ fn never_leaves_the_ground(slant: f32) {
     app.world_mut().remove_resource::<GrassNearby>();
     for (from, turn) in ways {
         start(&mut app, from.x, from.y, turn);
+        if speed > 0.0 {
+            push(&mut app, turn, speed);
+        }
         let places = ride(&mut app, 300);
         let fastest = places.iter().map(|(_, speed)| *speed).fold(0.0, f32::max);
-        assert!(fastest > 12.0, "the bike only reached {fastest} m/s from {from}");
+        assert!(
+            fastest > (0.95 * speed).max(12.0),
+            "the bike only reached {fastest} m/s from {from}"
+        );
         for (at, _) in places {
             let inside = map.has_ground(at.x, at.z);
             assert!(inside && at.y > -0.1, "the bike left the ground at {at}, from {from}");
@@ -159,12 +174,22 @@ fn never_leaves_the_ground(slant: f32) {
 
 #[test]
 fn a_bike_at_top_speed_never_leaves_the_ground_at_an_edge() {
-    never_leaves_the_ground(0.0);
+    never_leaves_the_ground(0.0, 0.0);
+}
+
+#[test]
+fn the_fastest_ride_never_leaves_the_ground_at_an_edge() {
+    never_leaves_the_ground(0.0, turbo::TOP_SPEED);
+}
+
+#[test]
+fn the_fastest_ride_never_leaves_the_ground_when_it_meets_an_edge_at_an_angle() {
+    never_leaves_the_ground(0.5, turbo::TOP_SPEED);
 }
 
 #[test]
 fn a_bike_at_top_speed_never_leaves_the_ground_when_it_meets_an_edge_at_an_angle() {
-    never_leaves_the_ground(0.5);
+    never_leaves_the_ground(0.5, 0.0);
 }
 
 /// On wet ground a bike needs longer to stop and to start again.

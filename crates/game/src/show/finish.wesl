@@ -7,7 +7,8 @@
 // Photos of real walls, roofs and boards give the grain. The colours stay those of the model.
 
 import benskin::show::country::in_the_country;
-import benskin::show::sun_map::under_the_sun;
+import benskin::show::moss::{moss, shows};
+import benskin::show::sun_map::{noise, hash, under_the_sun};
 import bevy_pbr::render::{
     forward_io::{VertexOutput, FragmentOutput},
     pbr_fragment::pbr_input_from_standard_material,
@@ -28,6 +29,8 @@ struct Finish {
 // and down. `wall_photos.rs` loads them.
 @group(constants::MATERIAL_BIND_GROUP) @binding(101) var photos: texture_2d_array<f32>;
 @group(constants::MATERIAL_BIND_GROUP) @binding(102) var photo_sampler: sampler;
+// The sides of whole models: the colour, and how much of it is glass. The whole part of `y` is the layer.
+@group(constants::MATERIAL_BIND_GROUP) @binding(103) var facades: texture_2d_array<f32>;
 
 const SHEET: i32 = 1;
 const WOOD: i32 = 2;
@@ -94,26 +97,6 @@ fn photo(layer: i32, wide: f32, it: Place) -> vec4<f32> {
     let texel = textureSampleGrad(photos, photo_sampler, it.at * turn, layer, it.right * turn, it.down * turn);
     let leans = (texel.ba - 0.5) * 2.0;
     return vec4(texel.r * texel.r * 4.0, texel.g, leans.x, -leans.y);
-}
-
-fn hash(at: vec2<f32>) -> f32 {
-    var p = fract(vec3<f32>(at.xyx) * vec3<f32>(0.1031, 0.1030, 0.0973));
-    p += dot(p, p.yzx + 33.33);
-    return fract((p.x + p.y) * p.z);
-}
-
-fn noise(at: vec2<f32>) -> f32 {
-    let cell = floor(at);
-    let part = fract(at);
-    let ease = part * part * (3.0 - 2.0 * part);
-    let near = mix(hash(cell), hash(cell + vec2(1.0, 0.0)), ease.x);
-    let far = mix(hash(cell + vec2(0.0, 1.0)), hash(cell + vec2(1.0, 1.0)), ease.x);
-    return mix(near, far, ease.y);
-}
-
-// How much of a pattern shows whose details are this many to a metre. Below a pixel, it would crawl.
-fn shows(per_metre: f32, pixel: f32) -> f32 {
-    return 1.0 - smoothstep(0.25, 0.7, per_metre * pixel);
 }
 
 // Stones in rows, each one half a stone further than the one below: how much of the joint shows here
@@ -239,7 +222,6 @@ fn wood(place: Place, color: vec3<f32>) -> Surface {
     let is_bare = smoothstep(0.12, 0.3, color.g / max(color.r, 0.001)) * smoothstep(1.0, 0.7, color.b / max(color.g, 0.001))
         * smoothstep(0.06, 0.16, color.b / max(color.r, 0.001));
     it.color = color * pow(grain.x, mix(0.5, 1.5, is_bare)) * (0.80 + 0.2 * old + 0.2 * grain.y);
-    it.height = 0.0;
     it.falls = grain.wz * 1.5;
     it.roughness = 0.88;
     return it;
@@ -261,7 +243,6 @@ fn sheet(place: Place, color: vec3<f32>) -> Surface {
     it.color *= 1.0 - 0.45 * edge * min(0.02 / max(pixel, 0.001), 1.0);
     let nail = length((fract(vec2(at.x / (2.0 * RIB), at.y / 0.95)) - 0.5) * vec2(2.0 * RIB, 0.95));
     it.color *= 1.0 - 0.5 * (1.0 - smoothstep(0.008, 0.013 + pixel, nail)) * shows(24.0, pixel);
-    it.height = 0.0;
     it.falls = grain.zw * 0.8;
     it.roughness = mix(0.5, 0.95, rust);
     return it;
@@ -322,7 +303,9 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     visibility_range_dither(in.position, in.visibility_range_dither);
 
     var pbr_input = pbr_input_from_standard_material(in, is_front);
-    let kind = i32(round(in.color.a));
+    // `Soup::mesh` adds 64 on a roof where moss may grow.
+    let code = i32(round(in.color.a));
+    let kind = code & 63;
     let at = in.uv;
     // Always asked for, because a chip only knows them outside of a condition.
     let along = fwidth(at);
@@ -331,7 +314,16 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     let south = dpdy(in.world_position.xyz);
 
     let is_upright = 1.0 - smoothstep(0.3, 0.6, abs(pbr_input.N.y));
-    let plain = pbr_input.material.base_color.rgb;
+    var plain = pbr_input.material.base_color.rgb;
+    var pane = 0.0;
+@if(VERTEX_UVS_B) {
+    let shown = textureSample(facades, photo_sampler, vec2(in.uv_b.x, fract(in.uv_b.y)), max(i32(in.uv_b.y), 0));
+    if in.uv_b.x >= 0.0 {
+        plain *= shown.rgb;
+        pane = shown.a;
+    }
+}
+    pbr_input.material.base_color = vec4(plain, 1.0);
     var it = Surface(plain, 0.0, vec2(0.0), pbr_input.material.perceptual_roughness);
     if kind == SHEET || kind == RIBBED_SHEET {
         it = sheet(place, plain);
@@ -358,18 +350,27 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
         let fine = noise(through * 11.0) - 0.5;
         it.color *= 1.0 + (0.34 * wide + 0.34 * fine * shows(11.0, place.pixel));
     }
+    var grown = 0.0;
+    if code > 63 {
+        let green = moss(in_the_country(in.world_position.xz), sqrt(length(east.xz) * length(south.xz)));
+        grown = green.cover;
+        it.color = mix(it.color * mix(vec3(1.0), vec3(0.62, 0.70, 0.45), green.film), green.color, grown);
+        it.height += green.height;
+        it.falls *= 1.0 - 0.8 * grown;
+        it.roughness = mix(it.roughness, 0.98, max(grown, green.film));
+    }
     // Also always asked for.
     let slope = vec2(dpdx(it.height), dpdy(it.height))
         - vec2(dot(it.falls, place.right), dot(it.falls, place.down));
     // The models without the detail have glass too.
     let detail = select(finish.show.x, 1.0, kind == GLASS);
-    if detail > 0.0 && kind > 0 {
+    if detail > 0.0 && code > 0 {
         pbr_input.material.base_color = vec4(mix(plain, it.color, detail), 1.0);
         pbr_input.material.perceptual_roughness = it.roughness;
         if kind == SHEET {
             // Some models have their own ribs.
             let turn = at.x / RIB * 6.2832;
-            let seen = shows(1.0 / RIB, along.x) * detail;
+            let seen = shows(1.0 / RIB, along.x) * detail * (1.0 - 0.6 * grown);
             let across = east * place.right.x + south * place.down.x;
             pbr_input.N = normalize(
                 pbr_input.N + across / max(length(across), 1e-6) * sin(turn) * 0.42 * seen
@@ -379,10 +380,13 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
         pbr_input.N = bumped(pbr_input.N, east, south, slope * detail);
     }
 
+    let window = glass(plain, pbr_input.N, pbr_input.V);
+    pbr_input.material.base_color = mix(pbr_input.material.base_color, vec4(window.color, 1.0), pane);
+    pbr_input.material.perceptual_roughness = mix(pbr_input.material.perceptual_roughness, window.roughness, pane);
+
     var out: FragmentOutput;
     out.color = under_the_sun(apply_pbr_lighting(pbr_input), pbr_input, finish.shade.x);
     out.color = main_pass_post_lighting_processing(pbr_input, out.color);
-    // Until here, the opacity said what the triangle is made of.
     out.color.a = 1.0;
     return out;
 }

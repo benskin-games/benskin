@@ -1,6 +1,6 @@
 # Run `mise install` once, then `just setup`.
 
-skills := "https://github.com/benskin-games/skills/archive/0fb911ea8f2f83f2774bf04784e665cb2d6888b3.tar.gz"
+skills := "https://github.com/benskin-games/skills/archive/f7628c60bb46b7fc2e5a5d2c2513499db28bd5f1.tar.gz"
 vpk_version := "1.2.161"
 exe := if os() == "windows" { ".exe" } else { "" }
 

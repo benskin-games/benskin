@@ -20,7 +20,7 @@ mod kind;
 mod party;
 
 pub use bike::Bike;
-pub(crate) use down::{ASIDE, KNOCKS, TAKES, too_late};
+pub(crate) use down::{ASIDE, KNOCKS, thrown, too_late};
 pub use down::{Down, graze};
 pub use kind::{Kind, Who};
 pub(crate) use party::{JUMPING, JUMPS_WITHIN};
