@@ -136,7 +136,9 @@ fn people_meet_on_the_planks_before_the_houses() {
     let (haunts, ways) = (Haunts::of(&map), Ways::of(&map, Vec::new(), &[]));
     let on_planks =
         |it: &&Haunt| it.kind == HauntKind::Roadside && map.waters.has_a_deck_at(it.at.0, it.at.1);
-    let places = haunts.all().iter().filter(on_planks);
-    let count = places.filter(|it| ways.has_room(it.at, 0.55)).count();
-    assert!(count > 400, "{count}");
+    let places: Vec<_> = haunts.all().iter().filter(on_planks).collect();
+    assert!(places.len() > 1000, "{}", places.len());
+    // Nobody has the turn of someone else at a place without room.
+    let free = places.iter().filter(|it| ways.has_room(it.at, 0.55)).count();
+    assert!(free * 10 > places.len() * 9, "{free} of {}", places.len());
 }

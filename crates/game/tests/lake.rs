@@ -7,7 +7,10 @@ use benskin::{
     SimulationPlugin,
     bike::{self, Bike, Controls},
     deep_water::Sinks,
-    street, travel,
+    noise::NoisePlugin,
+    street,
+    townsfolk::{TownsfolkPlugin, Townsperson},
+    travel,
 };
 use benskin_sim::{
     clutter::clutter,
@@ -23,10 +26,16 @@ fn town() -> Map {
 
 /// The town with the bike on the planks at this place, which looks this way and rides at full throttle.
 fn riding(from: Vec2, ahead: Vec2) -> App {
+    riding_with(from, ahead, |_| {})
+}
+
+/// The same, with more in the town.
+fn riding_with(from: Vec2, ahead: Vec2, more: impl FnOnce(&mut App)) -> App {
     let mut app = App::new();
     travel::start_on(&mut app, Region::LakeTown);
     app.add_plugins((MinimalPlugins, TransformPlugin, SimulationPlugin))
         .insert_resource(TimeUpdateStrategy::ManualDuration(Duration::from_micros(15_625)));
+    more(&mut app);
     app.finish();
     app.cleanup();
     app.update();
@@ -114,4 +123,22 @@ fn who_rides_over_the_edge_falls_into_the_lake_and_is_back_on_the_planks() {
     let back = places[sinks..].iter().find(|it| !it.2).expect("it never comes back").0;
     assert!(map.waters.has_a_deck_at(back.x, back.z), "it comes back into the water at {back}");
     assert!(back.y > Bridge::HEIGHT, "under the planks at {back}");
+}
+
+/// People stand and talk on the planks, not in the water under them.
+#[test]
+fn people_are_out_on_the_boardwalks() {
+    let mut app = riding_with(Vec2::new(165.0, 206.6), Vec2::new(0.743, 0.669), |app| {
+        app.add_plugins((NoisePlugin, TownsfolkPlugin));
+    });
+    app.insert_resource(Controls::default());
+    let _ = ride(&mut app, 60);
+    let world = app.world_mut();
+    let mut people = world.query_filtered::<&Transform, With<Townsperson>>();
+    let map = town();
+    let places: Vec<_> = people.iter(world).map(|it| it.translation).collect();
+    let on_planks = places.iter().filter(|it| map.waters.has_a_deck_at(it.x, it.z));
+    let count = on_planks.clone().count();
+    assert!(count > 20, "{count} of {}: {places:?}", places.len());
+    assert!(on_planks.clone().all(|it| it.y > Bridge::HEIGHT), "{places:?}");
 }
