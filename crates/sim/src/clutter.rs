@@ -1,6 +1,6 @@
 //! What people keep, sell or throw away beside their houses: the sand of a builder, the beds of a
 //! carpenter, pots of flowers, a heap of rubbish. The [pitches](crate::market) of the traders are
-//! among them. `shore.rs` puts the boats on the beach.
+//! among them. `shore.rs` puts the boats on the beach, and `lagoon.rs` those between houses on a lake.
 
 use crate::{
     breakage::{WoodDamage, wood_damage},
@@ -11,6 +11,7 @@ use crate::{
     wash,
 };
 
+mod lagoon;
 mod shore;
 
 /// Things that stand together beside a wall.
@@ -247,7 +248,7 @@ fn place(map: &Map) -> Vec<Kept> {
             let ground = it.area.grown(FREE);
             ground.corners().iter().all(|&(x, z)| map.has_ground(x, z))
                 && !near_streets.iter().any(|street| street.overlaps(ground))
-                && map.waters.leaves(&ground)
+                && map.waters.holds_up(&ground)
                 && !near_taken.iter().any(|other| other.overlaps(ground))
                 && !near_buildings.iter().any(|other| other.overlaps(past(building, &it.area)))
         };
@@ -260,6 +261,15 @@ fn place(map: &Map) -> Vec<Kept> {
     for it in shore::boats(map) {
         if is_open(map, &it.area, &buildings)
             && !taken.iter().any(|other| other.overlaps(it.area.grown(FREE)))
+        {
+            taken.push(it.area);
+            kept.push(it);
+        }
+    }
+    for it in lagoon::boats(map) {
+        let around = it.area.grown(FREE);
+        if !taken.iter().any(|other| other.overlaps(around))
+            && !buildings.iter().any(|other| other.area.overlaps(around))
         {
             taken.push(it.area);
             kept.push(it);
