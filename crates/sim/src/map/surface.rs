@@ -20,7 +20,7 @@ pub(crate) fn quality(streets: &[Street], x: f32, z: f32) -> f32 {
     for street in streets.iter().filter(|street| !street.main) {
         let place = street.locate(x, z);
         let near = 1.0 - smooth(HALF_WIDTH, HALF_WIDTH + 4.0, place.across.abs().max(place.beyond));
-        quality += (street.quality - quality) * near * (1.0 - main_road);
+        quality += (street.quality_at(place.along) - quality) * near * (1.0 - main_road);
     }
     quality
 }

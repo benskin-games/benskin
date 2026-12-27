@@ -3,7 +3,8 @@
 use fastrand::Rng;
 
 use super::{
-    Building, BuildingKind, HALF_WIDTH, Life, Lot, Object, ObjectKind, PARKED, Vehicle, VehicleKind,
+    Building, BuildingKind, HALF_WIDTH, Life, Lot, Object, ObjectKind, PARKED, Vehicle,
+    VehicleKind, track::Stops,
 };
 use crate::country::Laid;
 
@@ -58,6 +59,8 @@ pub struct Street {
     pub before: f32,
     /// From its start to its end, with the length 1.
     pub(super) ahead: (f32, f32),
+    /// Where its road wears out and stops, if it does.
+    pub(super) stops: Option<Stops>,
     length: f32,
 }
 
@@ -102,6 +105,7 @@ impl Street {
             lane: 0,
             before: 0.0,
             ahead,
+            stops: None,
             length,
         }
     }
@@ -138,7 +142,8 @@ impl Street {
     /// The same street from its end to its start.
     pub(crate) fn turned(self) -> Self {
         let (x, z) = self.ahead;
-        Self { from: self.to, to: self.from, ahead: (-x, -z), ..self }
+        let stops = self.stops.map(Stops::turned);
+        Self { from: self.to, to: self.from, ahead: (-x, -z), stops, ..self }
     }
 
     /// The direction from its start to its end, with the length 1.

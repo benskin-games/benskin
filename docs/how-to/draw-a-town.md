@@ -82,6 +82,9 @@ Each line is one lane, from one end to the other:
 
 Where two lanes meet, both have exactly the same corner there. `export.py` takes care of that.
 
+An open road or an avenue may stop at the edge of the town without a gate. Its asphalt then wears out over
+the last 120 metres and becomes an earth track: `crates/sim/src/map/track.rs`.
+
 ## Real maps
 
 No coordinate of OpenStreetMap goes into a file of the game. Whoever takes a town from it must credit it and

@@ -6,6 +6,7 @@
 use crate::map::{Area, Lot, Street};
 
 mod bridge;
+mod built;
 mod cells;
 pub(crate) mod course;
 mod deck;
@@ -19,6 +20,7 @@ mod strips;
 mod wild;
 
 pub use bridge::{Bridge, BridgeKind};
+pub(crate) use built::Built;
 pub use cells::Cell;
 use course::{Course, Point};
 use deck::Decks;
@@ -291,30 +293,6 @@ impl Waters {
         let away = |river: &&River| river.course.distance(x, z);
         let nearest = self.rivers.iter().min_by(|one, other| away(one).total_cmp(&away(other)));
         nearest.map_or((0.0, 0.0), |river| river.course.ahead(x, z))
-    }
-
-    /// The bridge whose planks or stones lie over `x`, `z`.
-    #[must_use]
-    pub fn bridge_at(&self, x: f32, z: f32) -> Option<&Bridge> {
-        self.bridges.iter().find(|bridge| bridge.area().contains(x, z))
-    }
-
-    /// Whether this place is on a quay.
-    #[must_use]
-    pub fn has_a_quay_at(&self, x: f32, z: f32) -> bool {
-        self.quays.iter().any(|quay| quay.area.contains(x, z))
-    }
-
-    /// Whether the people of a quay need this place, so that nothing grows there.
-    #[must_use]
-    pub fn is_worked_on(&self, x: f32, z: f32) -> bool {
-        self.quays.iter().any(|quay| quay.area.distance(x, z) < Quay::WORKED_ON)
-    }
-
-    /// Whether people built something over the ground here: a bridge, a quay or a deck.
-    #[must_use]
-    pub fn is_built_over(&self, x: f32, z: f32) -> bool {
-        self.bridge_at(x, z).is_some() || self.has_a_quay_at(x, z) || self.has_a_deck_at(x, z)
     }
 
     /// Whether a bank, a bed or a beach is within this many metres of a place.

@@ -157,3 +157,37 @@ fn a_client_who_flees_runs_in_every_frame() {
     }
     unreachable!("the client never jumped off");
 }
+
+/// Something that a rule puts far away, some steps after the start.
+#[derive(Component)]
+struct Leaps;
+
+#[test]
+fn what_a_rule_puts_far_away_is_never_seen_on_the_way() {
+    const FROM: Vec3 = Vec3::new(0.0, 50.0, -100.0);
+    const TO: Vec3 = Vec3::new(0.0, 50.0, 200.0);
+    let mut app = game();
+    let one = app
+        .world_mut()
+        .spawn((Leaps, Transform::from_translation(FROM), TransformInterpolation))
+        .id();
+    app.add_systems(
+        FixedUpdate,
+        |mut steps: Local<u8>, mut leaps: Query<&mut Transform, With<Leaps>>| {
+            *steps += 1;
+            if *steps == 10 {
+                leaps.iter_mut().for_each(|mut it| it.translation = TO);
+            }
+        },
+    );
+    let seen: Vec<Vec3> = (0..40)
+        .map(|_| {
+            app.update();
+            app.world().get::<Transform>(one).unwrap().translation
+        })
+        .collect();
+    assert!(seen.last().is_some_and(|it| it.distance(TO) < 0.01));
+    let on_the_way: Vec<_> =
+        seen.iter().filter(|it| it.distance(FROM).min(it.distance(TO)) > 0.01).collect();
+    assert!(on_the_way.is_empty(), "seen at {on_the_way:?}");
+}
