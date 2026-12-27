@@ -174,6 +174,11 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     }
     pbr_input.material.base_color = alpha_discard(
         pbr_input.material.flags, pbr_input.material.alpha_cutoff, pbr_input.material.base_color);
+@if(PLANTS_FLAT) {
+    var flat_out: FragmentOutput;
+    flat_out.color = pbr_input.material.base_color * 0.3;
+    return flat_out;
+}
     pbr_input.flags = without_needless_shadows(pbr_input.flags, pbr_input.N);
     var out: FragmentOutput;
     out.color = under_the_sun(apply_pbr_lighting(pbr_input), pbr_input, wind.shade.x);

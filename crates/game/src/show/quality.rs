@@ -198,6 +198,11 @@ pub(crate) fn apply_quality(
                 if crate::probe::without(name) { now.min(most) } else { now }
             },
         );
+        if crate::probe::without("soft_shadows") {
+            commands
+                .entity(*camera)
+                .insert(bevy::light::ShadowFilteringMethod::Hardware2x2);
+        }
         if crate::probe::without("overdraw") {
             commands.entity(*camera).insert(bevy::core_pipeline::prepass::DepthPrepass);
         }

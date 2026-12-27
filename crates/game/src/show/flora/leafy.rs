@@ -49,6 +49,16 @@ pub(crate) struct Wind {
 }
 
 impl MaterialExtension for Wind {
+    fn specialize(
+        _: &bevy::pbr::MaterialExtensionPipeline,
+        descriptor: &mut bevy::render::render_resource::RenderPipelineDescriptor,
+        _: &bevy::mesh::MeshVertexBufferLayoutRef,
+        _: bevy::pbr::MaterialExtensionKey<Self>,
+    ) -> Result<(), bevy::render::render_resource::SpecializedMeshPipelineError> {
+        crate::probe::tell_the_shader(descriptor);
+        Ok(())
+    }
+
     fn enable_prepass() -> bool {
         !crate::probe::without("plantdepth")
     }

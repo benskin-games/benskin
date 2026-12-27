@@ -42,10 +42,18 @@ fn tipped(normal: vec3<f32>, place: vec3<f32>, height: f32) -> vec3<f32> {
 
 @fragment
 fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> FragmentOutput {
+@if(GROUND_FLAT) {
+    var flat_out: FragmentOutput;
+    flat_out.color = vec4(fract(in.world_position.xzx * 0.1) * 0.3, 1.0);
+    return flat_out;
+}
     var pbr_input = pbr_input_from_standard_material(in, is_front);
     let on_the_map = in.world_position.xz;
     let place = in_the_country(on_the_map);
     // A step of `place` between two pixels decides how fine the grain is, so this is no branch.
+@if(GROUND_PLAIN)
+    let earth = vec4(0.4, 0.2, 0.1, 0.0);
+@else
     let earth = ground(on_the_map, place, in.uv.x, in.uv.y);
     pbr_input.N = tipped(pbr_input.N, in.world_position.xyz, earth.a);
     pbr_input.N = normalize(pbr_input.N + vec3(leans.x, 0.0, leans.y));

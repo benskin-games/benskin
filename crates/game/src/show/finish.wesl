@@ -281,10 +281,18 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
 @if(VISIBILITY_RANGE_DITHER)
     visibility_range_dither(in.position, in.visibility_range_dither);
 
+@if(WALLS_FLAT) {
+    var flat_out: FragmentOutput;
+    flat_out.color = vec4(fract(in.uv.xyx * 0.1) * 0.3, 1.0);
+    return flat_out;
+}
     look_up_the_finish(in.instance_index);
     var pbr_input = pbr_input_from_standard_material(in, is_front);
     // `Soup::mesh` adds 64 on a roof where moss may grow.
     let code = i32(round(in.color.a));
+@if(WALLS_UNPAINTED)
+    let kind = 0;
+@else
     let kind = code & 63;
     let at = in.uv;
     // Always asked for, because a chip only knows them outside of a condition.

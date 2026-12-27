@@ -143,3 +143,15 @@ fn changed<M: bevy::prelude::Material>(
         bevy::log::info!("CHANGED {} {} {names:?}", kind.chars().rev().take(30).collect::<String>().chars().rev().collect::<String>(), shown.iter().count());
     }
 }
+
+/// Lets a shader leave out a part of its work.
+pub(crate) fn tell_the_shader(
+    descriptor: &mut bevy::render::render_resource::RenderPipelineDescriptor,
+) {
+    let Some(fragment) = &mut descriptor.fragment else { return };
+    for name in ["walls_flat", "walls_unpainted", "ground_flat", "ground_plain", "plants_flat"] {
+        if without(name) {
+            fragment.shader_defs.push(name.to_uppercase().into());
+        }
+    }
+}
