@@ -45,7 +45,7 @@ pub(super) struct Plan {
 
 /// The map of this region.
 pub(crate) fn map(region: Region, seed: u32) -> Map {
-    let plan = match region {
+    let mut plan = match region {
         Region::LargeTown => super::large_town::plan(),
         Region::FirstRoad => first_road::plan(),
         Region::MountainTown => mountain_town::plan(),
@@ -56,6 +56,7 @@ pub(crate) fn map(region: Region, seed: u32) -> Map {
         Region::LakeTown => lake_town::plan(),
     };
     let ground: Vec<Area> = plan.zones.iter().map(|zone| zone.area).chain(plan.open).collect();
+    super::bridge_ends::meet_beside_the_bridges(&mut plan.lanes, &plan.rivers);
     let mut streets = super::numbered(plan.lanes);
     // Everyone who asks for the quality of a road expects the main ones first.
     streets.sort_by_key(|street| !street.main);

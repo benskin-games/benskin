@@ -238,7 +238,7 @@ picture.
 | Rule | Where |
 |---|---|
 | A map also shows 450 m of the maps behind its gates. `Map::shown` gives both together, and the map itself only holds its own things | `map/wide.rs` |
-| The ground of one map ends at the border and that of the other starts there. The border is a line across the road, or a wedge | `Seam::between` |
+| The ground of one map ends at the border and that of the other starts there. The border is a line across the road, a wedge, or a line that bends around a quarter beside the gate | `Seam::between` |
 | The next map takes over 15 m behind the gate. If it is not ready 380 m behind it, the picture goes dark | `play/travel/over.rs` |
 | Animals of the street and people who cross stay 130 m away from the gate | `Map::quiet_ground` |
 | The things around the gate have four kinds of earth at most, on both maps together | `Soils::and_behind` |
@@ -271,6 +271,8 @@ The tests of `region.rs` check each of these for every map:
   it through another gate.
 - Every street hangs together with the others and has ground under it. No two areas of the ground
   overlap. `ground_beside` finds the ground beside bends for you.
+- Streets meet beside a bridge, never on it: `layout/bridge_ends.rs` moves a crossroads past the rails.
+- A building, tree or lamp that would stand on a road is left out: `map/on_the_road.rs`.
 - The borders of the ground lie at a multiple of 20 along `z`, and at 10 past one along `x`.
 - The map stays under 2,000 metres on each side.
 - A town has a kiosk, a workshop, a market and one main street, at `x` = 0 along `z`. The other riders
