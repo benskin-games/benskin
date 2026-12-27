@@ -150,7 +150,7 @@ impl Plugin for TravelPlugin {
             .add_systems(Update, over::turn_the_sky)
             .add_systems(PreUpdate, (change_the_map.run_if(is_dark), ride_over).chain())
             .add_systems(FixedUpdate, (prepare, leave, pass_time).chain().before(bike::drive))
-            .add_plugins(nights::plugin);
+            .add_plugins((nights::plugin, villages::plugin));
     }
 }
 
@@ -371,6 +371,7 @@ mod lands;
 pub(crate) mod nights;
 mod over;
 mod ready;
+mod villages;
 pub(crate) use lands::start_after;
 use lands::{Land, land_after};
 pub use lands::{asked_region, land, start_on};
@@ -378,6 +379,7 @@ use nights::Today;
 pub(crate) use over::{Over, RidesOver, SkyTurn};
 use ready::{Kinds, Ready};
 pub(crate) use ready::{MakesAhead, OfAMap, ThisMap};
+pub use villages::RodeInto;
 
 #[cfg(test)]
 mod tests;

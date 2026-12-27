@@ -4,7 +4,7 @@
 use super::{Field, Point, Standing, drawn, lane};
 use crate::{
     map::{Area, Days, Hill, Life, Lot, Map, Place, SpeedBump, Street, Zone, end_in_tracks},
-    region::{Gate, Region, RegionKind},
+    region::{Gate, Region, RegionKind, RoadVillage},
     shortcut,
     water::{River, Waters},
 };
@@ -101,6 +101,15 @@ pub(super) fn standing(region: Region) -> &'static [Standing] {
         Region::SecondRoad => &second_road::STANDING,
         Region::MarketTown => &market_town::STANDING,
         Region::SlopeTown => &slope_town::STANDING,
+    }
+}
+
+/// The villages along this road, in the order of the way.
+pub(crate) fn villages(region: Region) -> &'static [RoadVillage] {
+    match region {
+        Region::FirstRoad => &first_road::NAMED,
+        Region::SecondRoad => &second_road::NAMED,
+        _ => &[],
     }
 }
 

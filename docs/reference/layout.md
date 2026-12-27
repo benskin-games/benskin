@@ -1044,7 +1044,7 @@ The game draws these buttons, and the map.
 | A client who leans out of the bike | For three seconds or more before they can jump off with the fare |
 | A yellow coin | Beside a client who is there and pays at the next stop. Above a client who fled, while the player can still catch them |
 | Cash in yellow, which a thief could take, and mobile money in cream | At the top, for two seconds when the money changes, and while the bike has stopped |
-| The name of a town or a village | In a lower corner, for five seconds after the player rides into it. A road has no name, and neither have the villages along it |
+| The name of a town or a village | In a lower corner, for five seconds after the player rides into it. A road has no name, but each village along it has one. The name of such a village comes back only after the player was 30 m outside it |
 | The last change of the money, in FCFA | Under both amounts, for two seconds |
 
 ## What the player hears
