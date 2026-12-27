@@ -51,12 +51,27 @@ fn hangs_on_the_tricycle(name: &str) -> Option<(Vec3, Vec3)> {
     })
 }
 
+/// The same for the tricycle with a box, whose front half is the usual bike. Its rack is the rail of the box, and
+/// the part on its right is the step of the client.
+fn hangs_on_the_box(name: &str) -> Option<(Vec3, Vec3)> {
+    Some(match name {
+        "rack" => (Vec3::new(2.24, 1.10, 0.62), Vec3::new(-0.07, 0.0, 0.03)),
+        "guard_right" => (Vec3::new(0.66, 0.62, -0.60), Vec3::new(0.0, 0.0, -0.35)),
+        "brake_rear" => (Vec3::new(0.50, -0.13, 0.43), Vec3::new(-0.1, 0.0, 0.0)),
+        "tail_lamp" => (Vec3::new(0.0, 0.0, 0.54), Vec3::new(-0.12, 0.0, 0.0)),
+        _ => return None,
+    })
+}
+
 /// How a part hangs on this bike. On the long one, the rack is further back, and what goes along all of it
 /// bends only a little: its end would sink into the ground.
 pub(super) fn hangs(kind: BikeKind, (name, held, turn): (&str, Vec3, Vec3)) -> Transform {
-    if kind == BikeKind::Keke
-        && let Some((held, turn)) = hangs_on_the_tricycle(name)
-    {
+    let own = match kind {
+        BikeKind::Keke => hangs_on_the_tricycle(name),
+        BikeKind::Cargo => hangs_on_the_box(name),
+        BikeKind::Taxi | BikeKind::Trail | BikeKind::Scooter | BikeKind::Giant => None,
+    };
+    if let Some((held, turn)) = own {
         return around(held, turn);
     }
     match (kind, name) {

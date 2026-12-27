@@ -67,6 +67,8 @@ impl BikeFile {
             (BikeKind::Giant, true) => "models/player-giant-light.glb",
             (BikeKind::Keke, false) => "models/player-keke.glb",
             (BikeKind::Keke, true) => "models/player-keke-light.glb",
+            (BikeKind::Cargo, false) => "models/player-cargo.glb",
+            (BikeKind::Cargo, true) => "models/player-cargo-light.glb",
         }
     }
 }

@@ -1,5 +1,5 @@
-//! The driver and the clients of the player's tricycle: they sit on chairs under its roof, and not as on a
-//! bike.
+//! The driver and the clients of the player's tricycles: they sit on chairs, and not as on a bike. Only the
+//! driver in front of a box still rides as on a bike.
 
 use std::f32::consts::PI;
 
@@ -26,6 +26,9 @@ const RIDES: Chair = Chair {
     foot: Vec3::new(0.09, -0.35, 0.42),
     hand: Some(Vec3::new(0.11, 0.10, 0.34)),
 };
+
+/// The bench in the box is higher, and its floor as well.
+const IN_THE_BOX: Chair = Chair { hips: Vec3::new(0.0, 1.145, -0.08), ..RIDES };
 
 /// A full bag on their back needs this much of the bench, in metres.
 const BAG: f32 = 0.12;
@@ -78,10 +81,12 @@ pub(crate) fn sit_down(
     mut places: Query<&mut Transform>,
 ) {
     let Ok((moving, fitted)) = bikes.single() else { return };
-    if !fitted.0.rides().has_a_roof() {
+    let kind = fitted.0.rides();
+    if !kind.has_a_roof() && !kind.has_a_box() {
         return;
     }
-    for driver in &drivers {
+    let chair = if kind.has_a_box() { IN_THE_BOX } else { RIDES };
+    for driver in drivers.iter().filter(|_| kind.has_a_roof()) {
         bend_the_limbs(driver, &DRIVES, &parents, &mut places);
     }
     let pose = moving.shown(time.overstep_fraction());
@@ -89,8 +94,8 @@ pub(crate) fn sit_down(
         let Some(model) = sits.model() else { continue };
         let Ok(holder) = places.get(client).copied() else { continue };
         let bag = if who == Passenger::LateStudent { BAG } else { 0.0 };
-        let behind = client::seat().z + seat.behind() + RIDES.hips.z - bag;
-        let hips = Vec3::new(seat.aside(), RIDES.hips.y + pose.hop, behind);
+        let behind = client::seat().z + seat.behind() + chair.hips.z - bag;
+        let hips = Vec3::new(seat.aside(), chair.hips.y + pose.hop, behind);
         // They look towards `+z` in their file, and the bike towards `-z`.
         let there = pose.look()
             * Transform::from_translation(hips).with_rotation(Quat::from_rotation_y(PI));
@@ -99,6 +104,6 @@ pub(crate) fn sit_down(
         if let Ok(mut place) = places.get_mut(model) {
             *place = Transform::from_matrix(holder.to_matrix().inverse() * there.to_matrix());
         }
-        bend_the_limbs((model, bones), &RIDES, &parents, &mut places);
+        bend_the_limbs((model, bones), &chair, &parents, &mut places);
     }
 }

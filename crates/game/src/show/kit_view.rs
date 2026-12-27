@@ -79,9 +79,11 @@ fn fit(
     if fitted.0.rides().has_a_roof() {
         return;
     }
+    // The red seat would go through the front wall of a box, where the client has a bench.
+    let fits = |item| !(item == Item::Finish && fitted.0.rides().has_a_box());
     for (item, file, place) in MODELS {
         let shown = extras.iter().any(|(_, extra)| extra.0 == item);
-        if fitted.0.has(item) && !shown {
+        if fitted.0.has(item) && fits(item) && !shown {
             let scene = assets.load(GltfAssetLabel::Scene(0).from_asset(file));
             commands
                 .spawn((

@@ -42,7 +42,7 @@ pub enum Goods {
 
 impl Goods {
     /// Everything, in the order of the screen.
-    pub const ALL: [Self; 9] = [
+    pub const ALL: [Self; 10] = [
         Self::Repair,
         Self::OwnBike,
         Self::Object(Item::Umbrella),
@@ -52,6 +52,7 @@ impl Goods {
         Self::Object(Item::Scooter),
         Self::Object(Item::Giant),
         Self::Object(Item::Keke),
+        Self::Object(Item::Cargo),
     ];
 
     /// Whether it always shows, as a card. The others are a line, only while there is something to
@@ -284,7 +285,7 @@ mod tests {
 
     #[test]
     fn nobody_pays_twice_for_a_bike_that_waits_at_the_scrapyard() {
-        for item in [Item::TrailBike, Item::Scooter, Item::Giant, Item::Keke] {
+        for item in [Item::TrailBike, Item::Scooter, Item::Giant, Item::Keke, Item::Cargo] {
             waits_at_the_scrapyard(item);
         }
     }
@@ -312,6 +313,7 @@ mod tests {
         swaps_for_nothing(Item::Scooter, BikeKind::Scooter, shop.scooter);
         swaps_for_nothing(Item::Giant, BikeKind::Giant, shop.giant);
         swaps_for_nothing(Item::Keke, BikeKind::Keke, shop.keke);
+        swaps_for_nothing(Item::Cargo, BikeKind::Cargo, shop.cargo);
     }
 
     #[test]

@@ -192,7 +192,7 @@ fn mend(
 fn broken_place(kind: BikeKind, part: Part) -> Option<Transform> {
     match (kind, part) {
         // The torn seat is as short as the usual one.
-        (BikeKind::Giant | BikeKind::Keke, Part::Seat) => None,
+        (BikeKind::Giant | BikeKind::Keke | BikeKind::Cargo, Part::Seat) => None,
         // The shape is that of a low mudguard over a large wheel.
         (BikeKind::Trail | BikeKind::Scooter | BikeKind::Keke, Part::Mudguard) => None,
         (BikeKind::Keke, Part::Headlamp) => Some(Transform::from_translation(KEKE_LAMP)),

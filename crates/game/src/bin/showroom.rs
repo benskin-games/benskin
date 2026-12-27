@@ -91,6 +91,7 @@ impl Thing {
             Self::Bike(BikeKind::Scooter) => "Scooter".into(),
             Self::Bike(BikeKind::Giant) => "GiantBike".into(),
             Self::Bike(BikeKind::Keke) => "Keke".into(),
+            Self::Bike(BikeKind::Cargo) => "CargoTricycle".into(),
             Self::Driver => "Driver".into(),
             Self::Town(look) => format!("{look:?}"),
             Self::Moves(model) => format!("{model:?}"),
@@ -102,6 +103,7 @@ impl Thing {
     fn size(self) -> Vec3 {
         match self {
             Self::Bike(BikeKind::Keke) => Vec3::new(1.3, 1.8, 2.8),
+            Self::Bike(BikeKind::Cargo) => Vec3::new(1.4, 1.5, 3.4),
             Self::Bike(_) => Vec3::new(0.9, 1.9, 2.1),
             // His back, from the seat up.
             Self::Driver => Vec3::new(0.8, 1.2, 0.6),

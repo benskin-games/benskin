@@ -67,7 +67,7 @@ impl Climbs {
         let climb = if gets_off { Climb::off } else { Climb::on };
         let hurry = who.map_or(Hurry::Ordinary, Passenger::hurry);
         let from = room.door.unwrap_or(client::seat().z + behind);
-        Self { seat, climb: climb(side, from, Some(hurry)).around(room) }
+        Self { seat, climb: climb(side, from, Some(hurry)).around(room).as_a_client() }
     }
 
     /// How far they are on the way from their feet to the seat, or `None` while they walk.
