@@ -102,6 +102,12 @@ impl Look {
             .or_else(|| detailed(&self.parts()))
     }
 
+    /// The model whose large picture is in a file of its own, beside it.
+    pub(crate) fn large_picture(self) -> Option<&'static str> {
+        let Self::Detailed(..) = self else { return None };
+        Some(self.in_detail()?.files[0])
+    }
+
     /// The building that this look shows in detail, or the look itself.
     pub(crate) fn plain(self) -> Self {
         match self {

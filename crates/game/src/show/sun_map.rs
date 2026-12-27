@@ -139,7 +139,8 @@ struct Known {
 pub(crate) struct SunMap {
     casters: Option<Arc<Casters>>,
     known: Option<Known>,
-    /// What is made now, for this middle, with this many parts of the town and this sun.
+    /// What is made now, for this middle, with this many parts of the town and this sun. A thread of
+    /// its own makes it: a small computer loads the whole town on one shared thread, which would wait.
     casting: Option<(Work<Cast>, Vec2, usize, Vec3)>,
     /// Where the sun stood for the picture that shows.
     sun: Option<Vec3>,
@@ -207,14 +208,17 @@ fn cast(
         return;
     };
     map.casters = Some(casters.clone());
-    let reach = side as f32 * CELL / 2.0;
-    let there = houses.count();
-    let near = map.known.as_ref().filter(|it| {
-        it.heights.side == side && it.middle.distance(laid.out(eye.into()).into()) < AGAIN_AFTER
-    });
+    // The square of the country has corners farther away than that of the map.
+    let reach = side as f32 * CELL / 2.0 * SQRT_2;
+    let near = |middle: Vec2| houses.near(laid.back(middle.into()).into(), reach);
     // The trees of another map are not known, also where it has as many houses.
-    let same = near.filter(|it| Arc::ptr_eq(&it.of, &casters));
-    let known = same.filter(|it| it.houses == there);
+    let same = map.known.as_ref().filter(|it| {
+        it.heights.side == side
+            && Arc::ptr_eq(&it.of, &casters)
+            && it.middle.distance(laid.out(eye.into()).into()) < AGAIN_AFTER
+    });
+    // Houses farther away also come one after the other, but their shade does not reach here.
+    let known = same.filter(|it| it.houses == near(it.middle).count());
     let sun = sky.map_or(Quat::IDENTITY, |sky| sky.turn()) * light.to_the_sun;
     let (x, z) = laid.turned((sun.x, sun.z));
     let sun = Vec3::new(x, sun.y, z);
@@ -223,12 +227,12 @@ fn cast(
     }
     let work = if let Some(known) = known {
         let (of, heights, middle) = (known.of.clone(), known.heights.clone(), known.middle);
-        (Work::start(move || cast_by(of, heights, sun)), middle, there, sun)
+        (Work::aside(move || cast_by(of, heights, sun)), middle, known.houses, sun)
     } else {
         // While the houses come one after the other, the trees stay, and they take the most time.
         let middle = same.map_or_else(|| laid.out(eye.into()).into(), |it| it.middle);
-        // The square of the country has corners farther away than that of the map.
-        let town = houses.near(laid.back(middle.into()).into(), reach * SQRT_2);
+        let town: Vec<_> = near(middle).map(|(at, mesh)| (at, Arc::clone(mesh))).collect();
+        let there = town.len();
         let trees = same.map(|it| it.heights.clone());
         let make = move || {
             let mut heights =
@@ -236,7 +240,7 @@ fn cast(
             casters.build(&mut heights, &town);
             cast_by(casters, Arc::new(heights), sun)
         };
-        (Work::start(make), middle, there, sun)
+        (Work::aside(make), middle, there, sun)
     };
     map.casting = Some(work);
 }
