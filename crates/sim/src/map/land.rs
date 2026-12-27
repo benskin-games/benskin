@@ -153,6 +153,8 @@ mod tests {
             assert!((land.lifts(x, z) - 15.0).abs() < 0.01, "{}", land.lifts(x, z));
         }
         assert!(Land::drawn("zero = 1.0").is_err());
+        assert!(Land::drawn(&format!("flanks = 0.5\n{VALLEY}")).is_ok());
+        assert!(Land::drawn(&format!("flanks = 0.0\n{VALLEY}")).is_err());
     }
 
     #[test]

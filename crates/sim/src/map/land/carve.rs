@@ -3,7 +3,7 @@
 //!
 //! It only adds, multiplies and takes square roots, so each machine makes the same ground.
 
-use serde::Deserialize;
+use serde::{Deserialize, Deserializer, de::Error};
 
 use super::STEP;
 use crate::relief::noise;
@@ -31,7 +31,7 @@ pub(super) struct Drawn {
     /// The height above the sea that is zero on the map.
     zero: f32,
     /// How high its hills stand over their valleys, as a share of old ones.
-    #[serde(default = "old")]
+    #[serde(default = "old", deserialize_with = "over_zero")]
     flanks: f32,
     /// Makes a plain and plateaus out of its hills.
     terrace: Option<Terrace>,
@@ -45,6 +45,12 @@ pub(super) struct Drawn {
 /// The share of old hills.
 fn old() -> f32 {
     1.0
+}
+
+/// Refuses a share that would divide by zero.
+fn over_zero<'de, D: Deserializer<'de>>(file: D) -> Result<f32, D::Error> {
+    let share = f32::deserialize(file)?;
+    if share > 0.0 { Ok(share) } else { Err(D::Error::custom("flanks must be over zero")) }
 }
 
 /// A plain at zero up to one height of the hills, and a level plateau, so many metres high, from another.
