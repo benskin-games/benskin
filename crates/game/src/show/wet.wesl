@@ -7,6 +7,7 @@ import benskin::show::country::in_the_country;
 import benskin::show::ground::{
     drinks, ground, leans, mirror_picture, mirror_sampler, rough, silt, sticks, water, waves_picture, waves_sampler,
 };
+import benskin::show::haze::developed;
 import benskin::show::runoff::runoff;
 import benskin::show::street_water::{
     beaten, blown, blurred, glitter, mirror_fits, mirror_place, mirrors, noise, overcast, sky_in, spatter, stirred, through_the_clouds,
@@ -17,7 +18,7 @@ import bevy_pbr::render::{
     forward_io::{VertexOutput, FragmentOutput},
     mesh_view_bindings::{globals, view},
     pbr_fragment::pbr_input_from_standard_material,
-    pbr_functions::{apply_pbr_lighting, main_pass_post_lighting_processing},
+    pbr_functions::apply_pbr_lighting,
 };
 
 // Beyond this distance, a ring is thinner than a pixel.
@@ -157,6 +158,6 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     let foam = max(0.7 * white, 0.45 * stream.foam * stream.covers);
     out.color = vec4(mix(shines, spatter(), foam), out.color.a);
     out.color += vec4(streaks * max(stands, 0.4 * damp), 0.0);
-    out.color = main_pass_post_lighting_processing(pbr_input, out.color);
+    out.color = developed(out.color, pbr_input.world_position.xyz);
     return out;
 }

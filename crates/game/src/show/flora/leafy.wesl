@@ -8,13 +8,14 @@
 
 import benskin::show::flora::breeze::{NOWHERE, blown, early, in_the_country, is_away, is_of_the_other, shows};
 import benskin::show::flora::wood::{Skin, carved, worn};
+import benskin::show::haze::developed;
 import benskin::show::sun_map::{under_the_sun, without_needless_shadows};
 import bevy_pbr::render::{
     forward_io::{Vertex, VertexOutput, FragmentOutput, decompress_vertex},
     mesh_functions,
     mesh_view_bindings::view,
     pbr_fragment::pbr_input_from_standard_material,
-    pbr_functions::{alpha_discard, apply_pbr_lighting, main_pass_post_lighting_processing},
+    pbr_functions::{alpha_discard, apply_pbr_lighting},
     view_transformations::position_world_to_clip,
 };
 @if(VISIBILITY_RANGE_DITHER)
@@ -177,6 +178,6 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     pbr_input.flags = without_needless_shadows(pbr_input.flags, pbr_input.N);
     var out: FragmentOutput;
     out.color = under_the_sun(apply_pbr_lighting(pbr_input), pbr_input, wind.shade.x);
-    out.color = main_pass_post_lighting_processing(pbr_input, out.color);
+    out.color = developed(out.color, pbr_input.world_position.xyz);
     return out;
 }

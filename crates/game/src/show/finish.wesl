@@ -9,13 +9,14 @@
 import benskin::show::aged::{age_at, dirty, luck_at, peeled, rusty, splash};
 import benskin::show::country::in_the_country;
 import benskin::show::finish_parts::{facade_texel, finish, has_photos, look_up_the_finish, photo_texel};
+import benskin::show::haze::developed;
 import benskin::show::moss::moss;
 import benskin::show::patterns::{bumped, shows, stones};
 import benskin::show::sun_map::{hash, noise, under_the_sun, without_needless_shadows};
 import bevy_pbr::render::{
     forward_io::{VertexOutput, FragmentOutput},
     pbr_fragment::pbr_input_from_standard_material,
-    pbr_functions::{apply_pbr_lighting, main_pass_post_lighting_processing},
+    pbr_functions::apply_pbr_lighting,
 };
 @if(VISIBILITY_RANGE_DITHER)
 import bevy_pbr::render::pbr_functions::visibility_range_dither;
@@ -371,7 +372,7 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     pbr_input.flags = without_needless_shadows(pbr_input.flags, pbr_input.N);
     var out: FragmentOutput;
     out.color = under_the_sun(apply_pbr_lighting(pbr_input), pbr_input, finish.shade.x);
-    out.color = main_pass_post_lighting_processing(pbr_input, out.color);
+    out.color = developed(out.color, pbr_input.world_position.xyz);
     out.color.a = 1.0;
     return out;
 }

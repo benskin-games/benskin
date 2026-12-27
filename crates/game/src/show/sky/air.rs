@@ -248,3 +248,19 @@ impl Air {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::sky::NOWHERE;
+
+    /// `haze.wesl` draws only this kind of haze, and no light of the sun in it.
+    #[test]
+    fn the_shaders_know_the_haze_of_every_weather() {
+        for weather in [Weather::Dry, Weather::StrongSun, Weather::Rain] {
+            let fog = Air::of(weather).fog(LinearRgba::WHITE, NOWHERE);
+            assert!(matches!(fog.falloff, FogFalloff::ExponentialSquared { .. }), "{weather:?}");
+            assert_eq!(fog.directional_light_color.alpha(), 0.0, "{weather:?}");
+        }
+    }
+}
