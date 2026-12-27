@@ -106,6 +106,24 @@ fn the_water_shows_a_part_of_the_town_only_when_it_is_near_or_has_a_tower() {
 }
 
 #[test]
+fn a_far_part_of_a_town_on_a_slope_is_as_high_as_its_houses() {
+    let mut world = World::new();
+    world.init_resource::<Mirror>();
+    let mut part = |tallest: f32| {
+        let bounds = Aabb::from_min_max(Vec3::new(-65.0, 0.0, -65.0), Vec3::new(65.0, 40.0, 65.0));
+        let place = GlobalTransform::from_xyz(0.0, 0.0, -400.0);
+        world.spawn((FarTown(None), Tallest(tallest), bounds, place)).id()
+    };
+    let (houses, tower) = (part(6.0), part(58.0));
+    let mut seen = VisibleEntities::default();
+    seen.get_mut(TypeId::of::<Mesh3d>()).extend([houses, tower]);
+    let camera = world.spawn((GlobalTransform::IDENTITY, seen, UnderWater)).id();
+    world.run_system_once(save_triangles).unwrap();
+    let seen = world.get::<VisibleEntities>(camera).unwrap();
+    assert_eq!(seen.get(TypeId::of::<Mesh3d>()), [tower]);
+}
+
+#[test]
 fn the_camera_that_looks_around_sees_a_house_but_neither_the_player_nor_a_small_thing() {
     let mut world = World::new();
     world.init_resource::<Mirror>();

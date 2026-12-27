@@ -6,7 +6,10 @@ use std::{collections::BTreeMap, sync::Arc};
 
 use bevy::{ecs::system::SystemParam, light::NotShadowCaster, prelude::*};
 
-use super::far::{FarTown, REGION, Region, far_range, middle_of};
+use super::{
+    built::BuiltThing,
+    far::{FarTown, REGION, Region, far_range, middle_of},
+};
 use crate::{
     finish::TownPaint,
     mirror::Eye,
@@ -22,6 +25,17 @@ const JOINED: (f32, f32) = (300.0, 270.0);
 /// The mesh of one part before anything in it broke.
 #[derive(Component)]
 pub(super) struct Whole(pub(super) Arc<Mesh>);
+
+/// The height of the tallest house in a part, in metres. The part itself is higher on a slope.
+#[derive(Component, Debug, Clone, Copy, PartialEq)]
+pub(crate) struct Tallest(pub(crate) f32);
+
+impl Tallest {
+    pub(super) fn of(things: &[BuiltThing]) -> Self {
+        let height = |thing: &BuiltThing| thing.look.size().y * thing.place.scale.y;
+        Self(things.iter().map(height).fold(0.0, f32::max))
+    }
+}
 
 /// These parts of the town together, in one mesh.
 #[derive(Component)]
@@ -63,6 +77,7 @@ pub(super) fn join_the_parts(
     (paint, choice): (Res<TownPaint>, Option<Res<QualityChoice>>),
     mut parts: Parts,
     shown: Query<(Entity, &Together)>,
+    heights: Query<&Tallest>,
 ) {
     let level = quality::now(choice);
     let mut groups: BTreeMap<(i32, i32), Vec<Entity>> = BTreeMap::new();
@@ -101,10 +116,11 @@ pub(super) fn join_the_parts(
         });
         let (Some(joined), Some((region, _))) = (joined, whole.first()) else { continue };
         let town = FarTown(*region);
+        let tallest = heights.iter_many(&these).flatten().map(|it| it.0).fold(0.0, f32::max);
         commands.spawn((
             Name::new("Far town together"),
             far_range(&town, level),
-            (town, Together(these)),
+            (town, Tallest(tallest), Together(these)),
             Transform::from_translation(middle),
             Mesh3d(meshes.add(joined)),
             MeshMaterial3d(paint.0.clone()),
