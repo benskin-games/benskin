@@ -114,6 +114,8 @@ impl Order {
                 *kit = kit.swapped()?;
                 Outcome { delay: tariffs.time.shop_visit, ..Outcome::default() }
             }
+            // It waits at the scrapyard, and he never pays for a second one.
+            Goods::Object(Item::TrailBike) if loan.keeps(Item::TrailBike) => return None,
             Goods::Object(item) => shop::buy(item, self.pays, kit, wallet, tariffs).ok()?,
         };
         Some(Visit { paid: outcome.paid + outcome.repair, delay: outcome.delay })
@@ -229,6 +231,23 @@ mod tests {
         assert_eq!(bike, OnTheBike { kit: waits, ..OnTheBike::default() });
         assert_eq!(wallet.cash, 90_000 - tariffs.theft.buy_back);
         assert_eq!(order.fill(&mut bike, &mut wallet, &tariffs), None);
+    }
+
+    #[test]
+    fn nobody_pays_twice_for_a_trail_bike_that_waits_at_the_scrapyard() {
+        let tariffs = Tariffs::shipped().unwrap();
+        let rich = Wallet { cash: 900_000, mobile: 0 };
+        let (mut bike, mut wallet) = (OnTheBike::default(), rich);
+        bike.kit = Kit::default().with(Item::TrailBike);
+        bike.loan.lose_the_bike(&mut bike.kit, &mut wallet, &tariffs);
+        let before = wallet.cash;
+        let mut fill =
+            |goods| Order { goods, pays: Pays::Cash }.fill(&mut bike, &mut wallet, &tariffs);
+        let trail = Goods::Object(Item::TrailBike);
+        assert_eq!(fill(trail), None);
+        assert!(fill(Goods::OwnBike).is_some());
+        assert_eq!(fill(trail).map(|visit| visit.paid), Some(0), "he swaps his two bikes again");
+        assert_eq!(wallet.cash, before - tariffs.theft.buy_back);
     }
 
     #[test]

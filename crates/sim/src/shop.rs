@@ -299,6 +299,12 @@ mod tests {
     }
 
     #[test]
+    fn the_trail_bike_has_its_tariff_price() {
+        let tariffs = tariffs();
+        assert_eq!(Item::TrailBike.price(&tariffs.shop), tariffs.shop.trail_bike);
+    }
+
+    #[test]
     fn the_driver_swaps_only_a_bike_that_he_bought() {
         assert_eq!(Kit::default().swapped(), None);
         let new = Kit::default().with(Item::Umbrella).with(Item::TrailBike);

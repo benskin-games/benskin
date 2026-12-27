@@ -34,6 +34,12 @@ impl Loan {
         self != Self::None
     }
 
+    /// Whether this thing waits at the scrapyard, on the driver's own bike or beside it.
+    #[must_use]
+    pub fn keeps(self, item: Item) -> bool {
+        matches!(self, Self::OldBike { waits } if waits.has(item))
+    }
+
     /// The same for a driver on this kind of bike: the owner lends an old taxi, never the trail bike.
     #[must_use]
     pub fn on(self, kind: BikeKind) -> Self {
@@ -67,7 +73,7 @@ impl Loan {
             Self::None => *self = Self::OldBike { waits: *kit },
             // A trail bike that he bought in the meantime waits beside his usual bike.
             Self::OldBike { waits } if kit.has(Item::TrailBike) => {
-                *waits = waits.with(Item::TrailBike);
+                *waits = waits.with(Item::TrailBike).on(waits.rides());
             }
             Self::OldBike { .. } => {}
         }
@@ -170,6 +176,8 @@ mod tests {
             }
             assert!(loan.buy_back(Pays::Cash, &mut kit, &mut wallet, &tariffs).is_some());
             assert!(kit.has(Item::TrailBike), "bought before the first theft: {before}");
+            // He rides again what he rode when the first thief came.
+            assert_eq!(kit.rides() == BikeKind::Trail, before);
         }
     }
 }

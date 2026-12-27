@@ -56,8 +56,8 @@ impl Account<'_, '_> {
         match goods {
             Goods::Repair => bike.broken.is_empty(),
             Goods::OwnBike => !bike.loan.is_old(),
-            // There is always the other bike to take.
-            Goods::Object(Item::TrailBike) => false,
+            // There is always the other bike to take, unless it waits at the scrapyard.
+            Goods::Object(item @ Item::TrailBike) => !bike.kit.has(item) && bike.loan.keeps(item),
             Goods::Object(item) => bike.kit.has(item),
         }
     }

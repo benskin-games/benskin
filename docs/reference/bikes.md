@@ -29,6 +29,7 @@ is a proposal. The player leaves the shop on the new bike.
 - After a theft, the player has only the old taxi that the owner lends. When he buys his own bike back, the trail
   bike comes back too, even if the thief took the other one.
 - A driver who buys the trail bike while he rides the lent taxi has a whole bike at once: it is not slow.
+- While the trail bike waits at the scrapyard, the shop does not sell another one.
 
 ## Where each thing is
 

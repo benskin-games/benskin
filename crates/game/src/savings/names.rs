@@ -53,7 +53,10 @@ pub(crate) fn part_name(part: Part) -> &'static str {
 
 #[cfg(test)]
 mod tests {
+    use benskin_sim::theft::loan::Loan;
+
     use super::*;
+    use crate::savings::Savings;
 
     #[test]
     fn the_game_remembers_which_of_two_bikes_the_player_rides() {
@@ -62,6 +65,15 @@ mod tests {
             let text = kit_lines("has", kit);
             let names = text.lines().filter_map(|line| line.strip_prefix("has "));
             assert_eq!(names.fold(Kit::default(), with_line), kit, "{text}");
+        }
+    }
+
+    #[test]
+    fn a_trail_bike_at_the_scrapyard_is_still_there_after_a_new_start() {
+        let two = Kit::default().with(Item::TrailBike);
+        for waits in [two, two.on(BikeKind::Taxi)] {
+            let saved = Savings { loan: Loan::OldBike { waits }, ..Savings::default() };
+            assert_eq!(Savings::from_text(&saved.to_text()), saved);
         }
     }
 }
