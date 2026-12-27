@@ -20,6 +20,8 @@ const BAR: Vec2 = Vec2::new(62.0, 5.0);
 /// On a narrower screen, the bar of the speed takes the middle, so this one lies above it.
 const NARROW: f32 = 680.0;
 const ABOVE_THE_SPEED: f32 = 76.0;
+/// How high the plate is.
+const HEIGHT: f32 = EYE + 4.0;
 /// The eye is a square with two round corners, and stands on a pointed one.
 const EYE: f32 = 20.0;
 /// How wide that is.
@@ -104,7 +106,7 @@ fn build(mut commands: Commands) {
         Visibility::Hidden,
         children![(
             Node {
-                height: px(EYE + 4.0),
+                height: px(HEIGHT),
                 align_items: AlignItems::Center,
                 column_gap: px(8),
                 padding: UiRect::horizontal(px(10)),
@@ -187,6 +189,15 @@ fn show(
     }
     let seen = drinks || (riding(page) && matters(reactions.focus(), reactions.now()));
     visibility.set_if_neq(if seen { Visibility::Inherited } else { Visibility::Hidden });
+}
+
+/// The part of a narrow screen that the bar takes, from side to side. A wider one has room beside it.
+pub(crate) fn area(screen: Vec2) -> Rect {
+    if screen.x >= NARROW {
+        return Rect::default();
+    }
+    let bottom = screen.y - ABOVE_THE_SPEED;
+    Rect::new(0.0, bottom - HEIGHT, screen.x, bottom)
 }
 
 /// Yellow says that the bike answers late, and red that little is left.
