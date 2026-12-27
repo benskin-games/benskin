@@ -53,6 +53,8 @@ pub struct Handling {
     /// How hard the air holds a bike back that is faster than the pace of a town, in metres per
     /// second squared for each squared metre per second. The pulls above count the air until then.
     pub air: f32,
+    /// Where the gear that the player chose ends, in metres per second.
+    pub(crate) gear_ends: f32,
     /// How fast it loses speed under the brakes, in metres per second squared.
     pub braking: f32,
     /// How fast it slows down when the rider lets go of the throttle.
@@ -74,6 +76,7 @@ impl Handling {
         last_acceleration: ACCELERATION,
         rubs: RUBS_AWAY,
         air: 0.0,
+        gear_ends: f32::MAX,
         braking: ACCELERATION,
         coasting: COASTING,
         turn_rate: TURN_RATE,
@@ -184,7 +187,7 @@ impl Handling {
     /// bike only coasts down to it.
     #[must_use]
     pub fn speed_towards(&self, current: f32, target: f32, brakes: bool, seconds: f32) -> f32 {
-        let target = target.clamp(-REVERSE * TOP_SPEED, self.top_speed);
+        let target = target.clamp(-REVERSE * TOP_SPEED, self.top_speed.min(self.gear_ends));
         let slows_down = (target - current) * current < 0.0;
         let rate = match (slows_down, brakes) {
             (false, _) => self.acceleration_at(current),

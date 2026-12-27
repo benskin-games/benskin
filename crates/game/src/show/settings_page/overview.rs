@@ -10,6 +10,7 @@ use super::{
 };
 use crate::{
     bindings::{Action, Bindings, Column, Input},
+    gearbox::ManualGears,
     look::Device,
     photo::Album,
     settings::Spoken,
@@ -20,7 +21,7 @@ use crate::{
 
 mod sheets;
 
-use sheets::lines;
+use sheets::{gears, lines};
 
 /// From this width on, there is room for two columns.
 const TWO_COLUMNS: f32 = 560.0;
@@ -241,7 +242,7 @@ fn fill(
     assets: Res<AssetServer>,
     window: Single<Ref<Window>, With<PrimaryWindow>>,
     (page, bindings, spoken): (Res<Page>, Res<Bindings>, Res<Spoken>),
-    (halves, album): (Res<Halves>, Option<Res<Album>>),
+    (halves, album, manual): (Res<Halves>, Option<Res<Album>>, Res<ManualGears>),
     holder: Single<Entity, With<Lines>>,
 ) {
     let changed = window.is_changed()
@@ -260,7 +261,10 @@ fn fill(
         };
         (Text(words), font, TextColor(color), TextLayout::no_wrap())
     };
-    let lines = lines(page.sheet, &bindings, *halves, album.is_some(), spoken.0);
+    let mut lines = lines(page.sheet, &bindings, *halves, album.is_some(), spoken.0);
+    if manual.0 {
+        lines.extend(gears(page.sheet, &bindings, spoken.0));
+    }
     let columns = if window.width() >= TWO_COLUMNS { 2 } else { 1 };
     let in_one = lines.len().div_ceil(columns);
     commands.entity(*holder).despawn_children().with_children(|holder| {

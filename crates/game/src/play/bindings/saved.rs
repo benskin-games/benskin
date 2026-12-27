@@ -19,12 +19,12 @@ impl Bindings {
             Some(Input::Pad(part)) => part.saved_name(),
             None => EMPTY.into(),
         };
-        let lines = Action::ALL.map(|action| {
+        let lines = Action::every().map(|action| {
             let boxes = Column::ALL.map(|column| name(self.at(action, column)));
             format!("{} {}\n", action.saved_name(), boxes.join(" "))
         });
         let typed = self.typed.iter().map(|(key, sign)| format!("{TYPES} {key:?} {sign}\n"));
-        lines.into_iter().chain(typed).collect()
+        lines.chain(typed).collect()
     }
 
     /// Reads the saved text. `None` when a box cannot be read, or when two actions share something.
@@ -48,7 +48,7 @@ impl Bindings {
                 continue;
             }
             let [action, key, other, pad] = words[..] else { return None };
-            let known = Action::ALL.into_iter().find(|known| known.saved_name() == action);
+            let known = Action::every().find(|known| known.saved_name() == action);
             let Some(action) = known else { continue };
             for (column, name) in Column::ALL.into_iter().zip([key, other, pad]) {
                 if name == EMPTY {
@@ -70,7 +70,7 @@ impl Bindings {
         if found.is_empty() {
             return None;
         }
-        for action in Action::ALL.into_iter().filter(|action| !found.contains(action)) {
+        for action in Action::every().filter(|action| !found.contains(action)) {
             for column in Column::ALL {
                 let input = first.at(action, column);
                 let free = input.filter(|input| read.holder(*input).is_none());
