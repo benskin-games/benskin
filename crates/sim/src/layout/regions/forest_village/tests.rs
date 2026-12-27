@@ -50,7 +50,7 @@ fn no_car_and_no_officer_comes_there() {
 #[test]
 fn a_path_meets_a_river_only_at_its_bridge() {
     let map = village();
-    assert_eq!(map.waters.bridges.len(), 7);
+    assert_eq!(map.waters.bridges.len(), 15);
     for bridge in &map.waters.bridges {
         assert_eq!(bridge.kind, BridgeKind::Wood);
         assert!(bridge.half_width < 1.0, "{bridge:?}");

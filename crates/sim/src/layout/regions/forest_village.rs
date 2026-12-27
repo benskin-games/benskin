@@ -1,13 +1,15 @@
 //! The village in the forest: groups of houses about one minute of riding apart. Only paths join
 //! them, one metre wide, and wooden bridges lead over the rivers. All the rest is forest, so the
-//! map is one large area, and a rider can leave the path anywhere.
+//! map is one large area, and a rider can leave the path anywhere. The groups stand on ridges and in the
+//! valleys between them.
+
+use std::sync::LazyLock;
 
 use fastrand::Rng;
 
 use super::{Area, Life, Plan, Point, Region, Street, Zone, lane};
 use crate::{
-    country::Laid,
-    map::Layout,
+    map::{self, Land, Layout},
     region::Gate,
     soil::Soil,
     water::{River, Waters},
@@ -71,37 +73,9 @@ const PATHS: [(usize, usize); 30] = [
     (18, 19),
     (16, 19),
 ];
-/// The river, from the west down to the south. It is a part of the great river of the country, and its
-/// last two points lie on the map of the first road.
-const RIVER: [Point; 19] = [
-    (-985.0, -610.0),
-    (-760.0, -585.0),
-    (-520.0, -620.0),
-    (-290.0, -640.0),
-    (-60.0, -600.0),
-    (140.0, -620.0),
-    (260.0, -520.0),
-    (300.0, -400.0),
-    (270.0, -240.0),
-    (215.0, -110.0),
-    (235.0, 30.0),
-    (300.0, 170.0),
-    (380.0, 250.0),
-    (400.0, 420.0),
-    (340.0, 600.0),
-    (210.0, 740.0),
-    (179.9, 880.4),
-    (195.2, 1_031.2),
-    (340.1, 1_102.8),
-];
-/// A smaller one that flows into it from the east.
-const STREAM: [Point; 5] =
-    [(985.0, 250.0), (780.0, 235.0), (600.0, 270.0), (480.0, 250.0), (380.0, 250.0)];
-/// Half the width of the water, its depth, and the width of each bank. Nobody can ride through the
-/// river.
-const RIVER_IS: (f32, f32, f32) = (5.0, 3.2, 3.2);
-/// The same for the stream. A bike can.
-const STREAM_IS: (f32, f32, f32) = (1.5, 0.4, 2.6);
+/// Its ridges and valleys, the great river and its brooks. A bike gets through the brooks.
+const LAND: &str = include_str!("../../../../../data/relief/forest-village.toml");
+static GROUND: LazyLock<Option<Land>> = LazyLock::new(|| Land::drawn(LAND).ok());
 
 /// The group where the path to the other towns starts, and the end of that path.
 const WAY_OUT: (usize, Point) = (18, (-60.0, 965.0));
@@ -138,23 +112,19 @@ pub(super) fn plan(seed: u32) -> Plan {
         kiosk: None,
         workshop: None,
         hills: Vec::new(),
-        land: None,
+        land: GROUND.clone(),
         rivers: Vec::new(),
     }
 }
 
-fn rivers() -> [River; 2] {
-    [(&RIVER[..], RIVER_IS), (&STREAM[..], STREAM_IS)].map(|(points, is)| {
-        // The noise in its width goes by the metres of the country, as on the next map.
-        let laid = Region::ForestVillage.laid();
-        let points: Vec<Point> = points.iter().map(|at| laid.out(*at)).collect();
-        River::through(&points, is.0, is.1, is.2).laid(Laid::COUNTRY.seen_from(laid))
-    })
+fn rivers() -> Vec<River> {
+    // The noise in their width goes by the metres of the country, as on the next map.
+    map::brooks_in_the_country(LAND, Region::ForestVillage.laid()).unwrap_or_default()
 }
 
 /// The rivers, and a bridge wherever one of these paths crosses them.
 pub(super) fn waters(streets: &[Street]) -> Waters {
-    Waters::new(rivers().to_vec(), &[]).with_bridges(streets, &[])
+    Waters::new(rivers(), &[]).with_bridges(streets, &[])
 }
 
 /// Where the straight way between two groups crosses a river first, and the direction straight
