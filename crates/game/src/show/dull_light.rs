@@ -5,15 +5,17 @@
 //! room for all that a shader could do.
 
 use bevy::{
-    prelude::*, render::render_resource::RenderPipelineDescriptor, shader::load_shader_library,
+    pbr::{ExtendedMaterial, MaterialExtension},
+    prelude::*,
+    render::render_resource::RenderPipelineDescriptor,
+    shader::load_shader_library,
 };
 
 use crate::{
-    finish::{Finished, TownPaint},
-    flora::{Leafy, PlantPaint, Portrait},
+    finish::Finish,
+    flora::{Turning, Wind},
     quality::QualityChoice,
-    view::Earth,
-    wet::Wet,
+    wet::Water,
 };
 
 /// Whether a material has the light of a dull surface only. Its shader is another one then.
@@ -43,28 +45,35 @@ impl Plugin for DullLightPlugin {
         app.add_systems(
             Update,
             (
-                choose::<Earth, Wet>(|it| &it.0, |it| &mut it.extension.dull),
-                choose::<TownPaint, Finished>(|it| &it.0, |it| &mut it.extension.dull),
-                choose::<PlantPaint, Leafy>(|it| &it.leaves, |it| &mut it.extension.dull),
-                choose::<PlantPaint, Portrait>(|it| &it.portraits, |it| &mut it.extension.dull),
+                choose::<Water>(|it| &mut it.dull),
+                choose::<Finish>(|it| &mut it.dull),
+                choose::<Wind>(|it| &mut it.dull),
+                choose::<Turning>(|it| &mut it.dull),
             )
-                .run_if(resource_exists_and_changed::<QualityChoice>),
+                .run_if(resource_exists::<QualityChoice>),
         );
     }
 }
 
-/// What holds one material, and all of its kind. A part of the game that runs alone lacks some.
-type Painted<'w, P, M> = (Option<Res<'w, P>>, Option<ResMut<'w, Assets<M>>>);
+/// All materials with this on top. A part of the game that runs alone lacks some.
+type All<'w, E> = Option<ResMut<'w, Assets<ExtendedMaterial<StandardMaterial, E>>>>;
 
-/// A system that sets the light of the one material in `P`, when it is not the right one.
-fn choose<P: Resource, M: Asset>(
-    paint: fn(&P) -> &Handle<M>,
-    light: fn(&mut M) -> &mut Dull,
-) -> impl FnMut(Res<QualityChoice>, Painted<P, M>) {
-    move |choice, (holder, all)| {
-        let (Some(holder), Some(mut all)) = (holder, all) else { return };
-        if let Some(mut material) = all.get_mut(paint(&holder)) {
-            *light(&mut material) = Dull(choice.level().is_light());
+/// A system that gives the right light to each material that has another one. It looks in each frame,
+/// because a detailed building brings a material of its own when it loads. There are few of them.
+fn choose<E: MaterialExtension>(
+    light: fn(&mut E) -> &mut Dull,
+) -> impl FnMut(Res<QualityChoice>, All<E>)
+where
+    for<'a> Dull: From<&'a E>,
+{
+    move |choice, all| {
+        let Some(mut all) = all else { return };
+        let right = Dull(choice.level().is_light());
+        let others = all.iter().filter(|(_, it)| Dull::from(&it.extension) != right);
+        for id in others.map(|(id, _)| id).collect::<Vec<_>>() {
+            if let Some(mut material) = all.get_mut(id) {
+                *light(&mut material.extension) = right;
+            }
         }
     }
 }
@@ -74,19 +83,44 @@ mod tests {
     use benskin_sim::quality::{Platform, Quality};
 
     use super::*;
-    use crate::show::bounce;
+    use crate::{
+        finish::Finished,
+        flora::{Leafy, Portrait},
+        show::bounce,
+        wet::Wet,
+    };
 
     #[test]
     fn only_the_low_level_of_a_phone_has_the_cheaper_light() {
         let mut app = App::new();
-        app.init_resource::<Assets<Wet>>().add_plugins(DullLightPlugin);
-        let ground = app.world_mut().resource_mut::<Assets<Wet>>().add(Wet::default());
-        app.insert_resource(Earth(ground.clone()));
+        app.init_resource::<Assets<Wet>>()
+            .init_resource::<Assets<Finished>>()
+            .init_resource::<Assets<Leafy>>()
+            .init_resource::<Assets<Portrait>>()
+            .add_plugins(DullLightPlugin);
         let mut is_dull_on = |tier, platform| {
             app.insert_resource(QualityChoice { tier, platform });
+            // A building that loads later, while the level stays.
             app.update();
-            let grounds = app.world().resource::<Assets<Wet>>();
-            grounds.get(&ground).expect("it is there").extension.dull.0
+            let world = app.world_mut();
+            world.resource_mut::<Assets<Wet>>().add(Wet::default());
+            world.resource_mut::<Assets<Finished>>().add(Finished::default());
+            world.resource_mut::<Assets<Leafy>>().add(Leafy::default());
+            world.resource_mut::<Assets<Portrait>>().add(Portrait::default());
+            app.update();
+            let world = app.world();
+            let mut lights = Vec::new();
+            lights.extend(world.resource::<Assets<Wet>>().iter().map(|(_, it)| it.extension.dull));
+            lights.extend(
+                world.resource::<Assets<Finished>>().iter().map(|(_, it)| it.extension.dull),
+            );
+            lights
+                .extend(world.resource::<Assets<Leafy>>().iter().map(|(_, it)| it.extension.dull));
+            lights.extend(
+                world.resource::<Assets<Portrait>>().iter().map(|(_, it)| it.extension.dull),
+            );
+            assert!(lights.iter().all(|it| *it == lights[0]), "{lights:?}");
+            lights[0].0
         };
         assert!(is_dull_on(Quality::Low, Platform::Phone));
         assert!(!is_dull_on(Quality::Medium, Platform::Phone));
