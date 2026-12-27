@@ -238,7 +238,7 @@ picture.
 | Rule | Where |
 |---|---|
 | A map also shows 450 m of the maps behind its gates. `Map::shown` gives both together, and the map itself only holds its own things | `map/wide.rs` |
-| The ground of one map ends at the border and that of the other starts there. The border is a line across the road, or a wedge | `Seam::between` |
+| The ground of one map ends at the border and that of the other starts there. The border is a line across the road, a wedge, or a line that bends around a quarter beside the gate | `Seam::between` |
 | The next map takes over 15 m behind the gate. If it is not ready 380 m behind it, the picture goes dark | `play/travel/over.rs` |
 | Animals of the street and people who cross stay 130 m away from the gate | `Map::quiet_ground` |
 | The things around the gate have four kinds of earth at most, on both maps together | `Soils::and_behind` |

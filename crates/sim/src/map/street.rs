@@ -138,6 +138,12 @@ impl Street {
         self.half_width < HALF_WIDTH
     }
 
+    /// The same street between two other places.
+    pub(crate) fn between(self, from: (f32, f32), to: (f32, f32)) -> Self {
+        let Self { ahead, length, .. } = Self::new(from, to, self.quality, self.life);
+        Self { from, to, ahead, length, ..self }
+    }
+
     /// The same street as a part of a lane, after this many metres of it.
     pub(crate) fn part_of(self, lane: u16, before: f32) -> Self {
         Self { lane, before, ..self }

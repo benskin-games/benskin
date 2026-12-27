@@ -7,6 +7,7 @@ use crate::{
     warnings::Warned,
 };
 
+mod bridge_ends;
 mod drawn;
 mod large_town;
 mod plateaus;

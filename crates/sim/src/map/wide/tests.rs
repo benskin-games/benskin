@@ -2,7 +2,7 @@ use super::*;
 use crate::{
     country::Seam,
     grass::Grass,
-    map::ObjectKind,
+    map::{ObjectKind, Street},
     power::{Cable, Network},
     region::Region,
     relief::Relief,
@@ -213,4 +213,28 @@ fn every_map_knows_the_earth_of_all_the_ground_that_shows() {
             assert!((known - 1.0).abs() < 0.001, "{:?} at {x}, {z}: {known}", map.region);
         }
     }
+}
+
+/// A town can lie beside its own gate, and even past it. The next map must not take that ground.
+#[test]
+fn every_street_stays_on_the_ground_of_its_own_map() {
+    let maps = Region::ALL.map(|region| Arc::new(Map::of(region, 21)));
+    let mut lost = Vec::new();
+    for map in &maps {
+        let wide = Map::clone(map).beside(&maps);
+        let taken = |street: &&Street| {
+            let steps = (street.length() / 5.0) as u16;
+            (0..=steps).map(|step| street.point(f32::from(step) * 5.0, 0.0)).any(|at| {
+                // The road itself ends at its gate.
+                map.gates.iter().all(|gate| away(at, gate.at) > 20.0) && !wide.shown().is_own(at)
+            })
+        };
+        let count = map.streets.iter().filter(taken).count();
+        if count > 0 {
+            let houses = map.buildings();
+            let gone = houses.iter().filter(|it| !wide.shown().is_own(it.area.middle())).count();
+            lost.push((map.region, count, gone));
+        }
+    }
+    assert_eq!(lost, [], "streets, and houses, that the next map takes");
 }
