@@ -16,11 +16,11 @@ pub(super) struct Lead {
 impl Lead {
     /// Few plants.
     pub(super) const SHORT: Self = Self { margin: 8.0, grows: 0.25 };
-    pub(super) const MIDDLE: Self = Self { margin: 10.0, grows: 0.35 };
+    pub(super) const MIDDLE: Self = Self { margin: 11.0, grows: 0.35 };
     /// Many plants.
-    pub(super) const LONG: Self = Self { margin: 14.0, grows: 0.5 };
+    pub(super) const LONG: Self = Self { margin: 15.0, grows: 0.5 };
     /// Plants that are further away, which take longer to grow and to hand over.
-    pub(super) const WIDE: Self = Self { margin: 18.0, grows: 0.6 };
+    pub(super) const WIDE: Self = Self { margin: 19.0, grows: 0.6 };
     pub(super) const WIDEST: Self = Self { margin: 36.0, grows: 0.75 };
 
     /// The next plants start when the camera would get this far from the middle.
@@ -72,7 +72,9 @@ mod tests {
 
     /// How far the camera gets from the middle of the plants that show, on this way.
     fn furthest(lead: Lead, way: impl Fn(f32) -> Vec2) -> f32 {
-        let (mut shown, mut coming) = (way(0.0), None::<(Vec2, f32)>);
+        // The ride is on its way: nobody goes this fast from one moment to the next.
+        let first = way(0.0) + (way(STEP) - way(0.0)).normalize() * lead.margin * AHEAD;
+        let (mut shown, mut coming) = (first, None::<(Vec2, f32)>);
         let mut most = 0.0_f32;
         for frame in 1..3_000 {
             let time = frame as f32 * STEP;

@@ -38,6 +38,7 @@ pub(crate) mod folds;
 pub mod foot_down;
 pub mod forest_view;
 pub mod foundations;
+pub mod gear_view;
 pub(crate) mod glow;
 pub(crate) mod goods_look;
 pub(crate) mod ground_look;

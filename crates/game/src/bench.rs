@@ -2,7 +2,10 @@
 
 use avian3d::prelude::*;
 use benskin_bench::{Scene, StillLoading};
-use benskin_sim::map::{Map, PlaceKind, Street};
+use benskin_sim::{
+    map::{Map, PlaceKind, Street},
+    riding::TOWN_THROTTLE,
+};
 use bevy::prelude::*;
 
 use crate::{
@@ -185,7 +188,7 @@ impl Rider {
         // `angle_to` is positive to the right here, because Z points at the camera.
         let turn = -bike.forward().xz().angle_to(wanted);
         let steer = (turn * GRIP).clamp(-1.0, 1.0);
-        let throttle = if turn.abs() > 1.0 { TURNING_THROTTLE } else { 1.0 };
+        let throttle = if turn.abs() > 1.0 { TURNING_THROTTLE } else { TOWN_THROTTLE };
         Controls { throttle, steer }
     }
 }

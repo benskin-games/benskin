@@ -14,6 +14,9 @@ const FULL_POWER: f32 = 20.0;
 /// How sharply the last part of the throttle opens the engine. Up to about half of it, the bike keeps
 /// the pace of a town.
 const OPENS: i32 = 6;
+/// The throttle that keeps the player's bike at the pace of a town, for the riders of the tests: they
+/// turn, and brake for nobody.
+pub const TOWN_THROTTLE: f32 = 0.72;
 /// How fast a bike gains speed, or loses it under the brakes, in metres per second squared.
 pub const ACCELERATION: f32 = 10.0;
 /// How fast a bike slows down when the rider lets go of the throttle.
@@ -50,6 +53,8 @@ pub struct Handling {
     /// How hard the air holds a bike back that is faster than the pace of a town, in metres per
     /// second squared for each squared metre per second. The pulls above count the air until then.
     pub air: f32,
+    /// Where the gear that the player chose ends, in metres per second.
+    pub(crate) gear_ends: f32,
     /// How fast it loses speed under the brakes, in metres per second squared.
     pub braking: f32,
     /// How fast it slows down when the rider lets go of the throttle.
@@ -71,6 +76,7 @@ impl Handling {
         last_acceleration: ACCELERATION,
         rubs: RUBS_AWAY,
         air: 0.0,
+        gear_ends: f32::MAX,
         braking: ACCELERATION,
         coasting: COASTING,
         turn_rate: TURN_RATE,
@@ -181,7 +187,7 @@ impl Handling {
     /// bike only coasts down to it.
     #[must_use]
     pub fn speed_towards(&self, current: f32, target: f32, brakes: bool, seconds: f32) -> f32 {
-        let target = target.clamp(-REVERSE * TOP_SPEED, self.top_speed);
+        let target = target.clamp(-REVERSE * TOP_SPEED, self.top_speed.min(self.gear_ends));
         let slows_down = (target - current) * current < 0.0;
         let rate = match (slows_down, brakes) {
             (false, _) => self.acceleration_at(current),
@@ -301,6 +307,12 @@ mod tests {
         let speed = |throttle| on_a_road(Handling::PLAYER, throttle, 60);
         assert!(speed(0.36) < 0.4 * TOP_SPEED && speed(0.6) < 0.8 * TOP_SPEED);
         assert!(speed(0.9) > 1.5 * TOP_SPEED);
+    }
+
+    #[test]
+    fn the_throttle_of_a_town_keeps_its_pace() {
+        let pace = Handling::PLAYER.asked(TOWN_THROTTLE);
+        assert!((0.95..1.0).contains(&(pace / TOP_SPEED)), "{pace} m/s");
     }
 
     #[test]

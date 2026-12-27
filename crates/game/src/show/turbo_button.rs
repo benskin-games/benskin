@@ -9,6 +9,7 @@ use crate::{
     bike::Bike,
     bindings::Action,
     dashboard::{Dashboard, MapPlace},
+    gear_view,
     hud::{Learned, thumbs_need_the_corners},
     look::Device,
     on_foot::OnFoot,
@@ -114,6 +115,7 @@ fn build(mut commands: Commands, assets: Res<AssetServer>) {
                 Name::new("Speed in words"),
                 children![(number, children![(Number, words("0", BODY))]), words("km/h", SMALL),]
             ),
+            gear_view::number(&assets),
             (
                 lines,
                 children![

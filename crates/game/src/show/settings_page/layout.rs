@@ -5,6 +5,7 @@ use bevy::{prelude::*, window::PrimaryWindow};
 use super::{Corner, Page, Press, SIDE, TEXT_FONT, THUMB, TITLE_FONT, Tab, rows::Row};
 use crate::{
     fullscreen::Fullscreen,
+    gearbox,
     hud::{Learned, thumbs_need_the_corners},
     look::Device,
     ui::{SMALL, TITLE},
@@ -233,6 +234,7 @@ pub(super) fn fit(
     let mut next = *page;
     next.high = every_row;
     next.fullscreen = fullscreen.is_some() && every_row;
+    next.gears = gearbox::OFFERED && every_row;
     next.places_the_map = every_row
         && !matches!(hands, (Some(device), Some(learned)) if thumbs_need_the_corners(*device, *learned));
     if !next.has(Row::ALL[next.chosen]) {
