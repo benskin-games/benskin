@@ -10,7 +10,9 @@ use bevy::{
 };
 
 use super::{
-    Rolling, food,
+    Rolling,
+    dusty::dusty,
+    food,
     light_copies::{is_food, light_copy},
     parts::{BEFORE, Models},
     pictures::Pictures,
@@ -45,6 +47,13 @@ impl RawTextured {
     fn moved(self, place: Transform) -> Self {
         let [whole, light] = [self.whole, self.light].map(|mesh| mesh.transformed_by(place));
         Self { whole, light, ..self }
+    }
+
+    /// The same vehicle with the dust of the roads on it.
+    pub(super) fn dusty(self) -> Self {
+        let [whole, light] = [self.whole, self.light].map(dusty);
+        let rolling = self.rolling.map(|it| Rolling { frame: dusty(it.frame), ..it });
+        Self { whole, light, rolling, ..self }
     }
 
     /// Adds another model with the same texture.

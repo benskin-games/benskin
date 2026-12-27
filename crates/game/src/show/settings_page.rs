@@ -12,6 +12,7 @@ use crate::{
     counter_page::Chosen,
     dashboard::Dashboard,
     finish::ModelDetail,
+    gearbox::ManualGears,
     headlamp::Flip,
     photo::PhotoAsk,
     shake::Shakes,
@@ -78,6 +79,7 @@ impl Plugin for SettingsPagePlugin {
             .init_resource::<Shakes>()
             .add_message::<PhotoAsk>()
             .init_resource::<OnButtons>()
+            .init_resource::<ManualGears>()
             .add_message::<Flip>()
             .add_message::<Guard>()
             .init_resource::<Chosen>()

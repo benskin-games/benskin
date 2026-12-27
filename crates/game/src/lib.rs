@@ -47,6 +47,7 @@ pub use play::bar;
 pub use play::bystanders;
 pub use play::drunk;
 pub use play::floored;
+pub use play::gearbox;
 pub use play::kick;
 pub use play::{
     bike, bindings, bumps, busy, cars, chase, client, crossing, daylight, deep_water, edge,
@@ -59,6 +60,7 @@ pub use show::bar_view;
 pub(crate) use show::bike_in_water;
 pub use show::floored_view;
 pub(crate) use show::folds;
+pub use show::gear_view;
 pub use show::kick_view;
 pub use show::pebbles;
 pub use show::price_tag;
@@ -155,7 +157,7 @@ impl Plugin for SimulationPlugin {
             strangers::StrangersPlugin,
             moving::MovingPlugin,
             fallen_poles::FallenPolesPlugin,
-            turbo::TurboPlugin,
+            (turbo::TurboPlugin, gearbox::GearboxPlugin),
             play::groves::GrovesPlugin,
             (kick::KickPlugin, climbing::ClimbingPlugin),
             (soiled::SoiledPlugin, washing::WashingPlugin),

@@ -14,7 +14,7 @@ use crate::{
     mini_map::SmallMapArea,
     settings_page::{Page, TITLE_FONT, riding, side},
     touch::Halves,
-    travel::CameTo,
+    travel::{CameTo, RodeInto},
     turbo_button::{bar_area, is_on_the_left},
     ui::{PLATE, TITLE},
     view::{CHARCOAL, CREAM},
@@ -35,7 +35,7 @@ const APART: f32 = 8.0;
 #[derive(Component)]
 struct TownName;
 
-/// The town that the player came to, and for how many seconds its name shows. The time only passes
+/// The town or village that the player came to, and for how many seconds its name shows. The time only passes
 /// while they ride, so nobody misses it behind a page.
 #[derive(Resource, Debug, Clone, Copy, PartialEq)]
 struct Arrived {
@@ -53,6 +53,7 @@ impl Plugin for TownNamePlugin {
             .init_resource::<Learned>()
             .init_resource::<Halves>()
             .add_message::<CameTo>()
+            .add_message::<RodeInto>()
             .add_systems(Startup, build)
             .add_systems(Update, (arrive, show, place).chain());
     }
@@ -79,14 +80,19 @@ fn build(mut commands: Commands, assets: Res<AssetServer>) {
     ));
 }
 
-/// Starts the name of the town that the player came to. A road has none: there, the last one goes.
+/// Starts the name of the town or village that the player came to. A road has none: there, the last one
+/// goes, until they ride into a village beside it.
 fn arrive(
     mut commands: Commands,
     (time, page): (Res<Time>, Option<Res<Page>>),
-    mut came: MessageReader<CameTo>,
+    (mut came, mut rode): (MessageReader<CameTo>, MessageReader<RodeInto>),
     arrived: Option<ResMut<Arrived>>,
 ) {
-    if let Some(CameTo(region)) = came.read().last() {
+    let village = rode.read().last().map(|it| it.0.name);
+    if let Some(name) = village {
+        came.clear();
+        commands.insert_resource(Arrived { name, since: 0.0 });
+    } else if let Some(CameTo(region)) = came.read().last() {
         match region.name() {
             Some(name) => commands.insert_resource(Arrived { name, since: 0.0 }),
             None => commands.remove_resource::<Arrived>(),
@@ -280,6 +286,16 @@ mod tests {
         assert_eq!(seen(&mut app, 10).as_deref(), Some("Grand Tchop"));
         app.world_mut().write_message(CameTo(Region::SecondRoad));
         assert_eq!(seen(&mut app, 2), None);
+    }
+
+    #[test]
+    fn a_village_beside_the_road_shows_its_name_too() {
+        let mut app = game();
+        app.world_mut().write_message(CameTo(Region::SecondRoad));
+        assert_eq!(seen(&mut app, 10), None);
+        app.world_mut().write_message(RodeInto(Region::SecondRoad.villages()[0]));
+        assert_eq!(seen(&mut app, 10).as_deref(), Some("Grandes Cornes"));
+        assert_eq!(seen(&mut app, 60), None);
     }
 
     #[test]
