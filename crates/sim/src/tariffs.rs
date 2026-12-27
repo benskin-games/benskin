@@ -6,12 +6,14 @@ use crate::parts::Part;
 
 mod bar;
 mod damage;
+mod fish;
 mod income;
 mod moving;
 mod wash;
 
 pub use bar::BarTariffs;
 pub use damage::{PoleTariffs, YardTariffs};
+pub use fish::FishTariffs;
 pub use income::{Income, Standards, Variation};
 pub use moving::MovingTariffs;
 pub use wash::WashTariffs;
@@ -63,6 +65,9 @@ pub enum TariffError {
     /// Only a river washes a bike for nothing.
     #[error("the price in wash and time.wash must be greater than zero")]
     FreeWash,
+    /// A fish that takes nothing is no crook, and one that takes more than there is would make a debt.
+    #[error("fish.least must be greater than zero, and at most fish.most, which is at most 1")]
+    WrongFish,
 }
 
 /// Every number the game balance depends on.
@@ -93,6 +98,8 @@ pub struct Tariffs {
     pub poles: PoleTariffs,
     /// What a driver pays beside the road for a clean bike.
     pub wash: WashTariffs,
+    /// What the fish that speaks takes.
+    pub fish: FishTariffs,
     /// Durations in seconds.
     pub time: Durations,
 }
@@ -307,6 +314,7 @@ impl Tariffs {
         if tariffs.wash.bike <= 0 || tariffs.time.wash == 0 {
             return Err(TariffError::FreeWash);
         }
+        tariffs.fish.check()?;
         Ok(tariffs)
     }
 

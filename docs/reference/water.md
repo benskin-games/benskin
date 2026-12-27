@@ -59,6 +59,10 @@ on the shoes do not look at the level yet.
 
 `just demo weather flood` starts in front of the brook right after such a rain.
 
+## Who follows a river
+
+Who follows deep rivers often and far meets [a former minister](former-minister.md). People fish on the banks.
+
 ## The coast
 
 The coast goes along the whole south, about `z` = 700 to 750. Its beach is 9 metres wide, with pale

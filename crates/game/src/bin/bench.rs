@@ -35,6 +35,7 @@ use benskin::{
     groves_view::GrovesViewPlugin,
     kick_view::KickViewPlugin,
     kit_view::KitViewPlugin,
+    minister_view::MinisterViewPlugin,
     moving_view::MovingViewPlugin,
     mud_view::MudViewPlugin,
     on_foot_view::OnFootViewPlugin,
@@ -154,7 +155,7 @@ fn bench() -> Result<AppExit, Box<dyn std::error::Error>> {
             KickViewPlugin,
             OnFootViewPlugin,
             BarViewPlugin,
-            PolesViewPlugin,
+            (PolesViewPlugin, MinisterViewPlugin),
             TravelViewPlugin,
             YardsViewPlugin,
         ))
