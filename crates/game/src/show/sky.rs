@@ -17,6 +17,8 @@ use crate::{
     lamps::LampsViewPlugin,
     quality::{self, QualityChoice},
     show::beams::BeamsPlugin,
+    show::needless_shadows::NeedlessShadowsPlugin,
+    show::one_sun::OneSunPlugin,
     show::sun_map::SunMapPlugin,
     travel::{SkyTurn, Stays},
     view::{self, DRY_ROUGHNESS, Earth},
@@ -107,7 +109,7 @@ impl Plugin for SkyPlugin {
                 DomePlugin,
                 HorizonPlugin,
                 bounce::MirrorsTheStreet,
-                SunMapPlugin,
+                (SunMapPlugin, OneSunPlugin, NeedlessShadowsPlugin),
             ))
             .insert_resource(ClearColor(SKY_DAY))
             .init_resource::<GlobalAmbientLight>()

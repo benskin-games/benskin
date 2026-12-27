@@ -118,6 +118,7 @@ pub fn main() -> AppExit {
                     window.title = format!("Benskin demo: {name}");
                 },
             );
+            app.add_plugins(crate::probe::CastersPlugin);
             if let Some(picture) = options.picture {
                 picture.plan(&mut app);
             }
