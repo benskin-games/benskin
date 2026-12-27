@@ -67,8 +67,14 @@ sand like the one of Kribi. The sea is as deep as a person about 7 metres out.
 The brown water of a river spreads in the green sea, further for a wide mouth. A line of foam shows where
 the two meet. `Waters::mouths` finds each mouth.
 
-Without rain, all water is level, 0.8 m under the ground. That keeps the shape of the ground simple, and a mirror
-for the water needs one height only.
+Without rain, all water is 0.8 m under the ground beside it. On level ground it is level too, and one mirror shows
+the houses in it.
+
+## Water on a slope
+
+On a hill or a [land](map.md#land), water, banks and bridges lie on the ground and lean with it
+(`Relief::cells`, `Relief::deck`). Water that falls by 5% or more is as wild as a shallow brook. It has no
+mirror. A river that starts on its map starts at a spring (`River::from_a_spring`): it gets deep over 24 m.
 
 ## The bridges
 
