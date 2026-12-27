@@ -3,13 +3,14 @@
 //! The front of a tricycle for goods is that of a motorbike, so its driver holds the pose of the other
 //! riders. No file has a clip for the bench of a kéké: this bends the legs and the arms after the clip.
 
-use benskin_sim::map::VehicleKind;
+use benskin_sim::{map::VehicleKind, quality::Level};
 use bevy::{app::AnimationSystems, prelude::*, transform::TransformSystems};
 
 use crate::{
     bones::{towards, turn},
     cars::Car,
     client::Passenger,
+    quality::QualityChoice,
     rider_models::{NEAR, RiderKind, STRAIGHT},
     walking::{DrawnNear, Going, Keeps, Model, RIDE, STEER, Shown},
 };
@@ -43,7 +44,7 @@ const ON_THE_BENCH: Seat = Seat {
     foot: Vec3::new(0.1, -0.3, 0.42),
     hand: Vec3::new(0.12, 0.11, 0.34),
 };
-/// Who sits on the bench, on the left and on the right.
+/// Who sits on the bench, on the left and on the right. On the levels below Strong, it is empty.
 const PASSENGERS: [(Passenger, f32); 2] =
     [(Passenger::Businesswoman, 1.0), (Passenger::LateStudent, -1.0)];
 
@@ -74,7 +75,14 @@ impl Plugin for TricycleDriversPlugin {
     }
 }
 
-fn get_on(mut commands: Commands, mut number: Local<u32>, cars: Query<(Entity, &Car), Added<Car>>) {
+fn get_on(
+    mut commands: Commands,
+    mut number: Local<u32>,
+    tier: Option<Res<QualityChoice>>,
+    cars: Query<(Entity, &Car), Added<Car>>,
+) {
+    // Three people in one kéké have as many triangles as four cars.
+    let has_room = tier.is_none_or(|choice| choice.level() >= Level::Strong);
     for (entity, car) in &cars {
         let who = Model::Rider(RiderKind::of(*number));
         let steers = Keeps { clip: STEER, at: Some(STRAIGHT) };
@@ -92,7 +100,7 @@ fn get_on(mut commands: Commands, mut number: Local<u32>, cars: Query<(Entity, &
                     Transform::default(),
                     Visibility::Hidden,
                 ));
-                for (who, side) in PASSENGERS {
+                for (who, side) in PASSENGERS.into_iter().filter(|_| has_room) {
                     let rides = Keeps { clip: RIDE, at: Some(0.0) };
                     let (who, seat) = (Model::Passenger(who), ON_THE_BENCH.on(side));
                     body.with_child((who, rides, seat, Transform::default(), Visibility::Hidden));
