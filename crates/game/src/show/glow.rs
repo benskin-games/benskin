@@ -109,7 +109,8 @@ pub(crate) struct GlowPlugin;
 impl Plugin for GlowPlugin {
     fn build(&self, app: &mut App) {
         // After everything has its place for this frame, or a glow would trail behind its lamp.
-        app.add_systems(Startup, prepare)
+        app.add_message::<AssetEvent<Mesh>>()
+            .add_systems(Startup, prepare)
             .add_systems(PostUpdate, (draw, draw_behind).after(TransformSystems::Propagate));
     }
 }
