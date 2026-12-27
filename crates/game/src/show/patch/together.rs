@@ -6,8 +6,12 @@
 //! that comes or goes: to make it takes time, and so does to hand it to the chip.
 
 use bevy::{
-    asset::RenderAssetUsages, camera::visibility::NoFrustumCulling, ecs::entity::EntityHashMap,
-    prelude::*, transform::TransformSystems,
+    asset::RenderAssetUsages,
+    camera::visibility::NoFrustumCulling,
+    ecs::entity::EntityHashMap,
+    mesh::{Indices, PrimitiveTopology, VertexAttributeValues},
+    prelude::*,
+    transform::TransformSystems,
 };
 
 use crate::{mirror::not_mirrored, redraw::Redraw, travel::Stays};
@@ -74,6 +78,64 @@ fn is_close(at: Vec3, reach: f32, margin: f32, camera: &Transform) -> bool {
     to.length() < reach + margin && camera.forward().dot(to) > -BEHIND - margin
 }
 
+/// The corners of many patches. Those that move are laid out again in every frame, so this writes
+/// each corner once.
+#[derive(Default)]
+struct Corners {
+    places: Vec<[f32; 3]>,
+    normals: Vec<[f32; 3]>,
+    colors: Vec<[f32; 4]>,
+    /// The middle of the patch that the corner belongs to.
+    middles: Vec<[f32; 2]>,
+    reaches: Vec<[f32; 2]>,
+    order: Vec<u32>,
+}
+
+impl Corners {
+    /// Adds a patch of this shape, if it has all that `patch.wesl` needs.
+    fn add(&mut self, shape: &Mesh, place: &Transform, reach: f32) {
+        let three = |id| shape.attribute(id).and_then(VertexAttributeValues::as_float3);
+        let (
+            Some(places),
+            Some(normals),
+            Some(VertexAttributeValues::Float32x4(colors)),
+            Some(order),
+        ) = (
+            three(Mesh::ATTRIBUTE_POSITION),
+            three(Mesh::ATTRIBUTE_NORMAL),
+            shape.attribute(Mesh::ATTRIBUTE_COLOR),
+            shape.indices(),
+        )
+        else {
+            return;
+        };
+        let first = self.places.len() as u32;
+        self.places.extend(places.iter().map(|&at| place.transform_point(at.into()).to_array()));
+        let turned = |&normal: &[f32; 3]| {
+            (place.rotation * (Vec3::from(normal) / place.scale)).normalize_or_zero().to_array()
+        };
+        self.normals.extend(normals.iter().map(turned));
+        self.colors.extend(colors);
+        // `patch.wesl` lets it fade out before it goes.
+        let middle = place.translation.xz().to_array();
+        self.middles.resize(self.places.len(), middle);
+        self.reaches.resize(self.places.len(), [reach, 0.0]);
+        self.order.extend(order.iter().map(|corner| first + corner as u32));
+    }
+}
+
+impl From<Corners> for Mesh {
+    fn from(all: Corners) -> Self {
+        Self::new(PrimitiveTopology::TriangleList, RenderAssetUsages::RENDER_WORLD)
+            .with_inserted_attribute(Self::ATTRIBUTE_POSITION, all.places)
+            .with_inserted_attribute(Self::ATTRIBUTE_NORMAL, all.normals)
+            .with_inserted_attribute(Self::ATTRIBUTE_COLOR, all.colors)
+            .with_inserted_attribute(Self::ATTRIBUTE_UV_0, all.middles)
+            .with_inserted_attribute(Self::ATTRIBUTE_UV_1, all.reaches)
+            .with_inserted_indices(Indices::U32(all.order))
+    }
+}
+
 fn draw(
     camera: Single<&Transform, crate::mirror::Eye>,
     lying: Query<(Entity, &Lying, &GlobalTransform, &InheritedVisibility)>,
@@ -107,28 +169,18 @@ fn draw(
         if !is_any_seen || !is_new && !together.shown.iter().any(is_gone) {
             continue;
         }
-        let shapes = near.iter().filter_map(|(&entity, &(place, reach))| {
-            let (_, patch, ..) = lying.get(entity).ok()?;
-            let shape = redraw.get(&patch.mesh)?.clone();
-            let count = shape.count_vertices();
-            // `patch.wesl` lets it fade out before it goes.
-            let shape = shape
-                .with_inserted_attribute(
-                    Mesh::ATTRIBUTE_UV_0,
-                    vec![place.translation().xz().to_array(); count],
-                )
-                .with_inserted_attribute(Mesh::ATTRIBUTE_UV_1, vec![[reach, 0.0]; count]);
-            Some(shape.transformed_by(place.compute_transform()))
-        });
-        let mesh = shapes.reduce(|mut all, patch| {
-            // Every patch has the same kinds of corners.
-            let _ = all.merge(&patch);
-            all
-        });
+        let mut corners = Corners::default();
+        for (&entity, &(place, reach)) in &near {
+            let Ok((_, patch, ..)) = lying.get(entity) else { continue };
+            if let Some(shape) = redraw.get(&patch.mesh) {
+                corners.add(shape, &place.compute_transform(), reach);
+            }
+        }
         together.shown = near;
-        let Some(mut mesh) = mesh else { continue };
-        mesh.asset_usage = RenderAssetUsages::RENDER_WORLD;
-        redraw.put(drawn, mesh);
+        if corners.order.is_empty() {
+            continue;
+        }
+        redraw.put(drawn, corners.into());
     }
 }
 
@@ -228,6 +280,33 @@ mod tests {
         app.world_mut().get_mut::<Transform>(camera).unwrap().translation.z = 200.0;
         app.update();
         assert_eq!(corners(&mut app), [0, 0]);
+    }
+
+    #[test]
+    fn many_patches_lie_where_the_engine_would_put_each() {
+        let shape = super::super::round_patch();
+        let turned = Quat::from_rotation_y(0.7) * Quat::from_rotation_x(0.2);
+        let places = [
+            Transform::from_xyz(3.0, 1.0, -8.0)
+                .with_rotation(turned)
+                .with_scale(Vec3::new(2.0, 1.0, 0.5)),
+            Transform::from_xyz(-4.0, 0.0, 2.0),
+        ];
+        let mut corners = Corners::default();
+        places.iter().for_each(|place| corners.add(&shape, place, 40.0));
+        let [first, second] = places.map(|place| shape.clone().transformed_by(place));
+        let mut expected = first;
+        expected.merge(&second).unwrap();
+        let mesh = Mesh::from(corners);
+        assert!(expected.indices().unwrap().iter().eq(mesh.indices().unwrap().iter()));
+        for id in [Mesh::ATTRIBUTE_POSITION, Mesh::ATTRIBUTE_NORMAL] {
+            let [ours, theirs] =
+                [&mesh, &expected].map(|mesh| mesh.attribute(id).unwrap().as_float3().unwrap());
+            assert_eq!(ours.len(), theirs.len());
+            for (one, other) in ours.iter().zip(theirs) {
+                assert!(Vec3::from(*one).distance((*other).into()) < 0.0001, "{one:?} {other:?}");
+            }
+        }
     }
 
     #[test]

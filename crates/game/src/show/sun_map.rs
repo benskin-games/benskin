@@ -59,6 +59,7 @@ impl Plugin for SunMapPlugin {
     fn build(&self, app: &mut App) {
         // A test has nothing to draw with.
         if app.world().contains_resource::<Assets<Shader>>() {
+            load_shader_library!(app, "haze.wesl");
             load_shader_library!(app, "sun_map.wesl");
         }
         app.init_resource::<SunMap>()

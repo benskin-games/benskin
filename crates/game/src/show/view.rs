@@ -26,8 +26,9 @@ use crate::{
     runaway::Runner,
     settings_page::{self, PageInput},
     show::{
-        draw_order::DrawOrderPlugin, hard_edges::HardEdgesPlugin, plain_film::PlainFilmPlugin,
-        shared_note::SharedNotePlugin, smaller_picture::SmallerPicturePlugin,
+        draw_order::DrawOrderPlugin, dry_ground::DryGroundPlugin, dull_light::DullLightPlugin,
+        hard_edges::HardEdgesPlugin, plain_film::PlainFilmPlugin, shared_note::SharedNotePlugin,
+        smaller_picture::SmallerPicturePlugin,
     },
     sky::SkyPlugin,
     small::SmallPlugin,
@@ -130,9 +131,10 @@ impl Plugin for ViewPlugin {
                 GroundPhotosPlugin,
                 HardEdgesPlugin,
                 PlainFilmPlugin,
+                DullLightPlugin,
                 (SmallerPicturePlugin, SharedNotePlugin),
                 FoldsPlugin,
-                DrawOrderPlugin,
+                (DrawOrderPlugin, DryGroundPlugin),
             ))
             .init_resource::<jolt::Jolt>()
             .add_systems(Startup, spawn_camera)

@@ -4,10 +4,11 @@
 // `mud_view.rs` writes two things in the colour of each corner: its place on the bike or on the body,
 // in metres, and in its opacity how much of the mud reaches it.
 
+import benskin::show::haze::developed;
 import bevy_pbr::render::{
     forward_io::{VertexOutput, FragmentOutput},
     pbr_fragment::pbr_input_from_standard_material,
-    pbr_functions::{apply_pbr_lighting, main_pass_post_lighting_processing},
+    pbr_functions::apply_pbr_lighting,
 };
 @if(VISIBILITY_RANGE_DITHER)
 import bevy_pbr::render::pbr_functions::visibility_range_dither;
@@ -86,6 +87,6 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
 
     var out: FragmentOutput;
     out.color = apply_pbr_lighting(pbr_input);
-    out.color = main_pass_post_lighting_processing(pbr_input, out.color);
+    out.color = developed(out.color, pbr_input.world_position.xyz);
     return out;
 }
