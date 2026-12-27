@@ -1,10 +1,10 @@
 # Shape the land of a map
 
-A land is the ground of a whole map with its ridges and valleys. You draw the water, and a script makes the
+A land is the ground of a whole map with its ridges and valleys. You draw the water, and the game makes the
 ground from it. In a real country, brooks cut the valleys, and towns stand on the ridges between them.
 A map without a land can have single [hills](../reference/map.md#hills).
 
-You need Python 3 with numpy. The mountain town is the example: `data/relief/mountain-town.toml`.
+The mountain town is the example: `data/relief/mountain-town.toml`.
 
 ## Draw the water
 
@@ -18,21 +18,14 @@ You need Python 3 with numpy. The mountain town is the example: `data/relief/mou
    - `level`: the gates, and what is too large for a slope: a market, a station, a pitch.
 3. Give each water its `heights`, from its first point to its last one. They only go down. Where two
    waters meet, both have the same height.
-4. Make the ground:
-
-   ```
-   python3 scripts/relief/carve.py mountain-town
-   ```
-
-   It writes `data/relief/mountain-town.bin`. Commit it: the game reads it.
 
 ## Put it in the game
 
-1. In the file of the map in `crates/sim/src/layout/regions`, set `land` to `Land::read(…)` and `rivers` to
-   `map::brooks(…)`. The mountain town shows how.
+1. In the file of the map in `crates/sim/src/layout/regions`, set `land` to the ground that `Land::drawn` makes and
+   `rivers` to `map::brooks(…)`. The mountain town shows how.
 2. Each map counts heights from its own zero. `Region::zero` says how high that is, so that the road meets
    at each gate. The test `the_ground_of_two_maps_meets_at_their_gate` says the new numbers.
 3. Copy the tests of the mountain town: no street is too steep, and every brook runs down.
 
-The script cuts off whatever climbs by more than 10 cm for each metre. The steepest that a tired engine
+The game cuts off whatever climbs by more than 10 cm for each metre. The steepest that a tired engine
 climbs is 12 cm.

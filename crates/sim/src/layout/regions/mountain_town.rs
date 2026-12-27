@@ -9,6 +9,8 @@
 //!
 //! `scripts/town/nkongsamba.py` draws the streets, and `data/towns/nkongsamba.toml` has them.
 
+use std::sync::LazyLock;
+
 use super::{Area, Field, Gate, Plan, Point, Region, Standing, Zone, drawn, ground_beside};
 use crate::{
     map::{self, BuildingKind, BumpKind, Land, Layout, Place, PlaceKind, SpeedBump},
@@ -19,8 +21,8 @@ use crate::{
 const STREETS: &str = include_str!("../../../../../data/towns/nkongsamba.toml");
 
 /// Its ridges and valleys, and the brooks in them.
-const LAND: &[u8] = include_bytes!("../../../../../data/relief/mountain-town.bin");
-const BROOKS: &str = include_str!("../../../../../data/relief/mountain-town.toml");
+const LAND: &str = include_str!("../../../../../data/relief/mountain-town.toml");
+static GROUND: LazyLock<Option<Land>> = LazyLock::new(|| Land::drawn(LAND).ok());
 
 /// What people built at one spot each.
 pub(super) const STANDING: [Standing; 15] = {
@@ -93,8 +95,8 @@ pub(super) fn plan() -> Plan {
         kiosk: Some((16.0, 66.0)),
         workshop: Some((-16.0, -24.0)),
         hills: Vec::new(),
-        land: Land::read(LAND),
-        rivers: map::brooks(BROOKS).unwrap_or_default(),
+        land: GROUND.clone(),
+        rivers: map::brooks(LAND).unwrap_or_default(),
     }
 }
 

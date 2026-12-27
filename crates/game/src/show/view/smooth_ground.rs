@@ -14,8 +14,9 @@ use crate::{
     ground_look,
 };
 
-/// Side of a part of the land under a whole map, in metres.
-const PART: f32 = 240.0;
+/// Side of a part of the land under a whole map, in metres. A quarter of a part of the far ground, so that
+/// none is cut into more pieces: each one costs a draw call.
+const PART: f32 = 340.0;
 
 /// The squares on level ground, by their middle, row by row. Those on the hills come from
 /// [`hill_looks`].

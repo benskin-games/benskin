@@ -1,6 +1,6 @@
-# The water of the mountain town, which shapes its ground: `scripts/relief/carve.py` makes
-# `mountain-town.bin` from it. `docs/how-to/shape-the-land.md` says how. Places are x, z in the metres of
-# the map, heights in metres above the sea.
+# The water of the mountain town. The game makes the ground of the town from it.
+# `docs/how-to/shape-the-land.md` says how. Places are x, z in the metres of the map, heights in metres
+# above the sea.
 
 # The height that is zero on the map.
 zero = 54.0

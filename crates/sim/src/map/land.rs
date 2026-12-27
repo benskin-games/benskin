@@ -1,7 +1,7 @@
 //! The land under a whole map: ridges and valleys that its water shaped.
 //!
-//! `scripts/relief/carve.py` makes a file of heights from the brooks of a map.
-//! `docs/how-to/shape-the-land.md` says how. Lengths are in metres.
+//! A file draws the water, and [`carve`] makes the ground from it. `docs/how-to/shape-the-land.md` says how.
+//! Lengths are in metres.
 
 use std::sync::Arc;
 
@@ -10,7 +10,9 @@ use serde::Deserialize;
 use super::Area;
 use crate::water::River;
 
-/// Side of a square between four heights. The script has it too.
+mod carve;
+
+/// Side of a square between four heights.
 const STEP: f32 = 20.0;
 
 /// The heights of a land, on a grid. Between them it is round everywhere, without an edge.
@@ -21,9 +23,9 @@ pub struct Land {
     heights: Arc<[f32]>,
 }
 
-/// What a file says about the water of a land. The script reads the rest.
+/// What a file says about the water that a rider sees.
 #[derive(Debug, Deserialize)]
-struct Drawn {
+struct Wet {
     brooks: Vec<Brook>,
 }
 
@@ -43,7 +45,7 @@ struct Brook {
 ///
 /// Returns what is wrong with the file.
 pub(crate) fn brooks(file: &str) -> Result<Vec<River>, toml::de::Error> {
-    let Drawn { brooks } = toml::from_str(file)?;
+    let Wet { brooks } = toml::from_str(file)?;
     let river = |it: Brook| {
         let river = River::through(&it.points, it.half_width, it.depth, it.bank);
         if it.spring { river.from_a_spring() } else { river }
@@ -52,17 +54,14 @@ pub(crate) fn brooks(file: &str) -> Result<Vec<River>, toml::de::Error> {
 }
 
 impl Land {
-    /// Reads the heights that the script wrote: where the first one is, how many stand side by side and
-    /// one behind the other, then all of them in centimetres, row by row. `None` when some are missing.
-    pub(crate) fn read(file: &[u8]) -> Option<Self> {
-        let (numbers, []) = file.as_chunks::<2>() else { return None };
-        let mut numbers = numbers.iter().map(|it| i16::from_le_bytes(*it));
-        let mut next = || numbers.next();
-        let (low_x, low_z, columns, rows) = (next()?, next()?, next()?, next()?);
-        let (columns, rows) = (usize::try_from(columns).ok()?, usize::try_from(rows).ok()?);
-        let heights: Arc<[f32]> = numbers.map(|it| f32::from(it) / 100.0).collect();
-        let is_whole = columns > 0 && rows > 0 && heights.len() == columns * rows;
-        is_whole.then_some(Self { low: (low_x.into(), low_z.into()), columns, heights })
+    /// Makes the ground that a file draws. It takes a moment, so a map keeps it.
+    ///
+    /// # Errors
+    ///
+    /// Returns what is wrong with the file.
+    pub(crate) fn drawn(file: &str) -> Result<Self, toml::de::Error> {
+        let drawn: carve::Drawn = toml::from_str(file)?;
+        Ok(Self { low: drawn.low, columns: drawn.size().0, heights: drawn.carve().into() })
     }
 
     /// How far the land lifts the ground here. Beyond its edge, it goes on as high as there.
@@ -109,16 +108,15 @@ fn shares(at: f32) -> [f32; 4] {
 mod tests {
     use super::*;
 
-    /// Five heights each way: a peak of 9 m in the middle of ground at 1 m.
-    fn peak() -> Vec<u8> {
-        let mut numbers = vec![-40_i16, -40, 5, 5];
-        numbers.extend((0..25).map(|it| if it == 12 { 900 } else { 100 }));
-        numbers.into_iter().flat_map(i16::to_le_bytes).collect()
-    }
+    /// A brook from the north to the south, with a level place on its left bank.
+    const VALLEY: &str = "zero = 10.0\nlow = [-400, -200]\nhigh = [400, 200]\nvalleys = []\n\
+        brooks = [{ flat = 8, heights = [14, 10], points = [[0, -200], [0, 200]] }]\n\
+        level = [{ at = [-300, 0], radius = 60, height = 25 }]";
 
     #[test]
     fn a_land_is_round_around_a_peak_and_goes_on_beyond_its_edge() {
-        let land = Land::read(&peak()).unwrap();
+        let heights = (0..25).map(|it| if it == 12 { 9.0 } else { 1.0 }).collect();
+        let land = Land { low: (-40.0, -40.0), columns: 5, heights };
         let top = land.lifts(0.0, 0.0);
         assert!(top > 4.0 && top < 9.0, "{top}");
         assert!((land.lifts(12.0, 0.0) - land.lifts(-12.0, 0.0)).abs() < 1e-4);
@@ -127,11 +125,22 @@ mod tests {
     }
 
     #[test]
-    fn a_file_without_all_its_heights_is_refused() {
-        let file = peak();
-        assert!(Land::read(&file[..file.len() - 2]).is_none());
-        assert!(Land::read(&file[..file.len() - 1]).is_none());
-        assert!(Land::read(&[]).is_none());
+    fn a_valley_runs_down_with_its_brook_and_climbs_from_both_banks() {
+        let land = Land::drawn(VALLEY).unwrap();
+        assert!(land.lifts(0.0, -150.0) > land.lifts(0.0, 150.0) + 2.0);
+        for side in [-1.0, 1.0] {
+            let up = |away: f32| land.lifts(side * away, 0.0);
+            assert!(up(60.0) > up(0.0) + 1.0 && up(150.0) > up(60.0) + 4.0, "{side}");
+        }
+    }
+
+    #[test]
+    fn a_level_place_has_its_height_over_the_zero_of_the_map() {
+        let land = Land::drawn(VALLEY).unwrap();
+        for (x, z) in [(-300.0, 0.0), (-285.0, 10.0)] {
+            assert!((land.lifts(x, z) - 15.0).abs() < 0.01, "{}", land.lifts(x, z));
+        }
+        assert!(Land::drawn("zero = 1.0").is_err());
     }
 
     #[test]
