@@ -19,6 +19,7 @@ use crate::{
 
 mod came;
 mod late;
+mod river;
 
 const STEP: Duration = Duration::from_micros(15_625);
 

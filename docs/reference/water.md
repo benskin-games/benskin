@@ -100,9 +100,13 @@ bike. A narrow bridge of planks for a path of 1 m has its own models, `building-
 
 - **Water up to 0.6 m**, such as the brook, slows a fast bike down to about 4 metres per second. It splashes.
 - **Deeper water** soaks everyone on it, and takes the bike or the walker down the river. After 2.4 seconds, the player is back on the last
-  safe place, turned around. It costs nothing.
+  safe place, turned around. It costs nothing. Someone who was nowhere safe on this map yet
+  comes to the nearest bank with room for a bike. This happens when they sink while the next map takes over.
+  Nobody gets off a bike that sinks.
 
-`crates/game/src/play/deep_water.rs` does this.
+The camera stays over the water, also when the player looks up: from below, the water would not show.
+
+`crates/game/src/play/deep_water.rs` does this, and `deep_water/bank.rs` finds the bank.
 Thieves and clients who flee do not look at the water yet: they may walk through a river bed.
 
 ## What the water sounds like

@@ -175,3 +175,38 @@ fn a_post_beside_the_camera_never_covers_the_picture() {
     let away = seen.distance(place.translation + LOOK_TARGET);
     assert!(away > 5.0, "the camera came as close as {away:.2} m");
 }
+
+#[test]
+fn the_camera_never_goes_under_the_water_of_a_river() {
+    let mut app = new_app();
+    app.insert_resource(Shape(benskin::street::relief()));
+    let map = benskin::street::map();
+    let waters = &map.waters;
+    // The middle of the large river, far from its bridges.
+    let is_open = |at: &&(f32, f32)| {
+        let far =
+            |it: &benskin_sim::water::Bridge| Vec2::from(it.at).distance((**at).into()) > 40.0;
+        let ahead = waters.flow(at.0, at.1);
+        // The camera is 8 m behind the bike.
+        map.has_ground(at.0, at.1)
+            && waters.depth(at.0, at.1) > 3.0
+            && waters.depth(at.0 - 8.0 * ahead.0, at.1 - 8.0 * ahead.1) > 3.0
+            && waters.bridges.iter().all(far)
+    };
+    let &(x, z) = waters.rivers[0].points().iter().find(is_open).expect("the river is deep");
+    let ahead = waters.flow(x, z);
+    let surface = benskin_sim::water::LEVEL + app.world().resource::<Shape>().0.lifted_flat(x, z);
+    let world = app.world_mut();
+    let mut bikes = world.query_filtered::<&mut Transform, With<Bike>>();
+    if let Ok(mut bike) = bikes.single_mut(world) {
+        // Down on the bed.
+        *bike = Transform::from_xyz(x, surface - 2.6, z)
+            .with_rotation(Quat::from_rotation_y((-ahead.0).atan2(-ahead.1)));
+    }
+    click(&mut app, MouseButton::Left);
+    move_mouse(&mut app, Vec2::new(0.0, -500.0));
+    frames(&mut app, 60);
+    let seen = camera(&mut app).translation;
+    assert!(waters.depth(seen.x, seen.z) > 0.0, "the camera is over dry ground at {seen}");
+    assert!(seen.y > surface + 0.2, "the camera is under the water at {seen}");
+}
