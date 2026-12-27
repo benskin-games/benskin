@@ -56,6 +56,8 @@ pub enum Press {
     Lamp,
     /// Rides faster while it is held.
     Turbo,
+    /// The driver stands on the footrests while it is held.
+    Stand,
     /// Gets off the bike, or back on.
     ChangeSeat,
     /// Kicks an animal away.
