@@ -49,6 +49,10 @@ pub(crate) struct Wind {
 }
 
 impl MaterialExtension for Wind {
+    fn enable_prepass() -> bool {
+        !crate::probe::without("plantdepth")
+    }
+
     fn fragment_shader() -> ShaderRef {
         Self::vertex_shader()
     }
@@ -72,6 +76,10 @@ pub(crate) struct Turning {
 }
 
 impl MaterialExtension for Turning {
+    fn enable_prepass() -> bool {
+        !crate::probe::without("plantdepth")
+    }
+
     fn vertex_shader() -> ShaderRef {
         Self::fragment_shader()
     }

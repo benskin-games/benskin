@@ -24,7 +24,7 @@ impl Look {
     /// The detailed model of a building in place of its plain one, on the level that shows it at every
     /// distance. Nobody sees a building change while they come closer.
     pub(super) fn detailed_on(self, level: Level) -> Self {
-        if level != Level::Full {
+        if level != Level::Full || crate::probe::without("detail") {
             return match (self, self.plain().parts().as_slice()) {
                 // It flies off a bike.
                 (Self::ObjectInDetail(_), [Part::Model(name, _)]) => Self::Ware(name),

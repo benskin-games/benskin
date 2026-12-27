@@ -220,6 +220,7 @@ pub(crate) fn light_the_street(
         place.look_to(turn * -hour.to_the_sun, Vec3::Y);
         let shown = if share > 0.0 { Visibility::Inherited } else { Visibility::Hidden };
         visibility.set_if_neq(shown);
+        let shadows = shadows && !crate::probe::without("shadows");
         if light.shadow_maps_enabled != shadows {
             light.shadow_maps_enabled = shadows;
         }

@@ -101,6 +101,10 @@ pub(crate) struct Gloss {
 }
 
 impl MaterialExtension for Water {
+    fn enable_prepass() -> bool {
+        !crate::probe::without("grounddepth")
+    }
+
     fn fragment_shader() -> ShaderRef {
         embedded(embedded_path!("wet.wesl"))
     }

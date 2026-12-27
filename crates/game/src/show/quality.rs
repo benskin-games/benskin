@@ -192,14 +192,24 @@ pub(crate) fn apply_quality(
             }),
             _ => settings.msaa_samples,
         };
+        let samples = [(4, "samples8"), (2, "samples4"), (1, "samples2")].into_iter().fold(
+            samples,
+            |now, (most, name)| {
+                if crate::probe::without(name) { now.min(most) } else { now }
+            },
+        );
+        if crate::probe::without("overdraw") {
+            commands.entity(*camera).insert(bevy::core_pipeline::prepass::DepthPrepass);
+        }
         let finer = MipBias(TextureTier::of(choice.level()).mip_bias());
         commands.entity(*camera).insert((Msaa::from_samples(samples), finer));
     }
     if let Some(mut shadow_map) = shadow_map {
-        shadow_map.size = settings.shadow_map_size;
+        shadow_map.size =
+            if crate::probe::without("shadow4096") { 2048 } else { settings.shadow_map_size };
     }
     for mut light in &mut lights {
-        light.shadow_maps_enabled = settings.shadows;
+        light.shadow_maps_enabled = settings.shadows && !crate::probe::without("shadows");
     }
     for mut config in &mut cascades {
         *config = sky::near_shadows(settings.cascades, f32::from(settings.shadow_distance));
