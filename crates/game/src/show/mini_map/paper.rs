@@ -200,7 +200,7 @@ fn class(street: &Street, known: &Known) -> Option<Class> {
     Some(match known.road(street)? {
         Road::Main if street.life == Life::Axis => class(5.0, AXIS),
         Road::Main => class(4.5, MAIN),
-        Road::Shortcut if street.quality < EARTH => {
+        Road::Shortcut if street.quality < EARTH && !street.highway => {
             Class { half: TRACK_HALF, paint: TRACK, dashed: true }
         }
         Road::Shortcut => class(3.0, LANE),

@@ -4,9 +4,10 @@ use benskin_sim::on_foot::{Push, WALKS_UP_TO};
 use bevy::{
     input::{gamepad::Gamepad, mouse::AccumulatedMouseMotion, touch::Touches},
     prelude::*,
-    window::{CursorGrabMode, CursorOptions, PrimaryWindow},
+    window::{CursorOptions, PrimaryWindow},
 };
 
+use super::mouse::capture;
 use crate::{
     bike::Controls,
     bindings::{Action, Bindings, SLOW_THROTTLE},
@@ -65,14 +66,12 @@ pub(super) fn read_input(
     if captured_now && (keys.just_pressed(KeyCode::Escape) || !window.focused) {
         captured_now = false;
         if let Ok(mut options) = cursor.single_mut() {
-            options.grab_mode = CursorGrabMode::None;
-            options.visible = true;
+            capture(&mut options, false);
         }
     } else if clicked {
         captured_now = true;
         if let Ok(mut options) = cursor.single_mut() {
-            options.grab_mode = CursorGrabMode::Locked;
-            options.visible = false;
+            capture(&mut options, true);
         }
     }
     if let Some(mut captured) = captured {

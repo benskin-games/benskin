@@ -3,12 +3,7 @@
 use std::mem::take;
 
 use benskin_sim::{quality::Quality, wallet::Pays};
-use bevy::{
-    input::touch::Touches,
-    prelude::*,
-    ui::UiGlobalTransform,
-    window::{CursorGrabMode, CursorOptions, PrimaryWindow},
-};
+use bevy::{input::touch::Touches, prelude::*, ui::UiGlobalTransform, window::PrimaryWindow};
 
 mod buttons;
 
@@ -31,7 +26,7 @@ use crate::{
     counter::{AtTheCounter, Goods},
     counter_page::Till,
     headlamp::Flip,
-    look::{Captured, Device, LookInput},
+    look::Device,
     photo::{Album, PhotoAsk},
     settings::beside,
     touch::OnButtons,
@@ -162,7 +157,7 @@ pub(super) fn drive(
     ),
     (gamepads, bindings): (Query<&Gamepad>, Res<Bindings>),
     (device, mut on_controls): (Option<Res<Device>>, MessageWriter<OnControls>),
-    window: Single<(&Window, &mut CursorOptions), With<PrimaryWindow>>,
+    window: Single<&Window, With<PrimaryWindow>>,
     parts: Query<Pressable>,
     mut page: ResMut<Page>,
     mut choices: Choices,
@@ -174,9 +169,9 @@ pub(super) fn drive(
     (album, mut photo): (Option<Res<Album>>, MessageWriter<PhotoAsk>),
     mut beside_the_bike: BesideTheBike,
     (mut stops, mut till): (MessageReader<AtTheCounter>, Till),
-    (mut controls, mut look, mut captured): (ResMut<Controls>, ResMut<LookInput>, ResMut<Captured>),
+    mut controls: ResMut<Controls>,
 ) {
-    let (window, mut cursor) = window.into_inner();
+    let window = window.into_inner();
     let resting = touches.iter().next().is_none() && !buttons.pressed(MouseButton::Left);
     if page.held && resting {
         page.held = false;
@@ -216,13 +211,9 @@ pub(super) fn drive(
                 if page.shows_counter() {
                     till.open();
                 }
-                // The page takes the hands off the bike and frees the mouse.
+                // The page takes the hands off the bike.
                 *controls = Controls::default();
                 beside_the_bike.stand_still();
-                *look = LookInput::default();
-                captured.0 = false;
-                cursor.grab_mode = CursorGrabMode::None;
-                cursor.visible = true;
             }
             Ask::Press(Press::Lamp) if !page.covers_the_ride() => {
                 flips.write(Flip);

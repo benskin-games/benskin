@@ -93,7 +93,7 @@ table that says which key or button does what is `crates/game/src/play/bindings.
 | Left Ctrl or J, held | [Stand on the footrests](suspension.md#in-the-air), for jumps and landings |
 | Down arrow or S | Brake. Once the bike has stopped, hold to reverse slowly |
 | Left and right arrows, or A and D | Steer |
-| Move the mouse after a click | Look around. The click captures the mouse, and Escape frees it as it opens the settings |
+| Move the mouse after a click | Look around. The click captures the mouse, and Escape frees it as it opens the settings. The other pages free it only while they are open |
 | Space | Sound the horn. Hold it for a long one |
 | Middle mouse button, held | Look back behind the bike |
 | Left thumb, dragged sideways | Steer |
@@ -910,7 +910,7 @@ past has to come back.
 
 The signs `map-*.png` in `crates/game/assets/icons` are `icons/map-*.svg` of `benskin-assets`, drawn at 96
 by 96 pixels.
-`get-off.png`, `get-on.png`, `kick.png`, `flame.png` and `stand.png` are the icons of the same names, at the same size.
+`get-off.png`, `get-on.png`, `kick.png` and `flame.png` are the icons of the same names, at the same size.
 `money.png` is `icons/money.svg`, drawn at 64 by 64 pixels.
 `bike-parts.png` holds eleven drawings of `icons/bike*.svg` side by side, each 128 by 128 pixels, in white
 instead of `wall_cream`, because the game gives the colour.
