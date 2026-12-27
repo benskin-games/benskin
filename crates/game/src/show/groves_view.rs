@@ -34,6 +34,9 @@ pub struct GrovesViewPlugin;
 
 impl Plugin for GrovesViewPlugin {
     fn build(&self, app: &mut App) {
+        if crate::probe::without("groves") {
+            return;
+        }
         if !app.is_plugin_added::<FloraPlugin>() {
             app.add_plugins(FloraPlugin);
         }

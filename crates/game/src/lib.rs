@@ -21,6 +21,7 @@ pub mod horn;
 pub mod memory_parts;
 pub mod play;
 pub mod ports;
+pub mod probe;
 pub mod purse;
 pub mod riders;
 pub mod savings;

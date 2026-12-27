@@ -113,8 +113,19 @@ pub fn main() -> AppExit {
                 Startup,
                 move |mut window: Single<&mut Window, With<PrimaryWindow>>| {
                     window.title = format!("Benskin demo: {name}");
+                    if let Some((wide, high)) = std::env::var("BENSKIN_SIZE").ok().and_then(|it| {
+                        let (wide, high) = it.split_once('x')?;
+                        Some((wide.parse().ok()?, high.parse().ok()?))
+                    }) {
+                        window.present_mode = bevy::window::PresentMode::AutoNoVsync;
+                        window.resolution.set_physical_resolution(wide, high);
+                    }
                 },
             );
+            app.add_plugins((
+                bevy::render::diagnostic::RenderDiagnosticsPlugin,
+                crate::probe::PassesPlugin,
+            ));
             if let Some(picture) = options.picture {
                 picture.plan(&mut app);
             }

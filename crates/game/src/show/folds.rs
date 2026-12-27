@@ -71,7 +71,7 @@ fn shader(assets: &AssetServer) -> Handle<Shader> {
 
 /// Whether this level shows the shade.
 fn shows_on(level: Level) -> bool {
-    level.settings().folds
+    level.settings().folds && !crate::probe::without("folds")
 }
 
 fn choose(
