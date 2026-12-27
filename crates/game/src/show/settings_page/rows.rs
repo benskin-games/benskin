@@ -37,7 +37,7 @@ pub(super) enum Row {
 }
 
 impl Row {
-    pub(super) const ALL: [Self; 22] = [
+    pub(super) const ALL: [Self; 23] = [
         Self::Camera,
         Self::Picture,
         Self::Fullscreen,
@@ -60,6 +60,7 @@ impl Row {
         Self::Round,
         Self::Controls,
         Self::Shakes,
+        Self::Dashboard(Item::TownName),
     ];
 
     pub(super) fn label(self, language: Language) -> &'static str {

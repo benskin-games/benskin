@@ -115,6 +115,10 @@ impl Journey {
     }
 }
 
+/// The player rode through a gate, and is on this map now. A game that opens on a map sends none.
+#[derive(Message, Debug, Clone, Copy, PartialEq, Eq)]
+pub struct CameTo(pub Region);
+
 /// A map with all the parts that another thread makes.
 type Prepared = (Land, Ready);
 
@@ -141,6 +145,7 @@ impl Plugin for TravelPlugin {
             // Who is on the street of a game depends on its seed and on its map.
             .configure_sets(OpenGame, (ReadSeeds, GoThere).chain())
             .init_schedule(RidesOver)
+            .add_message::<CameTo>()
             .init_resource::<SkyTurn>()
             .add_systems(Update, over::turn_the_sky)
             .add_systems(PreUpdate, (change_the_map.run_if(is_dark), ride_over).chain())
@@ -320,6 +325,10 @@ fn go_to(world: &mut World, ((map, relief), ready): Prepared, arrives: Arrives) 
         world.run_schedule(schedule);
     }
     world.remove_resource::<Ready>();
+    if matches!(arrives, Arrives::From(_) | Arrives::Over(_)) {
+        let region = world.resource::<Town>().0.region;
+        world.write_message(CameTo(region));
+    }
     info!("the player is on the map {} now", world.resource::<Town>().0.region.key());
 }
 
