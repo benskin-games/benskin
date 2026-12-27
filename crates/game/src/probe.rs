@@ -69,7 +69,7 @@ fn count(
 ) {
     use std::collections::{BTreeMap, BTreeSet};
     *frame += 1;
-    if *frame % 10 != 0 {
+    if *frame % 10 != 0 || !without("nothing_but_count") {
         return;
     }
     macro_rules! tell {
@@ -91,11 +91,9 @@ fn count(
                         by_pipeline.len(), phase.batchable_meshes.len(), phase.unbatchable_meshes.len()
                     );
                     for (pipeline, (sets, materials, slabs, _)) in by_pipeline {
-                        let label = match cache.get_render_pipeline_descriptor(id[&pipeline]) {
-                            it => format!("{:?} {:?}", it.label, it.fragment.as_ref().map(|it| (it.shader.path().map(ToString::to_string), it.shader_defs.len()))),
-                        };
+                        let label = cache.get_render_pipeline(id[&pipeline]).is_some();
                         bevy::log::info!(
-                            "SETS   {sets} sets, {} materials, {} slabs, vertex layout {}: {label}",
+                            "SETS   {sets} sets, {} materials, {} slabs, vertex layout {}: {label:?}",
                             materials.len(), slabs.len(), 0
                         );
                     }
