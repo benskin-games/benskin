@@ -88,6 +88,9 @@ The evening casts these shadows from 16:00 until the sun sets at 18:30. When the
 changes, all shadows get darker or paler together, and they always reach equally far.
 The moon and the lamps cast none. The browser draws one cascade at most.
 
+Each frame, `show/needless_shadows.rs` follows the light from every thing down to the lowest ground around.
+A thing whose shadow cannot fall into the picture is not drawn into the shadow map.
+
 The level also sets how many cars drive around the player. It is 3 on Least, 4 on Light,
 8 on Medium, 12 on Strong and 16 on Full. Every level has the same parked vehicles.
 
