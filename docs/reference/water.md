@@ -215,7 +215,7 @@ Pied Sec stands over a lake. Its shore and its island are rings of points in `da
 |---|---|---|
 | `Lake` | Knows on a grid of 4 m how far each place is from the shore. The bank is 5 m wide, then mud, then a bed 2.3 m under the water | `water/lake.rs` |
 | Walks | A lane with `life = "stilts"` is a boardwalk wherever the ground under it is lower than the land: 2.5 m wide, or as wide as its `walk` says | `water/deck.rs` |
-| Streets into the lake | Any other street gets planks where the water in its middle is too deep to ride through | `needs_planks` in `water/deck.rs` |
+| Streets into the lake | Any other street gets planks where it goes down the bank of the lake | `needs_planks` in `water/deck.rs` |
 | Landing stages | A boardwalk that ends over the water ends in 5 m by 5 m of planks, enough to turn a bike | `water/deck.rs` |
 | Yards | Each house over the water stands on its own deck, which touches its boardwalk | `water/deck.rs` |
 | Boards and edges | The decks, cut so that no two pieces lie over each other. The bike rides on them, and the player sees them | `water/deck/boards.rs` |

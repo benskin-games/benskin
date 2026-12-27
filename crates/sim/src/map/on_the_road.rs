@@ -36,7 +36,7 @@ impl Map {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::region::Region;
+    use crate::{region::Region, relief::Relief};
 
     #[test]
     fn nothing_that_stops_a_bike_stands_on_a_road() {
@@ -71,6 +71,26 @@ mod tests {
                     let depth = waters.depth(x, z);
                     let is_safe = is_carried || depth <= crate::water::WADED;
                     assert!(is_safe, "{region:?}: {depth} m of water on the road at {x}, {z}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn no_step_on_a_street_stops_a_bike() {
+        const APART: f32 = 0.25;
+        const STEP: f32 = 0.2;
+        for region in Region::ALL {
+            let map = Map::of(region, 21);
+            let relief = Relief::of(&map);
+            for street in &map.streets {
+                let mut before: Option<f32> = None;
+                for number in 0..=(street.length() / APART) as u16 {
+                    let (x, z) = street.point(f32::from(number) * APART, 0.0);
+                    let height = relief.height(x, z);
+                    let step = before.map_or(0.0, |before| (height - before).abs());
+                    assert!(step < STEP, "{region:?}: a step of {step} m at {x}, {z}");
+                    before = Some(height);
                 }
             }
         }
