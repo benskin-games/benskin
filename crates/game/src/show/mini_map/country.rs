@@ -29,15 +29,14 @@ use crate::{
     work::Work,
 };
 
+mod names;
+
+pub(super) use names::Name;
+use names::{Kind, PLACE};
+
 /// Pixels of the drawing of another map for each metre. It is seen from farther than the one where
 /// the driver is, and there may be many.
 pub(super) const COARSE: f32 = 0.5;
-/// The names of the towns show on a map smaller than this, in pixels for each metre. On a larger one
-/// they would hide the streets.
-const NAMES_UP_TO: f32 = 0.45;
-/// A road that he has not taken yet has its sign this far behind the gate, in metres.
-const BEHIND: f32 = 60.0;
-const NAME: Vec2 = Vec2::new(260.0, 28.0);
 
 /// The country itself, as a map that is not turned.
 const WHOLE: Laid = Laid { at: (0.0, 0.0), turn: 0.0 };
@@ -135,37 +134,6 @@ impl Country {
         self.here.as_ref().is_some_and(|here| here.region == region)
             || self.others.iter().any(|other| other.region == region)
     }
-
-    /// Each name that the large map writes, and where, in the metres of the country. The second kind
-    /// marks a road behind a gate that he saw, but never took.
-    fn names(&self) -> Vec<Name> {
-        let places: Vec<_> =
-            self.here.iter().chain(self.others.iter().map(|other| &other.place)).collect();
-        let towns = places.iter().filter_map(|place| {
-            let at = place.region.laid().out(place.area.middle());
-            Some(Name { words: place.name()?, at: at.into(), is_town: true })
-        });
-        let roads = places.iter().flat_map(|place| {
-            let new = place
-                .gates
-                .iter()
-                .filter(|gate| place.seen.shows(gate.at.0, gate.at.1) && !self.has(gate.to));
-            new.map(|gate| {
-                let behind = Vec2::from(gate.at) - Vec2::from(gate.inwards) * BEHIND;
-                let at = place.region.laid().out(behind.into());
-                Name { words: "?".into(), at: at.into(), is_town: false }
-            })
-        });
-        towns.chain(roads).collect()
-    }
-}
-
-/// Words at a place of the country.
-#[derive(Component, Debug, Clone, PartialEq)]
-pub(super) struct Name {
-    words: String,
-    at: Vec2,
-    is_town: bool,
 }
 
 /// The drawing of this other map, or `None` for a part of the river between the maps.
@@ -314,10 +282,11 @@ pub(super) fn build(
             border_radius: BorderRadius::all(px(6)),
             ..default()
         };
-        let words = (Text::new(&name.words), font(&assets, true), TextColor(CREAM));
+        let words =
+            (Text::new(&name.words), font(&assets, name.kind != Kind::Village), TextColor(CREAM));
         commands.entity(plate).with_child((
             name,
-            in_the_middle(NAME),
+            in_the_middle(PLACE),
             Visibility::Hidden,
             children![(
                 around,
@@ -354,7 +323,7 @@ pub(super) fn place(
         }
     }
     for (name, mut place, mut visibility) in &mut names {
-        let at = view.filter(|view| !name.is_town || view.scale < NAMES_UP_TO).map(|view| {
+        let at = view.filter(|view| name.kind.shows(view.scale)).map(|view| {
             let at = here.laid().back(name.at.into());
             view.place(at.into())
         });
