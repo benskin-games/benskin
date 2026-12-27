@@ -96,11 +96,11 @@ impl Kit {
         self.trail_bike.then(|| self.on(other))
     }
 
-    /// Whether an umbrella is open over the driver and the client. It opens by itself in the rain
-    /// and in a strong sun, and closes after them.
+    /// Whether an umbrella is open over the driver and the client. It opens by itself in the rain,
+    /// and closes after it.
     #[must_use]
     pub fn shelters_from(self, weather: Weather) -> bool {
-        self.umbrella && weather != Weather::Dry
+        self.umbrella && weather == Weather::Rain
     }
 
     /// Share of the grip that is left to the bike in this weather. A fast bike turns wider under an
@@ -259,15 +259,15 @@ mod tests {
     }
 
     #[test]
-    fn only_an_umbrella_opens_and_never_in_dry_weather() {
+    fn only_an_umbrella_opens_and_only_in_the_rain() {
         let umbrella = Kit::default().with(Item::Umbrella);
         let others = Kit::default().with(Item::Padlock).with(Item::Finish);
-        for weather in [Weather::Rain, Weather::StrongSun] {
-            assert!(umbrella.shelters_from(weather) && !others.shelters_from(weather));
-            assert_eq!(others.grip(weather), 1.0);
+        assert!(umbrella.shelters_from(Weather::Rain) && !others.shelters_from(Weather::Rain));
+        assert_eq!(others.grip(Weather::Rain), 1.0);
+        for weather in [Weather::Dry, Weather::StrongSun] {
+            assert!(!umbrella.shelters_from(weather), "{weather:?}");
+            assert_eq!(umbrella.grip(weather), 1.0, "{weather:?}");
         }
-        assert!(!umbrella.shelters_from(Weather::Dry));
-        assert_eq!(umbrella.grip(Weather::Dry), 1.0);
     }
 
     #[test]

@@ -596,7 +596,7 @@ delay away. It never helps a drunk one. The rules are in `crates/sim/src/focus.r
 
 | Thing | What the player sees | What it does |
 |---|---|---|
-| Umbrella | It opens by itself in the rain and in a strong sun, and closes after them | [Nobody minds the rain](#rain-without-an-umbrella), and the client keeps the patience of a dry day. While it is open, a fast bike turns wider |
+| Umbrella | It opens by itself in the rain, and closes after it. It stays closed in a strong sun | [Nobody minds the rain](#rain-without-an-umbrella), and the client keeps the patience of a dry day. While it is open, a fast bike turns wider |
 | Luxurious finish | A red seat with a backrest, lamps that shine, and caps on the wheels | Nothing more yet |
 
 The game loads the model of a thing only when the bike has it.
