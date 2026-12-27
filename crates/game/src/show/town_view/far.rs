@@ -276,7 +276,7 @@ async fn joined(things: Arc<Vec<BuiltThing>>, known: HashMap<Look, Arc<Soup>>) -
             (None, Some(far)) => far,
             (None, None) => plain.entry(*look).or_insert_with(|| stand_in(*look)),
         };
-        all.add(far, place);
+        all.stand(far, place);
     }
     work::pause().await;
     let mut mesh = all.mesh_with_faces();
