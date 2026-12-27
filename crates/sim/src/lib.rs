@@ -8,6 +8,7 @@ pub mod grass;
 
 pub mod arena;
 pub mod bandit;
+pub mod bike_kind;
 pub mod breakage;
 pub mod bystander;
 pub mod cars;

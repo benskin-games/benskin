@@ -3,6 +3,7 @@
 use std::{path::PathBuf, str::FromStr};
 
 use benskin_sim::{
+    bike_kind::BikeKind,
     parts::{Broken, Part},
     quality::{Platform, Quality},
     region::Region,
@@ -30,6 +31,7 @@ Options, after the unit:
   --speed 40           The bike rides off by itself, in km/h
   --broken seat,wheel  Parts that are broken
   --kit umbrella       Things on the bike: umbrella, padlock, finish
+  --bike trail         The bike of the player: taxi or trail
   --money 500          The cash of the driver, in FCFA
   --busy               Everybody of a normal game is in the street too
   --tier low           low, medium or high
@@ -58,6 +60,7 @@ pub(super) struct Options {
     speed: Option<f32>,
     broken: Option<Broken>,
     kit: Option<Kit>,
+    bike: Option<BikeKind>,
     money: Option<i64>,
     busy: bool,
     pub(super) tier: Option<Quality>,
@@ -125,6 +128,10 @@ impl Options {
                 "--speed" => options.speed = Some(number(option, value()?, 1.0, 120.0)? / 3.6),
                 "--broken" => options.broken = Some(broken(value()?)?),
                 "--kit" => options.kit = Some(kit(value()?)?),
+                "--bike" => {
+                    let kind = BikeKind::named(value()?);
+                    options.bike = Some(kind.ok_or("--bike needs taxi or trail")?);
+                }
                 "--money" => {
                     options.money = Some(number(option, value()?, -1_000_000, 1_000_000)?);
                 }
@@ -156,7 +163,8 @@ impl Options {
         scene.weather = self.weather.or(scene.weather);
         scene.speed = self.speed.or(scene.speed);
         scene.broken = self.broken.unwrap_or(scene.broken);
-        scene.kit = self.kit.unwrap_or(scene.kit);
+        let kind = self.bike.unwrap_or(scene.kit.rides());
+        scene.kit = self.kit.unwrap_or(scene.kit).on(kind);
         scene.money = self.money.unwrap_or(scene.money);
         scene.busy |= self.busy;
         if let Some(start) = self.at.as_deref().and_then(|name| place::start(name, scene.region)) {

@@ -5,11 +5,20 @@ use avian3d::prelude::LinearVelocity;
 use benskin_sim::suspension::Springs;
 use bevy::prelude::*;
 
+use crate::bike::Fitted;
+
 const GRAVITY: f32 = 9.81;
 
 /// The springs of this bike. Another kind of bike brings its own.
 #[derive(Component, Debug, Clone, Copy, Default, PartialEq)]
 pub struct Sprung(pub Springs);
+
+/// The player swapped the bike: the other one has its own springs.
+pub(crate) fn come_with_the_bike(mut bikes: Query<(&Fitted, &mut Sprung), Changed<Fitted>>) {
+    for (fitted, mut sprung) in &mut bikes {
+        sprung.set_if_neq(Sprung(fitted.0.rides().springs()));
+    }
+}
 
 /// How much faster the wheels would move without the springs, from a hole until the bike lands, in metres
 /// per second. The hole throws it up less, so it also comes down softer: this goes from as much upwards
