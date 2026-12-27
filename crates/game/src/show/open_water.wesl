@@ -1,6 +1,8 @@
 // The water of the rivers and of the sea. A river is brown and flows. The sea is green, and its waves
 // break on the beach. Everything else is the standard material. `water.wesl` draws the puddles.
 
+@if(DULL)
+import benskin::show::dull_light::glossy_light;
 import benskin::show::haze::developed;
 import bevy_pbr::render::{
     forward_io::{Vertex, VertexOutput, FragmentOutput, decompress_vertex},
@@ -360,6 +362,9 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     pbr_input.material.perceptual_roughness = mix(max(pbr_input.material.perceptual_roughness, 0.34),
         pbr_input.material.perceptual_roughness, salt);
     var out_color: FragmentOutput;
+@if(DULL)
+    out_color.color = glossy_light(pbr_input);
+@if(!DULL)
     out_color.color = apply_pbr_lighting(pbr_input);
 
     let mirror = mirrors(dot(pbr_input.N, eye)) * (1.0 - 0.85 * foam) * smoothstep(0.0, 0.12, depth)
