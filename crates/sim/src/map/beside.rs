@@ -5,7 +5,8 @@ use super::{
     ObjectKind, Street, StreetLamp, building::GOODS_SIZE, landmark, street::apart,
 };
 use crate::{
-    clutter::WASHING_LINE, layout, shortcut::Shortcut, signs, spots::ROOM, warnings, yards,
+    clutter::WASHING_LINE, dam::Dam, layout, shortcut::Shortcut, signs, spots::ROOM, warnings,
+    yards,
 };
 
 /// From the middle of a street to the middle of the goods that traders put on it.
@@ -85,7 +86,7 @@ impl Map {
         yards::raise_the_monuments(&self.places, &mut buildings);
         landmark::raise(&self.places, &mut buildings);
         landmark::raise_the_standing(self.region, &mut buildings);
-        buildings.retain(|it| self.waters.leaves(&it.area));
+        buildings.retain(|it| self.waters.carries(&it.area));
         landmark::open_the_huts(self.region, &mut buildings);
         buildings.extend(self.shortcuts.iter().flat_map(Shortcut::buildings));
         buildings
@@ -160,6 +161,12 @@ impl Map {
             if self.has_room(&plant, &buildings, &lamps, &objects) {
                 objects.push(plant);
             }
+        }
+        // The workers of the dam cleared their site before they left.
+        if let Some(dam) = Dam::of(self) {
+            let is_plant = |kind| matches!(kind, ObjectKind::Bush | ObjectKind::BananaPlant);
+            let site = dam.site();
+            objects.retain(|it| !is_plant(it.kind) || site.distance(it.at.0, it.at.1) > 1.0);
         }
         objects
     }

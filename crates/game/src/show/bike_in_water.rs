@@ -15,16 +15,21 @@ use bevy::{
 };
 
 use crate::{
+    bike::{Bike, Fitted},
     bike_joined::{Groups, Joined, joined_mesh},
-    bike_view::LIGHT_MODEL,
+    bike_view::BikeFile,
     mirror::{Mirror, only_mirrored},
     mirror_copies::{Mirrored, WaterCopy},
 };
 
-/// The one material of the light bike, as the game shows it.
+/// The one material of each light bike, as the game shows it.
 const PAINT: &str = "Material0/std";
 
 type Files<'w> = (Res<'w, Assets<Gltf>>, Res<'w, Assets<GltfNode>>, Res<'w, Assets<GltfMesh>>);
+
+/// The bike of the player, its light file and what loads it.
+type Light<'w, 's> =
+    (Query<'w, 's, &'static Fitted, With<Bike>>, Local<'s, Handle<Gltf>>, Res<'w, AssetServer>);
 
 type WithoutACopy = (With<Joined>, Without<Mirrored>, Without<WaterCopy>);
 
@@ -33,7 +38,7 @@ type WithoutACopy = (With<Joined>, Without<Mirrored>, Without<WaterCopy>);
 pub(crate) fn show(
     mut commands: Commands,
     (mirror, groups): (Option<Res<Mirror>>, Res<Groups>),
-    (mut light, assets): (Local<Option<Handle<Gltf>>>, Res<AssetServer>),
+    (bike, mut light, assets): Light,
     (files, nodes, shapes): Files,
     (mut meshes, mut poses): (ResMut<Assets<Mesh>>, ResMut<Assets<SkinnedMeshInverseBindposes>>),
     (names, parents): (Query<&Name>, Query<&ChildOf>),
@@ -42,11 +47,13 @@ pub(crate) fn show(
     if whole.is_empty() || !mirror.is_some_and(|it| it.is_on && it.shows_copies) {
         return;
     }
-    let file = light.get_or_insert_with(|| assets.load(LIGHT_MODEL));
-    if !assets.is_loaded_with_dependencies(&*file) {
+    let kind = bike.iter().next().map(|fitted| fitted.0.rides()).unwrap_or_default();
+    let light_model = BikeFile { kind, is_light: true }.path();
+    *light = assets.load(light_model);
+    if !assets.is_loaded_with_dependencies(&*light) {
         return;
     }
-    let Some(file) = files.get(&*file) else { return };
+    let Some(file) = files.get(&*light) else { return };
     let own: HashMap<_, _> = file
         .nodes
         .iter()
@@ -70,7 +77,7 @@ pub(crate) fn show(
         WaterCopy,
         only_mirrored(),
         Mesh3d(meshes.add(mesh)),
-        MeshMaterial3d(assets.load::<StandardMaterial>(format!("{LIGHT_MODEL}#{PAINT}"))),
+        MeshMaterial3d(assets.load::<StandardMaterial>(format!("{light_model}#{PAINT}"))),
         SkinnedMesh { inverse_bindposes: poses.add(vec![Mat4::IDENTITY; joints.len()]), joints },
         NoFrustumCulling,
         NotShadowCaster,

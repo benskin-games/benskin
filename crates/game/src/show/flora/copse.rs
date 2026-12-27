@@ -91,9 +91,10 @@ impl Nursery {
     }
 }
 
-/// Plants that are one mesh.
+/// Plants that are one mesh. For each of them: how far it stands from the middle of the mesh, and its
+/// first triangle.
 #[derive(Default)]
-pub(crate) struct Copse(Plant);
+pub(crate) struct Copse(Plant, Vec<(f32, usize)>);
 
 impl Copse {
     pub(crate) fn add(
@@ -105,6 +106,7 @@ impl Copse {
     ) {
         let Some(look) = look_of(plant, from.level) else { return };
         let turn = Quat::from_rotation_y(plant.turn * TAU);
+        self.1.push((foot.xz().length(), self.0.triangles()));
         let (first, foot) = (self.0.corners(), foot + Vec3::Y * FOOT);
         if seen == Seen::Portrait {
             let Some(frame) = frame(look) else { return };
@@ -129,6 +131,7 @@ impl Copse {
         span: Span,
         seed: u64,
     ) {
+        self.1.push((foot.xz().length(), self.0.triangles()));
         let start = self.0.corners();
         let mut rng = Rng::with_seed(seed);
         let cell = if rng.f32() < 0.4 { Cell::Ears } else { Cell::Grass };
@@ -146,7 +149,7 @@ impl Copse {
         } else {
             for picture in 0..pictures {
                 let turn =
-                    first + (f32::from(picture) + 0.5 * rng.f32()) * TAU / f32::from(pictures);
+                    first + (f32::from(picture) + 0.7 * rng.f32()) * TAU / f32::from(pictures);
                 let (sin, cos) = turn.sin_cos();
                 let (out, aside) = (Vec3::new(cos, 0.0, sin), Vec3::new(-sin, 0.0, cos));
                 // Every third one stands nearly upright and fills the middle.
@@ -155,7 +158,9 @@ impl Copse {
                 let leans = if cell == Cell::Ears { leans * 0.6 } else { leans };
                 let long = high * (0.85 + 0.3 * rng.f32());
                 let place = |up: f32, away: f32| foot + (Vec3::Y * up + out * away * leans) * long;
-                let foot = foot - Vec3::Y * SINKS + out * 0.04;
+                // Each has a foot of its own, or all of them would cross in one point.
+                let away = out * 0.08 * rng.f32() + aside * 0.16 * (rng.f32() - 0.5);
+                let foot = foot - Vec3::Y * SINKS + away * wide;
                 let tip = place(1.0 - 0.25 * leans, 1.0);
                 if pictures < BENDS_FROM {
                     self.0.fan(&[foot, tip], aside * wide, paint, &mut rng);
@@ -179,8 +184,10 @@ impl Copse {
         self.0.faces().into_iter().flatten().collect()
     }
 
-    /// Its mesh, if anything grows.
-    pub(crate) fn mesh(self) -> Option<Mesh> {
+    /// Its mesh, if anything grows. The plants near its middle, where the camera is, come first: the
+    /// graphics chip paints nothing that lies behind what is already there.
+    pub(crate) fn mesh(mut self) -> Option<Mesh> {
+        self.0.reorder(&self.1);
         (!self.0.is_empty()).then(|| self.0.mesh())
     }
 }

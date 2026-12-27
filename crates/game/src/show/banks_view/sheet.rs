@@ -13,7 +13,10 @@ use bevy::{
     prelude::*,
 };
 
-use super::coast::{coast, is_coast};
+use super::{
+    coast::{coast, is_coast},
+    lake::{is_lake, lake},
+};
 use crate::view::hill_slope;
 
 /// Earth is wet up to the second height, and soaked under the first one.
@@ -42,8 +45,13 @@ pub(super) const OUT: (f32, f32) = (-60.0, 60.0);
 pub(super) const BEACH: [(f32, f32); 4] = [(-9.0, 0.0), (-2.5, -0.55), (0.0, LEVEL), (7.0, -1.3)];
 /// From far, one of so many points of a river is enough.
 const EVERY: usize = 2;
-/// The rivers are drawn this far beyond the edge of the ground, in squares.
-const UPSTREAM: u8 = 9;
+/// The rivers are drawn this far beyond the edge of the ground, in squares. The plants hide a brook sooner,
+/// so it ends earlier than a river does.
+const UPSTREAM: (u8, u8) = (3, 9);
+/// Up to this half of its width it is a brook, in metres.
+const BROOK: f32 = 3.5;
+/// Where the wind pushes the water of a lake, and how fast, as a share of the speed of a river.
+const LAKE_WIND: Vec2 = Vec2::new(0.35, 0.2);
 /// Some flat pieces of ground or of water.
 #[derive(Default)]
 pub(super) struct Sheet {
@@ -131,7 +139,7 @@ impl Corner {
 }
 
 /// A corner of the ground.
-fn earth(at: Vec3, normal: Vec3) -> Corner {
+pub(super) fn earth(at: Vec3, normal: Vec3) -> Corner {
     let wet = ((WET.1 - at.y) / (WET.1 - WET.0)).clamp(0.0, 1.0);
     Corner { at, normal, marks: Vec2::new(wet, 0.0), flow: Vec2::ZERO, place: Vec4::ONE }
 }
@@ -163,7 +171,13 @@ fn bank(waters: &Waters, at: Vec3) -> Corner {
 pub(super) fn water(waters: &Waters, river: Option<Reach>, at: Vec3, bed: f32) -> Corner {
     let out = waters.out_at_sea(at.x, at.z).clamp(OUT.0, OUT.1);
     let marks = Vec2::new(LEVEL - bed, out);
-    let (flow, place) = river.map_or_else(default, |river| {
+    let on_a_lake = || {
+        let is_lake = waters.out_on_the_lake(at.x, at.z) > -1.0;
+        // The wind moves its water. Each place of a lake is a place of the shader's river too, but far
+        // from its banks.
+        if is_lake { (LAKE_WIND, Vec4::new(at.x, at.z, 0.9, 0.0)) } else { default() }
+    };
+    let (flow, place) = river.map_or_else(on_a_lake, |river| {
         let stream = river.at(at.x, at.z);
         let place = Vec4::new(stream.along, stream.aside, stream.share, river.wild());
         (Vec2::from(stream.ahead) * stream.speed(), place)
@@ -255,7 +269,7 @@ pub(super) fn near(relief: &Relief, waters: &Waters, squares: &[Area]) -> (Sheet
 }
 
 /// Squares that lie side by side from the west to the east, joined into one. `squares` are in rows.
-fn rows(squares: impl Iterator<Item = Area>) -> Vec<Area> {
+pub(super) fn rows(squares: impl Iterator<Item = Area>) -> Vec<Area> {
     let mut rows: Vec<Area> = Vec::new();
     for square in squares {
         match rows.last_mut() {
@@ -279,6 +293,9 @@ pub(super) fn far(
     let mut sheets = default();
     let (coasts, inland): (Vec<_>, Vec<_>) =
         squares.iter().copied().partition(|square| is_coast(near, square));
+    let (lakes, inland): (Vec<_>, Vec<_>) =
+        inland.into_iter().partition(|square| is_lake(near, square));
+    lake(near, &lakes, &mut sheets);
     for square in &coasts {
         coast(near, square, &mut sheets);
     }
@@ -352,8 +369,9 @@ pub(super) fn beyond_the_ground(map: &Map) -> Vec<Area> {
         let edges =
             river.points().windows(2).filter(|it| on_the_ground(&it[0]) != on_the_ground(&it[1]));
         let edges: Vec<_> = edges.map(|it| Vec2::from(it[0])).collect();
+        let upstream = if river.half_width <= BROOK { UPSTREAM.0 } else { UPSTREAM.1 };
         let is_seen =
-            |at: &Vec2| edges.iter().any(|it| at.distance(*it) < f32::from(UPSTREAM) * side);
+            |at: &Vec2| edges.iter().any(|it| at.distance(*it) < f32::from(upstream) * side);
         let outside =
             river.points().iter().filter(|at| !on_the_ground(at)).map(|&at| Vec2::from(at));
         let mut numbers = BTreeSet::new();

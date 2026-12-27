@@ -8,6 +8,7 @@ use bevy::{
 
 use super::{
     Looks, Rolling, Wheel,
+    dusty::dusty,
     parts::{BEFORE, Models},
     *,
 };
@@ -74,9 +75,10 @@ pub(super) fn read(assets: Res<AssetServer>, models: Models, mut fine: ResMut<Fi
     };
     let drives = matches!(look, Look::Vehicle(kind) if DRIVES.contains(&kind));
     let rolling = models.rolling(&file, BEFORE[1]).filter(|_| drives);
+    let rolling = rolling.map(|it| Rolling { frame: dusty(it.frame), ..it });
     let rolling = rolling.map(|it| it.kept(|part| assets.add(part)));
-    fine.models
-        .insert(look, Fine { whole: assets.add(whole.transformed_by(look.turned())), rolling });
+    let whole = dusty(whole.transformed_by(look.turned()));
+    fine.models.insert(look, Fine { whole: assets.add(whole), rolling });
 }
 
 type Vehicles<'w, 's> = Query<
@@ -86,8 +88,11 @@ type Vehicles<'w, 's> = Query<
     With<Dressed>,
 >;
 
-type Shown<'w, 's> =
-    Query<'w, 's, (Option<&'static Detail>, &'static mut Mesh3d, Has<Wheel>, Has<LitGlass>)>;
+type Shown<'w, 's> = Query<
+    'w,
+    's,
+    (Option<&'static Detail>, &'static mut Mesh3d, Has<Wheel>, Has<InFront>, Has<LitGlass>),
+>;
 
 /// Gives a vehicle its fine model while the player is close to it.
 pub(super) fn choose(
@@ -109,12 +114,18 @@ pub(super) fn choose(
         let rolls = plain.rolling.get(look).filter(|_| drives);
         let away = eye.translation().distance(place.translation());
         for &child in children {
-            let Ok((detail, mut mesh, is_wheel, is_glass)) = parts.get_mut(child) else { continue };
+            let Ok((detail, mut mesh, is_wheel, is_in_front, is_glass)) = parts.get_mut(child)
+            else {
+                continue;
+            };
             if !is_glass && detail.is_none_or(|it| it.0 > 0) {
                 continue;
             }
             let pair = match (rolls, &own.rolling) {
                 (Some(plain), Some(fine)) if is_glass => [&plain.glass, &fine.glass],
+                (Some(plain), Some(fine)) if is_in_front => {
+                    [&plain.front, &fine.front].map(|it| it.as_ref().unwrap_or(&plain.wheel))
+                }
                 (Some(plain), Some(fine)) if is_wheel => [&plain.wheel, &fine.wheel],
                 (Some(plain), Some(fine)) => [&plain.frame, &fine.frame],
                 _ => [whole, &own.whole],

@@ -6,9 +6,9 @@
 // A grove is one mesh with several copies of each plant, one for each step of detail. The alpha of
 // the corner colours says between which distances a copy shows: `Span` in `flora/span.rs` writes it.
 
-import benskin::show::flora::breeze::{blown, early, in_the_country, is_of_the_other, shows};
+import benskin::show::flora::breeze::{NOWHERE, blown, early, in_the_country, is_away, is_of_the_other, shows};
 import benskin::show::flora::wood::{Skin, carved, worn};
-import benskin::show::sun_map::under_the_sun;
+import benskin::show::sun_map::{under_the_sun, without_needless_shadows};
 import bevy_pbr::render::{
     forward_io::{Vertex, VertexOutput, FragmentOutput, decompress_vertex},
     mesh_functions,
@@ -128,7 +128,11 @@ fn vertex(packed: Vertex) -> VertexOutput {
         packed.instance_index, world_from_local[3]));
     if (vertex.color.a >= 1024.0) {
         out.color.a = 1.0;
-        let level = shows(vertex.color.a, distance(still.xz, view.lod_view_world_position.xz));
+        let away = distance(still.xz, view.lod_view_world_position.xz);
+        let level = shows(vertex.color.a, away);
+        if (is_away(vertex.color.a, away)) {
+            out.position = NOWHERE;
+        }
 @if(VISIBILITY_RANGE_DITHER)
         out.visibility_range_dither = level;
         // Without fades, one copy takes the place of the other where both are whole.
@@ -149,6 +153,11 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     var pbr_input = pbr_input_from_standard_material(in, is_front);
     let right = dpdx(in.world_position.xyz);
     let down = dpdy(in.world_position.xyz);
+    // Nothing shows between the leaves. With several samples in a pixel, the engine still works out the
+    // light there.
+    if (pbr_input.material.base_color.a <= 0.0) {
+        discard;
+    }
     if (in.uv_b.y < WOOD) {
         let kind = i32(round(-in.uv_b.y));
         // Where it is without the wind, or the spots would wander over the bark.
@@ -170,6 +179,7 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     }
     pbr_input.material.base_color = alpha_discard(
         pbr_input.material.flags, pbr_input.material.alpha_cutoff, pbr_input.material.base_color);
+    pbr_input.flags = without_needless_shadows(pbr_input.flags, pbr_input.N);
     var out: FragmentOutput;
     out.color = under_the_sun(apply_pbr_lighting(pbr_input), pbr_input, wind.shade.x);
     out.color = main_pass_post_lighting_processing(pbr_input, out.color);

@@ -4,7 +4,7 @@ use avian3d::prelude::ColliderDisabled;
 use benskin_sim::{
     destination::SMOOTHLY,
     hazard::{Source, water_below_rim, wetness_in_a_hole},
-    moving, pair,
+    moving,
     relief::Hole,
     tariffs::Tariffs,
     weather::{Sky, Weather, with_the_night},
@@ -254,7 +254,7 @@ fn tire_clients(
     let weather = day.weather();
     let share = weather.patience(fitted.0.shelters_from(weather))
         * damage.0.patience()
-        * pair::patience(clients.iter().count());
+        * fitted.0.rides().patience(clients.iter().count());
     for (mut client, moves, who) in &mut clients {
         let own = if moves { moving::PATIENCE } else { 1.0 };
         let own = if who.is_some_and(|who| who.is_urgent()) { SMOOTHLY } else { own };

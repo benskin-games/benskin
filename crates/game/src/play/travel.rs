@@ -37,9 +37,9 @@ use crate::{
 
 /// How long the picture takes to go dark before a gate, and to come back after it, in seconds.
 const FADES: f32 = 0.7;
-/// The work on the next map starts this far from the gate, in metres: 21 seconds on
-/// a full turbo. A computer needs 3 of them for a town, and a slow phone about 12.
-const PREPARED: f32 = 400.0;
+/// The work on the next map starts this far from the gate, in metres: 13 seconds of
+/// the fastest ride. A computer needs 3 of them for a town, and a slow phone about 12.
+const PREPARED: f32 = 600.0;
 
 /// When a system builds its part of a map. The parts of one follow each other, in the order of the
 /// schedules that start the game.
@@ -150,7 +150,7 @@ impl Plugin for TravelPlugin {
             .add_systems(Update, over::turn_the_sky)
             .add_systems(PreUpdate, (change_the_map.run_if(is_dark), ride_over).chain())
             .add_systems(FixedUpdate, (prepare, leave, pass_time).chain().before(bike::drive))
-            .add_plugins(nights::plugin);
+            .add_plugins((nights::plugin, villages::plugin));
     }
 }
 
@@ -371,6 +371,7 @@ mod lands;
 pub(crate) mod nights;
 mod over;
 mod ready;
+mod villages;
 pub(crate) use lands::start_after;
 use lands::{Land, land_after};
 pub use lands::{asked_region, land, start_on};
@@ -378,6 +379,7 @@ use nights::Today;
 pub(crate) use over::{Over, RidesOver, SkyTurn};
 use ready::{Kinds, Ready};
 pub(crate) use ready::{MakesAhead, OfAMap, ThisMap};
+pub use villages::RodeInto;
 
 #[cfg(test)]
 mod tests;

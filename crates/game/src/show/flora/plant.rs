@@ -11,6 +11,9 @@ use fastrand::Rng;
 
 use super::{portrait::Frame, sheet::Cell, span::Span};
 
+mod lathe;
+mod order;
+
 /// How far a tip moves in the wind, in metres, for each metre that a leaf stands away from its stem.
 const LEAF_BENDS: f32 = 0.10;
 /// How far a trunk moves for each metre of its height. It grows with the square of the height.
@@ -167,10 +170,11 @@ impl Plant {
         shades: [f32; 2],
         rng: &mut Rng,
     ) {
-        self.broad_twig((foot, tip), aside.normalize_or(Vec3::X), normals, paint, shades, rng);
+        self.picture((foot, tip, 0.0), aside.normalize_or(Vec3::X), normals, paint, shades, rng);
     }
 
-    /// The same, as many times as wide as its picture as `aside` is long.
+    /// A picture that is a plant of its own: its foot stands on the ground, at any height of the map. It is
+    /// as many times as wide as usual as `aside` is long.
     pub(super) fn broad_twig(
         &mut self,
         (foot, tip): (Vec3, Vec3),
@@ -180,10 +184,23 @@ impl Plant {
         shades: [f32; 2],
         rng: &mut Rng,
     ) {
+        self.picture((foot, tip, foot.y), aside, normals, paint, shades, rng);
+    }
+
+    /// The wind moves it more, the higher it is over the `ground`.
+    fn picture(
+        &mut self,
+        (foot, tip, ground): (Vec3, Vec3, f32),
+        aside: Vec3,
+        normals: [Vec3; 2],
+        paint: Paint,
+        shades: [f32; 2],
+        rng: &mut Rng,
+    ) {
         let up = tip - foot;
         let half = aside * up.length() / paint.cell.height() / 2.0;
         let when = rng.f32();
-        let moves = [bends(foot.y), bends(tip.y) + up.length() * LEAF_BENDS];
+        let moves = [bends(foot.y - ground), bends(tip.y - ground) + up.length() * LEAF_BENDS];
         let mut corner = |at: Vec3, across: f32, high: usize| {
             let place = paint.cell.place(across, high as f32);
             let out = half * (across - 0.5) * 0.6;
@@ -195,19 +212,18 @@ impl Plant {
         self.order.extend([a, b, c, a, c, d]);
     }
 
-    /// A picture of grass like a piece of a cone: narrow at its foot, and as wide as it is long at its
-    /// tip. It bends outwards along these places.
+    /// A picture of grass that is as wide as it is long. It bends outwards along these places.
     pub(super) fn fan(&mut self, path: &[Vec3], aside: Vec3, paint: Paint, rng: &mut Rng) {
-        const NARROW: f32 = 0.3;
         let when = rng.f32();
         let long: f32 = path.windows(2).map(|it| it[0].distance(it[1])).sum();
+        // As wide at its foot as at its tip: a squeezed picture breaks each blade in two.
+        let half = aside * long / 2.0;
         let (mut before, mut gone): (Option<[u32; 2]>, f32) = (None, 0.0);
         for (step, &at) in path.iter().enumerate() {
             if step > 0 {
                 gone += at.distance(path[step - 1]);
             }
             let along = gone / long;
-            let half = aside * long / 2.0 * (NARROW + (1.0 - NARROW) * along);
             let sways = along * long * LEAF_BENDS;
             let color = paint.color * (0.45 + 0.6 * along);
             let row = [(-1.0, 0.0), (1.0, 1.0)].map(|(side, across)| {

@@ -90,7 +90,7 @@ impl Ways {
     }
 
     /// Whether people can stand here: on the ground, off the roads, and this far from walls, goods
-    /// and water, in metres.
+    /// and water, in metres. Planks over the water carry people.
     #[must_use]
     pub fn has_room(&self, at: Place, room: f32) -> bool {
         let near = |lots: &[Lot]| lots.iter().any(|lot| lot.distance(at.0, at.1) <= room);
@@ -98,7 +98,7 @@ impl Ways {
             && !near(&self.roads)
             && !near(&self.walls)
             && !near(&self.goods)
-            && !self.waters.is_near(at.0, at.1, room)
+            && self.waters.has_a_stand(at.0, at.1, room)
     }
 
     /// Whether a place is on a road.

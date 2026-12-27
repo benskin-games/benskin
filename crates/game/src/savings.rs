@@ -15,7 +15,7 @@ use benskin_sim::{
     fatigue::Fatigue,
     parts::{Broken, Part},
     region::Region,
-    shop::{Item, Kit},
+    shop::Kit,
     theft::loan::Loan,
     wallet::Wallet,
     weather::with_the_night,
@@ -86,9 +86,7 @@ impl Savings {
         if self.region != Region::default() {
             text += &format!("map {}\n", self.region.key());
         }
-        for item in Item::ALL.into_iter().filter(|&item| self.kit.has(item)) {
-            text += &format!("has {}\n", item_name(item));
-        }
+        text += &names::kit_lines("has", self.kit);
         for part in self.broken.parts() {
             text += &format!("broken {}\n", part_name(part));
         }
@@ -96,9 +94,7 @@ impl Savings {
         text += &self.told.to_text();
         if let Loan::OldBike { waits } = self.loan {
             text += "lent bike\n";
-            for item in Item::ALL.into_iter().filter(|&item| waits.has(item)) {
-                text += &format!("waits {}\n", item_name(item));
-            }
+            text += &names::kit_lines("waits", waits);
         }
         if self.tired > Fatigue::default() {
             text += &format!("tired {}\n", self.tired.minutes());
@@ -122,7 +118,6 @@ impl Savings {
         let money = |value: &str| {
             value.parse::<i64>().map_or(0, |amount| amount.clamp(-MOST_MONEY, MOST_MONEY))
         };
-        let item = |value: &str| Item::ALL.into_iter().find(|&item| item_name(item) == value);
         let (mut saved, mut waits, mut is_old) = (Self::default(), Kit::default(), false);
         for (what, value) in text.lines().filter_map(|line| line.trim().split_once(' ')) {
             match what {
@@ -131,14 +126,14 @@ impl Savings {
                 "days" => saved.days = value.parse().unwrap_or_default(),
                 "second" => saved.second = value.parse().unwrap_or_default(),
                 "map" => saved.region = Region::from_key(value).unwrap_or_default(),
-                "has" => saved.kit = item(value).map_or(saved.kit, |item| saved.kit.with(item)),
+                "has" => saved.kit = names::with_line(saved.kit, value),
                 "mud" => saved.mud = Mud::from_text(value),
                 "driving" => saved.told = Told::from_text(value),
                 "tired" => saved.tired = Fatigue::of_minutes(value.parse().unwrap_or_default()),
                 "slept" => saved.slept = place(value),
                 "drunk" => saved.drunk = value.parse().unwrap_or_default(),
                 "lent" => is_old = value == "bike",
-                "waits" => waits = item(value).map_or(waits, |item| waits.with(item)),
+                "waits" => waits = names::with_line(waits, value),
                 "broken" => {
                     let part = Part::ALL.into_iter().find(|&part| part_name(part) == value);
                     saved.broken = part.map_or(saved.broken, |part| saved.broken.with(part));
@@ -347,6 +342,8 @@ fn save(
 
 #[cfg(test)]
 mod tests {
+    use benskin_sim::shop::Item;
+
     use super::*;
 
     #[test]

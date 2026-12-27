@@ -127,7 +127,7 @@ fn take_the_seat(
 
 /// Where the model is on a bike in this pose, how far into its clips, and how bent.
 fn seat(pose: &Pose) -> (Transform, f32, f32) {
-    let on_the_bike = Vec3::new(0.0, pose.hop, BEHIND - BETWEEN_THE_AXLES);
+    let on_the_bike = Vec3::new(0.0, pose.hop - pose.frame.lowers, BEHIND - BETWEEN_THE_AXLES);
     // He looks towards `+z` in his file, and the bike towards `-z`.
     let place = Transform::from_translation(on_the_bike).with_rotation(Quat::from_rotation_y(PI));
     let steered = (pose.handlebar / MOST_STEERED).clamp(-1.0, 1.0);

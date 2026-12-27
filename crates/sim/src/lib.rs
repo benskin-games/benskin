@@ -3,10 +3,12 @@
 pub mod night;
 pub mod standards;
 
+pub mod gears;
 pub mod grass;
 
 pub mod arena;
 pub mod bandit;
+pub mod bike_kind;
 pub mod breakage;
 pub mod bystander;
 pub mod cars;
@@ -30,6 +32,7 @@ pub mod drink;
 pub mod fallen_pole;
 pub mod fare;
 pub mod fatigue;
+pub mod flight;
 pub mod floors;
 pub mod focus;
 pub mod fog;
@@ -57,6 +60,7 @@ pub mod reaction;
 pub mod region;
 pub mod relief;
 pub mod riding;
+pub mod riverside;
 pub mod runaway;
 pub mod scrapyards;
 pub mod seeds;
@@ -69,6 +73,7 @@ pub mod soil;
 pub mod spots;
 pub mod story;
 pub mod strays;
+pub mod suspension;
 pub mod tariffs;
 pub mod theft;
 pub mod townsfolk;

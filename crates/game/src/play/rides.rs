@@ -2,9 +2,10 @@
 
 use avian3d::prelude::LinearVelocity;
 use benskin_sim::{
+    climb::Room,
     destination::Destinations,
     hurry::Deadline,
-    pair::{self, has_a_free_seat},
+    pair,
     passenger::{Stage, Trip, plans_to_flee},
 };
 use bevy::prelude::*;
@@ -24,7 +25,7 @@ use crate::{
     riders::Waving,
     rivals::Taken,
     runaway::{self, Flees, Prices, Runner},
-    second_client::{Asks, Seat},
+    second_client::{Asks, Seat, Seats},
     seeds::{Behaviour, Seeds, dice_at},
     strangers::{Meeting, OnBoard},
     theft::StolenBike,
@@ -224,7 +225,7 @@ pub(crate) fn get_on(
     (mut commands, mut taken): (Commands, MessageWriter<Taken>),
     (time, prices, bargain): (Res<Time>, Res<Prices>, Bargain),
     bike: Single<(Entity, &Transform, &LinearVelocity), Ridden>,
-    (mut seated, alone): (Query<&mut Client>, Query<(), RidesAlone>),
+    (seats, mut seated, alone): (Seats, Query<&mut Client>, Query<(), RidesAlone>),
     (meeting, runners, stolen): (Res<Meeting>, Query<&Runner>, Query<&StolenBike>),
     mut waving: Query<WhoWaves, Without<Bike>>,
     (seeds, mut day, mut rides, mut stood): (Res<Seeds>, ResMut<Day>, Local<u64>, Local<f32>),
@@ -233,8 +234,8 @@ pub(crate) fn get_on(
     let (bike, place, velocity) = *bike;
     let chasing = runners.iter().any(|runner| runner.end().is_none())
         || stolen.iter().any(StolenBike::is_chased);
-    let on_board = seated.iter().count();
-    if velocity.length() > STOPPED || !has_a_free_seat(on_board) || chasing || !alone.is_empty() {
+    let on_board = seats.taken();
+    if velocity.length() > STOPPED || !seats.has_a_free_one() || chasing || !alone.is_empty() {
         return;
     }
     let near = |client: &Transform| client.translation.distance(place.translation) < NEXT_TO;
@@ -292,7 +293,8 @@ pub(crate) fn get_on(
         client.insert(Travels::default());
     }
     // They sit for the rules. The player sees them come.
-    let climbs = Climbs::client((seat, Some(who)), 0.0, place, waited.translation, false);
+    let bike = (place, Room::of(seats.kind()));
+    let climbs = Climbs::client((seat, Some(who)), 0.0, bike, waited.translation, false);
     commands.entity(waits).insert(climbs);
 }
 

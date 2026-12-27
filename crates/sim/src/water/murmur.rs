@@ -49,7 +49,9 @@ impl Waters {
         let waves = near(-self.out_at_sea(x, z), WAVES_HEARD);
         let rivers =
             self.rivers.iter().map(|river| river.murmur(river.course.distance(x, z), flood));
-        rivers.fold(Murmur { waves, ..Murmur::default() }, |all, one| Murmur {
+        // Small waves against the posts and the shore.
+        let calm = near(-self.out_on_the_lake(x, z), CALM_HEARD);
+        rivers.fold(Murmur { waves, calm, ..Murmur::default() }, |all, one| Murmur {
             rush: all.rush.max(one.rush),
             calm: all.calm.max(one.calm),
             ..all

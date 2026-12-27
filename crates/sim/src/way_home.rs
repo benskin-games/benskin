@@ -19,7 +19,7 @@ use crate::{
 };
 
 /// Half the width of a person, in metres.
-const BODY: f32 = 0.3;
+pub(crate) const BODY: f32 = 0.3;
 /// Half the width of a street lamp, in metres.
 const LAMP: f32 = 0.1;
 /// How far around the start and the door someone looks for a way, in metres.

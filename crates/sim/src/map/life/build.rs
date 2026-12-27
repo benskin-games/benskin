@@ -107,6 +107,14 @@ impl Life {
             Self::Lowland => {
                 &[(StiltHouse, 11), (House, 4), (Kitchen, 2), (Shop, 1), (Bar, 1), (Rooms, 1)]
             }
+            Self::Stilts => &[
+                (BoardHouse, 8),
+                (StiltHouse, 6),
+                (Kitchen, 1),
+                (Smokehouse, 2),
+                (Shop, 2),
+                (Bar, 1),
+            ],
             Self::Works => &[
                 (Warehouse, 6),
                 (Depot, 6),

@@ -1,13 +1,12 @@
 //! The mountains behind the towns, and the wooded hills between them and the edge of a map.
 //!
-//! One mesh shows them all. They are kilometres away, further than the camera sees, so each corner
+//! One mesh shows each side of them. They are kilometres away, further than the camera sees, so each corner
 //! stands in its true direction on a shell just inside the sky, and the shell follows the player.
 //! That is how it looks from the middle of the map: one kilometre of riding hardly turns a mountain.
 
 use benskin_sim::{quality::Level, region::Region};
 use bevy::{
     asset::{embedded_asset, embedded_path},
-    camera::visibility::NoFrustumCulling,
     light::{NotShadowCaster, NotShadowReceiver},
     mesh::MeshVertexBufferLayoutRef,
     pbr::{MaterialPipeline, MaterialPipelineKey},
@@ -38,7 +37,7 @@ const CLEAR_FOR: (f32, f32) = (10.0, 1.3);
 /// The same in the thickest fog of the morning, which hides every mountain.
 const IN_THE_FOG: f32 = 0.25;
 
-/// The mountains around one map.
+/// One side of the mountains around one map, or all of them on a light level.
 #[derive(Component, Debug, Clone, Copy, PartialEq)]
 #[require(Stays)]
 pub(crate) struct Horizon {
@@ -125,14 +124,14 @@ impl Plugin for HorizonPlugin {
     }
 }
 
-/// The meshes of the horizon of a map: for a light level, and for the others.
-struct Raised(Option<[Mesh; 2]>);
+/// The meshes of the horizon of a map: for a strong level, and for a light one.
+struct Raised(Option<[Vec<Mesh>; 2]>);
 
 impl OfAMap for Raised {
     fn of(town: &Town, _: &Shape) -> Self {
         let region = town.0.region;
-        let mesh = |eye: (f32, f32), is_light| land::mesh(eye.into(), region, is_light);
-        Self(region.lies_at().map(|eye| [mesh(eye, false), mesh(eye, true)]))
+        let sides = |eye: (f32, f32), is_light| land::meshes(eye.into(), region, is_light);
+        Self(region.lies_at().map(|eye| [sides(eye, false), sides(eye, true)]))
     }
 }
 
@@ -166,20 +165,22 @@ fn raise(
     }
     let Some(middle) = middle else { return };
     let ready = map.ready_part().and_then(|Raised(meshes)| meshes);
-    let mesh = ready.map_or_else(
-        || land::mesh(middle.into(), wanted.region, wanted.is_light),
+    let sides = ready.map_or_else(
+        || land::meshes(middle.into(), wanted.region, wanted.is_light),
         |[full, light]| if wanted.is_light { light } else { full },
     );
-    commands.spawn((
-        Name::new("Horizon"),
-        wanted,
-        Fades { share: if little_by_little { 0.0 } else { 1.0 }, goes: false },
-        Mesh3d(meshes.add(mesh)),
-        MeshMaterial3d(materials.add(Slopes::default())),
-        NotShadowCaster,
-        NotShadowReceiver,
-        NoFrustumCulling,
-    ));
+    let slopes = materials.add(Slopes::default());
+    for side in sides {
+        commands.spawn((
+            Name::new("Horizon"),
+            wanted,
+            Fades { share: if little_by_little { 0.0 } else { 1.0 }, goes: false },
+            Mesh3d(meshes.add(side)),
+            MeshMaterial3d(slopes.clone()),
+            NotShadowCaster,
+            NotShadowReceiver,
+        ));
+    }
 }
 
 /// How each horizon looks.

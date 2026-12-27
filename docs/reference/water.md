@@ -59,6 +59,10 @@ on the shoes do not look at the level yet.
 
 `just demo weather flood` starts in front of the brook right after such a rain.
 
+## Who follows a river
+
+Who follows deep rivers often and far meets [a former minister](former-minister.md). People fish on the banks.
+
 ## The coast
 
 The coast goes along the whole south, about `z` = 700 to 750. Its beach is 9 metres wide, with pale
@@ -96,9 +100,13 @@ bike. A narrow bridge of planks for a path of 1 m has its own models, `building-
 
 - **Water up to 0.6 m**, such as the brook, slows a fast bike down to about 4 metres per second. It splashes.
 - **Deeper water** soaks everyone on it, and takes the bike or the walker down the river. After 2.4 seconds, the player is back on the last
-  safe place, turned around. It costs nothing.
+  safe place, turned around. It costs nothing. Someone who was nowhere safe on this map yet
+  comes to the nearest bank with room for a bike. This happens when they sink while the next map takes over.
+  Nobody gets off a bike that sinks.
 
-`crates/game/src/play/deep_water.rs` does this.
+The camera stays over the water, also when the player looks up: from below, the water would not show.
+
+`crates/game/src/play/deep_water.rs` does this, and `deep_water/bank.rs` finds the bank.
 Thieves and clients who flee do not look at the water yet: they may walk through a river bed.
 
 ## What the water sounds like
@@ -198,6 +206,33 @@ Banks and water have [their own limit](town-plan.md#limits) of triangles.
 4. Keep 1.5 m between the bank and each building. The map leaves out what stands in the water.
 5. Run `cargo test -p benskin-sim`. The tests check that rivers stay on the ground, end in the sea, and
    that no street turns off on a bridge.
+
+## The lake and its boardwalks
+
+Pied Sec stands over a lake. Its shore and its island are rings of points in `data/towns/lake-town.toml`.
+
+| Part | What it does | Where |
+|---|---|---|
+| `Lake` | Knows on a grid of 4 m how far each place is from the shore. The bank is 5 m wide, then mud, then a bed 2.3 m under the water | `water/lake.rs` |
+| Walks | A lane with `life = "stilts"` is a boardwalk wherever the ground under it is lower than the land: 2.5 m wide, or as wide as its `walk` says | `water/deck.rs` |
+| Landing stages | A boardwalk that ends over the water ends in 5 m by 5 m of planks, enough to turn a bike | `water/deck.rs` |
+| Yards | Each house over the water stands on its own deck, which touches its boardwalk | `water/deck.rs` |
+| Boards and edges | The decks, cut so that no two pieces lie over each other. The bike rides on them, and the player sees them | `water/deck/boards.rs` |
+| Boats | They lie beside the boardwalks and between the houses | `clutter/lagoon.rs` |
+| People | They stand and talk on the planks before the houses, where there is room | `townsfolk/haunts.rs` |
+
+A boardwalk has no rail. Whoever rides over its edge falls into deep water, and is back on the planks after
+2.4 seconds. It costs nothing. A place on the planks is safe when they go on for 0.6 m on every side
+(`play/deep_water.rs`). The lake does not rise after a rain.
+
+A real check needs a road, so it only stands on the firm land beside the lake. In 85 of 100 of them, the
+man in uniform is an impostor (`Officer::picked_in`). On the wide boardwalks stand two thieves with a
+branch and a bike (`spots/planks.rs`). Nobody warns the driver about them. To see them, run
+`just demo police planks`.
+
+`play/ground/decks.rs` makes the decks solid, `show/decks_view.rs` draws them and their posts, and
+`show/banks_view/lake.rs` draws the lake from far. Ask `Waters::has_a_stand` whether somebody can stand at
+a place, and `Waters::carries` whether a house can.
 
 ## The great river of the country
 

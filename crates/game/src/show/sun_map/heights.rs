@@ -77,6 +77,11 @@ impl Heights {
         }
     }
 
+    /// Takes away all that is solid. The ground and the crowns stay.
+    pub(super) fn clear(&mut self) {
+        self.solid.clone_from(&self.ground);
+    }
+
     /// Puts a triangle on the grid.
     pub(super) fn cover(&mut self, corners: [Vec3; 3]) {
         let from = self.from.as_vec2();

@@ -1,4 +1,6 @@
-use super::*;
+use bevy::mesh::VertexAttributeValues;
+
+use super::{plant::Paint, *};
 use crate::street;
 
 fn plants() -> impl Iterator<Item = Look> {
@@ -14,6 +16,26 @@ fn a_plant_has_fewer_triangles_from_further_away() {
         assert!(all.is_sorted_by(|more, less| more > less), "{look:?}: {all:?}");
         let [most, most_far] = look.most_from_afar();
         assert!(all[0] < 6_000 && all[2] <= most && all[3] <= most_far, "{look:?}: {all:?}");
+    }
+}
+
+/// The graphics chip leaves out each corner of a copy that is so far from where it shows. A wider
+/// triangle would keep a corner and show a long splinter.
+#[test]
+fn no_triangle_is_wider_than_the_shader_says() {
+    /// As `crates/sim/src/grove.rs` grows them.
+    const LARGEST_PLANT: f32 = 1.5;
+    let shader = include_str!("breeze.wesl");
+    let (_, after) = shader.split_once("const WIDEST: f32 = ").unwrap();
+    let widest: f32 = after.split_once(';').unwrap().0.parse().unwrap();
+    for look in plants() {
+        // The far copies of the groves only throw a shadow, so they always are hundreds of metres away.
+        for detail in [Detail::Best, Detail::Good, Detail::Some] {
+            let faces = grown(look, detail).unwrap().faces();
+            let edges = faces.iter().flat_map(|&[a, b, c]| [(a, b), (b, c), (c, a)]);
+            let most = edges.map(|(a, b)| a.xz().distance(b.xz())).fold(0.0, f32::max);
+            assert!(most * LARGEST_PLANT < widest, "{look:?} {detail:?}: {most} m");
+        }
     }
 }
 
@@ -90,4 +112,58 @@ fn a_tuft_opens_to_all_sides() {
             assert!(reach > 0.15, "{pictures} pictures, seed {seed}: {reach} m to side {side}");
         }
     }
+}
+
+/// How far the wind moves each corner, in metres.
+fn sways(mesh: Option<Mesh>) -> Vec<f32> {
+    let mesh = mesh.unwrap();
+    let Some(VertexAttributeValues::Float32x2(all)) = mesh.attribute(Mesh::ATTRIBUTE_UV_1) else {
+        panic!("a plant without wind");
+    };
+    all.iter().map(|it| it[0]).collect()
+}
+
+#[test]
+fn the_wind_is_no_stronger_for_plants_on_a_hill() {
+    let span = Span::new(0.0, 100.0);
+    let details = [Detail::Best, Detail::Good, Detail::Some, Detail::Far];
+    let on = |height: f32| {
+        let foot = Vec3::Y * height;
+        let mut all = Vec::new();
+        for pictures in [1, 3, 6] {
+            let mut tuft = Copse::default();
+            tuft.grass((foot, 1.4), (1.5, pictures), span, 3);
+            all.push(sways(tuft.mesh()));
+        }
+        for detail in details {
+            let mut rng = Rng::with_seed(3);
+            let mut wood = Thicket::default();
+            wood.undergrowth(foot, (0.8, 0.5), (span, detail), &mut rng);
+            wood.sapling(foot, (span, detail), &mut rng);
+            all.push(sways(wood.mesh()));
+        }
+        all
+    };
+    for (low, high) in on(0.0).iter().flatten().zip(on(60.0).iter().flatten()) {
+        assert!((low - high).abs() < 1e-3 && *high < 1.0, "{low} m below, {high} m on the hill");
+    }
+}
+
+#[test]
+fn the_plants_near_the_middle_of_a_mesh_come_first() {
+    let mut plant = Plant::default();
+    let paint = Paint { cell: Cell::Bark, color: Vec3::ONE };
+    let mut parts = Vec::new();
+    for away in [30.0, 5.0, 12.0] {
+        parts.push((away, plant.triangles()));
+        let foot = Vec3::X * away;
+        plant.stem(&[(foot, 0.1), (foot + Vec3::Y, 0.1)], 4, paint);
+    }
+    let before = plant.triangles();
+    plant.reorder(&parts);
+    let faces = plant.faces();
+    assert_eq!(faces.len(), before, "no triangle is lost");
+    let away: Vec<f32> = faces.iter().map(|face| face[0].x.round()).collect();
+    assert!(away.is_sorted(), "{away:?}");
+    assert_eq!((away[0], away[before - 1]), (5.0, 30.0));
 }

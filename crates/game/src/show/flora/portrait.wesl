@@ -2,8 +2,8 @@
 // that it sees. `Plant::portrait` in `flora/plant.rs` writes the mesh, and `flora/portrait.rs` paints the
 // pictures. Everything else is the standard material.
 
-import benskin::show::flora::breeze::{blown, early, in_the_country, is_of_the_other, shows};
-import benskin::show::sun_map::under_the_sun;
+import benskin::show::flora::breeze::{NOWHERE, blown, early, in_the_country, is_of_the_other, shows};
+import benskin::show::sun_map::{under_the_sun, without_needless_shadows};
 import bevy_pbr::render::{
     forward_io::{FragmentOutput, Vertex, VertexOutput, decompress_vertex},
     mesh_functions,
@@ -62,7 +62,7 @@ fn vertex(packed: Vertex) -> VertexOutput {
     out.position = position_world_to_clip(moved);
     if (gone >= 16) {
         // Nothing of it shows, so it has no size.
-        out.position = vec4(0.0, 0.0, 2.0, 1.0);
+        out.position = NOWHERE;
     }
     // The light falls on it as on something round.
     let rises = mix(-0.1, 1.1, vertex.color.b);
@@ -78,6 +78,9 @@ fn vertex(packed: Vertex) -> VertexOutput {
         packed.instance_index, world_from_local[3]));
     if (vertex.color.a >= 1024.0) {
         let level = shows(vertex.color.a, distance(foot.xz, view.lod_view_world_position.xz));
+        if (abs(level) >= 16) {
+            out.position = NOWHERE;
+        }
 @if(VISIBILITY_RANGE_DITHER)
         out.visibility_range_dither = level;
         // Without fades, one copy takes the place of the other where both are whole.
@@ -96,11 +99,17 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
         discard;
     }
     var pbr_input = pbr_input_from_standard_material(in, is_front);
+    // Nothing shows between the leaves. With several samples in a pixel, the engine still works out the
+    // light there.
+    if (pbr_input.material.base_color.a <= 0.0) {
+        discard;
+    }
     pbr_input.material.base_color = alpha_discard(
         pbr_input.material.flags,
         pbr_input.material.alpha_cutoff,
         pbr_input.material.base_color
     );
+    pbr_input.flags = without_needless_shadows(pbr_input.flags, pbr_input.N);
     var out: FragmentOutput;
     out.color = under_the_sun(apply_pbr_lighting(pbr_input), pbr_input, shade.x);
     out.color = main_pass_post_lighting_processing(pbr_input, out.color);

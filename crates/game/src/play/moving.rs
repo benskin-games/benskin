@@ -6,6 +6,7 @@
 
 use avian3d::prelude::LinearVelocity;
 use benskin_sim::{
+    bike_kind::BikeKind,
     comfort::Mood,
     fare::Fare,
     moving::{self, Luggage, Piece, Ropes, Struggle},
@@ -14,7 +15,7 @@ use benskin_sim::{
 use bevy::prelude::*;
 
 use crate::{
-    bike::{self, Bike},
+    bike::{self, Bike, Fitted},
     client::{self, Client, Passenger},
     climbing,
     ground::{Shape, Town},
@@ -23,6 +24,7 @@ use crate::{
     runaway::Prices,
     second_client,
     seeds::{Behaviour, Seeds, dice_at},
+    springs::Swallowed,
     travel::{MapStage, OnEachMap},
     weather::Day,
 };
@@ -49,6 +51,8 @@ pub struct Everyone(pub Option<Luggage>);
 pub struct Brings {
     /// The number of their turn.
     turn: u64,
+    /// Whether they chose it for a tricycle with a box.
+    for_a_box: bool,
     luggage: Option<Luggage>,
 }
 
@@ -113,9 +117,9 @@ impl Moves {
         if self.has_an_animal() { self.struggle.swing() } else { 0.0 }
     }
 
-    /// How far it turns the handlebar.
-    pub(crate) fn pull(&self) -> f32 {
-        if self.has_an_animal() { self.struggle.pull() } else { 0.0 }
+    /// How far it turns the handlebar of this kind of bike. In a box, it only throws itself against the walls.
+    pub(crate) fn pull(&self, kind: BikeKind) -> f32 {
+        if self.has_an_animal() && !kind.has_a_box() { self.struggle.pull() } else { 0.0 }
     }
 
     fn has_an_animal(&self) -> bool {
@@ -204,21 +208,25 @@ fn bring(
     (town, seeds, everyone): (Res<Town>, Res<Seeds>, Res<Everyone>),
     waiting: Query<(WhoWaits, Option<&Brings>)>,
     piles: Query<(Entity, &ChildOf), With<Pile>>,
+    bikes: Query<&Fitted, With<Bike>>,
 ) {
+    let for_a_box = bike::kind_of(bikes.single().ok()).has_a_box();
     for ((entity, waving, who, place), brings) in &waiting {
         let turn = waving.number_of_turn();
-        if !waving.waits() || brings.is_some_and(|brings| brings.turn == turn) {
+        let is_theirs = |it: &Brings| it.turn == turn && it.for_a_box == for_a_box;
+        if !waving.waits() || brings.is_some_and(is_theirs) {
             continue;
         }
         let at = (place.translation.x, place.translation.z);
         let roll = dice_at(seeds.of(Behaviour::Luggage), turn).f32();
-        let usual = Luggage::of(roll, moving::is_beside_a_market(&town.0, at));
+        let choose = if for_a_box { Luggage::for_a_box } else { Luggage::of };
+        let usual = choose(roll, moving::is_beside_a_market(&town.0, at));
         let luggage = everyone.0.or(usual).filter(|_| !who.is_stranger() && !who.is_urgent());
         for (pile, _) in piles.iter().filter(|(_, of)| of.parent() == entity) {
             commands.entity(pile).despawn();
         }
         let mut person = commands.entity(entity);
-        person.insert(Brings { turn, luggage });
+        person.insert(Brings { turn, for_a_box, luggage });
         if let Some(luggage) = luggage {
             let ahead = along_the_street(&town, at);
             let beside =
@@ -243,7 +251,8 @@ fn along_the_street(town: &Town, (x, z): (f32, f32)) -> Vec2 {
     nearest.map_or(Vec2::Y, |street| street.ahead().into())
 }
 
-type OfABike = (&'static Transform, &'static LinearVelocity);
+type OfABike =
+    (&'static Transform, &'static LinearVelocity, &'static Swallowed, Option<&'static Fitted>);
 
 /// The road shakes the load, and an animal pulls at the ropes.
 fn ride_along(
@@ -254,10 +263,12 @@ fn ride_along(
     mut last: Local<Vec3>,
     mut happened: MessageWriter<Happened>,
 ) {
-    let (place, &LinearVelocity(velocity)) = *bike;
-    let before = std::mem::replace(&mut *last, velocity);
+    let (place, &LinearVelocity(velocity), swallowed, fitted) = *bike;
+    let wheels = swallowed.of_the_wheels(&LinearVelocity(velocity));
+    let before = std::mem::replace(&mut *last, wheels);
     // The next map turns the bike, and nobody feels that.
-    let jolt = if town.is_changed() { 0.0 } else { velocity.distance(before) };
+    let jolt = if town.is_changed() { 0.0 } else { wheels.distance(before) };
+    let kind = bike::kind_of(fitted);
     for (client, mut moves) in &mut movers {
         let moves = &mut *moves;
         if moves.on_the_rack.is_empty() {
@@ -265,16 +276,20 @@ fn ride_along(
         }
         let (leaned, struggled) = (moves.ropes.lean(), moves.struggle.is_on());
         let mut tell = |event| _ = happened.write(Happened { client, event });
-        let mut falls = moves.ropes.jolt(jolt);
+        let mut falls = moves.ropes.jolt(jolt * kind.shakes_loads());
         if moves.has_an_animal() {
             let speed = velocity.length();
-            falls |= moves.struggle.pass(time.delta_secs(), speed, &mut moves.ropes);
+            // No rope holds it in a box, and it does not climb out.
+            let mut free = Ropes::default();
+            let ropes = if kind.has_a_box() { &mut free } else { &mut moves.ropes };
+            falls |= moves.struggle.pass(time.delta_secs(), speed, ropes);
             if moves.struggle.is_on() && !struggled {
                 tell(Event::Struggles);
             }
         }
         if falls && let Some(piece) = moves.drop_one() {
-            commands.spawn(load::falling(piece, client, place, velocity, &shape));
+            let place = *place * Transform::from_xyz(0.0, 0.0, load::further_back(kind));
+            commands.spawn(load::falling(piece, client, &place, velocity, &shape));
             tell(Event::Falls(piece));
         } else if moves.ropes.lean() && !leaned {
             tell(Event::Leans);
@@ -293,13 +308,13 @@ fn look_after(
     mut happened: MessageWriter<Happened>,
 ) {
     let before = std::mem::take(&mut *stood);
-    let (place, velocity) = *bike;
+    let (place, velocity, _, fitted) = *bike;
+    let reach = moving::REACH + bike::kind_of(fitted).longer();
     if velocity.length() > STOPPED {
         return;
     }
     for (client, mut moves) in &mut movers {
-        let near =
-            |at: &Transform| at.translation.xz().distance(place.translation.xz()) < moving::REACH;
+        let near = |at: &Transform| at.translation.xz().distance(place.translation.xz()) < reach;
         let lies = fallen.iter().find(|(_, thing, at)| thing.of == client && near(at));
         if let Some((entity, thing, _)) = lies {
             *stood = before + time.delta_secs();

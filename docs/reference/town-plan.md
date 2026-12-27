@@ -99,6 +99,7 @@ larger one. So each town is a map of its own. The road to the others leaves at t
 | Market town, Mbouda | `market_town.rs` | A large market beside the national road, with cattle, below the Bamboutos | 1.8 km wide |
 | Forest village | `forest_village.rs` | [Groups of houses in the forest](forest-village.md), joined by paths of one metre | 1,940 m by 1,960 m, larger than the town |
 | Slope town, Buea | `slope_town.rs` | Black earth on the slope of the highest mountain, students, fog | 1.2 km wide, 1.5 km long. Its own road leaves the first road above the third village |
+| Lake town, Pied Sec | `lake_town.rs` | Wooden houses on posts [over a lake](water.md#the-lake-and-its-boardwalks), joined by narrow boardwalks. The market and the road to Grand Tchop are on dry land | 1 km wide, 1.3 km long |
 
 The two roads and the two towns are there with the least that a rider needs to go through them. Only the builder of a
 map edits its file.
@@ -139,7 +140,7 @@ because it is level again before the edge of the map.
 | First village | -470, 770 | Traders on both sides of the road, on black earth |
 | Kapok tree | 15, 806 | Where the path to the forest village leaves the road |
 | Lake | -241, 960 | About 500 m long. A path along its north shore joins the way to the forest and the first village |
-| Dam | -612, 979 | Concrete that a minister of Ashia opened before anyone built it, at the end of the lake: `dam.rs` and `show/dam_view.rs`. Try `just demo place dam` |
+| Dam | -612, 979 | Concrete that a minister of Ashia opened before anyone built it, at the end of the lake: `dam.rs` and `show/dam_view.rs`. A sign promises its end three days ahead, every day: `show/dam_view/sign.rs`. Try `just demo place dam` |
 | Bridge | -815, 810 | The road goes over the great river. A path beside the river leads from there to the lake |
 | First pass | 210, 740 | A hill of 9 m, with nobody on it |
 | Second village | 690, 560 | The largest one, where the road turns back |

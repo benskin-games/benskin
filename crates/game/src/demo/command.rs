@@ -3,6 +3,7 @@
 use std::{path::PathBuf, str::FromStr};
 
 use benskin_sim::{
+    bike_kind::BikeKind,
     parts::{Broken, Part},
     quality::{Platform, Quality},
     region::Region,
@@ -14,6 +15,7 @@ use super::{MODULES, Module, Scene, Unit, place};
 use crate::{
     daylight::by_the_clock,
     savings::{item_name, part_name},
+    smaller_picture::Sharpness,
 };
 
 mod picture;
@@ -29,11 +31,15 @@ Options, after the unit:
   --at market          Start at a unit of `place`, or at 0,160,0,20: x and z, then where to look
   --speed 40           The bike rides off by itself, in km/h
   --broken seat,wheel  Parts that are broken
-  --kit umbrella       Things on the bike: umbrella, padlock, finish
+  --kit umbrella       Things on the bike: umbrella, padlock, finish, trail-bike, scooter,
+                       giant, keke, cargo
+  --bike trail         The bike of the player: taxi, trail, scooter, giant, keke
+                       or cargo
   --money 500          The cash of the driver, in FCFA
   --busy               Everybody of a normal game is in the street too
   --tier low           low, medium or high
   --platform phone     Draw what this tier draws there: phone or computer
+  --sharpness 75       Draw the street with fewer pixels on a computer: 100, 85, 75, 67 or 50
   --picture out.png    Take a picture after some seconds, then stop
   --after 6            How many seconds
   --branch name        Try another branch, or a pull request: --branch 304
@@ -58,10 +64,12 @@ pub(super) struct Options {
     speed: Option<f32>,
     broken: Option<Broken>,
     kit: Option<Kit>,
+    bike: Option<BikeKind>,
     money: Option<i64>,
     busy: bool,
     pub(super) tier: Option<Quality>,
     pub(super) platform: Option<Platform>,
+    pub(super) sharpness: Option<Sharpness>,
     pub(super) picture: Option<Picture>,
 }
 
@@ -125,6 +133,11 @@ impl Options {
                 "--speed" => options.speed = Some(number(option, value()?, 1.0, 120.0)? / 3.6),
                 "--broken" => options.broken = Some(broken(value()?)?),
                 "--kit" => options.kit = Some(kit(value()?)?),
+                "--bike" => {
+                    let kind = BikeKind::named(value()?);
+                    options.bike =
+                        Some(kind.ok_or("--bike needs taxi, trail, scooter, giant or keke")?);
+                }
                 "--money" => {
                     options.money = Some(number(option, value()?, -1_000_000, 1_000_000)?);
                 }
@@ -136,6 +149,11 @@ impl Options {
                     let platform = Platform::from_name(value()?);
                     options.platform =
                         Some(platform.ok_or("--platform needs phone, browser or computer")?);
+                }
+                "--sharpness" => {
+                    let sharpness = Sharpness::from_text(value()?);
+                    options.sharpness =
+                        Some(sharpness.ok_or("--sharpness needs 100, 85, 75, 67 or 50")?);
                 }
                 "--picture" => picture = Some(PathBuf::from(value()?)),
                 "--after" => after = Some(number(option, value()?, 0.0, 600.0)?),
@@ -156,7 +174,13 @@ impl Options {
         scene.weather = self.weather.or(scene.weather);
         scene.speed = self.speed.or(scene.speed);
         scene.broken = self.broken.unwrap_or(scene.broken);
-        scene.kit = self.kit.unwrap_or(scene.kit);
+        scene.kit = match (self.kit, self.bike) {
+            (Some(kit), Some(kind)) => kit.on(kind),
+            // A unit for another bike keeps it, whatever is on it.
+            (Some(kit), None) if scene.kit.rides() != BikeKind::Taxi => kit.on(scene.kit.rides()),
+            (Some(kit), None) => kit,
+            (None, kind) => scene.kit.on(kind.unwrap_or(scene.kit.rides())),
+        };
         scene.money = self.money.unwrap_or(scene.money);
         scene.busy |= self.busy;
         if let Some(start) = self.at.as_deref().and_then(|name| place::start(name, scene.region)) {

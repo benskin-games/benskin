@@ -9,7 +9,7 @@ use bevy::{
     prelude::*,
 };
 
-use crate::finish::PLACE;
+use crate::finish::{PLACE, Stuff};
 
 mod part;
 
@@ -21,11 +21,13 @@ mod dress;
 mod facade;
 mod finish;
 mod inner;
+mod roof;
 mod soft;
 mod stuff;
 
 pub(crate) use dress::{Dress, Panes};
 pub(crate) use facade::{Picture, SIDES, Sides, Spot, textured_sides};
+pub(crate) use roof::{Top, weather};
 
 mod lathe;
 pub(crate) use lathe::{Ring, Skin, ring};
@@ -40,6 +42,8 @@ const INSIDE: f32 = 0.02;
 const UNDER: f32 = 0.002;
 /// How much of its light a corner loses that sees nothing of the sky.
 const DARKEST: f32 = 0.7;
+/// What a triangle of a roof adds to the number of its stuff. `finish.wesl` paints moss there.
+const ROOF: u8 = 64;
 
 /// What nobody misses in a simpler look.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -114,6 +118,27 @@ impl Soup {
             along: place.rotation * it.along,
             ..*it
         }));
+    }
+
+    /// The same for a whole model that stands at `place`: rust and dirt stay where its own mesh has them.
+    pub(crate) fn stand(&mut self, model: &Self, place: Transform) {
+        let old = self.len();
+        self.add(model, place);
+        for triangle in &mut self.0[old..] {
+            triangle.origin = place.translation;
+        }
+    }
+
+    /// The same shape, whose parts in one of these paints are of iron. Its cloth, tyres and boards stay
+    /// what they are.
+    pub(crate) fn of_iron(&self, paints: &[Srgba]) -> Self {
+        let is_iron =
+            |it: &Triangle| paints.iter().any(|paint| stuff::is_paint(it.color, (*paint).into()));
+        let triangles = self.0.iter().map(|it| {
+            let stuff = if is_iron(it) { Stuff::Iron } else { it.stuff };
+            Triangle { stuff, ..*it }
+        });
+        Self(triangles.collect())
     }
 
     /// The colour of its first part.
@@ -257,15 +282,17 @@ impl Soup {
         let (mut corners, mut normals, mut colors, mut places, mut faces, mut order) =
             (Vec::new(), Vec::new(), Vec::new(), Vec::new(), Vec::new(), Vec::new());
         for triangle in &self.0 {
+            let made_of = f32::from(triangle.stuff as u8 + if triangle.is_roof { ROOF } else { 0 });
             let across = triangle.along.cross(triangle.cross().normalize_or_zero());
             let face = triangle.face.unwrap_or([Vec2::NEG_ONE; 3]).map(|it| it.to_array());
             for (((corner, normal), light), face) in
                 triangle.corners.iter().zip(&triangle.normals).zip(triangle.light).zip(face)
             {
-                let place = Vec2::new(corner.dot(across), corner.dot(triangle.along)).to_array();
+                let inside = corner - triangle.origin;
+                let place = Vec2::new(inside.dot(across), inside.dot(triangle.along)).to_array();
                 let shade = 1.0 - DARKEST * (1.0 - light);
                 let [red, green, blue, _] = triangle.color.map(|it| it * shade);
-                let color = [red, green, blue, f32::from(triangle.stuff as u8)];
+                let color = [red, green, blue, made_of];
                 let (corner, normal) = (corner.to_array(), normal.to_array());
                 let key = (
                     corner.map(f32::to_bits),

@@ -1,6 +1,6 @@
 //! The plates that hold the small map and the large one.
 
-use benskin_sim::{known::Known, pair::SEATS};
+use benskin_sim::{bike_kind::MOST_SEATS, known::Known};
 use bevy::{
     asset::RenderAssetUsages,
     prelude::*,
@@ -144,7 +144,7 @@ pub(super) fn build(
                 .chain((0..MOST_VISITED).map(Sign::Visited))
                 .chain((0..MOST_ROOMS).map(Sign::Room))
                 .chain(signs::wanted(&town.0))
-                .chain((0..SEATS).map(Sign::Destination))
+                .chain((0..MOST_SEATS).map(Sign::Destination))
                 .chain([Sign::Picked, Sign::Bike, Sign::Driver]);
             for sign in signs {
                 let place = in_the_middle(Vec2::splat(LARGE_ICON));

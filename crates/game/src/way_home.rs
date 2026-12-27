@@ -3,7 +3,7 @@
 
 use avian3d::prelude::LinearVelocity;
 use benskin_sim::{
-    climb::{AROUND, BESIDE, Side},
+    climb::{BESIDE, Room, Side},
     floors::Floors,
     lying::Lying,
     map::{Area, Lot},
@@ -13,7 +13,7 @@ use benskin_sim::{
 use bevy::{ecs::system::SystemParam, prelude::*};
 
 use crate::{
-    bike::Bike,
+    bike::{Bike, Fitted},
     cars::Car,
     client::{self, Passenger},
     climbing::Climbs,
@@ -197,20 +197,22 @@ fn ways(town: &Town) -> WaysHome {
 pub(crate) fn set_down(
     mut commands: Commands,
     (ways, floor, traffic): (Res<WaysHome>, Floor, Traffic),
-    bike: Single<(&Transform, &LinearVelocity, Option<&Knocked>), With<Bike>>,
+    bike: Single<(&Transform, &LinearVelocity, Option<&Knocked>, &Fitted), With<Bike>>,
     (seats, bodies, models): (Query<&Seat>, Query<&Children>, Query<(), With<Model>>),
     (soiled, drenched): (Query<&Soiled>, Query<&Drenched>),
     mut got_off: MessageReader<GotOff>,
 ) {
-    let (bike, velocity, knocked) = *bike;
+    let (bike, velocity, knocked, fitted) = *bike;
+    let room = Room::of(fitted.0.rides());
     let falls = knocked.filter(|it| it.throws());
     let (mut cars, drive) = traffic.stands_and_drives();
     cars.extend(drive);
     for &GotOff { client, who, to } in got_off.read() {
         let behind = seats.get(client).map_or(0.0, |seat| seat.behind());
         let seat = client::seat() + Vec3::Z * behind;
+        let seat = seat.with_z(room.door.unwrap_or(seat.z));
         let beside = |x: f32, z: f32| bike.transform_point(seat.with_x(x).with_z(z));
-        let sides = [Side::Left, Side::Right].map(|side| side.sign() * BESIDE);
+        let sides = [Side::Left, Side::Right].map(|side| side.sign() * room.beside);
         let sides = sides.map(|x| beside(x, seat.z));
         let near = to.unwrap_or(bike.translation.xz());
         let Some(mut home) = ways.walk(&sides, near, who, client, &cars) else {
@@ -219,10 +221,10 @@ pub(crate) fn set_down(
         };
         // Whoever has to get off on the other side walks around the back of the bike.
         if let Some(only) = who.and_then(Passenger::only_side) {
-            let x = only.sign() * BESIDE;
+            let x = only.sign() * room.beside;
             let is_there = home.is_at(beside(x, seat.z));
             if !is_there {
-                let around = [(x, seat.z), (x, AROUND), (-x, AROUND)];
+                let around = [(x, seat.z), (x, room.around), (-x, room.around)];
                 let around = around.map(|(x, z)| beside(x, z).xz().into());
                 home.walk = home.walk.after(around);
             }
@@ -248,7 +250,8 @@ pub(crate) fn set_down(
             let body = bodies.get(client).into_iter().flatten().copied();
             person.add_children(&body.filter(|it| models.contains(*it)).collect::<Vec<_>>());
         } else if velocity.length() < STANDS && seats.contains(client) {
-            let climbs = Climbs::client((client, who), behind, bike, place.translation, true);
+            let climbs =
+                Climbs::client((client, who), behind, (bike, room), place.translation, true);
             person.insert((climbs, Visibility::Hidden));
             // They sit there until they are off.
             continue;

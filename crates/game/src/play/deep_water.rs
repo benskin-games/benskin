@@ -1,5 +1,7 @@
 //! What water does to the player: a brook slows a bike and a walker down, and in deep water both sink and
-//! drift down the river, then find themselves on the bank again. It costs nothing. After a torrential rain, a brook is deep too.
+//! drift down the river, then find themselves on the bank again, or on the boardwalk they fell from. It
+//! costs nothing. After a torrential rain, a brook is deep too. Whoever was nowhere safe on this map yet
+//! comes to the nearest [`bank`], so that nobody stays in the water.
 
 use avian3d::prelude::*;
 use benskin_sim::water::WADED;
@@ -8,12 +10,16 @@ use bevy::prelude::*;
 use crate::{
     bike::{self, Bike},
     bike_motion::OnStand,
+    ground::{Shape, Town},
     knock::Knocked,
     on_foot::{self, OnFoot},
+    play::groves::Groves,
     river_level::RiverLevel,
     stir::Stirs,
-    travel::{MapStage, OnEachMap},
+    travel::{self, MapStage, OnEachMap},
 };
+
+mod bank;
 
 /// How long someone sinks before they are on the bank again, in seconds.
 const SINKS: f32 = 2.4;
@@ -32,6 +38,8 @@ const IN_IT: f32 = 0.1;
 const HANGS: f32 = -0.3;
 /// Someone is safe this far from every bank, in metres.
 const SAFE: f32 = 1.5;
+/// Someone on a deck is safe this far from its edge, in metres. A boardwalk is 2.5 m wide.
+const SAFE_ON_PLANKS: f32 = 0.6;
 /// How hard a bike or a person hits the water, as in [`Stirs`].
 const SPLASH: f32 = 1.0;
 
@@ -94,10 +102,27 @@ type Wet = (
 );
 type Player = (Or<(With<Bike>, With<OnFoot>)>, Without<OnStand>);
 
+/// The map around the water. A test may have none.
+type Land<'w> = (Option<Res<'w, Town>>, Option<Res<'w, Shape>>, Option<Res<'w, Groves>>);
+
+/// Where someone at this place in the water gets out who was nowhere safe before: on the nearest bank
+/// with room, looking away from the water, or else where everyone comes to the map.
+fn out_of_the_water((town, shape, groves): &Land, from: Vec2, walks: bool) -> Option<Transform> {
+    let (town, shape) = (town.as_ref()?, shape.as_ref()?);
+    let groves = groves.as_ref().and_then(|groves| groves.ready());
+    let bank = bank::nearest(town.0.shown(), groves.map(AsRef::as_ref), from);
+    let place = bank.map_or_else(
+        || travel::first_place(&town.0, shape, None),
+        |at| bike::standing(shape, at.x, at.y).with_rotation(bike::looking(at - from)),
+    );
+    let Vec3 { x, z, .. } = place.translation;
+    Some(if walks { place.with_translation(on_foot::standing(shape, x, z)) } else { place })
+}
+
 fn sink(
     mut commands: Commands,
     time: Res<Time>,
-    level: RiverLevel,
+    (level, land): (RiverLevel, Land),
     mut players: Query<Wet, Player>,
     mut stirs: MessageWriter<Stirs>,
 ) {
@@ -105,7 +130,9 @@ fn sink(
     let seconds = time.delta_secs();
     for (player, mut place, mut velocity, walks, mut safe, sinks) in &mut players {
         let Vec3 { x, z, .. } = place.translation;
-        if !waters.is_near(x, z, SAFE) {
+        let foot = place.translation.y - if walks { on_foot::HEIGHT } else { bike::SIZE.y } / 2.0;
+        let is_on_planks = || foot > HANGS && waters.has_planks_around(x, z, SAFE_ON_PLANKS);
+        if !waters.is_near(x, z, SAFE) || is_on_planks() {
             safe.0 = Some(*place);
             if sinks.is_some() {
                 commands.entity(player).remove::<Sinks>();
@@ -113,7 +140,6 @@ fn sink(
             continue;
         }
         let depth = level.depth(place.translation.xz());
-        let foot = place.translation.y - if walks { on_foot::HEIGHT } else { bike::SIZE.y } / 2.0;
         let is_deep = depth > WADED;
         if depth > 0.0 && foot <= level.surface(place.translation.xz()) - IN_IT.min(depth / 2.0) {
             let current = if is_deep { level.current(place.translation.xz()) } else { Vec2::ZERO };
@@ -139,8 +165,9 @@ fn sink(
             continue;
         }
         info!("the water at {x}, {z} is too deep: the player is on the bank again");
-        if let Some(safe) = safe.0 {
-            *place = turned_back(safe);
+        let bank = || out_of_the_water(&land, place.translation.xz(), walks);
+        if let Some(dry) = safe.0.map(turned_back).or_else(bank) {
+            *place = dry;
         }
         velocity.0 = Vec3::ZERO;
         commands.entity(player).remove::<(Sinks, Knocked)>();

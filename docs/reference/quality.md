@@ -24,6 +24,22 @@ A browser on a computer counts as a browser. The code asks for the level, never 
 Some graphics chips do not offer 2 samples: Medium then turns
 anti-aliasing off. Where a chip does not offer 8, Full takes 4.
 
+## The pixels of a phone
+
+A phone has more pixels than its graphics chip can paint sixty times a second. So the street of a phone is
+a smaller picture, which the game stretches over the screen: `show/smaller_picture.rs`. Signs, text and buttons
+keep all pixels of the screen.
+
+| Tier of a phone | The short side of the picture |
+|---|---|
+| `low` | 720 pixels at most |
+| `medium` | 900 pixels at most |
+| `high` | All of them |
+
+A computer paints every pixel at first. The player can lower the [sharpness](layout.md#the-settings-page) on the
+settings page: to 85%, 75%, 67% or 50% of the width and of the height. The graphics card then paints fewer
+pixels in each frame, at every level.
+
 ## The sides of the far houses
 
 A far house has about 30 triangles, on every level. It still shows its doors, its windows, its goods and
@@ -120,7 +136,7 @@ colour. Rough things, such as earth and cloth, mirror nothing. The roughness of 
 | Level | What smooth things mirror |
 |---|---|
 | Least, Light and Medium | A painted picture: the sky of the hour, houses, the ground and, at night, lamps |
-| Strong and Full | The real street around the player. A small camera draws one of six sides in each frame |
+| Strong and Full | The real street around the player. A small camera draws one of six sides in each frame, and at most 60 in a second |
 
 The real picture has no shadows, and leaves out the player and what looks small. All things
 share it, so a car far away mirrors the street of the player. A chip that cannot draw such a picture
@@ -211,14 +227,28 @@ whole model:
 The pitches of a market stand side by side. There the whole food shows up to 4 m on Medium, 12 m on
 Strong and 20 m on Full. On Medium, its light copy shows up to 9 m.
 
+On Medium, houses on stilts and houses of boards change to their far look at 90 m, not 130 m. On a lake,
+nothing hides them. The whole model of a house on stilts shows up to 30 m.
+
 On Full, some buildings show a detailed model with a picture 4096 pixels wide. They do so at every distance, so
 nobody sees one change while they come closer. The model holds a picture 1024 pixels wide, which shows at once. The
 large one is in `<model>.jpg`. `show/town_view/large.rs` loads one to four of them at a time, the nearest
-first. So the memory to unpack them does not grow with the number of buildings. The whole model shows up to 45 m. It has up to 75,000 triangles,
-and 100,000 for a villa with the wall of its yard. Its light copy has 20,000, wears the same picture and shows
+first. So the memory to unpack them does not grow with the number of buildings. The whole model shows up to 45 m. It has up to 75,000 triangles.
+A villa with the wall of its yard has up to 100,000, and so has a building longer or higher than 20 m. The tests of
+`benskin-assets` check these limits. Its light copy has 20,000, wears the same picture and shows
 up to 880 m. The graphics card gets the picture squeezed to an eighth of its size. The lists are `DETAILED` and
-`TOGETHER` in `show/town_look/detailed.rs`, and the package of
+`TOGETHER` in `show/town_look/detailed/tables.rs`, and the package of
 a phone leaves these files out.
+
+The hospital, the lycée, the ministries, the mosque and the port have detailed models as well. Their plain models
+already wear a picture, so the detailed one stands in the same place, and the houses' shader stays off it. Its light
+copy shows as far as the plain one, up to 880 m, and the low things of the port up to 500 m.
+
+What people keep beside their houses has detailed models too, such as `beside-sand-fine.glb`. One model and one
+picture of 2048 pixels hold the whole group. The list is `BESIDE` in the same file.
+
+The signs, the poles, the cones and the other things of the street have them as well, such as
+`prop-sign-menu-fine.glb`. The list is `STREET`. A cone that flies off a bike keeps its look.
 
 The buildings of the university also have a light copy, which Least and Light show as their whole model.
 

@@ -1,0 +1,271 @@
+//! The names of the detailed models, and what each one takes the place of.
+
+use benskin_sim::{
+    clutter::Clutter,
+    map::{BuildingKind, ObjectKind},
+    signs::Sign,
+};
+
+/// Each plain model with a detailed one, that one, and its light copy, which wears the same picture.
+pub(super) const DETAILED: [[&str; 3]; 88] = [
+    ["building-shop", "building-shop-fine", "building-shop-fine-light"],
+    ["building-shop-planks", "building-shop-planks-fine", "building-shop-planks-fine-light"],
+    [
+        "building-shop-container",
+        "building-shop-container-fine",
+        "building-shop-container-fine-light",
+    ],
+    ["building-shop-row", "building-shop-row-fine", "building-shop-row-fine-light"],
+    ["building-eatery", "building-eatery-fine", "building-eatery-fine-light"],
+    ["building-bar", "building-bar-fine", "building-bar-fine-light"],
+    ["building-stall-food", "building-stall-food-fine", "building-stall-food-fine-light"],
+    ["building-stall-cloth", "building-stall-cloth-fine", "building-stall-cloth-fine-light"],
+    ["building-callbox", "building-callbox-fine", "building-callbox-fine-light"],
+    ["building-veranda", "building-veranda-fine", "building-veranda-fine-light"],
+    ["building-tin-house", "building-tin-house-fine", "building-tin-house-fine-light"],
+    ["building-two-storey", "building-two-storey-fine", "building-two-storey-fine-light"],
+    ["building-balcony-house", "building-balcony-house-fine", "building-balcony-house-fine-light"],
+    [
+        "building-balcony-house-2",
+        "building-balcony-house-2-fine",
+        "building-balcony-house-2-fine-light",
+    ],
+    ["building-plank-house", "building-plank-house-fine", "building-plank-house-fine-light"],
+    ["building-plank-house-2", "building-plank-house-2-fine", "building-plank-house-2-fine-light"],
+    [
+        "building-earth-brick-house",
+        "building-earth-brick-house-fine",
+        "building-earth-brick-house-fine-light",
+    ],
+    [
+        "building-earth-brick-house-2",
+        "building-earth-brick-house-2-fine",
+        "building-earth-brick-house-2-fine-light",
+    ],
+    ["building-bank", "building-bank-fine", "building-bank-fine-light"],
+    ["building-glass-office", "building-glass-office-fine", "building-glass-office-fine-light"],
+    ["building-water-tower", "building-water-tower-fine", "building-water-tower-fine-light"],
+    ["building-station-gate", "building-station-gate-fine", "building-station-gate-fine-light"],
+    ["building-market-hall", "building-market-hall-fine", "building-market-hall-fine-light"],
+    [
+        "building-merchant-house",
+        "building-merchant-house-fine",
+        "building-merchant-house-fine-light",
+    ],
+    [
+        "building-merchant-house-2",
+        "building-merchant-house-2-fine",
+        "building-merchant-house-2-fine-light",
+    ],
+    ["building-chief-hall", "building-chief-hall-fine", "building-chief-hall-fine-light"],
+    ["building-stilt-house", "building-stilt-house-fine", "building-stilt-house-fine-light"],
+    ["building-stilt-house-2", "building-stilt-house-2-fine", "building-stilt-house-2-fine-light"],
+    ["building-monument", "building-monument-fine", "building-monument-fine-light"],
+    ["building-hill-mast", "building-hill-mast-fine", "building-hill-mast-fine-light"],
+    ["building-power-station", "building-power-station-fine", "building-power-station-fine-light"],
+    ["building-fuel-tanks", "building-fuel-tanks-fine", "building-fuel-tanks-fine-light"],
+    [
+        "building-transformer-yard",
+        "building-transformer-yard-fine",
+        "building-transformer-yard-fine-light",
+    ],
+    ["building-warehouse", "building-warehouse-fine", "building-warehouse-fine-light"],
+    ["building-warehouse-2", "building-warehouse-2-fine", "building-warehouse-2-fine-light"],
+    [
+        "building-bottling-works",
+        "building-bottling-works-fine",
+        "building-bottling-works-fine-light",
+    ],
+    ["building-factory", "building-factory-fine", "building-factory-fine-light"],
+    [
+        "building-stadium-terrace",
+        "building-stadium-terrace-fine",
+        "building-stadium-terrace-fine-light",
+    ],
+    ["building-stadium-gate", "building-stadium-gate-fine", "building-stadium-gate-fine-light"],
+    ["building-stadium-wall", "building-stadium-wall-fine", "building-stadium-wall-fine-light"],
+    [
+        "building-stadium-wall-2",
+        "building-stadium-wall-2-fine",
+        "building-stadium-wall-2-fine-light",
+    ],
+    ["building-cattle-pen", "building-cattle-pen-fine", "building-cattle-pen-fine-light"],
+    ["building-cattle-shed", "building-cattle-shed-fine", "building-cattle-shed-fine-light"],
+    ["building-cattle-ramp", "building-cattle-ramp-fine", "building-cattle-ramp-fine-light"],
+    ["building-cocoa-dryer", "building-cocoa-dryer-fine", "building-cocoa-dryer-fine-light"],
+    ["building-banana-shed", "building-banana-shed-fine", "building-banana-shed-fine-light"],
+    ["building-police-hut", "building-police-hut-fine", "building-police-hut-fine-light"],
+    ["building-market-shed-2", "building-market-shed-2-fine", "building-market-shed-2-fine-light"],
+    [
+        "building-monument-drums",
+        "building-monument-drums-fine",
+        "building-monument-drums-fine-light",
+    ],
+    [
+        "building-monument-rider",
+        "building-monument-rider-fine",
+        "building-monument-rider-fine-light",
+    ],
+    ["building-zebu-statue", "building-zebu-statue-fine", "building-zebu-statue-fine-light"],
+    ["building-flats", "building-flats-fine", "building-flats-fine-light"],
+    [
+        "building-half-finished-home",
+        "building-half-finished-home-fine",
+        "building-half-finished-home-fine-light",
+    ],
+    [
+        "building-half-finished-home-2",
+        "building-half-finished-home-2-fine",
+        "building-half-finished-home-2-fine-light",
+    ],
+    ["building-room-row", "building-room-row-fine", "building-room-row-fine-light"],
+    ["building-room-row-2", "building-room-row-2-fine", "building-room-row-2-fine-light"],
+    ["building-unfinished", "building-unfinished-fine", "building-unfinished-fine-light"],
+    ["building-hospital", "building-hospital-fine", "building-hospital-fine-light"],
+    [
+        "building-hospital-emergency",
+        "building-hospital-emergency-fine",
+        "building-hospital-emergency-fine-light",
+    ],
+    ["building-hospital-ward", "building-hospital-ward-fine", "building-hospital-ward-fine-light"],
+    [
+        "building-hospital-walkway",
+        "building-hospital-walkway-fine",
+        "building-hospital-walkway-fine-light",
+    ],
+    ["building-hospital-gate", "building-hospital-gate-fine", "building-hospital-gate-fine-light"],
+    ["building-pharmacy", "building-pharmacy-fine", "building-pharmacy-fine-light"],
+    ["building-lycee", "building-lycee-fine", "building-lycee-fine-light"],
+    ["building-classrooms", "building-classrooms-fine", "building-classrooms-fine-light"],
+    ["building-lycee-gate", "building-lycee-gate-fine", "building-lycee-gate-fine-light"],
+    [
+        "building-ministry-tower",
+        "building-ministry-tower-fine",
+        "building-ministry-tower-fine-light",
+    ],
+    ["building-ministry-slab", "building-ministry-slab-fine", "building-ministry-slab-fine-light"],
+    [
+        "building-ministry-slab-2",
+        "building-ministry-slab-2-fine",
+        "building-ministry-slab-2-fine-light",
+    ],
+    [
+        "building-ministry-office",
+        "building-ministry-office-fine",
+        "building-ministry-office-fine-light",
+    ],
+    [
+        "building-ministry-office-2",
+        "building-ministry-office-2-fine",
+        "building-ministry-office-2-fine-light",
+    ],
+    ["building-mosque", "building-mosque-fine", "building-mosque-fine-light"],
+    ["building-mosque-gate", "building-mosque-gate-fine", "building-mosque-gate-fine-light"],
+    ["building-mosque-old", "building-mosque-old-fine", "building-mosque-old-fine-light"],
+    ["building-mosque-wash", "building-mosque-wash-fine", "building-mosque-wash-fine-light"],
+    ["building-quay-crane", "building-quay-crane-fine", "building-quay-crane-fine-light"],
+    ["building-quay-wall", "building-quay-wall-fine", "building-quay-wall-fine-light"],
+    ["building-yard-crane", "building-yard-crane-fine", "building-yard-crane-fine-light"],
+    [
+        "building-container-stack",
+        "building-container-stack-fine",
+        "building-container-stack-fine-light",
+    ],
+    [
+        "building-container-stack-2",
+        "building-container-stack-2-fine",
+        "building-container-stack-2-fine-light",
+    ],
+    [
+        "building-open-container",
+        "building-open-container-fine",
+        "building-open-container-fine-light",
+    ],
+    ["building-cargo-ship", "building-cargo-ship-fine", "building-cargo-ship-fine-light"],
+    ["building-customs-house", "building-customs-house-fine", "building-customs-house-fine-light"],
+    ["building-port-gate", "building-port-gate-fine", "building-port-gate-fine-light"],
+    ["building-port-goods", "building-port-goods-fine", "building-port-goods-fine-light"],
+    ["building-log-pile", "building-log-pile-fine", "building-log-pile-fine-light"],
+    ["building-docker-bar", "building-docker-bar-fine", "building-docker-bar-fine-light"],
+    ["building-beach-terrace", "building-beach-terrace-fine", "building-beach-terrace-fine-light"],
+];
+
+/// The same for what stands on the terrace of a bar, once a hit sends it flying.
+pub(super) const OFF_A_TERRACE: [[&str; 3]; 8] = [
+    ["prop-bottle-crates", "prop-bottle-crates-fine", "prop-bottle-crates-fine-light"],
+    ["prop-chair-blue", "prop-chair-blue-fine", "prop-chair-blue-fine-light"],
+    ["prop-chair-red", "prop-chair-red-fine", "prop-chair-red-fine-light"],
+    ["prop-chair-white", "prop-chair-white-fine", "prop-chair-white-fine-light"],
+    ["prop-grill", "prop-grill-fine", "prop-grill-fine-light"],
+    ["prop-parasol-green", "prop-parasol-green-fine", "prop-parasol-green-fine-light"],
+    ["prop-parasol-red", "prop-parasol-red-fine", "prop-parasol-red-fine-light"],
+    ["prop-plastic-table", "prop-plastic-table-fine", "prop-plastic-table-fine-light"],
+];
+
+/// A look that is detailed as a whole: a house with the wall and the gate of its yard, the terrace of a
+/// bar, or a market with its goods. Its model stands in the middle of the ground.
+pub(super) type Together = (BuildingKind, u8, [&'static str; 2]);
+pub(super) const TOGETHER: [Together; 9] = [
+    (BuildingKind::Villa, 0, ["building-villa-yard-fine", "building-villa-yard-fine-light"]),
+    (BuildingKind::Villa, 1, ["building-brick-villa-fine", "building-brick-villa-fine-light"]),
+    (BuildingKind::Villa, 2, ["building-brick-villa-2-fine", "building-brick-villa-2-fine-light"]),
+    (BuildingKind::Villa, 3, ["building-villa-guarded-fine", "building-villa-guarded-fine-light"]),
+    (BuildingKind::YardWall, 0, ["building-yard-wall-fine", "building-yard-wall-fine-light"]),
+    (BuildingKind::StadiumStand, 0, ["building-stadium-fine", "building-stadium-fine-light"]),
+    (BuildingKind::HillShed, 0, ["building-market-shed-fine", "building-market-shed-fine-light"]),
+    (BuildingKind::Terrace, 0, ["building-terrace-fine", "building-terrace-fine-light"]),
+    (BuildingKind::Terrace, 1, ["building-terrace-2-fine", "building-terrace-2-fine-light"]),
+];
+
+/// The houses of the hill, by the number of their look, each with its own foundation of stones.
+pub(super) const ON_THE_HILL: [[&str; 2]; 3] = [
+    ["building-hill-house-fine", "building-hill-house-fine-light"],
+    ["building-hill-house-2-fine", "building-hill-house-2-fine-light"],
+    ["building-hill-house-3-fine", "building-hill-house-3-fine-light"],
+];
+/// The things beside a house, each group with one detailed model for all of them.
+pub(super) const BESIDE: [(Clutter, [&str; 2]); 18] = [
+    (Clutter::Sand, ["beside-sand-fine", "beside-sand-fine-light"]),
+    (Clutter::Blocks, ["beside-blocks-fine", "beside-blocks-fine-light"]),
+    (Clutter::Concrete, ["beside-concrete-fine", "beside-concrete-fine-light"]),
+    (Clutter::Scaffold, ["beside-scaffold-fine", "beside-scaffold-fine-light"]),
+    (Clutter::Rubble, ["beside-rubble-fine", "beside-rubble-fine-light"]),
+    (Clutter::Carpentry, ["beside-carpentry-fine", "beside-carpentry-fine-light"]),
+    (Clutter::Sofas, ["beside-sofas-fine", "beside-sofas-fine-light"]),
+    (Clutter::Gate, ["beside-gate-fine", "beside-gate-fine-light"]),
+    (Clutter::Sewing, ["beside-sewing-fine", "beside-sewing-fine-light"]),
+    (Clutter::Pots, ["beside-pots-fine", "beside-pots-fine-light"]),
+    (Clutter::Rubbish, ["beside-rubbish-fine", "beside-rubbish-fine-light"]),
+    (Clutter::Container, ["beside-container-fine", "beside-container-fine-light"]),
+    (Clutter::Machines, ["beside-machines-fine", "beside-machines-fine-light"]),
+    (Clutter::Ashes, ["beside-ashes-fine", "beside-ashes-fine-light"]),
+    (Clutter::Bin, ["beside-bin-fine", "beside-bin-fine-light"]),
+    (Clutter::Flowers, ["beside-flowers-fine", "beside-flowers-fine-light"]),
+    (Clutter::Fence, ["beside-fence-fine", "beside-fence-fine-light"]),
+    (Clutter::Wash, ["beside-wash-fine", "beside-wash-fine-light"]),
+];
+
+/// The poles, the signs and what else stands along a street.
+pub(super) const STREET: [(ObjectKind, [&str; 2]); 18] = [
+    (ObjectKind::PowerPole, ["prop-power-pole-fine", "prop-power-pole-fine-light"]),
+    (ObjectKind::Billboard, ["prop-billboard-fine", "prop-billboard-fine-light"]),
+    (ObjectKind::WashingLine, ["prop-washing-line-fine", "prop-washing-line-fine-light"]),
+    (ObjectKind::CookingPot, ["prop-cooking-fine", "prop-cooking-fine-light"]),
+    (ObjectKind::RoadSign, ["prop-road-sign-fine", "prop-road-sign-fine-light"]),
+    (ObjectKind::TrafficCone, ["prop-traffic-cone-fine", "prop-traffic-cone-fine-light"]),
+    (ObjectKind::RoadDivider, ["prop-road-divider-fine", "prop-road-divider-fine-light"]),
+    (ObjectKind::Barrier, ["prop-barrier-fine", "prop-barrier-fine-light"]),
+    (ObjectKind::Drum, ["prop-drum-fine", "prop-drum-fine-light"]),
+    (ObjectKind::Branch, ["prop-branch-fine", "prop-branch-fine-light"]),
+    (ObjectKind::Sign(Sign::Hair), ["prop-sign-coiffure-fine", "prop-sign-coiffure-fine-light"]),
+    (ObjectKind::Sign(Sign::Tailor), ["prop-sign-couture-fine", "prop-sign-couture-fine-light"]),
+    (ObjectKind::Sign(Sign::Photos), ["prop-sign-photo-fine", "prop-sign-photo-fine-light"]),
+    (ObjectKind::Sign(Sign::Tyres), ["prop-sign-pneus-fine", "prop-sign-pneus-fine-light"]),
+    (ObjectKind::Sign(Sign::Menu), ["prop-sign-menu-fine", "prop-sign-menu-fine-light"]),
+    (ObjectKind::Sign(Sign::ForSale), ["prop-sign-a-vendre-fine", "prop-sign-a-vendre-fine-light"]),
+    (ObjectKind::Sign(Sign::Market), ["prop-sign-marche-fine", "prop-sign-marche-fine-light"]),
+    (
+        ObjectKind::Sign(Sign::Milestone),
+        ["prop-sign-milestone-fine", "prop-sign-milestone-fine-light"],
+    ),
+];

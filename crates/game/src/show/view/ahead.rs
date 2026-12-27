@@ -16,8 +16,9 @@ use crate::{
     work::Work,
 };
 
-/// The work on a stretch starts this much before the camera sees its shape, in metres.
-const PREPARED: f32 = 60.0;
+/// The work on a stretch starts this much before the camera sees its shape, in metres: 2 seconds
+/// of the fastest ride.
+const PREPARED: f32 = 90.0;
 /// A stretch loses its shape this much further away than where it gets it, in metres.
 const LINGERS: f32 = 90.0;
 /// So many stretches show themselves in one frame, so that no frame is late.

@@ -15,6 +15,7 @@ use crate::{
     flora,
     mirror::Eye,
     quality::{self, QualityChoice},
+    roof_garden::has_an_old_roof,
     soup::Soup,
     town_look::Look,
     town_view::{Detail, Veil},
@@ -61,15 +62,16 @@ pub(crate) enum Source {
 
 impl Source {
     async fn copy(&self, look: Look, grade: Grade) -> Mesh {
-        match self {
-            Self::Finished(plain) => copy_of(plain, grade).await.mesh(),
+        let soup = match self {
+            Self::Finished(plain) => copy_of(plain, grade).await,
             Self::Raw(soup) => match grade {
-                Grade::Plain => soup.finishing().await.mesh(),
+                Grade::Plain => soup.finishing().await,
                 // The better copies find the shade of their own corners.
-                Grade::Fine | Grade::Round => copy_of(&soup.unlit().await, grade).await.mesh(),
+                Grade::Fine | Grade::Round => copy_of(&soup.unlit().await, grade).await,
             },
-            Self::Grown => flora::mesh(look, detail_of(grade)),
-        }
+            Self::Grown => return flora::mesh(look, detail_of(grade)),
+        };
+        if has_an_old_roof(look) { soup.weathered().mesh() } else { soup.mesh() }
     }
 }
 
@@ -79,6 +81,8 @@ pub struct Better {
     plain: HashMap<Look, Arc<Source>>,
     copies: HashMap<(Look, Grade), Handle<Mesh>>,
     making: Vec<(Look, Grade, Steps<Mesh>)>,
+    /// Frames until the next search.
+    rest: u8,
 }
 
 impl Better {
@@ -115,7 +119,8 @@ impl Better {
     /// Starts on the copy of the nearest of `things` that lacks one, when there is room for it. Each
     /// thing comes with its distance.
     fn start(&mut self, grade: Grade, things: impl Iterator<Item = (Look, f32)>) {
-        if self.making.len() >= at_once() {
+        if self.making.len() >= at_once() || self.plain.keys().all(|look| !self.lacks(*look, grade))
+        {
             return;
         }
         let next = things
@@ -128,8 +133,12 @@ impl Better {
             // On the few shared threads, the far town and the ground would wait behind it.
             self.making.push((look, grade, Steps::aside(work)));
         }
+        self.rest = if next.is_none() { REST } else { 0 };
     }
 }
+
+/// Frames without a search after one that found nothing to make: asking all things of a town takes long.
+const REST: u8 = 15;
 
 /// Copies in the making at the same time: a quarter of the cores, and never many.
 fn at_once() -> usize {
@@ -196,7 +205,8 @@ pub(crate) fn improve(
             }
         }
     }
-    if grade != Grade::Plain {
+    better.rest = better.rest.saturating_sub(1);
+    if grade != Grade::Plain && better.rest == 0 {
         let eye = camera.iter().next().map_or(Vec3::ZERO, GlobalTransform::translation);
         let things = looks.iter();
         better.start(
