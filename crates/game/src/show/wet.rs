@@ -16,7 +16,7 @@ use bevy::{
 };
 
 use crate::{
-    show::{beams::Beams, dull_light::Dull},
+    show::{beams::Beams, dry_ground::Dry, dull_light::Dull},
     soil_look::Look,
 };
 
@@ -28,7 +28,7 @@ pub(crate) type Wet = ExtendedMaterial<StandardMaterial, Water>;
 ///
 /// The water on top of a material, and what covers the ground below it. `wet.wesl` reads it.
 #[derive(Asset, AsBindGroup, TypePath, Debug, Clone, Default)]
-#[bind_group_data(Dull)]
+#[bind_group_data(Kind)]
 pub(crate) struct Water {
     /// Whether it has the cheaper light of a phone: `dull_light.rs`.
     pub(crate) dull: Dull,
@@ -120,14 +120,28 @@ impl MaterialExtension for Water {
         _: &MeshVertexBufferLayoutRef,
         key: MaterialExtensionKey<Self>,
     ) -> Result<(), SpecializedMeshPipelineError> {
-        key.bind_group_data.tell(pipeline);
+        key.bind_group_data.dull.tell(pipeline);
+        key.bind_group_data.dry.tell(pipeline);
         Ok(())
     }
+}
+
+/// Which of its shaders a ground needs.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub(crate) struct Kind {
+    dull: Dull,
+    dry: Dry,
 }
 
 impl From<&Water> for Dull {
     fn from(it: &Water) -> Self {
         it.dull
+    }
+}
+
+impl From<&Water> for Kind {
+    fn from(it: &Water) -> Self {
+        Self { dull: it.dull, dry: it.into() }
     }
 }
 
