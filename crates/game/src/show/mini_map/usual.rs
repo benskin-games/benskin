@@ -1,7 +1,7 @@
 //! The normal way of a client, as a line on the map, and what they pay for it. The price counts this
 //! way, so a player who finds a shorter one earns more.
 
-use benskin_sim::pair::SEATS;
+use benskin_sim::bike_kind::MOST_SEATS;
 use bevy::prelude::*;
 
 use super::{
@@ -47,7 +47,7 @@ pub(super) fn build_line(plate: &mut ChildSpawnerCommands) {
 }
 
 pub(super) fn build_prices(plate: &mut ChildSpawnerCommands, assets: &AssetServer) {
-    for sign in (0..SEATS).map(Sign::Destination).chain([Sign::Asked]) {
+    for sign in (0..MOST_SEATS).map(Sign::Destination).chain([Sign::Asked]) {
         let around = Node {
             padding: UiRect::axes(px(5), px(0)),
             border_radius: BorderRadius::all(px(4)),

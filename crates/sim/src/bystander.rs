@@ -6,7 +6,7 @@
 //!
 //! Places are seen from above, as `x` and `z` in metres.
 
-use crate::crossing::{ASIDE, JUMPING, JUMPS_WITHIN, KNOCKS, TAKES, too_late};
+use crate::crossing::{ASIDE, JUMPING, JUMPS_WITHIN, KNOCKS, thrown, too_late};
 
 /// A slower bike frightens nobody, in metres per second.
 const CREEPS: f32 = 1.5;
@@ -67,7 +67,7 @@ pub fn meets(bike: &Bike, at: Place, can_fall: bool) -> Option<Meets> {
     }
     let side = if across < 0.0 { -1.0 } else { 1.0 };
     if along < long && can_fall && speed > KNOCKS {
-        let (on, out) = (TAKES * speed, ASIDE * side);
+        let (on, out) = (thrown(speed), ASIDE * side);
         return Some(Meets::Falls((ahead.0 * on + right.0 * out, ahead.1 * on + right.1 * out)));
     }
     let late = if can_fall { too_late(speed) } else { 0.0 };
@@ -98,6 +98,7 @@ pub const JUMPS: f32 = JUMPING;
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::turbo;
 
     const STEP: f32 = 1.0 / 64.0;
 
@@ -130,6 +131,13 @@ mod tests {
             for aside in [-0.5, -0.2, 0.0, 0.2, 0.5] {
                 assert_eq!(ride(speed, aside, false), (false, false), "at {speed} m/s, {aside} m");
             }
+        }
+    }
+
+    #[test]
+    fn a_child_gets_away_from_the_fastest_ride() {
+        for aside in [-0.5, -0.2, 0.0, 0.2, 0.5] {
+            assert_eq!(ride(turbo::TOP_SPEED, aside, false), (false, false), "{aside} m");
         }
     }
 

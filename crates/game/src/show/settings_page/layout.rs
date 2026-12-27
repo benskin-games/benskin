@@ -1,12 +1,15 @@
 //! Where the rows and the buttons are, on every screen.
 
+use benskin_sim::quality::Platform;
 use bevy::{prelude::*, window::PrimaryWindow};
 
 use super::{Corner, Page, Press, SIDE, TEXT_FONT, THUMB, TITLE_FONT, Tab, rows::Row};
 use crate::{
     fullscreen::Fullscreen,
+    gearbox,
     hud::{Learned, thumbs_need_the_corners},
     look::Device,
+    quality::QualityChoice,
     ui::{SMALL, TITLE},
     view::{CHARCOAL, CREAM, RIPE_PLANTAIN},
 };
@@ -229,7 +232,7 @@ type OnlyLines = Without<Panel>;
 pub(super) fn fit(
     window: Single<Ref<Window>, With<PrimaryWindow>>,
     mut page: ResMut<Page>,
-    fullscreen: Option<Res<Fullscreen>>,
+    (fullscreen, quality): (Option<Res<Fullscreen>>, Option<Res<QualityChoice>>),
     hands: (Option<Res<Device>>, Option<Res<Learned>>),
     mut panel: Single<&mut Node, With<Panel>>,
     mut lines: Query<(&Line, &mut Node), OnlyLines>,
@@ -243,6 +246,9 @@ pub(super) fn fit(
     next.high = every_row;
     next.highest = fits_town_names(window.height());
     next.fullscreen = fullscreen.is_some() && every_row;
+    next.gears = gearbox::OFFERED && every_row;
+    let platform = quality.map_or(Platform::of_this_build(), |choice| choice.platform);
+    next.sharpness = platform == Platform::Computer && every_row;
     next.places_the_map = every_row
         && !matches!(hands, (Some(device), Some(learned)) if thumbs_need_the_corners(*device, *learned));
     if !next.has(Row::ALL[next.chosen]) {

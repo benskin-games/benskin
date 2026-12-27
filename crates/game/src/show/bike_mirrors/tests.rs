@@ -9,7 +9,7 @@ use super::*;
 /// Where this point shows in the picture of a bike that stands at the origin and heads to `-z`.
 fn in_the_picture(point: Vec3) -> Vec2 {
     let lens = PerspectiveProjection { fov: FIELD, aspect_ratio: WIDTH_TO_HEIGHT, ..default() };
-    let view = over(&Transform::IDENTITY).to_matrix().inverse();
+    let view = over(&Transform::IDENTITY, BikeKind::Taxi).to_matrix().inverse();
     let at = lens.get_clip_from_view().project_point3(view.transform_point3(point));
     Vec2::new((at.x + 1.0) / 2.0, (1.0 - at.y) / 2.0)
 }
@@ -33,7 +33,7 @@ fn whoever_follows_shows_in_both_mirrors_and_whoever_overtakes_in_the_mirror_of_
 #[test]
 fn a_glass_looks_at_the_driver() {
     for side in [Side::Left, Side::Right] {
-        let mesh = side.mesh();
+        let mesh = side.mesh(BikeKind::Taxi);
         let Some(VertexAttributeValues::Float32x3(places)) =
             mesh.attribute(Mesh::ATTRIBUTE_POSITION)
         else {

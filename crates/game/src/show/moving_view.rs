@@ -3,10 +3,11 @@
 
 use std::f32::consts::FRAC_PI_2;
 
-use benskin_sim::moving::Piece;
+use benskin_sim::{bike_kind::BikeKind, moving::Piece};
 use bevy::{platform::collections::HashMap, prelude::*};
 
 use crate::{
+    bike::{self, Fitted},
     bike_view::{BETWEEN_THE_AXLES, BikeLook},
     climbing::{Climbs, is_climbing},
     finish::{Finished, TownPaint},
@@ -16,14 +17,20 @@ use crate::{
     walking::{Going, Keeps, Model, Variant},
 };
 
+mod packing;
 mod shapes;
 mod things;
 
+use packing::{on_the_ground, side_by_side, stacked};
 use shapes::Shape;
-use things::{carrier, height, strips, thing};
+use things::{carrier, strips, thing};
 
 /// The top of the rack, from the ground under the middle of the bike, in metres.
 const RACK: Vec3 = Vec3::new(0.0, 0.85, 1.15 - BETWEEN_THE_AXLES);
+/// The floor of a box, in the middle of the room behind the bench of the client.
+const FLOOR: Vec3 = Vec3::new(0.0, 0.715, 1.755 - BETWEEN_THE_AXLES);
+/// The walls of a box hold most of what a loose load does.
+const BETWEEN_WALLS: f32 = 0.15;
 /// How far a loose load leans, in radians, and how far it swings while the bike rolls.
 const LEANS: f32 = 0.2;
 const SWINGS: f32 = 0.03;
@@ -79,15 +86,6 @@ impl Meshes {
     }
 }
 
-/// The things from the bottom to the top, each with its colour and its height above the first one.
-fn stacked(pieces: &[Piece]) -> impl Iterator<Item = (Piece, usize, f32)> + '_ {
-    pieces.iter().enumerate().scan(0.0, |top, (number, &piece)| {
-        let at = *top;
-        *top += height(piece);
-        Some((piece, number, at))
-    })
-}
-
 fn show_piles(
     mut commands: Commands,
     tier: Option<Res<QualityChoice>>,
@@ -98,27 +96,21 @@ fn show_piles(
     let fine = !quality::now(tier).is_light();
     for (entity, pile) in &piles {
         let mut body = commands.entity(entity);
-        for (piece, number, at) in stacked(&pile.0) {
+        for (piece, number, place) in on_the_ground(&pile.0) {
             if piece.is_alive() {
                 let ahead = Transform::from_rotation(Model::Pig.ahead());
                 body.insert(Going::default()).with_child((Model::Pig, Variant::default(), ahead));
                 continue;
             }
             let look = known.painted(Drawn::Thing(piece, number, fine), &mut meshes, &paint);
-            body.with_child((look, place(number, at)));
+            body.with_child((look, place));
         }
     }
 }
 
-/// Nobody piles things up quite straight.
-fn place(number: usize, at: f32) -> Transform {
-    let turned = [0.03, -0.06, 0.05, -0.03][number % 4];
-    Transform::from_xyz(0.0, at, 0.0).with_rotation(Quat::from_rotation_y(turned))
-}
-
-/// Everything behind the seat, and what is on it.
+/// Everything behind the seat: what is on it, and its bike.
 #[derive(Component)]
-struct Rack(Vec<Piece>);
+struct Rack(Vec<Piece>, BikeKind);
 
 /// What leans on the rack.
 #[derive(Component)]
@@ -128,39 +120,51 @@ struct Load;
 #[derive(Component)]
 struct Tied;
 
+type TheBike = (Entity, &'static ChildOf);
+
 fn load_up(
     mut commands: Commands,
     tier: Option<Res<QualityChoice>>,
     paint: Res<TownPaint>,
     (mut known, mut meshes): (ResMut<Meshes>, ResMut<Assets<Mesh>>),
     (movers, climbers): (Query<(Entity, &Moves)>, Query<&Climbs>),
-    bikes: Query<Entity, With<BikeLook>>,
+    (bikes, fitted): (Query<TheBike, With<BikeLook>>, Query<&Fitted>),
     racks: Query<(Entity, &Rack)>,
 ) {
     // The things stay on the ground until the client sits.
     let mover = movers.iter().next().filter(|&(client, _)| !is_climbing(&climbers, client));
     let wanted = mover.map(|(_, moves)| moves.on_the_rack());
     let shown = racks.iter().next();
-    if shown.map(|(_, rack)| rack.0.as_slice()) == wanted {
+    let bike = bikes.single().ok();
+    let kind = bike::kind_of(bike.and_then(|(_, holder)| fitted.get(holder.parent()).ok()));
+    if shown.map(|(_, rack)| (rack.0.as_slice(), rack.1)) == wanted.map(|it| (it, kind)) {
         return;
     }
     if let Some((rack, _)) = shown {
         commands.entity(rack).despawn();
     }
-    let (Some(pieces), Ok(bike)) = (wanted, bikes.single()) else { return };
+    let (Some(pieces), Some((bike, _))) = (wanted, bike) else { return };
     let fine = !quality::now(tier).is_light();
     let mut painted = |what| known.painted(what, &mut meshes, &paint);
-    let rack = (Name::new("Rack"), Rack(pieces.to_vec()), ChildOf(bike));
-    let rack =
-        commands.spawn((rack, painted(Drawn::Carrier(fine)), Transform::from_translation(RACK)));
+    let in_a_box = kind.has_a_box();
+    let there = if in_a_box { FLOOR } else { RACK + Vec3::Z * kind.longer() };
+    let rack = (Name::new("Rack"), Rack(pieces.to_vec(), kind), ChildOf(bike));
+    let mut rack =
+        commands.spawn((rack, Transform::from_translation(there), Visibility::default()));
+    if !in_a_box {
+        rack.insert(painted(Drawn::Carrier(fine)));
+    }
     let rack = rack.id();
     let load = (Load, ChildOf(rack), Transform::default(), Visibility::default());
     let load = commands.spawn(load).id();
-    for (piece, number, at) in stacked(pieces) {
-        let strips = painted(Drawn::Strips(piece));
-        if piece.is_alive() {
+    let all = if in_a_box { side_by_side(pieces) } else { stacked(pieces) };
+    for (piece, number, place) in all {
+        // Walls hold what stands in a box.
+        let strips = (!in_a_box).then(|| painted(Drawn::Strips(piece)));
+        let thing = if piece.is_alive() {
             // It lies across the bike, and a body without a speed of its own never walks.
-            let lies = Transform::from_xyz(-TO_THE_SIDE, at - BELLY, 0.0);
+            let belly = if in_a_box { 0.0 } else { BELLY };
+            let lies = Transform::from_xyz(-TO_THE_SIDE, place.translation.y - belly, 0.0);
             commands
                 .spawn((Going::default(), ChildOf(load), lies, Visibility::default()))
                 .with_child((
@@ -168,10 +172,13 @@ fn load_up(
                     Keeps { clip: CALM, at: None },
                     Transform::from_rotation(Quat::from_rotation_y(FRAC_PI_2) * Model::Pig.ahead()),
                 ))
-                .with_child(strips);
+                .id()
         } else {
             let look = painted(Drawn::Thing(piece, number, fine));
-            commands.spawn((look, place(number, at), ChildOf(load))).with_child(strips);
+            commands.spawn((look, place, ChildOf(load))).id()
+        };
+        if let Some(strips) = strips {
+            commands.entity(thing).with_child(strips);
         }
     }
 }
@@ -192,13 +199,16 @@ fn leaning(loose: f32, swing: f32, seconds: f32) -> Transform {
 fn sway(
     time: Res<Time>,
     movers: Query<&Moves>,
-    mut loads: Query<&mut Transform, With<Load>>,
+    mut loads: Query<(&mut Transform, &ChildOf), With<Load>>,
+    racks: Query<&Rack>,
     mut pigs: Query<&mut Keeps, With<Tied>>,
 ) {
     let Some(moves) = movers.iter().next() else { return };
     let swing = moves.swing();
-    for mut load in &mut loads {
-        load.set_if_neq(leaning(moves.loose(), swing, time.elapsed_secs()));
+    for (mut load, rack) in &mut loads {
+        let in_a_box = racks.get(rack.parent()).is_ok_and(|rack| rack.1.has_a_box());
+        let free = if in_a_box { BETWEEN_WALLS } else { 1.0 };
+        load.set_if_neq(leaning(free * moves.loose(), free * swing, time.elapsed_secs()));
     }
     let clip = if swing == 0.0 { CALM } else { KICKS };
     for mut pig in pigs.iter_mut().filter(|pig| pig.clip != clip) {

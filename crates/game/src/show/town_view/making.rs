@@ -18,9 +18,10 @@ use super::{
 use crate::{
     finish::ROUND,
     flora, lamp_post, patch,
+    roof_garden::has_an_old_roof,
     shade::Tree,
     smooth,
-    soup::{Soup, Spare},
+    soup::{Soup, Spare, Top, weather},
     town_detail::{Grade, Source, copy_of},
     town_look::{Look, Part},
     work,
@@ -58,11 +59,15 @@ pub(super) struct Made {
     pub(super) rolling: Option<Rolling<Mesh>>,
     /// The food on it, whole and light, and what it wears. The nearest of `meshes` is without it.
     pub(super) food: Option<([Mesh; 2], StandardMaterial)>,
+    /// The places on its roof where plants may grow.
+    pub(super) tops: Vec<Top>,
 }
 
 /// Makes the meshes of `look`, with pauses.
 pub(super) async fn make(look: Look, mut raw: Raw) -> Made {
-    let detailed = raw.textured.take_if(|_| look != look.plain());
+    // One whose plain model wears a picture too only takes other files.
+    let is_apart = look != look.plain() && !look.plain().is_textured();
+    let detailed = raw.textured.take_if(|_| is_apart);
     let made = make_plain(look.plain(), raw).await;
     match detailed {
         Some(detailed) => in_detail(made, detailed).await,
@@ -78,9 +83,17 @@ async fn in_detail(plain: Made, detailed: RawTextured) -> Made {
         work::pause().await;
         smooth::round_off(mesh, ROUND);
     }
+    let mut tops = Vec::new();
+    if !plain.tops.is_empty() {
+        work::pause().await;
+        tops = weather(&mut whole, &plain.tops);
+        work::pause().await;
+        weather(&mut light, &plain.tops);
+    }
     let [.., far] = plain.meshes;
     // Only the far look wears the pictures of the plain model: the light copy has its own.
-    Made { meshes: [whole, light, far], middle: None, source: None, paint: Some(paint), ..plain }
+    let meshes = [whole, light, far];
+    Made { meshes, middle: None, source: None, paint: Some(paint), tops, ..plain }
 }
 
 async fn make_plain(look: Look, raw: Raw) -> Made {
@@ -95,7 +108,11 @@ async fn make_plain(look: Look, raw: Raw) -> Made {
         models.extend(soup.map(|soup| (name, soup)));
     }
     let whole = soup_of(look, &models, Copy::Light).unlit().await;
-    let (whole, tree) = whole.lit().await;
+    let (mut whole, tree) = whole.lit().await;
+    let is_old = has_an_old_roof(look);
+    let aged = |soup: Soup| if is_old { soup.weathered() } else { soup };
+    whole = aged(whole);
+    let tops = whole.tops();
     work::pause().await;
     let [most, most_far] = look.most_from_afar();
     let mut far = frame_of(look, whole.color());
@@ -110,7 +127,9 @@ async fn make_plain(look: Look, raw: Raw) -> Made {
         return made;
     }
     if look.is_textured() {
-        return with_its_texture(raw.textured, far.simpler_inside(most_far, FAR)).await;
+        let is_a_vehicle = matches!(look, Look::Vehicle(_));
+        let textured = raw.textured.map(|it| if is_a_vehicle { it.dusty() } else { it });
+        return with_its_texture(textured, far.simpler_inside(most_far, FAR)).await;
     }
     // A bridge hangs over the water, and its patch would lie on its road. A quay stands in it.
     let patch = if matches!(look, Look::Bridge(_) | Look::Quay(_)) {
@@ -122,7 +141,7 @@ async fn make_plain(look: Look, raw: Raw) -> Made {
     let middle = if let Some(stand_ins) = stand_ins_of(look) {
         let left = most.saturating_sub(stand_ins.len());
         let plain = soup_of(look, &models, Copy::WithoutStandIns);
-        let mut middle = plain.finishing().await.simpler(left, NEARER);
+        let mut middle = aged(plain.finishing().await).simpler(left, NEARER);
         middle.add(&stand_ins, Transform::IDENTITY);
         middle
     } else if lamp_post::is_one(look) {
@@ -135,11 +154,13 @@ async fn make_plain(look: Look, raw: Raw) -> Made {
     if far.len() == 0 {
         far = whole.simpler_inside(most_far, FAR);
     }
+    let [middle, far] = [middle, far].map(|copy| copy.weathered_like(&tops));
+    work::pause().await;
     let facade = Facade::of(&whole).await;
     let near = match &food {
         // `food.rs` shows it from near, so this copy never does.
         Some(_) if is_only_food(look) => middle.clone(),
-        Some(_) => soup_of(look, &models, Copy::LightWithoutFood).finishing().await,
+        Some(_) => aged(soup_of(look, &models, Copy::LightWithoutFood).finishing().await),
         None => whole,
     };
     work::pause().await;
@@ -156,6 +177,7 @@ async fn make_plain(look: Look, raw: Raw) -> Made {
         paint: None,
         rolling: None,
         food,
+        tops,
     }
 }
 
@@ -176,6 +198,7 @@ async fn grown(look: Look) -> Made {
         paint: None,
         rolling: None,
         food: None,
+        tops: Vec::new(),
     }
 }
 
@@ -202,6 +225,7 @@ async fn with_its_texture(raw: Option<RawTextured>, far: Soup) -> Made {
         paint: None,
         rolling: None,
         food: None,
+        tops: Vec::new(),
     };
     let Some(RawTextured { whole, light, paint, picture, rolling }) = raw else { return made };
     work::pause().await;
@@ -224,6 +248,10 @@ async fn with_its_texture(raw: Option<RawTextured>, far: Soup) -> Made {
         smooth::round_off(&mut rolling.frame, ROUND);
         work::pause().await;
         smooth::round_off(&mut rolling.wheel, ROUND);
+        if let Some(front) = &mut rolling.front {
+            work::pause().await;
+            smooth::round_off(front, ROUND);
+        }
         made.rolling = Some(rolling);
     }
     made

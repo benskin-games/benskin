@@ -145,7 +145,8 @@ fn with_its_stuff(part: &Part, slab: &Slab, all: &[Option<Slab>], dress: Dress) 
     } else {
         Stuff::Plain
     };
-    part.triangles.iter().map(|it| Triangle { stuff, ..*it }).collect()
+    let known = |it: &Triangle| if it.stuff == Stuff::Plain { stuff } else { it.stuff };
+    part.triangles.iter().map(|it| Triangle { stuff: known(it), ..*it }).collect()
 }
 
 #[cfg(test)]

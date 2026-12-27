@@ -26,20 +26,18 @@ fn every_weather_can_be_won_with_and_without_an_umbrella() {
 }
 
 #[test]
-fn an_umbrella_earns_more_in_the_sun_and_in_the_rain() {
+fn an_umbrella_earns_more_in_the_rain() {
     let tariffs = Tariffs::shipped().unwrap();
-    for weather in [Weather::StrongSun, Weather::Rain] {
-        let bare = average_net_in(weather, Rider::ReadsClues, &tariffs, DAYS);
-        let sheltered = average_net_in(weather, with_an_umbrella(), &tariffs, DAYS);
-        assert!(sheltered > bare, "{weather:?}: {sheltered} with, {bare} without");
-    }
+    let bare = average_net_in(Weather::Rain, Rider::ReadsClues, &tariffs, DAYS);
+    let sheltered = average_net_in(Weather::Rain, with_an_umbrella(), &tariffs, DAYS);
+    assert!(sheltered > bare, "{sheltered} with, {bare} without");
 }
 
 #[test]
 fn a_refusal_takes_time_and_brings_no_ride_unless_there_is_shelter() {
     let mut tariffs = Tariffs::shipped().unwrap();
     tariffs.time.refusal = tariffs.time.day;
-    let sky = Sky::always(Weather::StrongSun);
+    let sky = Sky::always(Weather::Rain);
     let lost_days = |driver: Driver| {
         (0..100).filter(|&seed| play_under(&sky, driver, &tariffs, seed).rides == 0).count()
     };
@@ -51,11 +49,9 @@ fn a_refusal_takes_time_and_brings_no_ride_unless_there_is_shelter() {
 fn shelter_keeps_clients_patient_even_when_a_refusal_takes_no_time() {
     let mut tariffs = Tariffs::shipped().unwrap();
     tariffs.time.refusal = 0;
-    for weather in [Weather::StrongSun, Weather::Rain] {
-        let bare = average_net_in(weather, Rider::ReadsClues, &tariffs, DAYS);
-        let sheltered = average_net_in(weather, with_an_umbrella(), &tariffs, DAYS);
-        assert!(sheltered > bare, "{weather:?}: {sheltered} with, {bare} without");
-    }
+    let bare = average_net_in(Weather::Rain, Rider::ReadsClues, &tariffs, DAYS);
+    let sheltered = average_net_in(Weather::Rain, with_an_umbrella(), &tariffs, DAYS);
+    assert!(sheltered > bare, "{sheltered} with, {bare} without");
 }
 
 #[test]
@@ -70,12 +66,14 @@ fn rain_makes_the_road_rougher_even_with_an_umbrella() {
 }
 
 #[test]
-fn an_umbrella_changes_nothing_on_a_dry_day() {
+fn an_umbrella_changes_nothing_without_rain() {
     let tariffs = Tariffs::shipped().unwrap();
-    let sky = Sky::always(Weather::Dry);
-    for seed in 0..100 {
-        let bare = play_under(&sky, Rider::ReadsClues, &tariffs, seed);
-        let sheltered = play_under(&sky, with_an_umbrella(), &tariffs, seed);
-        assert_eq!((sheltered.rides, sheltered.net), (bare.rides, bare.net));
+    for weather in [Weather::Dry, Weather::StrongSun] {
+        let sky = Sky::always(weather);
+        for seed in 0..100 {
+            let bare = play_under(&sky, Rider::ReadsClues, &tariffs, seed);
+            let sheltered = play_under(&sky, with_an_umbrella(), &tariffs, seed);
+            assert_eq!((sheltered.rides, sheltered.net), (bare.rides, bare.net), "{weather:?}");
+        }
     }
 }

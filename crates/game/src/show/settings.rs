@@ -1,6 +1,6 @@
 //! What the player chose and the game keeps between starts: the camera, the language of the menus,
-//! which thumb steers, the dashboard, the volumes, the detail of the models and whether a gamepad
-//! shakes. The picture quality and the look speed have their own stores.
+//! which thumb steers, the dashboard, the volumes, the detail of the models, the sharpness of the
+//! picture, whether a gamepad shakes and who shifts the gears. The picture quality and the look speed have their own stores.
 
 use std::sync::Arc;
 
@@ -8,12 +8,22 @@ use benskin_sim::story::Language;
 use bevy::prelude::*;
 
 use crate::{
-    camera::CameraMode, dashboard::Dashboard, finish::ModelDetail, ports::TextStore, shake::Shakes,
-    sound::Volumes, touch::Halves,
+    camera::CameraMode,
+    dashboard::Dashboard,
+    finish::ModelDetail,
+    gearbox::{self, ManualGears},
+    ports::TextStore,
+    shake::Shakes,
+    smaller_picture::Sharpness,
+    sound::Volumes,
+    touch::Halves,
 };
 
 pub(crate) use crate::look::beside;
 pub use crate::speech::Spoken;
+
+/// How the saved text says that the player shifts the gears.
+const MANUAL: &str = "manual";
 
 /// What the store holds.
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
@@ -25,6 +35,8 @@ struct Saved {
     volumes: Volumes,
     detail: ModelDetail,
     shakes: Shakes,
+    gears: ManualGears,
+    sharpness: Sharpness,
 }
 
 impl Saved {
@@ -41,9 +53,10 @@ impl Saved {
             .into_iter()
             .filter_map(|(name, choice)| choice.map(|on| format!("{name} {on}\n")))
             .collect::<String>();
+        let gears = if self.gears.0 { MANUAL } else { "automatic" };
         format!(
-            "camera {camera}\nlanguage {language}\nthumbs-swapped {swapped}\n{dashboard}{volumes}{detail}vibration {}\n",
-            self.shakes.0
+            "camera {camera}\nlanguage {language}\nthumbs-swapped {swapped}\n{dashboard}{volumes}{detail}vibration {}\ngears {gears}\nsharpness {}\n",
+            self.shakes.0, self.sharpness.0
         )
     }
 
@@ -60,6 +73,11 @@ impl Saved {
                 // Without a line, the quality decides.
                 ("relief", value) => saved.detail.relief = value.parse().ok(),
                 ("round-shapes", value) => saved.detail.round = value.parse().ok(),
+                // A phone never offers them, whatever a copied text says.
+                ("gears", value) => saved.gears = ManualGears(value == MANUAL && gearbox::OFFERED),
+                ("sharpness", value) => {
+                    saved.sharpness = Sharpness::from_text(value).unwrap_or_default();
+                }
                 ("vibration", value) => saved.shakes = Shakes(value != "false"),
                 (name, value) => {
                     saved.dashboard.read(name, value);
@@ -96,6 +114,8 @@ impl Plugin for SettingsPlugin {
             .insert_resource(saved.volumes)
             .insert_resource(saved.detail)
             .insert_resource(saved.shakes)
+            .insert_resource(saved.gears)
+            .insert_resource(saved.sharpness)
             .insert_resource(Store(Arc::clone(&self.store)))
             .add_systems(Last, save);
     }
@@ -105,7 +125,7 @@ impl Plugin for SettingsPlugin {
 fn save(
     (camera, language, halves): (Res<CameraMode>, Res<Spoken>, Res<Halves>),
     (dashboard, volumes, detail): (Res<Dashboard>, Res<Volumes>, Res<ModelDetail>),
-    shakes: Res<Shakes>,
+    (shakes, gears, sharpness): (Res<Shakes>, Res<ManualGears>, Res<Sharpness>),
     store: Res<Store>,
     mut before: Local<Option<Saved>>,
 ) {
@@ -117,6 +137,8 @@ fn save(
         volumes: *volumes,
         detail: *detail,
         shakes: *shakes,
+        gears: *gears,
+        sharpness: *sharpness,
     };
     let known = before.replace(now);
     if known.is_none_or(|known| known == now) {
@@ -162,6 +184,26 @@ mod tests {
         assert_eq!(*next.world().resource::<Volumes>(), volumes);
         assert_eq!(*next.world().resource::<ModelDetail>(), detail);
         assert_eq!(*next.world().resource::<Shakes>(), Shakes(false));
+    }
+
+    #[test]
+    fn the_gears_stay_manual_at_the_next_start() {
+        let store = MemoryStore::default();
+        let mut app = start(&store);
+        assert_eq!(*app.world().resource::<ManualGears>(), ManualGears(false));
+        app.insert_resource(ManualGears(true));
+        app.update();
+        assert_eq!(*start(&store).world().resource::<ManualGears>(), ManualGears(true));
+    }
+
+    #[test]
+    fn the_sharpness_stays_at_the_next_start_and_a_damaged_one_is_full() {
+        let store = MemoryStore::default();
+        let mut app = start(&store);
+        app.insert_resource(Sharpness(67));
+        app.update();
+        assert_eq!(*start(&store).world().resource::<Sharpness>(), Sharpness(67));
+        assert_eq!(Saved::from_text("sharpness 3\n").sharpness, Sharpness(100));
     }
 
     #[test]

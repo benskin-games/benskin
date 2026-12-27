@@ -58,7 +58,7 @@ impl Squares {
         let waters = waters.within(part);
         for square in 0..self.costs.len() {
             let (x, z) = self.middle(square);
-            if waters.bed(x, z) < DOWN_THE_BANK && waters.bridge_at(x, z).is_none() {
+            if waters.bed(x, z) < DOWN_THE_BANK && !waters.is_built_over(x, z) {
                 self.costs[square] = THROUGH_A_WALL;
             }
         }

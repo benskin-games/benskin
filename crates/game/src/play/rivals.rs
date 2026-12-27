@@ -6,19 +6,16 @@
 
 use std::sync::Arc;
 
-use benskin_sim::{
-    colleagues::{Deed, Opinion, Respect},
-    pair::has_a_free_seat,
-};
+use benskin_sim::colleagues::{Deed, Opinion, Respect};
 use bevy::prelude::*;
 
 use crate::{
     bike::Bike,
-    client::Client,
     games::OpenGame,
     on_foot::OnFoot,
     ports::TextStore,
     riders::OtherRider,
+    second_client::Seats,
     seeds::{Behaviour, Dice, Seeds},
 };
 
@@ -101,7 +98,7 @@ type Riders<'w, 's> = Query<'w, 's, (Entity, &'static OtherRider, &'static Trans
 fn judge(
     mut taken: MessageReader<Taken>,
     bike: Single<(Entity, &Transform), With<Bike>>,
-    (seated, on_foot): (Query<(), With<Client>>, Query<(), With<OnFoot>>),
+    (seats, on_foot): (Seats, Query<(), With<OnFoot>>),
     riders: Riders,
     mut bargained: Local<Vec<(Entity, Vec3)>>,
     mut respected: ResMut<Respected>,
@@ -117,7 +114,7 @@ fn judge(
             let Some(&(rider, _)) = nearest else { continue };
             (rider, Deed::Stole)
         } else {
-            let could_have = has_a_free_seat(seated.iter().count())
+            let could_have = seats.has_a_free_one()
                 && on_foot.is_empty()
                 && place.translation.distance(taken.at) < COULD_HAVE;
             if !could_have {

@@ -1,5 +1,7 @@
 use std::collections::BTreeSet;
 
+use bevy::mesh::VertexAttributeValues;
+
 use super::*;
 use crate::{street, work};
 
@@ -53,5 +55,44 @@ fn the_plants_stay_inside_the_budget_of_each_level() {
         let most = most(level);
         println!("{level:?}: {most} triangles of plants all around");
         assert!((limit / 10..=limit).contains(&most), "{level:?}: {most}");
+    }
+}
+
+/// Which way each picture of a mesh leans, seen from above, and how high it is, in metres.
+fn leans(plants: Plants) -> Vec<(Vec2, f32)> {
+    let mesh = plants.mesh().unwrap();
+    let Some(VertexAttributeValues::Float32x3(all)) = mesh.attribute(Mesh::ATTRIBUTE_POSITION)
+    else {
+        panic!("plants without places");
+    };
+    let (pictures, _) = all.as_chunks::<4>();
+    let way = |[a, b, c, d]: [Vec3; 4]| (c + d - a - b) / 2.0;
+    pictures.iter().map(|it| way(it.map(Vec3::from))).map(|way| (way.xz(), way.y)).collect()
+}
+
+#[test]
+fn no_tuft_is_a_cross_from_above() {
+    for level in [Level::Least, Level::Light, Level::Medium, Level::Strong, Level::Full] {
+        for growth in layers(level) {
+            for seed in 0..60 {
+                let grown = |grow: fn(&mut Plants, Growth, &mut fastrand::Rng)| {
+                    let mut plants = Plants::default();
+                    grow(&mut plants, growth, &mut fastrand::Rng::with_seed(seed));
+                    leans(plants)
+                };
+                for tuft in [
+                    grown(|it, growth, rng| it.tuft(Vec3::ZERO, 0.8, growth, rng)),
+                    grown(|it, growth, rng| it.turf(Vec3::ZERO, 0.8, growth, rng)),
+                    grown(|it, growth, rng| it.lawn(Vec3::ZERO, growth, rng)),
+                ] {
+                    // One that stands upright is a line from above.
+                    assert!(tuft.iter().all(|(out, high)| out.length() > 0.25 * high), "{tuft:?}");
+                    // They open to different sides.
+                    let apart = |[a, b]: [Vec2; 2]| a.normalize().dot(b.normalize()) < 0.8;
+                    let ways: Vec<Vec2> = tuft.iter().map(|it| it.0).collect();
+                    assert!(ways.array_windows().all(|&two| apart(two)), "{tuft:?}");
+                }
+            }
+        }
     }
 }

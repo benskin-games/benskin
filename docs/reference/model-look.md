@@ -15,6 +15,8 @@ The [level](quality.md) decides which details show.
 | Shade in corners, under roofs and at the foot of walls | Every level. Finer from Medium up | Buildings, stalls, poles |
 | A dark patch on the ground under it | Every level | All that stand on the street |
 | Relief: rust on sheets, grain in wood, joints between bricks, blocks and tiles, stains and lost plaster on walls | Light and up | Buildings, stalls, poles |
+| Moss on some roofs: see [Moss on the roofs](#moss-on-the-roofs) | Light and up | Homes, shops, sheds |
+| Ferns, mushrooms and grass in that moss | Medium and up | Homes, shops, sheds |
 | Glass that shows the sky or the street | Every level | Buildings |
 | Houses up close: see below | Medium and up | Buildings |
 | Rounder shapes: more triangles, on round parts only | Strong and up | All |
@@ -50,6 +52,31 @@ From Strong up, `Soup::softer` also turns the sharp edges of each box into curve
 `dress_of` in `town_look/dress.rs` says what each house gets: the kind of glass, bars, a curtain, a
 meter, pipes, coolers, a dish. A house that it does not name gets only the detail of its roof.
 
+## Moss on the roofs
+
+Some roofs are damp, and moss grows on them. Where it grows depends only on the place in the country, so a
+roof looks the same from near and from far. `moss.wesl` paints it with numbers, without a picture.
+`roof_garden/moss.rs` has the same rule, and a test compares the two.
+
+`has_an_old_roof` in `roof_garden.rs` says which buildings may have moss. `Soup::weathered` marks their
+roofs: faces that look up, higher than 1.9 m, with the sky above them. Where plain boxes stand in for a
+house from far, `Soup::weathered_like` marks the boxes that lie at the real roof.
+
+A detailed building wears a picture, so it has a material of its own with the same shader. `soup::weather`
+finds its roof from the places on the roof of the plain model. A strong graphics chip gets the pictures of
+all these buildings in one list, so that it draws them together: `finish_parts.wesl`.
+
+Where the moss is thick, `roof_garden.rs` plants ferns, mushrooms and grass (`flora/roof.rs`). All plants
+in a square of 48 m are one mesh, so a street costs few more draw calls. Another thread makes each mesh
+45 m before its first plant shows. The shader then brings the plants in little by little.
+
+| Level | Ferns and grass reach | Mushrooms reach |
+|---|---|---|
+| Least, Light | none | none |
+| Medium | 34 m | 15 m |
+| Strong | 90 m | 40 m |
+| Full | 150 m | 67 m |
+
 ## Street lamps
 
 The game makes the street lamps itself, whole and broken, in `lamp_post.rs`. They have no file, so each
@@ -63,6 +90,26 @@ level gets the number of sides that it has room for.
 
 The glass is a mesh of its own, so that it can shine. Its middle is `GLASS` in `lamp_post.rs`, and
 `lamps.rs` starts the light there.
+
+## Rust and dirt
+
+The game draws the marks of the years with numbers, in `aged.wesl`. No model and no picture holds them.
+They show where the relief shows. The levels for phones leave out the finest lines.
+
+| On | What shows |
+|---|---|
+| Metal sheets | Rust in patches, more at the nails and where two sheets meet, and thin lines below it. Each sheet has its own age |
+| Painted iron | Rust that lifts the paint, most of it near the ground |
+| Painted walls | Lines where rain ran down, a dark wet foot, earth that the rain threw up, marks of hands |
+| Painted wood | Places where the paint came off along the grain |
+| Vehicles | Dust of the roads, all of it low on the body |
+
+Neighbours differ, because a slow pattern over the whole town says how old each house is. The simple
+copy of a house has its marks at the same places as the full one, so nothing moves when the player
+comes closer. For that, `Soup::stand` remembers where each house has its origin.
+
+`iron_of` in `town_look/dress.rs` names the models with iron parts, and the paints of those
+parts. A vehicle carries its dust in the colours of its corners: see `town_view/dusty.rs`.
 
 ## Photos of real walls
 
@@ -149,6 +196,11 @@ outer rings come again less often. Small slices go to the graphics chip together
 because each makes that frame longer. A larger one goes alone, and a test stops at 7 MiB. More slices make
 each mesh smaller. A device with fewer frames sends more in each, or the plants would come too late.
 
+In each mesh, the plants near the camera come first. `draw_order.rs` draws all plants after the houses and
+before the ground. So the graphics chip skips most of what is hidden. In a picture
+of leaves, the shader stops at the empty parts before it works out the light. With several samples in a
+pixel, the engine does not do that itself.
+
 | Level | Trees reach | Bushes reach | High grass reaches | Triangles in view with their shadows, most |
 |---|---|---|---|---|
 | Least | 150 m | 51 m | 51 m | 15,500 |
@@ -157,8 +209,10 @@ each mesh smaller. A device with fewer frames sends more in each, or the plants 
 | Strong | 441 m | 199 m | 199 m | 360,000 |
 | Full | 793 m | 309 m | 309 m | 1,250,000 |
 
-A tuft of high grass near the camera opens to all sides like a cone. It is as full from above as
-from the side. Farther away it is one flat picture. The ground under it is green too, without any
+A tuft of high grass near the camera opens to all sides. It is as full from above as from the side.
+Each of its pictures has a foot of its own, and the blades in it start narrow and arch out. The low
+grass and the lawns are built the same way: no two pictures cross, or they would be an X from above.
+Farther away it is one flat picture. The ground under it is green too, without any
 triangles: `weeds::planted` tells the ground where short grass grows, and that includes all high grass.
 
 Nothing appears at once. The mesh holds a copy of each plant for each step of detail, and each copy says

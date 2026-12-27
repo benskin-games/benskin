@@ -14,6 +14,7 @@ use benskin::{
     finish::ModelDetail,
     first_start::FirstStartPlugin,
     fullscreen::{Fullscreen, FullscreenPlugin},
+    gear_view::GearShiftPlugin,
     ground::Shape,
     headlamp::HeadlampSwitch,
     hud::{HintWordsPlugin, HudPlugin},
@@ -64,12 +65,15 @@ mod bike_plate;
 mod controls;
 mod dashboard;
 mod first_start;
+mod gears;
 mod lamp_and_seat;
 mod map;
 mod page;
 mod picture_mode;
 mod pull;
 mod screen;
+mod sharpness;
+mod stand;
 mod town_name;
 mod turbo;
 
@@ -113,7 +117,7 @@ fn fill(mut app: App, tier: MemoryStore, map: MemoryStore, asks: bool) -> App {
             LookPlugin::new(MemoryStore::default()),
             QualityPlugin::new(tier),
             SettingsPlugin::new(MemoryStore::default()),
-            (SettingsPagePlugin, LampButtonPlugin, TurboButtonPlugin),
+            (SettingsPagePlugin, LampButtonPlugin, TurboButtonPlugin, GearShiftPlugin),
             HintWordsPlugin,
             MiniMapPlugin::new(map),
             (MoneyPlatePlugin, BikePlatePlugin),

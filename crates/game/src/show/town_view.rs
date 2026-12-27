@@ -25,7 +25,7 @@ use crate::{
     patch::{self, Lying, PatchPlugin},
     purse::{self, Kiosk},
     quality::{self, QualityChoice},
-    sky,
+    roof_garden, sky,
     town::{Beside, Built, Edition, Parked, Placed},
     town_detail::{Better, Grade, improve},
     town_look::Look,
@@ -40,6 +40,7 @@ mod cloth;
 mod coarse;
 mod copies;
 mod crowns;
+mod dusty;
 mod facades;
 mod far;
 mod far_groups;
@@ -67,7 +68,7 @@ pub(crate) use alone::Alone;
 use bridges::Wholes;
 pub use far::FarTown;
 use far::{FarTowns, far_range, region};
-pub(crate) use far_groups::{FarShapes, Together};
+pub(crate) use far_groups::{FarShapes, Tallest, Together};
 pub use loading::Loading;
 use looks::Looks;
 pub(crate) use mipmaps::with_smaller_copies;
@@ -94,7 +95,7 @@ impl Plugin for TownViewPlugin {
             .init_resource::<Better>()
             .init_resource::<Veil>()
             .init_resource::<pictures::Pictures>()
-            .add_plugins((FinishPlugin, PatchPlugin, facades::add_to))
+            .add_plugins((FinishPlugin, PatchPlugin, facades::add_to, roof_garden::add_to))
             .makes_ahead::<loading::Stands>()
             .on_each_map(MapStage::Now, || (loading::list, veil::close.run_if(not(rides_over))))
             .add_systems(
@@ -146,6 +147,8 @@ struct Rolling<Part> {
     frame: Part,
     /// The wheel of the left side. The one of the right side is the same, turned around.
     wheel: Part,
+    /// The only wheel in front, of a vehicle that has three.
+    front: Option<Part>,
     /// The middle of each wheel.
     at: Vec<Vec3>,
     /// The glass of its lamps while they shine.
@@ -156,10 +159,15 @@ struct Rolling<Part> {
 impl Rolling<Mesh> {
     /// The same with a handle in place of each mesh.
     fn kept(self, mut keep: impl FnMut(Mesh) -> Handle<Mesh>) -> Rolling<Handle<Mesh>> {
-        let Self { frame, wheel, at, glass, lamps } = self;
-        Rolling { frame: keep(frame), wheel: keep(wheel), at, glass: keep(glass), lamps }
+        let Self { frame, wheel, front, at, glass, lamps } = self;
+        let front = front.map(&mut keep);
+        Rolling { frame: keep(frame), wheel: keep(wheel), front, at, glass: keep(glass), lamps }
     }
 }
+
+/// The only wheel in front.
+#[derive(Component)]
+struct InFront;
 
 /// One of the three looks of something: 0 is the whole model.
 #[derive(Component)]
@@ -249,10 +257,11 @@ fn dress(
                     place,
                 ));
                 // The far look has plain colours in its corners, except that of goods on the ground.
+                let mossy = looks.mossy.get(&look).filter(|_| detail < 2);
                 match textured.filter(|_| detail < 2 || look.is_spread_goods()) {
                     Some(paint) => thing.insert(MeshMaterial3d(paint.clone())),
                     None if look.is_plant() => looks.plants.put_on(&mut thing, look, detail == 2),
-                    None => thing.insert(MeshMaterial3d(looks.paint.clone())),
+                    None => thing.insert(MeshMaterial3d(mossy.unwrap_or(&looks.paint).clone())),
                 };
             }
             crowns::put(look, &looks, level, thing);
@@ -264,19 +273,23 @@ fn dress(
                 ));
             }
             let wheels = rolling.zip(textured).into_iter();
-            for (wheel, paint, &at) in
-                wheels.flat_map(|(it, paint)| it.at.iter().map(move |at| (&it.wheel, paint, at)))
+            for (rolling, paint, &at) in
+                wheels.flat_map(|(it, paint)| it.at.iter().map(move |at| (it, paint, at)))
             {
+                let front = rolling.front.as_ref().filter(|_| at.x == 0.0);
                 let around = Quat::from_rotation_y(if at.x > 0.0 { 0.0 } else { PI });
-                thing.spawn((
+                let mut thing = thing.spawn((
                     Detail(0),
                     Wheel,
                     Streamed,
-                    Mesh3d(wheel.clone()),
+                    Mesh3d(front.unwrap_or(&rolling.wheel).clone()),
                     MeshMaterial3d(paint.clone()),
                     range(look, 0, level, drives),
                     Transform::from_translation(at).with_rotation(around),
                 ));
+                if front.is_some() {
+                    thing.insert(InFront);
+                }
             }
             if let Some(rolling) = rolling {
                 thing.spawn((

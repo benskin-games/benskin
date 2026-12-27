@@ -3,17 +3,23 @@
 //!
 //! It takes the spirit of the real town and is no copy of it. `scripts/town/mbouda.py` draws its
 //! streets. The market lies between the main street and the street behind it. The road of the other
-//! towns comes in over a brook, between bananas. The other way out climbs the high plateau.
+//! towns comes in over the great river, between bananas. Five brooks cut the valleys around the centre.
+//! The way over the high plateau leads down to the town on the lake.
+
+use std::sync::LazyLock;
 
 use super::{Area, Field, Gate, Plan, Point, Region, Standing, Zone, drawn};
 use crate::{
-    map::{BuildingKind, BumpKind, Crop, Hill, Layout, Place, PlaceKind, SpeedBump},
+    map::{self, BuildingKind, BumpKind, Crop, Land, Layout, Place, PlaceKind, SpeedBump},
     soil::Soil,
-    water::River,
 };
 
 /// Every street, as `scripts/town/export.py` wrote it.
 const STREETS: &str = include_str!("../../../../../data/towns/mbouda.toml");
+
+/// Its ridges and valleys, and the brooks in them.
+const LAND: &str = include_str!("../../../../../data/relief/market-town.toml");
+static GROUND: LazyLock<Option<Land>> = LazyLock::new(|| Land::drawn(LAND).ok());
 
 /// The quarters in the west, on red clay.
 const WEST: Area = Area { low: (-910.0, -840.0), high: (-90.0, 300.0) };
@@ -27,36 +33,8 @@ const EAST: Area = Area { low: (290.0, -840.0), high: (950.0, 780.0) };
 /// Where the road from the mountain town comes in, and the corner after it.
 const GATE: [Point; 2] = [(928.0, 322.0), (870.0, 339.0)];
 
-/// The brook with the bananas. It is too deep to ride through. It is the start of the great river, and
-/// flows to the village in the forest.
-const BROOK: [Point; 12] = [
-    (758.0, 840.0),
-    (805.0, 620.0),
-    (742.0, 480.0),
-    (772.0, 330.0),
-    (828.0, 180.0),
-    (890.0, 30.0),
-    (838.0, -130.0),
-    (850.0, -270.0),
-    (762.0, -400.0),
-    (790.0, -560.0),
-    (738.0, -720.0),
-    (800.0, -880.0),
-];
-/// The small one in the west. One can walk through it.
-const SMALL_BROOK: [Point; 11] = [
-    (-940.0, -330.0),
-    (-800.0, -338.0),
-    (-690.0, -250.0),
-    (-712.0, -110.0),
-    (-668.0, 20.0),
-    (-712.0, 160.0),
-    (-668.0, 300.0),
-    (-600.0, 420.0),
-    (-632.0, 560.0),
-    (-560.0, 690.0),
-    (-610.0, 840.0),
-];
+/// Where the road to the town on the lake leaves, over the high plateau, and the corner before it.
+const TO_THE_LAKE: [Point; 2] = [(-565.0, -812.0), (-548.0, -778.3)];
 
 /// The four lanes of the market, along the main street.
 const LANES: [f32; 4] = [63.0, 113.0, 163.0, 213.0];
@@ -171,22 +149,16 @@ pub(super) fn plan() -> Plan {
         bumps: [130.0, 15.0, -75.0]
             .map(|z| SpeedBump { kind: BumpKind::Laid, at: (0.0, z), ahead: (0.0, 1.0) })
             .to_vec(),
-        gates: vec![Gate::new(GATE[0], GATE[1], Region::SecondRoad)],
+        gates: vec![
+            Gate::new(GATE[0], GATE[1], Region::SecondRoad),
+            Gate::new(TO_THE_LAKE[0], TO_THE_LAKE[1], Region::LakeTown),
+        ],
         lanes,
         kiosk: Some((16.0, 90.0)),
         workshop: Some((-16.0, -85.0)),
-        // The high plateau, and two backs of land in the south.
-        hills: vec![
-            Hill { middle: (-110.0, -650.0), radius: 165.0, height: 11.0 },
-            Hill { middle: (430.0, -640.0), radius: 170.0, height: 9.0 },
-            Hill { middle: (-250.0, 610.0), radius: 145.0, height: 8.0 },
-            Hill { middle: (420.0, 610.0), radius: 145.0, height: 9.0 },
-        ],
-        land: None,
-        rivers: vec![
-            River::through(&BROOK, 2.4, 1.6, 2.6),
-            River::through(&SMALL_BROOK, 1.0, 0.35, 3.7),
-        ],
+        hills: Vec::new(),
+        land: GROUND.clone(),
+        rivers: map::brooks(LAND).unwrap_or_default(),
     }
 }
 

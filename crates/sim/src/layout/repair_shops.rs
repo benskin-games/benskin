@@ -59,6 +59,13 @@ const SLOPE_TOWN: [Standing; 2] = [
     shop((-255.4, -402.9), (0.9303, 0.3667)),
 ];
 
+/// On firm land: beside the road to Grand Tchop, west of the market, and where the boardwalks start.
+const LAKE_TOWN: [Standing; 3] = [
+    shop((-20.5, -447.9), (0.9409, -0.3388)),
+    shop((-310.8, -250.9), (0.1221, 0.9925)),
+    shop((10.4, 53.0), (-1.0, 0.0)),
+];
+
 const fn shop(at: Point, towards: Point) -> Standing {
     Standing { kind: BuildingKind::RepairShop, at, towards }
 }
@@ -73,6 +80,7 @@ pub(super) fn standing(region: Region) -> &'static [Standing] {
         Region::MarketTown => &MARKET_TOWN,
         Region::ForestVillage => &[],
         Region::SlopeTown => &SLOPE_TOWN,
+        Region::LakeTown => &LAKE_TOWN,
     }
 }
 

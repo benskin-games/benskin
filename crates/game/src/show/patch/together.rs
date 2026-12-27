@@ -14,7 +14,7 @@ use bevy::{
     transform::TransformSystems,
 };
 
-use crate::{mirror::not_mirrored, travel::Stays};
+use crate::{mirror::not_mirrored, redraw::Redraw, travel::Stays};
 
 use super::Patches;
 
@@ -38,7 +38,8 @@ pub(crate) struct Lying {
 /// Draws every [`Lying`].
 pub(super) fn plugin(app: &mut App) {
     // After everything has its place for this frame, or a patch would trail behind its rider.
-    app.add_systems(PostStartup, prepare)
+    app.add_message::<AssetEvent<Mesh>>()
+        .add_systems(PostStartup, prepare)
         .add_systems(PostUpdate, draw.after(TransformSystems::Propagate));
 }
 
@@ -138,7 +139,7 @@ impl From<Corners> for Mesh {
 fn draw(
     camera: Single<&Transform, crate::mirror::Eye>,
     lying: Query<(Entity, &Lying, &GlobalTransform, &InheritedVisibility)>,
-    mut meshes: ResMut<Assets<Mesh>>,
+    mut redraw: Redraw,
     mut all: Query<(&mut Together, &Mesh3d, &mut Visibility)>,
 ) {
     for (mut together, drawn, mut visibility) in &mut all {
@@ -171,7 +172,7 @@ fn draw(
         let mut corners = Corners::default();
         for (&entity, &(place, reach)) in &near {
             let Ok((_, patch, ..)) = lying.get(entity) else { continue };
-            if let Some(shape) = meshes.get(&patch.mesh) {
+            if let Some(shape) = redraw.get(&patch.mesh) {
                 corners.add(shape, &place.compute_transform(), reach);
             }
         }
@@ -179,9 +180,7 @@ fn draw(
         if corners.order.is_empty() {
             continue;
         }
-        let mesh = corners.into();
-        // The handle is ours, so the mesh is always there.
-        let _ = meshes.insert(drawn.id(), mesh);
+        redraw.put(drawn, corners.into());
     }
 }
 

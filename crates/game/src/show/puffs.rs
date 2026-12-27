@@ -11,7 +11,7 @@ use benskin_sim::relief::Surface;
 use bevy::prelude::*;
 
 use crate::{
-    bike::{self, Bike, Motorbike},
+    bike::{self, Bike, Fitted, Motorbike},
     cars::Car,
     ground::{Shape, Town},
     knock::Knocked,
@@ -81,6 +81,7 @@ impl Plugin for PuffsViewPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<Puffs>()
             .init_resource::<Seeds>()
+            .add_message::<AssetEvent<Mesh>>()
             .register_required_components::<Motorbike, WetTyres>()
             .register_required_components::<Car, WetTyres>()
             .add_systems(Startup, prepare)
@@ -118,7 +119,7 @@ fn blow(
     time: Res<Time>,
     (air, wetness, shape, town): (Res<Air>, Res<Wetness>, Res<Shape>, Res<Town>),
     camera: Single<&Transform, Eye>,
-    bikes: Query<(&Transform, &LinearVelocity), With<Motorbike>>,
+    bikes: Query<(&Transform, &LinearVelocity, Option<&Fitted>), With<Motorbike>>,
     (waters, mut stirs): (Waters, MessageReader<Stirs>),
     mut puffs: ResMut<Puffs>,
 ) {
@@ -153,12 +154,12 @@ fn blow(
             puffs.kick(Vec3::new(at.x, level, at.y), strength, muddy);
         }
     }
-    for (bike, velocity) in &bikes {
+    for (bike, velocity, fitted) in &bikes {
         let share = thrown_at(velocity.length());
         if share == 0.0 || bike.translation.distance(camera.translation) > WHEELS_SEEN {
             continue;
         }
-        let wheel = bike.translation - bike::heading(bike) * (bike::WHEELBASE / 2.0);
+        let [_, wheel] = bike::wheels(bike, bike::kind_of(fitted));
         let ground = on_the_ground(wheel.xz());
         if bike.translation.y - ground.y > IN_THE_AIR {
             continue;

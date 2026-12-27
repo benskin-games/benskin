@@ -12,7 +12,7 @@ repository and its tools, which include Blender.
    come from the same run, because they share one skeleton.
    A person or an animal also has a `-small.png` file: it is the texture that they all show.
 4. Write its line in `SOURCES.txt`, in the same folder: the file, the commit of `benskin-assets`,
-   the licence and the SHA-256.
+   the licence and the SHA-256. The detailed buildings (`building-…-fine…`) have their lines in `SOURCES-detailed.txt`.
    The driver and the bench stream their texture, so both must name the same commit: copy both.
 5. When the walk or the run of an animal or a passenger changed, write its new speed in `crates/game/src/show/walking/model.rs`.
    At that speed, its feet do not slide.

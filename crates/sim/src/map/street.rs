@@ -27,6 +27,8 @@ const LANE_SETBACK: f32 = 7.2;
 pub const HALF_PATH: f32 = 0.5;
 /// From the middle of a path through the forest to what grows beside it, without its own room.
 const PATH_SETBACK: f32 = 1.4;
+/// From the edge of a boardwalk to the houses beside it: people sit and trade there.
+const PORCH: f32 = 1.7;
 /// How far from such a path the plants of the map stand. Behind them, [`forest`](crate::forest)
 /// says what grows.
 const FOREST_PLANTS_UP_TO: f32 = 9.0;
@@ -47,6 +49,9 @@ pub struct Street {
     pub paving: bool,
     /// Whether the other streets give way to it: its road goes on through each crossroads.
     pub main: bool,
+    /// Whether it is a part of the road from one town to the next, which the state keeps smooth. Its
+    /// `quality` still says what a way over it costs.
+    pub highway: bool,
     /// From its middle to the edge of its road, in metres: [`HALF_WIDTH`], or less for a path.
     pub half_width: f32,
     /// Who lives and works there.
@@ -98,6 +103,7 @@ impl Street {
             quality,
             paving: false,
             main: false,
+            highway: false,
             half_width: HALF_WIDTH,
             life,
             lane: 0,
@@ -205,6 +211,7 @@ impl Street {
     pub(crate) fn setback(&self) -> f32 {
         match self.life {
             Life::Forest => PATH_SETBACK,
+            Life::Stilts => self.half_width + PORCH,
             _ if self.main => MAIN_SETBACK,
             Life::Crafts => LANE_SETBACK,
             _ => SETBACK,

@@ -273,12 +273,12 @@ fn light_the_glass(
     mut materials: ResMut<Assets<StandardMaterial>>,
     mut glasses: Query<&mut Glow, With<Glass>>,
 ) {
-    let emissive = STREET_LAMP.to_linear() * (GLASS_SHINES * light.lamps);
-    // The light changes with every minute, but the lamps only at dusk and at dawn.
-    if materials.get(&looks.glass).is_some_and(|glass| glass.emissive != emissive)
+    let shines = STREET_LAMP.to_linear() * (GLASS_SHINES * light.lamps);
+    // By day the light changes too, but not the lamps. Each new look of the glass takes time.
+    if materials.get(&looks.glass).is_some_and(|glass| glass.emissive != shines)
         && let Some(mut glass) = materials.get_mut(&looks.glass)
     {
-        glass.emissive = emissive;
+        glass.emissive = shines;
     }
     for mut glow in &mut glasses {
         glow.strength = light.lamps;

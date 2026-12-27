@@ -1,6 +1,6 @@
 use std::path::{Path, PathBuf};
 
-use bevy::{camera::CameraProjection, ecs::system::RunSystemOnce};
+use bevy::{camera::CameraProjection, ecs::system::RunSystemOnce, light::cascade::Cascade};
 
 use super::*;
 
@@ -106,6 +106,24 @@ fn the_water_shows_a_part_of_the_town_only_when_it_is_near_or_has_a_tower() {
 }
 
 #[test]
+fn a_far_part_of_a_town_on_a_slope_is_as_high_as_its_houses() {
+    let mut world = World::new();
+    world.init_resource::<Mirror>();
+    let mut part = |tallest: f32| {
+        let bounds = Aabb::from_min_max(Vec3::new(-65.0, 0.0, -65.0), Vec3::new(65.0, 40.0, 65.0));
+        let place = GlobalTransform::from_xyz(0.0, 0.0, -400.0);
+        world.spawn((FarTown(None), Tallest(tallest), bounds, place)).id()
+    };
+    let (houses, tower) = (part(6.0), part(58.0));
+    let mut seen = VisibleEntities::default();
+    seen.get_mut(TypeId::of::<Mesh3d>()).extend([houses, tower]);
+    let camera = world.spawn((GlobalTransform::IDENTITY, seen, UnderWater)).id();
+    world.run_system_once(save_triangles).unwrap();
+    let seen = world.get::<VisibleEntities>(camera).unwrap();
+    assert_eq!(seen.get(TypeId::of::<Mesh3d>()), [tower]);
+}
+
+#[test]
 fn the_camera_that_looks_around_sees_a_house_but_neither_the_player_nor_a_small_thing() {
     let mut world = World::new();
     world.init_resource::<Mirror>();
@@ -176,6 +194,26 @@ fn only_the_level_with_copies_leaves_the_water_out_while_the_mirrors_of_the_bike
     };
     assert!(draws_the_water(true, false) && draws_the_water(false, true));
     assert!(!draws_the_water(true, true));
+}
+
+#[test]
+fn only_the_camera_of_the_player_asks_for_shadows() {
+    let mut world = World::new();
+    let player = world.spawn(Camera3d::default()).id();
+    let small = [
+        world.spawn((Camera3d::default(), UnderWater)).id(),
+        world.spawn((Camera3d::default(), LooksAround)).id(),
+        world.spawn((Camera3d::default(), LooksBack)).id(),
+    ];
+    let step = || vec![Cascade::default(); 3];
+    let mut steps = Cascades::default();
+    steps.cascades.extend(small.into_iter().chain([player]).map(|camera| (camera, step())));
+    let sun = world.spawn(steps).id();
+    world.run_system_once(leave_out_shadows).unwrap();
+    let steps = &world.get::<Cascades>(sun).unwrap().cascades;
+    assert_eq!(steps[&player].len(), 3);
+    // The engine stops when a camera has no list at all.
+    assert!(small.iter().all(|camera| steps[camera].is_empty()));
 }
 
 #[test]

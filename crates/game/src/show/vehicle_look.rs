@@ -17,6 +17,9 @@ pub(crate) fn models(kind: VehicleKind) -> [&'static str; 2] {
         VehicleKind::Pickup => ["prop-pickup", "prop-pickup-light"],
         VehicleKind::StationWagon => ["prop-station-wagon", "prop-station-wagon-light"],
         VehicleKind::Tricycle => ["prop-tricycle", "prop-tricycle-light"],
+        VehicleKind::SandTricycle => ["prop-tricycle-sand", "prop-tricycle-sand-light"],
+        VehicleKind::GoodsTricycle => ["prop-tricycle-goods", "prop-tricycle-goods-light"],
+        VehicleKind::Keke => ["prop-keke", "prop-keke-light"],
         VehicleKind::DumpTruck => ["prop-dump-truck", "prop-dump-truck-light"],
         VehicleKind::Tanker => ["prop-tanker", "prop-tanker-light"],
     }
@@ -35,6 +38,9 @@ pub(crate) fn fine_model(kind: VehicleKind) -> &'static str {
         VehicleKind::Pickup => "prop-pickup-fine",
         VehicleKind::StationWagon => "prop-station-wagon-fine",
         VehicleKind::Tricycle => "prop-tricycle-fine",
+        VehicleKind::SandTricycle => "prop-tricycle-sand-fine",
+        VehicleKind::GoodsTricycle => "prop-tricycle-goods-fine",
+        VehicleKind::Keke => "prop-keke-fine",
         VehicleKind::DumpTruck => "prop-dump-truck-fine",
         VehicleKind::Tanker => "prop-tanker-fine",
     }
@@ -45,7 +51,9 @@ pub(crate) fn most_from_afar(kind: VehicleKind) -> [usize; 2] {
     match kind {
         VehicleKind::Truck => [1_000, 36],
         VehicleKind::Tanker | VehicleKind::DumpTruck => [800, 24],
-        VehicleKind::Tricycle => [460, 12],
+        VehicleKind::Tricycle | VehicleKind::SandTricycle => [550, 24],
+        VehicleKind::GoodsTricycle => [910, 24],
+        VehicleKind::Keke => [1_070, 36],
         VehicleKind::Bus => [670, 36],
         VehicleKind::StationWagon => [870, 36],
         VehicleKind::Minibus => [650, 36],
@@ -72,6 +80,7 @@ pub(crate) fn frame(kind: VehicleKind) -> Vec<(Vec3, Vec3, Option<Color>)> {
     const IVORY: Color = Color::srgb_u8(0xeb, 0xdf, 0xc9);
     const RUST: Color = Color::srgb_u8(0xc6, 0x3b, 0x2f);
     const ORANGE: Color = Color::srgb_u8(0xdd, 0x9a, 0x2e);
+    const SAND: Color = Color::srgb_u8(0xd9, 0xba, 0x86);
     const SKIP: Color = Color::srgb_u8(0x7c, 0x80, 0x84);
     // From its rear to its front, half its width, and from its lowest to its highest point.
     let part = |(rear, front): (f32, f32), half: f32, (low, high): (f32, f32), color| {
@@ -126,6 +135,20 @@ pub(crate) fn frame(kind: VehicleKind) -> Vec<(Vec3, Vec3, Option<Color>)> {
         ],
         // The bike in front of its load is too thin to show from far.
         VehicleKind::Tricycle => vec![part((-1.6, -0.1), 0.58, (0.64, 0.7), RUST)],
+        VehicleKind::SandTricycle => vec![
+            part((-1.6, -0.1), 0.58, (0.64, 0.7), BLUE),
+            part((-1.3, -0.35), 0.3, (0.7, 1.05), SAND),
+        ],
+        VehicleKind::GoodsTricycle => vec![
+            part((-1.6, -0.1), 0.58, (0.64, 0.7), BLUE),
+            part((-1.0, -0.35), 0.3, (0.7, 1.05), PALE),
+        ],
+        VehicleKind::Keke => vec![
+            // One sees through its doors, so nothing stands in for what is between them.
+            part((-1.05, -0.62), 0.38, (0.43, 0.6), YELLOW),
+            part((-1.1, -0.85), 0.45, (0.85, 1.45), BLACK),
+            part((-1.0, 0.2), 0.45, (1.55, 1.65), BLACK),
+        ],
         VehicleKind::DumpTruck => vec![
             part((1.65, 3.05), 0.9, (1.28, 2.44), ORANGE),
             part((-3.1, 0.85), 1.16, (1.29, 2.0), SKIP),

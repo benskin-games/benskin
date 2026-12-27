@@ -7,6 +7,7 @@ use super::Press;
 use crate::{
     busy::Mend,
     fallen_poles::RaisePole,
+    flight::StandAsked,
     kick::Kick,
     on_foot::{ChangeSeat, Steps},
     theft::Guard,
@@ -23,6 +24,7 @@ pub(super) struct BesideTheBike<'w> {
     poles: MessageWriter<'w, RaisePole>,
     washes: MessageWriter<'w, Wash>,
     steps: ResMut<'w, Steps>,
+    stands: Option<ResMut<'w, StandAsked>>,
 }
 
 impl BesideTheBike<'_> {
@@ -55,8 +57,11 @@ impl BesideTheBike<'_> {
         }
     }
 
-    /// The driver stops walking.
+    /// The driver stops walking, and sits down on the bike.
     pub(super) fn stand_still(&mut self) {
         self.steps.0 = Push::default();
+        if let Some(stands) = &mut self.stands {
+            stands.0 = false;
+        }
     }
 }

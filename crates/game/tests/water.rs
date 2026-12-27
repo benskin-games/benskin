@@ -6,14 +6,17 @@ use avian3d::prelude::*;
 use benskin::{
     SimulationPlugin,
     bike::{self, Bike, Controls},
-    deep_water::Sinks,
-    ground::Shape,
-    street,
+    bike_motion::OnStand,
+    deep_water::{LastSafe, Sinks},
+    ground::{Shape, Town},
+    on_foot::{ChangeSeat, OnFoot},
+    street, travel,
     weather::Day,
 };
 use benskin_sim::{
     grove::{Groves, Plant},
     map::Area,
+    region::Region,
     water::{Bridge, BridgeKind, LEVEL, Quay, Waters},
     weather::Sky,
 };
@@ -25,7 +28,12 @@ fn waters() -> Waters {
 
 /// The street with the bike at this place, which looks this way and rides at full throttle.
 fn riding(from: Vec2, ahead: Vec2) -> App {
+    riding_on(Region::LargeTown, from, ahead)
+}
+
+fn riding_on(region: Region, from: Vec2, ahead: Vec2) -> App {
     let mut app = App::new();
+    travel::start_on(&mut app, region);
     app.add_plugins((MinimalPlugins, TransformPlugin, SimulationPlugin))
         .insert_resource(TimeUpdateStrategy::ManualDuration(Duration::from_micros(15_625)));
     app.finish();
@@ -183,4 +191,70 @@ fn a_bike_rides_onto_the_quay_and_its_edge_stops_it() {
         let above = at.y - bike::SIZE.y / 2.0 - Quay::HEIGHT;
         assert!(above.abs() < 0.3, "{above} m above the quay at {at}");
     }
+}
+
+/// Puts the bike on the bed of a river, as someone who was nowhere safe on this map yet.
+fn sink_at(app: &mut App, at: Vec2) {
+    let bed = app.world().resource::<Shape>().0.ground(at.x, at.y);
+    let world = app.world_mut();
+    let mut bikes = world.query_filtered::<(&mut Transform, &mut LastSafe), With<Bike>>();
+    let Ok((mut bike, mut safe)) = bikes.single_mut(world) else { unreachable!("one bike") };
+    bike.translation = Vec3::new(at.x, bed + bike::SIZE.y / 2.0 + 0.05, at.y);
+    *safe = LastSafe::default();
+}
+
+/// Everyone gets out of each deep river of this map, wherever they come into it.
+fn nobody_stays_in_the_rivers_of(region: Region) {
+    let mut app = riding_on(region, Vec2::ZERO, Vec2::Y);
+    app.insert_resource(Controls::default());
+    let map = app.world().resource::<Town>().0.shown().clone();
+    let waters = &map.waters;
+    for river in waters.rivers.iter().filter(|it| !it.is_shallow()) {
+        let points = river.points();
+        // Behind a gate, the next map would take over.
+        let is_deep = |at: &&(f32, f32)| {
+            map.alone().has_ground(at.0, at.1)
+                && waters.depth(at.0, at.1) > 1.0
+                && waters.bridges.iter().all(|it| Vec2::from(it.at).distance((**at).into()) > 20.0)
+        };
+        let deep: Vec<_> = points.iter().filter(is_deep).collect();
+        for &&at in deep.iter().step_by((deep.len() / 3).max(1)) {
+            sink_at(&mut app, at.into());
+            let places = ride(&mut app, 200);
+            assert!(places.iter().any(|it| it.2), "the river does not take the bike at {at:?}");
+            let (here, _, sinks) = places[places.len() - 1];
+            let is_dry = !waters.is_near(here.x, here.z, 1.0);
+            assert!(is_dry && !sinks, "{region:?}: from {at:?}, the bike is still at {here}");
+            assert!(map.has_ground(here.x, here.z), "{region:?}: off the map at {here}");
+        }
+    }
+}
+
+#[test]
+fn nobody_stays_in_a_river_of_the_towns() {
+    for region in [Region::LargeTown, Region::MountainTown, Region::MarketTown] {
+        nobody_stays_in_the_rivers_of(region);
+    }
+}
+
+#[test]
+fn nobody_stays_in_a_river_between_the_towns() {
+    for region in [Region::FirstRoad, Region::SecondRoad, Region::ForestVillage] {
+        nobody_stays_in_the_rivers_of(region);
+    }
+}
+
+#[test]
+fn nobody_leaves_the_bike_on_the_bed_of_a_river() {
+    let (at, across) = a_place_on(&waters(), 0);
+    let mut app = riding(at - across * 20.0, across);
+    app.insert_resource(Controls::default());
+    sink_at(&mut app, at);
+    ride(&mut app, 60);
+    app.world_mut().write_message(ChangeSeat);
+    let places = ride(&mut app, 5);
+    assert!(places.iter().all(|it| it.2), "it does not sink");
+    let world = app.world_mut();
+    assert_eq!(world.query::<&OnFoot>().iter(world).count(), 0, "the driver got off in the water");
+    assert_eq!(world.query::<&OnStand>().iter(world).count(), 0, "the bike stays in the water");
 }

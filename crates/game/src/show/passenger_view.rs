@@ -40,6 +40,13 @@ const WAITS_NEAR: f32 = 15.0;
 #[derive(Component, Debug, Default)]
 pub struct Sits(Option<Body>);
 
+impl Sits {
+    /// The model, once it is there.
+    pub(crate) fn model(&self) -> Option<Entity> {
+        self.0.map(|body| body.model)
+    }
+}
+
 /// What moves in the model.
 #[derive(Debug, Clone, Copy)]
 struct Body {
@@ -217,13 +224,11 @@ pub(crate) fn sit(
     for (sits, seat, client, bike, drenched) in &clients {
         let (Some(body), Ok(moving)) = (&sits.0, bikes.get(bike.parent())) else { continue };
         let pose = moving.shown(time.overstep_fraction());
-        // A single client sits right behind the driver, so two have less room in front than behind.
-        let makes_room = seat.behind().abs() / 2.0;
         // They look towards `+z` in their file, and the bike towards `-z`.
         let seat = Transform::from_xyz(
-            0.0,
+            seat.aside(),
             pose.hop,
-            BEHIND + seat.behind() + makes_room - BETWEEN_THE_AXLES,
+            BEHIND + seat.of_the_model() - BETWEEN_THE_AXLES,
         )
         .with_rotation(Quat::from_rotation_y(PI));
         if let Ok(mut model) = models.get_mut(body.model) {

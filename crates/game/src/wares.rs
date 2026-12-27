@@ -9,6 +9,7 @@ use avian3d::prelude::*;
 use benskin_sim::{
     breakage::{falls_apart, flies_off, wood_damage, wood_shock},
     crash::Obstacle,
+    map::BuildingKind,
     shock::{Flight, flies},
 };
 use bevy::prelude::*;
@@ -270,9 +271,17 @@ fn hit_what_stands(
     }
     commands.entity(thing).despawn();
     let now = time.elapsed_secs();
+    let is_terrace = matches!(look, Look::Building(BuildingKind::Terrace, _));
     for part in look.parts() {
         if let Part::Model(name, at) = part {
-            commands.spawn(ware(name, *place, at, bike.translation, came.with_y(0.0), now));
+            let mut part =
+                commands.spawn(ware(name, *place, at, bike.translation, came.with_y(0.0), now));
+            if let Some(&Placed(kind)) = object {
+                part.insert(Look::ObjectInDetail(kind));
+            }
+            if is_terrace {
+                part.insert(Look::OffATerrace(name));
+            }
         }
     }
 }
@@ -323,11 +332,7 @@ fn lift_the_patch(
 
 #[cfg(test)]
 mod tests {
-    use benskin_sim::{
-        breakage::is_loose,
-        clutter::Clutter,
-        map::{BuildingKind, ObjectKind},
-    };
+    use benskin_sim::{breakage::is_loose, clutter::Clutter, map::ObjectKind};
 
     use super::*;
 

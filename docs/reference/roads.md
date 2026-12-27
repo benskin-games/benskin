@@ -9,6 +9,7 @@ What covers a road comes from its `Street` in `crates/sim`. What the player sees
 |---|---|---|
 | Paving stones | `Street::paving` | Interlocking stones of grey concrete, with the earth of the place in the joints and a row of concrete on each side. No line of paint |
 | Good asphalt | `quality` above 0.85 | Lines of paint, polished wheel tracks, dust along the edges and a row of concrete on each side |
+| A [highway](map.md#highways) between two towns | `Street::highway` | The same as good asphalt, everywhere and at any `quality` |
 | Worn asphalt | `quality` about 0.4 | Patches with broken edges, small slabs with earth between them, squares of new tar |
 | Earth | `quality` under 0.3 | The [earth of the place](soils.md), with wheel tracks, thin lines of tyres and pebbles |
 

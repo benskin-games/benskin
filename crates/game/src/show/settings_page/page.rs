@@ -108,6 +108,10 @@ pub struct Page {
     pub(super) places_the_map: bool,
     /// Whether the page has the row of the full screen.
     pub(super) fullscreen: bool,
+    /// Whether the page has the row of the gears.
+    pub(super) gears: bool,
+    /// Whether the page has the row of the sharpness of the picture.
+    pub(super) sharpness: bool,
     /// Whether the screen is high enough for every row.
     pub(super) high: bool,
     /// Whether the dashboard has room for the names of the towns too.
@@ -207,7 +211,7 @@ impl Page {
         self.shows == Shows::FirstStart
     }
 
-    pub(super) fn covers_the_ride(&self) -> bool {
+    pub(crate) fn covers_the_ride(&self) -> bool {
         self.shows != Shows::Ride
     }
 
@@ -262,6 +266,8 @@ impl Page {
             Row::Dashboard(_) => self.tab == Tab::Dashboard,
             Row::Volume(_) | Row::Shakes => self.tab == Tab::Sound,
             Row::Picture | Row::Relief | Row::Round => self.tab == Tab::Graphics,
+            Row::Gears => self.tab == Tab::Game && self.gears,
+            Row::Sharpness => self.tab == Tab::Graphics && self.sharpness,
             Row::Fullscreen => self.tab == Tab::Graphics && self.fullscreen,
             _ => self.tab == Tab::Game,
         }
