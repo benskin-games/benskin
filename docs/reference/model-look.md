@@ -196,6 +196,11 @@ outer rings come again less often. Small slices go to the graphics chip together
 because each makes that frame longer. A larger one goes alone, and a test stops at 7 MiB. More slices make
 each mesh smaller. A device with fewer frames sends more in each, or the plants would come too late.
 
+In each mesh, the plants near the camera come first. `draw_order.rs` draws all plants after the houses and
+before the ground. So the graphics chip skips most of what is hidden. In a picture
+of leaves, the shader stops at the empty parts before it works out the light. With several samples in a
+pixel, the engine does not do that itself.
+
 | Level | Trees reach | Bushes reach | High grass reaches | Triangles in view with their shadows, most |
 |---|---|---|---|---|
 | Least | 150 m | 51 m | 51 m | 15,500 |

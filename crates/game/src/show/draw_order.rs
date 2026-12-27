@@ -1,4 +1,5 @@
-//! Draws the ground and the distance after everything that stands on them.
+//! Draws the plants after the houses, and the ground and the distance after everything that stands on
+//! them.
 //!
 //! The ground costs the most to paint: photos of five kinds of earth, water and cracks. Bevy draws what
 //! is solid in no particular order, so the graphics chip often painted ground that a house then covered.
@@ -16,8 +17,10 @@ use bevy::{
     },
 };
 
-/// The shaders of what covers the whole picture, and their turn. All others come first.
-const LAST: [(&str, u8); 2] = [("wet.wesl", 1), ("horizon.wesl", 2)];
+/// The shaders of what is mostly hidden or covers the whole picture, and their turn. All others come
+/// first.
+const LAST: [(&str, u8); 4] =
+    [("leafy.wesl", 1), ("portrait.wesl", 2), ("wet.wesl", 3), ("horizon.wesl", 4)];
 
 /// Draws what is costly and mostly hidden at the end.
 pub struct DrawOrderPlugin;
@@ -73,18 +76,22 @@ mod tests {
     use super::*;
 
     #[test]
-    fn the_ground_comes_after_the_houses_and_the_hills_come_last() {
+    fn plants_come_after_the_houses_then_the_ground_and_the_hills_come_last() {
         let turns = ["embedded://bevy_pbr/render/pbr.wgsl", "embedded://benskin/show/finish.wesl"];
         assert_eq!(turns.map(turn), [0, 0]);
         let ground = turn("embedded://benskin/show/wet.wesl");
-        assert!(0 < ground && ground < turn("embedded://benskin/show/horizon/horizon.wesl"));
+        let plants = ["leafy.wesl", "portrait.wesl"]
+            .map(|name| turn(&format!("embedded://benskin/show/flora/{name}")));
+        assert!(0 < plants[0] && plants.is_sorted() && plants[1] < ground);
+        assert!(ground < turn("embedded://benskin/show/horizon/horizon.wesl"));
     }
 
     #[test]
     fn the_shaders_that_come_last_are_still_there() {
         let sources = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/show");
+        let folders = ["", "flora", "horizon"];
         let is_there =
-            |name: &str| sources.join(name).exists() || sources.join("horizon").join(name).exists();
+            |name: &str| folders.iter().any(|folder| sources.join(folder).join(name).exists());
         assert!(LAST.iter().all(|(name, _)| is_there(name)));
     }
 }
