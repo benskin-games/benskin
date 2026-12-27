@@ -457,8 +457,8 @@ The large town has six:
 
 ## Land
 
-The mountain town and the market town have a `Land` in `Map::land`: ridges and valleys under the whole map,
-shaped by their brooks.
+The mountain town, the market town and the village in the forest have a `Land` in `Map::land`: ridges and
+valleys under the whole map, shaped by their brooks.
 [Shape the land of a map](../how-to/shape-the-land.md) says how to make one.
 
 - The houses of a town stand up to about 70 m above each other. No street climbs by more than about 10%.
