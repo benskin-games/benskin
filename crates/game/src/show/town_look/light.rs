@@ -205,7 +205,13 @@ impl Look {
             return Reach { middle, ..super::detailed::REACH };
         }
         if self != self.plain() {
-            return super::detailed::REACH;
+            let reach = super::detailed::REACH;
+            if !self.plain().is_textured() {
+                return reach;
+            }
+            // The low things of the port and the small houses of the mosque are gone earlier.
+            let Reach { middle, .. } = self.plain().reach_from_afar(level);
+            return Reach { middle: middle.min(reach.middle), ..reach };
         }
         if self.is_spread_goods() {
             return goods_look::reach(level);

@@ -73,6 +73,8 @@ pub enum Look {
     Bridge(BridgeLook),
     /// A part of a quay.
     Quay(QuayLook),
+    /// The same part with a detailed model. Only `Look::on` gives it, for the highest level.
+    QuayInDetail(QuayLook),
     /// Where the driver deposits money.
     Kiosk,
     /// Where the driver repairs the bike.
@@ -160,7 +162,7 @@ impl Look {
             Self::Ware(part) | Self::OffATerrace(part) => wares::size_of(part),
             Self::Lamp => lamps::POLE,
             Self::Bridge(bridge) => bridge.size(),
-            Self::Quay(part) => part.size(),
+            Self::Quay(part) | Self::QuayInDetail(part) => part.size(),
             Self::Kiosk => crate::purse::KIOSK_SIZE,
             Self::Workshop => parts::WORKSHOP_SIZE.zyx(),
         }
@@ -226,7 +228,7 @@ impl Look {
             || self.is_spread_goods()
             || matches!(self, Self::Building(BuildingKind::RepairShop, _))
             || scrap::models(self).is_some()
-            || port::stands_alone(self)
+            || port::stands_alone(self.plain())
             || village::stands_alone(self)
     }
 
