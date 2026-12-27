@@ -6,12 +6,14 @@ use benskin_sim::{
 };
 use bevy::prelude::*;
 
-use super::{AfterTheScene, Scene, Stage, Unit, place::before, ready::is_ready, unit};
+use super::{
+    AfterTheScene, Scene, Stage, Unit, bike::from_the_side, place::before, ready::is_ready, unit,
+};
 use crate::{
     bike::Bike,
     client::{self, Client, Passenger},
     ground::Shape,
-    moving::Everyone,
+    moving::{Everyone, Moves},
     riders::{Traffic, Waving},
     rides::{GoesTo, Travels},
     runaway::Flees,
@@ -56,9 +58,23 @@ pub(super) const UNITS: &[Unit] = &[
         scene.kit = Kit::default().on(BikeKind::Giant);
         app.add_systems(Stage, five_more.in_set(AfterTheScene));
     }),
+    unit("three", "Three clients in the yellow tricycle", |app, scene| {
+        scene.kit = Kit::default().on(BikeKind::Keke);
+        app.add_systems(Stage, (two_more, from_the_side).in_set(AfterTheScene));
+    }),
     unit("moves", "Someone moves house, with a whole room", |app, scene| {
         brings(app, scene, Luggage::Household);
     }),
+    unit("sacks", "A trader with six full sacks in the box of the blue tricycle", |app, scene| {
+        in_the_box(app, scene, Luggage::Sacks);
+    }),
+    unit(
+        "fridge",
+        "A whole home with its fridge, in the box of the blue tricycle",
+        |app, scene| {
+            in_the_box(app, scene, Luggage::WholeHome);
+        },
+    ),
     unit("pig", "Someone brings a live pig home", |app, scene| brings(app, scene, Luggage::Pig)),
     unit("gets-off", "The client is there, pays and gets off", |app, scene| {
         sits(scene, Passenger::Businesswoman);
@@ -76,6 +92,16 @@ pub(super) const UNITS: &[Unit] = &[
         stranger(app, Passenger::ManInCap, true);
     }),
 ];
+
+/// They are on board already, with all their things, and go nowhere.
+fn in_the_box(app: &mut App, scene: &mut Scene, luggage: Luggage) {
+    scene.kit = Kit::default().on(BikeKind::Cargo);
+    sits(scene, Passenger::MarketTrader);
+    let load = move |mut commands: Commands, client: Single<Entity, With<Client>>| {
+        commands.entity(*client).insert(Moves::new(luggage, 1_000.0));
+    };
+    app.add_systems(Stage, (load, from_the_side).in_set(AfterTheScene));
+}
 
 fn sits(scene: &mut Scene, who: Passenger) {
     scene.client = Some(who);
@@ -96,6 +122,15 @@ fn waits_at(app: &mut App, passenger: Passenger, (x, z): (f32, f32)) {
         };
     app.insert_resource(Traffic { clients: 1, ..Traffic::EMPTY })
         .add_systems(Stage, stand.in_set(AfterTheScene));
+}
+
+/// They sit beside the one who is there already, and go nowhere.
+fn two_more(mut commands: Commands, bike: Single<Entity, With<Bike>>) {
+    for (number, who) in [Passenger::Grandfather, Passenger::Businesswoman].into_iter().enumerate()
+    {
+        let sits = (client::seated(who), Seat::after(number + 1), Travels::default());
+        commands.spawn((sits, ChildOf(*bike)));
+    }
 }
 
 /// They sit behind the one who is there already, and go nowhere.

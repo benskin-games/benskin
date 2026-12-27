@@ -5,7 +5,7 @@
 
 use avian3d::prelude::RigidBody;
 use benskin_sim::{
-    climb::{Climb, Side},
+    climb::{Climb, Room, Side},
     hurry::Hurry,
 };
 use bevy::prelude::*;
@@ -43,17 +43,22 @@ pub struct Climbs {
 
 impl Climbs {
     /// The driver, who stands at `walker`.
-    pub(crate) fn driver(bike: (Entity, &Transform), walker: Vec3, gets_off: bool) -> Self {
+    pub(crate) fn driver(
+        bike: (Entity, &Transform),
+        room: Room,
+        walker: Vec3,
+        gets_off: bool,
+    ) -> Self {
         let side = Side::of(seen_from(bike.1, walker).0);
         let climb = if gets_off { Climb::off } else { Climb::on };
-        Self { seat: bike.0, climb: climb(side, DRIVER_SEAT, None) }
+        Self { seat: bike.0, climb: climb(side, DRIVER_SEAT, None).around(room) }
     }
 
     /// A client, who stands at `walker`.
     pub(crate) fn client(
         (seat, who): (Entity, Option<Passenger>),
         behind: f32,
-        bike: &Transform,
+        (bike, room): (&Transform, Room),
         walker: Vec3,
         gets_off: bool,
     ) -> Self {
@@ -61,7 +66,8 @@ impl Climbs {
         let side = who.and_then(Passenger::only_side).unwrap_or(near);
         let climb = if gets_off { Climb::off } else { Climb::on };
         let hurry = who.map_or(Hurry::Ordinary, Passenger::hurry);
-        Self { seat, climb: climb(side, client::seat().z + behind, Some(hurry)) }
+        let from = room.door.unwrap_or(client::seat().z + behind);
+        Self { seat, climb: climb(side, from, Some(hurry)).around(room).as_a_client() }
     }
 
     /// How far they are on the way from their feet to the seat, or `None` while they walk.
