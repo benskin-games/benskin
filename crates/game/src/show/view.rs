@@ -25,7 +25,9 @@ use crate::{
     riders::TaxiLook,
     runaway::Runner,
     settings_page::{self, PageInput},
-    show::{hard_edges::HardEdgesPlugin, plain_film::PlainFilmPlugin},
+    show::{
+        hard_edges::HardEdgesPlugin, plain_film::PlainFilmPlugin, shared_note::SharedNotePlugin,
+    },
     sky::SkyPlugin,
     small::SmallPlugin,
     textures::TextureTier,
@@ -125,6 +127,7 @@ impl Plugin for ViewPlugin {
                 GroundPhotosPlugin,
                 HardEdgesPlugin,
                 PlainFilmPlugin,
+                SharedNotePlugin,
                 FoldsPlugin,
             ))
             .init_resource::<jolt::Jolt>()
