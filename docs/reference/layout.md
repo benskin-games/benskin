@@ -108,6 +108,7 @@ table that says which key or button does what is `crates/game/src/play/bindings.
 | Gamepad right stick | Look around |
 | Gamepad right stick, pressed | Look back behind the bike |
 | E, or the upper button of a gamepad | Get off the bike once it has stopped, and get back on beside it |
+| Q and Z, or the upper right and upper left buttons of a gamepad | Only with [manual gears](#the-gears): the next gear and the lower one. Then right on the cross kicks, down on the cross ends the day, and the overview and the picture mode have no button |
 | X, or the upper right button of a gamepad, or the button with a kicking man | [Kick an animal away](#a-kick), on foot or from the bike |
 | R, or the left button of a gamepad | On foot beside the bike, [mend a small part](#repairs-at-the-roadside) |
 | G, or the right button of a gamepad | On foot beside the bike, [pay someone to look after it](#a-parked-bike-can-be-stolen) |
@@ -308,6 +309,25 @@ and bends. The faster the bike, the wider it turns and the longer it brakes.
 
 The gears shift by themselves, and the player hears it. The other riders keep to 50 km/h. The numbers are in
 `crates/sim/src/riding.rs` and `crates/sim/src/gears.rs`. They are choices for the game, not measurements.
+
+### The gears
+
+At first the bike shifts by itself. On a computer, the player can shift: the settings have a row for it, and
+a phone does not. The number of the gear is then beside the speed. It turns yellow when the next gear pulls
+harder.
+
+| Gear | Ends at | Pulls well from |
+|---|---|---|
+| 1 | 25 km/h | 0 km/h |
+| 2 | 47 km/h | 15 km/h |
+| 3 | 72 km/h | 28 km/h |
+| 4 | 104 km/h | 43 km/h |
+| 5 | The engine and the air | 63 km/h |
+
+In a gear that fits, the engine wins a fifth more against the ground than it does by itself. The last gear
+gives nothing extra, so the top speed stays the same. In a gear that is too high, it has as little as a quarter of its
+push. A bike that is too fast for its gear slows down on its engine. There is no clutch and the engine never
+stops. A bike that stands still goes back to the first gear.
 
 ## The turbo
 
@@ -697,6 +717,7 @@ button of a gamepad goes to another one.
 | Look speed | 50% to 200% |
 | Up and down | Normal or inverted |
 | Thumbs | Normal or swapped |
+| Gears | Automatic or manual: [the gears](#the-gears). Only on a computer |
 | Controls | Opens [the overview of the controls](#the-overview-of-the-controls) |
 | Language | French or English, for this page, the words of the hints and what people say. The first start uses French |
 
@@ -1061,7 +1082,7 @@ The game draws these buttons, and the map.
 | A client who leans out of the bike | For three seconds or more before they can jump off with the fare |
 | A yellow coin | Beside a client who is there and pays at the next stop. Above a client who fled, while the player can still catch them |
 | Cash in yellow, which a thief could take, and mobile money in cream | At the top, for two seconds when the money changes, and while the bike has stopped |
-| The name of a town or a village | In a lower corner, for five seconds after the player rides into it. A road has no name, and neither have the villages along it |
+| The name of a town or a village | In a lower corner, for five seconds after the player rides into it. A road has no name, but each village along it has one. The name of such a village comes back only after the player was 30 m outside it |
 | The last change of the money, in FCFA | Under both amounts, for two seconds |
 
 ## What the player hears

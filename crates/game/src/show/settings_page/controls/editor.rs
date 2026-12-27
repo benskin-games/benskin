@@ -3,9 +3,10 @@
 use benskin_sim::story::Language;
 use bevy::{input::keyboard::KeyboardInput, prelude::*};
 
-use super::{OnControls, PARTS};
+use super::{OnControls, PARTS, part_of};
 use crate::{
     bindings::{Action, Bindings, Column, Input, PadPart, choosable, fixed, key_name, typed_name},
+    gearbox::ManualGears,
     photo::Album,
     settings::beside,
     settings_page::{Page, Press, in_language},
@@ -102,6 +103,8 @@ pub(super) struct Editor {
     pub(super) note: Note,
     /// Whether the page has room for the second key.
     pub(super) wide: bool,
+    /// Whether the player shifts the gears.
+    pub(super) gears: bool,
 }
 
 impl Default for Editor {
@@ -115,18 +118,23 @@ impl Default for Editor {
             rested: false,
             note: Note::Help,
             wide: true,
+            gears: false,
         }
     }
 }
 
 impl Editor {
+    fn actions(&self) -> &'static [Action] {
+        part_of(self.part, self.gears)
+    }
+
     /// The action that is chosen, or `None` on the button below the rows.
     pub(super) fn action(&self) -> Option<Action> {
-        PARTS[self.part].get(self.row).copied()
+        self.actions().get(self.row).copied()
     }
 
     fn turn_to(&mut self, part: usize) {
-        *self = Self { part, open: true, wide: self.wide, ..default() };
+        *self = Self { part, open: true, wide: self.wide, gears: self.gears, ..default() };
     }
 
     fn wait(&mut self) {
@@ -134,7 +142,7 @@ impl Editor {
     }
 
     fn step(&mut self, down: bool, has_photo: bool) {
-        let rows = PARTS[self.part].len() + 1;
+        let rows = self.actions().len() + 1;
         for _ in 0..2 {
             self.row = (self.row + if down { 1 } else { rows - 1 }) % rows;
             if has_photo || self.action() != Some(Action::Photo) {
@@ -160,8 +168,13 @@ impl Editor {
             _ => None,
         };
         let holder = bindings.holder(input).filter(|(other, _)| *other != action);
-        // Nobody sees the picture mode where the game does not have it.
-        let asks = holder.filter(|(other, _)| has_photo || *other != Action::Photo);
+        // Nobody sees the picture mode where the game does not have it, nor the gears of a bike that
+        // shifts by itself.
+        let asks = holder.filter(|(other, _)| match other {
+            Action::Photo => has_photo,
+            Action::GearUp | Action::GearDown => self.gears,
+            _ => true,
+        });
         self.note = match (refusal, asks) {
             (Some(refusal), _) => refusal,
             (None, Some((other, _))) if !offered => Note::Taken(input, other),
@@ -222,7 +235,7 @@ pub(super) fn edit(
     mut page: ResMut<Page>,
     mut editor: ResMut<Editor>,
     mut bindings: ResMut<Bindings>,
-    album: Option<Res<Album>>,
+    (album, gears): (Option<Res<Album>>, Res<ManualGears>),
 ) {
     use GamepadButton::{
         DPadDown, DPadLeft, DPadRight, DPadUp, East, LeftTrigger, RightTrigger, South, Start,
@@ -235,7 +248,8 @@ pub(super) fn edit(
     let mut next = *editor;
     if !page.changes_controls() || !next.open {
         presses.clear();
-        next = Editor { open: page.changes_controls(), wide: next.wide, ..default() };
+        let open = page.changes_controls();
+        next = Editor { open, wide: next.wide, gears: gears.0, ..default() };
         editor.set_if_neq(next);
         return;
     }
@@ -252,7 +266,7 @@ pub(super) fn edit(
         match *press {
             Press::TurnControls(part) if part < PARTS.len() => next.turn_to(part),
             Press::Bind(action, column) => {
-                next.row = PARTS[next.part].iter().position(|its| *its == action).unwrap_or(0);
+                next.row = next.actions().iter().position(|its| *its == action).unwrap_or(0);
                 next.column = column;
                 next.wait();
             }

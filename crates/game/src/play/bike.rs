@@ -11,13 +11,14 @@ use benskin_sim::{
     slip,
     weather::Weather,
 };
-use bevy::prelude::*;
+use bevy::{ecs::system::SystemParam, prelude::*};
 
 use crate::{
     client::Client,
     climbing::Climbs,
     deep_water::Sinks,
     footing::Footing,
+    gearbox::Gearbox,
     ground::Shape,
     ground::Town,
     hazard::Puddle,
@@ -131,6 +132,7 @@ impl Plugin for BikePlugin {
         app.init_resource::<Controls>()
             .init_resource::<Feel>()
             .init_resource::<Turbo>()
+            .init_resource::<Gearbox>()
             .add_systems(Startup, spawn.in_set(crate::Builds::Bike))
             .add_systems(FixedUpdate, (climb_back, drive, pitch).chain());
         reaction::add(app);
@@ -247,11 +249,25 @@ fn climb_back(
     }
 }
 
+/// What the player asks of the engine beside the throttle.
+#[derive(SystemParam)]
+pub(crate) struct Engine<'w> {
+    turbo: Res<'w, Turbo>,
+    gearbox: Res<'w, Gearbox>,
+}
+
+impl Engine<'_> {
+    /// How the bike rides at this speed.
+    fn drives(&self, ride: Handling, speed: f32) -> Handling {
+        self.gearbox.hold(self.turbo.push(ride), speed)
+    }
+}
+
 type Climbers<'w, 's> = Query<'w, 's, (), With<Climbs>>;
 
 pub(crate) fn drive(
-    (controls, feel, turbo, day): (Res<Controls>, Res<Feel>, Res<Turbo>, Res<Day>),
-    mut reactions: ResMut<Reactions>,
+    (controls, feel, day): (Res<Controls>, Res<Feel>, Res<Day>),
+    (engine, mut reactions): (Engine, ResMut<Reactions>),
     (time, shape): (Res<Time>, Res<Shape>),
     // Nobody drives a bike that was just hit, nor one that sinks.
     mut bikes: Query<Ridden, (WithPhysics, Without<Knocked>, Without<Sinks>)>,
@@ -292,8 +308,8 @@ pub(crate) fn drive(
         let ride = match asked {
             Some(_) => Handling::OTHERS,
             // The turbo comes first, so a bad engine weakens it too.
-            None => turbo
-                .push(feel.with(fitted.copied().unwrap_or_default(), day.weather()))
+            None => engine
+                .drives(feel.with(fitted.copied().unwrap_or_default(), day.weather()), current)
                 .with_braking(load * broken.braking())
                 .with_hands(hands_of_the_driver)
                 .with_pickup(broken.pickup() * loan.pickup())

@@ -37,7 +37,7 @@ mod village;
 mod worn;
 
 pub use bridges::BridgeLook;
-pub(crate) use dress::dress_of;
+pub(crate) use dress::{dress_of, iron_of};
 pub(crate) use floor::slab;
 pub use quays::QuayLook;
 pub use trees::Tree;
@@ -60,6 +60,8 @@ pub enum Look {
     Vehicle(VehicleKind),
     /// A part of a stall or of goods that a bike hit, by the name of its model.
     Ware(&'static str),
+    /// A part of the terrace of a bar that a bike hit. On the highest level it keeps its detailed model.
+    OffATerrace(&'static str),
     /// A street lamp, without its light.
     Lamp,
     /// A bridge.
@@ -150,7 +152,7 @@ impl Look {
                 let (length, width, height) = kind.size();
                 Vec3::new(width, height, length)
             }
-            Self::Ware(part) => wares::size_of(part),
+            Self::Ware(part) | Self::OffATerrace(part) => wares::size_of(part),
             Self::Lamp => lamps::POLE,
             Self::Bridge(bridge) => bridge.size(),
             Self::Quay(part) => part.size(),

@@ -202,6 +202,11 @@ impl Look {
         if matches!(self, Self::Detailed(..)) {
             return super::detailed::REACH;
         }
+        if matches!(self, Self::OffATerrace(_)) {
+            // A chair is too small for the reach of a house.
+            let Reach { middle, .. } = self.plain().reach_from_afar(level);
+            return Reach { middle, ..super::detailed::REACH };
+        }
         if self.is_spread_goods() {
             return goods_look::reach(level);
         }

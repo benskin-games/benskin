@@ -6,6 +6,8 @@ use super::{
 };
 use crate::region::Region;
 
+mod villages;
+
 #[test]
 fn the_versions_of_a_joke_follow_each_other() {
     let jokes = PASSENGERS[0].jokes;

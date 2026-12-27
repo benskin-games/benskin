@@ -4,7 +4,10 @@
 //! between two towns. A road leaves its map at a [`Gate`]. On the other side of it, the rider comes
 //! in at the gate that leads back.
 
-use crate::map::Map;
+use crate::{
+    layout::regions,
+    map::{Area, Map},
+};
 
 mod texts;
 
@@ -77,6 +80,12 @@ impl Region {
         }
     }
 
+    /// The villages along this road. A town or a village that is a map of its own has none.
+    #[must_use]
+    pub fn villages(self) -> &'static [RoadVillage] {
+        regions::villages(self)
+    }
+
     /// What the player can expect there.
     #[must_use]
     pub fn kind(self) -> RegionKind {
@@ -106,6 +115,15 @@ impl Region {
     pub fn leads(self, from: Self, town: Self) -> bool {
         self == town || self.town_after(from) == Some(town)
     }
+}
+
+/// A small village that a road goes through, on the map of that road.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct RoadVillage {
+    /// The same in every language, and never the name of a real place, as [`Region::name`].
+    pub name: &'static str,
+    /// Its ground.
+    pub area: Area,
 }
 
 /// What kind of map it is. Each one promises other things: see the tests of this module.
