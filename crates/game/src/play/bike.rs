@@ -292,13 +292,13 @@ pub(crate) fn drive(
     ) in &mut bikes
     {
         let broken = damage.map(|damage| damage.0).unwrap_or_default();
-        let loan = lent.map(|lent| lent.0).unwrap_or_default();
         let forward = heading(transform);
         let right = *transform.right();
         let current = velocity.dot(forward);
         let Vec3 { x, z, .. } = transform.translation;
         // The other riders all ride the usual bike.
         let kind = fitted.map(|fitted| fitted.0.rides()).unwrap_or_default();
+        let loan = lent.map(|lent| lent.0.on(kind)).unwrap_or_default();
         let grip = kind.bites(ground.grip(transform.translation));
         friction.set_if_neq(rubbing(grip));
         let ride = match asked {

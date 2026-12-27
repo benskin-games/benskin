@@ -20,7 +20,7 @@ use crate::{
     figure::bike_and_rider,
     ground::Shape,
     officers::OfficersPlugin,
-    police::{BESIDE, Check},
+    police::Check,
     rider_models::{Bikes, NEAR, RiderKind, STRAIGHT},
     riders_view::{BIKE_COLORS, LIGHT, SIGNAL_GLOW, round_light},
     view::CREAM,
@@ -125,7 +125,7 @@ fn park(
             continue;
         }
         let Some(bike) = bikes.painted(entity.index_u32() as usize) else { continue };
-        let x = BESIDE * check.side();
+        let x = check.beside() * check.side();
         let place = Transform::from_xyz(x, height(&shape, line, x, GETAWAY), GETAWAY)
             .with_rotation(Model::Accomplice.ahead());
         let bike = (Name::new("Getaway bike"), place, Visibility::default(), children![bike]);

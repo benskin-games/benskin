@@ -1,5 +1,5 @@
 //! From `Level::Strong` up, smooth things mirror the real street: a small camera next to the player
-//! draws one side of the picture in each frame, all around.
+//! draws one side of the picture at a time, all around.
 //!
 //! The soft copies for rough things stay painted.
 
@@ -45,6 +45,10 @@ const SIDES: [(u32, Vec3, Vec3); 6] = [
     (2, Vec3::Y, Vec3::Z),
     (3, Vec3::NEG_Y, Vec3::NEG_Z),
 ];
+
+/// It draws no more sides than this in a second: a fast computer would draw the street again for a
+/// difference that nobody sees.
+const SIDES_A_SECOND: f32 = 60.0;
 
 /// The small camera that looks around for smooth things.
 #[derive(Component)]
@@ -105,13 +109,35 @@ fn spawn(commands: &mut Commands, seen: Handle<Image>) {
 
 type Around = (With<LooksAround>, Without<crate::bike::Bike>, Without<crate::on_foot::OnFoot>);
 
+/// The side whose turn it is, and the time since the last one, in shares of a turn.
+#[derive(Default)]
+struct Turn {
+    side: usize,
+    waited: f32,
+}
+
+impl Turn {
+    /// The next side, when it is time for it.
+    fn next(&mut self, seconds: f32) -> Option<(u32, Vec3, Vec3)> {
+        self.waited += seconds * SIDES_A_SECOND;
+        // A frame that comes a hair early must not wait for the one after it.
+        if self.waited < 0.95 {
+            return None;
+        }
+        self.waited = (self.waited - 1.0).clamp(0.0, 1.0);
+        self.side = (self.side + 1) % SIDES.len();
+        Some(SIDES[self.side])
+    }
+}
+
 /// Turns the camera to the next side, and tells the graphics chip where that side goes.
 fn look_around(
     mut commands: Commands,
     (chip, tier): (Option<Res<RenderAdapter>>, Option<Res<QualityChoice>>),
     (bounce, images): (Option<Res<Bounce>>, Option<ResMut<Assets<Image>>>),
     (street, player, eye): (Res<StreetLight>, Player, Query<(), Eye>),
-    (mut side, mut turn): (ResMut<Side>, Local<usize>),
+    (mut side, mut turn): (ResMut<Side>, Local<Turn>),
+    time: Res<Time<Real>>,
     mut camera: Query<(&mut Transform, &mut Camera), Around>,
 ) {
     let (Some(bounce), Some(mut images)) = (bounce, images) else { return };
@@ -126,16 +152,14 @@ fn look_around(
         side.picture = Some(bounce.mirrored.clone());
         return;
     };
-    if camera.is_active != is_on {
-        camera.is_active = is_on;
+    let next = if is_on { turn.next(time.delta_secs()) } else { None };
+    if camera.is_active != next.is_some() {
+        camera.is_active = next.is_some();
     }
-    side.now = None;
-    if is_on {
-        *turn = (*turn + 1) % SIDES.len();
-        let (number, ahead, up) = SIDES[*turn];
+    side.turn_to(is_on, next.map(|(number, ..)| number));
+    if let Some((_, ahead, up)) = next {
         let from = player.place().translation + Vec3::Y * HIGH;
         *place = Transform::from_translation(from).looking_to(ahead, up);
-        side.now = Some(number);
         side.share = 1.0 / shiny::ground(&street);
     }
 }
@@ -153,6 +177,19 @@ mod tests {
                 let read = shiny::direction(number, right, down) * Vec3::new(1.0, 1.0, -1.0);
                 assert!(seen.distance(read) < 1e-5, "side {number}: {seen} is not {read}");
             }
+        }
+    }
+
+    #[test]
+    fn a_fast_computer_draws_no_more_sides_than_one_with_60_frames_a_second() {
+        let in_a_second = |frames: u16| {
+            let mut turn = Turn::default();
+            let step = 1.0 / f32::from(frames);
+            (0..frames).filter(|_| turn.next(step).is_some()).count()
+        };
+        for (frames, sides) in [(30, 30), (60, 60), (144, 60), (200, 60)] {
+            let drawn = in_a_second(frames);
+            assert!(drawn.abs_diff(sides) <= 1, "{frames} frames: {drawn} sides");
         }
     }
 

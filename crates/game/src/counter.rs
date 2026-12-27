@@ -4,6 +4,7 @@
 
 use avian3d::prelude::*;
 use benskin_sim::{
+    Outcome,
     parts::Broken,
     shop::{self, Item, Kit},
     tariffs::Tariffs,
@@ -41,12 +42,13 @@ pub enum Goods {
 
 impl Goods {
     /// Everything, in the order of the screen.
-    pub const ALL: [Self; 5] = [
+    pub const ALL: [Self; 6] = [
         Self::Repair,
         Self::OwnBike,
         Self::Object(Item::Umbrella),
         Self::Object(Item::Padlock),
         Self::Object(Item::Finish),
+        Self::Object(Item::TrailBike),
     ];
 
     /// Whether it always shows, as a card. The others are a line, only while there is something to
@@ -107,6 +109,13 @@ impl Order {
                 *broken = Broken::default();
                 outcome
             }
+            // He has it already: he leaves on his other bike, and keeps his money.
+            Goods::Object(Item::TrailBike) if kit.has(Item::TrailBike) => {
+                *kit = kit.swapped()?;
+                Outcome { delay: tariffs.time.shop_visit, ..Outcome::default() }
+            }
+            // It waits at the scrapyard, and he never pays for a second one.
+            Goods::Object(Item::TrailBike) if loan.keeps(Item::TrailBike) => return None,
             Goods::Object(item) => shop::buy(item, self.pays, kit, wallet, tariffs).ok()?,
         };
         Some(Visit { paid: outcome.paid + outcome.repair, delay: outcome.delay })
@@ -184,7 +193,7 @@ pub(crate) fn serve(
 
 #[cfg(test)]
 mod tests {
-    use benskin_sim::parts::Part;
+    use benskin_sim::{bike_kind::BikeKind, parts::Part};
 
     use super::*;
 
@@ -222,5 +231,39 @@ mod tests {
         assert_eq!(bike, OnTheBike { kit: waits, ..OnTheBike::default() });
         assert_eq!(wallet.cash, 90_000 - tariffs.theft.buy_back);
         assert_eq!(order.fill(&mut bike, &mut wallet, &tariffs), None);
+    }
+
+    #[test]
+    fn nobody_pays_twice_for_a_trail_bike_that_waits_at_the_scrapyard() {
+        let tariffs = Tariffs::shipped().unwrap();
+        let rich = Wallet { cash: 900_000, mobile: 0 };
+        let (mut bike, mut wallet) = (OnTheBike::default(), rich);
+        bike.kit = Kit::default().with(Item::TrailBike);
+        bike.loan.lose_the_bike(&mut bike.kit, &mut wallet, &tariffs);
+        let before = wallet.cash;
+        let mut fill =
+            |goods| Order { goods, pays: Pays::Cash }.fill(&mut bike, &mut wallet, &tariffs);
+        let trail = Goods::Object(Item::TrailBike);
+        assert_eq!(fill(trail), None);
+        assert!(fill(Goods::OwnBike).is_some());
+        assert_eq!(fill(trail).map(|visit| visit.paid), Some(0), "he swaps his two bikes again");
+        assert_eq!(wallet.cash, before - tariffs.theft.buy_back);
+    }
+
+    #[test]
+    fn a_driver_with_two_bikes_swaps_them_for_nothing_without_any_money() {
+        let tariffs = Tariffs::shipped().unwrap();
+        let order = Order { goods: Goods::Object(Item::TrailBike), pays: Pays::Cash };
+        let price = tariffs.shop.trail_bike;
+        let (mut bike, mut wallet) = (OnTheBike::default(), Wallet { cash: price, mobile: 0 });
+        assert_eq!(
+            order.fill(&mut bike, &mut wallet, &tariffs).map(|visit| visit.paid),
+            Some(price)
+        );
+        for kind in [BikeKind::Taxi, BikeKind::Trail] {
+            assert_eq!(order.price_now(bike, wallet, &tariffs), Some(0));
+            assert!(order.fill(&mut bike, &mut wallet, &tariffs).is_some());
+            assert_eq!((bike.kit.rides(), wallet), (kind, Wallet::default()));
+        }
     }
 }

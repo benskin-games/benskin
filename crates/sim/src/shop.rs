@@ -20,11 +20,13 @@ pub enum Item {
     Padlock,
     /// A luxurious finish.
     Finish,
+    /// A second bike for the bad roads. The driver swaps it for the taxi at the counter.
+    TrailBike,
 }
 
 impl Item {
     /// Every object sold at the counter.
-    pub const ALL: [Self; 3] = [Self::Umbrella, Self::Padlock, Self::Finish];
+    pub const ALL: [Self; 4] = [Self::Umbrella, Self::Padlock, Self::Finish, Self::TrailBike];
 
     /// Price of the object, in FCFA.
     #[must_use]
@@ -33,6 +35,7 @@ impl Item {
             Self::Umbrella => tariffs.umbrella,
             Self::Padlock => tariffs.padlock,
             Self::Finish => tariffs.finish,
+            Self::TrailBike => tariffs.trail_bike,
         }
     }
 }
@@ -43,6 +46,7 @@ pub struct Kit {
     umbrella: bool,
     padlock: bool,
     finish: bool,
+    trail_bike: bool,
     rides: BikeKind,
 }
 
@@ -54,16 +58,18 @@ impl Kit {
             Item::Umbrella => self.umbrella,
             Item::Padlock => self.padlock,
             Item::Finish => self.finish,
+            Item::TrailBike => self.trail_bike,
         }
     }
 
-    /// The kit with the object added.
+    /// The kit with the object added. The driver leaves the shop on a new bike.
     #[must_use]
     pub fn with(mut self, item: Item) -> Self {
         match item {
             Item::Umbrella => self.umbrella = true,
             Item::Padlock => self.padlock = true,
             Item::Finish => self.finish = true,
+            Item::TrailBike => (self.trail_bike, self.rides) = (true, BikeKind::Trail),
         }
         self
     }
@@ -78,6 +84,16 @@ impl Kit {
     #[must_use]
     pub fn on(self, rides: BikeKind) -> Self {
         Self { rides, ..self }
+    }
+
+    /// The same things on the other bike of the driver, or `None` when he has only one.
+    #[must_use]
+    pub fn swapped(self) -> Option<Self> {
+        let other = match self.rides {
+            BikeKind::Taxi => BikeKind::Trail,
+            BikeKind::Trail => BikeKind::Taxi,
+        };
+        self.trail_bike.then(|| self.on(other))
     }
 
     /// Whether an umbrella is open over the driver and the client. It opens by itself in the rain,
@@ -280,5 +296,21 @@ mod tests {
         assert_eq!(Item::Umbrella.price(&tariffs.shop), tariffs.shop.umbrella);
         assert_eq!(Item::Padlock.price(&tariffs.shop), tariffs.shop.padlock);
         assert_eq!(Item::Finish.price(&tariffs.shop), tariffs.shop.finish);
+    }
+
+    #[test]
+    fn the_trail_bike_has_its_tariff_price() {
+        let tariffs = tariffs();
+        assert_eq!(Item::TrailBike.price(&tariffs.shop), tariffs.shop.trail_bike);
+    }
+
+    #[test]
+    fn the_driver_swaps_only_a_bike_that_he_bought() {
+        assert_eq!(Kit::default().swapped(), None);
+        let new = Kit::default().with(Item::Umbrella).with(Item::TrailBike);
+        assert_eq!(new.rides(), BikeKind::Trail);
+        let taxi = new.swapped().expect("he has two bikes");
+        assert_eq!((taxi.rides(), taxi.has(Item::Umbrella)), (BikeKind::Taxi, true));
+        assert_eq!(taxi.swapped(), Some(new));
     }
 }

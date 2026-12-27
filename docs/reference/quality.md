@@ -120,7 +120,7 @@ colour. Rough things, such as earth and cloth, mirror nothing. The roughness of 
 | Level | What smooth things mirror |
 |---|---|
 | Least, Light and Medium | A painted picture: the sky of the hour, houses, the ground and, at night, lamps |
-| Strong and Full | The real street around the player. A small camera draws one of six sides in each frame |
+| Strong and Full | The real street around the player. A small camera draws one of six sides in each frame, and at most 60 in a second |
 
 The real picture has no shadows, and leaves out the player and what looks small. All things
 share it, so a car far away mirrors the street of the player. A chip that cannot draw such a picture
@@ -221,8 +221,12 @@ first. So the memory to unpack them does not grow with the number of buildings. 
 A villa with the wall of its yard has up to 100,000, and so has a building longer or higher than 20 m. The tests of
 `benskin-assets` check these limits. Its light copy has 20,000, wears the same picture and shows
 up to 880 m. The graphics card gets the picture squeezed to an eighth of its size. The lists are `DETAILED` and
-`TOGETHER` in `show/town_look/detailed.rs`, and the package of
+`TOGETHER` in `show/town_look/detailed/tables.rs`, and the package of
 a phone leaves these files out.
+
+The hospital, the lycée, the ministries, the mosque and the port have detailed models as well. Their plain models
+already wear a picture, so the detailed one stands in the same place, and the houses' shader stays off it. Its light
+copy shows as far as the plain one, up to 880 m, and the low things of the port up to 500 m.
 
 What people keep beside their houses has detailed models too, such as `beside-sand-fine.glb`. One model and one
 picture of 2048 pixels hold the whole group. The list is `BESIDE` in the same file.
