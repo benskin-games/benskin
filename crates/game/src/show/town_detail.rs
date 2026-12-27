@@ -81,6 +81,8 @@ pub struct Better {
     plain: HashMap<Look, Arc<Source>>,
     copies: HashMap<(Look, Grade), Handle<Mesh>>,
     making: Vec<(Look, Grade, Steps<Mesh>)>,
+    /// Frames until the next search.
+    rest: u8,
 }
 
 impl Better {
@@ -115,11 +117,11 @@ impl Better {
     }
 
     /// Starts on the copy of the nearest of `things` that lacks one, when there is room for it. Each
-    /// thing comes with its distance. Tells whether it looked and found none.
-    fn start(&mut self, grade: Grade, things: impl Iterator<Item = (Look, f32)>) -> bool {
+    /// thing comes with its distance.
+    fn start(&mut self, grade: Grade, things: impl Iterator<Item = (Look, f32)>) {
         if self.making.len() >= at_once() || self.plain.keys().all(|look| !self.lacks(*look, grade))
         {
-            return false;
+            return;
         }
         let next = things
             .filter(|(look, _)| self.lacks(*look, grade))
@@ -131,7 +133,7 @@ impl Better {
             // On the few shared threads, the far town and the ground would wait behind it.
             self.making.push((look, grade, Steps::aside(work)));
         }
-        next.is_none()
+        self.rest = if next.is_none() { REST } else { 0 };
     }
 }
 
@@ -185,7 +187,6 @@ pub(crate) fn improve(
     looks: Query<(&Look, &GlobalTransform)>,
     camera: Query<&GlobalTransform, Eye>,
     mut details: Query<(&Detail, &ChildOf, &mut Mesh3d)>,
-    mut rest: Local<u8>,
 ) {
     let level = quality::now(choice);
     let grade = Grade::of(level, *asked);
@@ -204,15 +205,14 @@ pub(crate) fn improve(
             }
         }
     }
-    *rest = rest.saturating_sub(1);
-    if grade != Grade::Plain && *rest == 0 {
+    better.rest = better.rest.saturating_sub(1);
+    if grade != Grade::Plain && better.rest == 0 {
         let eye = camera.iter().next().map_or(Vec3::ZERO, GlobalTransform::translation);
         let things = looks.iter();
-        let found_none = better.start(
+        better.start(
             grade,
             things.map(|(look, at)| (look.on(level), at.translation().distance_squared(eye))),
         );
-        *rest = if found_none { REST } else { 0 };
     }
 }
 
