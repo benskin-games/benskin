@@ -1,8 +1,13 @@
 //! The parts of a roof that the rain falls on: moss grows there, and other plants on the moss.
 
-use bevy::prelude::*;
+use std::collections::HashMap;
 
-use super::{Soup, Triangle};
+use bevy::{
+    mesh::{Indices, VertexAttributeValues},
+    prelude::*,
+};
+
+use super::{ROOF, Soup, Triangle};
 use crate::finish::Stuff;
 
 /// A roof is higher than this, in metres: a step or a table is not one.
@@ -17,6 +22,8 @@ const OPEN: f32 = 0.5;
 const NEAR_THE_ROOF: f32 = 2.5;
 /// Moss grows on such a face when the real roof covers at least this share of it.
 const COVERED: f32 = 0.5;
+/// The same for a detailed model, whose roof has the ribs and the edges of the real one, in metres.
+const NEAR_IN_DETAIL: f32 = 0.6;
 /// From one place of a roof to the next, in metres.
 pub(crate) const PLACES_EVERY: f32 = 0.3;
 
@@ -126,6 +133,73 @@ impl Soup {
         }
         found.into_iter().flatten().filter(|it| it.1).map(|it| it.0).collect()
     }
+}
+
+/// Lets moss grow on the roof of a detailed model, which wears a picture and not the colours of its
+/// corners. `tops` are the places on the roof of the plain model of the same house. Gives back those of
+/// this one.
+pub(crate) fn weather(mesh: &mut Mesh, tops: &[Top]) -> Vec<Top> {
+    let cell = |at: Vec3| (at.xz() / PLACES_EVERY).round().as_ivec2();
+    let known: HashMap<IVec2, f32> = tops.iter().map(|top| (cell(top.at), top.at.y)).collect();
+    let is_near_the_roof = |at: &Vec3| {
+        let around = [IVec2::ZERO, IVec2::X, IVec2::Y, IVec2::NEG_X, IVec2::NEG_Y];
+        let mut heights = around.iter().filter_map(|it| known.get(&(cell(*at) + it)));
+        heights.any(|up| (up - at.y).abs() < NEAR_IN_DETAIL)
+    };
+    let Ok(triangles) = mesh.triangles() else { return Vec::new() };
+    let mut soup = Soup::flat(triangles.map(|it| (it.vertices, [1.0; 4])));
+    for triangle in &mut soup.0 {
+        // The light copy has long triangles, and something may stand on the middle of one.
+        let middle = triangle.corners.iter().sum::<Vec3>() / 3.0;
+        let places = triangle.corners.map(|corner| corner.midpoint(middle));
+        let near = places.iter().filter(|it| is_near_the_roof(it)).count();
+        triangle.is_roof = near > 1 && triangle.cross().normalize_or_zero().y > UP;
+    }
+    mark(mesh, &soup);
+    soup.tops()
+}
+
+/// Writes in the corners of a mesh which triangles are a roof. A corner between a roof and a wall
+/// becomes two, or the shader would mix them.
+fn mark(mesh: &mut Mesh, soup: &Soup) {
+    let count = mesh.count_vertices();
+    let Some(mut order) = mesh.indices().map(|it| it.iter().collect::<Vec<usize>>()) else {
+        return;
+    };
+    let mut is_on_a_wall = vec![false; count];
+    for (corners, triangle) in order.as_chunks::<3>().0.iter().zip(&soup.0) {
+        corners.iter().for_each(|&it| is_on_a_wall[it] |= !triangle.is_roof);
+    }
+    let mut colors = vec![[1.0, 1.0, 1.0, 0.0]; count];
+    let mut twins: HashMap<usize, usize> = HashMap::new();
+    let mut copied = Vec::new();
+    for (corners, triangle) in order.as_chunks_mut::<3>().0.iter_mut().zip(&soup.0) {
+        for corner in corners.iter_mut().filter(|_| triangle.is_roof) {
+            if is_on_a_wall[*corner] {
+                *corner = *twins.entry(*corner).or_insert_with(|| {
+                    copied.push(*corner);
+                    colors.push([1.0; 4]);
+                    colors.len() - 1
+                });
+            }
+            colors[*corner][3] = f32::from(ROOF);
+        }
+    }
+    for (_, values) in mesh.attributes_mut() {
+        match values {
+            VertexAttributeValues::Float32x2(all) => double(all, &copied),
+            VertexAttributeValues::Float32x3(all) => double(all, &copied),
+            VertexAttributeValues::Float32x4(all) => double(all, &copied),
+            _ => {}
+        }
+    }
+    mesh.insert_attribute(Mesh::ATTRIBUTE_COLOR, colors);
+    mesh.insert_indices(Indices::U32(order.into_iter().map(|it| it as u32).collect()));
+}
+
+fn double<Value: Copy>(all: &mut Vec<Value>, copied: &[usize]) {
+    let twins: Vec<Value> = copied.iter().map(|&it| all[it]).collect();
+    all.extend(twins);
 }
 
 #[cfg(test)]

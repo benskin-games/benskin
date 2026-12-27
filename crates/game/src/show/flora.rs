@@ -17,6 +17,7 @@ use crate::{
 };
 
 mod bark;
+mod clear;
 mod copse;
 mod crown;
 mod forest;

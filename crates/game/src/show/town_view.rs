@@ -59,6 +59,7 @@ mod parts;
 mod pictures;
 mod quays;
 mod ranges;
+mod squeeze;
 mod veil;
 
 pub(crate) use alone::Alone;
@@ -224,7 +225,7 @@ fn dress(
             continue;
         }
         let at = wholes.place_of(entity).unwrap_or(foot.translation);
-        if !drives && !far.makes_room(look, region(&town.0, at)) {
+        if !drives && !far.makes_room(look.plain(), region(&town.0, at)) {
             continue;
         }
         let place = place_of(look) * as_it_grew(look, foot.translation, &solid, &mut shapes);
@@ -246,10 +247,11 @@ fn dress(
                     place,
                 ));
                 // The far look has plain colours in its corners, except that of goods on the ground.
+                let mossy = looks.mossy.get(&look).filter(|_| detail < 2);
                 match textured.filter(|_| detail < 2 || look.is_spread_goods()) {
                     Some(paint) => thing.insert(MeshMaterial3d(paint.clone())),
                     None if look.is_plant() => looks.plants.put_on(&mut thing, look, detail == 2),
-                    None => thing.insert(MeshMaterial3d(looks.paint.clone())),
+                    None => thing.insert(MeshMaterial3d(mossy.unwrap_or(&looks.paint).clone())),
                 };
             }
             crowns::put(look, &looks, level, thing);

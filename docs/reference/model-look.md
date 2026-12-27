@@ -62,6 +62,9 @@ roof looks the same from near and from far. `moss.wesl` paints it with numbers, 
 roofs: faces that look up, higher than 1.9 m, with the sky above them. Where plain boxes stand in for a
 house from far, `Soup::weathered_like` marks the boxes that lie at the real roof.
 
+A detailed building wears a picture, so it has a material of its own with the same shader. `soup::weather`
+finds its roof from the places on the roof of the plain model.
+
 Where the moss is thick, `roof_garden.rs` plants ferns, mushrooms and grass (`flora/roof.rs`). All plants
 in a square of 48 m are one mesh, so a street costs few more draw calls. Another thread makes each mesh
 45 m before its first plant shows. The shader then brings the plants in little by little.
@@ -133,6 +136,7 @@ few numbers. The code is in `flora.rs` and `crates/game/src/show/flora`.
 | Mould, moss and missing bark | `wood.wesl` | On some trees only. It depends on the place in the world, so no two trees are the same |
 | The relief of the bark | `wood.wesl`, `carve` in `leafy.rs` | Only on a computer, from the Strong level up |
 | What the player touches | `touch.rs`, `leafy.wesl` | Grass and leaves bend away from the front wheel or the feet, and rise again within about 3 seconds |
+| Leaves before the camera | `clear.rs`, `leafy.wesl` | What covers the player goes little by little, up to 2.6 m beside the camera. Its shadow stays |
 | Whole plants from far | `portrait.rs`, `portrait.wesl` | One picture that holds each plant from six sides, and the material that turns it to the camera |
 
 Each plant grows in four steps of detail. A light level never shows the first two. `Best` and `Good` hold

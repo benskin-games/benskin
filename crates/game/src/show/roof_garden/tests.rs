@@ -65,3 +65,10 @@ fn a_roof_keeps_its_plants_when_the_next_map_takes_over() {
         assert!(corner.distance(expected) < 0.01, "{corner} is not {expected}");
     }
 }
+
+#[test]
+fn a_parasol_has_no_old_roof_and_a_detailed_house_has_one() {
+    assert!(!has_an_old_roof(Look::Building(BuildingKind::Terrace, 0)));
+    let house = Look::Building(BuildingKind::House, 0);
+    assert!(has_an_old_roof(house) && has_an_old_roof(house.on(Level::Full)));
+}

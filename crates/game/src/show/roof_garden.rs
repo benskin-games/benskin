@@ -50,10 +50,10 @@ pub(crate) fn add_to(app: &mut App) {
 }
 
 /// Whether moss may grow on this look. Nobody cleans the roof of a home, a shop or a shed. A statue, a
-/// machine and a tower of glass have no such roof.
+/// machine, a tower of glass and the parasols before a bar have no such roof.
 pub(crate) fn has_an_old_roof(look: Look) -> bool {
     use BuildingKind as Kind;
-    let Look::Building(kind, _) = look else { return false };
+    let Look::Building(kind, _) = look.plain() else { return false };
     matches!(
         kind,
         Kind::House
@@ -65,7 +65,6 @@ pub(crate) fn has_an_old_roof(look: Look) -> bool {
             | Kind::Unfinished
             | Kind::Rooms
             | Kind::TradingHouse
-            | Kind::Terrace
             | Kind::PoliceHut
             | Kind::Veranda
             | Kind::StiltHouse

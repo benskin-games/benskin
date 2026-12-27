@@ -21,6 +21,7 @@ use super::{
     veil::Veil,
 };
 use crate::{
+    finish::Finished,
     ground::{Shape, Town},
     mirror::Eye,
     quality::{self, QualityChoice},
@@ -42,7 +43,7 @@ type Batch = Steps<Vec<(Look, Made)>>;
 /// The looks that are on their way.
 #[derive(Resource, Default)]
 pub struct Loading {
-    standing: Vec<Standing>,
+    pub(super) standing: Vec<Standing>,
     needs: HashMap<Look, Need>,
     files: HashMap<Look, Files>,
     making: Option<(HashSet<Look>, Batch)>,
@@ -237,6 +238,7 @@ pub(super) fn take(
     (mut looks, mut roofs): (ResMut<Looks>, ResMut<Roofs>),
     (mut better, mut far, mut facades): (ResMut<Better>, ResMut<FarTowns>, ResMut<Facades>),
     (mut meshes, mut materials): (ResMut<Assets<Mesh>>, ResMut<Assets<StandardMaterial>>),
+    mut finished: ResMut<Assets<Finished>>,
     mut shrinking: ResMut<Shrinking>,
 ) {
     let Some((_, steps)) = &mut loading.making else { return };
@@ -257,10 +259,10 @@ pub(super) fn take(
                 }
             }
         }
-        if look.shows_from_afar() && !look.stands_alone() {
+        if look.plain().shows_from_afar() && !look.stands_alone() {
             loading.far_is_done = false;
-            far.know(look, std::mem::take(&mut made.far), time.elapsed_secs());
+            far.know(look.plain(), std::mem::take(&mut made.far), time.elapsed_secs());
         }
-        looks.know(look, made, (&mut meshes, &mut materials), &mut shrinking);
+        looks.know(look, made, (&mut meshes, &mut materials, &mut finished), &mut shrinking);
     }
 }

@@ -66,6 +66,11 @@ impl Puff {
         self.width.0 + (self.width.1 - self.width.0) * self.share().sqrt()
     }
 
+    /// Whether it gets at least this wide.
+    pub(super) fn is_wide(&self, width: f32) -> bool {
+        self.width.1 >= width
+    }
+
     /// It comes quickly and goes slowly, and never at once.
     pub(super) fn alpha_now(&self) -> f32 {
         let share = self.share();
@@ -191,7 +196,7 @@ impl Puffs {
             width: (width * 0.6, width),
             streak: 0.0,
             color: SKY_WATER,
-            alpha: 0.13,
+            alpha: 0.1,
         });
     }
 

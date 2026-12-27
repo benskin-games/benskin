@@ -99,7 +99,7 @@ fn follow_the_camera(
     (mut ends, mut added): (Local<Ends>, Local<f32>),
     mut open: ResMut<Assets<OpenWater>>,
 ) {
-    let waters = &town.0.waters;
+    let waters = &town.0.shown().waters;
     if town.is_changed() {
         *ends = Ends { meetings: waters.meetings(), mouths: waters.mouths() };
     }

@@ -43,6 +43,7 @@ mod ground_mesh;
 mod input;
 mod joined;
 mod jolt;
+mod leaps;
 mod looks;
 mod seen_ground;
 mod smooth_ground;
@@ -90,7 +91,7 @@ pub struct ViewPlugin;
 
 impl Plugin for ViewPlugin {
     fn build(&self, app: &mut App) {
-        app.add_plugins((WetPlugin, WaterPlugin, BanksViewPlugin));
+        app.add_plugins((WetPlugin, WaterPlugin, BanksViewPlugin, leaps::LeapsPlugin));
         // The game moves these 64 times a second. In between, a fast screen would show them standing
         // still. Outside the fixed steps, their `Transform` is now where the player sees them, and
         // the next step may undo whatever is written to it there.
