@@ -1,5 +1,5 @@
 //! What the player sees of the things that they fitted to the bike: an umbrella that opens in the
-//! rain and in a strong sun, and the luxurious finish.
+//! rain and only then, and the luxurious finish.
 //!
 //! Each one is a model that holds only what changes. The game loads it once the bike has it, so
 //! nothing costs memory before that. Without its model, the thing still does its work.

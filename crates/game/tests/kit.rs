@@ -106,10 +106,10 @@ fn a_bare_bike_loads_nothing_more_and_keeps_its_black_seat() {
 }
 
 #[test]
-fn the_umbrella_opens_in_the_rain_and_closes_after_it() {
+fn the_umbrella_opens_in_the_rain_and_in_no_other_weather() {
     let mut app = game(Kit::default().with(Item::Umbrella));
     for (weather, open) in
-        [(Weather::Rain, true), (Weather::Dry, false), (Weather::StrongSun, true)]
+        [(Weather::Rain, true), (Weather::Dry, false), (Weather::StrongSun, false)]
     {
         app.insert_resource(Day::under(Sky::always(weather)));
         app.update();

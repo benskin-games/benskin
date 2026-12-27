@@ -13,6 +13,7 @@ use crate::{
     look::Device,
     mini_map::SmallMapArea,
     settings_page::{Page, TITLE_FONT, riding, side},
+    stand_button,
     touch::Halves,
     travel::{CameTo, RodeInto},
     turbo_button::{bar_area, is_on_the_left},
@@ -182,10 +183,12 @@ fn place(
     }
     let screen = window.size();
     let thumbs = thumbs_need_the_corners(*device, *learned);
+    let bar_on_the_left = is_on_the_left(thumbs, *halves, &dashboard);
     let others = [
         map.map_or(Rect::default(), |map| map.0),
         bike.map_or(Rect::default(), |bike| bike.0),
-        bar_area(screen, is_on_the_left(thumbs, *halves, &dashboard)),
+        stand_button::area(*device, screen, bar_on_the_left),
+        bar_area(screen, bar_on_the_left),
         focus_view::area(screen),
     ];
     let previews = page.as_ref().is_some_and(|page| page.previews_names());

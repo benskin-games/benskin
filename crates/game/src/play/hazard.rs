@@ -17,6 +17,7 @@ use crate::{
     ground::Shape,
     noise::{self, Hears},
     parts::Obstructs,
+    springs::{Sprung, Swallowed},
     stir::Wades,
     street,
 };
@@ -118,20 +119,28 @@ pub fn goat(x: f32, z: f32) -> impl Bundle {
 }
 
 type Moving = (&'static Transform, &'static mut LinearVelocity);
+/// How it is sprung, and what the springs of the player's bike take.
+type OnSprings = (&'static Sprung, Option<&'static mut Swallowed>);
 type CalmGoat = (With<Goat>, Without<Running>);
 
-/// Only throws the bike up: landing gives the client the second jolt.
+/// Only throws the bike up, as far as its springs let it: landing gives the client the second jolt.
 fn hit_pothole(
     hit: On<CollisionStart>,
     potholes: Query<&Transform, With<Pothole>>,
-    mut bikes: Query<Moving, With<Motorbike>>,
+    mut bikes: Query<(Moving, OnSprings), With<Motorbike>>,
 ) {
     let Ok(pothole) = potholes.get(hit.collider1) else { return };
-    let Ok((bike, mut velocity)) = bikes.get_mut(hit.collider2) else { return };
+    let Ok(((bike, mut velocity), (sprung, swallowed))) = bikes.get_mut(hit.collider2) else {
+        return;
+    };
     let speed = velocity.dot(bike::heading(bike));
     // A thrown bike can fall back on the pothole it is leaving. That is not a second hit.
     if (pothole.translation - bike.translation).dot(bike::heading(bike) * speed) > 0.0 {
-        velocity.y = pothole_kick(speed);
+        let (kick, held) = sprung.0.split(pothole_kick(speed));
+        velocity.y = kick;
+        if let Some(mut swallowed) = swallowed {
+            *swallowed = Swallowed::from_a_hole(kick, held);
+        }
     }
 }
 

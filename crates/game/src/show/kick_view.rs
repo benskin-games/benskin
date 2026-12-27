@@ -12,6 +12,7 @@ use crate::{
     on_foot::OnFoot,
     on_foot_view::{BUTTON, GAP, button},
     settings_page::{KeyLetter, Page, Press, riding},
+    stand_up::stand_up,
     tumble::{self, Bones, FEET, Places, Skeleton, place_of},
     walking::Model,
 };
@@ -49,7 +50,10 @@ impl Plugin for KickViewPlugin {
         app.add_systems(Update, find_the_leg).add_systems(
             PostUpdate,
             // The foot that stands on the ground kicks from there.
-            bend.after(AnimationSystems).after(put_down).before(TransformSystems::Propagate),
+            bend.after(AnimationSystems)
+                .after(put_down)
+                .after(stand_up)
+                .before(TransformSystems::Propagate),
         );
     }
 }

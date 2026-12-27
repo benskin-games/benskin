@@ -16,6 +16,7 @@ use crate::{
     bindings::Bindings,
     look::{Device, Pad},
     settings_page::{Page, riding},
+    springs::Swallowed,
     travel::Over,
 };
 
@@ -61,15 +62,16 @@ fn motors(strength: f32) -> GamepadRumbleIntensity {
 fn shake(
     // The next map turns the bike, and nobody feels that.
     (time, over): (Res<Time>, Option<Res<Over>>),
-    velocity: Single<&LinearVelocity, With<Bike>>,
+    bike: Single<(&LinearVelocity, &Swallowed), With<Bike>>,
     (page, device): (Option<Res<Page>>, Option<Res<Device>>),
     window: Option<Single<&Window, With<PrimaryWindow>>>,
     (wanted, bindings, gamepads): (Res<Shakes>, Res<Bindings>, Query<(Entity, &Gamepad)>),
     (mut before, mut spared): (Local<Option<Vec3>>, Local<f32>),
     mut requests: MessageWriter<GamepadRumbleRequest>,
 ) {
-    let before = before.replace(velocity.0).filter(|_| over.is_none_or(|over| !over.is_changed()));
-    let jolt = velocity.distance(before.unwrap_or(velocity.0));
+    let velocity = bike.1.of_the_wheels(bike.0);
+    let before = before.replace(velocity).filter(|_| over.is_none_or(|over| !over.is_changed()));
+    let jolt = velocity.distance(before.unwrap_or(velocity));
     *spared = (*spared - time.delta_secs()).max(0.0);
     let holds = device.is_some_and(|device| *device == Device::Gamepad);
     let watches = window.is_none_or(|window| window.focused);
