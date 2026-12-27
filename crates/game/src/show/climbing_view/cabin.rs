@@ -43,7 +43,7 @@ pub(super) fn step_in<'a>(
     let turned = stands.rotation.slerp(sits.rotation, ramp(share, 0.0, 0.5));
     body.put("Hips", Transform::from_translation(hips).with_rotation(bent * turned));
 
-    // The foot on the side of the bike goes first.
+    // The foot next to the bike goes first, and the outer one follows.
     let ([near, far], _) = sides(side);
     for (limb, starts, ends) in [(far, 0.1, 0.45), (near, 0.45, 0.85)] {
         let (from, to) = (on_foot.seen(limb[2])?, seated.seen(limb[2])?);

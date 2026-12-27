@@ -36,8 +36,9 @@ client gets on, agrees on a price and gets off as on the other bikes.
 | Fine | An honest officer asks for `crowd_fine` for each client after the first |
 | Map | The small map shows where all six want to go |
 
-Strangers and people who move house still ride alone. With more than two clients on board, the counter refuses
-every other bike until enough of them got off. A torn seat on the giant keeps its shape, and only the rack bends.
+Strangers and people who move house still ride alone. The counter refuses a bike without a seat for
+everybody on board. With three clients, the giant only swaps with the kéké. With more, it swaps with none.
+A torn seat on the giant keeps its shape, and only the rack bends.
 
 ## Three clients in the kéké
 
