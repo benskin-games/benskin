@@ -20,8 +20,9 @@ const MOST_BENT: f32 = 0.16;
 /// Nor further than this share of the width of the triangle. The long and narrow edge of a wall
 /// turns towards the corner at each end, and would swell like a barrel between them.
 const MOST_OF_THE_WIDTH: f32 = 0.4;
-/// Someone with this many triangles is round already: the fine copy of a person.
-const ROUND_ALREADY: usize = 20_000;
+/// Someone with this many triangles is round already: the fine copy of a person or an animal. That of
+/// a bird has 16,000.
+const ROUND_ALREADY: usize = 15_000;
 
 /// The new corners of one triangle: on its first side, from its first corner to its second one, and
 /// so on. A side that is straight has none.
@@ -90,7 +91,7 @@ pub(crate) fn pieces(new: &NewCorners) -> Vec<[usize; 3]> {
 }
 
 /// More triangles for the round parts of a mesh from a file, with its bones and its texture. Nothing
-/// for a fine copy with bones, because many people near the camera would cost too much.
+/// for a fine copy with bones, because many people and animals near the camera would cost too much.
 pub(crate) fn rounder(mesh: &Mesh) -> Option<Mesh> {
     let corners = mesh.attribute(Mesh::ATTRIBUTE_POSITION)?.as_float3()?;
     let normals = mesh.attribute(Mesh::ATTRIBUTE_NORMAL)?.as_float3()?;
