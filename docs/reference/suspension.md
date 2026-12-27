@@ -8,13 +8,13 @@ a driver who stands on the footrests keeps the bike under control.
 The rules are in `crates/sim/src/suspension.rs`. A bike in the game holds its values in the component
 `Sprung`, and the lengths of its model in the component `Frame`.
 
-| What | The usual bike | A bike for bad roads | A scooter | The giant |
-|---|---|---|---|---|
-| The front wheel goes up and down | 8 cm and 7 cm | 15 cm and 10 cm | 8 cm and 6 cm | 8 cm and 6 cm |
-| The rear wheel goes up and down | 6 cm and 6 cm | 12 cm and 10 cm | 6 cm and 5 cm | 5 cm and 5 cm |
-| Share of a hard kick from a hole that throws the bike up | 55% | 25% | 70% | 60% |
-| Share of a jolt that a client feels | All | 70% | 125% | 110% |
-| The hardest landing that costs nothing | 4 m/s | 6.5 m/s | 3 m/s | 3.5 m/s |
+| What | The usual bike | A bike for bad roads | A scooter | The giant | The kéké | The cargo tricycle |
+|---|---|---|---|---|---|---|
+| The front wheel goes up and down | 8 cm and 7 cm | 15 cm and 10 cm | 8 cm and 6 cm | 8 cm and 6 cm | 6 cm and 5 cm | 8 cm and 6 cm |
+| The rear wheel goes up and down | 6 cm and 6 cm | 12 cm and 10 cm | 6 cm and 5 cm | 5 cm and 5 cm | 5 cm and 5 cm | 5 cm and 5 cm |
+| Share of a hard kick from a hole that throws the bike up | 55% | 25% | 70% | 60% | 55% | 55% |
+| Share of a jolt that a client feels | All | 70% | 125% | 110% | 115% | 120% |
+| The hardest landing that costs nothing | 4 m/s | 6.5 m/s | 3 m/s | 3.5 m/s | 3 m/s | 3.5 m/s |
 
 - A hole reaches the front wheel first, and the rear wheel when it gets there.
 - The brakes press the front down, and the throttle presses the back down.

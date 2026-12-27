@@ -262,7 +262,8 @@ fn lay_them(
 /// Where the patch of the player's bike lies, and how large it is.
 fn under(kind: BikeKind) -> Transform {
     let half = bike::SIZE.z * 0.62 + kind.longer() / 2.0;
-    let mut place = raised().with_scale(Vec3::new(0.55, 1.0, half));
+    let wide = if kind.balances() { 0.55 } else { kind.width() * 0.62 };
+    let mut place = raised().with_scale(Vec3::new(wide, 1.0, half));
     place.translation += Vec3::new(0.0, -bike::SIZE.y / 2.0, kind.longer() / 2.0);
     place
 }

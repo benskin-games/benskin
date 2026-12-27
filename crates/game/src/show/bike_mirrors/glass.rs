@@ -2,17 +2,19 @@
 
 use std::f32::consts::TAU;
 
+use benskin_sim::bike_kind::BikeKind;
 use bevy::{
     asset::RenderAssetUsages,
     mesh::{Indices, PrimitiveTopology},
     prelude::*,
 };
 
-/// The middle of the painted glass, from the origin of the left mirror, in metres. The model looks
-/// towards `-x`, and its left is `+z`: `scripts/bike/front.py` of `benskin-assets` builds it.
-const MIDDLE: Vec3 = Vec3::new(0.038, 0.122, 0.123);
-/// Where the left glass looks: at the driver.
-const FACES: Vec3 = Vec3::new(1.0, -0.10, -0.12);
+/// Where the painted glass of the left mirror is: its middle from the origin of its part, in metres, and
+/// where it looks, at the driver. The model looks towards `-x`, and its left is `+z`.
+type Painted = (Vec3, Vec3);
+/// `scripts/bike/front.py` of `benskin-assets` builds this one, and `scripts/keke/cab.py` the other.
+const ON_A_BIKE: Painted = (Vec3::new(0.038, 0.122, 0.123), Vec3::new(1.0, -0.10, -0.12));
+const ON_THE_TRICYCLE: Painted = (Vec3::new(-0.077, 0.040, 0.235), Vec3::new(1.0, 0.0, -0.10));
 /// From the middle to the edge, in metres: a little wider than the painted one, because the driver sees
 /// it from above. And and how much wider than high it is.
 const RADIUS: f32 = 0.055;
@@ -63,16 +65,17 @@ impl Side {
     }
 
     /// The glass, seen from the origin of its part.
-    pub(super) fn mesh(self) -> Mesh {
+    pub(super) fn mesh(self, kind: BikeKind) -> Mesh {
+        let (middle, faces) = if kind == BikeKind::Keke { ON_THE_TRICYCLE } else { ON_A_BIKE };
         let mirrored = match self {
             Self::Left => Vec3::ONE,
             Self::Right => Vec3::new(1.0, 1.0, -1.0),
         };
-        let faces = (FACES * mirrored).normalize();
+        let faces = (faces * mirrored).normalize();
         // To the right of a driver who looks at the glass.
         let right = Vec3::Y.cross(faces).normalize();
         let up = faces.cross(right);
-        let middle = MIDDLE * mirrored + faces * IN_FRONT;
+        let middle = middle * mirrored + faces * IN_FRONT;
 
         let ring = |far: f32| {
             (0..CORNERS).map(move |corner| {

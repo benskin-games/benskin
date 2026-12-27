@@ -126,6 +126,14 @@ pub(super) const UNITS: &[Unit] = &[
     unit("giant", "The long bike for six clients", |_, scene| {
         scene.kit = Kit::default().on(BikeKind::Giant);
     }),
+    unit("keke", "The yellow tricycle with a roof", |app, scene| {
+        scene.kit = Kit::default().on(BikeKind::Keke);
+        app.add_systems(Stage, from_the_side.in_set(AfterTheScene));
+    }),
+    unit("cargo", "The blue tricycle with a steel box for heavy loads", |app, scene| {
+        scene.kit = Kit::default().on(BikeKind::Cargo);
+        app.add_systems(Stage, from_the_side.in_set(AfterTheScene));
+    }),
     unit("shop", "The counter that sells other bikes and swaps them", |app, scene| {
         scene.money = 150_000;
         let stop = |mut there: MessageWriter<AtTheCounter>, mut was: Local<bool>| {
@@ -143,7 +151,7 @@ pub(super) const UNITS: &[Unit] = &[
     }),
 ];
 
-fn from_the_side(mode: Option<ResMut<CameraMode>>) {
+pub(super) fn from_the_side(mode: Option<ResMut<CameraMode>>) {
     if let Some(mut mode) = mode {
         *mode = CameraMode::ThreeQuarter;
     }
