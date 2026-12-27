@@ -13,6 +13,7 @@ use crate::{
     quality::QualityPicker,
     settings::{Spoken, beside},
     shake::Shakes,
+    smaller_picture::Sharpness,
     sound::{Group, Volumes},
     speech::in_language,
     touch::Halves,
@@ -37,10 +38,12 @@ pub(super) enum Row {
     Shakes,
     /// Who shifts, where [the build offers it](crate::gearbox::OFFERED).
     Gears,
+    /// How many of its pixels the street has. Only on a computer.
+    Sharpness,
 }
 
 impl Row {
-    pub(super) const ALL: [Self; 24] = [
+    pub(super) const ALL: [Self; 25] = [
         Self::Camera,
         Self::Picture,
         Self::Fullscreen,
@@ -66,6 +69,7 @@ impl Row {
         Self::Controls,
         Self::Shakes,
         Self::Dashboard(Item::TownName),
+        Self::Sharpness,
     ];
 
     pub(super) fn label(self, language: Language) -> &'static str {
@@ -82,6 +86,7 @@ impl Row {
             Self::Shakes => ("Vibration de la manette", "Gamepad vibration"),
             Self::Controls => ("Commandes", "Controls"),
             Self::Gears => ("Vitesses", "Gears"),
+            Self::Sharpness => ("Netteté", "Sharpness"),
             Self::Dashboard(item) => return item.label(language),
             Self::Volume(group) => return group.label(language),
         };
@@ -144,6 +149,7 @@ pub(super) struct Choices<'w> {
     detail: ResMut<'w, ModelDetail>,
     shakes: ResMut<'w, Shakes>,
     gears: ResMut<'w, ManualGears>,
+    sharpness: ResMut<'w, Sharpness>,
 }
 
 impl Choices<'_> {
@@ -168,6 +174,7 @@ impl Choices<'_> {
             Row::Controls => name("Voir", "See"),
             Row::Gears if self.gears.0 => name("Manuelles", "Manual"),
             Row::Gears => name("Automatiques", "Automatic"),
+            Row::Sharpness => format!("{}\u{a0}%", self.sharpness.0),
             Row::Dashboard(item) => self.dashboard.value(item, language),
             Row::Volume(group) => percent_of(self.volumes.of(group)),
             Row::Relief => {
@@ -211,6 +218,9 @@ impl Choices<'_> {
             Row::Round => self.detail.round = beside(&ASKED, self.detail.round, forward),
             Row::Shakes => self.shakes.0 = !self.shakes.0,
             Row::Gears => self.gears.0 = !self.gears.0,
+            Row::Sharpness => {
+                *self.sharpness = beside(&Sharpness::ALL, *self.sharpness, !forward);
+            }
             // `drive` opens its page.
             Row::Controls => {}
         }
