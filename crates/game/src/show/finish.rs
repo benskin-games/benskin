@@ -28,9 +28,9 @@ use crate::{
 /// Two faces of a round thing turn less than this from one to the next, in radians: 50 degrees.
 pub(crate) const ROUND: f32 = 0.87;
 
-/// The graphics chip keeps many models in one buffer, no larger than this, in bytes. WebGL2 allows
-/// 256 MB, and the rounder town takes more.
-const MOST_BYTES: u64 = 128 * 1024 * 1024;
+/// The graphics chip keeps many models in one buffer, no larger than this, in bytes. The models of one
+/// buffer are one thing to draw. Phones have less memory, and OpenGL on them allows no more than 256 MB.
+const MOST_BYTES: u64 = if cfg!(target_os = "android") { 128 } else { 512 } * 1024 * 1024;
 
 /// What a triangle of the town is made of. `finish.wesl` reads its number.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -99,16 +99,22 @@ pub(crate) type Finished = ExtendedMaterial<StandardMaterial, Finish>;
 const RED_DUST: Vec3 = Vec3::new(0.45, 0.19, 0.08);
 
 /// The fine detail on top of a material.
+///
+/// Each detailed house has a picture of its own. A strong graphics chip gets all these pictures in one
+/// list, so that the houses are one thing to draw and not one each. `finish_parts.wesl` has the same
+/// numbers. The standard material has the numbers below 50.
 #[derive(Asset, AsBindGroup, TypePath, Debug, Clone, Default)]
+#[data(50, Show, binding_array(101))]
+// The town of a phone has no such pictures, so a list would only cost it time.
+#[cfg_attr(not(target_os = "android"), bindless(index_table(range(50..54), binding(100))))]
 pub(crate) struct Finish {
-    #[uniform(100)]
     pub(crate) show: Show,
     /// Photos of real walls, roofs and boards, one on each layer: `wall_photos.rs`.
-    #[texture(101, dimension = "2d_array")]
-    #[sampler(102)]
+    #[texture(51, dimension = "2d_array")]
+    #[sampler(52)]
     pub(crate) photos: Option<Handle<Image>>,
     /// The sides of the models that show from afar: `town_view/facades.rs`.
-    #[texture(103, dimension = "2d_array")]
+    #[texture(53, dimension = "2d_array")]
     pub(crate) facades: Option<Handle<Image>>,
 }
 
@@ -125,6 +131,12 @@ pub(crate) struct Show {
 impl Default for Show {
     fn default() -> Self {
         Self { both: RED_DUST.extend(0.0).wxyz(), shade: Vec4::ZERO }
+    }
+}
+
+impl From<&Finish> for Show {
+    fn from(finish: &Finish) -> Self {
+        finish.show
     }
 }
 
@@ -156,6 +168,7 @@ impl Plugin for FinishPlugin {
         // A test has nothing to draw with.
         if app.world().contains_resource::<AssetServer>() {
             load_shader_library!(app, "aged.wesl");
+            load_shader_library!(app, "finish_parts.wesl");
             load_shader_library!(app, "moss.wesl");
             load_shader_library!(app, "patterns.wesl");
             embedded_asset!(app, "finish.wesl");
@@ -295,5 +308,14 @@ mod tests {
         assert!(!usual.is_round(Level::Medium) && usual.is_round(Level::Strong));
         let asked = ModelDetail { relief: Some(true), round: Some(false) };
         assert!(asked.has_relief(Level::Least) && !asked.is_round(Level::Full));
+    }
+
+    #[test]
+    fn houses_with_their_own_pictures_share_one_list() {
+        let list = Finished::bindless_descriptor().map(|it| it.index_tables.into_owned());
+        let places: Vec<_> = list.iter().flatten().map(|it| it.indices.clone()).collect();
+        // The first is that of the standard material, and the other that of the finish.
+        assert_eq!(places.len(), 2, "each house would be a group of its own: {places:?}");
+        assert!(places[0].end <= places[1].start, "the lists cover each other: {places:?}");
     }
 }
