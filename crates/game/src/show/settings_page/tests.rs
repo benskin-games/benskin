@@ -2,7 +2,7 @@ use benskin_sim::story::Language;
 
 use super::*;
 use super::{
-    layout::{HEADER, PADDING, fits_every_row, page_width},
+    layout::{HEADER, PADDING, fits_every_row, fits_town_names, page_width},
     page::Shows,
     rows::{Row, camera_name},
 };
@@ -31,6 +31,31 @@ fn each_row_is_high_enough_for_a_thumb_and_the_page_fits_the_screen() {
         for (tab, places) in Tab::ALL.into_iter().flat_map(|tab| [(tab, false), (tab, true)]) {
             let places_the_map = places && fullscreen;
             let page = Page { tab, fullscreen, places_the_map, high: fullscreen, ..default() };
+            let rows = Row::ALL.into_iter().filter(|row| page.has(*row)).count();
+            let row = (screen.y - HEADER - 2.0 * PADDING) / rows as f32;
+            assert!(row >= 43.0, "rows of {row} on {screen}");
+        }
+    }
+}
+
+#[test]
+fn every_screen_has_the_names_of_the_towns_once_and_room_for_them() {
+    let names = Row::Dashboard(crate::dashboard::Item::TownName);
+    for screen in SCREENS {
+        let (high, highest) = (fits_every_row(screen.y), fits_town_names(screen.y));
+        let pages = Tab::ALL.into_iter().flat_map(|tab| {
+            [false, true].map(|places| Page {
+                tab,
+                high,
+                highest,
+                fullscreen: high,
+                places_the_map: places && high,
+                ..default()
+            })
+        });
+        let with_names: Vec<_> = pages.filter(|page| page.has(names)).collect();
+        assert_eq!(with_names.len(), 2, "one tab, with and without the place of the map");
+        for page in with_names {
             let rows = Row::ALL.into_iter().filter(|row| page.has(*row)).count();
             let row = (screen.y - HEADER - 2.0 * PADDING) / rows as f32;
             assert!(row >= 43.0, "rows of {row} on {screen}");

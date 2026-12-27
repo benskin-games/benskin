@@ -40,23 +40,30 @@ pub(super) fn raise_the_standing(region: Region, buildings: &mut Vec<Building>) 
         };
         standing.push(Building { variant, ..building(kind, at, towards) });
     }
-    let around: Vec<_> = standing.iter().map(|it| it.area.grown(PASSAGE)).collect();
+    let around = standing.iter().map(|it| it.area.grown(PASSAGE));
+    // The goods of a trader would close the way to a counter.
+    let around: Vec<_> = around.chain(forecourts(region)).collect();
     buildings.retain(|it| !around.iter().any(|&area| it.area.overlaps(area)));
     buildings.extend(standing);
 }
 
-/// How far the open place before a church goes, in metres.
+/// How far the open place before a church goes, and that before a repair shop, in metres.
 const BEFORE_A_CHURCH: f32 = 16.0;
+const BEFORE_A_REPAIR_SHOP: f32 = 4.0;
 
-/// The open places before the churches, where people meet. Nobody builds there.
+/// The open places before the churches, where people meet, and those before the repair shops, where the
+/// bikes stand. Nobody builds there.
 pub(super) fn forecourts(region: Region) -> impl Iterator<Item = Lot> {
-    let is_a_church =
-        |it: &Standing| matches!(it.kind, BuildingKind::Cathedral | BuildingKind::RoundChurch);
-    layout::standing(region).filter(is_a_church).map(|Standing { kind, at, towards }| {
+    layout::standing(region).filter_map(|Standing { kind, at, towards }| {
+        let deep = match kind {
+            BuildingKind::Cathedral | BuildingKind::RoundChurch => BEFORE_A_CHURCH,
+            BuildingKind::RepairShop => BEFORE_A_REPAIR_SHOP,
+            _ => return None,
+        };
         let (width, depth, _) = kind.size();
-        let ahead = (depth + BEFORE_A_CHURCH) / 2.0;
+        let ahead = (depth + deep) / 2.0;
         let middle = (at.0 + towards.0 * ahead, at.1 + towards.1 * ahead);
-        Lot::around(middle, (width / 2.0, BEFORE_A_CHURCH / 2.0), (towards.1, -towards.0))
+        Some(Lot::around(middle, (width / 2.0, deep / 2.0), (towards.1, -towards.0)))
     })
 }
 
