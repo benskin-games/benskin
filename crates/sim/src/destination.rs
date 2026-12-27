@@ -227,7 +227,7 @@ pub(crate) fn has_a_door(kind: BuildingKind) -> bool {
         CocoaTree, ContainerLifter, Containers, Display, EngineRow, FishShelter, FisherStatue,
         FlagMast, Floodlight, Forklift, FuelTanks, Goal, Goods, HillMast, KapokTree, Lighthouse,
         Logs, MechanicShed, Mosque, MosqueWash, NoticeBoard, OldBaobab, OpenContainer, PanelRack,
-        PartsShop, PoliceHut, PortGate, PortGoods, PortTruck, QuayCrane, RailwayStatue,
+        PartsShop, PoliceHut, PortGate, PortGoods, PortTruck, QuayCrane, RailwayStatue, RepairShop,
         RunnerStatue, SchoolBell, ScrapFence, ScrapGate, ScrapHeap, Smokehouse, StadiumStand,
         StadiumTerrace, StadiumWall, Stretcher, Terrace, TraderStatue, TransformerYard, Unfinished,
         Walkway, WaterTower, WreckCar, WreckHatchback, WreckMinibus, WreckStack, YardCrane,
@@ -254,6 +254,8 @@ pub(crate) fn has_a_door(kind: BuildingKind) -> bool {
     );
     let of_the_fishers = matches!(kind, FishShelter | Smokehouse | Lighthouse);
     let is_a_plant = matches!(kind, FuelTanks | TransformerYard);
+    // Whoever goes there comes on a bike of their own.
+    let is_for_drivers = kind == RepairShop;
     // No client walks through a fence to the shop behind it.
     let is_scrap = matches!(
         kind,
@@ -284,6 +286,7 @@ pub(crate) fn has_a_door(kind: BuildingKind) -> bool {
         && !is_a_load
         && !is_a_machine
         && !is_scrap
+        && !is_for_drivers
         && !kind.is_of_a_quarry()
         // The bars on the beach stand far from any road, and the door at the gate of the port is that
         // of the customs beside it.

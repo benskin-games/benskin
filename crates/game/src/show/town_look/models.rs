@@ -297,6 +297,7 @@ fn building(kind: BuildingKind, edition: u8) -> Vec<Part> {
         (BuildingKind::CattleRamp, _) => vec![model("building-cattle-ramp")],
         (BuildingKind::CocoaDryer, _) => vec![model("building-cocoa-dryer")],
         (BuildingKind::BananaShed, _) => vec![model("building-banana-shed")],
+        (BuildingKind::RepairShop, _) => vec![model("building-repair-shop")],
         (BuildingKind::PoliceHut, _) => vec![model("building-police-hut")],
         (BuildingKind::Terrace, 0) => {
             let mut parts = vec![

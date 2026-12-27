@@ -582,7 +582,7 @@ A client without an umbrella also loses patience sooner, as before. The rule is 
 
 ## The counter of the repair shop
 
-It opens when the driver, off his bike, has stood at the shop for one second, and it stops the ride. It
+[Every repair shop](map.md#the-repair-shops) has one. It opens when the driver, off his bike, has stood at the shop for one second, and it stops the ride. It
 opens once for each visit. The kiosk for mobile money serves him the same way, without a screen.
 After he pays, he counts the money for a few seconds before he can walk again. While the settings show, it waits until the player closes them.
 
@@ -783,7 +783,8 @@ map goes on over [the whole country](#the-map-of-the-country).
 | A blue tick | At each shop, bar, bank, kiosk or repair shop where he stopped, and where a client got off. The nearest 48 |
 | Shops, bars and banks | As many as have room, where the driver has been. A larger map shows more |
 | The kiosk | Always |
-| The repair shop | Always. When it is far, its sign waits at the edge |
+| The nearest repair shop | Always. When it is far, its sign waits at the edge |
+| The other repair shops | Where the driver has been. The small map shows all of them |
 | Where each client on the bike goes | While they sit there. When it is far, its sign waits at the edge |
 | The same sign, fainter: where someone who waves wants to go | While one client is on the bike, from 45 m before the person who waves |
 | The point that the player picked, a red flag | Until the driver is 12 m from it. When it is far, its sign waits at the edge |
@@ -838,7 +839,7 @@ share of its streets that the driver saw. A question mark stands behind a gate t
 say what is there.
 
 The signs that he needs show in the dark too: where his clients go, his picked point and his bike. So do
-his home, the kiosk and the repair shop. On a map smaller than 0.3 pixels for each metre, only these signs
+his home, the kiosk and the nearest repair shop. On a map smaller than 0.3 pixels for each metre, only these signs
 remain, so that the shape of the towns shows. He picks a point only on the map where he is.
 
 Another thread draws the other maps when the large map opens, at half a pixel for each metre, one after the
