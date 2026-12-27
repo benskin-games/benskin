@@ -84,7 +84,7 @@ pub use show::{
 };
 pub(crate) use show::{
     banks_view, bounce, dome, eddies, figure, flora, glow, ground_look, ground_photos, horizon,
-    lingers, mirror, mirror_copies, mosque_look, open_water, patch, photos, roof_garden, round,
+    lingers, mirror, mirror_copies, mosque_look, open_water, patch, photos, redraw, roof_garden, round,
     shade, shore, small, smooth, soil_look, soup, tumble, ui, vehicle_look, wall_photos, water,
     waves, wet,
 };

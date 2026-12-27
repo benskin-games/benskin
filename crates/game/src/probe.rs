@@ -22,6 +22,17 @@ pub struct PassesPlugin;
 impl bevy::prelude::Plugin for PassesPlugin {
     fn build(&self, app: &mut bevy::prelude::App) {
         app.init_resource::<Sums>().add_systems(bevy::prelude::Last, add_up);
+        if without("nothing_but_changes") {
+            app.add_systems(
+                bevy::prelude::Last,
+                (
+                    changed_meshes,
+                    changed::<bevy::prelude::StandardMaterial>,
+                    changed::<crate::finish::Finished>,
+                    changed::<crate::mud_view::Muddy>,
+                ),
+            );
+        }
         if let Some(app) = app.get_sub_app_mut(bevy::render::RenderApp) {
             app.add_systems(
                 bevy::render::Render,
@@ -104,4 +115,31 @@ fn count(
     tell!("opaque", opaque);
     tell!("masked", masked);
     tell!("shadow", shadow);
+}
+
+fn changed_meshes(
+    shown: bevy::prelude::Query<
+        Option<&bevy::prelude::Name>,
+        bevy::asset::prelude::AssetChanged<bevy::prelude::Mesh3d>,
+    >,
+) {
+    let names: std::collections::BTreeSet<_> =
+        shown.iter().map(|name| name.map_or("?".into(), ToString::to_string)).collect();
+    if !names.is_empty() {
+        bevy::log::info!("CHANGED mesh {} {names:?}", shown.iter().count());
+    }
+}
+
+fn changed<M: bevy::prelude::Material>(
+    shown: bevy::prelude::Query<
+        Option<&bevy::prelude::Name>,
+        bevy::asset::prelude::AssetChanged<bevy::prelude::MeshMaterial3d<M>>,
+    >,
+) {
+    let names: std::collections::BTreeSet<_> =
+        shown.iter().map(|name| name.map_or("?".into(), ToString::to_string)).collect();
+    if !names.is_empty() {
+        let kind = std::any::type_name::<M>();
+        bevy::log::info!("CHANGED {} {} {names:?}", kind.chars().rev().take(30).collect::<String>().chars().rev().collect::<String>(), shown.iter().count());
+    }
 }
