@@ -64,7 +64,7 @@ tail_lamp = 200
 umbrella = 5000
 padlock = 3000
 finish = 15000
-# A second bike, for the bad roads. A proposal: about a month of good days.
+# A second bike, for the bad roads: about a month of good days.
 trail_bike = 30000
 
 [theft]

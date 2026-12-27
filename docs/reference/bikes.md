@@ -21,8 +21,8 @@ All these numbers are choices for the game, not measurements.
 
 ## How the player gets the trail bike
 
-The [counter of the repair shop](layout.md#the-counter-of-the-repair-shop) sells it once, for the price `trail_bike` in `data/tariffs.toml`. The price
-is a proposal. The player leaves the shop on the new bike.
+The [counter of the repair shop](layout.md#the-counter-of-the-repair-shop) sells it once, for the price `trail_bike` in `data/tariffs.toml`. The
+player leaves the shop on the new bike.
 
 - After that, the same card swaps the two bikes, for nothing. Everything on the one bike moves to the other.
 - The game remembers both bikes, and which one the player rides.
