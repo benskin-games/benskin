@@ -110,7 +110,8 @@ pub(super) fn build(mut commands: Commands, assets: Res<AssetServer>) {
             )
         ],
     ));
-    for action in PARTS.into_iter().flatten().copied().chain(Action::GEARS) {
+    let others = Action::GEARS.into_iter().chain(Action::STANDS);
+    for action in PARTS.into_iter().flatten().copied().chain(others) {
         let held = |column| {
             (
                 Press::Bind(action, column),

@@ -115,12 +115,12 @@ fn the_street_soaks_in_the_rain_and_dries_after_it() {
     assert_eq!(puddles(&mut app).len(), dry);
 }
 
-/// A bump that a client only forgives in the shade, in metres per second.
+/// A bump that a client only forgives under an umbrella, in metres per second.
 const JOLT: f32 = 3.25;
 
-/// The mood of a client whom one bump shakes in the sun.
-fn shaken(kit: Kit) -> Option<Mood> {
-    let mut app = flat(Weather::StrongSun, 0.0);
+/// The mood of a client whom one bump shakes in this weather.
+fn shaken(weather: Weather, kit: Kit) -> Option<Mood> {
+    let mut app = flat(weather, 0.0);
     let world = app.world_mut();
     world.query::<&mut Fitted>().iter_mut(world).for_each(|mut fitted| fitted.0 = kit);
     app.update();
@@ -132,10 +132,13 @@ fn shaken(kit: Kit) -> Option<Mood> {
 }
 
 #[test]
-fn an_umbrella_keeps_a_client_calm_in_the_sun() {
-    let bare = shaken(Kit::default());
-    assert!(bare.is_some_and(|mood| mood != Mood::Calm), "{bare:?}");
-    assert_eq!(shaken(Kit::default().with(Item::Umbrella)), Some(Mood::Calm));
+fn an_umbrella_keeps_a_client_calm_in_the_rain_only() {
+    let umbrella = Kit::default().with(Item::Umbrella);
+    for (weather, calms) in [(Weather::Rain, true), (Weather::StrongSun, false)] {
+        assert_eq!(shaken(weather, Kit::default()), Some(Mood::Worried), "{weather:?}");
+        let mood = if calms { Mood::Calm } else { Mood::Worried };
+        assert_eq!(shaken(weather, umbrella), Some(mood), "{weather:?}");
+    }
 }
 
 /// Steers at full throttle through a place that only rain fills.

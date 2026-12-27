@@ -56,6 +56,7 @@ use benskin::{
     riders_view::RidersViewPlugin,
     runaway_view::RunawayViewPlugin,
     show::dam_view::DamViewPlugin,
+    stand_up::StandUpViewPlugin,
     strays::StraysPlugin,
     street_people::StreetPeoplePlugin,
     theft::TheftPlugin,
@@ -143,7 +144,7 @@ fn bench() -> Result<AppExit, Box<dyn std::error::Error>> {
             PoliceViewPlugin,
             WalkingPlugin,
             (PuffsViewPlugin, AirWavePlugin),
-            (DriverViewPlugin, FootDownViewPlugin),
+            (DriverViewPlugin, FootDownViewPlugin, StandUpViewPlugin),
             (PassengerViewPlugin, ClimbingViewPlugin),
         ))
         .add_plugins((

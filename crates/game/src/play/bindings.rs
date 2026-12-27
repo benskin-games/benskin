@@ -59,10 +59,12 @@ pub enum Action {
     GearUp,
     /// Only for a player who shifts the gears.
     GearDown,
+    /// Held, the driver stands on the footrests.
+    Stand,
 }
 
 impl Action {
-    /// Every action that each player has, in the order of the page.
+    /// Every action that each player has, in the order of the page, except [standing](Self::STANDS).
     pub const ALL: [Self; 19] = [
         Self::Accelerate,
         Self::Brake,
@@ -88,12 +90,16 @@ impl Action {
     /// Those of a player who [shifts the gears](crate::gearbox).
     pub const GEARS: [Self; 2] = [Self::GearUp, Self::GearDown];
 
-    /// How many there are in all.
-    const COUNT: usize = Self::ALL.len() + Self::GEARS.len();
+    /// Each player has this one too. The pages add it themselves, because their lists are full on the
+    /// lowest phone.
+    pub const STANDS: [Self; 1] = [Self::Stand];
 
-    /// All of them, also the gears.
+    /// How many there are in all.
+    const COUNT: usize = Self::ALL.len() + Self::GEARS.len() + Self::STANDS.len();
+
+    /// All of them.
     pub(crate) fn every() -> impl Iterator<Item = Self> {
-        Self::ALL.into_iter().chain(Self::GEARS)
+        Self::ALL.into_iter().chain(Self::GEARS).chain(Self::STANDS)
     }
 
     /// Those that make the device in use ride.
@@ -107,8 +113,9 @@ impl Action {
             North, RightThumb, RightTrigger, RightTrigger2, Select, South, West,
         };
         use KeyCode::{
-            ArrowDown, ArrowLeft, ArrowRight, ArrowUp, KeyA, KeyB, KeyC, KeyD, KeyE, KeyF, KeyG,
-            KeyL, KeyM, KeyP, KeyQ, KeyR, KeyS, KeyT, KeyV, KeyW, KeyX, KeyZ, ShiftLeft, Space,
+            ArrowDown, ArrowLeft, ArrowRight, ArrowUp, ControlLeft, KeyA, KeyB, KeyC, KeyD, KeyE,
+            KeyF, KeyG, KeyJ, KeyL, KeyM, KeyP, KeyQ, KeyR, KeyS, KeyT, KeyV, KeyW, KeyX, KeyZ,
+            ShiftLeft, Space,
         };
         let button = |button| Some(PadPart::Button(button));
         let left_stick = |toward| Some(PadPart::Stick(Side::Left, toward));
@@ -136,6 +143,8 @@ impl Action {
             // Their buttons come with [the setting](gears).
             Self::GearUp => ([Some(KeyQ), None], None),
             Self::GearDown => ([Some(KeyZ), None], None),
+            // As a rider pulls the handlebar. Some computers keep Ctrl with an arrow for themselves.
+            Self::Stand => ([Some(ControlLeft), Some(KeyJ)], left_stick(Toward::Down)),
         }
     }
 
@@ -163,6 +172,7 @@ impl Action {
             Self::Overview => "overview",
             Self::GearUp => "gear-up",
             Self::GearDown => "gear-down",
+            Self::Stand => "stand",
         }
     }
 
@@ -189,13 +199,15 @@ impl Action {
             Self::Overview => ("Voir les touches", "See the controls"),
             Self::GearUp => ("Vitesse supérieure", "Next gear"),
             Self::GearDown => ("Vitesse inférieure", "Lower gear"),
+            Self::Stand => ("Se lever sur la moto", "Stand on the bike"),
         };
         in_language(language, french, english)
     }
 
     /// Whether the part of a gamepad can do this. A stick only does what lasts while it is pushed.
     pub(crate) fn takes(self, part: PadPart) -> bool {
-        matches!(part, PadPart::Button(_)) || Self::RIDES.contains(&self) || self == Self::Slowly
+        let lasts = Self::RIDES.contains(&self) || matches!(self, Self::Slowly | Self::Stand);
+        matches!(part, PadPart::Button(_)) || lasts
     }
 }
 
@@ -342,9 +354,13 @@ impl Bindings {
             .find_map(|action| self.pads[action as usize]?.stick())
     }
 
-    /// The stick that looks around: the right one, unless the player gave it something else to do.
+    /// The stick that looks around: the right one, unless the player gave it something else to do. Standing
+    /// needs only its way down, so it can share the stick.
     pub(crate) fn looks_with(&self) -> Option<Side> {
-        let taken = |side| self.pads.iter().flatten().any(|part| part.stick() == Some(side));
+        let taken = |side| {
+            let mut others = Action::every().filter(|action| *action != Action::Stand);
+            others.any(|action| self.pads[action as usize].and_then(PadPart::stick) == Some(side))
+        };
         [Side::Right, Side::Left].into_iter().find(|side| !taken(*side))
     }
 

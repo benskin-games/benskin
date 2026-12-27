@@ -234,7 +234,7 @@ pub fn play_under(sky: &Sky, driver: impl Into<Driver>, tariffs: &Tariffs, seed:
     let works = tariffs.time.day - driver.sleeps.map_or(0, |sleeps| sleeps.way(tariffs));
     loop {
         let weather = sky.at(elapsed);
-        let sheltered = kit.has(Item::Umbrella);
+        let sheltered = kit.shelters_from(weather);
         let wish = Wish::rolled(&mut wishes);
         let ride = ((weather.ride_time(&tariffs.time) as f32 + wish.way.seconds)
             / (broken.pace() * parking.loan.top_speed())) as u32;

@@ -46,9 +46,11 @@ pub use show::{duck, lens_drops, rain_sign, wet_clothes};
 pub use play::bar;
 pub use play::bystanders;
 pub use play::drunk;
+pub use play::flight;
 pub use play::floored;
 pub use play::gearbox;
 pub use play::kick;
+pub use play::springs;
 pub use play::{
     bike, bindings, bumps, busy, cars, chase, client, crossing, daylight, deep_water, edge,
     fallen_poles, ground, hazard, headlamp, knock, look, moving, noise, on_foot, onlookers, parts,
@@ -100,7 +102,7 @@ pub use play::{tired, turbo};
 pub use show::groves_view;
 pub use show::pylons;
 pub use show::wash_button;
-pub use show::{focus_view, turbo_button};
+pub use show::{focus_view, stand_button, stand_up, turbo_button};
 
 pub use play::townsfolk;
 pub(crate) use show::bones;
@@ -158,7 +160,7 @@ impl Plugin for SimulationPlugin {
             strangers::StrangersPlugin,
             moving::MovingPlugin,
             fallen_poles::FallenPolesPlugin,
-            (turbo::TurboPlugin, gearbox::GearboxPlugin),
+            (turbo::TurboPlugin, gearbox::GearboxPlugin, flight::FlightPlugin),
             play::groves::GrovesPlugin,
             (kick::KickPlugin, climbing::ClimbingPlugin),
             (soiled::SoiledPlugin, washing::WashingPlugin),
@@ -203,7 +205,11 @@ pub fn add_game_plugins(app: &mut App, store: impl ports::TextStore) {
             crossing_view::CrossingViewPlugin,
             (walking::WalkingPlugin, startle::StartlePlugin),
             (puffs::PuffsViewPlugin, air_wave::AirWavePlugin),
-            (driver_view::DriverViewPlugin, foot_down::FootDownViewPlugin),
+            (
+                driver_view::DriverViewPlugin,
+                foot_down::FootDownViewPlugin,
+                stand_up::StandUpViewPlugin,
+            ),
             town_view::TownViewPlugin,
             (cars::CarsPlugin, cars_view::CarsViewPlugin, coats::CoatsPlugin),
             (
