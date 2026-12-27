@@ -82,6 +82,17 @@ fn each_officer_can_stand_there() {
 }
 
 #[test]
+fn almost_every_officer_in_the_town_on_the_lake_is_an_impostor() {
+    let rolls = || (0..100_u8).map(|roll| f32::from(roll) / 100.0);
+    let share = |region, who| rolls().filter(|it| Officer::picked_in(region, *it) == who).count();
+    assert_eq!(share(Region::LakeTown, Officer::Impostor), 85);
+    assert!(share(Region::LakeTown, Officer::Honest) > 0);
+    for region in Region::ALL.into_iter().filter(|it| *it != Region::LakeTown) {
+        assert!(rolls().all(|it| Officer::picked_in(region, it) == Officer::picked(it)));
+    }
+}
+
+#[test]
 fn only_the_rain_asks_for_a_light() {
     assert!(lacks_light(Weather::Rain, false) && !lacks_light(Weather::Rain, true));
     for weather in [Weather::Dry, Weather::StrongSun] {
