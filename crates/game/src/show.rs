@@ -115,7 +115,6 @@ pub(crate) mod soil_look;
 pub mod sound;
 pub(crate) mod soup;
 pub mod speech_bubble;
-pub mod stand_button;
 pub mod stand_up;
 pub mod startle;
 pub mod strays;

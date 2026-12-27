@@ -43,6 +43,15 @@ ground lands harder.
 Standing costs something too. The air holds the driver back 30% more, so the bike is slower at the top. The
 brakes lose a tenth. He sits down by himself below 7 km/h, on foot, and after a crash.
 
+On a touchscreen, both thumbs are busy, so nobody holds a button for this. There, the driver stands up by
+himself for a jump, and pushes off if the bike climbs:
+
+- A jump is a flight that ends with a landing harder than 3.6 m/s. No hole does that. A drop does, and so does
+  a fast ride over a speed bump.
+- He sits down 0.3 s after the landing, so standing never costs top speed there.
+
+With a keyboard or a gamepad, the player decides.
+
 The keys and buttons are in [the table of the controls](layout.md#controls).
 
 All these numbers are choices for the game, not measurements.
