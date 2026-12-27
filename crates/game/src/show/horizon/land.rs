@@ -27,6 +27,8 @@ const SHELL: (f32, f32) = (840.0, 885.0);
 const CORNERS: (usize, usize) = (900, 56);
 /// The same on a light level.
 const FEW_CORNERS: (usize, usize) = (240, 16);
+/// So many meshes share the country, unless the level is light: one for each side.
+const SIDES: usize = 16;
 /// How deep the first row lies, in metres: under the edge of every map.
 const DEEP: f32 = 90.0;
 /// The height of the wooded hills between the mountains, in metres.
@@ -112,8 +114,10 @@ fn normal(at: Vec2, eye: Vec2, region: Region, reach: f32) -> Vec3 {
     Vec3::new(-rise(Vec2::X * reach) / run, 1.0, -rise(Vec2::Y * reach) / run).normalize()
 }
 
-/// Everything that one sees of the country from the middle of this map, `eye`, a place in kilometres.
-pub(super) fn mesh(eye: Vec2, region: Region, is_light: bool) -> Mesh {
+/// Everything that one sees of the country from the middle of this map, `eye`, a place in kilometres. On a
+/// light level it is one mesh. On the others, each side is a mesh of its own, and those behind the camera
+/// cost nothing.
+pub(super) fn meshes(eye: Vec2, region: Region, is_light: bool) -> Vec<Mesh> {
     let (around, rows) = if is_light { FEW_CORNERS } else { CORNERS };
     let far = |row: usize| {
         let share = row as f32 / (rows - 1) as f32;
@@ -136,17 +140,41 @@ pub(super) fn mesh(eye: Vec2, region: Region, is_light: bool) -> Mesh {
             places.push([at.x, high / 100.0, at.y, away]);
         }
     }
-    let triangles = in_sight(&corners, around, rows);
+    let mut sides = vec![Vec::new(); if is_light { 1 } else { SIDES }];
+    let count = sides.len();
+    for triangle in in_sight(&corners, around, rows) {
+        // The last step around ends at the first corner again, and still belongs to the last side.
+        let steps = triangle.map(|corner| corner as usize % around);
+        let step = if steps.contains(&0) && steps.contains(&(around - 1)) {
+            around - 1
+        } else {
+            steps.into_iter().min().unwrap_or(0)
+        };
+        sides[step * count / around].extend(triangle);
+    }
+    let normal = |at: Vec2| {
+        // As wide as the space between two corners, or the light would flicker between them.
+        normal(at, eye, region, at.distance(eye) * 2.2 / around as f32)
+    };
+    sides.into_iter().map(|side| shown(&side, &corners, &places, normal)).collect()
+}
+
+/// The mesh of these triangles.
+fn shown(
+    triangles: &[u32],
+    corners: &[Vec3],
+    places: &[[f32; 4]],
+    normal: impl Fn(Vec2) -> Vec3,
+) -> Mesh {
     // Only the corners that are left, so that the hidden back of a mountain takes no memory.
     let mut kept = vec![u32::MAX; corners.len()];
     let (mut seen, mut seen_places, mut normals) = (Vec::new(), Vec::new(), Vec::new());
-    let indices = triangles.into_iter().map(|corner| {
-        let at = corner as usize;
+    let indices = triangles.iter().map(|corner| {
+        let at = *corner as usize;
         if kept[at] == u32::MAX {
             kept[at] = seen.len() as u32;
-            let [x, _, z, away] = places[at];
-            // As wide as the space between two corners, or the light would flicker between them.
-            normals.push(normal(Vec2::new(x, z), eye, region, away * 2.2 / around as f32));
+            let [x, _, z, _] = places[at];
+            normals.push(normal(Vec2::new(x, z)));
             seen.push(corners[at]);
             seen_places.push(places[at]);
         }
@@ -161,7 +189,7 @@ pub(super) fn mesh(eye: Vec2, region: Region, is_light: bool) -> Mesh {
 }
 
 /// The triangles between the rows that face the player and do not hide behind a nearer slope.
-fn in_sight(corners: &[Vec3], around: usize, rows: usize) -> Vec<u32> {
+fn in_sight(corners: &[Vec3], around: usize, rows: usize) -> Vec<[u32; 3]> {
     let up = |row: usize, step: usize| corners[row * around + step % around].normalize().y;
     let mut skyline = vec![f32::MIN; around];
     let mut triangles = Vec::new();
@@ -180,7 +208,7 @@ fn in_sight(corners: &[Vec3], around: usize, rows: usize) -> Vec<u32> {
                 let [a, b, c] = triangle.map(|corner| corners[corner as usize]);
                 (b - a).cross(c - a).dot(a) < 0.0
             };
-            triangles.extend([[a, b, c], [b, d, c]].into_iter().filter(looks_here).flatten());
+            triangles.extend([[a, b, c], [b, d, c]].into_iter().filter(looks_here));
         }
         for (step, line) in skyline.iter_mut().enumerate() {
             *line = line.max(up(row, step));
@@ -195,6 +223,32 @@ mod tests {
 
     fn eyes() -> impl Iterator<Item = (Vec2, Region)> {
         Region::ALL.into_iter().filter_map(|region| Some((region.lies_at()?.into(), region)))
+    }
+
+    /// All sides in one mesh.
+    fn mesh(eye: Vec2, region: Region, is_light: bool) -> Mesh {
+        let join = |mut all: Mesh, side: Mesh| {
+            all.merge(&side).unwrap();
+            all
+        };
+        meshes(eye, region, is_light).into_iter().reduce(join).unwrap()
+    }
+
+    #[test]
+    fn the_camera_leaves_out_the_sides_behind_it() {
+        for (eye, region) in eyes() {
+            let sides = meshes(eye, region, false);
+            assert_eq!((sides.len(), meshes(eye, region, true).len()), (SIDES, 1));
+            for (number, side) in sides.iter().enumerate() {
+                let middle = (number as f32 + 0.5) / SIDES as f32 * std::f32::consts::TAU;
+                let ahead = Vec2::from_angle(middle);
+                let corners = side.attribute(Mesh::ATTRIBUTE_POSITION).unwrap();
+                for corner in corners.as_float3().unwrap() {
+                    let away = Vec2::new(corner[0], corner[2]).angle_to(ahead).abs();
+                    assert!(away < std::f32::consts::PI / SIDES as f32 + 0.01, "side {number}");
+                }
+            }
+        }
     }
 
     #[test]
