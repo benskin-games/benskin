@@ -16,6 +16,7 @@ use crate::{
     crossing::add_party,
     flight::StandAsked,
     ground::{Shape, Town},
+    look::Device,
     on_foot::ChangeSeat,
     riders::Traffic,
     soiled::{DriverShoes, Soiled},
@@ -86,6 +87,18 @@ pub(super) const UNITS: &[Unit] = &[
         stand_all_the_time(app, scene);
         app.add_systems(FixedUpdate, jump.before(bike::drive).run_if(is_ready));
     }),
+    unit(
+        "jump-alone",
+        "On a touchscreen, the driver stands up by himself for the jump",
+        |app, scene| {
+            scene.speed = Some(JUMPS_AT);
+            scene.client = None;
+            let touch = |mut device: ResMut<Device>| _ = device.set_if_neq(Device::Touch);
+            app.add_systems(Stage, from_the_side.in_set(AfterTheScene))
+                .add_systems(FixedPreUpdate, touch.run_if(is_ready))
+                .add_systems(FixedUpdate, jump.before(bike::drive).run_if(is_ready));
+        },
+    ),
     unit("muddy", "Mud of the street on the bike and on the shoes", |app, _| {
         app.add_systems(Stage, muddy.in_set(AfterTheScene));
     }),

@@ -139,11 +139,9 @@ pub(super) fn read_input(
             || bindings.holds_key(&keys, Action::Turbo)
             || (next == Device::Gamepad && pad.turbo));
     let asks_to_stand = !on_foot
-        && (on_buttons.stand.is_some()
-            || bindings.holds_key(&keys, Action::Stand)
-            || (next == Device::Gamepad && pad.stand));
-    // The thumb on one of these buttons is the one that accelerates. The brake is stronger.
-    if (asks_turbo || on_buttons.stand.is_some()) && controls.throttle >= 0.0 {
+        && (bindings.holds_key(&keys, Action::Stand) || (next == Device::Gamepad && pad.stand));
+    // The thumb on the button is the one that accelerates. The brake is stronger.
+    if asks_turbo && controls.throttle >= 0.0 {
         controls.throttle = 1.0;
     }
     if let Some(mut turbo) = turbo {

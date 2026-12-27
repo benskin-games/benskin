@@ -102,7 +102,7 @@ pub use play::{tired, turbo};
 pub use show::groves_view;
 pub use show::pylons;
 pub use show::wash_button;
-pub use show::{focus_view, stand_button, stand_up, turbo_button};
+pub use show::{focus_view, stand_up, turbo_button};
 
 pub use play::townsfolk;
 pub(crate) use show::bones;

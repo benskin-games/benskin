@@ -7,8 +7,10 @@ use avian3d::prelude::*;
 use benskin::{
     SimulationPlugin,
     bike::{Bike, Controls},
-    flight::{Flight, StandAsked},
+    bumps::Bump,
+    flight::{Flight, Stance, StandAsked},
     ground::Shape,
+    look::Device,
     parts::Damage,
     springs::Sprung,
 };
@@ -143,6 +145,45 @@ fn a_driver_who_stands_turns_the_bike_a_little_in_the_air() {
     };
     let (sits, stands) = (turned(false), turned(true));
     assert!(sits < 0.02 && stands > 0.08, "{sits} and {stands}");
+}
+
+/// The most that he stands, and how much of his speed is left, after a jump without any button.
+fn by_himself(device: Device, up: f32) -> (f32, f32) {
+    let mut ride = Ride::new(false);
+    ride.0.insert_resource(device);
+    // A speed bump further on is another jump.
+    let world = ride.0.world_mut();
+    let bumps: Vec<_> = world.query_filtered::<Entity, With<Bump>>().iter(world).collect();
+    bumps.into_iter().for_each(|bump| assert!(world.despawn(bump)));
+    ride.bike(|_, velocity| velocity.y = up);
+    let mut most = 0.0_f32;
+    let mut landed = None;
+    for step in 0..160 {
+        ride.later(1);
+        most = most.max(ride.0.world().resource::<Stance>().0);
+        if step > 6 && landed.is_none() && !ride.flies() {
+            ride.later(1);
+            landed = Some(ride.speed());
+        }
+    }
+    assert_eq!(ride.0.world().resource::<Stance>().0, 0.0, "he never sits down again");
+    (most, landed.unwrap_or(f32::NAN))
+}
+
+#[test]
+fn on_a_touchscreen_a_driver_stands_up_by_himself_for_a_jump() {
+    let (most, speed) = by_himself(Device::Touch, 6.0);
+    assert_eq!(most, 1.0);
+    assert!(speed > 0.9 * PACE, "his legs take nothing: {speed} m/s");
+    for device in [Device::Keys, Device::Gamepad] {
+        let (most, slower) = by_himself(device, 6.0);
+        assert!(most == 0.0 && slower < speed, "{device:?} has a button: {most}, {slower} m/s");
+    }
+}
+
+#[test]
+fn on_a_touchscreen_he_stays_on_the_seat_over_a_hole() {
+    assert_eq!(by_himself(Device::Touch, 3.0).0, 0.0);
 }
 
 #[test]

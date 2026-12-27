@@ -145,7 +145,10 @@ fn thumbs(halves: Halves, language: Language) -> Vec<Line> {
         ),
         (say("Carte", "Map"), vec![say("Toucher la carte", "Touch the map").into()]),
         (Action::Turbo.name(language), on_screen()),
-        (Action::Stand.name(language), on_screen()),
+        (
+            Action::Stand.name(language),
+            vec![say("Tout seul, en l’air", "By himself, in the air").into()],
+        ),
         (Action::Lamp.name(language), on_screen()),
         (Action::Kick.name(language), on_screen()),
         (Action::ChangeSeat.name(language), on_screen()),
