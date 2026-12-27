@@ -6,13 +6,19 @@ use std::path::PathBuf;
 use benskin_sim::soil::MOST_SOILS;
 use bevy::{
     asset::{AssetPath, embedded_asset, embedded_path},
-    pbr::{ExtendedMaterial, MaterialExtension},
+    mesh::MeshVertexBufferLayoutRef,
+    pbr::{ExtendedMaterial, MaterialExtension, MaterialExtensionKey, MaterialExtensionPipeline},
     prelude::*,
-    render::render_resource::{AsBindGroup, ShaderType},
+    render::render_resource::{
+        AsBindGroup, RenderPipelineDescriptor, ShaderType, SpecializedMeshPipelineError,
+    },
     shader::{ShaderRef, load_shader_library},
 };
 
-use crate::{show::beams::Beams, soil_look::Look};
+use crate::{
+    show::{beams::Beams, dry_ground::Dry},
+    soil_look::Look,
+};
 
 /// Any ground that can be wet.
 pub(crate) type Wet = ExtendedMaterial<StandardMaterial, Water>;
@@ -22,6 +28,7 @@ pub(crate) type Wet = ExtendedMaterial<StandardMaterial, Water>;
 ///
 /// The water on top of a material, and what covers the ground below it. `wet.wesl` reads it.
 #[derive(Asset, AsBindGroup, TypePath, Debug, Clone, Default)]
+#[bind_group_data(Dry)]
 pub(crate) struct Water {
     #[uniform(100)]
     pub(crate) sheet: Sheet,
@@ -103,6 +110,16 @@ pub(crate) struct Gloss {
 impl MaterialExtension for Water {
     fn fragment_shader() -> ShaderRef {
         embedded(embedded_path!("wet.wesl"))
+    }
+
+    fn specialize(
+        _: &MaterialExtensionPipeline,
+        pipeline: &mut RenderPipelineDescriptor,
+        _: &MeshVertexBufferLayoutRef,
+        key: MaterialExtensionKey<Self>,
+    ) -> Result<(), SpecializedMeshPipelineError> {
+        key.bind_group_data.tell(pipeline);
+        Ok(())
     }
 }
 

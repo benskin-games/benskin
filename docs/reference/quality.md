@@ -118,6 +118,7 @@ About half of all rains are torrential, by chance. The others are lighter: fewer
 further, and the drops leave single rings. In a downpour, drops hit the water everywhere: it boils, turns
 brown and mirrors little. From Medium up, drops of four sizes hit it, and two on the levels below. Water
 never stands on a speed bump. The rules of the weather are the same on all levels, and in every rain.
+On a dry day, the ground has a shader without water, which costs the graphics chip less and looks the same.
 
 | Level | Moving water around the player | What the water mirrors |
 |---|---|---|
