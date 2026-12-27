@@ -27,8 +27,8 @@ use crate::{
     settings_page::{self, PageInput},
     show::{
         draw_order::DrawOrderPlugin, dry_ground::DryGroundPlugin, dull_light::DullLightPlugin,
-        hard_edges::HardEdgesPlugin, plain_film::PlainFilmPlugin, shared_note::SharedNotePlugin,
-        smaller_picture::SmallerPicturePlugin,
+        engine_paint::EnginePaintPlugin, hard_edges::HardEdgesPlugin, plain_film::PlainFilmPlugin,
+        shared_note::SharedNotePlugin, smaller_picture::SmallerPicturePlugin,
     },
     sky::SkyPlugin,
     small::SmallPlugin,
@@ -134,7 +134,7 @@ impl Plugin for ViewPlugin {
                 DullLightPlugin,
                 (SmallerPicturePlugin, SharedNotePlugin),
                 FoldsPlugin,
-                (DrawOrderPlugin, DryGroundPlugin),
+                (DrawOrderPlugin, DryGroundPlugin, EnginePaintPlugin),
             ))
             .init_resource::<jolt::Jolt>()
             .add_systems(Startup, spawn_camera)
