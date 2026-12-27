@@ -854,7 +854,8 @@ whole part. Only its banks show there, also around the lake. The rule is in `cra
 `crates/game/src/show/mini_map/river.rs` draws it.
 
 The name of a town shows once the map is smaller than 0.45 pixels for each metre. Beside it stands the
-share of its streets that the driver saw. A question mark stands behind a gate that he saw but never took. It does not
+share of its streets that the driver saw. The name of a village beside a road has smaller letters and no
+share. It shows once the driver was there, on a map between 0.12 and 0.45 pixels for each metre. A question mark stands behind a gate that he saw but never took. It does not
 say what is there.
 
 The signs that he needs show in the dark too: where his clients go, his picked point and his bike. So do
