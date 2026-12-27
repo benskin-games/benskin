@@ -105,18 +105,24 @@ fn plaster(place: Place, color: vec3<f32>, is_upright: f32, age: f32, luck: f32)
     it.falls = grain.zw * (0.9 + 0.7 * age);
     it.roughness = 0.92;
     // A crack runs where a slow noise crosses its middle, and only in some places.
-    let bend = noise(at * 1.15 + 0.12 * middle + 21.0) + 0.05 * (grain.y - 0.5) - 0.5;
-    let crack = (1.0 - smoothstep(0.0, 0.004 + 1.6 * pixel, abs(bend)))
-        * smoothstep(0.60, 0.76, wide) * is_upright * age * min(0.008 / max(pixel, 0.001), 1.0);
-    it.color *= 1.0 - 0.45 * crack;
-    it.height -= 0.002 * crack;
+    let cracked = smoothstep(0.60, 0.76, wide) * is_upright * age;
+    if cracked > 0.0 {
+        let bend = noise(at * 1.15 + 0.12 * middle + 21.0) + 0.05 * (grain.y - 0.5) - 0.5;
+        let crack = (1.0 - smoothstep(0.0, 0.004 + 1.6 * pixel, abs(bend))) * cracked * min(0.008 / max(pixel, 0.001), 1.0);
+        it.color *= 1.0 - 0.45 * crack;
+        it.height -= 0.002 * crack;
+    }
     if is_upright > 0.5 {
         it.color = dirty(at + vec2(0.0, 0.6 * luck), at.y, it.color, age, grain.y, pixel, finish.shade.y);
     }
     // Most of the plaster falls near the ground, where the wall is wet. It breaks along its grain.
     let low = 1.0 - smoothstep(0.1, 1.5, at.y);
-    let off = noise(at * vec2(0.8, 1.1) + 40.0) * 0.82 + middle * 0.18 + 0.13 * low + 0.12 * age
-        + 0.05 * (grain.y - 0.5) + 0.035 * (noise(at * 23.0) - 0.5);
+    var off = noise(at * vec2(0.8, 1.1) + 40.0) * 0.82 + middle * 0.18 + 0.13 * low + 0.12 * age
+        + 0.05 * (grain.y - 0.5);
+    // The smallest crumbs add 0.0175 at most.
+    if off > 0.88 {
+        off += 0.035 * (noise(at * 23.0) - 0.5);
+    }
     let bare = smoothstep(0.905, 0.912 + 2.0 * pixel, off) * is_upright;
     if bare > 0.0 {
         let stone = stones(at, BLOCK, 0.014, pixel);
@@ -365,9 +371,11 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
         pbr_input.N = bumped(pbr_input.N, east, south, slope * detail);
     }
 
-    let window = glass(plain, pbr_input.N, pbr_input.V);
-    pbr_input.material.base_color = mix(pbr_input.material.base_color, vec4(window.color, 1.0), pane);
-    pbr_input.material.perceptual_roughness = mix(pbr_input.material.perceptual_roughness, window.roughness, pane);
+    if pane > 0.0 {
+        let window = glass(plain, pbr_input.N, pbr_input.V);
+        pbr_input.material.base_color = mix(pbr_input.material.base_color, vec4(window.color, 1.0), pane);
+        pbr_input.material.perceptual_roughness = mix(pbr_input.material.perceptual_roughness, window.roughness, pane);
+    }
 
     pbr_input.flags = without_needless_shadows(pbr_input.flags, pbr_input.N);
     var out: FragmentOutput;

@@ -16,6 +16,8 @@ pub(crate) fn item_name(item: Item) -> &'static str {
         Item::TrailBike => "trail-bike",
         Item::Scooter => "scooter",
         Item::Giant => "giant",
+        Item::Keke => "keke",
+        Item::Cargo => "cargo",
     }
 }
 

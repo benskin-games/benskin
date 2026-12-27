@@ -154,6 +154,11 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     var pbr_input = pbr_input_from_standard_material(in, is_front);
     let right = dpdx(in.world_position.xyz);
     let down = dpdy(in.world_position.xyz);
+    // Nothing shows between the leaves. With several samples in a pixel, the engine still works out the
+    // light there.
+    if (pbr_input.material.base_color.a <= 0.0) {
+        discard;
+    }
     if (in.uv_b.y < WOOD) {
         let kind = i32(round(-in.uv_b.y));
         // Where it is without the wind, or the spots would wander over the bark.

@@ -100,6 +100,11 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
         discard;
     }
     var pbr_input = pbr_input_from_standard_material(in, is_front);
+    // Nothing shows between the leaves. With several samples in a pixel, the engine still works out the
+    // light there.
+    if (pbr_input.material.base_color.a <= 0.0) {
+        discard;
+    }
     pbr_input.material.base_color = alpha_discard(
         pbr_input.material.flags,
         pbr_input.material.alpha_cutoff,
