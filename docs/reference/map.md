@@ -411,6 +411,16 @@ One number from 0 to 1 says how good a road is. The ground reads it. A low numbe
 ruts, rougher earth, less asphalt and more holes. Between two streets that follow each other, it
 changes over 40 metres.
 
+## Highways
+
+The roads from one town to the next are smooth tar from side to side, without a hole or a rut. A bike at
+its top speed keeps its wheels on the ground there. `crates/sim/src/map/highway.rs` has the rule: each lane
+with asphalt that goes through a gate is a highway, from its start to its end. So a road gets better 40 metres
+before it leaves a town. The lanes in the villages, the old tracks over the hills and the path into the forest stay as bad as they were.
+
+The `quality` of a highway still changes with the nights. It decides what a client pays and how often the police
+check, as on every street. The ground does not read it.
+
 ## Speed bumps
 
 `Map::first` lists them. Both kinds go from one side of the road to the other.
