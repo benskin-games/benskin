@@ -114,6 +114,43 @@ fn cloth_shines_most_right_above_its_bulb() {
 }
 
 #[test]
+fn a_house_has_its_rust_at_the_same_places_from_near_and_far() {
+    let house = wall_with_a_roof_of_sheets();
+    let turned = Transform::from_xyz(130.0, 7.0, -65.0).with_rotation(Quat::from_rotation_y(0.7));
+    let mut far = Soup::default();
+    far.stand(&house, turned);
+    let places = |soup: &Soup| match soup.mesh().attribute(PLACE) {
+        Some(VertexAttributeValues::Float32x2(places)) => {
+            places.iter().map(|&it| Vec2::from(it)).collect::<Vec<_>>()
+        }
+        _ => Vec::new(),
+    };
+    let (near, far) = (places(&house), places(&far));
+    assert!(!near.is_empty() && near.len() == far.len());
+    for (one, other) in near.iter().zip(&far) {
+        assert!(one.distance(*other) < 0.001, "{one} and {other}");
+    }
+}
+
+#[test]
+fn only_the_parts_in_the_paint_of_the_iron_rust() {
+    let of = |model, [red, green, blue]: [u8; 3]| {
+        let color = Color::srgb_u8(red, green, blue).to_linear().to_f32_array();
+        let paints = crate::town_look::iron_of(model);
+        Soup::boxed(Vec3::ZERO, Vec3::ONE, color).of_iron(paints).0[0].stuff
+    };
+    // The red of a mixer in the light and in the shade, then its tyres.
+    assert_eq!(of("prop-site-mixer", [0xd5, 0x3b, 0x2f]), Stuff::Iron);
+    assert_eq!(of("prop-site-mixer-light", [0xaa, 0x2e, 0x25]), Stuff::Iron);
+    assert_ne!(of("prop-site-mixer", [0x27, 0x24, 0x23]), Stuff::Iron);
+    // The black iron of a grill, then the fish on it.
+    assert_eq!(of("prop-grill", [0x21, 0x1e, 0x1d]), Stuff::Iron);
+    assert_ne!(of("prop-grill", [0x94, 0x4c, 0x2d]), Stuff::Iron);
+    // The boards of a scaffold.
+    assert_ne!(of("prop-site-scaffold", [0xbd, 0x83, 0x59]), Stuff::Iron);
+}
+
+#[test]
 fn a_house_keeps_its_walls_rather_than_the_floor_under_them() {
     let mut house = Soup::boxed(Vec3::Y * -0.85, Vec3::new(7.0, 2.3, 6.0), WHITE);
     let walls = Soup::boxed(Vec3::Y * 1.75, Vec3::new(6.8, 2.9, 5.8), WHITE);
