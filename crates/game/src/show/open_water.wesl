@@ -85,8 +85,9 @@ const COMES: f32 = 0.13;
 // So far out from the beach, in metres, a river starts to take the level of the sea, and so far out it
 // has it. `flood.rs` of the rules has it too.
 const AT_SEA: vec2<f32> = vec2<f32>(-22.0, -2.0);
-// Lower water is the real one. The simple copy from far lies on level ground, and never rises.
-const COPIES_FROM: f32 = -0.5;
+// The simple copy from far lies on the ground and never rises. It has this much more for how wild it
+// is. `sheet.rs` has it too.
+const COPY: f32 = 2.0;
 // A flood carries the earth of the fields.
 const RIVER_IN_FLOOD: vec3<f32> = vec3<f32>(0.31, 0.155, 0.05);
 
@@ -152,7 +153,9 @@ fn carries(place: vec4<f32>, tip: vec2<f32>, seconds: f32) -> vec2<f32> {
     let square = way / BUBBLE;
     let one = hash(fract(floor(square) / 256.0) * 256.0);
     let from_it = length(fract(square) - 0.3 - 0.4 * one.yz);
-    let bubble = (1.0 - smoothstep(0.22, 0.34, from_it)) * step(one.x, thick * 1.1);
+    // Fewer than half of the squares have one, of any size: full rows of squares look like a grid.
+    let wide = 0.5 + 0.5 * fract(one.x * 61.0);
+    let bubble = (1.0 - smoothstep(0.2, 0.34, from_it / wide)) * step(one.x, thick * 0.42);
     // The film between them has holes, or it would look like paint on a road.
     let film = thick * smoothstep(0.3, 0.7, noise(way * vec2(1.1, 5.0) + 13.0).x);
     let foam = mix(max(bubble * 0.8, film * 0.3), film * 0.4, smoothstep(0.25, 0.8, fwidth(square.y) + fwidth(square.x) * 0.3));
@@ -217,7 +220,8 @@ fn vertex(packed: Vertex) -> VertexOutput {
     let to_world = mesh_functions::get_world_from_local(packed.instance_index);
     var out: VertexOutput;
     out.world_position = mesh_functions::mesh_position_local_to_world(to_world, vec4(corner.position, 1.0));
-    if out.world_position.y < COPIES_FROM {
+    let is_copy = corner.color.w > COPY - 0.5;
+    if !is_copy {
         out.world_position.y += risen(corner.uv.y);
     }
     out.position = position_world_to_clip(out.world_position.xyz);
@@ -225,6 +229,9 @@ fn vertex(packed: Vertex) -> VertexOutput {
     out.uv = corner.uv;
     out.uv_b = corner.uv_b;
     out.color = corner.color;
+    if is_copy {
+        out.color.w -= COPY;
+    }
 @if(VERTEX_OUTPUT_INSTANCE_INDEX)
     out.instance_index = packed.instance_index;
 @if(VISIBILITY_RANGE_DITHER)

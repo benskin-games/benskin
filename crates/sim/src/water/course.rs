@@ -5,6 +5,9 @@ use std::ops::RangeInclusive;
 use super::strips::Strips;
 use crate::map::{Area, Lot};
 
+mod level;
+mod parts;
+
 pub(crate) type Point = (f32, f32);
 
 /// The most that a bend uses of the way to the next point.
@@ -25,6 +28,8 @@ pub(super) struct Course {
     pub(super) heights: Vec<f32>,
     /// How far from the line each of these heights is, at each point: on its left less than 0.
     pub(super) aways: Vec<Vec<f32>>,
+    /// How much of these heights the ground has at each point: 1 but for a spring, where it is 0.
+    pub(super) deep: Vec<f32>,
     /// To the right of the line at each point, as long as makes the ground on both sides meet there.
     rights: Vec<Point>,
     /// How far down the whole line each point is.
@@ -164,7 +169,14 @@ impl Course {
             .step_by(TOGETHER)
             .map(|first| around(&points[first..=(first + TOGETHER).min(last)]));
         let reach = widest(&aways);
-        Self { around: around.collect(), points, heights, aways, rights, alongs, reach }
+        let deep = vec![1.0; points.len()];
+        Self { around: around.collect(), points, heights, aways, deep, rights, alongs, reach }
+    }
+
+    /// The same course, which gets as deep as it says over so many metres from its first point.
+    pub(super) fn deeper_over(mut self, metres: f32) -> Self {
+        self.deep = self.alongs.iter().map(|along| (along / metres).min(1.0)).collect();
+        self
     }
 
     /// Pulls both sides towards the line where they are further from it than `most` says, and by which
@@ -255,14 +267,6 @@ impl Course {
         }
     }
 
-    /// The bed of the sea where all of these places are far out. It is level there, and the strips
-    /// along the shore would not cover it: they cross each other far outside a bend.
-    pub(super) fn level_bed(&self, places: [Point; 4]) -> Option<f32> {
-        let bed = *self.heights.last()?;
-        let is_far_out = |&(x, z): &Point| self.aside(x, z) > self.reach();
-        (!self.has_an_end() && places.iter().all(is_far_out)).then_some(bed)
-    }
-
     /// Whether the ground is level again on the right of the line. The sea has no other side.
     fn has_an_end(&self) -> bool {
         self.heights.last().is_some_and(|it| *it == 0.0)
@@ -314,6 +318,15 @@ impl Course {
         (first - away).max(away - last).max(0.0)
     }
 
+    /// Whether water is less than this many metres away and, with its banks, at least so `wide` there.
+    pub(super) fn is_near_wide(&self, x: f32, z: f32, metres: f32, wide: f32) -> bool {
+        self.is_near(x, z, metres)
+            && self.nearest(x, z).is_some_and(|(at, ..)| {
+                let (first, last) = self.sides(at, (x, z));
+                last - first >= wide
+            })
+    }
+
     /// Whether some of a rectangle is not level.
     pub(super) fn is_in(&self, area: &Lot) -> bool {
         let (width, length) = area.size();
@@ -334,7 +347,8 @@ impl Course {
     pub(super) fn touches(&self, square: &Area) -> bool {
         let (x, z) = square.middle();
         let half = square.size().0.hypot(square.size().1) / 2.0;
-        self.distance(x, z) < half && self.is_in(&Lot::from(square))
+        // Along a shore that opens quickly, the distance changes faster than one walks.
+        self.distance(x, z) < 2.5 * half && self.is_in(&Lot::from(square))
     }
 
     /// The straight parts that matter in `area`, as lines without a gap.
@@ -355,8 +369,10 @@ impl Course {
         }
         let part = |line: RangeInclusive<usize>| {
             let (points, aways) = (&self.points[line.clone()], &self.aways[line.clone()]);
-            let more = (self.rights[line.clone()].to_vec(), self.alongs[line].to_vec());
-            Self::with_rights(points.to_vec(), self.heights.clone(), aways.to_vec(), more)
+            let more = (self.rights[line.clone()].to_vec(), self.alongs[line.clone()].to_vec());
+            let part =
+                Self::with_rights(points.to_vec(), self.heights.clone(), aways.to_vec(), more);
+            Self { deep: self.deep[line].to_vec(), ..part }
         };
         lines.into_iter().map(part).collect()
     }

@@ -43,6 +43,7 @@ mod ground_mesh;
 mod input;
 mod joined;
 mod jolt;
+mod leaps;
 mod looks;
 mod seen_ground;
 mod smooth_ground;
@@ -51,7 +52,7 @@ use ahead::{see_as_far_as_the_level, shape_the_roads_ahead};
 pub(crate) use camera::follow;
 use camera::{look_around, spawn_camera};
 use dressing::{dress_the_ground, dress_the_map, join_the_far_look, prepare_the_ground};
-pub(crate) use ground_mesh::{earth_mesh, show_slope};
+pub(crate) use ground_mesh::{earth_mesh, hill_slope, show_slope};
 #[cfg(test)]
 pub(crate) use input::keyboard_controls;
 use input::{WasUsed, read_input};
@@ -90,7 +91,7 @@ pub struct ViewPlugin;
 
 impl Plugin for ViewPlugin {
     fn build(&self, app: &mut App) {
-        app.add_plugins((WetPlugin, WaterPlugin, BanksViewPlugin));
+        app.add_plugins((WetPlugin, WaterPlugin, BanksViewPlugin, leaps::LeapsPlugin));
         // The game moves these 64 times a second. In between, a fast screen would show them standing
         // still. Outside the fixed steps, their `Transform` is now where the player sees them, and
         // the next step may undo whatever is written to it there.

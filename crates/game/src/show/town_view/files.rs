@@ -35,6 +35,8 @@ pub(super) struct RawTextured {
     pub(super) whole: Mesh,
     pub(super) light: Mesh,
     pub(super) paint: StandardMaterial,
+    /// The picture that it wears, if it has one of its own.
+    pub(super) picture: Option<Image>,
     /// Its wheels and its lamps, when it has some.
     pub(super) rolling: Option<Rolling<Mesh>>,
 }
@@ -159,7 +161,10 @@ impl Shelf<'_> {
     fn textured(&mut self, whole: &Handle<Gltf>, light: &Handle<Gltf>) -> Option<RawTextured> {
         let own = self.models.paint_of(whole);
         let shared = || Some(self.pictures.paint(self.models.named(whole)?, &self.images));
+        let picture = own.as_ref().and_then(|it| it.base_color_texture.as_ref());
+        let picture = picture.and_then(|it| self.images.get(it)).cloned();
         Some(RawTextured {
+            picture,
             whole: self.models.join(whole, |_| true)?,
             light: self.models.join(light, |_| true)?,
             paint: own.or_else(shared)?,

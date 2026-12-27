@@ -2,11 +2,16 @@
 //! villages. People sell to the travellers there, and the road climbs over the hill of each one.
 //! Between the villages it goes over two more hills, and past fields of coffee.
 
-use super::{Area, Field, Life, Plan, Point, Region, Standing, Street, Zone, ground_beside, lane};
+use super::{
+    super::waters, Area, Field, Life, Plan, Point, Region, Standing, Street, Zone, ground_beside,
+    lane,
+};
 use crate::{
+    country::{Laid, Reach, great_river},
     map::{BuildingKind, Crop, Hill, Layout},
     region::Gate,
     soil::Soil,
+    water::River,
 };
 
 /// From the large town, in the south-west, up to the mountain town.
@@ -116,6 +121,57 @@ const PATH: [Point; 8] = [
     (288.09, 1_123.15),
 ];
 
+/// More ground around the lake and the river, so that a rider can go along the water: beside the lake, on
+/// its north shore, west of the first village, and around the bridge.
+const SHORES: [Area; 4] = [
+    Area { low: (-690.0, 900.0), high: (90.0, 1_100.0) },
+    Area { low: (-350.0, 820.0), high: (90.0, 900.0) },
+    Area { low: (-690.0, 820.0), high: (-590.0, 900.0) },
+    Area { low: (-890.0, 840.0), high: (-690.0, 960.0) },
+];
+
+/// The paths along the water, in the open: from the way to the forest along the north shore of the lake to the
+/// first village, then to the end of the lake and down the river to the road. The forest hides the water from
+/// the road.
+const ALONG_THE_WATER: [&[Point]; 2] = [
+    &[
+        PATH[1],
+        (-70.0, 893.0),
+        (-150.0, 862.0),
+        (-240.0, 848.0),
+        (-310.0, 862.0),
+        (-370.0, 905.0),
+        (-440.0, 875.0),
+    ],
+    &[(-440.0, 875.0), (-510.0, 918.0), (-600.0, 950.0), (-680.0, 900.0), (-760.0, 810.0)],
+];
+
+/// The part of the great river that this map knows. It ends a little behind the borders to the large town
+/// and to the village in the forest, where the river is theirs.
+const WATER: Area = Area { low: (-1_045.0, 400.0), high: (200.0, 1_160.0) };
+/// Half its width, its depth and the width of each bank, but for the lake: as in the large town.
+const RIVER_IS: (f32, f32, f32) = (5.0, 3.2, 3.2);
+
+/// From this half width on, the river is a lake.
+const WIDE: f32 = 12.0;
+
+/// The great river, and the brook of the large town that leaves it. The river fills a lake south of the
+/// road, and goes under the road near the large town.
+fn rivers() -> Vec<River> {
+    let laid = Region::FirstRoad.laid();
+    let is_here = |at: Point| {
+        let (x, z) = laid.back(at);
+        WATER.contains(x, z)
+    };
+    // The shore of the lake has large bays, so every second point is enough there.
+    let is_needed = |(number, it): &(usize, Reach)| number % 2 == 0 || it.half_width < WIDE;
+    let river = great_river().into_iter().enumerate().filter(is_needed).map(|(_, it)| it);
+    let river = river.filter(|it| is_here(it.at));
+    let river = River::along(river.map(|it| (it.at, it.half_width)), RIVER_IS);
+    // They are as wide here as on the next map, because both draw them in the metres of the country.
+    [river, waters::brook()].map(|it| it.laid(Laid::COUNTRY.seen_from(laid))).to_vec()
+}
+
 /// What people built at a spot of its own.
 pub(super) const STANDING: [Standing; 1] =
     // It shows from far where the path to the village in the forest leaves the road.
@@ -156,14 +212,19 @@ pub(super) fn plan() -> Plan {
     let mut lanes = vec![road, lane(&TO_THE_SLOPE, QUALITY, Life::OpenRoad)];
     let own = VILLAGES.iter().flat_map(|village| village.lanes);
     lanes.extend(own.map(|points| lane(points, 0.15, Life::OldHomes)));
-    let parts =
-        PATH.windows(2).map(|ends| Street::new(ends[0], ends[1], 0.35, Life::Forest).path());
-    lanes.push(parts.collect());
+    let path = |points: &[Point]| {
+        let parts = points.windows(2);
+        parts.map(|ends| Street::new(ends[0], ends[1], 0.35, Life::Forest).path()).collect()
+    };
+    lanes.push(path(&PATH));
+    lanes.extend(ALONG_THE_WATER.map(path));
 
-    let wide: Vec<Area> = VILLAGES.iter().map(|it| it.area).chain(PASSES).chain([FORK]).collect();
+    let wide: Vec<Area> =
+        VILLAGES.iter().map(|it| it.area).chain(PASSES).chain([FORK]).chain(SHORES).collect();
     let mut open = ground_beside(&lanes, super::BESIDE_A_ROAD, &wide);
     open.extend(PASSES);
     open.push(FORK);
+    open.extend(SHORES);
     let [first, second, .., before, last] = ROAD;
     Plan {
         zones: VILLAGES
@@ -183,7 +244,8 @@ pub(super) fn plan() -> Plan {
         kiosk: None,
         workshop: None,
         hills: HILLS.to_vec(),
-        rivers: Vec::new(),
+        land: None,
+        rivers: rivers(),
     }
 }
 

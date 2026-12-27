@@ -6,7 +6,7 @@
 // A grove is one mesh with several copies of each plant, one for each step of detail. The alpha of
 // the corner colours says between which distances a copy shows: `Span` in `flora/span.rs` writes it.
 
-import benskin::show::flora::breeze::{blown, early, in_the_country, shows};
+import benskin::show::flora::breeze::{blown, early, in_the_country, is_of_the_other, shows};
 import benskin::show::flora::wood::{Skin, carved, worn};
 import benskin::show::sun_map::under_the_sun;
 import bevy_pbr::render::{
@@ -25,7 +25,7 @@ struct Wind {
     // The share of the sunlight that the shade takes away, from 0 to 1, then how the map lies in the
     // country.
     shade: vec4<f32>,
-    // 1 where bark has a relief, then nothing.
+    // 1 where bark has a relief, then how far the player is from a camera that follows them, or 0.
     bark: vec4<f32>,
     around: vec4<f32>,
     trail: array<vec4<f32>, 8>,
@@ -84,6 +84,26 @@ fn on_the_net(place: vec3<f32>) -> vec3<f32> {
     return vec3(near.x, place.y, near.y);
 }
 
+// How far leaves go beside the way from the camera to the player, in metres: at the camera, and at the
+// player. In the last part of that, they go little by little.
+const BESIDE_THE_CAMERA: f32 = 2.6;
+const BESIDE_THE_PLAYER: f32 = 0.5;
+const STAYS: f32 = 0.6;
+
+// Whether a place covers the player, or stands right before the camera. The camera looks at the player.
+fn is_in_the_way(at: vec3<f32>, pixel: vec2<f32>) -> bool {
+    let far = wind.bark.y;
+    let from_camera = at - view.world_position.xyz;
+    let ahead = -normalize(view.world_from_view[2].xyz);
+    let along = max(dot(from_camera, ahead), 0.0);
+    if (along >= far) {
+        return false;
+    }
+    let beside = length(from_camera - ahead * along);
+    let wide = mix(BESIDE_THE_CAMERA, BESIDE_THE_PLAYER, along / far);
+    return is_of_the_other(pixel, i32(round(16.0 - 16.0 * smoothstep(STAYS * wide, wide, beside))));
+}
+
 @vertex
 fn vertex(packed: Vertex) -> VertexOutput {
     var out: VertexOutput;
@@ -123,6 +143,9 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
 @if(VISIBILITY_RANGE_DITHER)
     visibility_range_dither(in.position, in.visibility_range_dither);
 
+    if (is_in_the_way(in.world_position.xyz, in.position.xy)) {
+        discard;
+    }
     var pbr_input = pbr_input_from_standard_material(in, is_front);
     let right = dpdx(in.world_position.xyz);
     let down = dpdy(in.world_position.xyz);

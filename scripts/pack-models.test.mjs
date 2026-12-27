@@ -41,8 +41,8 @@ test("no corner leaves the box that the file declares", () => {
   assert.ok(corners.every((place, i) => place >= Math.fround(min[i % 3]) && place <= Math.fround(max[i % 3])));
 });
 
-test("a phone keeps the fine copies of vehicles and leaves out those of people", () => {
-  for (const name of ["driver", "passenger-market-trader", "street-porter", "uniform-honest"]) {
+test("a phone keeps the fine copies of vehicles and leaves out those of people and animals", () => {
+  for (const name of ["driver", "passenger-market-trader", "street-porter", "uniform-honest", "zebu", "goat", "hen", "crossing-dog"]) {
     assert.ok(!isForAPhone(`models/${name}-fine.glb`), name);
     assert.ok(isForAPhone(`models/${name}-light.glb`), name);
   }

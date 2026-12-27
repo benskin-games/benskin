@@ -67,8 +67,14 @@ sand like the one of Kribi. The sea is as deep as a person about 7 metres out.
 The brown water of a river spreads in the green sea, further for a wide mouth. A line of foam shows where
 the two meet. `Waters::mouths` finds each mouth.
 
-Without rain, all water is level, 0.8 m under the ground. That keeps the shape of the ground simple, and a mirror
-for the water needs one height only.
+Without rain, all water is 0.8 m under the ground beside it. On level ground it is level too, and one mirror shows
+the houses in it.
+
+## Water on a slope
+
+On a hill or a [land](map.md#land), water, banks and bridges lie on the ground and lean with it
+(`Relief::cells`, `Relief::deck`). Water that falls by 5% or more is as wild as a shallow brook. It has no
+mirror. A river that starts on its map starts at a spring (`River::from_a_spring`): it gets deep over 24 m.
 
 ## The bridges
 
@@ -170,7 +176,7 @@ quay may stand there, such as the large crane, whose arm reaches over the ship.
 | File in `crates/game/src/` | What it does |
 |---|---|
 | `play/ground/banks.rs` | What the bike touches: the banks, the beds, the roads and rails of bridges |
-| `show/banks_view.rs` | The banks and the water in parts of 120 m, with a simple copy from far. All copies that show are one mesh of ground and one of water. On Least and Light, so are the near ones |
+| `show/banks_view.rs` | The banks and the water in parts of 80 m, with a simple copy from far. All copies that show are one mesh of ground and one of water. On Least and Light, so are the near ones |
 | `show/banks_view/coast.rs` | The beach from far, and the sea to the horizon |
 | `show/open_water.wesl` | The brown river that flows, the sea, its foam, the wet sand |
 | `show/eddies.rs`, `show/eddies.wesl` | The water behind posts, below the mouth of the brook, and brown water in the sea |
@@ -197,7 +203,13 @@ Banks and water have [their own limit](town-plan.md#limits) of triangles.
 
 `country::great_river` gives one river from its spring to the sea, in metres of the country. It runs from
 Grand Tchop through Fond Brousse to Big Wata. The deep river of each of these maps is a part of it. A test
-keeps the course and the maps together.
+keeps the course and the maps together. The brook of Big Wata leaves this river north of the town.
+
+A map also shows the water behind its gates. `Waters::and_behind` cuts each river straight across at the border,
+and takes the part behind it from the next map. So ask `Map::shown` for the water that a player sees.
 
 Between Fond Brousse and the first road, the river fills a lake. It is about 500 m long and up to 140 m wide.
-It is a wider part of the river: `Reach::half_width` grows there. The lake is not in any map of the game yet.
+It is a wider part of the river: `Reach::half_width` grows there. The lake is on the map
+of the first road, south of the first village. `layout/regions/first_road.rs` cuts the river, the lake and the
+brook out of the course. Few trees stand on the shore of a lake (`Waters::is_beside_a_lake`), so that a rider sees
+the water. A path follows the north shore and goes down the river to the road.

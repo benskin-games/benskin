@@ -137,6 +137,12 @@ impl Look {
         OFF_A_TERRACE.into_iter().map(|names| Self::OffATerrace(names[0]))
     }
 
+    /// The model whose large picture is in a file of its own, beside it.
+    pub(crate) fn large_picture(self) -> Option<&'static str> {
+        let Self::Detailed(..) = self else { return None };
+        Some(self.in_detail()?.files[0])
+    }
+
     /// The look that this one shows in detail, or the look itself.
     pub(crate) fn plain(self) -> Self {
         match self {

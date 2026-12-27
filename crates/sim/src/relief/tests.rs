@@ -1,5 +1,8 @@
 use super::{patterns::RUT_OFFSET, *};
-use crate::map::{Life, Street};
+use crate::{
+    map::{Life, Street},
+    water::BridgeKind,
+};
 
 const DIP: Hole =
     Hole { x: 1.0, z: -40.0, half_width: 2.0, half_length: 3.0, depth: 0.12, holds_water: true };
@@ -336,4 +339,31 @@ fn a_part_is_like_the_whole_at_both_ends_of_every_street() {
             }
         }
     }
+}
+
+#[test]
+fn the_road_on_a_bridge_ends_at_its_rails_and_not_beside_them() {
+    let map = Map::first(21);
+    let relief = Relief::of(&map);
+    let paved = map.waters.bridges.iter().filter(|it| it.kind == BridgeKind::Paving);
+    let mut seen = 0;
+    for bridge in paved {
+        let cover = |across: f32| {
+            let (x, z) = bridge.point(0.0, across);
+            relief.cover(x, z)
+        };
+        let edge = bridge.half_width;
+        assert_eq!(cover(0.0).paving, 1.0);
+        assert!(cover(edge - 0.2).paving > 0.0);
+        // The picture draws the edge where both are 0, so nothing of the road is on the bank.
+        let beside = cover(edge + 0.6);
+        assert!(beside.paving < 0.0 && beside.asphalt < 0.0, "{beside:?}");
+        // Little by little: a jump makes a black line around the stones.
+        for step in 0..48 {
+            let [one, next] = [step, step + 1].map(|it| cover(f32::from(it as i16) * 0.1));
+            assert!((one.asphalt - next.asphalt).abs() < 0.2, "{one:?} beside {next:?}");
+        }
+        seen += 1;
+    }
+    assert!(seen > 0);
 }

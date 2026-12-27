@@ -20,8 +20,8 @@ pub(super) enum Sign {
     Room(usize),
     /// Where he lives.
     Home,
-    /// Where he repairs the bike.
-    RepairShop,
+    /// Where he repairs the bike, by its number from the nearest.
+    RepairShop(usize),
     /// Where someone washes bikes for money.
     Washer(Vec2),
     /// Where someone who waves wants to go, while a client is on the bike.
@@ -66,7 +66,7 @@ impl Sign {
             Self::Visited(_) => "icons/map-visited.png",
             Self::Counter => "icons/map-counter.png",
             Self::Room(_) | Self::Home => "icons/map-home.png",
-            Self::RepairShop => "icons/map-repair-shop.png",
+            Self::RepairShop(_) => "icons/map-repair-shop.png",
             Self::Asked | Self::Destination(_) => "icons/map-destination.png",
             Self::Picked => "icons/map-picked.png",
             Self::Bike => "icons/map-bike.png",
@@ -97,9 +97,16 @@ impl Sign {
     pub(super) fn waits_at_the_edge(self) -> bool {
         matches!(
             self,
-            Self::RepairShop | Self::Asked | Self::Destination(_) | Self::Picked | Self::Bike
+            Self::RepairShop(0) | Self::Asked | Self::Destination(_) | Self::Picked | Self::Bike
         )
     }
+}
+
+/// The places that he comes back to, and where the next client wants to go. The nearest repair shop lies
+/// over the others.
+pub(super) fn wanted(map: &Map) -> impl Iterator<Item = Sign> + use<> {
+    let shops = (0..map.repair_shops().count()).rev().map(Sign::RepairShop);
+    [Sign::Counter, Sign::Home].into_iter().chain(shops).chain([Sign::Asked])
 }
 
 /// The places where someone washes bikes.
@@ -118,7 +125,8 @@ pub(super) fn trades(map: &Map) -> Vec<Sign> {
         .iter()
         .filter_map(|building| {
             let at = Vec2::from(building.area.middle());
-            let counters = map.kiosk.into_iter().chain(map.workshop).chain(washers.iter().copied());
+            let shops = map.kiosk.into_iter().chain(map.repair_shops());
+            let counters = shops.chain(washers.iter().copied());
             let away = counters.map(|counter| at.distance(counter.into()));
             let free = away.fold(f32::INFINITY, f32::min);
             Some((Trade::of(building.kind)?, at, free))

@@ -79,7 +79,12 @@ impl Places {
                 BuildingKind::Butcher,
             ]),
             open_at_night: open(&[BuildingKind::Bar, BuildingKind::SoyaGrill]),
-            always_open: map.counters().map(|it| Area::around(it, (0.0, 0.0)).into()).collect(),
+            always_open: map
+                .kiosk
+                .into_iter()
+                .chain(map.repair_shops())
+                .map(|it| Area::around(it, (0.0, 0.0)).into())
+                .collect(),
             home,
             rooms,
         }

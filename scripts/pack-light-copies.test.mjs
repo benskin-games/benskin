@@ -42,3 +42,13 @@ test("a phone keeps the plain model of a building, and gets no detailed one", ()
     assert.equal(isForAPhone(`models/${name}.glb`), !/-fine(-light)?$/.test(name), name);
   }
 });
+
+test("each detailed building has its large picture beside it, which a phone does not get", () => {
+  const list = readFileSync(join(game, "src/show/town_look/detailed.rs"), "utf8");
+  const whole = new Set([...list.matchAll(/"(building-[a-z0-9-]+-fine)"/g)].map(([, name]) => name));
+  assert.ok(whole.size > 20);
+  for (const name of whole) {
+    assert.ok(models.includes(`${name}.jpg`), name);
+    assert.ok(!isForAPhone(`models/${name}.jpg`), name);
+  }
+});

@@ -80,6 +80,8 @@ impl Map {
             wide.gates.retain(|it| *it != join.gate);
             wide.gates.extend(end_of_the_road(join, there));
         }
+        let squares = wide.ground.iter().flat_map(Area::squares);
+        wide.waters = own.waters.and_behind(&next).on(squares);
         let soils = own.soils().and_behind(&next);
         wide.sees = Sees::Behind(Arc::clone(&own), next, soils);
         Self { sees: Sees::More(Arc::new(wide)), ..Self::clone(&own) }
@@ -320,6 +322,19 @@ impl<T> Behind<T> {
         let there = self.0.iter().find_map(|(join, it)| Some((it, join.there((x, z))?)));
         let Some((it, ((there_x, there_z), share))) = there else { return own() };
         let there = next(it, there_x, there_z);
+        if share >= 1.0 { there } else { own() + (there - own()) * share }
+    }
+
+    /// The same for a height, in metres: each map counts them from its own zero.
+    pub(crate) fn mixed_heights(
+        &self,
+        (x, z): Place,
+        own: impl Fn() -> f32,
+        next: impl Fn(&T, f32, f32) -> f32,
+    ) -> f32 {
+        let there = self.0.iter().find_map(|(join, it)| Some((join, it, join.there((x, z))?)));
+        let Some((join, it, ((there_x, there_z), share))) = there else { return own() };
+        let there = next(it, there_x, there_z) + join.rise();
         if share >= 1.0 { there } else { own() + (there - own()) * share }
     }
 

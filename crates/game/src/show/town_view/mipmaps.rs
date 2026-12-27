@@ -27,8 +27,8 @@ const FROM_THE_SIDE: u16 = 8;
 pub(super) struct Shrinking {
     waiting: Vec<(Handle<Image>, Handle<Image>)>,
     working: Vec<(Handle<Image>, Steps<Image>)>,
-    /// Large pictures take whole seconds. So they have threads of their own, a few at a time: the shared
-    /// threads are few, and the town would wait behind them.
+    /// Large pictures take whole seconds. So they have threads of their own: the shared ones are few, and
+    /// the town would wait behind them. `large.rs` brings a few at a time.
     large: Vec<(Handle<Image>, Work<Image>)>,
 }
 
@@ -49,6 +49,18 @@ impl Shrinking {
         self.large.retain(|it| it.0 != shown);
         self.waiting.push((loaded, shown));
     }
+
+    /// Whether another picture is on its way to the place of this one.
+    pub(super) fn works_on(&self, shown: &Handle<Image>) -> bool {
+        self.waiting.iter().any(|it| it.1 == *shown)
+            || self.working.iter().any(|it| it.0 == *shown)
+            || self.large.iter().any(|it| it.0 == *shown)
+    }
+
+    /// What was to take the place of this one never comes.
+    pub(super) fn give_up(&mut self, shown: &Handle<Image>) {
+        self.waiting.retain(|it| it.1 != *shown);
+    }
 }
 
 /// Another thread makes the copies of each picture that is loaded.
@@ -65,9 +77,6 @@ pub(super) fn shrink(
     waiting.retain(|(loaded, shown)| {
         let Some(image) = images.get(loaded) else { return true };
         let is_large = image.width() >= squeeze::LARGE;
-        if is_large && large.len() >= large_at_once() {
-            return true;
-        }
         // The material keeps the loaded picture until its copies are ready.
         let image = if loaded == shown { Some(image.clone()) } else { images.remove(loaded) };
         match image {
@@ -81,11 +90,6 @@ pub(super) fn shrink(
         }
         false
     });
-}
-
-/// How many large pictures get their copies at the same time: a quarter of the cores.
-fn large_at_once() -> usize {
-    std::thread::available_parallelism().map_or(1, |cores| cores.get() / 4).clamp(1, 4)
 }
 
 /// A large picture with its smaller copies, squeezed when the graphics chip can read that.
