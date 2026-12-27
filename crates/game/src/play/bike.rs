@@ -282,7 +282,7 @@ pub(crate) fn drive(
     ) in &mut bikes
     {
         let broken = damage.map(|damage| damage.0).unwrap_or_default();
-        let top_speed = broken.top_speed() * lent.map_or(1.0, |lent| lent.0.top_speed());
+        let loan = lent.map(|lent| lent.0).unwrap_or_default();
         let forward = heading(transform);
         let right = *transform.right();
         let current = velocity.dot(forward);
@@ -296,7 +296,8 @@ pub(crate) fn drive(
                 .push(feel.with(fitted.copied().unwrap_or_default(), day.weather()))
                 .with_braking(load * broken.braking())
                 .with_hands(hands_of_the_driver)
-                .with_pickup(broken.pickup()),
+                .with_pickup(broken.pickup() * loan.pickup())
+                .with_top_speed(broken.top_speed() * loan.top_speed()),
         };
         let ride = match movers.iter().next().filter(|_| asked.is_none()) {
             Some(moves) => moving::loaded(ride, moves.on_the_rack()),
@@ -315,7 +316,7 @@ pub(crate) fn drive(
             None => {
                 still.0 = 0.0;
                 let pull = if broken.chain_holds(time.elapsed_secs()) { 1.0 } else { 0.0 };
-                ride.next_speed(current, controls.throttle * pull * top_speed, seconds)
+                ride.next_speed(current, controls.throttle * pull, seconds)
             }
         };
         let steer = match (asked, hands) {

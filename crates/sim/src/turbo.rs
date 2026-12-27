@@ -1,12 +1,10 @@
-//! The turbo of the player's bike: a short burst above the usual top speed, then a wait.
+//! The turbo of the player's bike: a short burst of power, then a wait.
 //!
 //! It costs no money. The price is the ride itself: a faster bike turns wider, brakes longer, hits
 //! harder and shakes the client more.
 
-use crate::riding;
-
-/// How fast the bike goes with its turbo, in metres per second: 68 km/h, not 50.
-pub const TOP_SPEED: f32 = 1.35 * riding::TOP_SPEED;
+/// The fastest the player ever goes, with the turbo on an open road, in metres per second: 162 km/h.
+pub const TOP_SPEED: f32 = 45.0;
 /// How much faster the bike gains speed with it, in metres per second squared. The ground rubs away
 /// most of the usual push, so without this nobody would feel the turbo.
 pub const PUSH: f32 = 4.0;
@@ -69,7 +67,7 @@ impl Turbo {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::riding::Handling;
+    use crate::riding::{self, Handling};
 
     const STEP: f32 = 1.0 / 64.0;
 

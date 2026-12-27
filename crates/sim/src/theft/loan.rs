@@ -10,6 +10,8 @@ use crate::{
 
 /// Share of the top speed that the old bike still reaches.
 const OLD: f32 = 0.8;
+/// Share of the pull that its worn engine still has.
+const WORN: f32 = 0.75;
 
 /// Which bike the driver rides.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -35,6 +37,12 @@ impl Loan {
     #[must_use]
     pub fn top_speed(self) -> f32 {
         if self.is_old() { OLD } else { 1.0 }
+    }
+
+    /// Share of its usual pull with which the bike gains speed.
+    #[must_use]
+    pub fn pickup(self) -> f32 {
+        if self.is_old() { WORN } else { 1.0 }
     }
 
     /// The bike is gone, with its kit. The owner lends the old one, even if it leaves a debt.
