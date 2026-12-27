@@ -21,6 +21,9 @@ pub const DISTANT_BULGE: f32 = 0.6;
 /// The number of a cell along `x` and along `z`.
 type Number = (i32, i32);
 
+/// The middles of squares.
+type Squares = Vec<(f32, f32)>;
+
 /// Corners around the origin of the map, and triangles between them.
 type Made = (Vec<Vec3>, Vec<[u32; 3]>);
 
@@ -57,7 +60,7 @@ pub fn far_grid(height: impl Fn(f32, f32) -> f32, squares: &[(f32, f32)], bulge:
 fn ragged_and_whole(
     height: impl Fn(f32, f32) -> f32,
     squares: &[(f32, f32)],
-) -> (Vec<(f32, f32)>, Vec<(f32, f32)>) {
+) -> (Squares, Squares) {
     let Some(&first) = squares.first() else { return default() };
     let origin = origin(first);
     let number = |(x, z): (f32, f32)| {
@@ -74,7 +77,7 @@ fn ragged_and_whole(
         let corner = height(x - half, z - half);
         around.iter().all(|it| (height(x + it.0, z + it.1) - corner).abs() < 1e-3)
     };
-    let (mut ragged, whole): (Vec<(f32, f32)>, Vec<_>) = squares
+    let (mut ragged, whole): (Squares, Squares) = squares
         .iter()
         .partition(|&&it| full.get(&number(it)) != Some(&(RAGGED * RAGGED)) && is_level(it));
     ragged.sort_by(|one, other| one.1.total_cmp(&other.1).then(one.0.total_cmp(&other.0)));
