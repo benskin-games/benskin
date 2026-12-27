@@ -74,6 +74,12 @@ Little light reaches the ground under a table, the corner of two walls, or the e
 darkens such places: `show/folds.rs`. It reads how far away each pixel is, so it draws nothing a second
 time and costs the processor nothing. No other level has it.
 
+## The cheaper light and ground of a phone
+
+On Light and Least, a cheaper light falls on the ground, the town and the plants: `show/dull_light.wesl`. It
+knows the sun, the sky, the ground and the lamps. Smooth things there no longer shine. The ground reads 6 pictures for each
+pixel in place of 12 or more, and leaves out small stones, moss and patches of tar: `show/plain_ground.wesl`.
+
 ## The finest ground
 
 On Full, the ground has more than on the other levels. [The kind of earth](soils.md#stones-moss-and-lawn) decides
