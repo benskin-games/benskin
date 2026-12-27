@@ -221,7 +221,7 @@ pub fn add_game_plugins(app: &mut App, store: impl ports::TextStore) {
             (yards::YardsPlugin, yards_view::YardsViewPlugin, poles_view::PolesViewPlugin),
             moving_view::MovingViewPlugin,
             beyond::BeyondPlugin,
-            foundations::FoundationsPlugin,
+            (foundations::FoundationsPlugin, show::dam_view::DamViewPlugin),
             strays::StraysPlugin,
             (onlookers::OnlookersPlugin, onlookers_view::OnlookersViewPlugin),
             (townsfolk::TownsfolkPlugin, townsfolk_view::TownsfolkViewPlugin),
