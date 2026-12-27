@@ -209,7 +209,7 @@ fn a_driver_without_money_cannot_repair_on_credit() {
 fn click_on_the_street(app: &mut App) {
     let world = app.world_mut();
     let mut windows = world.query_filtered::<(Entity, &mut Window), With<PrimaryWindow>>();
-    let (window, mut size) = windows.single_mut(world).unwrap();
+    let Ok((window, mut size)) = windows.single_mut(world) else { unreachable!("no window") };
     size.focused = true;
     for state in [ButtonState::Pressed, ButtonState::Released] {
         app.world_mut().write_message(MouseButtonInput {
@@ -225,8 +225,9 @@ fn click_on_the_street(app: &mut App) {
 fn has_a_pointer(app: &mut App) -> bool {
     let world = app.world_mut();
     let mut cursors = world.query_filtered::<&CursorOptions, With<PrimaryWindow>>();
-    let cursor = cursors.single(world).unwrap();
-    cursor.visible && cursor.grab_mode == CursorGrabMode::None
+    cursors
+        .single(world)
+        .is_ok_and(|cursor| cursor.visible && cursor.grab_mode == CursorGrabMode::None)
 }
 
 #[test]
