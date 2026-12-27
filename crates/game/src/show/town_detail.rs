@@ -22,9 +22,6 @@ use crate::{
     work::{self, Steps},
 };
 
-/// Copies in the making at the same time. More would hold back the ground, and a browser has only one
-/// thread.
-const AT_ONCE: usize = if cfg!(target_arch = "wasm32") { 1 } else { 2 };
 /// The most triangles of a fine copy. Only the tall glass office would take more: 44,000, and a street
 /// of the town centre shows several of them.
 const MOST_WHEN_FINE: usize = 13_500;
@@ -120,7 +117,7 @@ impl Better {
     /// Starts on the copy of the nearest of `things` that lacks one, when there is room for it. Each
     /// thing comes with its distance.
     fn start(&mut self, grade: Grade, things: impl Iterator<Item = (Look, f32)>) {
-        if self.making.len() >= AT_ONCE {
+        if self.making.len() >= at_once() {
             return;
         }
         let next = things
@@ -130,9 +127,15 @@ impl Better {
             && let Some(plain) = self.plain.get(&look).cloned()
         {
             let work = async move { plain.copy(look, grade).await };
-            self.making.push((look, grade, Steps::start(work)));
+            // On the few shared threads, the far town and the ground would wait behind it.
+            self.making.push((look, grade, Steps::aside(work)));
         }
     }
+}
+
+/// Copies in the making at the same time: a quarter of the cores, and never many.
+fn at_once() -> usize {
+    std::thread::available_parallelism().map_or(1, |cores| cores.get() / 4).clamp(1, 2)
 }
 
 /// How many leaves a plant of this grade has.
