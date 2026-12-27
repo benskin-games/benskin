@@ -9,18 +9,18 @@ low = [-840, -1240]
 high = [1260, 800]
 # The ground is a plain at 0 up to the first of these heights, and a plateau from the second one. Its top is
 # level, and so many metres high.
-terrace = { from = 4.0, to = 12.0, height = 6.0 }
+terrace = { from = 5.0, to = 14.0, height = 5.6 }
 
 # Its rivers are older than this file: their valleys are the first three.
 brooks = []
 
 valleys = [
   # The great river.
-  { flat = 20, heights = [0, 0], points = [[1290, -960], [1240, -1090], [1170, -1240], [1020, -1335], [850, -1330], [690, -1200], [676, -1000], [650, -830], [572, -670], [552, -500], [550, -330], [556, -160], [606, -10], [672, 110], [708, 250], [706, 390], [728, 520], [752, 630], [770, 790]] },
+  { flat = 36, heights = [0, 0], points = [[1290, -960], [1240, -1090], [1170, -1240], [1020, -1335], [850, -1330], [690, -1200], [676, -1000], [650, -830], [572, -670], [552, -500], [550, -330], [556, -160], [606, -10], [672, 110], [708, 250], [706, 390], [728, 520], [752, 630], [770, 790]] },
   # The brook in the east.
-  { flat = 14, heights = [0, 0], points = [[1419, -893], [1360, -850], [1230, -790], [1110, -700], [1002, -610], [982, -500], [945, -390], [872, -300], [788, -215], [712, -118], [662, -30], [634, 48]] },
+  { flat = 46, heights = [0, 0], points = [[1419, -893], [1360, -850], [1230, -790], [1110, -700], [1002, -610], [982, -500], [945, -390], [872, -300], [788, -215], [712, -118], [662, -30], [634, 48]] },
   # The river between the centre and the old quarter.
-  { flat = 14, heights = [0, 0], points = [[-420, -1420], [-330, -1230], [-268, -1090], [-226, -955], [-152, -835], [-98, -710], [-82, -570], [-98, -420], [-80, -290], [-92, -170], [-66, -60], [-74, 50], [-108, 170], [-150, 290], [-182, 400], [-178, 500], [-200, 610], [-190, 790]] },
+  { flat = 24, heights = [0, 0], points = [[-420, -1420], [-330, -1230], [-268, -1090], [-226, -955], [-152, -835], [-98, -710], [-82, -570], [-98, -420], [-80, -290], [-92, -170], [-66, -60], [-74, 50], [-108, 170], [-150, 290], [-182, 400], [-178, 500], [-200, 610], [-190, 790]] },
   # The plain at the sea.
   { flat = 70, heights = [0, 0], points = [[-770, 690], [-400, 690], [0, 665], [400, 690], [780, 680], [1190, 700]] },
   # Along the edge of the ground in the west: it is level there.
@@ -41,9 +41,42 @@ valleys = [
   { flat = 110, heights = [0, 0], points = [[-450, 330], [-450, 470]] },
   # The slope of the hill quarter in the west stands alone.
   { flat = 40, heights = [0, 0], points = [[-770, -430], [-600, -440], [-470, -480]] },
+  # The street of the traders in the north-west.
+  { flat = 35, heights = [0, 0], points = [[-480, -590], [-352, -600], [-166, -592]] },
+  # The scrapyards and the quarry beside them.
+  { flat = 50, heights = [0, 0], points = [[925, -815], [928, -905]] },
+  # The campus, and the shop beside its road.
+  { flat = 35, heights = [0, 0], points = [[-361, -910], [-375, -775], [-318, -743]] },
+  # The ministries.
+  { flat = 35, heights = [0, 0], points = [[395, -420], [441, -480]] },
+  # A factory.
+  { flat = 35, heights = [0, 0], points = [[418, -660], [430, -640]] },
+  # The schools in the east.
+  { flat = 34, heights = [0, 0], points = [[862, -105], [925, -105]] },
+  # The road to the campus.
+  { flat = 40, heights = [0, 0], points = [[-560, -900], [-560, -680]] },
+  # The old mosque.
+  { flat = 22, heights = [0, 0], points = [[967, 297], [975, 300]] },
+  # A workshop.
+  { flat = 20, heights = [0, 0], points = [[462, -104], [470, -104]] },
+  # Another workshop.
+  { flat = 20, heights = [0, 0], points = [[877, -610], [885, -610]] },
+  # And one more in the south-east.
+  { flat = 20, heights = [0, 0], points = [[902, 484], [910, 484]] },
+  # The road to the bus station.
+  { flat = 45, heights = [0, 0], points = [[0, -880], [0, -740]] },
+  # A butcher.
+  { flat = 20, heights = [0, 0], points = [[906, 372], [914, 372]] },
+  # A grill.
+  { flat = 25, heights = [0, 0], points = [[1010, 251], [1018, 251]] },
 ]
 
 level = [
-  { at = [-281, -386], radius = 200, height = 0 },
-  { at = [40, 430], radius = 75, height = 0 },
+  { at = [450, 390], radius = 85, height = 5.6, over = 120 },
+  { at = [376, 474], radius = 28, height = 5.6, over = 120 },
+  { at = [906, 146], radius = 41, height = 4.3, over = 120 },
+  { at = [183, -571], radius = 18, height = 5.6, over = 120 },
+  { at = [-312, -35], radius = 20, height = 5.6, over = 120 },
+  { at = [-281, -386], radius = 176, height = 0, over = 120 },
+  { at = [40, 430], radius = 75, height = 0, over = 120 },
 ]

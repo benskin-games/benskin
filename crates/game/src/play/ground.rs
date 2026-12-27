@@ -121,6 +121,14 @@ impl Piece {
         Area::around(self.middle, (half_width, HALF_PIECE))
     }
 
+    /// The middles of the squares that it covers: the main street is three wide.
+    pub fn squares(&self) -> impl Iterator<Item = (f32, f32)> {
+        let (low, high) = (self.area().low.0 + HALF_PIECE, self.area().high.0);
+        let xs = std::iter::successors(Some(low), |x| Some(x + PIECE_LENGTH));
+        let z = self.middle.1;
+        xs.take_while(move |&x| x < high).map(move |x| (x, z))
+    }
+
     fn place(&self) -> Transform {
         Transform::from_xyz(self.middle.0, 0.0, self.middle.1)
     }

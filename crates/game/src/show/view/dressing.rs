@@ -16,7 +16,7 @@ use super::{
     smooth_ground::{HillLook, KnownCorners, Square, hill_looks, level_mesh, off_the_hills},
 };
 use crate::{
-    ground::{self, Ground, Shape, Stretch, Town, Yards},
+    ground::{self, Ground, Piece, Shape, Stretch, Town, Yards},
     lingers::Lingers,
     mirror::{Eye, not_mirrored},
     quality::QualityChoice,
@@ -300,7 +300,7 @@ pub(super) fn join_the_far_look(
         let near = joined(of(true).map(|(_, _, look, _)| look.hanging.clone()).chain(level));
         // From very far, nobody sees an edge.
         let all = of(true).chain(of(false)).flat_map(|(_, it, ..)| &it.pieces);
-        let squares = known.squares(&shape.0, all.map(|it| it.middle));
+        let squares = known.squares(&shape.0, all.flat_map(Piece::squares));
         for (old, _) in ground.iter().filter(|(_, ground)| ground.part == Some(part)) {
             commands.entity(old).despawn();
         }

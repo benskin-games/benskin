@@ -22,7 +22,7 @@ const FLANK: f32 = 0.092;
 const TOP: f32 = 26.0;
 /// No ground climbs by more for each metre.
 const STEEPEST: f32 = 0.1;
-/// Around a level place, the ground goes back to its own height over so many metres.
+/// Around a level place, the ground goes back to its own height over so many metres, or as its file says.
 const LEVELS_OVER: f32 = 75.0;
 
 /// What a file says about the ground of a map.
@@ -71,6 +71,13 @@ struct Level {
     at: Place,
     radius: f32,
     height: Option<f32>,
+    /// The ground around it goes back to its own height over so many metres.
+    #[serde(default = "levels_over")]
+    over: f32,
+}
+
+fn levels_over() -> f32 {
+    LEVELS_OVER
 }
 
 /// A short straight piece of a water, with the height at both ends.
@@ -106,6 +113,9 @@ impl Drawn {
             }
         }
         cut_what_is_steep(&mut heights, columns);
+        if self.terrace.is_some() {
+            round_off(&mut heights, columns);
+        }
         for level in &self.level {
             level.press(&mut heights, place);
         }
@@ -168,7 +178,7 @@ impl Level {
         };
         let middle = self.height.unwrap_or_else(own);
         for (at, height) in heights.iter_mut().enumerate() {
-            let share = (outside(at) / LEVELS_OVER).clamp(0.0, 1.0);
+            let share = (outside(at) / self.over).clamp(0.0, 1.0);
             *height = middle + (*height - middle) * share * share * (3.0 - 2.0 * share);
         }
     }
@@ -204,6 +214,28 @@ fn flank(away: f32, top: f32) -> f32 {
     let high = FLANK * (near * near / (2.0 * EASES) + (away - EASES).max(0.0));
     let over = (high / top - 0.45).max(0.0) / 0.55;
     if over == 0.0 { high } else { top * (0.45 + 0.55 * over / (1.0 + 0.6 * over)) }
+}
+
+/// Makes the edges of plateaus round, so that the pieces of the roads meet on them. What is lower than this
+/// afterwards, in metres, stays in the plain: a river may flow there.
+fn round_off(heights: &mut Vec<f32>, columns: usize) {
+    const PLAIN: f32 = 0.03;
+    let last = heights.len() - 1;
+    for beside in [1, columns].repeat(4) {
+        let is_end = |at: usize| beside == 1 && (at % columns == 0 || at % columns == columns - 1);
+        let mean = |at: usize| {
+            if is_end(at) {
+                return heights[at];
+            }
+            let (one, other) =
+                (heights[at.saturating_sub(beside)], heights[(at + beside).min(last)]);
+            (one + 2.0 * heights[at] + other) / 4.0
+        };
+        *heights = (0..=last).map(mean).collect();
+    }
+    for height in heights {
+        *height = (*height - PLAIN).max(0.0);
+    }
 }
 
 /// Cuts off what is too steep. The low ground stays, so that all water still runs down.

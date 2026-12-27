@@ -19,7 +19,8 @@ The mountain town is the example: `data/relief/mountain-town.toml`.
      The town on the slope has small ravines, with 0.18.
    - `terrace`: for a town in a plain. Hills lower than `from` become the plain, and those higher than `to` a
      plateau with a level top, `height` metres high. The large town has this.
-   - `level`: the gates, and what is too large for a slope: a market, a station, a pitch.
+   - `level`: the gates, and what is too large for a slope: a market, a station, a pitch. Around it, the ground
+     goes back to its own height over 75 m, or over the metres in `over`.
 3. Give each water its `heights`, from its first point to its last one. They only go down. Where two
    waters meet, both have the same height.
 
