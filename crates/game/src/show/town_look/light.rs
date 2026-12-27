@@ -14,7 +14,7 @@ impl Look {
     /// posts of lamps and wires are too thin. A pole can fall too, so it is in no mesh of the far town.
     pub(crate) fn shows_from_afar(self) -> bool {
         !matches!(
-            self,
+            self.plain(),
             Self::Building(
                 BuildingKind::Display | BuildingKind::SchoolBell | BuildingKind::Stretcher,
                 _,
@@ -23,7 +23,6 @@ impl Look {
                 | Self::Building(BuildingKind::OpenHut, _)
                 | Self::Lamp
                 | Self::Beside(_)
-                | Self::BesideInDetail(_)
                 | Self::Object(
                     ObjectKind::BrokenLamp
                         | ObjectKind::PowerPole

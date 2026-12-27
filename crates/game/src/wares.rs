@@ -272,7 +272,11 @@ fn hit_what_stands(
     let now = time.elapsed_secs();
     for part in look.parts() {
         if let Part::Model(name, at) = part {
-            commands.spawn(ware(name, *place, at, bike.translation, came.with_y(0.0), now));
+            let mut part =
+                commands.spawn(ware(name, *place, at, bike.translation, came.with_y(0.0), now));
+            if let Some(&Placed(kind)) = object {
+                part.insert(Look::ObjectInDetail(kind));
+            }
         }
     }
 }

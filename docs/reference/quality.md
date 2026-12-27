@@ -215,6 +215,9 @@ a phone leaves these files out.
 What people keep beside their houses has detailed models too, such as `beside-sand-fine.glb`. One model and one
 picture of 2048 pixels hold the whole group. The list is `BESIDE` in the same file.
 
+The signs, the poles, the cones and the other things of the street have them as well, such as
+`prop-sign-menu-fine.glb`. The list is `STREET`. A cone that flies off a bike keeps its look.
+
 The buildings of the university also have a light copy, which Least and Light show as their whole model.
 
 The buildings of the quarter of the mosque have a picture of their own, and a light copy that shows the

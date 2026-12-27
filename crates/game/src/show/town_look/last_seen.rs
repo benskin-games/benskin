@@ -15,6 +15,7 @@ impl Look {
         use ObjectKind::{Branch, Bush, CookingPot, PowerPole, TrafficCone};
         let by_level = |far: [f32; 5]| Some(far[level as usize]);
         match self {
+            Self::ObjectInDetail(kind) => Self::Object(kind).last_seen(level),
             // A field has hundreds of them.
             Self::Object(ObjectKind::Crop(Crop::Tea | Crop::Coffee)) => {
                 by_level([70.0, 90.0, 250.0, 250.0, 250.0])

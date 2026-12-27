@@ -4,7 +4,12 @@
 use bevy::prelude::Transform;
 
 use super::{Look, Part, Reach, Worn};
-use benskin_sim::{clutter::Clutter, map::BuildingKind, quality::Level};
+use benskin_sim::{
+    clutter::Clutter,
+    map::{BuildingKind, ObjectKind},
+    quality::Level,
+    signs::Sign,
+};
 
 /// Each plain model with a detailed one, that one, and its light copy, which wears the same picture.
 const DETAILED: [[&str; 3]; 18] = [
@@ -89,6 +94,31 @@ const BESIDE: [(Clutter, [&str; 2]); 18] = [
     (Clutter::Wash, ["beside-wash-fine", "beside-wash-fine-light"]),
 ];
 
+/// The poles, the signs and what else stands along a street.
+const STREET: [(ObjectKind, [&str; 2]); 18] = [
+    (ObjectKind::PowerPole, ["prop-power-pole-fine", "prop-power-pole-fine-light"]),
+    (ObjectKind::Billboard, ["prop-billboard-fine", "prop-billboard-fine-light"]),
+    (ObjectKind::WashingLine, ["prop-washing-line-fine", "prop-washing-line-fine-light"]),
+    (ObjectKind::CookingPot, ["prop-cooking-fine", "prop-cooking-fine-light"]),
+    (ObjectKind::RoadSign, ["prop-road-sign-fine", "prop-road-sign-fine-light"]),
+    (ObjectKind::TrafficCone, ["prop-traffic-cone-fine", "prop-traffic-cone-fine-light"]),
+    (ObjectKind::RoadDivider, ["prop-road-divider-fine", "prop-road-divider-fine-light"]),
+    (ObjectKind::Barrier, ["prop-barrier-fine", "prop-barrier-fine-light"]),
+    (ObjectKind::Drum, ["prop-drum-fine", "prop-drum-fine-light"]),
+    (ObjectKind::Branch, ["prop-branch-fine", "prop-branch-fine-light"]),
+    (ObjectKind::Sign(Sign::Hair), ["prop-sign-coiffure-fine", "prop-sign-coiffure-fine-light"]),
+    (ObjectKind::Sign(Sign::Tailor), ["prop-sign-couture-fine", "prop-sign-couture-fine-light"]),
+    (ObjectKind::Sign(Sign::Photos), ["prop-sign-photo-fine", "prop-sign-photo-fine-light"]),
+    (ObjectKind::Sign(Sign::Tyres), ["prop-sign-pneus-fine", "prop-sign-pneus-fine-light"]),
+    (ObjectKind::Sign(Sign::Menu), ["prop-sign-menu-fine", "prop-sign-menu-fine-light"]),
+    (ObjectKind::Sign(Sign::ForSale), ["prop-sign-a-vendre-fine", "prop-sign-a-vendre-fine-light"]),
+    (ObjectKind::Sign(Sign::Market), ["prop-sign-marche-fine", "prop-sign-marche-fine-light"]),
+    (
+        ObjectKind::Sign(Sign::Milestone),
+        ["prop-sign-milestone-fine", "prop-sign-milestone-fine-light"],
+    ),
+];
+
 /// From how far the detailed models show. Beyond the first distance, a pixel is as wide as what the
 /// light copy leaves out.
 pub(super) const REACH: Reach = Reach { whole: 45.0, middle: 880.0 };
@@ -98,13 +128,18 @@ impl Look {
     /// distance. Nobody sees a building change while they come closer.
     pub(super) fn detailed_on(self, level: Level) -> Self {
         if level != Level::Full {
-            return self;
+            return match (self, self.plain().parts().as_slice()) {
+                // It flies off a bike.
+                (Self::ObjectInDetail(_), [Part::Model(name, _)]) => Self::Ware(name),
+                _ => self,
+            };
         }
         match self {
             Self::Building(kind, edition) if self.in_detail().is_some() => {
                 Self::Detailed(kind, edition)
             }
             Self::Beside(kind) if self.in_detail().is_some() => Self::BesideInDetail(kind),
+            Self::Object(kind) if self.in_detail().is_some() => Self::ObjectInDetail(kind),
             Self::Ware(model) => overturned(model).unwrap_or(self),
             _ => self,
         }
@@ -116,6 +151,10 @@ impl Look {
             Self::Building(kind, edition) | Self::Detailed(kind, edition) => (kind, edition),
             Self::Beside(kind) | Self::BesideInDetail(kind) => {
                 let (_, files) = BESIDE.into_iter().find(|it| it.0 == kind)?;
+                return Some(Worn { files, place: Transform::IDENTITY });
+            }
+            Self::Object(kind) | Self::ObjectInDetail(kind) => {
+                let (_, files) = STREET.into_iter().find(|it| it.0 == kind)?;
                 return Some(Worn { files, place: Transform::IDENTITY });
             }
             _ => return None,
@@ -140,6 +179,7 @@ impl Look {
         match self {
             Self::Detailed(kind, edition) => Self::Building(kind, edition),
             Self::BesideInDetail(kind) => Self::Beside(kind),
+            Self::ObjectInDetail(kind) => Self::Object(kind),
             _ => self,
         }
     }
@@ -163,6 +203,8 @@ fn detailed(parts: &[Part]) -> Option<Worn> {
 
 #[cfg(test)]
 mod tests {
+    use benskin_sim::breakage::is_loose;
+
     use super::*;
 
     const SHOP: Look = Look::Building(BuildingKind::Shop, 1);
@@ -192,6 +234,15 @@ mod tests {
     }
 
     #[test]
+    fn a_cone_that_flies_off_keeps_its_look() {
+        for kind in ObjectKind::ALL.into_iter().filter(|&kind| is_loose(kind)) {
+            let (flies, stands) = (Look::ObjectInDetail(kind), Look::Object(kind));
+            assert_eq!(flies.on(Level::Full), stands.on(Level::Full));
+            assert!(matches!(flies.on(Level::Strong), Look::Ware(_)), "{kind:?}");
+        }
+    }
+
+    #[test]
     fn an_overturned_stall_keeps_its_look() {
         for (model, edition) in STALLS.into_iter().zip(0..) {
             let standing = Look::Building(BuildingKind::Stall, edition);
@@ -211,6 +262,9 @@ mod tests {
             assert!(shown.iter().any(|it| it.files[0] == whole), "no house shows {whole}");
         }
         for (kind, [whole, _]) in BESIDE {
+            assert!(shown.iter().any(|it| it.files[0] == whole), "no {kind:?} shows {whole}");
+        }
+        for (kind, [whole, _]) in STREET {
             assert!(shown.iter().any(|it| it.files[0] == whole), "no {kind:?} shows {whole}");
         }
         for (kind, edition, [whole, _]) in TOGETHER {
