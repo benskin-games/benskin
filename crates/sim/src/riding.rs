@@ -14,6 +14,9 @@ const FULL_POWER: f32 = 20.0;
 /// How sharply the last part of the throttle opens the engine. Up to about half of it, the bike keeps
 /// the pace of a town.
 const OPENS: i32 = 6;
+/// The throttle that keeps the player's bike at the pace of a town, for the riders of the tests: they
+/// turn, and brake for nobody.
+pub const TOWN_THROTTLE: f32 = 0.72;
 /// How fast a bike gains speed, or loses it under the brakes, in metres per second squared.
 pub const ACCELERATION: f32 = 10.0;
 /// How fast a bike slows down when the rider lets go of the throttle.
@@ -301,6 +304,12 @@ mod tests {
         let speed = |throttle| on_a_road(Handling::PLAYER, throttle, 60);
         assert!(speed(0.36) < 0.4 * TOP_SPEED && speed(0.6) < 0.8 * TOP_SPEED);
         assert!(speed(0.9) > 1.5 * TOP_SPEED);
+    }
+
+    #[test]
+    fn the_throttle_of_a_town_keeps_its_pace() {
+        let pace = Handling::PLAYER.asked(TOWN_THROTTLE);
+        assert!((0.95..1.0).contains(&(pace / TOP_SPEED)), "{pace} m/s");
     }
 
     #[test]
