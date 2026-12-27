@@ -3,12 +3,17 @@
 //! [`Known::visit`].
 
 use super::Known;
-use crate::map::{Area, Map};
+use crate::{
+    country::Reach,
+    map::{Area, Map},
+};
 
 /// He sees this far from a road that he rides, in metres: as far as the small map shows.
 const FROM_THE_ROAD: f32 = 110.0;
 /// He learns this much around a place that he visited, in metres.
 const AROUND_A_PLACE: f32 = 250.0;
+/// Where he only knows that the river goes on, this much land shows beside the water, in metres.
+const FROM_THE_RIVER: f32 = 40.0;
 /// The edge of what he saw fades over this many metres.
 const FADES: f32 = 40.0;
 /// One cell of the picture, in metres.
@@ -29,12 +34,24 @@ impl Seen {
     /// What this driver saw in the area of a map.
     #[must_use]
     pub fn of(area: Area, known: &Known) -> Self {
-        let count = |metres: f32| (metres / CELL).ceil().max(1.0) as usize;
-        let (columns, rows) = (count(area.size().0), count(area.size().1));
-        let mut seen = Self { area, columns, cells: vec![0; columns * rows] };
+        let mut seen = Self::nothing(area);
         known.ridden().for_each(|at| seen.uncover(at, FROM_THE_ROAD));
         known.visited().for_each(|at| seen.uncover(at, AROUND_A_PLACE));
         seen
+    }
+
+    /// Only the banks of this part of the river, which he [knows but never saw](super::guessed).
+    #[must_use]
+    pub fn banks(area: Area, river: &[Reach]) -> Self {
+        let mut seen = Self::nothing(area);
+        river.iter().for_each(|reach| seen.uncover(reach.at, reach.half_width + FROM_THE_RIVER));
+        seen
+    }
+
+    fn nothing(area: Area) -> Self {
+        let count = |metres: f32| (metres / CELL).ceil().max(1.0) as usize;
+        let (columns, rows) = (count(area.size().0), count(area.size().1));
+        Self { area, columns, cells: vec![0; columns * rows] }
     }
 
     fn uncover(&mut self, (x, z): (f32, f32), far: f32) {
@@ -131,6 +148,17 @@ mod tests {
         known.visit((0.0, 40.0));
         let seen = seen(&map, &known);
         assert!(seen.shows(-200.0, 40.0) && !seen.shows(-300.0, 40.0));
+    }
+
+    #[test]
+    fn only_the_banks_of_a_river_show_where_he_never_was() {
+        let area = Area { low: (0.0, 0.0), high: (400.0, 400.0) };
+        let river = [100.0, 200.0].map(|x| Reach { at: (x, 200.0), half_width: 5.0 });
+        let seen = Seen::banks(area, &river);
+        assert!(seen.shows(100.0, 200.0) && seen.shows(200.0, 225.0));
+        let lake = [Reach { at: (200.0, 200.0), half_width: 70.0 }];
+        assert!(Seen::banks(area, &lake).shows(200.0, 290.0), "the shore of a lake");
+        assert!(!seen.shows(100.0, 290.0) && !seen.shows(300.0, 200.0));
     }
 
     #[test]

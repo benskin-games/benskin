@@ -5,20 +5,30 @@
 
 use crate::map::{Area, Lot, Street};
 
+mod along;
 mod bridge;
+mod built;
 mod cells;
-mod course;
+pub(crate) mod course;
+mod deck;
 mod flood;
+mod joined;
+mod lake;
 mod murmur;
 mod quay;
 mod stream;
 mod strips;
 mod wild;
 
+pub use along::Beside;
 pub use bridge::{Bridge, BridgeKind};
+pub(crate) use built::Built;
 pub use cells::Cell;
 use course::{Course, Point};
+use deck::Decks;
+pub use deck::{Board, Deck, DeckKind, Edge};
 pub use flood::{FASTER, RISES};
+use lake::Lake;
 pub use murmur::Murmur;
 pub use quay::{Quay, WallPiece};
 pub use stream::{Meeting, Mouth, Reach, Stream};
@@ -32,6 +42,8 @@ const FOOT_OF_THE_BANK: (f32, f32) = (0.4, -0.3);
 /// The bed is level up to this share of half the width of a deep river, and of one that a bike can
 /// ride through: it must climb out again.
 const LEVEL_BED: (f32, f32) = (0.45, 0.1);
+/// The bed of a lake climbs over so many metres before its bank, and is level everywhere else.
+const LAKE_CLIMBS: f32 = 18.0;
 /// Beside its banks, a deep river is only this deep, in metres: mud that one sees through the water.
 const SHELF: f32 = 0.22;
 /// Heights of the beach and of the ground under the sea, by how far out they are from the line where
@@ -40,8 +52,12 @@ const BEACH: [(f32, f32); 5] =
     [(-9.0, 0.0), (-2.5, -0.55), (0.0, LEVEL), (7.0, -1.3), (16.0, -4.0)];
 /// Up to so many metres from a bridge a river is narrow, and from so many as wide as elsewhere.
 const NARROW: (f32, f32) = (16.0, 34.0);
+/// A river is as deep as it says so many metres from its spring.
+const SPRING: f32 = 24.0;
 /// How far in front of a building or a tree the bank starts.
 const KEEPS_AWAY: f32 = 1.5;
+/// A river is a lake where it is at least this wide with its banks, in metres.
+const LAKE: f32 = 60.0;
 
 /// One river, from where it enters the map to its mouth.
 #[derive(Debug, Clone, PartialEq)]
@@ -65,12 +81,22 @@ impl River {
     /// The same with this half width, depth and bank, and a mouth: at its end, half of it is as wide
     /// as the first number of `mouth`. It starts to widen so many metres before, as the second says.
     #[must_use]
-    pub fn with_mouth(
-        points: &[Point],
-        (half_width, depth, bank): (f32, f32, f32),
-        mouth: (f32, f32),
-    ) -> Self {
+    pub fn with_mouth(points: &[Point], is: (f32, f32, f32), mouth: (f32, f32)) -> Self {
         let line = course::with_more_points(&course::bent(points));
+        let wide = wild::widths(&line, is.0, mouth);
+        Self::on(line, wide, is)
+    }
+
+    /// The same along a line that needs no more bends, with half its width at each of these points.
+    pub(crate) fn along(
+        points: impl IntoIterator<Item = (Point, f32)>,
+        is: (f32, f32, f32),
+    ) -> Self {
+        let (line, wide) = points.into_iter().unzip();
+        Self::on(line, wide, is)
+    }
+
+    fn on(line: Vec<Point>, wide: Vec<f32>, (half_width, depth, bank): (f32, f32, f32)) -> Self {
         let (foot, foot_height) = FOOT_OF_THE_BANK;
         let is_shallow = depth <= WADED;
         let level_bed = if is_shallow { LEVEL_BED.1 } else { LEVEL_BED.0 };
@@ -79,12 +105,11 @@ impl River {
             side.insert(1, LEVEL - SHELF);
         }
         let heights = side.iter().rev().chain(&side).copied().collect();
-        let wide = wild::widths(&line, half_width, mouth);
         let aways = line.iter().zip(wide).map(|(&at, half_width)| {
             let [left, right] = [0, 1].map(|side| {
                 let edge = wild::Edge::at(side, at, (half_width, bank), is_shallow);
                 let mut away = vec![
-                    level_bed * edge.water,
+                    (level_bed * edge.water).max(edge.water - LAKE_CLIMBS),
                     edge.water,
                     edge.water + foot * edge.bank,
                     edge.water + edge.bank,
@@ -98,6 +123,13 @@ impl River {
         });
         let aways = aways.collect();
         Self { half_width, depth, bank, course: Course::new(line, heights, aways) }
+    }
+
+    /// The same river when it starts at a spring: its first point. It gets as deep as it says over some
+    /// metres, so nobody falls into its end.
+    #[must_use]
+    pub fn from_a_spring(self) -> Self {
+        Self { course: self.course.deeper_over(SPRING), ..self }
     }
 
     /// Makes the river no wider than about its half width and its bank near these places, for people
@@ -157,7 +189,7 @@ impl River {
     }
 }
 
-/// The rivers of a map, its sea, and the bridges.
+/// The rivers of a map, its sea, its lake, and what people built over them.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct Waters {
     /// The rivers.
@@ -168,6 +200,10 @@ pub struct Waters {
     pub quays: Vec<Quay>,
     /// The line where the sea starts. The sea is on the right of who follows it.
     sea: Option<Course>,
+    /// The lake.
+    lake: Option<Lake>,
+    /// What stands on posts over the lake.
+    decks: Decks,
     /// Where the ground is cut along the water: squares of the ground, level at their border.
     squares: Vec<Area>,
 }
@@ -207,7 +243,10 @@ impl Waters {
 
     /// The same waters, which know in which of these squares of the ground they are.
     pub(crate) fn on(self, squares: impl IntoIterator<Item = Area>) -> Self {
-        let is_cut = |square: &Area| self.courses().any(|course| course.touches(square));
+        let is_cut = |square: &Area| {
+            self.courses().any(|course| course.touches(square))
+                || self.lake.as_ref().is_some_and(|lake| lake.touches(square))
+        };
         let mut squares: Vec<Area> = squares.into_iter().filter(is_cut).collect();
         squares.sort_by(|one, other| {
             one.low.1.total_cmp(&other.low.1).then(one.low.0.total_cmp(&other.low.0))
@@ -223,7 +262,7 @@ impl Waters {
     /// Whether the map has any water of this kind.
     #[must_use]
     pub fn is_empty(&self) -> bool {
-        self.rivers.is_empty() && self.sea.is_none()
+        self.rivers.is_empty() && self.sea.is_none() && self.lake.is_none()
     }
 
     /// The squares of the ground with a bank, a bed or a beach. The ground is level at their border.
@@ -242,7 +281,8 @@ impl Waters {
     /// nothing about it.
     #[must_use]
     pub fn bed(&self, x: f32, z: f32) -> f32 {
-        self.courses().map(|course| course.height(x, z)).fold(0.0, f32::min)
+        let lake = self.lake.as_ref().map_or(0.0, |lake| lake.height(x, z));
+        self.courses().map(|course| course.height(x, z)).fold(lake, f32::min)
     }
 
     /// How deep the water is: 0 on dry ground.
@@ -266,40 +306,23 @@ impl Waters {
         nearest.map_or((0.0, 0.0), |river| river.course.ahead(x, z))
     }
 
-    /// The bridge whose planks or stones lie over `x`, `z`.
-    #[must_use]
-    pub fn bridge_at(&self, x: f32, z: f32) -> Option<&Bridge> {
-        self.bridges.iter().find(|bridge| bridge.area().contains(x, z))
-    }
-
-    /// Whether this place is on a quay.
-    #[must_use]
-    pub fn has_a_quay_at(&self, x: f32, z: f32) -> bool {
-        self.quays.iter().any(|quay| quay.area.contains(x, z))
-    }
-
-    /// Whether the people of a quay need this place, so that nothing grows there.
-    #[must_use]
-    pub fn is_worked_on(&self, x: f32, z: f32) -> bool {
-        self.quays.iter().any(|quay| quay.area.distance(x, z) < Quay::WORKED_ON)
-    }
-
-    /// Whether people built something over the ground here: a bridge or a quay.
-    #[must_use]
-    pub fn is_built_over(&self, x: f32, z: f32) -> bool {
-        self.bridge_at(x, z).is_some() || self.has_a_quay_at(x, z)
-    }
-
     /// Whether a bank, a bed or a beach is within this many metres of a place.
     #[must_use]
     pub fn is_near(&self, x: f32, z: f32, metres: f32) -> bool {
         self.courses().any(|course| course.is_near(x, z, metres))
+            || self.lake.as_ref().is_some_and(|lake| lake.distance(x, z) < metres)
     }
 
     /// The same, without the sea.
     #[must_use]
     pub fn is_beside_a_river(&self, x: f32, z: f32, metres: f32) -> bool {
         self.rivers.iter().any(|river| river.course.distance(x, z) < metres)
+    }
+
+    /// Whether a lake is less than this many metres away: a river that is very wide there.
+    #[must_use]
+    pub fn is_beside_a_lake(&self, x: f32, z: f32, metres: f32) -> bool {
+        self.rivers.iter().any(|river| river.course.is_near_wide(x, z, metres, LAKE))
     }
 
     /// Whether this lot stays on level ground, off every bank, beach and bridge. A crane whose middle
@@ -312,6 +335,7 @@ impl Waters {
         self.has_a_quay_at(x, z)
             || !self.is_near(x, z, round)
             || !(self.courses().any(|course| course.is_in(&area))
+                || self.lake.as_ref().is_some_and(|lake| lake.is_in(&area))
                 || self.bridges.iter().any(|bridge| bridge.area().overlaps(area)))
     }
 
@@ -330,6 +354,9 @@ impl Waters {
                 .collect(),
             // Which side of the shore a place is on depends on all of it, but only near it.
             sea: self.sea.clone(),
+            // Both are quick to ask everywhere, and all copies share them.
+            lake: self.lake.clone(),
+            decks: self.decks.clone(),
             bridges: self.bridges.iter().filter(|it| near(&it.area())).copied().collect(),
             quays: {
                 let around = area.grown(Quay::WORKED_ON);

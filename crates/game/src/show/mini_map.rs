@@ -21,7 +21,7 @@ use crate::{
     rides::GoesTo,
     settings::Spoken,
     settings_page::in_language,
-    travel::{GoThere, Journey, MapStage, OnEachMap},
+    travel::{GoThere, Journey, MakesAhead, MapStage, OnEachMap},
     work::Work,
 };
 
@@ -44,6 +44,7 @@ mod large;
 
 mod nearby;
 mod paper;
+mod river;
 
 mod signs;
 #[cfg(feature = "demo")]
@@ -173,6 +174,7 @@ impl Plugin for MiniMapPlugin {
             .init_resource::<country::Country>()
             .init_resource::<usual::Shown>()
             .insert_resource(Store(Arc::clone(&self.store)))
+            .makes_ahead::<window::Drawn>()
             .on_each_map(MapStage::Before, || remember)
             .on_each_map(MapStage::Now, || build)
             .add_systems(Startup, build_over)
@@ -181,7 +183,9 @@ impl Plugin for MiniMapPlugin {
                 Update,
                 (
                     (learn, country::open, large::steer, draw_again, (fit, draw)).chain(),
-                    (country::draw_next, country::build, country::place).chain().after(draw),
+                    (country::draw_next, river::follow, country::build, country::place)
+                        .chain()
+                        .after(draw),
                     (usual::draw_line, usual::draw_prices, nearby::come_and_go).after(draw),
                     save,
                     write,
@@ -218,7 +222,7 @@ fn learn(
     let stops = speed.length() < STOPS;
     if stops && !std::mem::replace(&mut *stopped, stops) {
         let client = clients.iter().map(|to| to.0).find(|to| to.distance(at) < WITH_CLIENT);
-        let counters = town.0.kiosk.into_iter().chain(town.0.workshop).map(Vec2::from);
+        let counters = town.0.kiosk.into_iter().chain(town.0.repair_shops()).map(Vec2::from);
         let doors: Vec<_> = trades.iter().flat_map(Trades::places).chain(counters).collect();
         if let Some(place) = client.or_else(|| signs::visited(&doors, at, AT_THE_DOOR)) {
             new |= known.visit(place.into());
@@ -245,7 +249,7 @@ fn save(
     let known = &found.0;
     let rare = (known.shortcuts(), known.visited().len(), known.picked());
     let at_once = std::mem::replace(&mut *kept, rare) != rare;
-    let at_once = at_once || matches!(*journey, Journey::Leaves(..));
+    let at_once = at_once || matches!(*journey, Journey::Leaves(..) | Journey::RidesOver(_));
     *waits |= found.is_changed() && !found.is_added();
     let now = time.elapsed_secs();
     if !*waits || !at_once && last.is_some_and(|last| now - last < SAVES_EVERY) {

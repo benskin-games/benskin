@@ -50,13 +50,28 @@ const ONLY_LIGHT = [
   "prop-wreck-car", "prop-wreck-hatchback", "prop-wreck-minibus",
 ];
 
+/**
+ * The fine copies of whoever walks: people and animals. Only a computer shows them.
+ * Those of vehicles are not here: a phone on its highest level shows them.
+ */
+const FINE_LIVING =
+  /^models\/(bandit|bike-owner|crossing|driver|goat|grill-cook|handcart-pusher|hen|mechanic|night-guard|passenger|rider|stall-owner|street|uniform|zebu)(-[a-z-]+)?-fine\.glb$/;
+
 /** The files that the game never opens on a phone, below the folder of the assets. */
 const NEVER_OPENED = [
   // `add-textures.mjs` brings the textures of a phone. Those of a computer may lie here.
   /^textures$/,
   // `side` in `show/photos.rs` gives a phone the photos of 512 px.
   /^(ground|walls)\/[^/]+-1024\.png$/,
+  // `has_a_fine_copy` in `show/walking/far.rs`.
+  FINE_LIVING,
   new RegExp(`^models/(${ONLY_LIGHT.join("|")})\\.glb$`),
+  // The detailed buildings show on a computer only: `detailed_on` in `show/town_look/detailed.rs`.
+  /^models\/(building|beside|prop-sign)-.+-fine(-light\.glb|\.glb|\.jpg)$/,
+  // A phone keeps the fine vehicles, which have names of the same form.
+  /^models\/prop-(barrier|billboard|branch|cooking|drum|power-pole|road-divider|road-sign|traffic-cone|washing-line)-fine(-light\.glb|\.glb|\.jpg)$/,
+  // What stands on a terrace.
+  /^models\/prop-(bottle-crates|chair-[a-z]+|grill|parasol-[a-z]+|plastic-table)-fine(-light\.glb|\.glb|\.jpg)$/,
 ];
 
 /** Whether a phone needs this file or folder, given from the folder of the assets on. */

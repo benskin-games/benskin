@@ -4,12 +4,16 @@
 use avian3d::prelude::*;
 use benskin_sim::{
     crash::Obstacle,
+    relief::{Deck, Relief},
     water::{Bridge, Cell},
 };
 use bevy::prelude::*;
 
-use super::Town;
-use crate::parts::Obstructs;
+use super::{Shape, Town};
+use crate::{
+    parts::Obstructs,
+    travel::{OfAMap, ThisMap},
+};
 
 /// How far a bridge goes down under its road, in metres.
 const THICK: f32 = 0.4;
@@ -22,24 +26,27 @@ const FOOT: f32 = 0.2;
 #[derive(Component)]
 pub struct Banks;
 
-/// A bridge. Its origin is the middle of its road, and it lies along `x`.
+/// A bridge, and how it lies. Its origin is the middle of its road, and it lies along `x`.
 #[derive(Component, Debug, Clone, Copy)]
-pub struct Span(pub Bridge);
+pub struct Span(pub Bridge, pub Deck);
 
 impl Span {
     /// Where the bridge lies.
     #[must_use]
     pub fn place(&self) -> Transform {
         let Bridge { at: (x, z), ahead, .. } = self.0;
+        let Deck { middle, climbs, leans, .. } = self.1;
         let turn = Quat::from_rotation_y((-ahead.1).atan2(ahead.0));
-        Transform::from_xyz(x, Bridge::HEIGHT, z).with_rotation(turn)
+        let lies = Quat::from_rotation_z(climbs.atan())
+            * Quat::from_rotation_x(-(leans * climbs.atan().cos()).atan());
+        Transform::from_xyz(x, middle, z).with_rotation(turn * lies)
     }
 }
 
 /// The road of a bridge, with a slope at both ends.
-fn road(bridge: &Bridge) -> Option<Collider> {
+fn road(Span(bridge, deck): &Span) -> Option<Collider> {
     let (long, wide) = (bridge.half_length, bridge.half_width + Bridge::RAIL);
-    let rows = [(long, 0.0), (long + SLOPE, -Bridge::HEIGHT), (long + SLOPE, -THICK)];
+    let rows = [(long, 0.0), (long + SLOPE, -deck.drops), (long + SLOPE, -THICK)];
     let corners = rows.into_iter().flat_map(|(x, y)| {
         [(x, wide), (x, -wide), (-x, wide), (-x, -wide)].map(|(x, z)| Vec3::new(x, y, z))
     });
@@ -57,37 +64,59 @@ fn rails(bridge: &Bridge) -> Collider {
     Collider::compound(vec![rail(-1.0), rail(1.0)])
 }
 
+/// A corner of a cell where it is on the map: up on its hill.
+pub(crate) fn on_its_hill(relief: &Relief, corner: [f32; 3]) -> Vec3 {
+    let [x, y, z] = corner;
+    Vec3::new(x, y + relief.lifted_flat(x, z), z)
+}
+
 /// The corners and the triangles of flat pieces of ground.
-pub(crate) fn triangles<'a>(cells: impl Iterator<Item = &'a Cell>) -> (Vec<Vec3>, Vec<[u32; 3]>) {
+pub(crate) fn triangles<'a>(
+    relief: &Relief,
+    cells: impl Iterator<Item = &'a Cell>,
+) -> (Vec<Vec3>, Vec<[u32; 3]>) {
     let (mut corners, mut triangles) = (Vec::new(), Vec::new());
     for cell in cells {
         let first = corners.len() as u32;
-        corners.extend(cell.corners.iter().map(|&corner| Vec3::from(corner)));
+        corners.extend(cell.corners.iter().map(|&corner| on_its_hill(relief, corner)));
         let count = cell.corners.len() as u32;
         triangles.extend((2..count).map(|next| [first, first + next - 1, first + next]));
     }
     (corners, triangles)
 }
 
-pub(super) fn spawn(mut commands: Commands, town: Res<Town>) -> Result {
-    let waters = &town.0.waters;
-    let cells: Vec<Cell> =
-        waters.squares().iter().flat_map(|square| waters.cells(square)).collect();
-    if !cells.is_empty() {
-        let (corners, triangles) = triangles(cells.iter());
-        let flags = TrimeshFlags::MERGE_DUPLICATE_VERTICES | TrimeshFlags::FIX_INTERNAL_EDGES;
+/// What is solid beside and under the water, if a map has any.
+pub(super) struct Shores(Option<Result<Collider>>);
+
+impl OfAMap for Shores {
+    fn of(town: &Town, shape: &Shape) -> Self {
+        let waters = &town.0.shown().waters;
+        let cells: Vec<Cell> =
+            waters.squares().iter().flat_map(|square| shape.0.cells(waters, square)).collect();
+        Self((!cells.is_empty()).then(|| {
+            let (corners, triangles) = triangles(&shape.0, cells.iter());
+            let flags = TrimeshFlags::MERGE_DUPLICATE_VERTICES | TrimeshFlags::FIX_INTERNAL_EDGES;
+            Ok(Collider::try_trimesh_with_config(corners, triangles, flags)?)
+        }))
+    }
+}
+
+pub(super) fn spawn(mut commands: Commands, map: ThisMap, shape: Res<Shape>) -> Result {
+    let waters = &map.town.0.shown().waters;
+    if let Shores(Some(solid)) = map.part() {
         commands.spawn((
             Name::new("Banks"),
             Banks,
             RigidBody::Static,
-            Collider::try_trimesh_with_config(corners, triangles, flags)?,
+            solid?,
             Transform::default(),
         ));
     }
     for bridge in &waters.bridges {
-        let place = Span(*bridge).place();
-        let road = road(bridge).ok_or("a bridge has no size")?;
-        commands.spawn((Name::new("Bridge"), Span(*bridge), RigidBody::Static, road, place));
+        let span = Span(*bridge, shape.0.deck(bridge));
+        let place = span.place();
+        let road = road(&span).ok_or("a bridge has no size")?;
+        commands.spawn((Name::new("Bridge"), span, RigidBody::Static, road, place));
         commands.spawn((
             Name::new("Rails of a bridge"),
             Obstructs(Obstacle::Wall),
@@ -107,7 +136,7 @@ mod tests {
     #[test]
     fn a_bridge_lies_where_the_rules_say() {
         for bridge in &street::map().waters.bridges {
-            let place = Span(*bridge).place();
+            let place = Span(*bridge, street::relief().deck(bridge)).place();
             for (along, across) in [(0.0, 0.0), (5.0, 1.0), (-4.0, -1.5)] {
                 let at = place.transform_point(Vec3::new(along, 0.0, across));
                 let (x, z) = bridge.point(along, across);

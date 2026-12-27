@@ -9,10 +9,12 @@ use bevy::prelude::*;
 use super::{
     Looks, New,
     beyond::{self, Beyond},
-    built::all_things,
+    built::{BuiltThing, all_things},
+    facades::Facades,
     far::FarTowns,
     files::{Files, Shelf, are_settled, open},
     food,
+    large::LargePictures,
     making::{Made, make},
     memory::holds_the_whole_map,
     mipmaps::Shrinking,
@@ -20,12 +22,15 @@ use super::{
     veil::Veil,
 };
 use crate::{
+    finish::Finished,
     ground::{Shape, Town},
     mirror::Eye,
     quality::{self, QualityChoice},
+    roof_garden::Roofs,
     town_detail::Better,
     town_look::Look,
-    work::{self, Steps},
+    travel::{OfAMap, ThisMap},
+    work::{self, Steps, Work},
 };
 
 /// How many looks load their files at the same time while the player sees the map.
@@ -39,14 +44,14 @@ type Batch = Steps<Vec<(Look, Made)>>;
 /// The looks that are on their way.
 #[derive(Resource, Default)]
 pub struct Loading {
-    standing: Vec<Standing>,
+    pub(super) standing: Vec<Standing>,
     needs: HashMap<Look, Need>,
     files: HashMap<Look, Files>,
     making: Option<(HashSet<Look>, Batch)>,
     since_asked: f32,
     /// What the player sees first behind each gate, and the work that finds it.
     pub(super) beyond: Vec<Beyond>,
-    pub(super) looking: Option<Steps<Vec<Beyond>>>,
+    pub(super) looking: Option<Work<Vec<Beyond>>>,
     /// Whether each part of the far town shows all that is there. `far.rs` sets it.
     pub(super) far_is_done: bool,
     /// Tests want every look, wherever the player is.
@@ -54,6 +59,11 @@ pub struct Loading {
 }
 
 impl Loading {
+    /// Whether each part of the far town shows all that is there.
+    pub(crate) fn far_is_done(&self) -> bool {
+        self.far_is_done
+    }
+
     /// Whether everything that the player needs here is there, also what still is far.
     #[must_use]
     pub fn is_done(&self) -> bool {
@@ -85,18 +95,25 @@ impl Loading {
     }
 }
 
+/// What stands on a map.
+pub(super) struct Stands(Vec<BuiltThing>, Vec<Standing>);
+
+impl OfAMap for Stands {
+    fn of(town: &Town, shape: &Shape) -> Self {
+        let things = all_things(town.0.shown(), shape);
+        let standing = standing_on(town.0.shown(), &things);
+        Self(things, standing)
+    }
+}
+
 /// Lists what stands on the map that the player comes to.
-pub(super) fn list(
-    mut loading: ResMut<Loading>,
-    (town, shape): (Res<Town>, Res<Shape>),
-    mut far: ResMut<FarTowns>,
-) {
-    let things = all_things(&town.0, &shape);
-    loading.standing = standing_on(&town.0, &things);
+pub(super) fn list(mut loading: ResMut<Loading>, map: ThisMap, mut far: ResMut<FarTowns>) {
+    let Stands(things, standing) = map.part();
+    loading.standing = standing;
     loading.needs.clear();
     loading.since_asked = f32::INFINITY;
     loading.beyond.clear();
-    loading.looking = Some(beyond::look(&town));
+    loading.looking = Some(beyond::look(&map.town));
     far.list(things);
 }
 
@@ -104,7 +121,7 @@ pub(super) fn list(
 pub(super) fn ask(
     (time, assets): (Res<Time<Real>>, Res<AssetServer>),
     mut loading: ResMut<Loading>,
-    (mut looks, mut better): (ResMut<Looks>, ResMut<Better>),
+    (mut looks, mut better, mut roofs): (ResMut<Looks>, ResMut<Better>, ResMut<Roofs>),
     (choice, veil): (Option<Res<QualityChoice>>, Res<Veil>),
     camera: Query<&GlobalTransform, Eye>,
     waiting: Query<&Look, New<super::Dressed>>,
@@ -140,6 +157,7 @@ pub(super) fn ask(
         for look in left {
             looks.forget(look);
             better.forget(look);
+            roofs.forget(look);
         }
         loading.needs = needs;
     }
@@ -218,22 +236,39 @@ async fn make_all(raw: Vec<(Look, super::files::Raw)>) -> Vec<(Look, Made)> {
 pub(super) fn take(
     time: Res<Time<Real>>,
     (mut loading, mut veil): (ResMut<Loading>, ResMut<Veil>),
-    mut looks: ResMut<Looks>,
-    (mut better, mut far): (ResMut<Better>, ResMut<FarTowns>),
+    (mut looks, mut roofs): (ResMut<Looks>, ResMut<Roofs>),
+    (mut better, mut far, mut facades): (ResMut<Better>, ResMut<FarTowns>, ResMut<Facades>),
     (mut meshes, mut materials): (ResMut<Assets<Mesh>>, ResMut<Assets<StandardMaterial>>),
-    mut shrinking: ResMut<Shrinking>,
+    mut finished: ResMut<Assets<Finished>>,
+    (mut shrinking, mut large): (ResMut<Shrinking>, ResMut<LargePictures>),
 ) {
     let Some((_, steps)) = &mut loading.making else { return };
     let Some(done) = veil.go_on(steps) else { return };
     loading.making = None;
     for (look, mut made) in done {
+        roofs.know(look, std::mem::take(&mut made.tops));
         if let Some(source) = made.source.take() {
             better.know(look, source);
         }
-        if look.shows_from_afar() && !look.stands_alone() {
-            loading.far_is_done = false;
-            far.know(look, std::mem::take(&mut made.far), time.elapsed_secs());
+        if let Some(facade) = made.facade.take() {
+            let spots = facades.hang(facade.patches);
+            let shapes = [made.middle.as_mut(), Some(&mut made.far)];
+            for (mesh, shape) in made.meshes[1..].iter_mut().zip(shapes) {
+                if let Some(shape) = shape {
+                    shape.wear(&facade.sides, &spots);
+                    *mesh = shape.mesh_with_faces();
+                }
+            }
         }
-        looks.know(look, made, (&mut meshes, &mut materials), &mut shrinking);
+        if look.plain().shows_from_afar() && !look.stands_alone() {
+            loading.far_is_done = false;
+            far.know(look.plain(), std::mem::take(&mut made.far), time.elapsed_secs());
+        }
+        let small = made.paint.as_ref().and_then(|paint| paint.base_color_texture.clone());
+        if let Some((model, small)) = look.large_picture().zip(small) {
+            let turn = loading.needs.get(&look).map_or(f32::INFINITY, |need| need.turn);
+            large.ask(model, small, turn);
+        }
+        looks.know(look, made, (&mut meshes, &mut materials, &mut finished), &mut shrinking);
     }
 }

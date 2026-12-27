@@ -11,6 +11,7 @@ use crate::{
     rides::Places,
     rivals::Taken,
     seeds::{Behaviour, Seeds, dice_at},
+    travel::{OfAMap, ThisMap},
 };
 
 /// A client who waits further than this from the player gives up, in metres.
@@ -133,8 +134,14 @@ pub(super) fn board(
 #[derive(Resource)]
 pub(super) struct Lanes(WaitingPlaces);
 
-pub(super) fn find_the_lanes(mut commands: Commands, town: Res<Town>) {
-    commands.insert_resource(Lanes(WaitingPlaces::of(&town.0)));
+impl OfAMap for Lanes {
+    fn of(town: &Town, _: &Shape) -> Self {
+        Self(WaitingPlaces::of(&town.0))
+    }
+}
+
+pub(super) fn find_the_lanes(mut commands: Commands, map: ThisMap) {
+    commands.insert_resource(map.part::<Lanes>());
 }
 
 /// Some time after a client left, someone else waits somewhere else: near the player when they

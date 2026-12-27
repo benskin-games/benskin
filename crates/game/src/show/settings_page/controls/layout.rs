@@ -2,7 +2,7 @@
 
 use bevy::{prelude::*, window::PrimaryWindow};
 
-use super::{PARTS, editor::Editor};
+use super::{PARTS, editor::Editor, part_of};
 use crate::{
     bindings::{Action, Bindings, Column},
     fullscreen::Fullscreen,
@@ -110,7 +110,8 @@ pub(super) fn build(mut commands: Commands, assets: Res<AssetServer>) {
             )
         ],
     ));
-    for action in PARTS.into_iter().flatten().copied() {
+    let others = Action::GEARS.into_iter().chain(Action::STANDS);
+    for action in PARTS.into_iter().flatten().copied().chain(others) {
         let held = |column| {
             (
                 Press::Bind(action, column),
@@ -204,7 +205,7 @@ pub(super) fn fit(
     node.justify_content = if whole { JustifyContent::Center } else { JustifyContent::Start };
     for (line, mut node) in &mut lines {
         let offered = album.is_some() || line.0 != Action::Photo;
-        let shown = offered && PARTS[editor.part].contains(&line.0);
+        let shown = offered && part_of(editor.part, editor.gears).contains(&line.0);
         node.display = if shown { Display::Flex } else { Display::None };
     }
     for (press, mut node) in &mut boxes {

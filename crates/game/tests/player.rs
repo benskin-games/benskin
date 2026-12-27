@@ -69,15 +69,17 @@ fn the_player_gets_close_to_the_top_speed_before_the_first_bump() {
 }
 
 #[test]
-fn the_turbo_goes_faster_for_a_moment_then_the_bike_glides_back() {
+fn the_turbo_pushes_for_a_moment_and_the_bike_keeps_the_speed() {
     let mut ride = Ride::new();
     let usual = ride.hold(FAST, 5.0).speed().unwrap();
     ride.0.insert_resource(TurboAsked(true));
     let fast = ride.hold(FAST, 1.5).speed().unwrap();
     println!("{usual} m/s, then {fast} m/s");
     assert!(fast > 1.1 * TOP_SPEED && fast <= turbo::TOP_SPEED + 0.1, "{fast} m/s");
-    let after = ride.hold(FAST, 4.0).speed().unwrap();
-    assert!(after <= TOP_SPEED + 0.1, "still {after} m/s once it is empty");
+    let empty = ride.hold(FAST, 1.6).speed().unwrap();
+    let after = ride.hold(FAST, 1.5).speed().unwrap();
+    println!("{empty} m/s when it is empty, then {after} m/s");
+    assert!(after - empty < 0.5 * (fast - usual), "it still pushes once it is empty");
 }
 
 #[test]

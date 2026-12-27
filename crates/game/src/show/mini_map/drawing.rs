@@ -185,6 +185,8 @@ pub(super) fn draw(
     let visited: Vec<Vec2> = found.0.visited().map(Vec2::from).collect();
     let rooms = places.as_ref().map(|places| places.0.rooms()).unwrap_or_default();
     let nearest = nearest(visited, view.at);
+    let mut shops: Vec<Vec2> = town.0.repair_shops().map(Vec2::from).collect();
+    shops.sort_by(|one, other| one.distance(driver).total_cmp(&other.distance(driver)));
     for (sign, (mut place, mut visibility)) in &mut signs {
         let size = icon * sign.share();
         let at = match *sign {
@@ -201,7 +203,10 @@ pub(super) fn draw(
                 home.map(|home| Vec2::from(home.middle()))
             }
             Sign::Washer(at) => Some(at).filter(|at| saw(*at)),
-            Sign::RepairShop => town.0.workshop.map(Vec2::from),
+            // He needs the nearest one, even where he never was.
+            Sign::RepairShop(number) => {
+                shops.get(number).copied().filter(|at| number == 0 || saw(*at))
+            }
             Sign::Destination(turn) => {
                 clients.iter().find(|(_, seat)| seat.turn() == turn).map(|(to, _)| to.0)
             }

@@ -4,8 +4,19 @@
 
 use crate::{slip, turbo};
 
-/// The fastest any bike goes without a [turbo](crate::turbo).
+/// The fastest any other rider goes: 50 km/h, the pace of a town. The player has no such limit.
 pub const TOP_SPEED: f32 = 14.0;
+/// What the player's throttle asks for when it is fully open: 144 km/h. On flat ground
+/// [the air](Handling::air) stops the bike just before it.
+pub const WIDE_OPEN: f32 = 40.0;
+/// The engine gives all its power from this speed on. Faster, the same power pulls less hard.
+const FULL_POWER: f32 = 20.0;
+/// How sharply the last part of the throttle opens the engine. Up to about half of it, the bike keeps
+/// the pace of a town.
+const OPENS: i32 = 6;
+/// The throttle that keeps the player's bike at the pace of a town, for the riders of the tests: they
+/// turn, and brake for nobody.
+pub const TOWN_THROTTLE: f32 = 0.72;
 /// How fast a bike gains speed, or loses it under the brakes, in metres per second squared.
 pub const ACCELERATION: f32 = 10.0;
 /// How fast a bike slows down when the rider lets go of the throttle.
@@ -27,17 +38,23 @@ const SPINS: f32 = 0.25;
 /// Hands this fast turn the handlebar at once.
 const AT_ONCE: f32 = 1_000.0;
 
-/// How a bike answers its rider. Without a turbo, the top speed is the same for everyone, so nobody
-/// cheats.
+/// How a bike answers its rider.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Handling {
-    /// The fastest it goes forward, in metres per second.
+    /// The fastest that an open throttle asks for, in metres per second.
     pub top_speed: f32,
     /// How fast a bike that stands still gains speed, in metres per second squared, before the
     /// ground rubs.
     pub acceleration: f32,
-    /// The same close to the top speed.
+    /// The same at the pace of a town.
     pub last_acceleration: f32,
+    /// What the ground rubs away of that pull, in metres per second squared.
+    pub(crate) rubs: f32,
+    /// How hard the air holds a bike back that is faster than the pace of a town, in metres per
+    /// second squared for each squared metre per second. The pulls above count the air until then.
+    pub air: f32,
+    /// Where the gear that the player chose ends, in metres per second.
+    pub(crate) gear_ends: f32,
     /// How fast it loses speed under the brakes, in metres per second squared.
     pub braking: f32,
     /// How fast it slows down when the rider lets go of the throttle.
@@ -57,6 +74,9 @@ impl Handling {
         top_speed: TOP_SPEED,
         acceleration: ACCELERATION,
         last_acceleration: ACCELERATION,
+        rubs: RUBS_AWAY,
+        air: 0.0,
+        gear_ends: f32::MAX,
         braking: ACCELERATION,
         coasting: COASTING,
         turn_rate: TURN_RATE,
@@ -65,8 +85,22 @@ impl Handling {
     };
 
     /// How the player rides: a key is all or nothing, so the bike takes its time.
-    pub const PLAYER: Self =
-        Self { acceleration: 8.0, last_acceleration: 6.5, grip: 14.0, hands: 3.5, ..Self::OTHERS };
+    /// On flat ground, nothing but the engine and the air limits the speed.
+    pub const PLAYER: Self = Self {
+        top_speed: WIDE_OPEN,
+        acceleration: 8.0,
+        last_acceleration: 6.5,
+        air: 0.000_67,
+        grip: 14.0,
+        hands: 3.5,
+        ..Self::OTHERS
+    };
+
+    /// The same bike that reaches only this share of its top speed.
+    #[must_use]
+    pub fn with_top_speed(self, share: f32) -> Self {
+        Self { top_speed: self.top_speed * share, ..self }
+    }
 
     /// The same bike with only this share of its grip.
     #[must_use]
@@ -111,7 +145,7 @@ impl Handling {
     #[must_use]
     pub fn with_turbo(self) -> Self {
         Self {
-            top_speed: turbo::TOP_SPEED,
+            top_speed: self.top_speed * turbo::TOP_SPEED / WIDE_OPEN,
             acceleration: self.acceleration + turbo::PUSH,
             last_acceleration: self.last_acceleration + turbo::PUSH,
             ..self
@@ -128,6 +162,7 @@ impl Handling {
         Self {
             acceleration: self.acceleration * push,
             last_acceleration: self.last_acceleration * push,
+            rubs: self.rubs * grip,
             braking: self.braking * grip,
             coasting: self.coasting * grip,
             grip: if grip < slip::DRY { self.grip.min(sharpest) * grip } else { self.grip },
@@ -139,14 +174,20 @@ impl Handling {
     /// other direction brakes: with less throttle, the bike coasts.
     #[must_use]
     pub fn next_speed(&self, current: f32, throttle: f32, seconds: f32) -> f32 {
-        self.speed_towards(current, throttle * self.top_speed, throttle * current < 0.0, seconds)
+        self.speed_towards(current, self.asked(throttle), throttle * current < 0.0, seconds)
+    }
+
+    /// The speed that this much throttle asks for. A little of it rides through a town.
+    fn asked(&self, throttle: f32) -> f32 {
+        let town = self.top_speed.min(TOP_SPEED);
+        throttle * town + throttle.max(0.0).powi(OPENS) * (self.top_speed - town)
     }
 
     /// Next forward speed of a bike whose rider wants to go at `target`. Without the brakes, the
     /// bike only coasts down to it.
     #[must_use]
     pub fn speed_towards(&self, current: f32, target: f32, brakes: bool, seconds: f32) -> f32 {
-        let target = target.clamp(-REVERSE * TOP_SPEED, self.top_speed);
+        let target = target.clamp(-REVERSE * TOP_SPEED, self.top_speed.min(self.gear_ends));
         let slows_down = (target - current) * current < 0.0;
         let rate = match (slows_down, brakes) {
             (false, _) => self.acceleration_at(current),
@@ -157,8 +198,12 @@ impl Handling {
     }
 
     fn acceleration_at(&self, speed: f32) -> f32 {
-        let share = (speed.abs() / TOP_SPEED).min(1.0);
-        self.acceleration + (self.last_acceleration - self.acceleration) * share
+        let speed = speed.abs();
+        let share = (speed / TOP_SPEED).min(1.0);
+        let pull = self.acceleration + (self.last_acceleration - self.acceleration) * share;
+        let air = self.air * (speed * speed - TOP_SPEED * TOP_SPEED).max(0.0);
+        let power = FULL_POWER / speed.max(FULL_POWER);
+        (self.rubs + (pull - self.rubs) * power - air).max(0.0)
     }
 
     /// How fast the bike turns, in radians per second. Left is positive, as for `steer`, which is
@@ -233,12 +278,47 @@ mod tests {
     }
 
     #[test]
-    fn the_player_reaches_the_top_speed_of_the_others_but_takes_longer() {
+    fn the_player_starts_slower_than_the_others_and_ends_up_much_faster() {
         let after = |handling: Handling, steps: u16| {
             (0..steps).fold(0.0, |speed, _| handling.next_speed(speed, 1.0, 0.1))
         };
         assert!(after(Handling::PLAYER, 10) < after(Handling::OTHERS, 10));
-        assert_eq!(after(Handling::PLAYER, 1_000), TOP_SPEED);
+        assert!(after(Handling::PLAYER, 1_000) > 2.4 * TOP_SPEED);
+    }
+
+    /// The speed after so many seconds of open throttle on a road that rubs.
+    fn on_a_road(bike: Handling, throttle: f32, seconds: u16) -> f32 {
+        (0..64 * seconds).fold(0.0, |speed, _| {
+            let next = bike.next_speed(speed, throttle, 1.0 / 64.0);
+            (next - RUBS_AWAY / 64.0).max(0.0)
+        })
+    }
+
+    #[test]
+    fn the_engine_and_the_air_alone_decide_how_fast_the_player_goes() {
+        let kmh = |seconds| 3.6 * on_a_road(Handling::PLAYER, 1.0, seconds);
+        assert!((95.0..110.0).contains(&kmh(18)), "{} km/h", kmh(18));
+        assert!((120.0..140.0).contains(&kmh(40)), "{} km/h", kmh(40));
+        assert!(kmh(120) < 3.6 * WIDE_OPEN - 1.0, "only the throttle stops it: {}", kmh(120));
+    }
+
+    #[test]
+    fn a_little_throttle_keeps_the_pace_of_a_town() {
+        let speed = |throttle| on_a_road(Handling::PLAYER, throttle, 60);
+        assert!(speed(0.36) < 0.4 * TOP_SPEED && speed(0.6) < 0.8 * TOP_SPEED);
+        assert!(speed(0.9) > 1.5 * TOP_SPEED);
+    }
+
+    #[test]
+    fn the_throttle_of_a_town_keeps_its_pace() {
+        let pace = Handling::PLAYER.asked(TOWN_THROTTLE);
+        assert!((0.95..1.0).contains(&(pace / TOP_SPEED)), "{pace} m/s");
+    }
+
+    #[test]
+    fn a_tired_engine_is_far_slower_on_an_open_road() {
+        let weak = on_a_road(Handling::PLAYER.with_pickup(0.55), 1.0, 120);
+        assert!(weak < 0.9 * on_a_road(Handling::PLAYER, 1.0, 120), "{weak} m/s");
     }
 
     #[test]

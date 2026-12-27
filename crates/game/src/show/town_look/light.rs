@@ -6,7 +6,7 @@ use benskin_sim::{
     quality::Level,
 };
 
-use super::{Look, Reach, Tree, hospital, port, quarry, scrap, village};
+use super::{Look, Reach, Tree, cattle, hospital, port, quarry, scrap, village};
 use crate::{goods_look, landmark_look, ministry_look, mosque_look, vehicle_look, village_look};
 
 impl Look {
@@ -14,7 +14,7 @@ impl Look {
     /// posts of lamps and wires are too thin. A pole can fall too, so it is in no mesh of the far town.
     pub(crate) fn shows_from_afar(self) -> bool {
         !matches!(
-            self,
+            self.plain(),
             Self::Building(
                 BuildingKind::Display | BuildingKind::SchoolBell | BuildingKind::Stretcher,
                 _,
@@ -45,6 +45,11 @@ impl Look {
         {
             return most;
         }
+        if let Self::Building(kind, _) = self
+            && let Some(most) = cattle::most_from_afar(kind)
+        {
+            return most;
+        }
         if let Some(most) = scrap::most_from_afar(self) {
             return most;
         }
@@ -69,7 +74,7 @@ impl Look {
             Self::Tree(Tree::Kapok) => [1_400, 240],
             // No light level shows it.
             Self::Tree(_) => [900, 240],
-            Self::Beside(Clutter::Bougainvillea) => [210, 48],
+            Self::Beside(Clutter::Bougainvillea) => [210, 110],
             Self::Beside(_) if self.is_spread_goods() => goods_look::MOST_FROM_AFAR[1],
             Self::Beside(_) => [400, 16],
             // Without most of its leaves, a palm is a post.
@@ -78,7 +83,9 @@ impl Look {
             Self::Object(ObjectKind::LargeTree) => [400, 108],
             Self::Object(ObjectKind::SmallTree) => [190, 72],
             Self::Object(ObjectKind::Bush) => [170, 36],
-            Self::Object(ObjectKind::Crop(Crop::Tea | Crop::Coffee)) => [110, 28],
+            Self::Object(ObjectKind::Crop(Crop::Tea)) => [110, 28],
+            // With one picture for the fruit of each branch.
+            Self::Object(ObjectKind::Crop(Crop::Coffee)) => [140, 28],
             // This look replaces the whole one on the light levels: see `reach`.
             Self::Building(BuildingKind::Villa, 2..) => [560, 30],
             // The leaves of its gate are small parts.
@@ -94,6 +101,8 @@ impl Look {
             // faculty loses the sheets of its roof.
             Self::Building(BuildingKind::Faculty, _) => [1500, 108],
             Self::Building(BuildingKind::CampusGate, _) => [400, 84],
+            // Its long sides are many roofs behind each other, each of them a small part.
+            Self::Building(BuildingKind::Cathedral, _) => [400, 90],
             // Its rows of doors show from far.
             Self::Building(BuildingKind::StudentRooms, _) => [400, 40],
             // Its posts and its rail tell it from a plain house.
@@ -141,7 +150,6 @@ impl Look {
                 BuildingKind::RailwayStation
                 | BuildingKind::GoodsShed
                 | BuildingKind::CoveredMarket
-                | BuildingKind::Cathedral
                 | BuildingKind::RoundChurch
                 | BuildingKind::TownHall
                 | BuildingKind::ParadeStand,
@@ -173,7 +181,11 @@ impl Look {
         match self.last_seen(level) {
             // No farther look takes over.
             Some(middle) if !self.stands_alone() => Reach { middle, ..reach },
-            Some(last) => Reach { middle: reach.middle.min(last * 0.8), ..reach },
+            // Each look needs its own room before the next one takes over.
+            Some(last) => {
+                let middle = reach.middle.min(last * 0.8);
+                Reach { whole: reach.whole.min(middle * 0.8), middle }
+            }
             None => reach,
         }
     }
@@ -186,6 +198,20 @@ impl Look {
             // much for a light level. Only somebody on foot comes this near.
             let (whole, middle) = if level == Level::Least { (3.0, 28.0) } else { (3.5, 30.0) };
             return Reach { whole, middle };
+        }
+        if matches!(self, Self::OffATerrace(_)) {
+            // A chair is too small for the reach of a house.
+            let Reach { middle, .. } = self.plain().reach_from_afar(level);
+            return Reach { middle, ..super::detailed::REACH };
+        }
+        if self != self.plain() {
+            let reach = super::detailed::REACH;
+            if !self.plain().is_textured() {
+                return reach;
+            }
+            // The low things of the port and the small houses of the mosque are gone earlier.
+            let Reach { middle, .. } = self.plain().reach_from_afar(level);
+            return Reach { middle: middle.min(reach.middle), ..reach };
         }
         if self.is_spread_goods() {
             return goods_look::reach(level);
@@ -319,6 +345,7 @@ impl Look {
             )
         );
         let is_stall = matches!(self, Self::Building(BuildingKind::Stall, _));
+        let is_on_stilts = matches!(self, Self::Building(BuildingKind::StiltHouse, _));
         let is_pole = matches!(self, Self::Object(ObjectKind::PowerPole | ObjectKind::BrokenLamp));
         match (level, self.is_small()) {
             // Two of them can face each other across a street, with 2,000 triangles each, and two
@@ -338,6 +365,8 @@ impl Look {
             // Many of them stand close together, with up to 4,500 triangles each.
             (Level::Medium, true) => Reach { whole: 20.0, middle: 85.0 },
             (Level::Medium, false) if is_stall => Reach { whole: 20.0, middle: 130.0 },
+            // On a lake nothing stands in front of the houses, so many show at once.
+            (Level::Medium, false) if is_on_stilts => Reach { whole: 30.0, middle: 90.0 },
             // Close by, a house has 12,000 triangles.
             (Level::Medium, false) => Reach { whole: 42.0, middle: 130.0 },
             (Level::Strong, true) => Reach { whole: 80.0, middle: 250.0 },

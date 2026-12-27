@@ -2,8 +2,10 @@ use super::*;
 
 mod beside;
 mod hill;
+mod lands;
 mod newer;
 mod quarters;
+mod repair_shops;
 mod rows;
 mod streets;
 

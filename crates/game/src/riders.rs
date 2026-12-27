@@ -23,7 +23,7 @@ use crate::{
     rivals::{Respected, Taken},
     seeds::{Behaviour, Seeds},
     street,
-    travel::{GoThere, MapStage, OnEachMap},
+    travel::{GoThere, MakesAhead, MapStage, OnEachMap},
 };
 
 mod choosing;
@@ -43,7 +43,7 @@ const END: f32 = street::HALF_LENGTH - 10.0;
 /// The near end of the riders' part of the main street of the large town, along `z`, in metres.
 const NEAR_END: f32 = street::ENDS.1 - 10.0;
 /// A rider starts at least this far from the player, in metres.
-const OUT_OF_SIGHT: f32 = 150.0;
+pub(crate) const OUT_OF_SIGHT: f32 = 150.0;
 /// The riders on the street.
 #[derive(Resource, Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Traffic {
@@ -207,6 +207,7 @@ impl Plugin for RidersPlugin {
             .add_message::<Touched>()
             .add_message::<Taken>()
             .add_observer(touch)
+            .makes_ahead::<clients::Lanes>()
             .on_each_map(MapStage::After, || (measure_the_road, (spawn, find_the_lanes)).chain())
             .add_systems(OpenGame, (clear, spawn).chain().after(GoThere))
             .add_systems(

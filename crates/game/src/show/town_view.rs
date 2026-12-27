@@ -25,11 +25,11 @@ use crate::{
     patch::{self, Lying, PatchPlugin},
     purse::{self, Kiosk},
     quality::{self, QualityChoice},
-    sky,
+    roof_garden, sky,
     town::{Beside, Built, Edition, Parked, Placed},
     town_detail::{Better, Grade, improve},
     town_look::Look,
-    travel::{MapStage, OnEachMap},
+    travel::{MakesAhead, MapStage, OnEachMap, rides_over},
 };
 
 mod alone;
@@ -40,12 +40,15 @@ mod cloth;
 mod coarse;
 mod copies;
 mod crowns;
+mod dusty;
+mod facades;
 mod far;
 mod far_groups;
 mod files;
 mod fine;
 mod food;
 mod gone;
+mod large;
 mod light_copies;
 mod loading;
 mod looks;
@@ -58,13 +61,14 @@ mod parts;
 mod pictures;
 mod quays;
 mod ranges;
+mod squeeze;
 mod veil;
 
 pub(crate) use alone::Alone;
 use bridges::Wholes;
 pub use far::FarTown;
 use far::{FarTowns, far_range, region};
-pub(crate) use far_groups::FarShapes;
+pub(crate) use far_groups::{FarShapes, Together};
 pub use loading::Loading;
 use looks::Looks;
 pub(crate) use mipmaps::with_smaller_copies;
@@ -85,13 +89,15 @@ impl Plugin for TownViewPlugin {
             app.add_plugins(FloraPlugin);
         }
         app.init_resource::<mipmaps::Shrinking>()
+            .init_resource::<large::LargePictures>()
             .init_resource::<Loading>()
             .init_resource::<FarTowns>()
             .init_resource::<Better>()
             .init_resource::<Veil>()
             .init_resource::<pictures::Pictures>()
-            .add_plugins((FinishPlugin, PatchPlugin))
-            .on_each_map(MapStage::Now, || (loading::list, veil::close))
+            .add_plugins((FinishPlugin, PatchPlugin, facades::add_to, roof_garden::add_to))
+            .makes_ahead::<loading::Stands>()
+            .on_each_map(MapStage::Now, || (loading::list, veil::close.run_if(not(rides_over))))
             .add_systems(
                 Update,
                 (
@@ -105,7 +111,7 @@ impl Plugin for TownViewPlugin {
                         loading::take,
                     )
                         .chain(),
-                    (pictures::load, mipmaps::shrink, mipmaps::show)
+                    (pictures::load, large::load, mipmaps::shrink, mipmaps::show)
                         .run_if(resource_exists::<Assets<Image>>),
                     (name_the_looks, bridges::build, quays::build),
                     undress.run_if(resource_changed::<Looks>.or_else(quality_changed)),
@@ -222,7 +228,7 @@ fn dress(
             continue;
         }
         let at = wholes.place_of(entity).unwrap_or(foot.translation);
-        if !drives && !far.makes_room(look, region(&town.0, at)) {
+        if !drives && !far.makes_room(look.plain(), region(&town.0, at)) {
             continue;
         }
         let place = place_of(look) * as_it_grew(look, foot.translation, &solid, &mut shapes);
@@ -244,10 +250,11 @@ fn dress(
                     place,
                 ));
                 // The far look has plain colours in its corners, except that of goods on the ground.
+                let mossy = looks.mossy.get(&look).filter(|_| detail < 2);
                 match textured.filter(|_| detail < 2 || look.is_spread_goods()) {
                     Some(paint) => thing.insert(MeshMaterial3d(paint.clone())),
                     None if look.is_plant() => looks.plants.put_on(&mut thing, look, detail == 2),
-                    None => thing.insert(MeshMaterial3d(looks.paint.clone())),
+                    None => thing.insert(MeshMaterial3d(mossy.unwrap_or(&looks.paint).clone())),
                 };
             }
             crowns::put(look, &looks, level, thing);

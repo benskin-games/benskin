@@ -5,13 +5,16 @@
 //! `bike-broken.glb` has the parts that change shape. The game loads it at the start, so that
 //! nothing blinks at the first hit. The boxes that stand in for the bike have only a wheel to bend.
 
-use benskin_sim::parts::{Broken, Part};
+use benskin_sim::{
+    bike_kind::BikeKind,
+    parts::{Broken, Part},
+};
 use bevy::{camera::primitives::Aabb, prelude::*, transform::TransformSystems};
 
 use crate::{
     bike::Bike,
     bike_motion,
-    bike_view::HasParts,
+    bike_view::{BikeFile, HasParts},
     kit_view::RedSeat,
     parts::{Damage, PartBroke},
     pieces::{self, Lost, Thrown},
@@ -25,6 +28,8 @@ const BROKEN_MODEL: &str = "models/bike-broken.glb";
 /// Where the origin of that model is on the model of the bike: `docs/reference/recipes.md` of
 /// `benskin-assets` says so.
 const BROKEN_PLACE: Vec3 = Vec3::new(-0.031, 0.176, 0.060);
+/// How much smaller the headlamp of the trail bike is, and where its broken glass is then.
+const TRAIL_LAMP: (f32, Vec3) = (0.86, Vec3::new(-0.125, 0.295, 0.052));
 /// The parts of the bike that another shape replaces, and the number of its mesh in the file.
 const REPLACED: [(Part, &str, usize); 4] = [
     (Part::Seat, "seat", 0),
@@ -177,17 +182,32 @@ fn mend(
     }
 }
 
+/// Where the broken shape of a part is on this bike. Without one, the part keeps its own shape, and hangs
+/// there.
+fn broken_place(kind: BikeKind, part: Part) -> Option<Transform> {
+    match (kind, part) {
+        // The shape is that of a low mudguard, and this one is high above the wheel.
+        (BikeKind::Trail, Part::Mudguard) => None,
+        (BikeKind::Trail, Part::Headlamp) => {
+            let (smaller, place) = TRAIL_LAMP;
+            Some(Transform::from_translation(place).with_scale(Vec3::splat(smaller)))
+        }
+        _ => Some(Transform::from_translation(BROKEN_PLACE)),
+    }
+}
+
 /// Hides what broke, and shows its broken shape.
 fn smash(
     mut commands: Commands,
     (assets, shapes): (Res<AssetServer>, Res<Shapes>),
     bike: Single<&Damage, With<Bike>>,
-    looks: Query<(Entity, &Shown)>,
+    looks: Query<(Entity, &Shown, Option<&BikeFile>)>,
     children: Query<&Children>,
     parts: Query<(&Name, &AtRest)>,
     drawn: Query<Drawn, Without<Smashed>>,
 ) {
-    for (look, shown) in &looks {
+    for (look, shown, file) in &looks {
+        let kind = file.map(|file| file.kind).unwrap_or_default();
         let broke = |part| bike.0.has(part) && !shown.0.has(part);
         if !Part::ALL.into_iter().any(broke) {
             continue;
@@ -204,18 +224,18 @@ fn smash(
                 if shape.is_some_and(|shape| assets.load_state(shape).is_failed()) {
                     continue;
                 }
+                let Some(place) = broken_place(kind, part) else { continue };
                 for (mesh, _, before) in meshes_of(entity, &children, &drawn) {
                     commands.entity(mesh).insert((Away(part, before), Visibility::Hidden));
                 }
                 if let Some(shape) = shape {
-                    let place = GlobalTransform::from_translation(BROKEN_PLACE);
                     commands.spawn((
                         Name::new("Broken part"),
                         Smashed(part),
                         ChildOf(entity),
                         Mesh3d(shape.clone()),
                         MeshMaterial3d(shapes.material.clone()),
-                        place.reparented_to(&rest.on_the_bike),
+                        GlobalTransform::from(place).reparented_to(&rest.on_the_bike),
                     ));
                 }
             }

@@ -19,7 +19,7 @@ A browser on a computer counts as a browser. The code asks for the level, never 
 | Light | off | off | 1024 | 1 | - | 2 | 2 | 2 | 100 | 150 | 4 |
 | Medium | 2 samples | under a strong sun, and in the evening | 2048 | 2 | 25 m | 4 | 6 | 5 | 170 | 250 | 8 |
 | Strong | 4 samples | under a strong sun, and in the evening | 4096 | 4 | 50 m | 6 | 10 | 7 | 260 | 400 | 14 |
-| Full | 8 samples | under a strong sun, and in the evening | 4096 | 4 | 150 m | 10 | 16 | 8 | 380 | 600 | 24 |
+| Full | 8 samples | on every dry day | 4096 | 4, or 2 without a strong sun | 150 m, or 60 m without a strong sun | 10 | 16 | 8 | 380 | 600 | 24 |
 
 Some graphics chips do not offer 2 samples: Medium then turns
 anti-aliasing off. Where a chip does not offer 8, Full takes 4.
@@ -35,6 +35,14 @@ keep all pixels of the screen. A computer always paints every pixel.
 | `low` | 720 pixels at most |
 | `medium` | 900 pixels at most |
 | `high` | All of them |
+
+## The sides of the far houses
+
+A far house has about 30 triangles, on every level. It still shows its doors, its windows, its goods and
+its rust, for it wears pictures of its own model. When a model loads, another thread paints its four
+walls and its roof from it: `show/soup/facade.rs`. All pictures share one sheet: two layers
+of 2,048 by 2,048 texels, in `show/town_view/facades.rs`. The look at half distance wears the same
+pictures, so the house keeps its face when the player comes. When the sheet is full, the next models keep plain colours.
 
 ## The shade of the sun
 
@@ -52,7 +60,25 @@ player went 40 m.
 It holds what stands still. People, vehicles that drive and the bike cast no shade in it, and take none.
 White clouds make the shade paler, and the clouds of the rain leave none.
 
-The column "Shadows" above is about the sharp shadows of the engine, near the player.
+The column "Shadows" above is about the sharp shadows of the engine, near the player. On Full they fall on
+every dry day, also from people, vehicles and cables. The soft shade steps back for them near the player,
+and takes over again near the end of their reach.
+
+## The soft shade where things meet
+
+Little light reaches the ground under a table, the corner of two walls, or the earth around a foot. Full
+darkens such places: `show/folds.rs`. It reads how far away each pixel is, so it draws nothing a second
+time and costs the processor nothing. No other level has it.
+
+## The finest ground
+
+On Full, the ground has more than on the other levels. [The kind of earth](soils.md#stones-moss-and-lawn) decides
+what lies on it.
+
+- Small stones of several colours lie around the player, up to 30 m away: `show/pebbles.rs`.
+- Moss and short lawn grow where nobody rides.
+- The grains of the photos throw a shade on each other, away from the sun.
+- Large stains are paler, so that the grain shows.
 
 The evening casts these shadows from 16:00 until the sun sets at 18:30. When the weather or the hour
 changes, all shadows get darker or paler together, and they always reach equally far.
@@ -106,7 +132,7 @@ colour. Rough things, such as earth and cloth, mirror nothing. The roughness of 
 | Level | What smooth things mirror |
 |---|---|
 | Least, Light and Medium | A painted picture: the sky of the hour, houses, the ground and, at night, lamps |
-| Strong and Full | The real street around the player. A small camera draws one of six sides in each frame |
+| Strong and Full | The real street around the player. A small camera draws one of six sides in each frame, and at most 60 in a second |
 
 The real picture has no shadows, and leaves out the player and what looks small. All things
 share it, so a car far away mirrors the street of the player. A chip that cannot draw such a picture
@@ -129,6 +155,12 @@ the real street, so that the game never draws the street three times. The code i
 
 To make something stir the water, send `Stirs`, or give it `Wades` when it walks. Both are in
 `crates/game/src/play/stir.rs`.
+
+Water and mud stick to a tyre. The wheel lifts them at its back and throws them up and backwards, for about
+10 metres after a puddle. On a wet earth road it also throws lumps of mud. On a dry one, bikes and
+cars leave a cloud of dust that hangs in the air until the wind takes it. All of it is one mesh, and each level limits how many
+drops and clouds live at once. The code is in `crates/game/src/show/puffs/wheels.rs`. Try it with
+`just demo weather mud --speed 40` and `just demo weather dust --speed 40`.
 
 The bike of the player has 40 parts and about 40,000 triangles. Least and Light show a copy with the same
 parts and about 6,000 triangles. The game loads only the one that it shows.
@@ -191,6 +223,29 @@ whole model:
 The pitches of a market stand side by side. There the whole food shows up to 4 m on Medium, 12 m on
 Strong and 20 m on Full. On Medium, its light copy shows up to 9 m.
 
+On Medium, houses on stilts and houses of boards change to their far look at 90 m, not 130 m. On a lake,
+nothing hides them. The whole model of a house on stilts shows up to 30 m.
+
+On Full, some buildings show a detailed model with a picture 4096 pixels wide. They do so at every distance, so
+nobody sees one change while they come closer. The model holds a picture 1024 pixels wide, which shows at once. The
+large one is in `<model>.jpg`. `show/town_view/large.rs` loads one to four of them at a time, the nearest
+first. So the memory to unpack them does not grow with the number of buildings. The whole model shows up to 45 m. It has up to 75,000 triangles.
+A villa with the wall of its yard has up to 100,000, and so has a building longer or higher than 20 m. The tests of
+`benskin-assets` check these limits. Its light copy has 20,000, wears the same picture and shows
+up to 880 m. The graphics card gets the picture squeezed to an eighth of its size. The lists are `DETAILED` and
+`TOGETHER` in `show/town_look/detailed/tables.rs`, and the package of
+a phone leaves these files out.
+
+The hospital, the lycée, the ministries, the mosque and the port have detailed models as well. Their plain models
+already wear a picture, so the detailed one stands in the same place, and the houses' shader stays off it. Its light
+copy shows as far as the plain one, up to 880 m, and the low things of the port up to 500 m.
+
+What people keep beside their houses has detailed models too, such as `beside-sand-fine.glb`. One model and one
+picture of 2048 pixels hold the whole group. The list is `BESIDE` in the same file.
+
+The signs, the poles, the cones and the other things of the street have them as well, such as
+`prop-sign-menu-fine.glb`. The list is `STREET`. A cone that flies off a bike keeps its look.
+
 The buildings of the university also have a light copy, which Least and Light show as their whole model.
 
 The buildings of the quarter of the mosque have a picture of their own, and a light copy that shows the
@@ -207,6 +262,9 @@ same picture. The small ones have 900 triangles in that copy, and the large ones
 People, animals, the handcart, the police car and the bikes of other riders also have a light copy.
 Least and Light always show it. Medium shows it more than 10 m from the camera, Strong more than
 40 m, and Full never does.
+
+On a computer, people near the camera wear a fine copy with all their fingers, their ears and the coils of
+their hair. Animals wear one with their folds, claws and feathers. Strong shows it nearer than 25 m, and Full nearer than 30 m. The driver always wears it there.
 
 Farther away still, people and animals keep only about half of the triangles of their light copy. The
 game joins the points that lie within about 6 cm. This starts at 11 m on Least and Light, at 22 m on

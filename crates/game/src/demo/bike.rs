@@ -1,4 +1,6 @@
+use avian3d::prelude::LinearVelocity;
 use benskin_sim::{
+    bike_kind::BikeKind,
     crossing::Kind,
     dirt::Dirt,
     parts::{Broken, Part},
@@ -10,9 +12,11 @@ use bevy::prelude::*;
 
 use super::{AfterTheScene, Scene, Stage, Unit, place::beside_a_washer, ready::is_ready, unit};
 use crate::{
-    bike::Bike,
+    bike::{self, Bike},
     camera::CameraMode,
+    counter::AtTheCounter,
     crossing::add_party,
+    flight::StandAsked,
     ground::{Shape, Town},
     on_foot::ChangeSeat,
     riders::Traffic,
@@ -25,6 +29,13 @@ use crate::{
 const CHANGES: f32 = 3.0;
 /// Where the herd crosses behind the bike, along `z`, in metres.
 const BEHIND: f32 = 14.0;
+/// How often the bike falls, in seconds, and how fast it goes up before, in metres per second.
+const FALLS: (f32, f32) = (1.5, 2.5);
+/// How fast it rides under a driver who stands, and before it jumps, in metres per second.
+const RIDES_AT: f32 = 12.0;
+const JUMPS_AT: f32 = 24.0;
+/// When it jumps, in seconds, and how fast it goes up, in metres per second.
+const JUMP: (f32, f32) = (3.2, 6.0);
 /// How dirty a long ride in the rain makes the bike, from 0 to 1.
 const MUDDY: f32 = 0.85;
 
@@ -60,6 +71,23 @@ pub(super) const UNITS: &[Unit] = &[
     unit("chain", "A chain that slips", |_, scene| breaks(scene, Part::Chain)),
     unit("brakes", "Bad brakes", |_, scene| breaks(scene, Part::Brakes)),
     unit("shocks", "Broken springs", |_, scene| breaks(scene, Part::Shocks)),
+    unit(
+        "suspension",
+        "Someone lifts the bike a little and lets it fall, over and over",
+        |app, _| {
+            app.add_systems(Stage, from_the_side.in_set(AfterTheScene))
+                .add_systems(FixedUpdate, fall.before(bike::drive).run_if(is_ready));
+        },
+    ),
+    unit("stands", "The driver stands on the footrests while the bike rides off", |app, scene| {
+        scene.speed = Some(RIDES_AT);
+        stand_all_the_time(app, scene);
+    }),
+    unit("jump", "The same, and the bike flies off a bump", |app, scene| {
+        scene.speed = Some(JUMPS_AT);
+        stand_all_the_time(app, scene);
+        app.add_systems(FixedUpdate, jump.before(bike::drive).run_if(is_ready));
+    }),
     unit("muddy", "Mud of the street on the bike and on the shoes", |app, _| {
         app.add_systems(Stage, muddy.in_set(AfterTheScene));
     }),
@@ -76,6 +104,18 @@ pub(super) const UNITS: &[Unit] = &[
     unit("finish", "The luxurious finish", |_, scene| {
         scene.kit = Kit::default().with(Item::Finish);
     }),
+    unit("trail", "The tall bike with coarse tyres and long springs", |_, scene| {
+        scene.kit = Kit::default().on(BikeKind::Trail);
+    }),
+    unit("shop", "The counter that sells the trail bike and swaps it", |app, scene| {
+        scene.money = 60_000;
+        let stop = |mut there: MessageWriter<AtTheCounter>, mut was: Local<bool>| {
+            if !std::mem::replace(&mut *was, true) {
+                there.write(AtTheCounter);
+            }
+        };
+        app.add_systems(FixedUpdate, stop.run_if(is_ready));
+    }),
     unit("old", "The old bike that the owner lends", |app, _| {
         let lend = |mut lent: Single<&mut Lent, With<Bike>>| {
             lent.0 = Loan::OldBike { waits: Kit::default() };
@@ -83,6 +123,39 @@ pub(super) const UNITS: &[Unit] = &[
         app.add_systems(Stage, lend.in_set(AfterTheScene));
     }),
 ];
+
+fn from_the_side(mode: Option<ResMut<CameraMode>>) {
+    if let Some(mut mode) = mode {
+        *mode = CameraMode::ThreeQuarter;
+    }
+}
+
+type Rises<'w, 's> = Single<'w, 's, &'static mut LinearVelocity, With<Bike>>;
+
+fn fall(time: Res<Time>, mut since: Local<f32>, mut bike: Rises) {
+    *since += time.delta_secs();
+    if *since > FALLS.0 {
+        *since = 0.0;
+        bike.y = FALLS.1;
+    }
+}
+
+fn stand_all_the_time(app: &mut App, scene: &mut Scene) {
+    // A client would hide him.
+    scene.client = None;
+    // The keys of the player come before it.
+    let ask = |mut asked: ResMut<StandAsked>| asked.0 = true;
+    app.add_systems(Stage, from_the_side.in_set(AfterTheScene))
+        .add_systems(FixedPreUpdate, ask.run_if(is_ready));
+}
+
+fn jump(time: Res<Time>, mut since: Local<f32>, mut bike: Rises) {
+    let before = *since;
+    *since += time.delta_secs();
+    if before <= JUMP.0 && *since > JUMP.0 {
+        bike.y = JUMP.1;
+    }
+}
 
 fn breaks(scene: &mut Scene, part: Part) {
     scene.broken = scene.broken.with(part);

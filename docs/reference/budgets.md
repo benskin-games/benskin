@@ -111,7 +111,12 @@ These limits are for one file. The level decides [which copy shows](quality.md).
 | Food at a stall, with its crate, basket or table | 8,500 | 1,350 |
 | Lamp, pole, sign, furniture or other small thing | 1,500 | 300 |
 
-A very large building is made of several parts. The player's bike keeps its 40,000, and the game
+A person also has a fine copy, with 24,000 triangles and up to 15,000 more for the coils of the hair. The
+driver has 29,000, because he is always near. The fine copy of a zebu, goat, pig, dog, donkey or camel has
+30,000, that of a cat 20,000 and that of a bird 16,000. [Only a strong computer](quality.md) shows these copies,
+and the package of a phone leaves them out.
+
+A very large building is made of several parts. Each [bike of the player](bikes.md) has 40,000, and the game
 grows the plants itself.
 
 ## Where 60 frames per second holds

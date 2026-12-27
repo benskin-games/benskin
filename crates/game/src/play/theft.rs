@@ -30,7 +30,7 @@ use crate::{
     purse::Purse,
     runaway::Prices,
     seeds::{Behaviour, Seeds, dice_at},
-    travel::{MapStage, OnEachMap},
+    travel::{MakesAhead, MapStage, OnEachMap, ThisMap},
     weather::{Day, DaysBefore},
 };
 
@@ -108,6 +108,7 @@ pub struct TheftPlugin;
 impl Plugin for TheftPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<KnownPlaces>()
+            .makes_ahead::<Places>()
             .init_resource::<Seeds>()
             .init_resource::<Town>()
             .add_message::<Guard>()
@@ -131,8 +132,8 @@ impl Plugin for TheftPlugin {
     }
 }
 
-fn learn_the_places(town: Res<Town>, mut places: ResMut<KnownPlaces>) {
-    places.0 = Places::of(&town.0);
+fn learn_the_places(map: ThisMap, mut places: ResMut<KnownPlaces>) {
+    places.0 = map.part();
 }
 
 type Left = (With<Bike>, With<OnStand>, Without<OnFoot>);

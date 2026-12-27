@@ -15,6 +15,9 @@ const LEVEL_COUNTS: f32 = 0.35;
 const LEGS_COUNT: f32 = 3.0;
 /// A part that starts lower than this stands on the ground, in metres.
 const ON_THE_GROUND: f32 = 0.05;
+/// A part on the ground that is lower than this and wider than that is a floor or a foundation, in
+/// metres. The walls on it count more.
+const A_FLOOR: (f32, f32) = (0.8, 1.6);
 /// A face counts as an underside when it looks down at least this much: 1 is straight down.
 const DOWN: f32 = 0.9;
 /// The narrow sides of a part have less than this share of its largest face.
@@ -34,6 +37,12 @@ pub(super) struct Triangle {
     pub(super) along: Vec3,
     /// Whether the game made it, and so knows its light and what it is made of.
     pub(super) is_known: bool,
+    /// Whether it is a part of a roof where moss may grow.
+    pub(super) is_roof: bool,
+    /// Where each corner is on the common sheet of `facades.rs`, if it shows a picture of a whole model.
+    pub(super) face: Option<[Vec2; 3]>,
+    /// Where the model has its origin. Its places on the surface count from there.
+    pub(super) origin: Vec3,
 }
 
 impl Triangle {
@@ -46,6 +55,9 @@ impl Triangle {
             stuff: Stuff::Plain,
             along: Vec3::Y,
             is_known: false,
+            is_roof: false,
+            face: None,
+            origin: Vec3::ZERO,
         }
     }
 
@@ -95,7 +107,39 @@ impl Part {
 
     /// How soon it goes when something is seen from further: the lowest first.
     pub(super) fn weight(&self) -> f32 {
-        if self.low.y < ON_THE_GROUND { LEGS_COUNT * self.seen } else { self.seen }
+        if self.low.y >= ON_THE_GROUND {
+            self.seen
+        } else if self.is_a_floor() {
+            // Nobody sees what is in the ground.
+            self.seen * self.high.y / self.size().y.max(SAME)
+        } else {
+            LEGS_COUNT * self.seen
+        }
+    }
+
+    /// Whether it is a floor or a foundation on the ground.
+    pub(super) fn is_a_floor(&self) -> bool {
+        let (low, wide) = A_FLOOR;
+        self.low.y < ON_THE_GROUND
+            && (0.0..low).contains(&self.high.y)
+            && self.size().xz().min_element() > wide
+    }
+
+    /// Whether it stands on this floor, and nowhere beside it.
+    pub(super) fn is_on(&self, floor: &Self) -> bool {
+        let is_at_its_height = self.low.y > 0.0 && self.low.y < floor.high.y + TOUCH;
+        let (low, high) = (self.low.xz() + TOUCH, self.high.xz() - TOUCH);
+        is_at_its_height && floor.low.xz().cmple(low).all() && floor.high.xz().cmpge(high).all()
+    }
+
+    /// Goes down to the ground, in the place of the floor that it stood on.
+    pub(super) fn stand_on_the_ground(&mut self) {
+        let low = self.low.y + TOUCH;
+        for corner in self.triangles.iter_mut().flat_map(|it| &mut it.corners) {
+            if corner.y < low {
+                corner.y = 0.0;
+            }
+        }
     }
 
     pub(super) fn middle(&self) -> Vec3 {

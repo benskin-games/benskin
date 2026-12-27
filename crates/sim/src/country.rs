@@ -7,8 +7,12 @@
 use crate::region::Region;
 
 mod laid;
+mod rivers;
+mod seam;
 
 pub use laid::Laid;
+pub use rivers::{Reach, great_river};
+pub use seam::Seam;
 
 /// A mountain of its own.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -58,6 +62,8 @@ impl Region {
             Self::SecondRoad => Some((5.5, -1.5)),
             Self::MarketTown => Some((58.0, -40.0)),
             Self::SlopeTown => Some((-60.0, 30.0)),
+            // The mountain stands behind the lake, straight ahead on the main street.
+            Self::LakeTown => Some((44.0, -46.5)),
             // Low land near the coast, and high trees.
             Self::LargeTown | Self::ForestVillage => None,
         }

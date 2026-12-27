@@ -1,5 +1,7 @@
+use std::f32::consts::FRAC_1_SQRT_2;
+
 use benskin_sim::{
-    cars::lanes,
+    cars::{Lane, lanes},
     crossing::Kind,
     drench::Drench,
     weather::{Sky, Weather},
@@ -23,6 +25,11 @@ use crate::{
 const CAR: f32 = -15.0;
 /// 45 seconds before the first rain of the first day.
 const BEFORE_THE_RAIN: f32 = 9.21;
+
+/// In the lane of a long road of bare earth, and how far ahead of it a car starts, in metres.
+const EARTH_ROAD: Start =
+    Start { at: Vec2::new(230.1, -272.4), towards: Vec2::new(-FRAC_1_SQRT_2, FRAC_1_SQRT_2) };
+const AHEAD: f32 = 14.0;
 
 /// In front of the brook, where no tree stands in the way.
 const BROOK: Start = Start { at: Vec2::new(-219.0, -887.7), towards: Vec2::new(-0.992_6, 0.121_3) };
@@ -82,16 +89,21 @@ pub(super) const UNITS: &[Unit] = &[
     unit("car", "A car drives through a puddle", |app, scene| {
         // Beside the lane of the car, which comes from behind.
         scene.start = Start { at: Vec2::new(-1.5, Start::PUDDLE.at.y), ..Start::PUDDLE };
-        let comes = |mut commands: Commands, town: Res<Town>, car: Query<Entity, With<Car>>| {
-            let lane = lanes(&town.0).into_iter().find(|it| it.towards < 0.0);
-            if let Some((car, lane)) = car.iter().next().zip(lane) {
-                commands.entity(car).queue(move |mut car: EntityWorldMut| {
-                    put(&mut car, lane, CAR);
-                });
-            }
-        };
-        app.insert_resource(Cars { count: 1, ..default() })
-            .add_systems(Update, comes.run_if(not(is_ready)));
+        a_car_drives(app, |lane| (lane.towards < 0.0).then_some(CAR));
+    }),
+    unit("dust", "A car ahead raises the dust of an earth road", |app, scene| {
+        scene.weather = Some(Weather::StrongSun);
+        scene.start = EARTH_ROAD;
+        a_car_drives(app, |lane| {
+            let ahead = EARTH_ROAD.at + AHEAD * EARTH_ROAD.towards;
+            let (along, aside) = lane.locate(ahead.into());
+            let is_this_way = Vec2::from(lane.ahead(along)).dot(EARTH_ROAD.towards) > 0.9;
+            (is_this_way && aside.abs() < 1.0).then_some(along)
+        });
+    }),
+    unit("mud", "Wheels throw the mud of an earth road in the rain", |_, scene| {
+        scene.weather = Some(Weather::Rain);
+        scene.start = EARTH_ROAD;
     }),
     unit("wind", "Wind on the puddles before the rain", |app, scene| {
         scene.weather = None;
@@ -112,6 +124,20 @@ fn minds(app: &mut App, scene: &mut Scene, roll: f32) {
     scene.client = None;
     app.insert_resource(MindsAsMuch(Some(roll)));
     clients::waits(app, Passenger::Businesswoman);
+}
+
+/// The only car waits where `starts` says, on the first lane that has such a place, until the
+/// player sees it.
+fn a_car_drives(app: &mut App, starts: fn(&Lane) -> Option<f32>) {
+    let comes = move |mut commands: Commands, town: Res<Town>, car: Query<Entity, With<Car>>| {
+        let mut lanes = lanes(&town.0).into_iter();
+        let place = lanes.find_map(|lane| starts(&lane).map(|along| (lane, along)));
+        if let Some((car, (lane, along))) = car.iter().next().zip(place) {
+            commands.entity(car).queue(move |mut car: EntityWorldMut| put(&mut car, lane, along));
+        }
+    };
+    app.insert_resource(Cars { count: 1, ..default() })
+        .add_systems(Update, comes.run_if(not(is_ready)));
 }
 
 type OnTheBike = Or<(With<Bike>, With<Client>)>;

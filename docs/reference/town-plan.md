@@ -98,7 +98,8 @@ larger one. So each town is a map of its own. The road to the others leaves at t
 | Second road | `second_road.rs` | High grassland with hills and two villages, fog in the morning | 4 km of bends |
 | Market town, Mbouda | `market_town.rs` | A large market beside the national road, with cattle, below the Bamboutos | 1.8 km wide |
 | Forest village | `forest_village.rs` | [Groups of houses in the forest](forest-village.md), joined by paths of one metre | 1,940 m by 1,960 m, larger than the town |
-| Slope town, Buea | `slope_town.rs` | Black earth on the slope of the highest mountain, students, fog | 1.2 km wide, 1.5 km long. Its own road leaves the first road |
+| Slope town, Buea | `slope_town.rs` | Black earth on the slope of the highest mountain, students, fog | 1.2 km wide, 1.5 km long. Its own road leaves the first road above the third village |
+| Lake town, Pied Sec | `lake_town.rs` | Wooden houses on posts [over a lake](water.md#the-lake-and-its-boardwalks), joined by narrow boardwalks. The market and the road to Grand Tchop are on dry land | 1 km wide, 1.3 km long |
 
 The two roads and the two towns are there with the least that a rider needs to go through them. Only the builder of a
 map edits its file.
@@ -138,6 +139,9 @@ because it is level again before the edge of the map.
 |---|---|---|
 | First village | -470, 770 | Traders on both sides of the road, on black earth |
 | Kapok tree | 15, 806 | Where the path to the forest village leaves the road |
+| Lake | -241, 960 | About 500 m long. A path along its north shore joins the way to the forest and the first village |
+| Dam | -612, 979 | Concrete that a minister of Ashia opened before anyone built it, at the end of the lake: `dam.rs` and `show/dam_view.rs`. A sign promises its end three days ahead, every day: `show/dam_view/sign.rs`. Try `just demo place dam` |
+| Bridge | -815, 810 | The road goes over the great river. A path beside the river leads from there to the lake |
 | First pass | 210, 740 | A hill of 9 m, with nobody on it |
 | Second village | 690, 560 | The largest one, where the road turns back |
 | Coffee | -124, 760; 160, 288; -156, 302; -206, -173 | Four fields on both sides of the road, in the shade of banana plants |
@@ -215,9 +219,9 @@ A `Gate` is the end of a road, with the map behind it. A rider who comes closer 
 leaves. They come in at the gate of the other map that leads back, 25 metres inside and looking into
 the map.
 
-`crates/game/src/play/travel.rs` changes the map while the picture is dark. Everything with a
-`Transform` leaves with the old map, unless it has the component `Stays`. Then the systems that build a
-map run again. So add such a system with `on_each_map`, and never only to `Startup`. A gate does not
+`crates/game/src/play/travel.rs` changes the map. The player [sees nothing of it](#open-gates),
+unless the next map is not ready: then the picture goes dark. Everything with a `Transform` leaves with the old map,
+unless it has the component `Stays`. Then the systems that build a map run again. So add such a system with `on_each_map`, and never only to `Startup`. A gate does not
 take a player who runs after someone or stands at a police check. It takes a client only when they move
 to a town behind it, with the component `Beyond`: see [moving house](layout.md#moving-house-and-pigs-from-the-market).
 
@@ -225,6 +229,27 @@ A saved game goes on in the town where the bike slept. The driver's room, where 
 free, is in the large town only.
 
 To look at a map, start the game on it with its key: `BENSKIN_MAP=mountain-town just play`.
+
+### Open gates
+
+Every gate is open: around it, both maps show the same things, so the player rides on without a dark
+picture.
+
+| Rule | Where |
+|---|---|
+| A map also shows 450 m of the maps behind its gates. `Map::shown` gives both together, and the map itself only holds its own things | `map/wide.rs` |
+| The ground of one map ends at the border and that of the other starts there. The border is a line across the road, or a wedge | `Seam::between` |
+| The next map takes over 15 m behind the gate. If it is not ready 380 m behind it, the picture goes dark | `play/travel/over.rs` |
+| Animals of the street and people who cross stay 130 m away from the gate | `Map::quiet_ground` |
+| The things around the gate have four kinds of earth at most, on both maps together | `Soils::and_behind` |
+
+So whoever draws, or bumps into, what stands on a map asks `shown()`. Whoever decides something, such as
+where a client waits, asks the map itself.
+
+A place that is remembered in metres must move when the next map takes over. Add a system to the
+schedule `RidesOver`, and ask `Over::place` for the new one. `Over::keep` lets an entity go on instead
+of being made again. A shader that needs a pattern in the ground uses the metres of the country, from
+`country.wesl`, so that the pattern does not jump.
 
 ### Where a map lies in the country
 
@@ -234,7 +259,7 @@ the south. `out` goes from a place on a map to the country, and `back` the other
 
 At each gate, both ends of the road are one point of the country, and the road goes straight on. So whoever
 moves a gate changes the table too. The failing test says which numbers fit. A second test keeps the maps
-off each other. It lists the pairs that still overlap: take a pair out once its roads are repaired.
+off each other, because each one shows the ground of its neighbours.
 
 ### Rules for a map
 
@@ -251,6 +276,8 @@ The tests of `region.rs` check each of these for every map:
 - A town has a kiosk, a workshop, a market and one main street, at `x` = 0 along `z`. The other riders
   and those who cross look for it there. A road has no main street, so nobody else rides on it yet.
 - The kiosk stands 16 metres east of a street along `z`, and the workshop 16 metres west of one.
+- Each town and each road has at least three [repair shops](map.md#the-repair-shops), the workshop included. None of
+  its streets is more than 1,100 metres from one.
 - A map may have `hills`. None is steeper than a tired engine climbs.
 - A village promises none of these: no main street, no counter, no car and no police check.
 

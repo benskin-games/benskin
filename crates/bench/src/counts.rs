@@ -31,7 +31,7 @@ use bevy::{
 
 /// What the render world drew last, for the main world to read.
 #[derive(Resource, Clone, Default)]
-pub(crate) struct Drawn(Arc<Counters>);
+pub struct Drawn(Arc<Counters>);
 
 #[derive(Default)]
 struct Counters {
@@ -41,11 +41,15 @@ struct Counters {
 }
 
 impl Drawn {
-    pub(crate) fn triangles(&self) -> f64 {
+    /// Triangles in view. Shadow maps are not counted.
+    #[must_use]
+    pub fn triangles(&self) -> f64 {
         self.0.triangles.load(Ordering::Relaxed).into()
     }
 
-    pub(crate) fn draw_calls(&self) -> f64 {
+    /// Draw calls of every mesh pass, shadows included.
+    #[must_use]
+    pub fn draw_calls(&self) -> f64 {
         self.0.draw_calls.load(Ordering::Relaxed).into()
     }
 
@@ -56,7 +60,7 @@ impl Drawn {
 }
 
 /// Starts counting, when the app has a renderer.
-pub(crate) fn count_what_is_drawn(app: &mut App) {
+pub fn count_what_is_drawn(app: &mut App) {
     let drawn = Drawn::default();
     let Some(render_app) = app.get_sub_app_mut(RenderApp) else { return };
     render_app

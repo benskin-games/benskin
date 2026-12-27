@@ -18,8 +18,8 @@ const RAIN: Shower = Shower {
     count: 50,
     tile: Vec3::new(8.0, 5.0, 8.0),
     layers: 2,
-    length: 0.95,
-    width: 0.02,
+    length: 0.8,
+    width: 0.014,
     velocity: Vec3::new(2.2, -14.0, 0.0),
 };
 /// Dust that the wind blows low across the street before the rain.
@@ -27,8 +27,8 @@ const DUST: Shower = Shower {
     count: 12,
     tile: Vec3::new(12.0, 2.5, 12.0),
     layers: 1,
-    length: 0.7,
-    width: 0.03,
+    length: 0.3,
+    width: 0.014,
     velocity: Vec3::new(8.0, 0.0, 1.0),
 };
 /// Heavy rain is grey and almost white, not blue.

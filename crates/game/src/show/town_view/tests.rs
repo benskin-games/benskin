@@ -32,9 +32,11 @@ use crate::{
 mod ahead;
 mod far_boxes;
 mod far_inside;
+mod moss;
 mod moving;
 mod solids;
 mod standing;
+mod walls;
 
 /// The most triangles of the town that a rider sees at once on the lowest tier. The ground takes
 /// up to 20,000 of its 90,000, and people, animals and bikes need the rest.

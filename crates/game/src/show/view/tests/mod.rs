@@ -5,6 +5,7 @@ use std::{
 };
 
 use avian3d::prelude::Collider;
+use benskin_sim::region::Region;
 use benskin_sim::{
     map::{Area, BumpKind},
     parts::{Broken, Part},
@@ -45,6 +46,7 @@ use crate::{
     show::beams::Beam,
     street,
     touch::Halves,
+    travel,
     weather::Day,
 };
 
@@ -61,12 +63,20 @@ fn dressed_street() -> App {
 }
 
 fn dressed_street_at(hour: f32) -> App {
+    dressed_street_of(Region::LargeTown, hour)
+}
+
+/// The same on the map of this region.
+fn dressed_street_of(region: Region, hour: f32) -> App {
     let mut app = App::new();
     app.init_resource::<Assets<Mesh>>().init_resource::<Assets<StandardMaterial>>();
     app.add_plugins((MinimalPlugins, TransformPlugin, InputPlugin))
         .add_plugins((crate::SimulationPlugin, ViewPlugin))
         .insert_resource(Day::under(Sky::always(Weather::Dry)).at_hour(hour))
         .insert_resource(TimeUpdateStrategy::ManualDuration(Duration::from_micros(15_625)));
+    if region != Region::LargeTown {
+        travel::start_on(&mut app, region);
+    }
     app.finish();
     app.cleanup();
     go_to(&mut app, 0.0, 0.0);
@@ -149,7 +159,9 @@ fn go_to(app: &mut App, x: f32, z: f32) {
     // The camera follows the bike for some frames, and more ground can appear in each of them.
     let mut quiet = 0;
     for _ in 0..5_000 {
-        quiet = if waiting.iter(app.world()).count() == 0 { quiet + 1 } else { 0 };
+        let is_coming = waiting.iter(app.world()).next().is_some()
+            || app.world().resource::<Making>().0.is_some();
+        quiet = if is_coming { 0 } else { quiet + 1 };
         if quiet > SETTLED {
             return;
         }

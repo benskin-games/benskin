@@ -34,6 +34,25 @@ fn every_town_and_village_has_a_name_and_no_road_has_one() {
 }
 
 #[test]
+fn every_part_of_a_road_with_houses_is_a_village_with_a_name_of_its_own() {
+    let mut names: Vec<_> = Region::ALL.into_iter().filter_map(Region::name).collect();
+    for (region, map) in others().filter(|(region, _)| region.kind() == RegionKind::Road) {
+        let villages = region.villages();
+        let zones: Vec<_> = map.zones.iter().map(|zone| zone.area).collect();
+        assert_eq!(villages.iter().map(|it| it.area).collect::<Vec<_>>(), zones, "{region:?}");
+        for RoadVillage { name, area } in villages {
+            assert!(!names.contains(name), "{name} twice");
+            names.push(name);
+            // Who comes through a gate reads the name of the town first, or none.
+            for gate in &map.gates {
+                assert!(area.distance(gate.at.0, gate.at.1) > 100.0, "{name} is at {gate:?}");
+            }
+        }
+    }
+    assert_eq!(names.len(), 11);
+}
+
+#[test]
 fn every_gate_has_one_that_leads_back() {
     for region in Region::ALL {
         let map = Map::of(region, SEED);

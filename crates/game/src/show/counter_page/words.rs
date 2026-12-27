@@ -1,6 +1,6 @@
 //! The words of the counter, in French and English.
 
-use benskin_sim::{parts::Part, shop::Item, story::Language, wallet::Pays};
+use benskin_sim::{bike_kind::BikeKind, parts::Part, shop::Item, story::Language, wallet::Pays};
 use bevy::prelude::*;
 
 use super::till::{Account, Chosen};
@@ -18,6 +18,9 @@ pub(super) enum Says {
     Holds(Pays),
     Leave,
 }
+
+/// What it costs to swap two bikes.
+const FREE: (&str, &str) = ("Gratuit", "Free");
 
 fn fcfa(amount: i64) -> String {
     format!("{}\u{a0}FCFA", number(amount))
@@ -57,8 +60,10 @@ impl Says {
                 Item::Umbrella => ("Parapluie", "Umbrella"),
                 Item::Padlock => ("Cadenas", "Padlock"),
                 Item::Finish => ("Finition de luxe", "Luxury finish"),
+                Item::TrailBike => ("Moto tout-terrain", "Trail bike"),
             },
             Self::Price(goods) if account.is_done(goods) => ("Déjà acheté", "Already bought"),
+            Self::Price(goods) if account.swaps_to(goods).is_some() => FREE,
             Self::Price(goods) => return fcfa(account.price(goods)),
             Self::Effect(Item::Umbrella) => {
                 ("Abrite le client. Moins stable à vitesse.", "Shelters clients. Less stable fast.")
@@ -70,8 +75,19 @@ impl Says {
             Self::Effect(Item::Finish) => {
                 ("Selle rouge et petites lampes.", "A red seat and small lights.")
             }
+            Self::Effect(Item::TrailBike) => (
+                "Forte hors de la route, moins rapide dessus.",
+                "Strong off the road, slower on it.",
+            ),
+            Self::Pay(_) if account.swaps_to(chosen.goods) == Some(BikeKind::Trail) => {
+                ("Prendre la tout-terrain", "Take the trail bike")
+            }
+            Self::Pay(_) if account.swaps_to(chosen.goods) == Some(BikeKind::Taxi) => {
+                ("Prendre le taxi", "Take the taxi")
+            }
             Self::Pay(Pays::Phone) => ("Payer par téléphone", "Pay by phone"),
             Self::Pay(_) => ("Payer en espèces", "Pay in cash"),
+            Self::Holds(_) if account.swaps_to(chosen.goods).is_some() => FREE,
             Self::Holds(pays) => {
                 // Not enough for every broken part: the player reads what they would pay.
                 let now = account.price_now(chosen.goods, pays);

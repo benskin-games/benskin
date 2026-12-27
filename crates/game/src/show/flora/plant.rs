@@ -11,6 +11,8 @@ use fastrand::Rng;
 
 use super::{portrait::Frame, sheet::Cell, span::Span};
 
+mod lathe;
+
 /// How far a tip moves in the wind, in metres, for each metre that a leaf stands away from its stem.
 const LEAF_BENDS: f32 = 0.10;
 /// How far a trunk moves for each metre of its height. It grows with the square of the height.
@@ -34,6 +36,19 @@ pub(super) struct Paint {
     pub(super) cell: Cell,
     /// What the colours of the picture are multiplied with.
     pub(super) color: Vec3,
+}
+
+impl Paint {
+    /// What `leafy.wesl` reads from a stem: -1 for bark with deep grooves, -2 for smooth bark, -3 for the
+    /// trunk of a palm, and 0 for a green stem.
+    fn wood(self) -> f32 {
+        match self.cell {
+            Cell::Bark => -1.0,
+            Cell::PaleBark => -2.0,
+            Cell::PalmBark => -3.0,
+            _ => 0.0,
+        }
+    }
 }
 
 /// A leaf that is one long strip.
@@ -130,7 +145,7 @@ impl Plant {
                         out,
                         paint.color * shade,
                         place,
-                        [bends(at.y), 0.0],
+                        [bends(at.y), paint.wood()],
                     )
                 })
                 .collect();
@@ -154,10 +169,11 @@ impl Plant {
         shades: [f32; 2],
         rng: &mut Rng,
     ) {
-        self.broad_twig((foot, tip), aside.normalize_or(Vec3::X), normals, paint, shades, rng);
+        self.picture((foot, tip, 0.0), aside.normalize_or(Vec3::X), normals, paint, shades, rng);
     }
 
-    /// The same, as many times as wide as its picture as `aside` is long.
+    /// A picture that is a plant of its own: its foot stands on the ground, at any height of the map. It is
+    /// as many times as wide as usual as `aside` is long.
     pub(super) fn broad_twig(
         &mut self,
         (foot, tip): (Vec3, Vec3),
@@ -167,10 +183,23 @@ impl Plant {
         shades: [f32; 2],
         rng: &mut Rng,
     ) {
+        self.picture((foot, tip, foot.y), aside, normals, paint, shades, rng);
+    }
+
+    /// The wind moves it more, the higher it is over the `ground`.
+    fn picture(
+        &mut self,
+        (foot, tip, ground): (Vec3, Vec3, f32),
+        aside: Vec3,
+        normals: [Vec3; 2],
+        paint: Paint,
+        shades: [f32; 2],
+        rng: &mut Rng,
+    ) {
         let up = tip - foot;
         let half = aside * up.length() / paint.cell.height() / 2.0;
         let when = rng.f32();
-        let moves = [bends(foot.y), bends(tip.y) + up.length() * LEAF_BENDS];
+        let moves = [bends(foot.y - ground), bends(tip.y - ground) + up.length() * LEAF_BENDS];
         let mut corner = |at: Vec3, across: f32, high: usize| {
             let place = paint.cell.place(across, high as f32);
             let out = half * (across - 0.5) * 0.6;
@@ -288,13 +317,34 @@ impl Plant {
         }
     }
 
+    /// A row that someone cuts flat, from the middle of its ground up. `half` is half its length, its
+    /// height and half its width.
+    pub(super) fn hedge(&mut self, ground: Vec3, half: Vec3, paint: Paint, shades: [f32; 2]) {
+        // Round its long way: the ground on one side, the edges of the top, and the other side.
+        let round = [(0.0, 1.0), (1.0, 0.8), (1.0, -0.8), (0.0, -1.0)];
+        let mut before: Option<[u32; 2]> = None;
+        for (number, (up, across)) in round.into_iter().enumerate() {
+            let ends = [-1.0, 1.0].map(|along| {
+                let at = ground + half * Vec3::new(along, up, across);
+                let out = Vec3::new(0.0, 0.3 + up, across).normalize();
+                let shade = shades[0] + (shades[1] - shades[0]) * up;
+                let place = paint.cell.place((along + 1.0) / 2.0, number as f32 / 3.0);
+                self.corner(at, out, paint.color * shade, place, [bends(at.y), 0.0])
+            });
+            if let Some([low, high]) = before {
+                self.order.extend([low, high, ends[1], low, ends[1], ends[0]]);
+            }
+            before = Some(ends);
+        }
+    }
+
     /// A plant as its pictures show it. Two of them stand here, across each other. `portrait.wesl` turns
     /// both to the camera, and the one shows where the other one does not: together they show the two
     /// pictures from the sides next to that of the camera.
     ///
     /// Their normals say how the plant is turned. The first number of their colours is the width of a
-    /// picture in the album, and the second one tells the two apart. The second texture coordinates
-    /// say how far a corner is from the foot, across and up.
+    /// picture in the album, the second one tells the two apart, and the third one is 1 at the top. The
+    /// second texture coordinates say how far a corner is from the foot, across and up.
     pub(super) fn portrait(&mut self, frame: Frame, foot: Vec3, turn: Quat, size: f32) {
         let [left, top, bottom, wide] = frame.place();
         for (number, along) in [(0.0, Vec3::X), (1.0, Vec3::Z)] {
@@ -305,10 +355,11 @@ impl Plant {
                 (1.0, frame.high, top),
                 (-1.0, frame.high, top),
             ] {
+                let is_top = f32::from(u8::from(down == top));
                 let (across, up) = (side * frame.wide * size, up * size);
                 self.corners.push(foot + along * across + Vec3::Y * up);
                 self.normals.push(turn * Vec3::X);
-                self.colors.push([wide, number, 0.0, 1.0]);
+                self.colors.push([wide, number, is_top, 1.0]);
                 self.places.push([left, down]);
                 self.sway.push([across, up]);
             }

@@ -11,9 +11,10 @@ use fastrand::Rng;
 use crate::{
     arena::{self, Arena},
     clutter::clutter,
+    dam::Dam,
     map::{
-        Area, Building, BuildingKind, HALF_WIDTH, Life, Lot, Map, ObjectKind, PlaceKind, Street,
-        smooth,
+        Area, Behind, Building, BuildingKind, HALF_WIDTH, Life, Lot, Map, ObjectKind, PlaceKind,
+        Street, smooth,
     },
     power::{Network, high::Pylon},
     region::RegionKind,
@@ -45,6 +46,9 @@ const BESIDE_A_TRUNK: f32 = 2.2;
 const ROOTS: f32 = -0.45;
 /// Trees follow a river: up to the first distance from its bank, they stand this thick.
 const ALONG_A_RIVER: (f32, f32) = (5.0, 0.7);
+/// The shore of a lake is open, so that a rider sees the water: up to the first distance from its bank,
+/// only this share of the trees and bushes stands there.
+const ALONG_A_LAKE: (f32, f32) = (55.0, 0.07);
 /// Free ground around the way of a shortcut, and around the middle of a market.
 const BESIDE_A_WAY: f32 = 1.2;
 const AROUND_A_MARKET: f32 = 22.0;
@@ -52,6 +56,8 @@ const AROUND_A_MARKET: f32 = 22.0;
 const AROUND_A_COUNTER: f32 = 12.0;
 /// The same around the wall of the stadium: a way leads through its hole.
 const AROUND_THE_STADIUM: f32 = 8.0;
+/// A wire of the high voltage that ends lower than this hangs among the trees, in metres.
+const COMES_DOWN: f32 = 12.0;
 /// People keep the ground in front of their door free, up to this distance from it, and this wide.
 const BEFORE_A_DOOR: (f32, f32) = (14.0, 5.0);
 /// How far around a part of the map something matters to its plants.
@@ -77,7 +83,7 @@ fn wildness(life: Life) -> f32 {
         Life::Estate | Life::OldHomes | Life::Students | Life::Crafts => 0.45,
         Life::Homes | Life::Hamlet => 0.55,
         Life::Quiet => 0.8,
-        Life::Lowland | Life::OpenRoad => 0.9,
+        Life::Lowland | Life::Stilts | Life::OpenRoad => 0.9,
         Life::Forest => 1.0,
     }
 }
@@ -101,12 +107,16 @@ pub struct Groves {
     free: Vec<Lot>,
     /// Nothing grows in them or on a beach.
     waters: Waters,
+    /// The groves of the maps behind the gates.
+    behind: Behind<Groves>,
 }
 
 impl Groves {
     /// The groves of this map. A village that stands in a forest has none.
     #[must_use]
     pub fn of(map: &Map) -> Self {
+        let behind = Behind::of(map, Self::of);
+        let map = map.alone();
         let is_plant = |kind: ObjectKind| spread_of_a_plant(kind).is_some();
         let (planted, things): (Vec<_>, Vec<_>) =
             map.objects().into_iter().partition(|it| is_plant(it.kind));
@@ -118,6 +128,9 @@ impl Groves {
             let [from, to] = network.ends(cable);
             along((from[0], from[2]), (to[0], to[2]))
         });
+        // The high voltage hangs over every tree, but for its wires that come down to a station.
+        let down = network.high.wires.iter().filter(|it| it[1][1] < COMES_DOWN);
+        let down = down.filter_map(|[from, to]| along((from[0], from[2]), (to[0], to[2])));
         let vehicles = map.vehicles().into_iter().map(|it| it.area);
         let kept = clutter(map).into_iter().map(|it| it.area);
         let lamps = map.lamps().into_iter().map(|it| square(it.at, 0.2));
@@ -139,7 +152,7 @@ impl Groves {
             border: map.outline().into_iter().map(|(from, to)| line(from, to)).collect(),
             streets: map.streets.clone(),
             solid: solid.chain(things).collect(),
-            cables: cables.collect(),
+            cables: cables.chain(down).collect(),
             houses,
             planted: planted.into_iter().map(|it| it.at).collect(),
             free: open
@@ -147,9 +160,11 @@ impl Groves {
                 .chain(ways.map(|it| it.grown(BESIDE_A_WAY)))
                 .chain(doors)
                 .chain(stadium)
+                .chain(Dam::of(map).map(|it| it.site()))
                 .chain(arena::pitches(&buildings))
                 .collect(),
             waters: map.waters.clone(),
+            behind,
         }
     }
 
@@ -175,19 +190,43 @@ impl Groves {
             planted: self.planted.iter().filter(|it| near.contains(it.0, it.1)).copied().collect(),
             free: some(&self.free),
             waters: self.waters.within(&near),
+            behind: self.behind.within(&near, Self::within),
         }
     }
 
     /// Every tree whose foot is in this part of the map.
     #[must_use]
     pub fn trees(&self, area: &Area) -> Vec<Plant> {
-        self.grown(area, TREE_EVERY, |part, place, rng| part.tree(place, rng))
+        let own = self.grown(area, TREE_EVERY, |part, place, rng| part.tree(place, rng));
+        self.and_those_behind(own, area, Self::trees)
     }
 
     /// Every bush and every banana plant below and between the trees of this part of the map.
     #[must_use]
     pub fn low_plants(&self, area: &Area) -> Vec<Plant> {
-        self.grown(area, LOW_PLANT_EVERY, |part, place, rng| part.low_plant(place, rng))
+        let own = self.grown(area, LOW_PLANT_EVERY, |part, place, rng| part.low_plant(place, rng));
+        self.and_those_behind(own, area, Self::low_plants)
+    }
+
+    /// These plants of this map, and those in the same area that grow behind its gates.
+    fn and_those_behind(
+        &self,
+        mut plants: Vec<Plant>,
+        area: &Area,
+        all: impl Fn(&Self, &Area) -> Vec<Plant>,
+    ) -> Vec<Plant> {
+        for (join, there, part) in self.behind.parts(area) {
+            plants.retain(|it| join.over_there(it.at).is_none());
+            let near = all(there, &part).into_iter().map(|it| {
+                let turn = join.turned_on(it.turn);
+                Plant { at: join.laid().out(it.at), turn, ..it }
+            });
+            let is_here = |&(x, z): &(f32, f32)| {
+                (area.low.0..area.high.0).contains(&x) && (area.low.1..area.high.1).contains(&z)
+            };
+            plants.extend(near.filter(|it| is_here(&it.at) && join.over_there(it.at).is_some()));
+        }
+        plants
     }
 
     /// Asks each square of a net over this part of the map for its plant.
@@ -272,6 +311,10 @@ impl Groves {
         let border = self.border.iter().map(|it| it.distance(x, z)).fold(f32::MAX, f32::min);
         let belt = 0.95 * (1.0 - smooth(BELT.0, BELT.1, border));
         let (near, along) = ALONG_A_RIVER;
+        let (shore, few) = ALONG_A_LAKE;
+        if self.waters.is_beside_a_lake(x, z, shore) {
+            return (few * grove).max(belt);
+        }
         let river = if self.waters.is_beside_a_river(x, z, near) { along } else { 0.0 };
         grove.max(belt).max(river)
     }

@@ -98,13 +98,13 @@ impl Map {
         for street in &self.streets {
             let mut rng = self.numbers_of(street.from, 0x9175);
             let steps = (street.length() / 12.0) as u16;
-            // A rare hole even on the best road.
-            let chance = 0.03 + 0.5 * (1.0 - street.quality).powi(2);
             for step in 1..steps {
                 let along = street.length() * f32::from(step) / f32::from(steps);
-                let dug = rng.f32() < chance;
+                let bad = 1.0 - street.quality_at(along);
+                // A rare hole even on the best road, but for the ones between towns.
+                let dug = rng.f32() < 0.03 + 0.5 * bad.powi(2);
                 // Rain fills many holes that are dry on other days.
-                let water = match rng.f32() / (1.0 - street.quality) {
+                let water = match rng.f32() / bad {
                     ..0.15 => Some(Source::Lasting),
                     0.15..0.75 => Some(Source::Rain),
                     _ => None,
@@ -119,7 +119,7 @@ impl Map {
                     && self.waters.unevenness(at.0, at.1) >= 1.0
                     && skipped.iter().all(|area| !area.contains(at.0, at.1))
                     && goods.iter().all(|it| !it.grown(free_of_goods).contains(at.0, at.1));
-                if dug && free {
+                if dug && free && !street.highway {
                     pits.push(Pit { at, water });
                 }
             }

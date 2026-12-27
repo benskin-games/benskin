@@ -78,10 +78,15 @@ fn the_lowest_tier_draws_lighter_zebus_and_a_lighter_pusher() {
     // Only the plain file of the handcart holds its picture.
     assert!(is_painted(&mut app, Model::Handcart));
 
-    // The best tier brings the full models back.
+    // The best tier brings the full models back. A zebu that has come nearer since wears its fine copy,
+    // with even more triangles.
     app.insert_resource(at_the_best());
     let start = Instant::now();
-    while [Who::Zebu, Who::Handcart].map(|who| triangles(&mut app, who)) != full {
+    let is_full = |app: &mut App| {
+        triangles(app, Who::Zebu).iter().all(|&it| it >= 4_500)
+            && triangles(app, Who::Handcart) == full[1]
+    };
+    while !is_full(&mut app) {
         assert!(start.elapsed() < LONGEST_LOAD, "a full model never came back");
         app.update();
     }
@@ -139,4 +144,22 @@ fn is_painted(app: &mut App, model: Model) -> bool {
     parts.peek().is_some()
         && parts
             .all(|it| it.base_color_texture.is_some() && it.metallic_roughness_texture.is_some())
+}
+
+/// The cart comes with the man who pushes it.
+#[test]
+fn a_strong_computer_shows_people_near_the_camera_with_twice_the_triangles() {
+    let mut app = loaded_from_the_start(at_the_best());
+    let start = Instant::now();
+    while triangles(&mut app, Who::Handcart).iter().any(|&it| it < 24_000) {
+        assert!(start.elapsed() < LONGEST_LOAD, "the fine man never came");
+        app.update();
+    }
+    app.insert_resource(on_a_phone(Quality::Low));
+    let start = Instant::now();
+    // The light copies load from files, so they need more frames on a slow machine.
+    while !triangles(&mut app, Who::Handcart).iter().all(|&it| it > 0 && it < 24_000) {
+        assert!(start.elapsed() < LONGEST_LOAD, "the fine man never left");
+        app.update();
+    }
 }

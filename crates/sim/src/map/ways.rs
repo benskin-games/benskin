@@ -11,10 +11,8 @@ impl Map {
         Rng::with_seed(own ^ u64::from(self.seed) ^ what)
     }
 
-    /// Every place where streets cross or one leaves another, once. Where a lane only bends, a rider
-    /// has nothing to choose.
-    #[must_use]
-    pub fn crossings(&self) -> Vec<(f32, f32)> {
+    /// [`Map::crossings`], without a look at what is known.
+    pub(super) fn find_crossings(&self) -> Vec<(f32, f32)> {
         let mut crossings: Vec<(f32, f32)> = Vec::new();
         for (at, street) in self.streets.iter().enumerate() {
             for other in &self.streets[at + 1..] {

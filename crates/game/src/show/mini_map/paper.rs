@@ -3,6 +3,7 @@
 //! when the driver finds a shortcut.
 
 use benskin_sim::{
+    country::Reach,
     known::{Known, Road, Seen},
     map::{Area, BuildingKind, Life, Lot, Map, ObjectKind, Street},
 };
@@ -199,7 +200,7 @@ fn class(street: &Street, known: &Known) -> Option<Class> {
     Some(match known.road(street)? {
         Road::Main if street.life == Life::Axis => class(5.0, AXIS),
         Road::Main => class(4.5, MAIN),
-        Road::Shortcut if street.quality < EARTH => {
+        Road::Shortcut if street.quality < EARTH && !street.highway => {
             Class { half: TRACK_HALF, paint: TRACK, dashed: true }
         }
         Road::Shortcut => class(3.0, LANE),
@@ -268,6 +269,15 @@ pub(super) fn draw_at(fine: f32, map: &Map, known: &Known) -> Image {
         dash(&mut sheet, street, class.half, on_road(class.paint));
     }
     image(sheet, TextureFormat::Rgba8UnormSrgb)
+}
+
+/// Draws a part of the river of the country, where no other map is known. No road is on it.
+pub(super) fn draw_river(fine: f32, area: &Area, river: &[Reach]) -> [Image; 2] {
+    let off_road = |[red, green, blue]: Paint| [red, green, blue, 0];
+    let mut sheet = Sheet::new(area, fine, off_road(BUSH));
+    waters::draw_river(&mut sheet, river, off_road);
+    let nobody_rode = Sheet { pixels: vec![[0]], width: 1, low: area.low, fine: 1.0 };
+    [image(sheet, TextureFormat::Rgba8UnormSrgb), image(nobody_rode, TextureFormat::R8Unorm)]
 }
 
 /// A line of dashes along a way.

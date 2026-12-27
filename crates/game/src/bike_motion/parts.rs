@@ -25,8 +25,12 @@ pub(crate) struct MovingPart {
 pub(super) enum Part {
     /// It also holds the fork, the front wheel and the front mudguard.
     Handlebar,
+    /// The front wheel.
     Wheel,
-    /// It slides with the wheel and does not turn: a mudguard, or the lower half of the fork.
+    RearWheel,
+    /// It slides with the wheel and does not turn: the lower half of the fork.
+    Slider,
+    /// It slides with the wheel, unless [the bike holds it](super::Frame::mudguard_slides).
     Mudguard,
     /// It holds the rear axle, and turns where the frame holds it.
     Swingarm,
@@ -39,8 +43,10 @@ impl Part {
     fn named(name: &str) -> Option<Self> {
         match name {
             "handlebar" => Some(Self::Handlebar),
-            "wheel_front" | "wheel_rear" => Some(Self::Wheel),
-            "mudguard_front" | "fork_lower" | "brake_front" => Some(Self::Mudguard),
+            "wheel_front" => Some(Self::Wheel),
+            "wheel_rear" => Some(Self::RearWheel),
+            "fork_lower" | "brake_front" => Some(Self::Slider),
+            "mudguard_front" => Some(Self::Mudguard),
             "swingarm" => Some(Self::Swingarm),
             "shock_left" | "shock_right" => Some(Self::Shock),
             "stand" => Some(Self::Stand),

@@ -15,7 +15,8 @@ The tests beside the file check each of these:
 | From one group to the next | 40 to 80 seconds at 8 metres per second |
 | Ways to each group | Two or more, so that a crash closes none |
 | Width of a path | 1 metre, on earth |
-| Rivers | A deep one of 10 metres and a shallow stream of 3 metres. A path crosses them on a wooden bridge, never through the water |
+| Rivers | A deep one of 10 metres and six shallow brooks of 3 metres. A path crosses them on a wooden bridge, never through the water |
+| Ground | Ridges and valleys: the houses stand up to about 50 metres above each other. `data/relief/forest-village.toml` [draws the water](../how-to/shape-the-land.md) that shapes them. A path between two groups may cross one river only |
 | Cars, police checks, kiosk, workshop | None |
 
 The way in is a path that leaves the first road, between the large town and the mountain town.
@@ -62,3 +63,8 @@ Two parts of the game read these rules:
 - `play/trunks.rs` makes the trunks around the player solid, the same ones on every quality level.
 - `show/forest_view.rs` draws the forest in squares of 20 metres, with fewer leaves further away. A
   better level draws more leaves and sees further. The trees come from `show/flora/forest.rs`.
+
+No plant of the forest changes its shape when the player comes near. A square holds a copy of each plant
+for every step of detail that may show soon. The shader fades from one copy to the next. When the camera
+has moved some metres, the square gets its next mesh. Further away, `show/forest_view/afar.rs` shows each
+tree as [a picture of itself](model-look.md#plants).

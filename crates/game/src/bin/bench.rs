@@ -25,6 +25,7 @@ use benskin::{
     crossing::{CrossingPlugin, Crossings},
     crossing_view::CrossingViewPlugin,
     daylight,
+    decks_view::DecksViewPlugin,
     driver_view::DriverViewPlugin,
     floored_view::FlooredViewPlugin,
     focus_view::FocusViewPlugin,
@@ -34,6 +35,7 @@ use benskin::{
     groves_view::GrovesViewPlugin,
     kick_view::KickViewPlugin,
     kit_view::KitViewPlugin,
+    minister_view::MinisterViewPlugin,
     moving_view::MovingViewPlugin,
     mud_view::MudViewPlugin,
     on_foot_view::OnFootViewPlugin,
@@ -41,6 +43,7 @@ use benskin::{
     onlookers_view::OnlookersViewPlugin,
     parts_view::PartsViewPlugin,
     passenger_view::PassengerViewPlugin,
+    pebbles::PebblesPlugin,
     poles_view::PolesViewPlugin,
     police::PolicePlugin,
     police_view::PoliceViewPlugin,
@@ -53,6 +56,8 @@ use benskin::{
     riders::{RidersPlugin, Traffic},
     riders_view::RidersViewPlugin,
     runaway_view::RunawayViewPlugin,
+    show::dam_view::DamViewPlugin,
+    stand_up::StandUpViewPlugin,
     strays::StraysPlugin,
     street_people::StreetPeoplePlugin,
     theft::TheftPlugin,
@@ -124,8 +129,15 @@ fn bench() -> Result<AppExit, Box<dyn std::error::Error>> {
             (BikeMotionPlugin, BikeJoinedPlugin, MudViewPlugin),
             (BreakageViewPlugin, WaresViewPlugin),
             // One call takes 15 plugins at most.
-            (TownViewPlugin, WeedsPlugin, ForestViewPlugin, GrovesViewPlugin, BeyondPlugin),
-            FoundationsPlugin,
+            (
+                TownViewPlugin,
+                WeedsPlugin,
+                PebblesPlugin,
+                ForestViewPlugin,
+                GrovesViewPlugin,
+                BeyondPlugin,
+            ),
+            (FoundationsPlugin, DecksViewPlugin, DamViewPlugin),
             PropsViewPlugin,
             PurseViewPlugin,
             RunawayViewPlugin,
@@ -133,7 +145,7 @@ fn bench() -> Result<AppExit, Box<dyn std::error::Error>> {
             PoliceViewPlugin,
             WalkingPlugin,
             (PuffsViewPlugin, AirWavePlugin),
-            (DriverViewPlugin, FootDownViewPlugin),
+            (DriverViewPlugin, FootDownViewPlugin, StandUpViewPlugin),
             (PassengerViewPlugin, ClimbingViewPlugin),
         ))
         .add_plugins((
@@ -143,7 +155,7 @@ fn bench() -> Result<AppExit, Box<dyn std::error::Error>> {
             KickViewPlugin,
             OnFootViewPlugin,
             BarViewPlugin,
-            PolesViewPlugin,
+            (PolesViewPlugin, MinisterViewPlugin),
             TravelViewPlugin,
             YardsViewPlugin,
         ))
@@ -155,9 +167,7 @@ fn bench() -> Result<AppExit, Box<dyn std::error::Error>> {
     app.add_plugins((SimulationPlugin, YardsPlugin));
     // Before the ride, which asks how long the main street is.
     let region = travel::asked_region();
-    if let Some(region) = region {
-        travel::start_on(&mut app, region);
-    }
+    travel::start_on(&mut app, region.unwrap_or_default());
     app.add_plugins((
         RidePlugin { in_the_market, ..default() },
         BenchPlugin::for_platform(options, platform.name())?,

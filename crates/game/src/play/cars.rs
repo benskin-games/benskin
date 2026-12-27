@@ -6,10 +6,9 @@
 use avian3d::prelude::*;
 use benskin_sim::{
     cars::{
-        self as rule, BESIDE, Crosses, DRIVES, Driver, InFront, LOST, Lane, SEES, bend, gives_way,
+        self as rule, BESIDE, Crosses, Driver, InFront, LOST, Lane, SEES, bend, gives_way,
         stops_for,
     },
-    crash::Obstacle,
     crossing as people,
     map::VehicleKind,
 };
@@ -24,11 +23,15 @@ use crate::{
     hazard::Goat,
     headlamp::HeadlampSwitch,
     noise::{Hears, careful_for},
-    parts::Obstructs,
     seeds::{Behaviour, Dice, Seeds},
     standing,
-    travel::{MapStage, OnEachMap},
+    travel::{MakesAhead, MapStage, OfAMap, OnEachMap, RidesOver},
 };
+
+mod come;
+mod hiding;
+
+use hiding::Hiding;
 
 /// The feeler in front of a car: how high above the road it starts, how high it is and how long, in
 /// metres. It passes over the bumps of the road.
@@ -41,9 +44,6 @@ const JUMPED: f32 = 30.0;
 /// So many steps are enough to fill a street. One car comes in each.
 const FILLS: u8 = 100;
 
-/// The eye of the player and the middle of a car, above the road, in metres.
-const EYE: f32 = 4.0;
-const MIDDLE: f32 = 1.0;
 /// For so many steps, a car looks for a place that something hides. Then it takes one far away.
 const LOOKS_FOR: u8 = 64;
 
@@ -117,10 +117,12 @@ impl Plugin for CarsPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<Cars>()
             .init_resource::<Seeds>()
-            .on_each_map(MapStage::After, || spawn)
+            .makes_ahead::<Lanes>()
+            .on_each_map(MapStage::After, || come::spawn)
+            .add_systems(RidesOver, come::drive_on)
             .add_systems(
                 FixedUpdate,
-                (count_again.run_if(resource_changed::<Cars>), come_and_go, drive)
+                (come::count_again.run_if(resource_changed::<Cars>), come_and_go, drive)
                     .chain()
                     .after(crossing::cross)
                     .before(bike::drive),
@@ -129,7 +131,7 @@ impl Plugin for CarsPlugin {
 }
 
 /// Where cars may drive.
-#[derive(Resource)]
+#[derive(Resource, Default)]
 struct Lanes {
     all: Vec<Lane>,
     /// Where another road crosses the main street.
@@ -144,46 +146,13 @@ struct Lanes {
     looked: u8,
 }
 
-fn spawn(mut commands: Commands, cars: Res<Cars>, town: Res<Town>) {
-    commands.insert_resource(Lanes {
-        all: rule::lanes(&town.0),
-        crossings: town.0.crossings().into_iter().filter(|it| it.0 == 0.0).collect(),
-        dice: Dice::default(),
-        player: None,
-        fills: 0,
-        looked: 0,
-    });
-    bring(&mut commands, 0..cars.count);
-}
-
-/// The player chose another level: more cars come, or the last ones go.
-fn count_again(mut commands: Commands, cars: Res<Cars>, there: Query<Entity, With<Car>>) {
-    let known = there.iter().count();
-    if known < cars.count.into() {
-        bring(&mut commands, known as u8..cars.count);
-    }
-    for car in there.iter().skip(cars.count.into()) {
-        commands.entity(car).despawn();
-    }
-}
-
-fn bring(commands: &mut Commands, numbers: std::ops::Range<u8>) {
-    for number in numbers {
-        let kind = DRIVES[usize::from(number) % DRIVES.len()];
-        let (length, width, height) = kind.size();
-        // Its foot is above the road, or it would push the ground.
-        let solid = Collider::cuboid(width, height - 0.2, length);
-        let middle = Vec3::Y * (height + 0.2) / 2.0;
-        commands.spawn((
-            Name::new("Car"),
-            Car { kind, driver: Driver::default(), lane: None },
-            Obstructs(Obstacle::Vehicle),
-            Transform::default(),
-            Visibility::Hidden,
-            RigidBody::Kinematic,
-            ColliderDisabled,
-            Collider::compound(vec![(middle, Quat::IDENTITY, solid)]),
-        ));
+impl OfAMap for Lanes {
+    fn of(town: &Town, _: &Shape) -> Self {
+        Self {
+            all: rule::lanes(&town.0),
+            crossings: town.0.crossings().into_iter().filter(|it| it.0 == 0.0).collect(),
+            ..Self::default()
+        }
     }
 }
 
@@ -203,28 +172,18 @@ pub fn put(car: &mut EntityWorldMut, lane: Lane, along: f32) {
     car.insert((place, Visibility::Inherited)).remove::<ColliderDisabled>();
 }
 
-/// What hides a car from the player: anything that stands still.
-type Hides = (With<RigidBody>, Without<Car>, Without<Motorbike>, Without<Crosser>, Without<Sensor>);
-
 /// A car that the player left behind goes away, and comes back somewhere else. The player sees neither.
 fn come_and_go(
     mut commands: Commands,
-    (space, hides): (SpatialQuery, Query<&RigidBody, Hides>),
+    hiding: Hiding,
     (cars_of_the_game, seeds, shape): (Res<Cars>, Res<Seeds>, Res<Shape>),
     mut lanes: ResMut<Lanes>,
     player: Single<&Transform, (With<Bike>, Without<Car>)>,
     mut cars: Query<(Entity, &mut Car, &Transform, &mut LinearVelocity)>,
 ) {
-    let eye = player.translation + Vec3::Y * EYE;
+    let eye = player.translation;
     let player = player.translation.xz();
-    let is_hidden = |at: Vec3| {
-        let way = at + Vec3::Y * MIDDLE - eye;
-        let stands = |it: Entity| hides.get(it).is_ok_and(RigidBody::is_static);
-        let filter = SpatialQueryFilter::default();
-        Dir3::new(way).is_ok_and(|to| {
-            space.cast_ray_predicate(eye, to, way.length(), true, &filter, &stands).is_some()
-        })
-    };
+    let is_hidden = |at: Vec3, ahead: Vec3| hiding.hides(eye, at, ahead);
     if lanes.player.replace(player).is_none_or(|last| last.distance(player) > JUMPED) {
         lanes.fills = FILLS;
     }
@@ -242,7 +201,8 @@ fn come_and_go(
             let along = lane.locate(at.into()).0;
             let far = at.distance(player);
             let is_over = !lane.goes_on(along);
-            if is_over || far > LOST || car.driver.is_lost(far) && is_hidden(place.translation) {
+            let is_hidden = || is_hidden(place.translation, place.rotation * Vec3::Z);
+            if is_over || far > LOST || car.driver.is_lost(far) && is_hidden() {
                 (car.lane, car.driver, velocity.0) = (None, Driver::default(), Vec3::ZERO);
                 commands.entity(entity).insert((ColliderDisabled, Visibility::Hidden));
             } else {
@@ -256,8 +216,8 @@ fn come_and_go(
             let Lanes { all, dice, looked, .. } = &mut *lanes;
             let rng = dice.of(seeds.with(Behaviour::Cars, cars_of_the_game.seed));
             let is_seen = |&(lane, along): &(usize, f32)| {
-                let (x, z) = all[lane].at(along);
-                !is_hidden(Vec3::new(x, shape.0.height(x, z), z))
+                let ((x, z), ahead) = (all[lane].at(along), all[lane].ahead(along));
+                !is_hidden(Vec3::new(x, shape.0.height(x, z), z), Vec3::new(ahead.0, 0.0, ahead.1))
             };
             let found = if !fills && *looked >= LOOKS_FOR {
                 rule::appears_in_view(all, player.into(), &here, rng)
@@ -369,7 +329,7 @@ fn drive(
             }
         }
 
-        let quality = town.0.quality(at.x, at.z);
+        let quality = town.0.shown().quality(at.x, at.z);
         let speed = car.driver.drive(quality, ground.grip(at), in_front, seconds);
         let next = place_on(car.kind, &lane, along + lane.towards * speed * seconds, &shape, &town);
         // The physics moves it there, so that a bike feels it.

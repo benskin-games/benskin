@@ -19,7 +19,7 @@ use bevy::{
 
 use super::{
     Looks, OUT_OF_SIGHT,
-    built::{BuiltThing, boxed},
+    built::{BuiltThing, boxed, frame_of},
     far_groups::Whole,
     loading::Loading,
     making::{FAR, PLAIN},
@@ -261,20 +261,25 @@ async fn joined(things: Arc<Vec<BuiltThing>>, known: HashMap<Look, Arc<Soup>>) -
         work::pause().await;
         let place = place.with_translation(place.translation - middle_of(*region));
         let painted = coat.filter(|_| known.contains_key(look)).map(|coat| {
+            let shape = |boxes: &[(Vec3, Vec3, Option<Color>)]| {
+                boxed(boxes, PLAIN.to_linear().to_f32_array())
+                    .simpler_inside(look.most_from_afar()[1], FAR)
+            };
             let mut boxes = look.frame();
+            let before = shape(&boxes);
             coat.paint(&mut boxes);
-            boxed(&boxes, PLAIN.to_linear().to_f32_array())
-                .simpler_inside(look.most_from_afar()[1], FAR)
+            let after = shape(&boxes);
+            known.get(look).map_or_else(|| after.clone(), |it| it.in_a_coat(&before, &after))
         });
         let far = match (&painted, known.get(look)) {
             (Some(painted), _) => painted,
             (None, Some(far)) => far,
             (None, None) => plain.entry(*look).or_insert_with(|| stand_in(*look)),
         };
-        all.add(far, place);
+        all.stand(far, place);
     }
     work::pause().await;
-    let mut mesh = all.mesh();
+    let mut mesh = all.mesh_with_faces();
     // It loses the triangles of what breaks, so it stays in RAM too: see `gone`.
     mesh.asset_usage = RenderAssetUsages::default();
     mesh
@@ -296,10 +301,10 @@ pub(super) fn joined_at_once(
 
 /// What stands in for something whose files are not there yet: its frame, or a plain house with a roof.
 fn stand_in(look: Look) -> Soup {
-    let frame = look.frame();
     let walls = PLAIN.to_linear().to_f32_array();
-    if !frame.is_empty() {
-        return boxed(&frame, walls);
+    let frame = frame_of(look, walls);
+    if frame.len() > 0 {
+        return frame;
     }
     let size = look.size();
     if size.y < 2.0 {

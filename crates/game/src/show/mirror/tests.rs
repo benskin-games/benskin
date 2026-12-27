@@ -1,6 +1,6 @@
 use std::path::{Path, PathBuf};
 
-use bevy::{camera::CameraProjection, ecs::system::RunSystemOnce};
+use bevy::{camera::CameraProjection, ecs::system::RunSystemOnce, light::cascade::Cascade};
 
 use super::*;
 
@@ -59,6 +59,31 @@ fn the_water_shows_a_house_or_its_copy_and_no_small_hen() {
         world.run_system_once(save_triangles).unwrap();
         let seen = world.get::<VisibleEntities>(camera).unwrap();
         assert_eq!(seen.get(TypeId::of::<Mesh3d>()), [shown]);
+    }
+}
+
+#[test]
+fn a_single_tree_is_no_green_stain_in_the_water_of_the_level_with_copies() {
+    for (shows_copies, looks_back, is_shown) in
+        [(true, false, false), (true, true, true), (false, false, true)]
+    {
+        let mut world = World::new();
+        world.insert_resource(Mirror { shows_copies, ..default() });
+        let bounds = Aabb::from_min_max(Vec3::splat(-4.0), Vec3::splat(4.0));
+        let leaves = MeshMaterial3d::<Leafy>(Handle::default());
+        let tree = world.spawn((GlobalTransform::from_xyz(0.0, 0.0, -15.0), bounds, leaves)).id();
+        let mut seen = VisibleEntities::default();
+        seen.get_mut(TypeId::of::<Mesh3d>()).push(tree);
+        let mut camera = world.spawn((GlobalTransform::IDENTITY, seen));
+        if looks_back {
+            camera.insert(LooksBack);
+        } else {
+            camera.insert(UnderWater);
+        }
+        let camera = camera.id();
+        world.run_system_once(save_triangles).unwrap();
+        let seen = world.get::<VisibleEntities>(camera).unwrap();
+        assert_eq!(seen.get(TypeId::of::<Mesh3d>()).len(), usize::from(is_shown));
     }
 }
 
@@ -151,6 +176,26 @@ fn only_the_level_with_copies_leaves_the_water_out_while_the_mirrors_of_the_bike
     };
     assert!(draws_the_water(true, false) && draws_the_water(false, true));
     assert!(!draws_the_water(true, true));
+}
+
+#[test]
+fn only_the_camera_of_the_player_asks_for_shadows() {
+    let mut world = World::new();
+    let player = world.spawn(Camera3d::default()).id();
+    let small = [
+        world.spawn((Camera3d::default(), UnderWater)).id(),
+        world.spawn((Camera3d::default(), LooksAround)).id(),
+        world.spawn((Camera3d::default(), LooksBack)).id(),
+    ];
+    let step = || vec![Cascade::default(); 3];
+    let mut steps = Cascades::default();
+    steps.cascades.extend(small.into_iter().chain([player]).map(|camera| (camera, step())));
+    let sun = world.spawn(steps).id();
+    world.run_system_once(leave_out_shadows).unwrap();
+    let steps = &world.get::<Cascades>(sun).unwrap().cascades;
+    assert_eq!(steps[&player].len(), 3);
+    // The engine stops when a camera has no list at all.
+    assert!(small.iter().all(|camera| steps[camera].is_empty()));
 }
 
 #[test]

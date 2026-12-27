@@ -38,7 +38,7 @@ pub(super) fn all_things(map: &Map, shape: &Shape) -> Vec<BuiltThing> {
     });
     let bridges = map.waters.bridges.iter().map(|&it| {
         let look = BridgeLook::of(&it);
-        (Look::Bridge(look), Span(it).place().with_scale(look.stretched(&it)))
+        (Look::Bridge(look), Span(it, shape.0.deck(&it)).place().with_scale(look.stretched(&it)))
     });
     let quays = map.waters.quays.iter().flat_map(super::quays::parts);
     let all = buildings
@@ -53,6 +53,15 @@ pub(super) fn all_things(map: &Map, shape: &Shape) -> Vec<BuiltThing> {
         BuiltThing { look, place, region, coat }
     })
     .collect()
+}
+
+/// The boxes and the slopes that stand in for this look from far. Those without a colour get this one.
+pub(super) fn frame_of(look: Look, plain: [f32; 4]) -> Soup {
+    let mut frame = boxed(&look.frame(), plain);
+    for (place, size, color) in look.slopes() {
+        frame.add(&Soup::boxed(Vec3::ZERO, size, color.to_linear().to_f32_array()), place);
+    }
+    frame
 }
 
 /// Joins these boxes. Those without a colour get this one.

@@ -64,6 +64,8 @@ tail_lamp = 200
 umbrella = 5000
 padlock = 3000
 finish = 15000
+# A second bike, for the bad roads: about a month of good days.
+trail_bike = 30000
 
 [theft]
 # Someone looks after the parked bike for a while.
@@ -104,6 +106,12 @@ repair = 700
 [wash]
 # Someone beside the road washes the bike, and the shoes of everyone on it.
 bike = 200
+
+[fish]
+# The fish that speaks in the rivers steals a share of the cash that the driver carries: between
+# these two, by chance. It never reaches the money on the phone.
+least = 0.1
+most = 0.6
 
 [time]
 # Seconds.

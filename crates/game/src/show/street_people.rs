@@ -81,6 +81,8 @@ impl Post {
             // Behind the hearth, and behind the counter.
             (BuildingKind::SoyaGrill, _) => Some(Self::new(Worker::GrillCook, -1.2, 0.3)),
             (BuildingKind::Butcher, _) => Some(Self::new(Worker::StallOwner, -0.6, -0.1)),
+            // Where he stands at the workshop on the main street.
+            (BuildingKind::RepairShop, _) => Some(Self::new(Worker::Mechanic, -2.3, 2.74)),
             // Behind the counter.
             (BuildingKind::DockerBar, _) => Some(Self::new(Worker::StallOwner, -0.3, -1.05)),
             (BuildingKind::BeachTerrace, _) => Some(Self::new(Worker::StallOwner, -0.5, -4.55)),
@@ -127,7 +129,7 @@ impl Post {
 }
 
 /// Someone who is at work, as a body on the ground. A bike can break a stall, but its seller stays:
-/// only those at the kiosk and at the workshop are children of their workplace.
+/// only those at the kiosk and at the workshop on the main street are children of their workplace.
 #[derive(Component, Debug, Clone, Copy)]
 struct AtWork {
     post: Post,
@@ -277,7 +279,8 @@ fn come_and_go(
             Mesh3d(looks.plain[who as usize].clone()),
             MeshMaterial3d(looks.paint.clone()),
         ));
-        if matches!(who, Worker::BikeOwner | Worker::Mechanic) {
+        let is_at_a_building = places.get(building).is_ok_and(|it| it.2.is_some());
+        if !is_at_a_building && matches!(who, Worker::BikeOwner | Worker::Mechanic) {
             body.insert(ChildOf(building));
         } else {
             // A table leans with the ground. Its seller stands upright.
@@ -285,8 +288,8 @@ fn come_and_go(
             let upright = Quat::from_rotation_y(f32::atan2(ahead.x, ahead.z)) * stands.rotation;
             let foot = at.with_y(shape.0.height(at.x, at.z));
             body.insert(Transform::from_translation(foot).with_rotation(upright));
-            // The one who washes goes to the bike.
-            if !sits && who != Worker::Washer {
+            // The mechanic and the one who washes go to the bike.
+            if !sits && !matches!(who, Worker::Washer | Worker::Mechanic) {
                 body.insert(Bystander { can_fall: true, has_own_way: false });
             }
         }

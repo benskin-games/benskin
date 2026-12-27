@@ -18,30 +18,43 @@ mod building;
 mod bump;
 mod days;
 mod filling;
+mod highway;
 mod hill;
 mod known;
 mod lamp;
+mod land;
 mod landmark;
 mod life;
+mod lots;
 mod object;
 mod row;
 mod runners;
 mod street;
 mod surface;
+mod track;
 mod ways;
+mod wide;
 
 pub use area::{Area, Lot};
 pub use building::{Building, BuildingKind, CHAIR};
 pub use bump::{BumpKind, Pit, SpeedBump};
 pub use days::Days;
+pub(crate) use highway::{evenness, join_the_towns};
 pub use hill::Hill;
 pub use lamp::{LAMP_SPACING, StreetLamp};
+pub use land::Land;
+pub(crate) use land::{brooks, brooks_in_the_country};
 pub use life::Life;
+pub use lots::Lots;
 pub use object::{Crop, Object, ObjectKind, Vehicle, VehicleKind};
 pub use street::{HALF_PATH, OnStreet, Street};
 pub(crate) use street::{MAIN_SETBACK, POLE_ASIDE};
 use street::{ON_IT, apart};
 pub(crate) use surface::quality;
+pub(crate) use track::end_in_tracks;
+pub(crate) use wide::Behind;
+use wide::Sees;
+pub use wide::{Join, SEES, Shown};
 
 /// The quality of a street that nobody looked after since long ago: patches of asphalt and ruts.
 pub const WORN: f32 = 0.4;
@@ -168,12 +181,17 @@ pub struct Map {
     pub gates: Vec<Gate>,
     /// Where a driver deposits money, if anywhere. It looks towards the lowest `x`.
     pub kiosk: Option<(f32, f32)>,
-    /// Where a driver repairs the bike, if anywhere. It looks towards the highest `x`.
+    /// Where a driver repairs the bike on the main street, if anywhere. It looks towards the highest `x`.
+    /// [`Map::repair_shops`] has the others too.
     pub workshop: Option<(f32, f32)>,
-    /// The hills. Without any, the ground is level apart from its bumps.
+    /// The hills. Without any, and without a land, the ground is level apart from its bumps.
     pub hills: Vec<Hill>,
+    /// The ridges and the valleys under the whole map, if it has any.
+    pub land: Option<Land>,
     /// What the nights of a game changed.
     pub days: Days,
+    /// What it shows of the maps behind its gates.
+    pub(crate) sees: Sees,
 }
 
 /// Half the width of the ground on the two sides of the main street and of the road out.
@@ -189,6 +207,25 @@ impl Map {
     /// The kiosk and the workshop, where the map has them: the ground around both stays free.
     pub(crate) fn counters(&self) -> impl Iterator<Item = (f32, f32)> + Clone + use<> {
         self.kiosk.into_iter().chain(self.workshop)
+    }
+
+    /// How far the hills and the land lift the ground of this map here, in metres.
+    #[must_use]
+    pub fn lifts(&self, x: f32, z: f32) -> f32 {
+        let land = self.land.as_ref().map_or(0.0, |land| land.lifts(x, z));
+        land + self.hills.iter().map(|hill| hill.lifts(x, z)).sum::<f32>()
+    }
+
+    /// The counter of every repair shop: the one on the main street, then the others.
+    pub fn repair_shops(&self) -> impl Iterator<Item = (f32, f32)> + Clone + use<> {
+        self.workshop.into_iter().chain(layout::repair_shops::counters(self.region))
+    }
+
+    /// The counter of the repair shop nearest to `x`, `z`, if the map has any.
+    #[must_use]
+    pub fn nearest_repair_shop(&self, x: f32, z: f32) -> Option<(f32, f32)> {
+        let away = |it: &(f32, f32)| (it.0 - x).hypot(it.1 - z);
+        self.repair_shops().min_by(|one, other| away(one).total_cmp(&away(other)))
     }
 
     /// The large town.

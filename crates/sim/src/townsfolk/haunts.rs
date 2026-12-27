@@ -1,8 +1,10 @@
 //! Where people stand in the streets: beside a road, or at the counter of a shop.
 
 use crate::{
-    map::{Building, BuildingKind, CHAIR, Crop, Life, Map, Object, ObjectKind, PlaceKind, Street},
-    way_home::Ways,
+    map::{
+        Building, BuildingKind, CHAIR, Crop, Life, Lot, Map, Object, ObjectKind, PlaceKind, Street,
+    },
+    way_home::{BODY, Ways},
 };
 
 use super::{
@@ -15,6 +17,10 @@ use super::{
 const APART: f32 = 3.5;
 /// From the edge of the road to someone who stands beside it, at least and at most, in metres.
 const BESIDE: (f32, f32) = (1.2, 2.8);
+/// The same beside a boardwalk: on the planks between it and the porch of a house.
+const BEFORE_A_PORCH: (f32, f32) = (0.65, 1.05);
+/// From one place beside a boardwalk to the next, in metres: only some have planks under them.
+const APART_ON_PLANKS: f32 = 1.75;
 /// The room around someone who stands, or around a few who talk, in metres. The body is in it.
 const ROOM: f32 = 0.55;
 /// From the front of a shop to whoever buys there: the first of these with room, in metres.
@@ -86,9 +92,23 @@ pub struct Haunt {
 pub struct Haunts(Vec<Haunt>);
 
 impl Haunts {
-    /// The places of this map.
+    /// The places of this map. A map that shows what is behind its gates has the places there too.
     #[must_use]
     pub fn of(map: &Map) -> Self {
+        let mut all = Self::on(map.alone());
+        all.0.retain(|it| map.is_own(it.at));
+        for (join, there) in map.joins() {
+            let near = Self::on(there).0.into_iter().filter(|it| join.shows(it.at));
+            all.0.extend(near.map(|it| Haunt {
+                at: join.laid().out(it.at),
+                towards: join.laid().turned(it.towards),
+                ..it
+            }));
+        }
+        all
+    }
+
+    fn on(map: &Map) -> Self {
         let checks = map.places.iter().filter(|it| it.kind == PlaceKind::PoliceCheck);
         let checks: Vec<Place> = checks.map(|it| it.at).collect();
         let is_free = |at: Place| checks.iter().all(|it| length(minus(at, *it)) > FREE_CHECK);
@@ -107,7 +127,16 @@ impl Haunts {
         // Or they would stand in the guests who get up.
         let is_apart =
             |it: &Haunt| fronts.iter().all(|front| length(minus(it.at, *front)) > FREE_FRONT);
-        let beside = map.streets.iter().flat_map(beside).filter(is_apart);
+        // A place over open water, or in a house on narrow planks, would take the turn of one where
+        // people can stand.
+        let lanes = map.streets.iter().map(|it| it.area(it.half_width));
+        let taken: Vec<Lot> = buildings.iter().map(|it| it.area.grown(BODY)).chain(lanes).collect();
+        let has_a_stand = |it: &Haunt| {
+            let (x, z) = it.at;
+            let is_free = || taken.iter().all(|lot| lot.distance(x, z) > ROOM);
+            map.waters.has_a_stand(x, z, ROOM) && (!map.waters.has_a_deck_at(x, z) || is_free())
+        };
+        let beside = map.streets.iter().flat_map(beside).filter(is_apart).filter(has_a_stand);
         let objects = map.objects();
         let fields = objects.iter().filter_map(between_the_rows);
         let all = beside.chain(counters).map(by_a_school).chain(tables).chain(fields);
@@ -166,7 +195,7 @@ fn is_a_school(kind: BuildingKind) -> bool {
 fn crowd(life: Life) -> f32 {
     match life {
         Life::Trade | Life::Station => 1.0,
-        Life::Axis | Life::Crafts => 0.9,
+        Life::Axis | Life::Crafts | Life::Stilts => 0.9,
         Life::Avenue | Life::OldHomes | Life::Ministries | Life::Fishers | Life::Students => 0.7,
         Life::Homes | Life::Campus => 0.6,
         // The gates are closed, and people come for the stalls beside them.
@@ -179,13 +208,15 @@ fn crowd(life: Life) -> f32 {
 }
 
 fn beside(street: &Street) -> impl Iterator<Item = Haunt> {
-    let steps = 1..(street.length() / APART) as u16;
+    let is_over_water = street.life == Life::Stilts;
+    let apart = if is_over_water { APART_ON_PLANKS } else { APART };
+    let steps = 1..(street.length() / apart) as u16;
     steps.flat_map(move |step| {
         [-1.0, 1.0].map(|side| {
             let seed = mixed(u64::from(step) << 1 | u64::from(side > 0.0));
-            let (least, most) = BESIDE;
+            let (least, most) = if is_over_water { BEFORE_A_PORCH } else { BESIDE };
             let out = street.half_width + least + (most - least) * share_of(seed);
-            let along = f32::from(step) * APART + 1.6 * share_of(mixed(seed)) - 0.8;
+            let along = f32::from(step) * apart + 1.6 * share_of(mixed(seed)) - 0.8;
             let (at, middle) = (street.point(along, side * out), street.point(along, 0.0));
             let way = minus(middle, at);
             let towards = (way.0 / out, way.1 / out);

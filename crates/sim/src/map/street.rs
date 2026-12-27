@@ -3,8 +3,10 @@
 use fastrand::Rng;
 
 use super::{
-    Building, BuildingKind, HALF_WIDTH, Life, Lot, Object, ObjectKind, PARKED, Vehicle, VehicleKind,
+    Building, BuildingKind, HALF_WIDTH, Life, Lot, Object, ObjectKind, PARKED, Vehicle,
+    VehicleKind, track::Stops,
 };
+use crate::country::Laid;
 
 /// From the middle of a street to a power pole.
 pub(crate) const POLE_ASIDE: f32 = 6.6;
@@ -25,6 +27,8 @@ const LANE_SETBACK: f32 = 7.2;
 pub const HALF_PATH: f32 = 0.5;
 /// From the middle of a path through the forest to what grows beside it, without its own room.
 const PATH_SETBACK: f32 = 1.4;
+/// From the edge of a boardwalk to the houses beside it: people sit and trade there.
+const PORCH: f32 = 1.7;
 /// How far from such a path the plants of the map stand. Behind them, [`forest`](crate::forest)
 /// says what grows.
 const FOREST_PLANTS_UP_TO: f32 = 9.0;
@@ -45,6 +49,9 @@ pub struct Street {
     pub paving: bool,
     /// Whether the other streets give way to it: its road goes on through each crossroads.
     pub main: bool,
+    /// Whether it is a part of the road from one town to the next, which the state keeps smooth. Its
+    /// `quality` still says what a way over it costs.
+    pub highway: bool,
     /// From its middle to the edge of its road, in metres: [`HALF_WIDTH`], or less for a path.
     pub half_width: f32,
     /// Who lives and works there.
@@ -55,6 +62,8 @@ pub struct Street {
     pub before: f32,
     /// From its start to its end, with the length 1.
     pub(super) ahead: (f32, f32),
+    /// Where its road wears out and stops, if it does.
+    pub(super) stops: Option<Stops>,
     length: f32,
 }
 
@@ -75,6 +84,12 @@ pub struct OnStreet {
 pub(super) const ON_IT: f32 = 0.05;
 
 impl Street {
+    /// The same street on another map, on which its own lies like this. It is no main street there.
+    pub(super) fn laid(self, laid: Laid) -> Self {
+        let (from, to) = (laid.out(self.from), laid.out(self.to));
+        Self { from, to, ahead: laid.turned(self.ahead), main: false, ..self }
+    }
+
     /// A street that is a lane of its own.
     #[must_use]
     pub fn new(from: (f32, f32), to: (f32, f32), quality: f32, life: Life) -> Self {
@@ -88,11 +103,13 @@ impl Street {
             quality,
             paving: false,
             main: false,
+            highway: false,
             half_width: HALF_WIDTH,
             life,
             lane: 0,
             before: 0.0,
             ahead,
+            stops: None,
             length,
         }
     }
@@ -129,7 +146,8 @@ impl Street {
     /// The same street from its end to its start.
     pub(crate) fn turned(self) -> Self {
         let (x, z) = self.ahead;
-        Self { from: self.to, to: self.from, ahead: (-x, -z), ..self }
+        let stops = self.stops.map(Stops::turned);
+        Self { from: self.to, to: self.from, ahead: (-x, -z), stops, ..self }
     }
 
     /// The direction from its start to its end, with the length 1.
@@ -193,6 +211,7 @@ impl Street {
     pub(crate) fn setback(&self) -> f32 {
         match self.life {
             Life::Forest => PATH_SETBACK,
+            Life::Stilts => self.half_width + PORCH,
             _ if self.main => MAIN_SETBACK,
             Life::Crafts => LANE_SETBACK,
             _ => SETBACK,

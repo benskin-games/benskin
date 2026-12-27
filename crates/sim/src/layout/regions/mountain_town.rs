@@ -9,20 +9,20 @@
 //!
 //! `scripts/town/nkongsamba.py` draws the streets, and `data/towns/nkongsamba.toml` has them.
 
+use std::sync::LazyLock;
+
 use super::{Area, Field, Gate, Plan, Point, Region, Standing, Zone, drawn, ground_beside};
 use crate::{
-    map::{BuildingKind, BumpKind, Hill, Layout, Place, PlaceKind, SpeedBump},
+    map::{self, BuildingKind, BumpKind, Land, Layout, Place, PlaceKind, SpeedBump},
     soil::Soil,
 };
 
 /// Every street of the town.
 const STREETS: &str = include_str!("../../../../../data/towns/nkongsamba.toml");
 
-/// The plateau, and the hill of the cathedral. The ground is level again before the edge of the map.
-const HILLS: [Hill; 2] = [
-    Hill { middle: (-215.0, -260.0), radius: 170.0, height: 12.0 },
-    Hill { middle: (208.0, -202.0), radius: 125.0, height: 8.0 },
-];
+/// Its ridges and valleys, and the brooks in them.
+const LAND: &str = include_str!("../../../../../data/relief/mountain-town.toml");
+static GROUND: LazyLock<Option<Land>> = LazyLock::new(|| Land::drawn(LAND).ok());
 
 /// What people built at one spot each.
 pub(super) const STANDING: [Standing; 15] = {
@@ -94,8 +94,9 @@ pub(super) fn plan() -> Plan {
         lanes,
         kiosk: Some((16.0, 66.0)),
         workshop: Some((-16.0, -24.0)),
-        hills: HILLS.to_vec(),
-        rivers: Vec::new(),
+        hills: Vec::new(),
+        land: GROUND.clone(),
+        rivers: map::brooks(LAND).unwrap_or_default(),
     }
 }
 
@@ -142,21 +143,7 @@ mod tests {
     use crate::{
         destination::Destinations,
         map::{Building, Life, Lot, Map, Street},
-        relief::Relief,
     };
-
-    #[test]
-    fn no_hill_leaves_a_step_at_the_edge_of_the_ground() {
-        let map = Map::of(Region::MountainTown, 21);
-        let relief = Relief::of(&map);
-        for (from, to) in map.outline() {
-            for step in 0..=20u8 {
-                let share = f32::from(step) / 20.0;
-                let at = |one: f32, other: f32| one + (other - one) * share;
-                assert_eq!(relief.lifted(at(from.0, to.0), at(from.1, to.1)), 0.0);
-            }
-        }
-    }
 
     #[test]
     fn the_file_of_the_streets_is_whole() {

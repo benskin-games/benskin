@@ -9,11 +9,13 @@ use crate::{
 
 mod drawn;
 mod large_town;
+mod plateaus;
 pub(crate) mod quarters;
 pub(crate) mod regions;
+pub(crate) mod repair_shops;
 mod waters;
 
-pub(crate) use quarters::{Field, HILLS, Standing};
+pub(crate) use quarters::{Field, QUARTER, Standing};
 pub(crate) use regions::hamlets;
 pub(crate) use waters::{BEACH, waters};
 
@@ -35,7 +37,9 @@ pub(crate) fn standing(region: Region) -> impl Iterator<Item = Standing> {
         .into_iter()
         .chain(quarters::standing())
         .filter(move |_| region == Region::LargeTown);
-    quarters.chain(regions::standing(region).iter().copied())
+    quarters
+        .chain(regions::standing(region).iter().copied())
+        .chain(repair_shops::standing(region).iter().copied())
 }
 
 /// The plants of the fields of a map, whether there is room for them or not.

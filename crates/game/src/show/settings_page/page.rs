@@ -108,8 +108,12 @@ pub struct Page {
     pub(super) places_the_map: bool,
     /// Whether the page has the row of the full screen.
     pub(super) fullscreen: bool,
+    /// Whether the page has the row of the gears.
+    pub(super) gears: bool,
     /// Whether the screen is high enough for every row.
     pub(super) high: bool,
+    /// Whether the dashboard has room for the names of the towns too.
+    pub(super) highest: bool,
     /// Whether the tabs have no room for their long names.
     pub(super) narrow: bool,
     /// Share of the width of the screen that the open page covers.
@@ -205,7 +209,7 @@ impl Page {
         self.shows == Shows::FirstStart
     }
 
-    pub(super) fn covers_the_ride(&self) -> bool {
+    pub(crate) fn covers_the_ride(&self) -> bool {
         self.shows != Shows::Ride
     }
 
@@ -253,9 +257,14 @@ impl Page {
             // A thumb never needs it beside a keyboard, and the rows have no room for both.
             Row::Dashboard(Item::Hints) => self.tab == Tab::Dashboard && !self.places_the_map,
             Row::Dashboard(Item::Bike) => self.tab == Tab::Dashboard && self.high,
+            // On a lower screen, it is with the graphics, which have fewer rows.
+            Row::Dashboard(Item::TownName) => {
+                self.tab == if self.highest { Tab::Dashboard } else { Tab::Graphics }
+            }
             Row::Dashboard(_) => self.tab == Tab::Dashboard,
             Row::Volume(_) | Row::Shakes => self.tab == Tab::Sound,
             Row::Picture | Row::Relief | Row::Round => self.tab == Tab::Graphics,
+            Row::Gears => self.tab == Tab::Game && self.gears,
             Row::Fullscreen => self.tab == Tab::Graphics && self.fullscreen,
             _ => self.tab == Tab::Game,
         }
@@ -278,6 +287,11 @@ impl Page {
     /// Whether the player changes the dashboard and sees it beside the page.
     pub(crate) fn previews(&self) -> bool {
         self.tab == Tab::Dashboard && self.covers() > 0.0
+    }
+
+    /// Whether the player also sees there where the name of a town shows.
+    pub(crate) fn previews_names(&self) -> bool {
+        self.previews() && self.highest
     }
 
     /// The share of the width of the screen that the page takes from the bike.

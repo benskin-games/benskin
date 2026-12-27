@@ -50,14 +50,16 @@ impl Look {
     /// What it is made of. Its front looks towards `+z`.
     pub(crate) fn parts(self) -> Vec<Part> {
         match self {
-            Self::Building(kind, edition) => building(kind, edition),
-            Self::Object(kind) => object(kind),
+            Self::Building(kind, edition) | Self::Detailed(kind, edition) => {
+                building(kind, edition)
+            }
+            Self::Object(kind) | Self::ObjectInDetail(kind) => object(kind),
             // `flora.rs` grows it.
             Self::Tree(_) => Vec::new(),
-            Self::Beside(kind) => clutter::parts(kind),
+            Self::Beside(kind) | Self::BesideInDetail(kind) => clutter::parts(kind),
             // `textured` names its model.
-            Self::Vehicle(_) | Self::Quay(_) => Vec::new(),
-            Self::Ware(part) => vec![model(part)],
+            Self::Vehicle(_) | Self::Quay(_) | Self::QuayInDetail(_) => Vec::new(),
+            Self::Ware(part) | Self::OffATerrace(part) => vec![model(part)],
             Self::Bridge(bridge) => vec![bridge.part()],
             // `lamp_post.rs` makes it.
             Self::Lamp => Vec::new(),
@@ -295,6 +297,7 @@ fn building(kind: BuildingKind, edition: u8) -> Vec<Part> {
         (BuildingKind::CattleRamp, _) => vec![model("building-cattle-ramp")],
         (BuildingKind::CocoaDryer, _) => vec![model("building-cocoa-dryer")],
         (BuildingKind::BananaShed, _) => vec![model("building-banana-shed")],
+        (BuildingKind::RepairShop, _) => vec![model("building-repair-shop")],
         (BuildingKind::PoliceHut, _) => vec![model("building-police-hut")],
         (BuildingKind::Terrace, 0) => {
             let mut parts = vec![

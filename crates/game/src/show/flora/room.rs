@@ -28,7 +28,7 @@ pub(crate) struct Solid(Vec<(Lot, f32)>);
 
 /// Measures the map before anything stands on it.
 pub(super) fn measure(mut commands: Commands, town: Option<Res<Town>>) {
-    commands.insert_resource(town.map(|town| Solid::of(&town.0)).unwrap_or_default());
+    commands.insert_resource(town.map(|town| Solid::of(town.0.shown())).unwrap_or_default());
 }
 
 impl Solid {

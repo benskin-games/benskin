@@ -4,7 +4,7 @@
 //! Each map keeps its own metres. Some are also turned in the country, so that a road goes straight on
 //! through every gate: both of its ends are the same point here, and look in opposite directions.
 
-use crate::region::Region;
+use crate::{map::Lot, region::Region};
 
 /// A point, `x` before `z`.
 type Point = (f32, f32);
@@ -19,6 +19,9 @@ pub struct Laid {
 }
 
 impl Laid {
+    /// How the metres of the country lie in themselves.
+    pub(crate) const COUNTRY: Self = Self { at: (0.0, 0.0), turn: 0.0 };
+
     /// This place of the map, in the country.
     #[must_use]
     pub fn out(self, place: Point) -> Point {
@@ -32,11 +35,30 @@ impl Laid {
         Self { turn: -self.turn, ..self }.turned((x - self.at.0, z - self.at.1))
     }
 
+    /// The same map as it lies on another one, in the metres of that one.
+    #[must_use]
+    pub fn seen_from(self, other: Self) -> Self {
+        Self { at: other.back(self.at), turn: self.turn - other.turn }
+    }
+
+    /// This direction of the country, on the map.
+    #[must_use]
+    pub fn turned_back(self, ahead: Point) -> Point {
+        Self { turn: -self.turn, ..self }.turned(ahead)
+    }
+
     /// This direction on the map, in the country.
     #[must_use]
     pub fn turned(self, (x, z): Point) -> Point {
         let (sin, cos) = self.turn.sin_cos();
         (x * cos - z * sin, x * sin + z * cos)
+    }
+
+    /// This lot of the map, in the country.
+    pub(crate) fn lot(self, lot: &Lot) -> Lot {
+        let (width, depth) = lot.size();
+        let half = (width / 2.0, depth / 2.0);
+        Lot::around(self.out(lot.middle()), half, self.turned(lot.ahead()))
     }
 }
 
@@ -51,10 +73,26 @@ impl Region {
             Self::MountainTown => ((3_608.98, -2_458.01), 1.1175),
             Self::SecondRoad => ((4_610.17, -1_800.01), 0.6211),
             Self::MarketTown => ((5_236.59, -269.67), -2.2354),
-            Self::ForestVillage => ((2_069.07, -43.54), 3.0969),
-            Self::SlopeTown => ((1_660.38, -2_004.79), 0.0055),
+            Self::ForestVillage => ((2_369.07, 216.46), 3.0969),
+            Self::SlopeTown => ((1_374.33, -2_831.74), -0.1744),
+            Self::LakeTown => ((4_421.51, 1_225.0), 0.9882),
         };
         Laid { at, turn }
+    }
+
+    /// How high the zero of this map lies above the sea, in metres. Each map counts its heights from its
+    /// own zero, so that both sides of a gate meet: the test `the_ground_of_two_maps_meets_at_their_gate`
+    /// says the new numbers.
+    #[must_use]
+    pub fn zero(self) -> f32 {
+        match self {
+            // The town rises from the road of the coast.
+            Self::MountainTown => -15.0,
+            Self::SecondRoad | Self::MarketTown => 23.0,
+            // The lake lies on the high plateau above the market.
+            Self::LakeTown => 78.0,
+            Self::LargeTown | Self::FirstRoad | Self::ForestVillage | Self::SlopeTown => 0.0,
+        }
     }
 }
 
@@ -66,14 +104,6 @@ mod tests {
     const SEED: u32 = 21;
     /// Two maps may share the ground this close to their gate, in metres: a road ends a little inside.
     const AT_THE_GATE: f32 = 150.0;
-    /// The maps that still lie on each other, until their roads change.
-    const KNOWN: [(Region, Region); 4] = [
-        (Region::LargeTown, Region::ForestVillage),
-        (Region::FirstRoad, Region::ForestVillage),
-        (Region::FirstRoad, Region::SlopeTown),
-        (Region::MountainTown, Region::SecondRoad),
-    ];
-
     fn away(one: Point, other: Point) -> f32 {
         (one.0 - other.0).hypot(one.1 - other.1)
     }
@@ -96,6 +126,25 @@ mod tests {
         // North of a map that is turned to the right by a quarter is in the east.
         let laid = Laid { at: (10.0, 20.0), turn: std::f32::consts::FRAC_PI_2 };
         assert!(away(laid.out((0.0, -5.0)), (15.0, 20.0)) < 0.01);
+    }
+
+    #[test]
+    fn the_ground_of_two_maps_meets_at_their_gate() {
+        let maps = Region::ALL.map(|region| Map::of(region, SEED));
+        for map in &maps {
+            for gate in &map.gates {
+                let there = maps.iter().find(|it| it.region == gate.to).expect("a map");
+                let back = there.gate_to(map.region).expect("a gate back");
+                let high = |map: &Map, at: Point| map.region.zero() + map.lifts(at.0, at.1);
+                let (here, there) = (high(map, gate.at), high(there, back.at));
+                let name = map.region;
+                assert!(
+                    (here - there).abs() < 0.02,
+                    "{name:?} at {here}, {:?} at {there}",
+                    gate.to
+                );
+            }
+        }
     }
 
     #[test]
@@ -151,6 +200,6 @@ mod tests {
                 pairs.extend(shared.then_some((one.region, other.region)));
             }
         }
-        assert_eq!(pairs, KNOWN);
+        assert_eq!(pairs, []);
     }
 }

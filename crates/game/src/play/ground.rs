@@ -9,6 +9,7 @@
 use avian3d::prelude::*;
 use benskin_sim::{
     map::{Area, Map, STRIP},
+    region::Gate,
     relief::Relief,
 };
 use benskin_streaming::domain::near::Band;
@@ -18,21 +19,28 @@ use crate::{
     bike,
     on_foot::Player,
     street,
-    travel::{MapStage, OnEachMap},
+    travel::{MakesAhead, MapStage, OfAMap, OnEachMap, ThisMap},
     work::Work,
 };
 
 mod banks;
+mod dam;
+pub(crate) mod decks;
 mod grid;
 mod quays;
+mod tiles;
 
 pub use banks::{Banks, Span};
+pub use dam::Works;
+pub use decks::Decks;
 use grid::main_columns;
 pub use grid::{
     Grid, ROWS, SIDE_CELLS, WITH_A_STREET, columns, even, smooth_grid, stretches, yards, yards_grid,
 };
 pub(crate) use grid::{YARD_CELLS, squares};
+use grid::{blocks, is_sloped};
 pub use quays::Berth;
+pub use tiles::{DISTANT_BULGE, FAR_BULGE, far_grid, near_grid};
 
 /// Length of a piece along its street, in metres.
 pub const PIECE_LENGTH: f32 = 20.0;
@@ -42,10 +50,14 @@ const HALF_PIECE: f32 = PIECE_LENGTH / 2.0;
 const HERE: Band = Band { enter: 100.0, leave: 130.0 };
 /// The same for the other streets, where no other rider goes: further than the player sees holes.
 const HERE_BESIDE: Band = Band { enter: 40.0, leave: 70.0 };
-/// The work on a stretch starts this much before it exists, in metres: 2 seconds at the top speed.
+/// The work on a stretch starts this much before it exists, in metres: 0.7 seconds at 162 km/h with the
+/// turbo. The slowest stretch takes less than 0.1 seconds, even in a build for tests.
 const PREPARED: f32 = 30.0;
 /// The same for the other streets: many of them can be near at once, and riders are slower there.
 const PREPARED_BESIDE: f32 = 15.0;
+
+/// A rider who comes in is this near to the gate, in metres.
+const COMES_IN: f32 = 40.0;
 
 /// The shape of the ground. Without one, the game uses the uneven ground of the map.
 #[derive(Resource, Clone)]
@@ -109,6 +121,14 @@ impl Piece {
         let main = matches!(self.road, Road::Main { .. });
         let half_width = if main { STRIP } else { HALF_PIECE };
         Area::around(self.middle, (half_width, HALF_PIECE))
+    }
+
+    /// The middles of the squares that it covers: the main street is three wide.
+    pub fn squares(&self) -> impl Iterator<Item = (f32, f32)> {
+        let (low, high) = (self.area().low.0 + HALF_PIECE, self.area().high.0);
+        let xs = std::iter::successors(Some(low), |x| Some(x + PIECE_LENGTH));
+        let z = self.middle.1;
+        xs.take_while(move |&x| x < high).map(move |x| (x, z))
     }
 
     fn place(&self) -> Transform {
@@ -197,29 +217,52 @@ impl Plugin for GroundPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<Shape>()
             .init_resource::<Town>()
+            .makes_ahead::<Floors>()
+            .makes_ahead::<banks::Shores>()
+            .makes_ahead::<decks::Planks>()
             .on_each_map(MapStage::Now, || {
-                (spawn, banks::spawn, quays::spawn).in_set(crate::Builds::Ground)
+                (spawn, banks::spawn, quays::spawn, dam::spawn, decks::spawn)
+                    .in_set(crate::Builds::Ground)
             })
             .on_each_map(MapStage::After, || load_around_the_bike)
             .add_systems(FixedUpdate, load_around_the_bike.before(bike::drive));
     }
 }
 
-fn spawn(mut commands: Commands, (town, shape): (Res<Town>, Res<Shape>)) -> Result {
-    for stretch in stretches(&town.0) {
+/// The stretches of a map, and what is solid between them.
+struct Floors(Vec<Stretch>, Result<Collider>);
+
+impl OfAMap for Floors {
+    fn of(town: &Town, shape: &Shape) -> Self {
+        let (corners, triangles) = yards_grid(&shape.0, town.0.shown());
+        let flags = TrimeshFlags::FIX_INTERNAL_EDGES;
+        let yards = Collider::try_trimesh_with_config(corners, triangles, flags);
+        let mut stretches = stretches(town.0.shown());
+        // Where a rider comes in, the ground must be there in the same frame.
+        for stretch in &mut stretches {
+            let near = |gate: &Gate| {
+                stretch.area.distance(gate.at.0, gate.at.1) < stretch.band().enter + COMES_IN
+            };
+            if town.0.gates.iter().any(near) {
+                let colliders = stretch
+                    .pieces
+                    .iter()
+                    .map(|piece| Work::done(piece.collider(&shape.0.within(&piece.area()))));
+                stretch.state = State::Preparing(colliders.collect());
+            }
+        }
+        Self(stretches, yards.map_err(Into::into))
+    }
+}
+
+fn spawn(mut commands: Commands, map: ThisMap) -> Result {
+    let Floors(stretches, yards) = map.part();
+    for stretch in stretches {
         let (x, z) = stretch.area.middle();
         let place = Transform::from_xyz(x, 0.0, z);
         commands.spawn((Name::new("Stretch"), stretch, place, Visibility::default()));
     }
-    let (corners, triangles) = yards_grid(&shape.0, &town.0);
-    let flags = TrimeshFlags::FIX_INTERNAL_EDGES;
-    commands.spawn((
-        Name::new("Yards"),
-        Yards,
-        RigidBody::Static,
-        Collider::try_trimesh_with_config(corners, triangles, flags)?,
-        Transform::default(),
-    ));
+    commands.spawn((Name::new("Yards"), Yards, RigidBody::Static, yards?, Transform::default()));
     Ok(())
 }
 

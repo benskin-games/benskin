@@ -12,7 +12,9 @@ use crate::{goods_look, lamps, parts, wares};
 
 mod bridges;
 mod campus;
+mod cattle;
 mod clutter;
+mod detailed;
 mod door;
 mod dress;
 mod far_boxes;
@@ -35,7 +37,7 @@ mod village;
 mod worn;
 
 pub use bridges::BridgeLook;
-pub(crate) use dress::dress_of;
+pub(crate) use dress::{dress_of, iron_of};
 pub(crate) use floor::slab;
 pub use quays::QuayLook;
 pub use trees::Tree;
@@ -46,22 +48,33 @@ pub(crate) use worn::Worn;
 pub enum Look {
     /// A building, or goods as large as a box.
     Building(BuildingKind, u8),
+    /// The same building with a detailed model. Only `Look::on` gives it, for the highest level.
+    Detailed(BuildingKind, u8),
     /// A tree, a pole or a sign.
     Object(ObjectKind),
+    /// A pole or a sign with a detailed model. Only `Look::on` gives it, for the highest level, and
+    /// `wares.rs`: a cone that flies off keeps its look.
+    ObjectInDetail(ObjectKind),
     /// One of the kinds of trees.
     Tree(Tree),
     /// What people keep beside their house.
     Beside(Clutter),
+    /// The same things with a detailed model. Only `Look::on` gives it, for the highest level.
+    BesideInDetail(Clutter),
     /// A vehicle that stands beside the road.
     Vehicle(VehicleKind),
     /// A part of a stall or of goods that a bike hit, by the name of its model.
     Ware(&'static str),
+    /// A part of the terrace of a bar that a bike hit. On the highest level it keeps its detailed model.
+    OffATerrace(&'static str),
     /// A street lamp, without its light.
     Lamp,
     /// A bridge.
     Bridge(BridgeLook),
     /// A part of a quay.
     Quay(QuayLook),
+    /// The same part with a detailed model. Only `Look::on` gives it, for the highest level.
+    QuayInDetail(QuayLook),
     /// Where the driver deposits money.
     Kiosk,
     /// Where the driver repairs the bike.
@@ -130,15 +143,15 @@ impl Look {
     /// missing.
     pub(crate) fn size(self) -> Vec3 {
         match self {
-            Self::Building(kind, _) => {
+            Self::Building(kind, _) | Self::Detailed(kind, _) => {
                 let (width, depth, height) = kind.size();
                 Vec3::new(width, height, depth)
             }
-            Self::Object(kind) => kind
+            Self::Object(kind) | Self::ObjectInDetail(kind) => kind
                 .trunk()
                 .map_or(Vec3::ONE, |(half, _, height)| Vec3::new(2.0 * half, height, 0.3)),
             Self::Tree(tree) => Self::Object(tree.kind()).size(),
-            Self::Beside(kind) => {
+            Self::Beside(kind) | Self::BesideInDetail(kind) => {
                 let (width, depth, height) = kind.size();
                 Vec3::new(width, height, depth)
             }
@@ -146,10 +159,10 @@ impl Look {
                 let (length, width, height) = kind.size();
                 Vec3::new(width, height, length)
             }
-            Self::Ware(part) => wares::size_of(part),
+            Self::Ware(part) | Self::OffATerrace(part) => wares::size_of(part),
             Self::Lamp => lamps::POLE,
             Self::Bridge(bridge) => bridge.size(),
-            Self::Quay(part) => part.size(),
+            Self::Quay(part) | Self::QuayInDetail(part) => part.size(),
             Self::Kiosk => crate::purse::KIOSK_SIZE,
             Self::Workshop => parts::WORKSHOP_SIZE.zyx(),
         }
@@ -174,7 +187,14 @@ impl Look {
     /// Whether it is goods, a tree, a pole or a sign: `town.rs` lets them appear later.
     pub(crate) fn is_small(self) -> bool {
         (self.size().y < 2.0 && !matches!(self, Self::Bridge(_)))
-            || matches!(self, Self::Object(_) | Self::Tree(_) | Self::Beside(_))
+            || matches!(
+                self,
+                Self::Object(_)
+                    | Self::ObjectInDetail(_)
+                    | Self::Tree(_)
+                    | Self::Beside(_)
+                    | Self::BesideInDetail(_)
+            )
     }
 
     /// Whether it is what a trader spreads out under a parasol.
@@ -206,8 +226,9 @@ impl Look {
     pub(crate) fn stands_alone(self) -> bool {
         self.is_plant()
             || self.is_spread_goods()
+            || matches!(self, Self::Building(BuildingKind::RepairShop, _))
             || scrap::models(self).is_some()
-            || port::stands_alone(self)
+            || port::stands_alone(self.plain())
             || village::stands_alone(self)
     }
 
