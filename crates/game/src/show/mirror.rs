@@ -8,10 +8,10 @@ use bevy::{
     camera::{
         RenderTarget,
         primitives::Aabb,
-        visibility::{CascadesVisibleEntities, RenderLayers, VisibilitySystems, VisibleEntities},
+        visibility::{RenderLayers, VisibilitySystems, VisibleEntities},
     },
     core_pipeline::tonemapping::{DebandDither, Tonemapping},
-    light::SimulationLightSystems,
+    light::{Cascades, SimulationLightSystems},
     prelude::*,
     render::{render_resource::TextureFormat, renderer::RenderDevice},
 };
@@ -130,7 +130,9 @@ impl Plugin for MirrorPlugin {
                     save_triangles
                         .after(VisibilitySystems::CheckVisibility)
                         .before(VisibilitySystems::MarkNewlyHiddenEntitiesInvisible),
-                    leave_out_shadows.after(SimulationLightSystems::CheckLightVisibility),
+                    leave_out_shadows
+                        .after(SimulationLightSystems::UpdateDirectionalLightCascades)
+                        .before(SimulationLightSystems::UpdateLightFrusta),
                 ),
             );
     }
@@ -342,13 +344,14 @@ fn save_triangles(
     }
 }
 
-/// The engine draws the shadows again for each camera. The water moves too much to show them, and the
-/// picture around is too small, so both do without.
-fn leave_out_shadows(small: Query<Entity, Small>, mut lights: Query<&mut CascadesVisibleEntities>) {
+/// The engine draws the shadows again for each camera, and looks through the whole town for them. The
+/// water moves too much to show them, and the picture around is too small, so both do without. The
+/// empty list stays, because the engine asks for one of each camera.
+fn leave_out_shadows(small: Query<Entity, Small>, mut lights: Query<&mut Cascades>) {
     for camera in &small {
-        for mut casters in &mut lights {
-            if let Some(cascades) = casters.entities.get_mut(&camera) {
-                cascades.iter_mut().for_each(|cascade| cascade.entities.clear());
+        for mut light in &mut lights {
+            if let Some(steps) = light.cascades.get_mut(&camera) {
+                steps.clear();
             }
         }
     }

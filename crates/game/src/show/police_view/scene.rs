@@ -26,6 +26,9 @@ const PROPS: [&str; 5] = [CONE, PARASOL, CHAIR, TABLE, BRANCH];
 /// The branch keeps its largest leaves, up to this many triangles.
 const BRANCH_AT_MOST: usize = 760;
 
+/// How long the branch on a boardwalk is, as a share of the whole one: it does not reach over the edges.
+const SHORTER: f32 = 0.68;
+
 /// Where the driver stops to talk: how wide and how long the place is, and how far before the line its
 /// middle is, in metres.
 const PLACE: Vec2 = Vec2::new(3.0, 3.5);
@@ -102,7 +105,11 @@ fn lay(
     let props = props.collect();
     for (entity, check, line) in &checks {
         let ground = |x: f32, z: f32| height(&shape, line, x, z);
-        let scene = scene(check.officer(), check.side(), &props, ground);
+        let scene = if check.is_on_planks() {
+            on_planks(check.side(), &props, ground)
+        } else {
+            scene(check.officer(), check.side(), &props, ground)
+        };
         let look = (Mesh3d(assets.add(scene.mesh())), MeshMaterial3d(materials.add(Color::WHITE)));
         commands.entity(entity).insert((Laid, look));
     }
@@ -138,6 +145,22 @@ fn scene(
             scene.join(rope(&ground));
         }
         Officer::Impostor => put(BRANCH, 0.0, 0.0, 0.12 * side),
+    }
+    scene
+}
+
+/// A shorter branch across the planks. Nobody paints a place to talk there.
+fn on_planks(
+    side: f32,
+    props: &HashMap<&'static str, Soup>,
+    ground: impl Fn(f32, f32) -> f32,
+) -> Soup {
+    let mut scene = Soup::default();
+    let place = Transform::from_xyz(0.0, ground(0.0, 0.0), 0.0)
+        .with_rotation(Quat::from_rotation_y(0.12 * side))
+        .with_scale(Vec3::splat(SHORTER));
+    if let Some(branch) = props.get(BRANCH) {
+        scene.add(branch, place);
     }
     scene
 }
@@ -182,4 +205,30 @@ fn rope(ground: &impl Fn(f32, f32) -> f32) -> Soup {
     let path = steps(Vec2::NEG_X * ROPE.x, Vec2::X * ROPE.x)
         .map(|at| (Vec3::new(at.x, ground(at.x, 0.0) + ROPE.y, 0.0), ROPE.y));
     Soup::tube(&path.collect::<Vec<_>>(), 6, Skin(CREAM, Stuff::Plain))
+}
+
+#[cfg(test)]
+mod tests {
+    use benskin_sim::spots::ON_PLANKS;
+    use bevy::camera::primitives::MeshAabb;
+
+    use super::*;
+
+    /// A flat stand-in as long and as wide as the branch of `models/prop-branch.glb`.
+    fn branch() -> Soup {
+        let (x, z) = (2.645, 1.207);
+        let [a, b, c, d] = [(-x, -z), (x, -z), (x, z), (-x, z)].map(|(x, z)| Vec3::new(x, 0.0, z));
+        Soup::flat(vec![([a, c, b], [1.0; 4]), ([a, d, c], [1.0; 4])])
+    }
+
+    #[test]
+    fn the_branch_on_a_boardwalk_stays_on_its_planks() {
+        let props = HashMap::from([(BRANCH, branch())]);
+        for side in [-1.0, 1.0] {
+            let scene = on_planks(side, &props, |_, _| 0.0).mesh();
+            let bounds = scene.get_aabb().unwrap();
+            // Half the width of a wide boardwalk is 1.9 m.
+            assert!(bounds.half_extents.x > ON_PLANKS && bounds.half_extents.x < 1.9, "{bounds:?}");
+        }
+    }
 }

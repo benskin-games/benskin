@@ -7,7 +7,7 @@ use avian3d::prelude::LinearVelocity;
 use benskin_sim::{
     checkpoint::{self, Approach, Fault, Officer, Response},
     parts::{Broken, Part},
-    spots::{Places, Spot},
+    spots::{ON_PLANKS, Places, Spot},
 };
 use bevy::prelude::*;
 
@@ -34,7 +34,7 @@ pub(crate) use car::PLACE as CAR;
 pub use car::ServiceCar;
 pub use checked::Checked;
 
-/// Where the officer stands, from the middle of the road, in metres.
+/// Where the officer stands beside a road, from its middle, in metres. See also [`Check::beside`].
 pub const BESIDE: f32 = 6.5;
 /// After the answer, the officers leave once the player is this far, in metres.
 const LEFT_BEHIND: f32 = 80.0;
@@ -53,6 +53,8 @@ pub struct Check {
     side: f32,
     is_second: bool,
     warned: bool,
+    /// Whether they stand on a boardwalk.
+    on_planks: bool,
     colleague: Transform,
     /// Whether the player had no light in the rain when the officers first saw them.
     lacks_light: bool,
@@ -71,6 +73,7 @@ impl Check {
             side,
             is_second: false,
             warned: true,
+            on_planks: false,
             colleague: colleague::beside(side),
             lacks_light: false,
             approach,
@@ -82,6 +85,24 @@ impl Check {
     #[must_use]
     pub fn on_the_way_around(self) -> Self {
         Self { is_second: true, warned: false, ..self }
+    }
+
+    /// Thieves in uniform on a boardwalk. They stand closer together, and no colleague warns the player.
+    #[must_use]
+    pub fn on_planks(side: f32) -> Self {
+        Self { warned: false, on_planks: true, ..Self::new(Officer::Impostor, side) }
+    }
+
+    /// Whether they stand on a boardwalk.
+    #[must_use]
+    pub fn is_on_planks(&self) -> bool {
+        self.on_planks
+    }
+
+    /// From the middle of the road to the officer, in metres.
+    #[must_use]
+    pub fn beside(&self) -> f32 {
+        if self.on_planks { ON_PLANKS } else { BESIDE }
     }
 
     /// The same check, and whether a colleague warns the player about it.
@@ -202,6 +223,10 @@ fn set_up(
     if luck.f32() >= checkpoint::chance_for(chance, lacks_light(&day, *switch, damage.0)) {
         return;
     }
+    if spot.on_planks {
+        commands.spawn(check_at(&spots.0, spot, Check::on_planks(spot.side), &shape));
+        return;
+    }
     let who = |roll| Officer::picked_in(town.0.region, roll);
     let check = Check::new(who(luck.f32()), spot.side).warned(respected.helps(&seeds));
     commands.spawn(check_at(&spots.0, spot, check, &shape));
@@ -289,111 +314,4 @@ fn pack_up(
 }
 
 #[cfg(test)]
-mod tests {
-    use std::time::Duration;
-
-    use benskin_sim::{
-        parts::{Broken, Part},
-        passenger::RIDE_LENGTH,
-        relief::Relief,
-        weather::{Sky, Weather},
-    };
-    use bevy::time::TimeUpdateStrategy;
-
-    use super::*;
-
-    const RIDES: usize = 400;
-
-    /// Where checks appear on many rides, seen from a bike at `at` that looks this way and never
-    /// gets any further.
-    fn checks_met(at: Vec2, way: Vec3, broken: Broken) -> Vec<Transform> {
-        all_met(at, way, broken).into_iter().filter(|it| !it.1).map(|it| it.0).collect()
-    }
-
-    /// The same, and whether each one waits on the way around another.
-    fn all_met(at: Vec2, way: Vec3, broken: Broken) -> Vec<(Transform, bool)> {
-        let mut app = App::new();
-        app.add_plugins(MinimalPlugins)
-            .insert_resource(TimeUpdateStrategy::ManualDuration(Duration::from_millis(200)))
-            .insert_resource(Shape(Relief::flat()))
-            .init_resource::<Luck>()
-            .init_resource::<Seeds>()
-            .insert_resource(Day::under(Sky::always(Weather::Dry)))
-            .init_resource::<Town>()
-            .init_resource::<Spots>()
-            .init_resource::<Respected>()
-            .add_systems(Startup, find_the_spots)
-            .add_systems(Update, set_up);
-        // One ride in each step.
-        let velocity = LinearVelocity(way * RIDE_LENGTH * 5.1);
-        let place = Transform::from_xyz(at.x, 0.0, at.y).looking_to(way, Vec3::Y);
-        app.world_mut().spawn((Bike, place, velocity, Damage(broken)));
-        app.update();
-        let mut met = Vec::new();
-        for _ in 0..RIDES {
-            app.update();
-            let world = app.world_mut();
-            let mut checks = world.query::<(Entity, &Transform, &Check)>();
-            let found: Vec<_> =
-                checks.iter(world).map(|(e, line, check)| (e, *line, check.is_second)).collect();
-            for (check, line, is_second) in found {
-                met.push((line, is_second));
-                world.despawn(check);
-            }
-        }
-        met
-    }
-
-    /// A driver on the good road to the other towns.
-    const GOOD_ROAD: (Vec2, Vec3) =
-        (Vec2::new(1162.5, -1009.0), Vec3::new(-0.999_014, 0.0, 0.044_401));
-    /// The worn main street.
-    const WORN_ROAD: (Vec2, Vec3) = (Vec2::new(0.0, -68.8), Vec3::NEG_Z);
-
-    #[test]
-    fn a_check_stands_out_of_sight_and_looks_at_the_player() {
-        for (at, way) in [GOOD_ROAD, WORN_ROAD] {
-            let met = checks_met(at, way, Broken::default());
-            assert!(met.len() > RIDES / 16, "{} checks from {at}", met.len());
-            for line in met {
-                let ahead = line.translation - Vec3::new(at.x, 0.0, at.y);
-                assert!((129.0..=191.0).contains(&ahead.dot(way)), "{ahead}");
-                assert!((line.rotation * Vec3::Z).distance(-way) < 1e-3, "{line:?}");
-            }
-        }
-    }
-
-    #[test]
-    fn a_second_officer_often_waits_out_of_sight_on_the_way_around() {
-        let (at, way) = WORN_ROAD;
-        let all = all_met(at, way, Broken::default());
-        let seconds: Vec<_> = all.iter().filter(|it| it.1).map(|it| it.0).collect();
-        let firsts = all.len() - seconds.len();
-        println!("{} seconds for {firsts} checks", seconds.len());
-        assert!(seconds.len() * 2 > firsts && seconds.len() * 10 < firsts * 8);
-        for line in seconds {
-            assert!(line.translation.xz().distance(at) >= AROUND_THE_CORNER, "{line:?}");
-        }
-    }
-
-    #[test]
-    fn the_place_of_a_check_changes() {
-        let met = checks_met(GOOD_ROAD.0, GOOD_ROAD.1, Broken::default());
-        let same = met.windows(2).filter(|two| two[0].translation == two[1].translation).count();
-        assert!(same * 5 < met.len(), "{same} of {} checks where the last one was", met.len());
-    }
-
-    #[test]
-    fn a_good_road_has_more_checks_than_a_worn_one() {
-        let good = checks_met(GOOD_ROAD.0, GOOD_ROAD.1, Broken::default()).len();
-        let worn = checks_met(WORN_ROAD.0, WORN_ROAD.1, Broken::default()).len();
-        assert!(worn > 0 && good * 5 > worn * 6, "{good} on the good road, {worn} on the worn one");
-    }
-
-    #[test]
-    fn without_a_mirror_the_player_meets_more_checks() {
-        let [whole, broken] = [Broken::default(), Broken::default().with(Part::Mirror)]
-            .map(|bike| checks_met(GOOD_ROAD.0, GOOD_ROAD.1, bike).len());
-        assert!(broken * 5 > whole * 6, "{broken} without a mirror, {whole} with it");
-    }
-}
+mod tests;
