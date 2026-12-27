@@ -180,7 +180,7 @@ fn lacks_light(day: &Day, switch: HeadlampSwitch, broken: Broken) -> bool {
 fn set_up(
     mut commands: Commands,
     time: Res<Time>,
-    (shape, spots, day): (Res<Shape>, Res<Spots>, Res<Day>),
+    (shape, spots, day, town): (Res<Shape>, Res<Spots>, Res<Day>, Res<Town>),
     bike: Single<(&Transform, &LinearVelocity, &Damage, &HeadlampSwitch), With<Bike>>,
     checks: Query<(), With<Check>>,
     (seeds, mut luck, mut respected): (Res<Seeds>, ResMut<Luck>, ResMut<Respected>),
@@ -202,7 +202,8 @@ fn set_up(
     if luck.f32() >= checkpoint::chance_for(chance, lacks_light(&day, *switch, damage.0)) {
         return;
     }
-    let check = Check::new(Officer::picked(luck.f32()), spot.side).warned(respected.helps(&seeds));
+    let who = |roll| Officer::picked_in(town.0.region, roll);
+    let check = Check::new(who(luck.f32()), spot.side).warned(respected.helps(&seeds));
     commands.spawn(check_at(&spots.0, spot, check, &shape));
     if !checkpoint::second_waits(luck.f32()) {
         return;
@@ -211,7 +212,7 @@ fn set_up(
         |second: &&Spot| (AROUND_THE_CORNER..GONE).contains(&at.distance(second.at.into()));
     let hidden: Vec<_> = spots.0.around(spot).iter().filter(is_hidden).collect();
     if let Some(second) = luck.choice(hidden) {
-        let check = Check::new(Officer::picked(luck.f32()), second.side).on_the_way_around();
+        let check = Check::new(who(luck.f32()), second.side).on_the_way_around();
         commands.spawn(check_at(&spots.0, second, check, &shape));
     }
 }

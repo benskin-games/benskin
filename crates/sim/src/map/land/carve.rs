@@ -22,7 +22,7 @@ const FLANK: f32 = 0.092;
 const TOP: f32 = 26.0;
 /// No ground climbs by more for each metre.
 const STEEPEST: f32 = 0.1;
-/// Around a level place, the ground goes back to its own height over so many metres.
+/// Around a level place, the ground goes back to its own height over so many metres, or as its file says.
 const LEVELS_OVER: f32 = 75.0;
 
 /// What a file says about the ground of a map.
@@ -33,6 +33,8 @@ pub(super) struct Drawn {
     /// How high its hills stand over their valleys, as a share of old ones.
     #[serde(default = "old")]
     flanks: f32,
+    /// Makes a plain and plateaus out of its hills.
+    terrace: Option<Terrace>,
     pub(super) low: Place,
     high: Place,
     brooks: Vec<Water>,
@@ -43,6 +45,14 @@ pub(super) struct Drawn {
 /// The share of old hills.
 fn old() -> f32 {
     1.0
+}
+
+/// A plain at zero up to one height of the hills, and a level plateau, so many metres high, from another.
+#[derive(Debug, Clone, Copy, Deserialize)]
+struct Terrace {
+    from: f32,
+    to: f32,
+    height: f32,
 }
 
 /// Water that shapes the ground, from its start to its end.
@@ -61,6 +71,13 @@ struct Level {
     at: Place,
     radius: f32,
     height: Option<f32>,
+    /// The ground around it goes back to its own height over so many metres.
+    #[serde(default = "levels_over")]
+    over: f32,
+}
+
+fn levels_over() -> f32 {
+    LEVELS_OVER
 }
 
 /// A short straight piece of a water, with the height at both ends.
@@ -73,6 +90,13 @@ struct Piece {
 }
 
 impl Drawn {
+    /// Without what would divide by zero.
+    pub(super) fn is_sound(&self) -> bool {
+        self.flanks > 0.0
+            && self.terrace.is_none_or(|terrace| terrace.to > terrace.from)
+            && self.level.iter().all(|level| level.over > 0.0)
+    }
+
     /// How many heights stand side by side, and one behind the other.
     pub(super) fn size(&self) -> (usize, usize) {
         let count = |low: f32, high: f32| ((high - low) / STEP).max(0.0) as usize + 1;
@@ -90,12 +114,27 @@ impl Drawn {
         };
         let mut heights: Vec<f32> =
             (0..columns * rows).map(|at| height(&pieces, self.flanks, place(at))).collect();
+        if let Some(terrace) = self.terrace {
+            for height in &mut heights {
+                *height = terrace.lifts(*height);
+            }
+        }
         cut_what_is_steep(&mut heights, columns);
+        if self.terrace.is_some() {
+            round_off(&mut heights, columns);
+        }
         for level in &self.level {
             level.press(&mut heights, place);
         }
         cut_what_is_steep(&mut heights, columns);
         heights.into_iter().map(|height| height - self.zero).collect()
+    }
+}
+
+impl Terrace {
+    fn lifts(self, height: f32) -> f32 {
+        let share = ((height - self.from) / (self.to - self.from)).clamp(0.0, 1.0);
+        self.height * share * share * (3.0 - 2.0 * share)
     }
 }
 
@@ -146,7 +185,7 @@ impl Level {
         };
         let middle = self.height.unwrap_or_else(own);
         for (at, height) in heights.iter_mut().enumerate() {
-            let share = (outside(at) / LEVELS_OVER).clamp(0.0, 1.0);
+            let share = (outside(at) / self.over).clamp(0.0, 1.0);
             *height = middle + (*height - middle) * share * share * (3.0 - 2.0 * share);
         }
     }
@@ -184,6 +223,29 @@ fn flank(away: f32, top: f32) -> f32 {
     if over == 0.0 { high } else { top * (0.45 + 0.55 * over / (1.0 + 0.6 * over)) }
 }
 
+/// Makes the edges of plateaus round, so that the pieces of the roads meet on them. What is lower than this
+/// afterwards, in metres, stays in the plain: a river may flow there.
+fn round_off(heights: &mut Vec<f32>, columns: usize) {
+    const PLAIN: f32 = 0.03;
+    let last = heights.len() - 1;
+    for beside in [1, columns].repeat(4) {
+        let is_end = |at: usize| match beside {
+            1 => at.is_multiple_of(columns) || at % columns == columns - 1,
+            _ => at < columns || at + columns > last,
+        };
+        let mean = |at: usize| {
+            if is_end(at) {
+                return heights[at];
+            }
+            (heights[at - beside] + 2.0 * heights[at] + heights[at + beside]) / 4.0
+        };
+        *heights = (0..=last).map(mean).collect();
+    }
+    for height in heights {
+        *height = (*height - PLAIN).max(0.0);
+    }
+}
+
 /// Cuts off what is too steep. The low ground stays, so that all water still runs down.
 fn cut_what_is_steep(heights: &mut [f32], columns: usize) {
     const AROUND: [(isize, isize); 8] =
@@ -219,4 +281,19 @@ fn cut_what_is_steep(heights: &mut [f32], columns: usize) {
 fn away(from: Place, to: Place) -> f32 {
     let (x, z) = (to.0 - from.0, to.1 - from.1);
     (x * x + z * z).sqrt()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::round_off;
+
+    #[test]
+    fn rounding_keeps_a_slope_up_to_every_edge() {
+        let slope = |at: usize| 1.0 + (at % 5) as f32 + (at / 5) as f32;
+        let mut heights: Vec<f32> = (0..30).map(slope).collect();
+        round_off(&mut heights, 5);
+        for (at, height) in heights.iter().enumerate() {
+            assert!((height - slope(at) + 0.03).abs() < 1e-4, "{height} at {at}");
+        }
+    }
 }
