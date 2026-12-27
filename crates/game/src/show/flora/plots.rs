@@ -65,22 +65,26 @@ pub(super) fn banana(on: &mut Canvas, rng: &mut Rng) {
     on.stem(Vec2::new(0.5, 0.0), Vec2::new(0.5, 3.85), 0.042, FRESH * 1.25);
 }
 
-/// Blades from one foot, those in front shorter. With ears, they are thinner and drier.
+/// Blades from one narrow foot, those in front shorter. They arch out to both sides, so a picture of them
+/// needs no squeezing at its foot. With ears, they are thinner and drier.
 pub(super) fn grass(on: &mut Canvas, rng: &mut Rng, has_ears: bool) {
     let layers = [1.0, 0.7, 0.4, 0.15, 0.0];
     for behind in layers {
         for number in 0..24u8 {
             let across = (f32::from(number) + rng.f32()) / 24.0;
-            let foot = Vec2::new(0.5 + 0.72 * (across - 0.5), -0.01);
-            let turn = (0.5 - across) * 0.85 + 0.35 * (rng.f32() - 0.5);
-            let long = (0.62 + 0.36 * behind) * (0.55 + 0.45 * rng.f32());
+            let aside = 0.5 - across;
+            let foot = Vec2::new(0.5 - 0.24 * aside, -0.01);
+            let turn = aside * 1.05 + 0.5 * (rng.f32() - 0.5);
+            // The outer ones are shorter, so that the tuft is round.
+            let long =
+                (0.62 + 0.36 * behind) * (0.55 + 0.45 * rng.f32()) * (1.0 - 0.7 * aside.abs());
             let dry = if has_ears { 0.45 } else { 0.4 * rng.f32().powi(3) };
             let color = green(rng, 0.7 * behind).lerp(DRY, dry);
             let leaf = Leaf {
                 long,
                 half: if has_ears { 0.008 } else { 0.0105 },
                 shape: blade,
-                bend: -0.3 * (across - 0.5) * (0.4 + rng.f32()),
+                bend: aside * (0.35 + 0.7 * rng.f32()) + 0.3 * (rng.f32() - 0.5),
                 color: color * 1.05,
                 veins: 0.0,
             };
@@ -98,27 +102,24 @@ pub(super) fn grass(on: &mut Canvas, rng: &mut Rng, has_ears: bool) {
     }
 }
 
-/// Short blades from edge to edge. The tuft that shows it is much wider than high, so the blades are
-/// narrow here.
+/// A low, dense tuft. It shows wider than it is high, so its blades are narrow here.
 pub(super) fn lawn(on: &mut Canvas, rng: &mut Rng) {
     for behind in [1.0, 0.75, 0.5, 0.25, 0.0] {
-        for number in 0..44u8 {
-            let across = (f32::from(number) + rng.f32()) / 44.0;
-            // Lower at both edges, so that no edge shows.
-            let edge = (across.min(1.0 - across) * 5.0).min(1.0);
-            let long = (0.5 + 0.32 * behind) * (0.45 + 0.55 * rng.f32()) * (0.35 + 0.65 * edge);
+        for number in 0..34u8 {
+            let aside = 0.5 - (f32::from(number) + rng.f32()) / 34.0;
+            let long = (0.62 + 0.34 * behind) * (0.5 + 0.5 * rng.f32()) * (1.0 - 0.9 * aside.abs());
             let dry = 0.45 * rng.f32().powi(3);
             let leaf = Leaf {
                 long,
-                half: 0.0085,
+                half: 0.0105,
                 shape: blade,
-                bend: 0.24 * (rng.f32() - 0.5),
+                bend: 0.4 * aside + 0.7 * (rng.f32() - 0.5),
                 color: green(rng, 0.6 * behind).lerp(DRY, dry) * 1.05,
                 veins: 0.0,
             };
             // They start at different heights, so that no straight edge shows on the ground.
-            let foot = Vec2::new(across, 0.32 * rng.f32());
-            on.leaf(foot, FRAC_PI_2 + 0.16 * (rng.f32() - 0.5), leaf);
+            let foot = Vec2::new(0.5 - 0.85 * aside, 0.16 * rng.f32());
+            on.leaf(foot, FRAC_PI_2 + 0.55 * aside + 0.75 * (rng.f32() - 0.5), leaf);
         }
     }
 }

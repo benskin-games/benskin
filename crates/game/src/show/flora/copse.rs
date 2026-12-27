@@ -149,7 +149,7 @@ impl Copse {
         } else {
             for picture in 0..pictures {
                 let turn =
-                    first + (f32::from(picture) + 0.5 * rng.f32()) * TAU / f32::from(pictures);
+                    first + (f32::from(picture) + 0.7 * rng.f32()) * TAU / f32::from(pictures);
                 let (sin, cos) = turn.sin_cos();
                 let (out, aside) = (Vec3::new(cos, 0.0, sin), Vec3::new(-sin, 0.0, cos));
                 // Every third one stands nearly upright and fills the middle.
@@ -158,7 +158,9 @@ impl Copse {
                 let leans = if cell == Cell::Ears { leans * 0.6 } else { leans };
                 let long = high * (0.85 + 0.3 * rng.f32());
                 let place = |up: f32, away: f32| foot + (Vec3::Y * up + out * away * leans) * long;
-                let foot = foot - Vec3::Y * SINKS + out * 0.04;
+                // Each has a foot of its own, or all of them would cross in one point.
+                let away = out * 0.08 * rng.f32() + aside * 0.16 * (rng.f32() - 0.5);
+                let foot = foot - Vec3::Y * SINKS + away * wide;
                 let tip = place(1.0 - 0.25 * leans, 1.0);
                 if pictures < BENDS_FROM {
                     self.0.fan(&[foot, tip], aside * wide, paint, &mut rng);
