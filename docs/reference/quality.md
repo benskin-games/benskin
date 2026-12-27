@@ -80,6 +80,9 @@ On Light and Least, a cheaper light falls on the ground, the town and the plants
 knows the sun, the sky, the ground and the lamps. Smooth things there no longer shine. The ground reads 6 pictures for each
 pixel in place of 12 or more, and leaves out small stones, moss and patches of tar: `show/plain_ground.wesl`.
 
+People, bikes and small things have the same cheaper light, with a bright spot from the sun and a little of the sky in
+what is smooth. `show/engine_paint.rs` puts `engine_paint.wesl` in the place of the shader of the engine for that.
+
 ## The finest ground
 
 On Full, the ground has more than on the other levels. [The kind of earth](soils.md#stones-moss-and-lawn) decides

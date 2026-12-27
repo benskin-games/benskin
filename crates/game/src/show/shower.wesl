@@ -1,11 +1,11 @@
 // Rain and dust in the air. A drop next to the camera would cross the whole picture as a thick bar,
 // so the nearest ones fade out. Everything else is the standard material without light.
 
+import benskin::show::haze::developed;
 import bevy_pbr::render::{
     forward_io::{VertexOutput, FragmentOutput},
     mesh_view_bindings::view,
     pbr_fragment::pbr_input_from_standard_material,
-    pbr_functions::main_pass_post_lighting_processing,
 };
 
 // The share of the streaks that show, as its first number. A light rain has few of them.
@@ -30,6 +30,6 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     let aside = abs(in.uv_b.x) / max(1.0 - along, 0.001);
     color.a *= 1.0 - smoothstep(0.2, 1.0, aside);
     var out: FragmentOutput;
-    out.color = main_pass_post_lighting_processing(pbr_input, color);
+    out.color = developed(color, in.world_position.xyz);
     return out;
 }
