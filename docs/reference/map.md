@@ -80,6 +80,17 @@ The kiosk stands beside the crossroads, across from a monument that shows from f
 landmark of the centre. The workshop stands beside the main street at `z` = -240. Both
 are off the road. A client who runs away stays in the street where they jumped off.
 
+## The repair shops
+
+Besides the workshop on its main street, each town has two to ten more repair shops, and each road between two
+towns has three. The village in the forest has none. In the large town, the next one is about 210 m away on
+average and never more than 550 m, in a straight line. All of them have the same counter, prices and hours, and a
+mechanic. A shop counts as someone who looks after a parked bike.
+
+`crates/sim/src/layout/repair_shops.rs` lists them. To add one, add a line: the middle of its ground, and which
+way it looks. Nobody builds in front of it. The tests in `map/tests/repair_shops.rs` fail when a pole, a vehicle or
+a house closes the way from the road to the counter. `just demo place garage` starts in front of one.
+
 ## The fishing village
 
 It lies in the south-east, on pale sand, around `x` = 530 and `z` = 640. Its look comes from photos of

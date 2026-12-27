@@ -17,9 +17,13 @@ impl BuildingKind {
     /// How far from it nobody parks, in metres. An ambulance or a crowd of pupils needs the room, on its
     /// side of the street.
     pub(in crate::map) fn free_around(self) -> f32 {
-        use BuildingKind::{Classrooms, Emergency, Hospital, HospitalGate, Lycee, LyceeGate};
+        use BuildingKind::{
+            Classrooms, Emergency, Hospital, HospitalGate, Lycee, LyceeGate, RepairShop,
+        };
         match self {
             Hospital | HospitalGate | Emergency | Lycee | LyceeGate | Classrooms => 12.0,
+            // The bikes that wait for the mechanic.
+            RepairShop => 5.0,
             _ => 0.0,
         }
     }

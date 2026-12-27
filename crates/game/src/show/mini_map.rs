@@ -222,7 +222,7 @@ fn learn(
     let stops = speed.length() < STOPS;
     if stops && !std::mem::replace(&mut *stopped, stops) {
         let client = clients.iter().map(|to| to.0).find(|to| to.distance(at) < WITH_CLIENT);
-        let counters = town.0.kiosk.into_iter().chain(town.0.workshop).map(Vec2::from);
+        let counters = town.0.kiosk.into_iter().chain(town.0.repair_shops()).map(Vec2::from);
         let doors: Vec<_> = trades.iter().flat_map(Trades::places).chain(counters).collect();
         if let Some(place) = client.or_else(|| signs::visited(&doors, at, AT_THE_DOOR)) {
             new |= known.visit(place.into());
@@ -249,7 +249,7 @@ fn save(
     let known = &found.0;
     let rare = (known.shortcuts(), known.visited().len(), known.picked());
     let at_once = std::mem::replace(&mut *kept, rare) != rare;
-    let at_once = at_once || matches!(*journey, Journey::Leaves(..));
+    let at_once = at_once || matches!(*journey, Journey::Leaves(..) | Journey::RidesOver(_));
     *waits |= found.is_changed() && !found.is_added();
     let now = time.elapsed_secs();
     if !*waits || !at_once && last.is_some_and(|last| now - last < SAVES_EVERY) {
