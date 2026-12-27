@@ -54,6 +54,10 @@ pub(crate) fn add_to(app: &mut App) {
 pub(crate) fn has_an_old_roof(look: Look) -> bool {
     use BuildingKind as Kind;
     let Look::Building(kind, _) = look.plain() else { return false };
+    // The moss of a detailed model comes from the roof of the plain one. One with a picture gives none.
+    if look != look.plain() && look.plain().is_textured() {
+        return false;
+    }
     matches!(
         kind,
         Kind::House

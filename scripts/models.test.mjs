@@ -6,13 +6,15 @@ import { test } from "node:test";
 
 for (const kind of ["models", "materials", "sounds", "ground", "walls"]) {
   const folder = join(import.meta.dirname, "../crates/game/assets", kind);
-  const sources = readFileSync(join(folder, "SOURCES.txt"), "utf8")
-    .split("\n")
+  // The detailed buildings have a list of their own.
+  const lists = readdirSync(folder).filter((name) => /^SOURCES(-[a-z]+)?\.txt$/.test(name));
+  const sources = lists
+    .flatMap((list) => readFileSync(join(folder, list), "utf8").split("\n"))
     .filter((line) => line.trim() && !line.startsWith("#"))
     .map((line) => line.trim().split(/\s+/));
 
-  test(`every file of ${kind} has one line in SOURCES.txt, and every line has a file`, () => {
-    const files = readdirSync(folder).filter((name) => name !== "SOURCES.txt");
+  test(`every file of ${kind} has one line in its lists, and every line has a file`, () => {
+    const files = readdirSync(folder).filter((name) => !lists.includes(name));
     assert.ok(files.length > 0);
     assert.deepEqual(sources.map(([name]) => name).sort(), files.sort());
   });
