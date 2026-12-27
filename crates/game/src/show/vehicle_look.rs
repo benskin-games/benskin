@@ -144,8 +144,9 @@ pub(crate) fn frame(kind: VehicleKind) -> Vec<(Vec3, Vec3, Option<Color>)> {
             part((-1.0, -0.35), 0.3, (0.7, 1.05), PALE),
         ],
         VehicleKind::Keke => vec![
-            part((-1.0, 0.75), 0.35, (0.36, 0.6), YELLOW),
-            part((-1.0, -0.6), 0.5, (0.8, 1.5), BLACK),
+            // One sees through its doors, so nothing stands in for what is between them.
+            part((-1.05, -0.62), 0.38, (0.43, 0.6), YELLOW),
+            part((-1.1, -0.85), 0.45, (0.85, 1.45), BLACK),
             part((-1.0, 0.2), 0.45, (1.55, 1.65), BLACK),
         ],
         VehicleKind::DumpTruck => vec![
