@@ -8,9 +8,14 @@ import bevy_pbr::render::{
     mesh_view_bindings::{lights, view},
     mesh_types::MESH_FLAGS_SHADOW_RECEIVER_BIT,
     mesh_view_types::DIRECTIONAL_LIGHT_FLAGS_SHADOWS_ENABLED_BIT,
-    pbr_bindings::{emissive_texture, emissive_sampler},
     pbr_types::PbrInput,
 };
+@if(BINDLESS)
+import bevy_pbr::render::pbr_bindings::material_indices;
+@if(BINDLESS)
+import bevy_render::bindless::{bindless_samplers_filtering, bindless_textures_2d};
+@if(!BINDLESS)
+import bevy_pbr::render::pbr_bindings::{emissive_texture, emissive_sampler};
 
 // The width of a texel, in metres. As `CELL` in `sun_map.rs`.
 const CELL: f32 = 0.6;
@@ -44,16 +49,41 @@ fn noise(at: vec2<f32>) -> f32 {
     return mix(near, far, ease.y);
 }
 
+// Where a material that shares its list of pictures with others finds its own. The others leave it at 0.
+var<private> slot: u32;
+
+fn look_up_the_sun_at(place: u32) {
+    slot = place;
+}
+
+fn map_width() -> f32 {
+@if(BINDLESS)
+    return f32(textureDimensions(bindless_textures_2d[material_indices[slot].emissive_texture]).x);
+@else
+    return f32(textureDimensions(emissive_texture).x);
+}
+
+fn map_texel(at: vec2<f32>) -> vec4<f32> {
+@if(BINDLESS)
+    return textureSampleLevel(
+        bindless_textures_2d[material_indices[slot].emissive_texture],
+        bindless_samplers_filtering[material_indices[slot].emissive_sampler],
+        at, 0.0,
+    );
+@else
+    return textureSampleLevel(emissive_texture, emissive_sampler, at, 0.0);
+}
+
 // The shade of the houses, that of the leaves, and how closed in the place is, each from 0 to 1. The
 // place and the ways are those of the country, and `away` is how far the camera is.
 fn shades(place: vec3<f32>, normal: vec3<f32>, to_sun: vec3<f32>, away: f32) -> vec3<f32> {
-    let width = f32(textureDimensions(emissive_texture).x) * CELL;
+    let width = map_width() * CELL;
     let flat_way = max(length(to_sun.xz), 0.2);
     let off = mix(OFF_THE_GROUND, OFF_A_WALL, 1.0 - smoothstep(0.3, 0.8, abs(normal.y)));
     let start = place + normal * 0.1 + to_sun * (off / flat_way);
     let side = vec2(-to_sun.z, to_sun.x) / flat_way * 0.45 * CELL;
-    let one = textureSampleLevel(emissive_texture, emissive_sampler, (start.xz + side) / width, 0.0);
-    let other = textureSampleLevel(emissive_texture, emissive_sampler, (start.xz - side) / width, 0.0);
+    let one = map_texel((start.xz + side) / width);
+    let other = map_texel((start.xz - side) / width);
     let houses = smoothstep(vec2(-SOFT), vec2(SOFT), vec2(one.r, other.r) - start.y);
     let below = smoothstep(vec2(-SOFT), vec2(SOFT), vec2(one.g, other.g) - start.y);
     let above = smoothstep(vec2(-SOFT), vec2(SOFT), start.y - vec2(one.b, other.b));
