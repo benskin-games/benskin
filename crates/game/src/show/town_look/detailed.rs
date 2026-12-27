@@ -208,6 +208,8 @@ mod tests {
                 let look = Look::OffATerrace(name);
                 assert!(look.on(Level::Full).in_detail().is_some(), "{name} turns plain");
                 assert_eq!(look.on(Level::Strong), Look::Ware(name));
+                let [detailed, plain] = [look, look.plain()].map(|it| it.reach(Level::Full).middle);
+                assert_eq!(detailed, plain, "{name} shows from too far");
             }
         }
     }
