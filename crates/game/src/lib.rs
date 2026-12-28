@@ -63,6 +63,7 @@ pub use show::bar_view;
 pub(crate) use show::bike_in_water;
 pub use show::cabin;
 pub(crate) use show::chair;
+pub(crate) use show::chip;
 pub use show::floored_view;
 pub(crate) use show::folds;
 pub use show::gear_view;

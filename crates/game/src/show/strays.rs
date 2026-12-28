@@ -50,6 +50,7 @@ impl Plugin for StraysPlugin {
         app.add_systems(
             Update,
             (
+                forget.run_if(resource_changed::<Town>),
                 // They leave with their map, and the next one has its own. A new level brings them
                 // all by itself.
                 look_for_homes
@@ -128,8 +129,14 @@ fn band(kind: Kind, is_light: bool) -> Band {
     }
 }
 
+/// Another map has other homes.
+fn forget(mut moves_in: ResMut<MovesIn>) {
+    moves_in.known.clear();
+}
+
 /// In another game, other animals live beside the streets.
-fn clear(mut commands: Commands, here: Query<Entity, With<Stray>>) {
+fn clear(mut commands: Commands, here: Query<Entity, With<Stray>>, mut moves_in: ResMut<MovesIn>) {
+    *moves_in = MovesIn::default();
     here.iter().for_each(|stray| commands.entity(stray).despawn());
 }
 
@@ -156,24 +163,29 @@ fn ground_of((crossings, chasers): &Neighbours) -> Vec<Area> {
 struct MovesIn {
     homes: Option<Work<Vec<(u16, Home)>>>,
     left: Vec<(u16, Home)>,
+    /// All homes of this map in this game. To look for them takes a second, and no level changes them.
+    known: Vec<(u16, Home)>,
 }
 
-/// The homes that a level shows. Each keeps its number, and so its coat, on every level.
-fn shown(map: &Map, seed: u64, others: Vec<Area>, is_light: bool) -> Vec<(u16, Home)> {
-    let all = (0..).zip(homes(map, seed, others));
-    all.filter(|(_, home)| shows(is_light, home.kind)).collect()
+/// All homes of a map. Each keeps its number, and so its coat, on every level.
+fn numbered(map: &Map, seed: u64, others: Vec<Area>) -> Vec<(u16, Home)> {
+    (0..).zip(homes(map, seed, others)).collect()
+}
+
+/// Those that a level shows.
+fn shown(all: &[(u16, Home)], is_light: bool) -> Vec<(u16, Home)> {
+    all.iter().filter(|(_, home)| shows(is_light, home.kind)).cloned().collect()
 }
 
 fn look_for_homes(
-    (tier, town, seeds): (Res<QualityChoice>, Res<Town>, Res<Seeds>),
+    (town, seeds): (Res<Town>, Res<Seeds>),
     neighbours: Neighbours,
     mut moves_in: ResMut<MovesIn>,
 ) {
     *moves_in = MovesIn::default();
-    let is_light = tier.level().is_light();
     let (map, seed) = (town.0.clone(), seeds.of(Behaviour::HomesOfStrays));
     let others = ground_of(&neighbours);
-    moves_in.homes = Some(Work::aside(move || shown(&map, seed, others, is_light)));
+    moves_in.homes = Some(Work::aside(move || numbered(&map, seed, others)));
 }
 
 fn move_in(
@@ -183,15 +195,15 @@ fn move_in(
     here: Query<(), With<Stray>>,
     mut moves_in: ResMut<MovesIn>,
 ) {
+    let is_light = tier.level().is_light();
     if moves_in.homes.as_ref().is_some_and(Work::is_ready)
         && let Some(homes) = moves_in.homes.take()
     {
         // Another quality may have brought them all already.
-        let homes = homes.finish();
-        moves_in.left = if here.is_empty() { homes } else { Vec::new() };
+        moves_in.known = homes.finish();
+        moves_in.left = if here.is_empty() { shown(&moves_in.known, is_light) } else { Vec::new() };
     }
     let rest = moves_in.left.len().saturating_sub(AT_ONCE);
-    let is_light = tier.level().is_light();
     for (number, home) in moves_in.left.drain(rest..) {
         bring(&mut commands, &shape, &seeds, (number, home), is_light);
     }
@@ -206,14 +218,18 @@ fn follow_the_tier(
     here: Query<(Entity, &Stray)>,
     mut moves_in: ResMut<MovesIn>,
 ) {
-    *moves_in = MovesIn::default();
+    let known = std::mem::take(&mut moves_in.known);
+    *moves_in = MovesIn { known, ..default() };
     let is_light = tier.level().is_light();
     if !here.is_empty() && here.iter().all(|(_, stray)| stray.is_light == is_light) {
         return;
     }
     here.iter().for_each(|(stray, _)| commands.entity(stray).despawn());
-    let seed = seeds.of(Behaviour::HomesOfStrays);
-    for home in shown(&town.0, seed, ground_of(&neighbours), is_light) {
+    if moves_in.known.is_empty() {
+        let seed = seeds.of(Behaviour::HomesOfStrays);
+        moves_in.known = numbered(&town.0, seed, ground_of(&neighbours));
+    }
+    for home in shown(&moves_in.known, is_light) {
         bring(&mut commands, &shape, &seeds, home, is_light);
     }
 }

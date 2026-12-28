@@ -13,6 +13,9 @@ a computer draws more on `low` than a phone does, and a browser draws the least.
 A browser on a computer counts as a browser. The code asks for the level, never for the tier:
 `QualityChoice::level` in `crates/game/src/show/quality.rs`.
 
+Another level closes the veil of `show/town_view/veil.rs`, and the ride waits behind it. It opens once the
+things are there and the graphics chip is ready to draw them. The chip gets 30 seconds at most.
+
 | Level | Anti-aliasing | Shadows | Shadow map | Cascades | Shadows reach | Street lamps lit at once | Bulbs of shops and stalls lit at once | Lamps of vehicles that light the road at once | Drops in each block of rain | Splashes and puffs of dust at once | Steps through the clouds |
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | Least | off | off | 1024 | 1 | - | 1 | 1 | 1 | 60 | 80 | 4 |

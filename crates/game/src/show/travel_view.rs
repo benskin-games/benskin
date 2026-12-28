@@ -92,7 +92,10 @@ fn draw(
     let (mut text, mut ink) = ahead.into_inner();
     ink.0.set_alpha(darkness);
     let language = language.map_or(Language::Fr, |spoken| spoken.0);
-    if let Journey::Leaves(gate, _) = journey {
+    if darkness == 0.0 {
+        // The next time, it may hide something else.
+        text.0.clear();
+    } else if let Journey::Leaves(gate, _) = journey {
         let words = words(town.0.region, gate.to, language);
         if text.0 != words {
             text.0 = words;
