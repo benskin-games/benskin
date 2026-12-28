@@ -60,11 +60,12 @@ fn bare_ground(in: VertexOutput, is_front: bool) -> PbrInput {
     let on_the_map = in.world_position.xz;
     let place = in_the_country(on_the_map);
     // A step of `place` between two pixels decides how fine the grain is, so this is no branch.
-@if(DULL)
+    // On a phone, the camera of the player asks for this filter on Medium only. It sees the whole ground there.
+@if(DULL && !SHADOW_FILTER_METHOD_HARDWARE_2X2)
     let earth = plain_ground(on_the_map, place, in.uv.x, in.uv.y);
-@if(!DULL)
+@if(!DULL || SHADOW_FILTER_METHOD_HARDWARE_2X2)
     let earth = ground(on_the_map, place, in.uv.x, in.uv.y);
-@if(!DULL)
+@if(!DULL || SHADOW_FILTER_METHOD_HARDWARE_2X2)
     pbr_input.N = tipped(pbr_input.N, in.world_position.xyz, earth.a);
     pbr_input.N = normalize(pbr_input.N + vec3(leans.x, 0.0, leans.y));
     pbr_input.material.perceptual_roughness *= rough;

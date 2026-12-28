@@ -6,7 +6,7 @@ use benskin_sim::quality::{Level, Platform, Quality, initial_tier};
 use bevy::{
     core_pipeline::core_3d::CORE_3D_DEPTH_FORMAT,
     ecs::system::SystemParam,
-    light::{CascadeShadowConfig, DirectionalLightShadowMap},
+    light::{CascadeShadowConfig, DirectionalLightShadowMap, ShadowFilteringMethod},
     prelude::*,
     render::{
         camera::MipBias,
@@ -37,6 +37,17 @@ impl QualityChoice {
     #[must_use]
     pub fn level(self) -> Level {
         self.tier.on(self.platform)
+    }
+
+    /// Whether the graphics chip works out a cheaper light for each pixel: `dull_light.rs`. A computer
+    /// that draws the same level as a phone can pay for the one of the engine.
+    pub(crate) fn has_cheaper_light(self) -> bool {
+        self.level().is_light() || self.has_cheaper_shadows()
+    }
+
+    /// Whether that light also looks for the sharp shadows of the sun, with one read of their map.
+    fn has_cheaper_shadows(self) -> bool {
+        self.platform == Platform::Phone && self.level() == Level::Medium
     }
 }
 
@@ -193,7 +204,12 @@ pub(crate) fn apply_quality(
             _ => settings.msaa_samples,
         };
         let finer = MipBias(TextureTier::of(choice.level()).mip_bias());
-        commands.entity(*camera).insert((Msaa::from_samples(samples), finer));
+        let edges = if choice.has_cheaper_shadows() {
+            ShadowFilteringMethod::Hardware2x2
+        } else {
+            ShadowFilteringMethod::default()
+        };
+        commands.entity(*camera).insert((Msaa::from_samples(samples), finer, edges));
     }
     if let Some(mut shadow_map) = shadow_map {
         shadow_map.size = settings.shadow_map_size;
@@ -225,6 +241,23 @@ mod tests {
         for level in Level::ALL {
             let wanted = level.settings().msaa_samples;
             assert_eq!(offered_samples(wanted, |samples| [1, 2, 4, 8].contains(&samples)), wanted);
+        }
+    }
+
+    #[test]
+    fn only_the_medium_level_of_a_phone_reads_a_shadow_once() {
+        for platform in Platform::ALL {
+            for tier in Quality::ALL {
+                let mut app = App::new();
+                app.insert_resource(QualityChoice { tier, platform });
+                app.add_systems(Update, apply_quality);
+                let camera = app.world_mut().spawn(Camera3d::default()).id();
+                app.update();
+                let edges = app.world().get::<ShadowFilteringMethod>(camera);
+                let reads_once = edges == Some(&ShadowFilteringMethod::Hardware2x2);
+                let is_it = platform == Platform::Phone && tier == Quality::Medium;
+                assert_eq!(reads_once, is_it, "{tier:?} on {platform:?}");
+            }
         }
     }
 }

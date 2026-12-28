@@ -42,7 +42,7 @@ fn repaint(
     assets: Res<AssetServer>,
     mut shaders: ResMut<Assets<Shader>>,
 ) {
-    let is_dull = choice.level().is_light();
+    let is_dull = choice.has_cheaper_light();
     if paints.is_empty() {
         let paths = [OF_THE_ENGINE].into_iter().chain(SHINING);
         let paint = |path| Paint { path, shader: assets.load(path), is_dull: None };

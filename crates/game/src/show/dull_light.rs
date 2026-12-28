@@ -33,7 +33,7 @@ impl Dull {
     }
 }
 
-/// Gives the weakest levels the cheaper light.
+/// Gives a phone the cheaper light, but not on its highest level.
 pub(crate) struct DullLightPlugin;
 
 impl Plugin for DullLightPlugin {
@@ -68,7 +68,7 @@ where
 {
     move |choice, all| {
         let Some(mut all) = all else { return };
-        let right = Dull(choice.level().is_light());
+        let right = Dull(choice.has_cheaper_light());
         let others = all.iter().filter(|(_, it)| Dull::from(&it.extension) != right);
         for id in others.map(|(id, _)| id).collect::<Vec<_>>() {
             if let Some(mut material) = all.get_mut(id) {
@@ -91,7 +91,7 @@ mod tests {
     };
 
     #[test]
-    fn only_the_low_level_of_a_phone_has_the_cheaper_light() {
+    fn the_low_and_the_medium_level_of_a_phone_have_the_cheaper_light() {
         let mut app = App::new();
         app.init_resource::<Assets<Wet>>()
             .init_resource::<Assets<Finished>>()
@@ -123,7 +123,7 @@ mod tests {
             lights[0].0
         };
         assert!(is_dull_on(Quality::Low, Platform::Phone));
-        assert!(!is_dull_on(Quality::Medium, Platform::Phone));
+        assert!(is_dull_on(Quality::Medium, Platform::Phone));
         assert!(!is_dull_on(Quality::High, Platform::Phone));
         assert!(!is_dull_on(Quality::Low, Platform::Computer));
     }

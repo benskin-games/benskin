@@ -43,6 +43,7 @@ use benskin_sim::{
 };
 use bevy::{
     asset::AssetMetaCheck,
+    audio::AudioPlugin,
     camera::visibility::NoFrustumCulling,
     prelude::*,
     render::view::screenshot::{Screenshot, save_to_disk},
@@ -204,7 +205,9 @@ fn showroom() -> Result<AppExit, Box<dyn std::error::Error>> {
                 }),
                 ..default()
             })
-            .set(AssetPlugin { meta_check: AssetMetaCheck::Never, ..default() }),
+            .set(AssetPlugin { meta_check: AssetMetaCheck::Never, ..default() })
+            // It makes no sound, and the engine would wait for the loudspeaker.
+            .disable::<AudioPlugin>(),
     )
     .add_plugins((
         SimulationPlugin,
