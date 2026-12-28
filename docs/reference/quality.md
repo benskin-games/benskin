@@ -193,9 +193,10 @@ drops and clouds live at once. The code is in `crates/game/src/show/puffs/wheels
 The bike of the player has 40 parts and about 40,000 triangles. Least and Light show a copy with the same
 parts and about 6,000 triangles. The game loads only the one that it shows.
 
-On Least and Light, another rider is a plain shape beyond 28 metres, or 18 with a goat.
-`figure.rs` makes these shapes: round people and bikes in one mesh each. With three clients, the clients keep
-their plain shapes up close, on a better bike.
+On Least and Light, another rider has no skeleton beyond 28 metres, or 18 with a goat. A still copy shows the
+same bike, the same people and the same load in one mesh: `rider_models/afar.rs`. It has about 1,900 triangles.
+With three clients, the still copy stands in for the models up close too. Until the models are loaded, `figure.rs`
+makes plain shapes: round people and bikes.
 
 The people, the animals and the handcart that cross the street are plain shapes
 beyond 40 metres. Nearer, light copies with about half the triangles show everyone but the goats and
