@@ -10,9 +10,10 @@ use benskin_sim::quality::Level;
 use bevy::{
     asset::{embedded_asset, load_embedded_asset},
     core_pipeline::{
-        Core3d,
+        Core3d, Core3dSystems,
         core_3d::{main_opaque_pass_3d, main_transparent_pass_3d},
     },
+    ecs::schedule::ScheduleCleanupPolicy,
     prelude::*,
     render::{
         Render, RenderApp, RenderStartup, RenderSystems,
@@ -28,6 +29,7 @@ use crate::{
 };
 
 mod draw;
+mod opaque;
 
 /// The camera of the player, while the shade shows.
 #[derive(Component, ExtractComponent, Debug, Clone, Copy, Default)]
@@ -61,6 +63,21 @@ impl Plugin for FoldsPlugin {
                 // Water, glass and glows lie over the shade.
                 draw::darken.after(main_opaque_pass_3d).before(main_transparent_pass_3d),
             );
+        paint_in_place_of_the_engine(render);
+    }
+}
+
+/// Takes the engine's system for opaque things out, and puts ours in its place.
+fn paint_in_place_of_the_engine(render: &mut SubApp) {
+    let only_the_system = ScheduleCleanupPolicy::RemoveSystemsOnly;
+    match render.remove_systems_in_set(Core3d, main_opaque_pass_3d, only_the_system) {
+        Ok(_) => {
+            render.add_systems(
+                Core3d,
+                opaque::paint_the_opaque.in_set(Core3dSystems::MainPass).before(draw::darken),
+            );
+        }
+        Err(error) => warn!("the engine keeps its own pass for opaque things: {error}"),
     }
 }
 

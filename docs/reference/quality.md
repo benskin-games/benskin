@@ -77,6 +77,9 @@ Little light reaches the ground under a table, the corner of two walls, or the e
 darkens such places: `show/folds.rs`. It reads how far away each pixel is, so it draws nothing a second
 time and costs the processor nothing. No other level has it.
 
+The engine joins the 8 edge samples of each pixel after every pass. `show/folds/opaque.rs` paints what hides
+things behind it, and leaves this join to the last pass. The picture stays the same.
+
 ## The cheaper light and ground of a phone
 
 On Light and Least, a cheaper light falls on the ground, the town and the plants: `show/dull_light.wesl`. It

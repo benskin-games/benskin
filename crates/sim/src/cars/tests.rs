@@ -1,8 +1,10 @@
 use super::*;
 use crate::{
-    map::{HALF_WIDTH, Map, Street},
+    clutter::clutter,
+    map::{HALF_WIDTH, Lot, Map, Street},
     riding::TOP_SPEED,
     slip::DRY,
+    water::Bridge,
 };
 use fastrand::Rng;
 
@@ -239,6 +241,28 @@ fn a_car_always_has_a_way_on_at_the_end_of_its_road() {
                     before = at;
                 }
                 assert!(turned > 0, "{:?}, lane {number}, seed {seed}", map.region);
+            }
+        }
+    }
+}
+
+/// A car waits for ever before a stall or the rail of a bridge that it cannot pass, and so does everybody
+/// behind it.
+#[test]
+fn every_car_has_room_along_its_whole_way() {
+    let widest = DRIVES.iter().map(|it| it.size().1 / 2.0).fold(0.0, f32::max);
+    for map in maps() {
+        let buildings = map.buildings().into_iter().map(|it| ("a building", it.area));
+        let stalls = clutter(&map).into_iter().map(|it| ("things on the road", it.area));
+        let rails = map.waters.bridges.iter().flat_map(Bridge::rails).map(|it| ("a rail", it));
+        let solid: Vec<_> = buildings.chain(stalls).chain(rails).collect();
+        for lane in lanes(&map) {
+            for along in (-4_000..4_000_i16).map(f32::from).filter(|it| lane.goes_on(*it)) {
+                let (at, ahead) = (lane.at(along), lane.ahead(along));
+                let car = Lot::around(at, (0.5, widest + BESIDE), ahead);
+                let near = solid.iter().filter(|(_, it)| it.distance(at.0, at.1) < 3.0);
+                let hit = near.into_iter().find(|(_, it)| it.overlaps(car));
+                assert!(hit.is_none(), "{:?}: {hit:?} at {at:?}", map.region);
             }
         }
     }

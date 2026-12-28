@@ -40,6 +40,7 @@ benskin-sim = { path = "crates/sim" }
 benskin-streaming = { path = "crates/streaming" }
 benskin-updater = { path = "crates/updater" }
 fastrand = "=2.3.0"
+rodio = { version = "=0.22.2", default-features = false, features = ["playback", "tracing"] }
 serde = { version = "=1.0.230", features = ["derive"] }
 sysinfo = { version = "=0.40.5", default-features = false, features = ["system"] }
 thiserror = "=2.0.21"

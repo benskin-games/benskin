@@ -22,7 +22,10 @@ use bevy::{
     },
 };
 
-use super::Folds;
+use super::{
+    Folds,
+    opaque::{SeeThrough, more_follows, paints_on},
+};
 
 /// How open each place is, then how far away it is, in metres.
 const OPEN_AND_FAR: TextureFormat = TextureFormat::Rg16Float;
@@ -191,6 +194,7 @@ pub(super) fn prepare_the_pictures(
 }
 
 type Seen = (
+    &'static ExtractedView,
     &'static ViewTarget,
     &'static ViewDepthStencilTexture,
     &'static ViewUniformOffset,
@@ -205,9 +209,11 @@ pub(super) fn darken(
     passes: Res<Passes>,
     cache: Res<PipelineCache>,
     uniforms: Res<ViewUniforms>,
+    see_through: Res<SeeThrough>,
     mut ctx: RenderContext,
 ) {
-    let (target, depth, offset, msaa, chosen, between, _): QueryItem<Seen> = view.into_inner();
+    let (extracted, target, depth, offset, msaa, chosen, between, _): QueryItem<Seen> =
+        view.into_inner();
     let ready = chosen.0.map(|id| cache.get_render_pipeline(id));
     let ([Some(distance), Some(measure), Some(smooth), Some(darken)], Some(uniform)) =
         (ready, uniforms.uniforms.binding())
@@ -231,7 +237,7 @@ pub(super) fn darken(
         (distance, other, onto(one)),
         (measure, one, onto(other)),
         (smooth, other, onto(one)),
-        (darken, one, target.get_color_attachment()),
+        (darken, one, paints_on(target, more_follows(extracted, &see_through))),
     ] {
         let entries = (uniform.clone(), &depth, &reads.default_view);
         let entries = BindGroupEntries::sequential(entries);

@@ -1,5 +1,9 @@
 use super::*;
-use crate::map::{HALF_WIDTH, Life};
+use crate::{
+    cars::lanes,
+    map::{HALF_WIDTH, Life},
+    region::Region,
+};
 
 /// The least free way that a bike needs beside a low wire.
 const FREE_WAY: f32 = 2.0;
@@ -104,4 +108,21 @@ fn a_line_comes_down_on_the_road_with_its_pole() {
     top[1] = 0.2;
     let down = hang(top, other, line.length);
     assert!(down.iter().filter(|it| it[1] < IN_THE_WAY).count() >= 3, "{down:?}");
+}
+
+#[test]
+fn no_low_wire_holds_up_the_cars() {
+    for region in Region::ALL {
+        let map = Map::of(region, 21);
+        let (network, lanes) = (Network::of(&map), lanes(&map));
+        for low in of_kind(&network, CableKind::Low) {
+            for [x, height, z] in points(&network, low) {
+                let is_over = lanes.iter().any(|it| it.locate((x, z)).1 < 1.5);
+                assert!(
+                    !is_over || height > 3.2,
+                    "{region:?}: {height} m over the cars at {x}, {z}"
+                );
+            }
+        }
+    }
 }
