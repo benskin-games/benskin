@@ -19,6 +19,7 @@ use super::{
     built::BuiltThing,
     far_groups::Tallest,
     far_mesh::{Joined, joined},
+    far_near::{Nearer, is_split},
     loading::Loading,
     near::AHEAD,
     veil::Veil,
@@ -108,6 +109,8 @@ pub(super) struct FarTowns {
     joining: Vec<Joining>,
     /// The level and the place where the last search found nothing to do. To search takes long.
     quiet: Option<(Level, IVec2)>,
+    /// Whether the parts have a second mesh without their houses.
+    are_split: bool,
 }
 
 impl Part {
@@ -146,6 +149,15 @@ impl FarTowns {
             for part in self.parts.values_mut().filter(|part| part.looks.contains(&look)) {
                 part.latest = now;
             }
+        }
+    }
+
+    /// Joins all parts again when the level asks for a second mesh, or no longer.
+    fn split(&mut self, are_split: bool) {
+        if std::mem::replace(&mut self.are_split, are_split) != are_split {
+            self.joining.clear();
+            let shown = self.parts.values_mut().filter_map(|part| part.shown.as_mut());
+            shown.for_each(|(_, real)| real.clear());
         }
     }
 
@@ -205,7 +217,7 @@ pub(super) fn join(
     mut meshes: ResMut<Assets<Mesh>>,
     (paint, mut veil): (Res<TownPaint>, ResMut<Veil>),
     (time, choice): (Res<Time<Real>>, Option<Res<QualityChoice>>),
-    camera: Query<&GlobalTransform, Eye>,
+    (camera, nearer): (Query<&GlobalTransform, Eye>, Query<&Nearer>),
 ) {
     let level = quality::now(choice);
     let eye = camera.iter().next().map_or(Vec2::ZERO, |eye| eye.translation().xz());
@@ -215,19 +227,24 @@ pub(super) fn join(
         loading.far_is_done = true;
         return;
     }
+    far.split(is_split(level));
     let mut still = Vec::new();
     for mut joining in std::mem::take(&mut far.joining) {
-        let Some((mesh, whole, tall)) = veil.go_on(&mut joining.steps) else {
+        let Some((mesh, whole, tall, others)) = veil.go_on(&mut joining.steps) else {
             still.push(joining);
             continue;
         };
         let Joining { region, real, .. } = joining;
         let Some(part) = far.parts.get_mut(&region) else { continue };
         let town = FarTown(region);
-        let shown = commands.spawn((
+        let others = others.map(|others| {
+            let mesh = others.map(|mesh| meshes.add(mesh));
+            Nearer::spawn(&mut commands, (FarTown(region), level), &part.things, mesh, &paint)
+        });
+        let mut shown = commands.spawn((
             Name::new("Far town"),
             far_range(&town, level),
-            (town, Tallest::of(&part.things), whole, tall),
+            (town, Tallest::of(&*part.things), whole, tall),
             Visibility::default(),
             Transform::from_translation(middle_of(region)),
             Mesh3d(meshes.add(mesh)),
@@ -235,7 +252,13 @@ pub(super) fn join(
             // Shadows only reach things that show a nearer look.
             NotShadowCaster,
         ));
+        if let Some(others) = others {
+            shown.insert(others);
+        }
         if let Some((old, _)) = part.shown.replace((shown.id(), real)) {
+            if let Ok(others) = nearer.get(old) {
+                others.despawn(&mut commands);
+            }
             commands.entity(old).despawn();
         }
     }
@@ -254,7 +277,7 @@ pub(super) fn join(
             part.looks.iter().filter_map(|look| Some((*look, far.from_afar.get(look)?.clone())));
         let known: HashMap<Look, Arc<Soup>> = known.collect();
         let real = known.keys().copied().collect();
-        let steps = Steps::start(joined(part.things.clone(), known));
+        let steps = Steps::start(joined(part.things.clone(), known, far.are_split));
         far.joining.push(Joining { region, real, steps });
     }
     loading.far_is_done = far.is_done(level, eye);
@@ -271,7 +294,9 @@ pub(super) fn joined_at_once(
     far.list(things);
     let parts = far.parts.into_iter();
     parts
-        .map(|(region, part)| (region, crate::work::now(joined(part.things, from_afar.clone())).0))
+        .map(|(region, part)| {
+            (region, crate::work::now(joined(part.things, from_afar.clone(), false)).0)
+        })
         .collect()
 }
 

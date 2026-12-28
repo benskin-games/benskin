@@ -30,6 +30,10 @@ The simple copy of a building is always drawn, also behind the full one. `soup/i
 sides up to 2 cm inside, because two faces at the same place flicker. A round part becomes a box, which
 goes in up to 4 cm. The choice of what shows from far comes first, so moving a part never drops one.
 
+A detailed building has windows and galleries that lie deeper than that, so its simple copy would hide them.
+On high on a computer, `town_view/far_near.rs` leaves the simple copies of the houses out, once a part of the
+map is within 280 m of the player and the models of all houses there are ready.
+
 ## Houses up close
 
 The files of the houses are simple, so that phones can draw them. From Medium up, the game adds the
