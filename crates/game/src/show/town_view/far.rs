@@ -226,15 +226,19 @@ pub(super) fn join(
         let Joining { region, real, .. } = joining;
         let Some(part) = far.parts.get_mut(&region) else { continue };
         let town = FarTown(region);
+        // The new mesh of a part goes on where the old one was, or its boxes would hide the houses for a moment.
+        let old = part.shown.as_ref().and_then(|(old, _)| nearer.get(*old).ok());
+        let is_near = old.is_some_and(|it| it.is_near);
         let others = others.map(|others| {
             let mesh = others.map(|mesh| meshes.add(mesh));
-            Nearer::spawn(&mut commands, (FarTown(region), level), &part.things, mesh, &paint)
+            let paint = (&*paint, is_near);
+            Nearer::spawn(&mut commands, (FarTown(region), level), &part.things, mesh, paint)
         });
         let mut shown = commands.spawn((
             Name::new("Far town"),
             far_range(&town, level),
             (town, Tallest::of(&*part.things), whole, tall),
-            Visibility::default(),
+            super::far_groups::shown(!is_near || others.is_none()),
             Transform::from_translation(middle_of(region)),
             Mesh3d(meshes.add(mesh)),
             MeshMaterial3d(paint.0.clone()),
@@ -291,6 +295,7 @@ pub(super) fn joined_at_once(
 #[cfg(test)]
 mod tests {
     use benskin_sim::map::BuildingKind;
+    use bevy::ecs::system::RunSystemOnce;
 
     use super::*;
 
@@ -342,5 +347,37 @@ mod tests {
         assert!(far.makes_room(HOUSE, HERE) && !far.makes_room(SHOP, HERE));
         // Nothing of the far town stands there.
         assert!(far.makes_room(SHOP, Some((4, 4))));
+    }
+
+    #[test]
+    fn a_part_that_is_joined_again_near_the_player_keeps_its_boxes_hidden() {
+        let mut app = App::new();
+        app.add_plugins(TaskPoolPlugin::default())
+            .init_resource::<Assets<Mesh>>()
+            .init_resource::<Assets<Image>>()
+            .init_resource::<Assets<StandardMaterial>>()
+            .add_plugins((crate::finish::FinishPlugin, crate::flora::FloraPlugin));
+        let world = app.world_mut();
+        world.init_resource::<Looks>();
+        world.init_resource::<Loading>();
+        world.init_resource::<Veil>();
+        world.init_resource::<Time<Real>>();
+        for is_near in [true, false] {
+            let without_houses = world.spawn(Visibility::Hidden).id();
+            let old = world.spawn(Nearer { without_houses: Some(without_houses), is_near }).id();
+            let mut far = town();
+            show(&mut far, &[HOUSE]);
+            far.parts.get_mut(&HERE).unwrap().shown.as_mut().unwrap().0 = old;
+            let steps = Steps::start(joined(Arc::default(), HashMap::new(), true));
+            far.joining.push(Joining { region: HERE, real: HashSet::new(), steps });
+            world.insert_resource(far);
+            while world.get_entity(old).is_ok() {
+                world.run_system_once(join).unwrap();
+                std::thread::sleep(std::time::Duration::from_millis(1));
+            }
+            let new = world.resource::<FarTowns>().parts[&HERE].shown.as_ref().unwrap().0;
+            assert_eq!(world.get::<Nearer>(new).unwrap().is_near, is_near);
+            assert_eq!(*world.get::<Visibility>(new).unwrap() == Visibility::Hidden, is_near);
+        }
     }
 }

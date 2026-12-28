@@ -42,18 +42,18 @@ pub(super) fn is_a_house(look: Look) -> bool {
 /// What a part of the map shows close to the player in the place of its own mesh, and whether it does now.
 #[derive(Component)]
 pub(super) struct Nearer {
-    without_houses: Option<Entity>,
+    pub(super) without_houses: Option<Entity>,
     pub(super) is_near: bool,
 }
 
 impl Nearer {
-    /// Shows this mesh later in the place of the whole one. Without a mesh, only houses stand there.
+    /// Shows this mesh in the place of the whole one, now or later. Without a mesh, only houses stand there.
     pub(super) fn spawn(
         commands: &mut Commands,
         (town, level): (FarTown, Level),
         things: &[BuiltThing],
         mesh: Option<Handle<Mesh>>,
-        paint: &TownPaint,
+        (paint, is_near): (&TownPaint, bool),
     ) -> Self {
         let others = things.iter().filter(|it| !is_a_house(it.look));
         let without_houses = mesh.map(|mesh| {
@@ -62,9 +62,9 @@ impl Nearer {
             let range = far_range(&town, level);
             let name = Name::new("Far town without its houses");
             let tallest = Tallest::of(others);
-            commands.spawn((name, town, range, tallest, place, look, Visibility::Hidden)).id()
+            commands.spawn((name, town, range, tallest, place, look, shown(is_near))).id()
         });
-        Self { without_houses, is_near: false }
+        Self { without_houses, is_near }
     }
 
     pub(super) fn despawn(&self, commands: &mut Commands) {
