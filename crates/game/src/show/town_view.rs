@@ -274,7 +274,7 @@ fn dress(
             crowns::put(look, &looks, level, thing);
             if let Some(mesh) = looks.patches.get(&look) {
                 thing.spawn((
-                    Lying { mesh: mesh.clone(), reach: patch_reach(look, level), moves: false },
+                    Lying { mesh: mesh.clone(), reach: patch_reach(look, level), moves: drives },
                     Streamed,
                     place * patch::raised(),
                 ));

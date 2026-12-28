@@ -279,8 +279,9 @@ fn drive(
         .map(|(at, velocity)| (at.z, velocity.z))
         .collect();
     let ground = footing.now();
-    for (entity, mut car, mut place, mut velocity, hears) in &mut cars {
-        let Some(lane) = car.lane.clone() else { continue };
+    // Each one only reads where the others were, so they can all look at once.
+    cars.par_iter_mut().for_each(|(entity, mut car, mut place, mut velocity, hears)| {
+        let Some(lane) = car.lane.clone() else { return };
         if let Some(seconds) = careful_for(hears, seconds) {
             car.driver.hears(seconds);
         }
@@ -324,7 +325,7 @@ fn drive(
         // The physics moves it there, so that a bike feels it.
         velocity.0 = (next.translation - at) / seconds;
         place.rotation = next.rotation;
-    }
+    });
 }
 
 /// A car on the main street, as those who cross see it: like a wide bike.
