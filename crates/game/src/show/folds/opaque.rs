@@ -60,26 +60,34 @@ pub(crate) fn paint_the_opaque(
     };
     let diagnostics = ctx.diagnostic_recorder();
     let diagnostics = diagnostics.as_deref();
-    let mut pass = ctx.begin_tracked_render_pass(RenderPassDescriptor {
-        label: Some("main_opaque_pass_3d"),
-        color_attachments: &[Some(paints_on(target, more_follows(view, &see_through)))],
-        depth_stencil_attachment: Some(depth.get_attachment(StoreOp::Store)),
-        ..default()
-    });
-    // The bench knows the pass by the engine's name.
-    let span = diagnostics.pass_span(&mut pass, "main_opaque_pass_3d");
-    if let Some(viewport) = camera.viewport.as_ref() {
-        pass.set_camera_viewport(viewport);
+    // The second time, the depth of all is known: so the least that a perfect order would shade.
+    let names: &[&'static str] = if crate::probe::without("order") {
+        &["first_time", "main_opaque_pass_3d"]
+    } else {
+        &["main_opaque_pass_3d"]
+    };
+    for &name in names {
+        let mut pass = ctx.begin_tracked_render_pass(RenderPassDescriptor {
+            label: Some(name),
+            color_attachments: &[Some(paints_on(target, more_follows(view, &see_through)))],
+            depth_stencil_attachment: Some(depth.get_attachment(StoreOp::Store)),
+            ..default()
+        });
+        // The bench knows the pass by the engine's name.
+        let span = diagnostics.pass_span(&mut pass, name);
+        if let Some(viewport) = camera.viewport.as_ref() {
+            pass.set_camera_viewport(viewport);
+        }
+        if !whole.is_empty()
+            && let Err(error) = whole.render(&mut pass, world, entity)
+        {
+            error!("the opaque things were not painted: {error:?}");
+        }
+        if !with_holes.is_empty()
+            && let Err(error) = with_holes.render(&mut pass, world, entity)
+        {
+            error!("the things with holes were not painted: {error:?}");
+        }
+        span.end(&mut pass);
     }
-    if !whole.is_empty()
-        && let Err(error) = whole.render(&mut pass, world, entity)
-    {
-        error!("the opaque things were not painted: {error:?}");
-    }
-    if !with_holes.is_empty()
-        && let Err(error) = with_holes.render(&mut pass, world, entity)
-    {
-        error!("the things with holes were not painted: {error:?}");
-    }
-    span.end(&mut pass);
 }
