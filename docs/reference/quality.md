@@ -22,7 +22,7 @@ things are there and the graphics chip is ready to draw them. The chip gets 30 s
 | Light | off | off | 1024 | 1 | - | 2 | 2 | 2 | 100 | 150 | 4 |
 | Medium | 2 samples | under a strong sun, and in the evening | 2048 | 2 | 25 m | 4 | 6 | 5 | 170 | 250 | 8 |
 | Strong | 4 samples | under a strong sun, and in the evening | 4096 | 4 | 50 m | 6 | 10 | 7 | 260 | 400 | 14 |
-| Full | 8 samples | on every dry day | 4096 | 4, or 2 without a strong sun | 150 m, or 60 m without a strong sun | 10 | 16 | 8 | 380 | 600 | 24 |
+| Full | 4 samples | on every dry day | 4096 | 4, or 2 without a strong sun | 150 m, or 60 m without a strong sun | 10 | 16 | 8 | 380 | 600 | 24 |
 
 Some graphics chips do not offer 2 samples: Medium then turns
 anti-aliasing off. Where a chip does not offer 8, Full takes 4.
@@ -77,7 +77,7 @@ Little light reaches the ground under a table, the corner of two walls, or the e
 darkens such places: `show/folds.rs`. It reads how far away each pixel is, so it draws nothing a second
 time and costs the processor nothing. No other level has it.
 
-The engine joins the 8 edge samples of each pixel after every pass. `show/folds/opaque.rs` paints what hides
+The engine joins the 4 edge samples of each pixel after every pass. `show/folds/opaque.rs` paints what hides
 things behind it, and leaves this join to the last pass. The picture stays the same.
 
 ## The cheaper light and ground of a phone

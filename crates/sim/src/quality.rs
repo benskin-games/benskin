@@ -238,7 +238,8 @@ impl Level {
                 everyday_shadow_distance: None,
             },
             Self::Full => RenderSettings {
-                msaa_samples: 8,
+                // With 8, a frame takes 0.5 ms longer on an RTX 4070, and a still picture looks the same.
+                msaa_samples: 4,
                 shadow_distance: 150,
                 street_lamps: 10,
                 bulbs: 16,
