@@ -215,7 +215,7 @@ pub(crate) fn light_the_street(
     for (mut light, mut place, mut visibility, is_scattered) in &mut suns {
         let hard = if has_shadows { strength } else { 1.0 };
         let share = if is_scattered { 1.0 - hard } else { hard };
-        let shadows = has_shadows && !is_scattered;
+        let shadows = has_shadows && !is_scattered && !crate::probe::without("shadows");
         light.color = hour.sun.into();
         light.illuminance = hour.illuminance() * air.through(&hour) * share;
         place.look_to(turn * -hour.to_the_sun, Vec3::Y);

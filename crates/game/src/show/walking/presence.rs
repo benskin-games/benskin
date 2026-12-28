@@ -25,6 +25,14 @@ const LEAVES_LATE: f32 = 20.0;
 #[derive(Component)]
 pub(super) struct Away;
 
+/// Probe: `BENSKIN_REACH` in metres.
+fn full_reach() -> f32 {
+    static REACH: std::sync::OnceLock<f32> = std::sync::OnceLock::new();
+    *REACH.get_or_init(|| {
+        std::env::var("BENSKIN_REACH").ok().and_then(|it| it.parse().ok()).unwrap_or(f32::INFINITY)
+    })
+}
+
 /// Up to how far from the camera a body has its models, in metres. `near` is how far the lowest level
 /// draws them.
 fn reach(level: Level, near: f32) -> f32 {
@@ -32,7 +40,7 @@ fn reach(level: Level, near: f32) -> f32 {
         Level::Least | Level::Light => 0.0,
         Level::Medium => 120.0,
         Level::Strong => 200.0,
-        Level::Full => f32::INFINITY,
+        Level::Full => full_reach(),
     };
     seen.max(near + COMES_EARLY)
 }

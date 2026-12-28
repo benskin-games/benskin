@@ -43,16 +43,16 @@ type Seen = (
 );
 
 /// The game has no sky box, so this one leaves out what the engine's system does for it.
-pub(super) fn paint_the_opaque(
+pub(crate) fn paint_the_opaque(
     world: &World,
-    view: ViewQuery<Seen>,
+    view: ViewQuery<(Seen, Has<super::Folds>)>,
     whole: Res<ViewBinnedRenderPhases<Opaque3d>>,
     with_holes: Res<ViewBinnedRenderPhases<AlphaMask3d>>,
     see_through: Res<SeeThrough>,
     mut ctx: RenderContext,
 ) {
     let entity = view.entity();
-    let (camera, view, target, depth): QueryItem<Seen> = view.into_inner();
+    let ((camera, view, target, depth), is_the_player): (QueryItem<Seen>, bool) = view.into_inner();
     let (Some(whole), Some(with_holes)) =
         (whole.get(&view.retained_view_entity), with_holes.get(&view.retained_view_entity))
     else {
@@ -60,26 +60,64 @@ pub(super) fn paint_the_opaque(
     };
     let diagnostics = ctx.diagnostic_recorder();
     let diagnostics = diagnostics.as_deref();
-    let mut pass = ctx.begin_tracked_render_pass(RenderPassDescriptor {
-        label: Some("main_opaque_pass_3d"),
-        color_attachments: &[Some(paints_on(target, more_follows(view, &see_through)))],
-        depth_stencil_attachment: Some(depth.get_attachment(StoreOp::Store)),
-        ..default()
+    // The second time, the depth of all is known: so the least that a perfect order would shade.
+    let names: &[&'static str] = if crate::probe::without("order") {
+        &["first_time", "main_opaque_pass_3d"]
+    } else if is_the_player {
+        &["main_opaque_pass_3d"]
+    } else {
+        &["small_opaque"]
+    };
+    let joins = !more_follows(view, &see_through);
+    let whole_span = is_the_player.then(|| {
+        diagnostics.time_span(ctx.command_encoder(), if joins { "around and join" } else { "around" })
     });
-    // The bench knows the pass by the engine's name.
-    let span = diagnostics.pass_span(&mut pass, "main_opaque_pass_3d");
-    if let Some(viewport) = camera.viewport.as_ref() {
-        pass.set_camera_viewport(viewport);
+    for &name in names {
+        let mut pass = ctx.begin_tracked_render_pass(RenderPassDescriptor {
+            label: Some(name),
+            color_attachments: &[Some(paints_on(target, more_follows(view, &see_through)))],
+            depth_stencil_attachment: Some(depth.get_attachment(StoreOp::Store)),
+            ..default()
+        });
+        // The bench knows the pass by the engine's name.
+        let span = diagnostics.pass_span(&mut pass, name);
+        if let Some(viewport) = camera.viewport.as_ref() {
+            pass.set_camera_viewport(viewport);
+        }
+        if !whole.is_empty()
+            && let Err(error) = whole.render(&mut pass, world, entity)
+        {
+            error!("the opaque things were not painted: {error:?}");
+        }
+        if !with_holes.is_empty()
+            && let Err(error) = with_holes.render(&mut pass, world, entity)
+        {
+            error!("the things with holes were not painted: {error:?}");
+        }
+        span.end(&mut pass);
     }
-    if !whole.is_empty()
-        && let Err(error) = whole.render(&mut pass, world, entity)
-    {
-        error!("the opaque things were not painted: {error:?}");
+    if let Some(span) = whole_span {
+        span.end(ctx.command_encoder());
     }
-    if !with_holes.is_empty()
-        && let Err(error) = with_holes.render(&mut pass, world, entity)
-    {
-        error!("the things with holes were not painted: {error:?}");
+    if is_the_player && crate::probe::without("empty") {
+        for (name, has_colour, has_depth, joins) in [
+            ("empty: nothing", false, false, false),
+            ("empty: colour", true, false, false),
+            ("empty: depth", false, true, false),
+            ("empty: both", true, true, false),
+            ("empty: colour and join", true, false, true),
+        ] {
+            let span = diagnostics.time_span(ctx.command_encoder(), name);
+            if has_colour || has_depth {
+                let colour = [Some(paints_on(target, !joins))];
+                ctx.command_encoder().begin_render_pass(&RenderPassDescriptor {
+                    label: Some(name),
+                    color_attachments: if has_colour { &colour } else { &[] },
+                    depth_stencil_attachment: has_depth.then(|| depth.get_attachment(StoreOp::Store)),
+                    ..default()
+                });
+            }
+            span.end(ctx.command_encoder());
+        }
     }
-    span.end(&mut pass);
 }
