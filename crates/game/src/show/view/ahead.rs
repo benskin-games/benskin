@@ -11,6 +11,7 @@ use super::{
 };
 use crate::{
     ground::{Shape, Stretch},
+    measured::measured,
     mirror::{Eye, not_mirrored},
     quality::QualityChoice,
     work::Work,
@@ -126,7 +127,7 @@ pub(super) fn shape_the_roads_ahead(
             if is_wanted {
                 let (relief, pieces) = (shape.0.within(&stretch.area()), stretch.pieces.clone());
                 let middle = stretch.area().middle();
-                let work = Work::start(move || shaped_mesh(&relief, &pieces, middle));
+                let work = Work::start(move || measured(shaped_mesh(&relief, &pieces, middle)));
                 commands.entity(entity).insert(Ahead::Shaping(work));
             }
             continue;

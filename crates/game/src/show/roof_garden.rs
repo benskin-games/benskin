@@ -16,6 +16,7 @@ use fastrand::Rng;
 use crate::{
     flora::{Detail, Net, OnRoof, PlantPaint, RoofNursery, RoofPlants},
     ground::Town,
+    measured::measured,
     mirror::{Eye, not_mirrored},
     quality::{self, QualityChoice},
     soup::Top,
@@ -258,7 +259,8 @@ fn plant(
     let Some((square, houses)) = next else { return };
     let (names, roofs): (Houses, Vec<Roof>) = houses.into_iter().unzip();
     let nursery = nursery.clone();
-    let work = Work::start(move || grown(&roofs, middle(square), reach, &nursery).mesh());
+    let work =
+        Work::start(move || grown(&roofs, middle(square), reach, &nursery).mesh().map(measured));
     gardens.growing = Some((square, names, work));
 }
 

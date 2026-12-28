@@ -66,6 +66,7 @@ pub(crate) mod landmark_look;
 pub mod lens_drops;
 pub(crate) mod limb;
 pub(crate) mod lingers;
+pub(crate) mod measured;
 pub mod mini_map;
 pub mod minister_view;
 pub(crate) mod ministry_look;

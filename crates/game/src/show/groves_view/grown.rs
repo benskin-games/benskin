@@ -17,6 +17,7 @@ use super::{
 use crate::{
     flora::{Copse, Net, Nursery, Seen, Span, holds},
     ground::Piece,
+    measured::measured,
     view::SeenGround,
 };
 
@@ -144,7 +145,7 @@ impl Soil {
         let ring = &rings[number];
         let parts = copses.into_iter().enumerate().filter_map(|(number, copse)| {
             let bytes = copse.bytes();
-            Some(Part { mesh: copse.mesh()?, kind: ring.kind_of(number), bytes })
+            Some(Part { mesh: measured(copse.mesh()?), kind: ring.kind_of(number), bytes })
         });
         Grown { parts: parts.collect(), share, next }
     }
