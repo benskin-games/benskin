@@ -132,7 +132,9 @@ pub(super) fn step(
         };
         let Some(ready) = models.ready.get(model) else { continue };
         let Some(&movement) = ready.movements.get(name) else { continue };
-        if player.all_paused() {
+        // Whoever just came has their graph already. One made in this same frame, when the level changes,
+        // would not move them before the next.
+        if shown.rests {
             player.resume_all();
             shown.rests = false;
             commands.entity(bones).try_insert(AnimationGraphHandle(ready.graph.clone()));

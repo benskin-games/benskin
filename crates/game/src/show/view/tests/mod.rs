@@ -52,6 +52,7 @@ use crate::{
 
 mod ahead;
 mod colours;
+mod far_look;
 mod input;
 mod light;
 mod seen;

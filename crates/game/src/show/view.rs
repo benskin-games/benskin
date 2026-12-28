@@ -43,6 +43,7 @@ mod ahead;
 mod blocks;
 mod camera;
 mod dressing;
+mod far_look;
 mod ground_mesh;
 mod hanging_edge;
 mod input;
@@ -57,7 +58,8 @@ mod smooth_ground;
 use ahead::{see_as_far_as_the_level, shape_the_roads_ahead};
 pub(crate) use camera::follow;
 use camera::{look_around, spawn_camera};
-use dressing::{dress_the_ground, dress_the_map, join_the_far_look, prepare_the_ground};
+use dressing::{dress_the_ground, dress_the_map, prepare_the_ground};
+use far_look::join_the_far_look;
 pub(crate) use ground_mesh::{earth_mesh, hill_slope, show_slope};
 pub(crate) use hanging_edge::{curved_borders, hang};
 #[cfg(test)]

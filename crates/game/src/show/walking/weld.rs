@@ -9,9 +9,20 @@ use bevy::{
 
 /// How many steps of the grid the longest side of a body has. A step is about 6 cm for a person.
 const STEPS: f32 = 28.0;
+/// The same for a still copy, which is only seen farther away. A step is about 9 cm.
+const STEPS_WHEN_STILL: f32 = 20.0;
 
 /// A copy of this mesh with fewer triangles, or `None` when its points cannot be read.
 pub(super) fn welded(mesh: &Mesh) -> Option<Mesh> {
+    welded_on(mesh, STEPS)
+}
+
+/// The same with even fewer, to stand still far away.
+pub(super) fn welded_for_a_still(mesh: &Mesh) -> Option<Mesh> {
+    welded_on(mesh, STEPS_WHEN_STILL)
+}
+
+fn welded_on(mesh: &Mesh, steps: f32) -> Option<Mesh> {
     let points: Vec<Vec3> = mesh
         .attribute(Mesh::ATTRIBUTE_POSITION)?
         .as_float3()?
@@ -21,7 +32,7 @@ pub(super) fn welded(mesh: &Mesh) -> Option<Mesh> {
     let order: Vec<usize> = mesh.indices()?.iter().collect();
     let low = points.iter().copied().reduce(Vec3::min)?;
     let high = points.iter().copied().reduce(Vec3::max)?;
-    let step = (high - low).max_element() / STEPS;
+    let step = (high - low).max_element() / steps;
     if step <= 0.0 {
         return None;
     }

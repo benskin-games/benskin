@@ -86,7 +86,7 @@ fn settle(app: &mut App, reach: Reach) {
     }
 }
 
-fn put_the_bike(app: &mut App, at: Vec2) {
+pub(super) fn put_the_bike(app: &mut App, at: Vec2) {
     let height = app.world().resource::<Shape>().0.height(at.x, at.y) + 0.6;
     let world = app.world_mut();
     let mut bikes = world.query_filtered::<&mut Transform, With<Bike>>();
