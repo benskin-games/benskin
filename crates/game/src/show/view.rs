@@ -123,6 +123,7 @@ impl Plugin for ViewPlugin {
             .add_plugins(StreamingPlugin::<StandardMaterial>::new(TextureTier::Low.config()))
             .init_resource::<CameraLook>()
             .init_resource::<Making>()
+            .init_resource::<far_look::Memory>()
             .init_resource::<CameraMode>()
             .init_resource::<LookInput>()
             .init_resource::<LookSettings>()
