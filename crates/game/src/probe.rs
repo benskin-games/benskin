@@ -22,6 +22,15 @@ pub struct PassesPlugin;
 impl bevy::prelude::Plugin for PassesPlugin {
     fn build(&self, app: &mut bevy::prelude::App) {
         app.init_resource::<Sums>().add_systems(bevy::prelude::Last, add_up);
+        // The processor sorts the lamps into the picture, as on a phone.
+        if without("gpu-clusters") {
+            app.add_systems(
+                bevy::prelude::Startup,
+                |mut settings: bevy::prelude::ResMut<bevy::light::cluster::GlobalClusterSettings>| {
+                    settings.gpu_clustering = None;
+                },
+            );
+        }
     }
 
     fn finish(&self, app: &mut bevy::prelude::App) {
