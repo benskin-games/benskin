@@ -20,6 +20,7 @@ pub mod camera;
 pub mod cars_view;
 pub(crate) mod chair;
 pub mod chase_view;
+pub(crate) mod chip;
 pub mod climbing_view;
 pub mod coats;
 pub mod counter_page;

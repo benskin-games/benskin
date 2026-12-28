@@ -3,6 +3,7 @@
 
 use super::{Cable, CableKind, End, IN_THE_WAY, Network, POINTS, Pole, apart, hang, length};
 use crate::{
+    cars::{LINE, lanes},
     clutter::{Clutter, clutter},
     map::{
         Building, BuildingKind, HALF_WIDTH, Life, Lot, Map, Object, ObjectKind, POLE_ASIDE, Street,
@@ -42,7 +43,7 @@ const LOW_FROM_GOODS: f32 = 9.0;
 /// How far from the middle of the road a low wire is in the way, and where it is not: a bike needs two
 /// metres beside it.
 const CLOSED_AND_FREE: [f32; 2] = [-1.5, HALF_WIDTH - 1.0];
-/// The kinds of streets where people pull a wire over the road. No car drives there.
+/// The kinds of streets where people pull a wire over the road, where no car drives.
 const PULL_THEIR_OWN: [Life; 8] = [
     Life::OldHomes,
     Life::NewHomes,
@@ -212,6 +213,8 @@ impl<'a> Around<'a> {
     /// The wires that people pulled over the street, low enough to be in the way.
     fn low_wires(&self, network: &mut Network) {
         let crossings = self.map.crossings();
+        let lanes = lanes(self.map);
+        let has_cars = |at: Point| lanes.iter().any(|it| it.locate(at).1 < LINE + 1.0);
         let mut middles: Vec<Point> = Vec::new();
         for (from, pole) in network.poles.iter().enumerate() {
             let Some((street, _)) = self.street_of(pole) else { continue };
@@ -219,7 +222,8 @@ impl<'a> Around<'a> {
             let is_free = PULL_THEIR_OWN.contains(&street.life)
                 && !street.main
                 && crossings.iter().all(|it| between(*it, middle) >= LOW_FREE.0)
-                && middles.iter().all(|it| between(*it, middle) >= LOW_FREE.1);
+                && middles.iter().all(|it| between(*it, middle) >= LOW_FREE.1)
+                && !has_cars(middle);
             if !is_free {
                 continue;
             }

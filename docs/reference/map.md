@@ -370,6 +370,10 @@ Taxis, minibuses, cars, a pickup, a truck and tricycles drive slowly on the main
 street, the avenues, and the open roads that go on from them. The [quality level](quality.md) sets
 how many. At the end of its road, a car slows down and turns into the next road, or turns around.
 
+No car drives through a market street, because its stalls stand on the road. On a stone bridge, the cars go nearer
+to the middle, so that a truck passes the rails. A driver stops only for what stands on the way of the car. When
+two cars block each other for 4 seconds, one of them goes on through the other one.
+
 The player never sees a car come or go. A car appears 155 metres from the bike and goes away at 180
 metres, but only behind a house or something else that hides it. In the open, it appears at 255
 metres and goes away at 265 metres. The picture shows no car beyond 250 metres. At the start of a
