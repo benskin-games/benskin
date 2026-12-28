@@ -203,6 +203,12 @@ pub(crate) fn apply_quality(
             }),
             _ => settings.msaa_samples,
         };
+        let samples = [(4, "samples8"), (2, "samples4"), (1, "samples2")].into_iter().fold(
+            samples,
+            |now, (most, name)| {
+                if crate::probe::without(name) { now.min(most) } else { now }
+            },
+        );
         let finer = MipBias(TextureTier::of(choice.level()).mip_bias());
         let edges = if choice.has_cheaper_shadows() {
             ShadowFilteringMethod::Hardware2x2

@@ -28,13 +28,13 @@ use crate::{
     quality::{self, QualityChoice},
 };
 
-mod draw;
-mod opaque;
+pub(crate) mod draw;
+pub(crate) mod opaque;
 
 /// The camera of the player, while the shade shows.
 #[derive(Component, ExtractComponent, Debug, Clone, Copy, Default)]
 #[extract_app(RenderApp)]
-struct Folds;
+pub(crate) struct Folds;
 
 /// Darkens the folds of the picture.
 pub(crate) struct FoldsPlugin;

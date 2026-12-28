@@ -43,7 +43,7 @@ type Seen = (
 );
 
 /// The game has no sky box, so this one leaves out what the engine's system does for it.
-pub(super) fn paint_the_opaque(
+pub(crate) fn paint_the_opaque(
     world: &World,
     view: ViewQuery<Seen>,
     whole: Res<ViewBinnedRenderPhases<Opaque3d>>,
