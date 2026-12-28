@@ -12,8 +12,10 @@ use super::{
 };
 use crate::{
     finish::TownPaint,
-    mirror::Eye,
+    mirror::{Eye, only_mirrored},
+    mirror_copies::{Mirrored, WaterCopy},
     quality::{self, QualityChoice},
+    soup::Soup,
 };
 
 /// So many parts of the map, along each side, share one mesh.
@@ -21,6 +23,10 @@ const SIDE: i32 = 2;
 /// A group shows as one mesh from this far on, in metres, and until it is this near. All of it shows
 /// there without any fading, so nobody sees the change.
 const JOINED: (f32, f32) = (300.0, 270.0);
+
+/// From this height, a thing in a group is large enough for the water and for the mirrors of the bike, in
+/// metres. A lower one is too small in them from [`JOINED`] on: see `mirror::SMALLEST`.
+const TALL: f32 = 9.5;
 
 /// The mesh of one part before anything in it broke.
 #[derive(Component)]
@@ -33,8 +39,26 @@ pub(crate) struct Tallest(pub(crate) f32);
 
 impl Tallest {
     pub(super) fn of(things: &[BuiltThing]) -> Self {
-        let height = |thing: &BuiltThing| thing.look.size().y * thing.place.scale.y;
         Self(things.iter().map(height).fold(0.0, f32::max))
+    }
+}
+
+fn height(thing: &BuiltThing) -> f32 {
+    thing.look.size().y * thing.place.scale.y
+}
+
+pub(super) fn is_tall(thing: &BuiltThing) -> bool {
+    height(thing) > TALL
+}
+
+/// The tall things of a part in a mesh of their own. The water shows only these of a group, or one tower
+/// would bring hundreds of low houses with it.
+#[derive(Component, Default)]
+pub(super) struct Tall(Option<Mesh>);
+
+impl Tall {
+    pub(super) fn of(things: &Soup) -> Self {
+        Self((things.len() > 0).then(|| things.mesh_with_faces()))
     }
 }
 
@@ -79,6 +103,7 @@ pub(super) fn join_the_parts(
     mut parts: Parts,
     shown: Query<(Entity, &Together)>,
     heights: Query<&Tallest>,
+    tall: Query<(&FarTown, &Tall)>,
 ) {
     let level = quality::now(choice);
     let mut groups: BTreeMap<(i32, i32), Vec<Entity>> = BTreeMap::new();
@@ -107,20 +132,16 @@ pub(super) fn join_the_parts(
         let whole: Vec<(Region, &Arc<Mesh>)> = these.iter().filter_map(of).collect();
         let middle =
             whole.iter().map(|(region, _)| middle_of(*region)).sum::<Vec3>() / whole.len() as f32;
-        let moved = whole
-            .iter()
-            .map(|(region, mesh)| Mesh::clone(mesh).translated_by(middle_of(*region) - middle));
-        let joined = moved.reduce(|mut all, mesh| {
-            // All of them have the same attributes, so this cannot fail.
-            let _ = all.merge(&mesh);
-            all
-        });
+        let joined = in_one(whole.iter().map(|(region, mesh)| (*region, &***mesh)), middle);
         let (Some(joined), Some((region, _))) = (joined, whole.first()) else { continue };
+        let tall = tall.iter_many(&these).flatten();
+        let tall = in_one(tall.filter_map(|(town, tall)| Some((town.0, tall.0.as_ref()?))), middle);
         let town = FarTown(*region);
         let tallest = heights.iter_many(&these).flatten().map(|it| it.0).fold(0.0, f32::max);
-        commands.spawn((
+        let range = far_range(&town, level);
+        let mut group = commands.spawn((
             Name::new("Far town together"),
-            far_range(&town, level),
+            range.clone(),
             (town, Tallest(tallest), Together(these)),
             Transform::from_translation(middle),
             Mesh3d(meshes.add(joined)),
@@ -128,7 +149,23 @@ pub(super) fn join_the_parts(
             NotShadowCaster,
             Visibility::Hidden,
         ));
+        if let Some(tall) = tall {
+            let look = (Mesh3d(meshes.add(tall)), MeshMaterial3d(paint.0.clone()), NotShadowCaster);
+            let copy = (Name::new("Tall houses in the water"), WaterCopy, only_mirrored());
+            let copy = group.commands().spawn((copy, range, Tallest(tallest), look)).id();
+            group.add_child(copy).insert(Mirrored(Some(copy)));
+        }
     }
+}
+
+/// These meshes in one, around this middle.
+fn in_one<'a>(parts: impl Iterator<Item = (Region, &'a Mesh)>, middle: Vec3) -> Option<Mesh> {
+    let moved = parts.map(|(region, mesh)| mesh.clone().translated_by(middle_of(region) - middle));
+    moved.reduce(|mut all, mesh| {
+        // All of them have the same attributes, so this cannot fail.
+        let _ = all.merge(&mesh);
+        all
+    })
 }
 
 fn show(parts: &mut Parts, part: Entity, is_shown: bool) {
@@ -232,6 +269,30 @@ mod tests {
         world.run_system_once(join_the_parts).unwrap();
         world.resource_mut::<QualityChoice>().platform = Platform::Phone;
         assert_eq!(counts(&mut world), (4 * 12, 4));
+    }
+
+    #[test]
+    fn the_water_shows_only_the_tall_houses_of_a_group() {
+        let mut world = World::new();
+        world.init_resource::<Assets<Mesh>>();
+        world.insert_resource(TownPaint(Handle::default()));
+        let computer = QualityChoice { tier: Quality::Low, platform: Platform::Computer };
+        world.insert_resource(computer);
+        let [low, high] = [Some((0, 0)), Some((1, 0))].map(|it| part(&mut world, it));
+        let tower = Mesh::from(Cuboid::new(9.0, 58.0, 9.0));
+        world.entity_mut(low).insert((Tallest(5.0), Tall::default()));
+        world.entity_mut(high).insert((Tallest(58.0), Tall(Some(tower))));
+        world.run_system_once(join_the_parts).unwrap();
+        let mut groups = world.query_filtered::<(&Mesh3d, &Mirrored), With<Together>>();
+        let (all, copy) = groups.single(&world).unwrap();
+        let copy = copy.0.unwrap();
+        let triangles = |mesh: &Mesh3d| {
+            let mesh = world.resource::<Assets<Mesh>>().get(&mesh.0).unwrap();
+            mesh.indices().unwrap().len() / 3
+        };
+        assert_eq!((triangles(all), triangles(world.get(copy).unwrap())), (2 * 12, 12));
+        assert_eq!(world.get(copy), Some(&Tallest(58.0)));
+        assert_eq!(world.get(copy), Some(&only_mirrored()));
     }
 
     #[test]
