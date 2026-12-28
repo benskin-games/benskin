@@ -62,8 +62,8 @@ fn most_for(choice: QualityChoice, sharpness: Sharpness, screen: UVec2) -> Optio
 /// How many pixels the short side of the picture has at most. `None` where it fills the screen.
 fn short_side_on(choice: QualityChoice) -> Option<u32> {
     match (choice.platform, choice.tier) {
-        (Platform::Phone, Quality::Low) => Some(720),
-        (Platform::Phone, Quality::Medium) => Some(900),
+        // The pixels are what a phone waits for on medium too.
+        (Platform::Phone, Quality::Low | Quality::Medium) => Some(720),
         _ => None,
     }
 }

@@ -122,7 +122,7 @@ fn fruit(model: &str) -> Option<Fruit> {
 pub(super) enum Copy {
     /// With the detail that only the game knows: see `dress_of`. The food is a mesh of its own.
     Whole,
-    /// The light copy of each model that has one.
+    /// The light copy of each model that has one, with painted windows.
     Light,
     /// The same without the food.
     LightWithoutFood,
@@ -177,8 +177,9 @@ pub(super) fn soup_of(look: Look, models: &HashMap<&'static str, Soup>, copy: Co
                 let paints = iron_of(name);
                 let of_iron = (!paints.is_empty()).then(|| model.of_iron(paints));
                 let model = of_iron.as_ref().unwrap_or(model);
-                match dress_of(name).filter(|_| copy == Copy::Whole) {
-                    Some(dress) => soup.add(&model.dressed(dress), place),
+                match dress_of(name) {
+                    Some(dress) if copy == Copy::Whole => soup.add(&model.dressed(dress), place),
+                    Some(dress) => soup.add(&model.painted(dress), place),
                     None => soup.add(model, place),
                 }
             }

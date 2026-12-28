@@ -121,11 +121,9 @@ pub(super) fn add(
 ) -> Vec<Opening> {
     let mut openings = Vec::new();
     for slab in slabs {
-        let Some(mut it) = opening(slab, middle) else { continue };
-        let (width, height) = (2.0 * it.half.x, 2.0 * it.half.y);
-        let is_tall = height > 1.8;
-        if slab.is_dark() {
-            if (0.7..1.7).contains(&width) && is_tall && height < 2.8 {
+        let Some((what, mut it)) = found(slab, slabs, middle) else { continue };
+        match what {
+            Found::Doorway => {
                 it.kind = Kind::Door;
                 add_door_frame(new, &it);
                 if slab.foot() < 1.0
@@ -135,30 +133,69 @@ pub(super) fn add(
                 } else if panes == Panes::Sliding {
                     add_panes(new, &it, panes);
                 }
-                openings.push(it);
-            } else if (0.4..2.6).contains(&width) && (0.4..1.8).contains(&height) {
+            }
+            Found::Window => {
                 add_window(new, &it, panes);
-                let is_free = !slabs.iter().any(|other| is_a_bar_of(other, &it));
-                if dress.has_grilles || !is_free {
+                if dress.has_grilles || has_bars(&it, slabs) {
                     add_grille(new, &it);
                 }
                 if dress.is_masonry {
                     add_hood(new, &it);
                 }
-                openings.push(it);
             }
-        } else if is_a_leaf(slab, &it) && !is_washing(slab, slabs) {
-            it.kind = Kind::Leaf;
-            add_slats(new, &it, slab);
-            openings.push(it);
-        } else if (0.78..1.6).contains(&width) && is_tall && height < 2.7 {
-            it.kind = Kind::Door;
-            add_door_frame(new, &it);
-            add_handle(new, &it);
-            openings.push(it);
+            Found::Leaf => {
+                it.kind = Kind::Leaf;
+                add_slats(new, &it, slab);
+            }
+            Found::Door => {
+                it.kind = Kind::Door;
+                add_door_frame(new, &it);
+                add_handle(new, &it);
+            }
         }
+        openings.push(it);
     }
     openings
+}
+
+/// What a part of a house turns out to be.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Found {
+    /// A dark one: open, or closed with glass.
+    Doorway,
+    Window,
+    /// One leaf of a shutter.
+    Leaf,
+    /// A painted one.
+    Door,
+}
+
+/// What this part closes or opens, if it does.
+pub(super) fn found(slab: &Slab, slabs: &[Slab], middle: Vec3) -> Option<(Found, Opening)> {
+    let it = opening(slab, middle)?;
+    let (width, height) = (2.0 * it.half.x, 2.0 * it.half.y);
+    let is_tall = height > 1.8;
+    let what = if slab.is_dark() {
+        if (0.7..1.7).contains(&width) && is_tall && height < 2.8 {
+            Found::Doorway
+        } else if (0.4..2.6).contains(&width) && (0.4..1.8).contains(&height) {
+            Found::Window
+        } else {
+            return None;
+        }
+    } else if is_a_leaf(slab, &it) && !is_washing(slab, slabs) {
+        Found::Leaf
+    } else if (0.78..1.6).contains(&width) && is_tall && height < 2.7 {
+        Found::Door
+    } else {
+        return None;
+    };
+    Some((what, it))
+}
+
+/// Whether the file of the house has bars in front of this window.
+pub(super) fn has_bars(window: &Opening, slabs: &[Slab]) -> bool {
+    slabs.iter().any(|it| is_a_bar_of(it, window))
 }
 
 /// Whether this part is one of the bars in front of a window.
