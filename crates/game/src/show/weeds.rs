@@ -15,6 +15,7 @@ use bevy::{camera::visibility::VisibilityRange, light::NotShadowCaster, prelude:
 use crate::{
     flora::{FloraPlugin, Leafy, Net, PlantPaint, Solid},
     ground::{self, Piece, Shape, Town},
+    measured::measured,
     mirror::{Eye, not_mirrored},
     quality::QualityChoice,
     travel::{
@@ -250,7 +251,7 @@ fn grow_and_go(
                 let seen = SeenGround::within(&relief, &pieces, &area);
                 let mut plants = Plants::default();
                 plants.grow(&relief, &seen, (&verge, &solid), &ground, (net, square), growth);
-                plants.mesh()
+                plants.mesh().map(measured)
             });
             let entity = commands
                 .spawn((

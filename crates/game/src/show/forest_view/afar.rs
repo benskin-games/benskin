@@ -13,6 +13,7 @@ use super::{SQUARE, Trees, Wood, always_dithered, area_of, portraits_show, reach
 use crate::{
     flora::{Net, PlantPaint, Thicket, holds},
     ground::{Shape, Town},
+    measured::measured,
     mirror::{Eye, not_mirrored},
     quality::{self, QualityChoice},
     work::Work,
@@ -82,8 +83,9 @@ pub(super) fn grow(
     }
     (afar.level, afar.middle) = (Some(level), Some(at));
     let (forest, relief): (_, Arc<Relief>) = (wood.forest.clone(), shape.0.clone().into());
-    afar.growing =
-        Some(Work::start(move || pictures(&forest, &relief, level, (net, at)).map(Thicket::mesh)));
+    afar.growing = Some(Work::start(move || {
+        pictures(&forest, &relief, level, (net, at)).map(|it| it.mesh().map(measured))
+    }));
 }
 
 /// Shows the next pictures in the place of the last ones.

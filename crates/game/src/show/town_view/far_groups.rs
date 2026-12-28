@@ -12,6 +12,7 @@ use super::{
 };
 use crate::{
     finish::TownPaint,
+    measured::measured,
     mirror::{Eye, only_mirrored},
     mirror_copies::{Mirrored, WaterCopy},
     quality::{self, QualityChoice},
@@ -161,11 +162,12 @@ pub(super) fn join_the_parts(
 /// These meshes in one, around this middle.
 fn in_one<'a>(parts: impl Iterator<Item = (Region, &'a Mesh)>, middle: Vec3) -> Option<Mesh> {
     let moved = parts.map(|(region, mesh)| mesh.clone().translated_by(middle_of(region) - middle));
-    moved.reduce(|mut all, mesh| {
+    let joined = moved.reduce(|mut all, mesh| {
         // All of them have the same attributes, so this cannot fail.
         let _ = all.merge(&mesh);
         all
-    })
+    });
+    joined.map(measured)
 }
 
 fn show(parts: &mut Parts, part: Entity, is_shown: bool) {
