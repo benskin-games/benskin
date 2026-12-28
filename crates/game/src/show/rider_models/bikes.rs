@@ -11,13 +11,12 @@ use bevy::{
 
 use crate::{
     bike_view::BETWEEN_THE_AXLES,
-    figure::{self, on_a_body},
     quality::{self, QualityChoice},
     riders::load_behind,
-    riders_view::{BIKE_COLORS, LIGHT, load_of},
+    riders_view::{BIKE_COLORS, LIGHT},
     soup::{Soup, Spare},
     town_view::texel,
-    view::{CHARCOAL, CREAM},
+    view::CHARCOAL,
 };
 
 const BIKE: &str = "models/player-bike-light.glb";
@@ -99,9 +98,8 @@ pub(crate) struct Paint {
 pub(crate) struct Bikes {
     /// Without its wheels, then all of it with few triangles.
     pub(super) looks: HashMap<Paint, [Handle<Mesh>; 2]>,
-    /// With a rider and three clients in soft shapes, for the light levels: their models would be too
-    /// many triangles. The head of the rider turns, so it is not in it.
-    pub(super) with_clients: Vec<Handle<Mesh>>,
+    /// The second look again, to join it with who sits on it.
+    pub(super) simple: HashMap<Paint, Soup>,
     pub(super) wheel: Handle<Mesh>,
     /// Front and rear, in the space of the model.
     pub(super) axles: [Vec3; 2],
@@ -117,7 +115,7 @@ impl Bikes {
     pub(super) fn with_one_look(paint: Paint, look: [Handle<Mesh>; 2]) -> Self {
         Self {
             looks: HashMap::from([(paint, look)]),
-            with_clients: Vec::new(),
+            simple: HashMap::new(),
             wheel: Handle::default(),
             axles: [Vec3::ZERO; 2],
             glass: Handle::default(),
@@ -183,6 +181,14 @@ impl Shapes<'_> {
         let picture = self.materials.get(shape(whole)?.material.as_ref()?)?;
         let image = self.images.get(picture.base_color_texture.as_ref()?)?;
         Soup::read(self.meshes.get(&shape(light)?.mesh)?, |at| texel(image, at))
+    }
+
+    /// A mesh made of the first part of this file, in the colours of its picture.
+    pub(super) fn painted_as_in(&self, file: &Handle<Gltf>, mesh: &Mesh) -> Option<Soup> {
+        let shape = self.shapes.get(self.files.get(file)?.meshes.first()?)?.primitives.first()?;
+        let picture = self.materials.get(shape.material.as_ref()?)?.base_color_texture.as_ref()?;
+        let image = self.images.get(picture)?;
+        Soup::read(mesh, |at| texel(image, at))
     }
 
     fn read(&self, shape: &GltfPrimitive, paint: impl Fn([f32; 4]) -> [f32; 4]) -> Option<Soup> {
@@ -318,7 +324,7 @@ pub(super) fn build_bikes(
     let at = |name: &str| parts.iter().find(|it| it.name == name).map_or(Vec3::ZERO, |it| it.at);
     let axles = [at(FRONT_WHEEL), at(REAR_WHEEL[0])];
     let mut looks = HashMap::new();
-    let mut with_clients = Vec::new();
+    let mut simple_ones = HashMap::new();
     let own =
         [&joined(&parts, |name| !is_wheel(name) && name != STAND), &simple_bike(&parts, axles)];
     looks.insert(STOLEN, own.map(|bike| assets.add(bike.mesh())));
@@ -328,25 +334,24 @@ pub(super) fn build_bikes(
         let parts = shapes.parts(&files.bike, |color| if is_yellow(color) { paint } else { color });
         let whole = joined(&parts, |name| !is_wheel(name) && name != STAND);
         let simple = simple_bike(&parts, axles);
-        let mut full = simple.clone();
-        full.join(figure::rider(CREAM));
-        full.join(load_of(Manner::ThreeClients, true));
-        with_clients.push(assets.add(on_a_body(&full)));
         for has_mattress in [false, true] {
-            let meshes = [&whole, &simple].map(|bike| {
+            let paint = Paint { color, has_mattress };
+            let both = [&whole, &simple].map(|bike| {
                 let mut bike = bike.clone();
                 if has_mattress {
                     bike.add(&mattress, on_the_rack());
                 }
-                assets.add(bike.mesh())
+                bike
             });
-            looks.insert(Paint { color, has_mattress }, meshes);
+            looks.insert(paint, both.each_ref().map(|bike| assets.add(bike.mesh())));
+            let [_, simple] = both;
+            simple_ones.insert(paint, simple);
         }
     }
     let headlamp = joined(&parts, |name| name == HEADLAMP).middle();
     commands.insert_resource(Bikes {
         looks,
-        with_clients,
+        simple: simple_ones,
         wheel: assets.add(wheel_of(&parts).mesh()),
         axles,
         // Ahead is `-z`, as for its glow.

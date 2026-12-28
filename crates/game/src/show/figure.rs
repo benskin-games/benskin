@@ -122,34 +122,14 @@ fn legs(hip: f32, sides: u8) -> Soup {
     both(leg, sides, TROUSERS)
 }
 
-/// Someone who sits behind the rider, this far behind the middle of the bike, in metres. Up `close`
-/// they are rounder, and hold on to whoever is in front of them.
-pub(crate) fn client(cloth: Color, behind: f32, close: bool) -> Soup {
-    let sides = if close { 10 } else { 5 };
+/// Someone who sits behind the rider, this far behind the middle of the bike, in metres.
+pub(crate) fn client(cloth: Color, behind: f32) -> Soup {
     let x = behind + BETWEEN_THE_AXLES;
-    let (chest, neck) = ((x - 0.02, 1.25, 0.11, 0.19), (x - 0.02, 1.42, 0.045, 0.05));
-    let hips = (x, 0.80, 0.12, 0.16);
-    let face = (x - 0.03, 1.48, 0.10, 0.085);
-    let top = (x - 0.01, 1.62, 0.05, 0.045);
-    let mut client = if close {
-        let (waist, shoulders) = ((x, 0.98, 0.10, 0.14), (x - 0.02, 1.36, 0.07, 0.13));
-        let mut client = body(&[hips, waist, chest, shoulders, neck], sides, cloth);
-        client.join(body(&[neck, face, (x - 0.02, 1.57, 0.09, 0.08), top], sides, SKIN));
-        client
-    } else {
-        let mut client = body(&[hips, chest, neck], sides, cloth);
-        client.join(body(&[neck, face, top], sides, SKIN));
-        client
-    };
-    client.join(legs(x, if close { 8 } else { 3 }));
-    if close {
-        let arm = [
-            (Vec3::new(x - 0.02, 1.32, 0.17), 0.055),
-            (Vec3::new(x - 0.06, 1.08, 0.23), 0.045),
-            (Vec3::new(x - 0.28, 1.02, 0.17), 0.035),
-        ];
-        client.join(both(arm, 6, SKIN));
-    }
+    let neck = (x - 0.02, 1.42, 0.045, 0.05);
+    let mut client = body(&[(x, 0.80, 0.12, 0.16), (x - 0.02, 1.25, 0.11, 0.19), neck], 5, cloth);
+    let face = [neck, (x - 0.03, 1.48, 0.10, 0.085), (x - 0.01, 1.62, 0.05, 0.045)];
+    client.join(body(&face, 5, SKIN));
+    client.join(legs(x, 3));
     client
 }
 

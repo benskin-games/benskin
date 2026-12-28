@@ -2,8 +2,9 @@
 //! show what they are about to do.
 //!
 //! The soft shapes of [`riders_view`](crate::riders_view) stand in for them until everything is
-//! loaded, and far away at the lightest level.
+//! loaded. Far away at the lightest level, a still copy of the models does: see `afar.rs`.
 
+mod afar;
 mod bikes;
 mod in_water;
 mod signals;
@@ -30,7 +31,7 @@ use crate::{
     quality::{self, QualityChoice},
     riders::{OtherRider, TaxiLook, load_behind},
     riders_view::{BIKE_COLORS, SIGNAL_GLOW, flashes},
-    walking::{CARRIED, DrawnNear, Going, Keeps, Model, RIDE, STEER, StandIn, is_far},
+    walking::{CARRIED, DrawnNear, Going, Keeps, Model, RIDE, STEER, is_far},
 };
 
 /// How near a rider is at the lightest level before their model shows, in metres.
@@ -90,7 +91,7 @@ pub struct RiderModelsPlugin;
 
 impl Plugin for RiderModelsPlugin {
     fn build(&self, app: &mut App) {
-        app.add_systems(Startup, load)
+        app.add_systems(Startup, (load, afar::seat))
             .add_systems(
                 Update,
                 (
@@ -100,7 +101,7 @@ impl Plugin for RiderModelsPlugin {
                             .and_then(not(resource_exists::<FineBikes>)),
                     ),
                     build_fine_bikes.run_if(resource_exists::<FineFile>),
-                    (dress, choose_the_bike, show_the_clients, in_water::show)
+                    (dress, afar::look_alike, choose_the_bike, in_water::show)
                         .chain()
                         .run_if(resource_exists::<Bikes>),
                     find_the_limbs,
@@ -110,7 +111,10 @@ impl Plugin for RiderModelsPlugin {
             )
             .add_systems(
                 PostUpdate,
-                signal.after(AnimationSystems).before(TransformSystems::Propagate),
+                (
+                    signal.after(AnimationSystems).before(TransformSystems::Propagate),
+                    afar::read_the_poses.after(TransformSystems::Propagate),
+                ),
             );
     }
 }
@@ -171,52 +175,51 @@ fn near(manner: Manner) -> f32 {
     }
 }
 
-/// What stands in for a rider with three clients: near the player, and far away.
-#[derive(Component)]
-struct WithClients([Handle<Mesh>; 2]);
+/// The paint of the bike of this rider.
+fn paint_of(rider: &TaxiLook) -> Paint {
+    let color = rider.number as usize % BIKE_COLORS.len();
+    Paint { color, has_mattress: rider.manner == Manner::WithMattress }
+}
 
-type HasShapes = (With<Going>, Without<Dressed>);
+/// Everyone on a bike with this load, the rider first: how they sit and where, from the middle of the bike.
+fn on_the_bike(who: RiderKind, manner: Manner) -> Vec<(Model, Keeps, Transform)> {
+    let ground = Transform::from_xyz(0.0, -bike::SIZE.y / 2.0, -BETWEEN_THE_AXLES);
+    let who = Model::Rider(who);
+    let ahead = ground.with_rotation(who.ahead());
+    let mut all = vec![(who, Keeps { clip: STEER, at: Some(STRAIGHT) }, ahead)];
+    match manner {
+        Manner::ThreeClients => all.extend(CLIENTS.map(|(client, behind)| {
+            let seat = ahead.with_translation(ground.translation + Vec3::Z * behind);
+            (Model::Passenger(client), Keeps { clip: RIDE, at: Some(0.0) }, seat)
+        })),
+        Manner::WithGoat => {
+            let lap = Vec3::new(0.0, ground.translation.y + LAP, load_behind(Manner::WithGoat));
+            let across =
+                Transform::from_translation(lap).with_rotation(Quat::from_rotation_y(FRAC_PI_2));
+            all.push((Model::Goat, Keeps { clip: CARRIED, at: None }, across));
+        }
+        Manner::WithMattress | Manner::Ordinary | Manner::Hurried => {}
+    }
+    all
+}
 
-fn dress(
-    mut commands: Commands,
-    bikes: Res<Bikes>,
-    riders: Query<(Entity, &TaxiLook, &Children), HasShapes>,
-    shapes: Query<&Mesh3d, With<StandIn>>,
-) {
-    for (entity, rider, children) in &riders {
-        let color = rider.number as usize % BIKE_COLORS.len();
-        let paint = Paint { color, has_mattress: rider.manner == Manner::WithMattress };
-        let Some(ridden) = bikes.ridden(paint) else { continue };
-        let ground = Transform::from_xyz(0.0, -bike::SIZE.y / 2.0, -BETWEEN_THE_AXLES);
-        let who = Model::Rider(RiderKind::of(rider.number));
+type HasShapes = (With<Going>, With<Children>, Without<Dressed>);
+
+fn dress(mut commands: Commands, bikes: Res<Bikes>, riders: Query<(Entity, &TaxiLook), HasShapes>) {
+    for (entity, rider) in &riders {
+        let Some(ridden) = bikes.ridden(paint_of(rider)) else { continue };
         // Hidden until everyone on this bike is there.
-        let shown = |model: Model, clip, at, place: Transform| {
-            (model, Keeps { clip, at }, place, Visibility::Hidden)
+        let shown = |(model, keeps, place): (Model, Keeps, Transform)| {
+            (model, keeps, place, Visibility::Hidden)
         };
-        let ahead = ground.with_rotation(who.ahead());
+        let mut all = on_the_bike(RiderKind::of(rider.number), rider.manner).into_iter().map(shown);
         let mut body = commands.entity(entity);
-        body.insert((Dressed, DrawnNear(near(rider.manner))))
-            .with_child((shown(who, STEER, Some(STRAIGHT), ahead), children![ridden]));
-        match rider.manner {
-            Manner::ThreeClients => {
-                for (shape, far) in
-                    children.iter().filter_map(|it| Some((it, shapes.get(it).ok()?)))
-                {
-                    let both = WithClients([bikes.with_clients[color].clone(), far.0.clone()]);
-                    body.commands_mut().entity(shape).insert(both);
-                }
-                for (client, behind) in CLIENTS {
-                    let seat = ahead.with_translation(ground.translation + Vec3::Z * behind);
-                    body.with_child(shown(Model::Passenger(client), RIDE, Some(0.0), seat));
-                }
-            }
-            Manner::WithGoat => {
-                let lap = Vec3::new(0.0, ground.translation.y + LAP, load_behind(Manner::WithGoat));
-                let across = Transform::from_translation(lap)
-                    .with_rotation(Quat::from_rotation_y(FRAC_PI_2));
-                body.with_child(shown(Model::Goat, CARRIED, None, across));
-            }
-            Manner::WithMattress | Manner::Ordinary | Manner::Hurried => {}
+        body.insert((Dressed, DrawnNear(near(rider.manner))));
+        if let Some(who) = all.next() {
+            body.with_child((who, children![ridden]));
+        }
+        for load in all {
+            body.with_child(load);
         }
     }
 }
@@ -251,19 +254,6 @@ fn choose_the_bike(
                 wheel.set_if_neq(Mesh3d(right.clone()));
             }
         }
-    }
-}
-
-/// The light levels never show the models of three clients, so what stands in for them has a better
-/// bike near the player.
-fn show_the_clients(
-    eye: Single<&GlobalTransform, Eye>,
-    mut shapes: Query<(&WithClients, &GlobalTransform, &mut Mesh3d)>,
-) {
-    for (WithClients([near, far]), place, mut mesh) in &mut shapes {
-        let until = if mesh.0 == *near { NEAR * KEEPS } else { NEAR };
-        let is_near = eye.translation().distance(place.translation()) < until;
-        mesh.set_if_neq(Mesh3d(if is_near { near } else { far }.clone()));
     }
 }
 

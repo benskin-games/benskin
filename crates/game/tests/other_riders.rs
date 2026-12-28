@@ -186,6 +186,36 @@ fn on_a_slow_phone_three_clients_stay_boxes() {
     assert_eq!(looks(&app, rider), (true, false));
 }
 
+/// The mesh that stands in for the models of a rider.
+fn stand_in(app: &App, rider: Entity) -> Option<&Mesh> {
+    let world = app.world();
+    let shape = world.get::<Children>(rider)?.iter().find(|&it| world.get::<StandIn>(it).is_some());
+    world.resource::<Assets<Mesh>>().get(&world.get::<Mesh3d>(shape?)?.0)
+}
+
+#[test]
+fn far_away_a_rider_is_a_still_copy_of_the_same_people() {
+    for (manner, people) in [(Manner::Ordinary, 1), (Manner::ThreeClients, 4)] {
+        let (mut app, rider) = game("assets", manner);
+        app.update();
+        let soft = stand_in(&app, rider).unwrap().count_vertices();
+        let start = Instant::now();
+        while stand_in(&app, rider).unwrap().count_vertices() == soft {
+            assert!(start.elapsed() < LONGEST_LOAD, "the still copy never came");
+            app.update();
+        }
+        let mesh = stand_in(&app, rider).unwrap();
+        let corners = mesh.attribute(Mesh::ATTRIBUTE_POSITION).unwrap().as_float3().unwrap();
+        let widest = corners.iter().map(|it| it[0].abs()).fold(0.0, f32::max);
+        // In their file, everyone stretches out their arms, 0.8 m to each side.
+        assert!((0.25..0.6).contains(&widest), "{manner:?}: {widest} m to the side");
+        let top = corners.iter().map(|it| it[1]).fold(0.0, f32::max);
+        assert!((0.9..1.6).contains(&top), "{manner:?}: {top} m above the middle of the bike");
+        let triangles = mesh.triangles().unwrap().count();
+        assert!(triangles < 1_800 + people * 1_500, "{manner:?}: {triangles} triangles");
+    }
+}
+
 #[test]
 fn without_the_files_the_boxes_stay() {
     let (mut app, rider) = game("no-such-folder", Manner::Ordinary);

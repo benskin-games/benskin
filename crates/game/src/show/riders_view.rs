@@ -1,7 +1,6 @@
-//! How other riders look until [`rider_models`](crate::rider_models) shows their models, and far away
-//! at the lightest level, in the soft shapes of [`figure`](crate::figure): their bike and its load, and
-//! the arm, the head and the light that show what they are about to do. Also the people who wave at
-//! them.
+//! How other riders look until [`rider_models`](crate::rider_models) has their models, in the soft shapes
+//! of [`figure`](crate::figure): their bike and its load, and the arm, the head and the light that show what
+//! they are about to do. The arm and the light also serve far away. Also the people who wave at them.
 
 use std::f32::consts::FRAC_PI_2;
 
@@ -69,6 +68,10 @@ enum Part {
     Light,
 }
 
+/// The soft shape of a rider gave way to a still copy of their models, which has a head of its own.
+#[derive(Component)]
+pub(crate) struct Alike;
+
 /// Around the light in front of a rider who keeps their line, by day too.
 pub(crate) const SIGNAL_GLOW: Glow =
     Glow { radius: 1.1, strength: 0.7, is_beam: true, hue: Hue::Warm, surface: Surface::Point };
@@ -114,15 +117,14 @@ fn waiting() -> Mesh {
     figure::someone_who_waves(CLOTH).translated_by(Vec3::NEG_Y * client::SIZE.y / 2.0)
 }
 
-/// What sits or lies on the bike of a rider, in the space of the model of the bike. Clients are rounder
-/// up `close`.
-pub(crate) fn load_of(manner: Manner, close: bool) -> Soup {
+/// What sits or lies on the bike of a rider, in the space of the model of the bike.
+fn load_of(manner: Manner) -> Soup {
     let (wide, behind) = (2.0 * manner.half_width(), load_behind(manner));
     let mut load = Soup::default();
     match manner {
         Manner::ThreeClients => {
             for (behind, cloth) in CLIENTS.into_iter().zip([CLOTH, GREEN, CREAM]) {
-                load.join(figure::client(cloth, behind, close));
+                load.join(figure::client(cloth, behind));
             }
         }
         Manner::WithGoat => load.join(figure::goat(behind, wide)),
@@ -135,7 +137,7 @@ pub(crate) fn load_of(manner: Manner, close: bool) -> Soup {
 /// A rider on their bike, with what they carry.
 fn loaded_bike(color: Color, manner: Manner) -> Mesh {
     let mut bike = ridden_bike(color, CREAM);
-    bike.join(load_of(manner, false));
+    bike.join(load_of(manner));
     on_a_body(&bike)
 }
 
@@ -252,10 +254,10 @@ pub(crate) fn flashes(headlamp: bool, seconds: f32) -> bool {
 fn show_signals(
     time: Res<Time>,
     riders: Query<(Option<&OtherRider>, &HeadlampSwitch), With<TaxiLook>>,
-    parents: Query<&ChildOf>,
-    mut parts: Query<(Entity, &Part, &mut Transform, &mut Visibility)>,
+    (parents, alike): (Query<&ChildOf>, Query<(), With<Alike>>),
+    mut parts: Query<(Entity, &Part, &ChildOf, &mut Transform, &mut Visibility)>,
 ) {
-    for (entity, &part, mut place, mut visibility) in &mut parts {
+    for (entity, &part, shape, mut place, mut visibility) in &mut parts {
         let mut above = parents.iter_ancestors(entity);
         let Some((rider, headlamp)) = above.find_map(|it| riders.get(it).ok()) else {
             continue;
@@ -263,7 +265,8 @@ fn show_signals(
         // A bike that follows the player shows nothing.
         let signals = rider.map(OtherRider::signals).unwrap_or_default();
         let steady = part != Part::Light || flashes(headlamp.0, time.elapsed_secs());
-        let shown = steady && is_shown(part, signals);
+        let has_its_own = part == Part::Head && alike.contains(shape.parent());
+        let shown = steady && !has_its_own && is_shown(part, signals);
         // Hidden boxes hide their parts too.
         visibility.set_if_neq(if shown { Visibility::Inherited } else { Visibility::Hidden });
         place.set_if_neq(pose(part, signals));
