@@ -57,9 +57,10 @@ fn ground_last(
         if cache.get_render_pipeline(pipeline).is_none() {
             return 0;
         }
-        let paints = cache.get_render_pipeline_descriptor(pipeline).fragment.as_ref();
-        let shader = paints.and_then(|it| it.shader.path()).map(ToString::to_string);
-        let found = shader.map_or(0, |shader| turn(&shader));
+        let whole = cache.get_render_pipeline_descriptor(pipeline);
+        let is_near = whole.depth_stencil.as_ref().is_some_and(|it| it.bias.constant == 1);
+        let shader = whole.fragment.as_ref().and_then(|it| it.shader.path()).map(ToString::to_string);
+        let found = if is_near { 0 } else { 1 + shader.map_or(0, |shader| turn(&shader)) };
         turns.insert(pipeline, found);
         found
     };

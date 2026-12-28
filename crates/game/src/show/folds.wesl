@@ -145,6 +145,10 @@ fn smooth_out(in: FullscreenVertexOutput) -> @location(0) vec4<f32> {
     let at = vec2<i32>(in.position.xy);
     let most = vec2<i32>(textureDimensions(last)) - 1;
     let here = textureLoad(last, at, 0).xy;
+    // Nobody sees the shade there.
+    if here.y > FADES.y {
+        return vec4(1.0, here.y, 0.0, 0.0);
+    }
     var sum = vec2(0.0);
     for (var row = -2; row <= 2; row++) {
         for (var column = -2; column <= 2; column++) {
@@ -182,9 +186,16 @@ fn left_at(at: vec2<i32>, far: f32) -> f32 {
 fn darken(in: FullscreenVertexOutput) -> @location(0) vec4<f32> {
     let at = vec2<i32>(in.position.xy);
     let far = metres(depth_at(at, 0));
+    @if(MANY_SAMPLES)
+    let other = metres(depth_at(at, 1));
+    @else
+    let other = far;
+    // Farther away, the picture stays as it is.
+    if min(far, other) > FADES.y {
+        discard;
+    }
     var left = left_at(at, far);
     @if(MANY_SAMPLES) {
-        let other = metres(depth_at(at, 1));
         if abs(other - far) > 0.02 * far {
             left = 0.5 * (left + left_at(at, other));
         }

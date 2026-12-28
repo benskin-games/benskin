@@ -87,7 +87,8 @@ fn take_turns(
         return;
     };
     if let Some(old) = before.get(&camera).filter(|old| old.len() == steps.len())
-        && takes.is_some_and(|it| it < QUICK)
+        && takes.is_some_and(|it| it < QUICK || crate::probe::without("slow"))
+        && !crate::probe::without("turns")
     {
         for (number, (step, old)) in steps.iter_mut().zip(old).enumerate() {
             let rests = number.is_multiple_of(2) == *is_odd && is_close(old, step);

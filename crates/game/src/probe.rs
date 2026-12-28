@@ -2,6 +2,7 @@
 
 pub mod flash;
 mod marks;
+pub mod near;
 
 /// Whether the measurement leaves this part out, or tries this change.
 pub fn without(part: &str) -> bool {
@@ -13,6 +14,8 @@ pub fn without(part: &str) -> bool {
 struct Sums {
     seen: Option<std::time::Instant>,
     frames: u32,
+    /// Frames whose times arrived: the engine loses some.
+    counted: u32,
     since: Option<std::time::Instant>,
     sums: std::collections::BTreeMap<String, f64>,
 }
@@ -44,6 +47,9 @@ fn add_up(
     for diagnostic in store.iter().filter(|it| it.path().as_str().starts_with("render/")) {
         for it in diagnostic.measurements().filter(|it| seen.is_none_or(|seen| it.time > seen)) {
             newest = newest.max(Some(it.time));
+            if diagnostic.path().as_str().ends_with("around/elapsed_gpu") {
+                sums.counted += 1;
+            }
             *sums.sums.entry(diagnostic.path().as_str().to_owned()).or_default() += it.value;
         }
     }
@@ -52,9 +58,9 @@ fn add_up(
     let since = *sums.since.get_or_insert(now);
     if now.duration_since(since).as_secs_f32() >= 5.0 {
         for (path, sum) in std::mem::take(&mut sums.sums) {
-            bevy::log::info!("PASS {path} {:.4}", sum / f64::from(sums.frames));
+            bevy::log::info!("PASS {path} {:.4}", sum / f64::from(sums.counted.max(1)));
         }
-        bevy::log::info!("PASS frames {}", sums.frames);
-        (sums.frames, sums.since) = (0, Some(now));
+        bevy::log::info!("PASS frames {} of {}", sums.counted, sums.frames);
+        (sums.frames, sums.counted, sums.since) = (0, 0, Some(now));
     }
 }

@@ -108,7 +108,7 @@ fn build_with<Store: TextStore>(store: impl Fn(&str) -> Store, graphics: WgpuSet
         all(debug_assertions, target_os = "android")
     ))]
     app.add_plugins(frame_log::FrameLogPlugin);
-    app.add_plugins(crate::probe::flash::FlashPlugin);
+    app.add_plugins((crate::probe::flash::FlashPlugin, crate::probe::near::NearPlugin));
     #[cfg(target_arch = "wasm32")]
     app.insert_resource(bevy::render::error_handler::RenderErrorHandler(tell_the_page));
     add_game_plugins(&mut app, store("quality"));
