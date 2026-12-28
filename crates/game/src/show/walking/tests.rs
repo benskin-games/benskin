@@ -64,3 +64,36 @@ fn whoever_was_not_in_the_last_picture_rests_but_a_copy_in_the_water_moves_them(
     world.spawn((ViewVisibility::VISIBLE, ChildOf(skin)));
     assert!(is_shown(&mut world));
 }
+
+#[test]
+fn the_bones_of_whoever_rests_forget_who_moves_them_but_what_they_hold_does_not() {
+    use bevy::animation::AnimatedBy;
+    let mut app = App::new();
+    let movements = HashMap::from([("idle", AnimationNodeIndex::new(1))]);
+    let ready = Ready {
+        file: AssetId::default(),
+        scene: Handle::default(),
+        graph: Handle::default(),
+        movements,
+    };
+    let mut models = Models::default();
+    models.ready.insert(Model::Zebu, ready);
+    app.insert_resource(models).add_systems(Update, step);
+    let world = app.world_mut();
+    let graph = AnimationGraphHandle(Handle::default());
+    let bones = world.spawn((AnimationPlayer::default(), AnimationTransitions::new(), graph)).id();
+    let hand = world.spawn((ChildOf(bones), AnimatedBy(bones))).id();
+    let other = world.spawn_empty().id();
+    let held = world.spawn((ChildOf(hand), AnimatedBy(other))).id();
+    let body = world.spawn(Going::default()).id();
+    let shown = Shown { player: Some(bones), ..default() };
+    let look = world.spawn((ChildOf(body), Model::Zebu, shown)).id();
+    let mut moved_when = |visible: InheritedVisibility| {
+        app.world_mut().entity_mut(look).insert(visible);
+        app.update();
+        [hand, held].map(|it| app.world().get::<AnimatedBy>(it).map(|it| it.0))
+    };
+    assert_eq!(moved_when(InheritedVisibility::VISIBLE), [Some(bones), Some(other)]);
+    assert_eq!(moved_when(InheritedVisibility::HIDDEN), [None, Some(other)]);
+    assert_eq!(moved_when(InheritedVisibility::VISIBLE), [Some(bones), Some(other)]);
+}

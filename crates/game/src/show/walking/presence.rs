@@ -6,7 +6,7 @@
 use benskin_sim::quality::Level;
 use bevy::prelude::*;
 
-use super::{Going, Model, NEAR_WHEN_LIGHT, Shown, StandIn};
+use super::{Going, Model, NEAR_WHEN_LIGHT, Shown, StandIn, fingers::KeepStill};
 use crate::{
     client::Passenger,
     hazard::Goat,
@@ -85,7 +85,7 @@ pub(super) fn come_and_go(
                 for held in children.iter_descendants(*part).filter(|&it| scenes.contains(it)) {
                     commands.entity(held).try_despawn();
                 }
-                commands.entity(*part).remove::<(Shown, WorldAssetRoot)>().insert(Away);
+                commands.entity(*part).remove::<(Shown, KeepStill, WorldAssetRoot)>().insert(Away);
             }
         }
     }

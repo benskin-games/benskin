@@ -28,6 +28,7 @@ mod clips;
 mod coats;
 mod far;
 mod files;
+mod fingers;
 mod in_water;
 mod model;
 mod posed;
@@ -50,8 +51,8 @@ pub(crate) use model::{Movement, ZEBU};
 pub(crate) use posed::Poses;
 use presence::{Away, come_and_go};
 pub use stepping::Going;
+use stepping::{EitherLook, face_ahead, roll, step, turn_wheels};
 pub(crate) use stepping::{Rolls, looking};
-use stepping::{face_ahead, roll, step, turn_wheels};
 
 /// How fast the measured speed follows the real one, per second.
 const FOLLOWS: f32 = 12.0;
@@ -99,6 +100,7 @@ pub struct Shown {
     skins: Vec<Entity>,
     /// Nobody sees it and no clip moves it: what turns a bone each frame would turn it ever further.
     pub(crate) rests: bool,
+    resting_limbs: Vec<Entity>,
     plays: Option<&'static str>,
 }
 
@@ -151,7 +153,7 @@ impl Plugin for WalkingPlugin {
                     in_water::keep_the_coat,
                     hand_over,
                     face_ahead,
-                    step,
+                    (step, fingers::hold_still).chain(),
                     turn_wheels,
                     roll,
                 )
@@ -287,7 +289,7 @@ fn show(
             commands.entity(held).try_despawn();
         }
         let mut shown = commands.entity(entity);
-        shown.remove::<Shown>().insert(WorldAssetRoot(ready.scene.clone()));
+        shown.remove::<(Shown, fingers::KeepStill)>().insert(WorldAssetRoot(ready.scene.clone()));
         if !is_awaited {
             shown.insert(Awaited).observe(bring_to_life);
         }
@@ -339,8 +341,6 @@ fn bring_to_life(
     }
     commands.entity(there.entity).insert(what_moves);
 }
-
-type EitherLook = Or<(With<Model>, With<StandIn>)>;
 
 /// Draws either the models of a body, or its plain shapes.
 fn choose_the_look(
