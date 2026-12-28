@@ -267,6 +267,27 @@ fn frames_stretched_out(levels: [QualityChoice; 2], new_level: u32) -> u32 {
     count
 }
 
+/// What the streaming of large textures does: late in a frame, it writes to everything that has a mesh.
+#[derive(Component)]
+struct Written;
+
+fn write_to_each_shape(mut commands: Commands, shapes: Query<Entity, With<Mesh3d>>) {
+    shapes.iter().for_each(|shape| _ = commands.entity(shape).insert(Written));
+}
+
+#[test]
+fn whoever_sat_for_a_still_copy_goes_after_all_others_wrote_to_them() {
+    let (mut app, rider) = game("assets", Manner::ThreeClients);
+    app.add_systems(PostUpdate, write_to_each_shape.after(TransformSystems::Propagate));
+    app.update();
+    let soft = stand_in(&app, rider).unwrap().count_vertices();
+    let start = Instant::now();
+    while stand_in(&app, rider).unwrap().count_vertices() == soft {
+        assert!(start.elapsed() < LONGEST_LOAD, "the still copy never came");
+        app.update();
+    }
+}
+
 #[test]
 fn nobody_ever_sees_a_rider_with_arms_stretched_out() {
     let low = QualityChoice { tier: Quality::Low, platform: Platform::Browser };
