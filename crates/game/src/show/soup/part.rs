@@ -4,7 +4,7 @@ use std::collections::{HashMap, HashSet};
 
 use bevy::prelude::*;
 
-use super::{SAME, Spare, TOUCH, joined};
+use super::{SAME, Spare, TOUCH, dress::Pane, joined};
 use crate::finish::Stuff;
 
 /// How much larger one of two parts of one row may be than the other.
@@ -43,6 +43,8 @@ pub(super) struct Triangle {
     pub(super) face: Option<[Vec2; 3]>,
     /// Where the model has its origin. Its places on the surface count from there.
     pub(super) origin: Vec3,
+    /// The window or the door that the light levels paint on it.
+    pub(super) pane: Option<Pane>,
 }
 
 impl Triangle {
@@ -58,6 +60,7 @@ impl Triangle {
             is_roof: false,
             face: None,
             origin: Vec3::ZERO,
+            pane: None,
         }
     }
 

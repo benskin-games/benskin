@@ -50,6 +50,10 @@ detail when it loads a house. It finds the places by the shape and the colour of
 | A sheet folded into sharp waves | A sheet with soft waves, as wide and as long |
 | A long pointed stain on a wall | Nothing: the game leaves it out, because the photo has softer stains |
 
+A light level has no triangles left for this, so there the game only paints it. `Soup::painted` finds the
+same windows, doors and shutters. It leaves out the old bars and the pointed stains, and adds nothing. `pane.wesl` paints
+the frames, the glass, the bars and the slats. A house seen from afar shows them on every level, in its pictures.
+
 From Strong up, `Soup::softer` also turns the sharp edges of each box into curves. The curve is
 4.5 cm wide at most. A post becomes nearly round and keeps its flat ends.
 
