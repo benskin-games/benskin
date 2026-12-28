@@ -358,7 +358,7 @@ fn to_the_box(place: &GlobalTransform, bounds: &Aabb, from: Vec3) -> f32 {
 /// The engine draws the shadows again for each camera, and looks through the whole town for them. The
 /// water moves too much to show them, the picture around is too small, and the camera of the screen
 /// sees no street, so all of them do without. The empty list stays, because the engine asks for one of each camera.
-fn leave_out_shadows(
+pub(crate) fn leave_out_shadows(
     small: Query<Entity, Or<(Small, With<OverTheScreen>)>>,
     mut lights: Query<&mut Cascades>,
 ) {

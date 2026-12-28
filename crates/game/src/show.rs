@@ -112,6 +112,7 @@ pub mod runaway_view;
 pub mod settings;
 pub mod settings_page;
 pub(crate) mod shade;
+pub(crate) mod shadow_turns;
 pub mod shake;
 pub(crate) mod shared_note;
 pub(crate) mod shore;
