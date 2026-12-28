@@ -71,6 +71,18 @@ pub(super) fn face_ahead(
     }
 }
 
+impl Shown {
+    /// The movement that they play now.
+    pub(crate) fn plays(&self) -> Option<&'static str> {
+        self.plays
+    }
+
+    #[cfg(test)]
+    pub(crate) fn playing(name: &'static str, rests: bool) -> Self {
+        Self { plays: Some(name), rests, ..Self::default() }
+    }
+}
+
 type WhoSteps = (
     &'static Model,
     Option<&'static Variant>,
