@@ -241,7 +241,7 @@ fn bench() -> Result<AppExit, Box<dyn std::error::Error>> {
             .notes
             .push(format!("the ride starts at hour {hour}"));
     }
-    Ok(app.run())
+    Ok(benskin::adapters::run(&mut app))
 }
 
 /// The bike has all that shows on it, or the bench would not measure what that costs.

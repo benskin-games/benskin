@@ -80,7 +80,7 @@ pub fn main() -> AppExit {
     if let Some(hour) = daylight::asked_hour() {
         app.insert_resource(FirstHour(hour));
     }
-    app.run()
+    crate::adapters::run(&mut app)
 }
 
 /// The whole game, which keeps each text in the store that `store` gives for its name.

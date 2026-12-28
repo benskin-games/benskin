@@ -121,7 +121,7 @@ pub fn main() -> AppExit {
             if let Some(picture) = options.picture {
                 picture.plan(&mut app);
             }
-            app.run()
+            crate::adapters::run(&mut app)
         }
         Err(refusal) => {
             eprintln!("{refusal}");
