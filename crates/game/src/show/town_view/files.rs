@@ -10,7 +10,7 @@ use bevy::{
 };
 
 use super::{
-    Rolling,
+    Rolling, afar,
     dusty::dusty,
     food,
     light_copies::{is_food, light_copy},
@@ -28,6 +28,8 @@ pub(super) struct Raw {
     /// The models that it is made of, each with the picture that holds its colours.
     pub(super) models: HashMap<&'static str, (Mesh, Image)>,
     pub(super) textured: Option<RawTextured>,
+    /// What shows from far.
+    pub(super) afar: Option<afar::Copy>,
     /// What its food wears.
     pub(super) skin: Option<StandardMaterial>,
 }
@@ -79,17 +81,17 @@ fn painted(look: Look) -> impl Iterator<Item = &'static str> {
 
 /// Starts to load the files of `look`.
 pub(super) fn open(look: Look, assets: &AssetServer) -> Files {
-    let open = |name, materials| {
+    let load = |file: &str, materials| {
         // The graphics chip never needs these meshes: only what is made of them.
-        let file = assets
+        assets
             .load_builder()
             .with_settings(move |settings: &mut GltfLoaderSettings| {
                 settings.load_meshes = RenderAssetUsages::MAIN_WORLD;
                 settings.load_materials = materials;
             })
-            .load(format!("models/{name}.glb"));
-        (name, file)
+            .load(format!("models/{file}.glb"))
     };
+    let open = |name: &'static str, materials| (name, load(name, materials));
     let painted = painted(look).flat_map(|name| [Some(name), light_copy(name)]).flatten();
     let painted = painted.map(|name| open(name, RenderAssetUsages::MAIN_WORLD));
     let mut textured: Vec<_> = look.textured().into_iter().flat_map(|it| it.files).collect();
@@ -97,7 +99,9 @@ pub(super) fn open(look: Look, assets: &AssetServer) -> Files {
     textured.dedup();
     // `mipmaps.rs` reads these pictures.
     let textured = textured.into_iter().map(|name| open(name, RenderAssetUsages::default()));
-    painted.chain(textured).collect()
+    let afar =
+        afar::file_of(look).map(|file| (afar::NAME, load(&file, RenderAssetUsages::default())));
+    painted.chain(textured).chain(afar).collect()
 }
 
 /// Whether each of these files is there, or never comes.
@@ -151,6 +155,7 @@ impl Shelf<'_> {
             }
             raw.models.insert(name, (model, image));
         }
+        raw.afar = afar::read(look, files, &self.models);
         if painted(look).any(is_food) {
             raw.skin = Some(food::skin(self.pictures.paint(food::PICTURE, &self.images)));
         }

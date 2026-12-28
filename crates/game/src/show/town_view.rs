@@ -33,6 +33,7 @@ use crate::{
     travel::{MakesAhead, MapStage, OnEachMap, rides_over},
 };
 
+mod afar;
 mod alone;
 mod beyond;
 mod bridges;
@@ -171,7 +172,7 @@ impl Rolling<Mesh> {
 #[derive(Component)]
 struct InFront;
 
-/// One of the three looks of something: 0 is the whole model.
+/// One of the looks of something: 0 is the whole model.
 #[derive(Component)]
 pub struct Detail(pub u8);
 
@@ -266,6 +267,7 @@ fn dress(
                     None => thing.insert(MeshMaterial3d(mossy.unwrap_or(&looks.paint).clone())),
                 };
             }
+            afar::put(look, &looks, level, place, thing);
             crowns::put(look, &looks, level, thing);
             if let Some(mesh) = looks.patches.get(&look) {
                 thing.spawn((
