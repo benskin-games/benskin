@@ -19,11 +19,19 @@ use crate::{
 /// Side of a square of the picture, in pixels.
 const TILE: usize = 40;
 /// How sharp a square must be to count, as the mean step between two pixels.
-const SHARP: f32 = 5.0;
+const SHARP: f32 = 3.0;
 /// A blurred square keeps less than this share.
 const KEPT: f32 = 0.72;
 /// So many squares make a flash.
 const TILES: usize = 10;
+/// So many pictures wait, because they come back in another order.
+const WAIT: usize = 12;
+/// Changes of so many frames are kept, because a picture may come back 110 frames late.
+const KEEP: usize = 400;
+/// A blur may last so many pictures.
+const LASTS: usize = 3;
+/// Below this mean step between two pixels, a picture is black.
+const BLACK: f32 = 0.3;
 /// Up to here, a change is told, in metres.
 const NEAR: f32 = 90.0;
 
@@ -70,7 +78,7 @@ fn shoot(mut watch: ResMut<Watch>, mut commands: Commands) {
     watch.frame += 1;
     let frame = watch.frame;
     watch.told.push_back((frame, Vec::new()));
-    while watch.told.len() > 24 {
+    while watch.told.len() > KEEP {
         watch.told.pop_front();
     }
     commands.spawn((Screenshot::primary_window(), Of(frame))).observe(look);
@@ -107,41 +115,61 @@ fn look(shot: On<ScreenshotCaptured>, frames: Query<&Of>, mut watch: ResMut<Watc
             watch.looked, watch.frame, watch.found
         );
     }
-    watch.seen.push_back((*frame, shot.image.clone(), sharp));
-    if watch.seen.len() < 3 {
+    if sharp.iter().sum::<f32>() < BLACK * sharp.len() as f32 {
+        info!("FLASH picture {frame} is black");
         return;
     }
-    let blurred: Vec<usize> = {
-        let [before, now, after] = [0, 1, 2].map(|it| &watch.seen[it].2);
-        let is_blurred = |&it: &usize| {
-            let usual = before[it].min(after[it]);
-            usual > SHARP && now[it] < KEPT * usual
-        };
-        let is_whole = before.len() == now.len() && now.len() == after.len();
-        (0..now.len()).filter(|_| is_whole).filter(is_blurred).collect()
-    };
-    watch.most = watch.most.max(blurred.len());
-    if blurred.len() >= TILES && watch.found < 12 {
-        watch.found += 1;
-        let across = watch.seen[1].1.width() as usize / TILE;
-        let at = watch.seen[1].0;
-        let places: Vec<_> = blurred.iter().map(|it| (it % across, it / across)).collect();
-        let time = watch.since.elapsed().as_secs_f32();
-        info!("FLASH in frame {at} at {time:.2} s, squares {places:?}");
-        for (frame, told) in &watch.told {
-            for it in told {
-                info!("FLASH   {frame}: {it}");
-            }
-        }
-        for (name, (_, image, _)) in ["1-before", "2-flash", "3-after"].iter().zip(&watch.seen) {
-            let path = watch.folder.join(format!("frame-{at}-{name}.png"));
-            match image.clone().try_into_dynamic() {
-                Ok(picture) => _ = picture.to_rgb8().save(path).inspect_err(|it| warn!("{it}")),
-                Err(why) => warn!("{why}"),
-            }
+    let place = watch.seen.partition_point(|it| it.0 < *frame);
+    watch.seen.insert(place, (*frame, shot.image.clone(), sharp));
+    if watch.seen.len() < WAIT {
+        return;
+    }
+    for lasts in 1..=LASTS {
+        let blurred = blurred(&watch, lasts);
+        watch.most = watch.most.max(blurred.len());
+        if blurred.len() >= TILES && watch.found < 12 {
+            watch.found += 1;
+            report(&watch, lasts, &blurred);
+            // The end of this one is no other one.
+            watch.seen.drain(..lasts);
+            break;
         }
     }
     watch.seen.pop_front();
+}
+
+/// The squares that are blurred in all of the next pictures, `lasts` of them, but not in the one after.
+fn blurred(watch: &Watch, lasts: usize) -> Vec<usize> {
+    let [before, after] = [0, lasts + 1].map(|it| &watch.seen[it].2);
+    let between = (1..=lasts).map(|it| &watch.seen[it].2);
+    if before.len() != after.len() || between.clone().any(|it| it.len() != before.len()) {
+        return Vec::new();
+    }
+    let is_blurred = |&at: &usize| {
+        let usual = before[at].min(after[at]);
+        usual > SHARP && between.clone().all(|it| it[at] < KEPT * usual)
+    };
+    (0..before.len()).filter(is_blurred).collect()
+}
+
+fn report(watch: &Watch, lasts: usize, blurred: &[usize]) {
+    let across = watch.seen[1].1.width() as usize / TILE;
+    let at = watch.seen[1].0;
+    let places: Vec<_> = blurred.iter().map(|it| (it % across, it / across)).collect();
+    let time = watch.since.elapsed().as_secs_f32();
+    info!("FLASH in frame {at}, {lasts} pictures long, told at {time:.2} s, squares {places:?}");
+    for (frame, told) in watch.told.iter().filter(|it| it.0.abs_diff(at) <= 8) {
+        for it in told {
+            info!("FLASH   {frame}: {it}");
+        }
+    }
+    for (name, picture) in [("1-before", 0), ("2-flash", 1), ("3-after", lasts + 1)] {
+        let path = watch.folder.join(format!("frame-{at}-{name}.png"));
+        match watch.seen[picture].1.clone().try_into_dynamic() {
+            Ok(picture) => _ = picture.to_rgb8().save(path).inspect_err(|it| warn!("{it}")),
+            Err(why) => warn!("{why}"),
+        }
+    }
 }
 
 fn tell(watch: &mut Watch, what: String) {
