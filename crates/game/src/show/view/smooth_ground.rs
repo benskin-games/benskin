@@ -8,7 +8,10 @@ use benskin_sim::{
 };
 use bevy::{platform::collections::HashMap, prelude::*};
 
-use super::ground_mesh::{earth_mesh, hill_slope};
+use super::{
+    ground_mesh::{earth_mesh, hill_slope},
+    hanging_edge::{curved_borders, hang},
+};
 use crate::{
     ground::{self, PIECE_LENGTH, YARD_CELLS},
     ground_look,
@@ -62,7 +65,11 @@ pub(super) fn hill_looks(
             Slope::Hill(number) => map.hills[number].middle,
             Slope::Land(row, column) => ((column as f32 + 0.5) * PART, (row as f32 + 0.5) * PART),
         };
-        let (corners, triangles) = ground::near_grid(relief, &own);
+        let (mut corners, mut triangles) = ground::near_grid(relief, &own);
+        let borders = curved_borders(relief, &corners, &triangles, |at| at.y);
+        let (low, hanging) = hang(&borders, &corners, corners.len() as u32);
+        corners.extend(low.into_iter().map(|(_, at)| at));
+        triangles.extend(hanging);
         let mut near = level(relief, corners, triangles, known);
         let squares = known.squares(relief, own.iter().copied());
         let mut far = from_far(squares.iter(), ground::FAR_BULGE);
