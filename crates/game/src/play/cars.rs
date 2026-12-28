@@ -5,10 +5,7 @@
 
 use avian3d::prelude::*;
 use benskin_sim::{
-    cars::{
-        self as rule, BESIDE, Crosses, Driver, InFront, LOST, Lane, SEES, bend, gives_way,
-        stops_for,
-    },
+    cars::{self as rule, Crosses, Driver, InFront, LOST, Lane, bend, gives_way, stops_for},
     crossing as people,
     map::VehicleKind,
 };
@@ -30,8 +27,10 @@ use crate::{
 
 mod come;
 mod hiding;
+mod looks;
 
 use hiding::Hiding;
+use looks::{Other, feels, joins};
 
 /// The feeler in front of a car: how high above the road it starts, how high it is and how long, in
 /// metres. It passes over the bumps of the road.
@@ -96,6 +95,13 @@ impl Car {
     pub(crate) fn half(&self) -> Vec2 {
         let (length, width, _) = self.kind.size();
         Vec2::new(width, length) / 2.0
+    }
+
+    /// The same car for the other drivers.
+    fn seen_as(&self, entity: Entity, at: Vec3, turned: Quat) -> Other {
+        let Self { driver, .. } = self;
+        let (speed, gives_up) = (driver.speed(), driver.gives_up());
+        Other { entity, at, turned, speed, gives_up, half: self.half() }
     }
 }
 
@@ -257,17 +263,18 @@ fn drive(
     if seconds <= 0.0 {
         return;
     }
-    let others: Vec<(Entity, Vec3, Vec3)> = cars
+    let others: Vec<Other> = cars
         .iter()
         .filter(|(_, car, ..)| car.is_here())
         .map(|(entity, car, place, ..)| {
-            (entity, place.translation, place.rotation * Vec3::Z * car.speed())
+            let (at, turned) = (place.translation, place.rotation);
+            car.seen_as(entity, at, turned)
         })
         .collect();
     let on_the_main_street: Vec<(f32, f32)> = bikes
         .iter()
         .map(|(place, velocity)| (place.translation, velocity.0))
-        .chain(others.iter().map(|&(_, at, velocity)| (at, velocity)))
+        .chain(others.iter().map(|it| (it.at, it.way() * it.speed)))
         .filter(|(at, velocity)| at.x.abs() < ON_THE_STREET && velocity.z.abs() > velocity.x.abs())
         .map(|(at, velocity)| (at.z, velocity.z))
         .collect();
@@ -283,28 +290,10 @@ fn drive(
         let ahead = |it: f32| (it - along) * lane.towards - half.y;
         let mut in_front: Vec<InFront> = bend(&lane, along).into_iter().collect();
 
-        let (low, high, long) = FEELER;
-        let feeler = Collider::cuboid(2.0 * (half.x + BESIDE), high, long);
-        let way = place.rotation * Vec3::Z;
-        // It starts inside the car, which it does not feel.
-        let from = at + way * (half.y - long / 2.0) + Vec3::Y * (low + high / 2.0);
-        let feels = |it: Entity| it != entity && !passed.contains(it);
-        let hit = Dir3::new(way).ok().and_then(|way| {
-            space.cast_shape_predicate(
-                &feeler,
-                from,
-                place.rotation,
-                way,
-                &ShapeCastConfig::from_max_distance(SEES),
-                &SpatialQueryFilter::default(),
-                &feels,
-            )
-        });
-        in_front.extend(hit.map(|hit| {
-            let other = others.iter().find(|other| other.0 == hit.entity).map(|other| other.2);
-            let other = other.or_else(|| moving.get(hit.entity).ok().map(|it| it.0));
-            InFront { gap: hit.distance, speed: other.unwrap_or_default().dot(way) }
-        }));
+        let this = car.seen_as(entity, at, place.rotation);
+        let moves = |it: Entity| moving.get(it).map_or(Vec3::ZERO, |it| it.0);
+        in_front.extend(feels((&space, &passed), (&this, &lane), &others, moves));
+        in_front.extend(joins((&this, &lane), &others));
 
         if lane.is_on_the_main_street(along) {
             let people = crossings.iter().flat_map(Crossing::on_the_road);
@@ -312,7 +301,7 @@ fn drive(
                 let [length, _, width] = member.who.size();
                 let aside = (member.across - at.x).abs() - half.x - length / 2.0;
                 // The main street lies along `z`.
-                let gap = (z - at.z) * way.z.signum() - half.y;
+                let gap = (z - at.z) * this.way().z.signum() - half.y;
                 stops_for(member.who, gap - width / 2.0, aside)
             }));
         } else {
