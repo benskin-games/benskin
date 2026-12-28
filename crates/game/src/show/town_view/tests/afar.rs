@@ -13,6 +13,7 @@ fn with_a_copy() -> Vec<Look> {
 fn each_copy_for_afar_is_there() {
     let looks = with_a_copy();
     assert!(looks.len() > 90, "{} buildings show a copy", looks.len());
+    eprintln!("USED {:?}", looks.iter().map(|it| afar::file_of(*it).unwrap()).collect::<Vec<_>>());
     for look in looks {
         let file = afar::file_of(look).unwrap();
         let path = format!("{}/assets/models/{file}.glb", env!("CARGO_MANIFEST_DIR"));

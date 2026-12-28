@@ -25,9 +25,9 @@ pub(super) type Copy = (Mesh, StandardMaterial);
 /// The file with the copy of this look, if it shows one.
 pub(super) fn file_of(look: Look) -> Option<String> {
     let whole = look.large_picture().filter(|whole| whole.starts_with("building-"))?;
-    // What is low is gone before.
-    let middle = look.reach(Level::Full).middle;
-    (middle > FROM_AFAR).then(|| format!("{whole}-afar"))
+    // What is low goes before, or so soon after that the copy has no time to show.
+    let goes = ranges::fade(look.reach(Level::Full).middle).start;
+    (goes >= FROM_AFAR).then(|| format!("{whole}-afar"))
 }
 
 /// Takes the copy out of its file.
