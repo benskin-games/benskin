@@ -1,5 +1,6 @@
 //! Which parts of the picture a measurement leaves out: `BENSKIN_WITHOUT=folds,pebbles`.
 
+pub mod flash;
 mod marks;
 
 /// Whether the measurement leaves this part out, or tries this change.
