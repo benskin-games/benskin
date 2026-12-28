@@ -34,8 +34,9 @@ use crate::{
 
 pub(crate) mod solids;
 
-/// How far from the bike something exists, in metres. A house is then 7 pixels high on a phone.
-const HERE: Band = Band { enter: 400.0, leave: 440.0 };
+/// How far from the bike a house exists at least, in metres. It is then 7 pixels high on a phone.
+pub(crate) const HOUSES_EXIST: f32 = 400.0;
+const HERE: Band = Band { enter: HOUSES_EXIST, leave: 440.0 };
 /// How far holes exist, with the water of a puddle: the best level shows the dip under it from 200 metres.
 const HOLES_HERE: Band = Band { enter: 220.0, leave: 250.0 };
 /// How far trees, poles and goods exist: they are smaller than a house. Like all below, that is farther
@@ -114,7 +115,7 @@ pub(crate) struct Things {
     /// Whether the player already sees the map. Then only a few things appear in each step.
     started: bool,
     /// Where the player was when everything near was there, and whether on the lowest level.
-    complete: Option<(Vec2, bool)>,
+    pub(crate) complete: Option<(Vec2, bool)>,
 }
 
 impl Things {

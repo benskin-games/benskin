@@ -47,6 +47,7 @@ mod facades;
 mod far;
 mod far_groups;
 mod far_mesh;
+mod far_near;
 mod files;
 mod fine;
 mod food;
@@ -111,6 +112,7 @@ impl Plugin for TownViewPlugin {
                     (
                         far::join,
                         far_groups::join_the_parts,
+                        far_near::leave_out_the_houses,
                         far_groups::show_the_far_groups,
                         loading::take,
                     )

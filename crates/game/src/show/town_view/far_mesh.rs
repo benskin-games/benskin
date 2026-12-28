@@ -8,6 +8,7 @@ use super::{
     built::{BuiltThing, boxed, frame_of},
     far::middle_of,
     far_groups::{Tall, Whole, is_tall},
+    far_near::is_a_house,
     making::{FAR, PLAIN},
 };
 use crate::{measured::measured, soup::Soup, town_look::Look, work};
@@ -15,15 +16,17 @@ use crate::{measured::measured, soup::Soup, town_look::Look, work};
 /// The roof of what stands in for a house: its colour, and its share of the height.
 const ROOF: (Color, f32) = (Color::srgb_u8(0x9a, 0x7d, 0x6c), 0.14);
 
-/// The mesh of a part to show, the same to keep, and that of what is tall.
-pub(super) type Joined = (Mesh, Whole, Tall);
+/// The mesh of a part to show, the same to keep, and that of what is tall. Where it is split, also that of what
+/// is no house, if there is any.
+pub(super) type Joined = (Mesh, Whole, Tall, Option<Option<Mesh>>);
 
-/// The far looks of all these things in one mesh, and those of the tall ones.
+/// The far looks of all these things in one mesh, those of the tall ones, and those of what is no house.
 pub(super) async fn joined(
     things: Arc<Vec<BuiltThing>>,
     known: HashMap<Look, Arc<Soup>>,
+    is_split: bool,
 ) -> Joined {
-    let (mut all, mut tall) = (Soup::default(), Soup::default());
+    let [mut all, mut tall, mut others] = [(); 3].map(|()| Soup::default());
     let mut plain: HashMap<Look, Soup> = HashMap::new();
     for thing in things.iter() {
         let BuiltThing { look, place, region, coat } = thing;
@@ -49,13 +52,20 @@ pub(super) async fn joined(
         if is_tall(thing) {
             tall.stand(far, place);
         }
+        if is_split && !is_a_house(*look) {
+            others.stand(far, place);
+        }
     }
     work::pause().await;
-    let mut mesh = all.mesh_with_faces();
-    // It loses the triangles of what breaks, so it stays in RAM too: see `gone`.
-    mesh.asset_usage = RenderAssetUsages::default();
-    let mesh = measured(mesh);
-    (mesh.clone(), Whole(Arc::new(mesh)), Tall::of(&tall))
+    let mesh_of = |shapes: &Soup| {
+        let mut mesh = shapes.mesh_with_faces();
+        // It loses the triangles of what breaks, so it stays in RAM too: see `gone`.
+        mesh.asset_usage = RenderAssetUsages::default();
+        measured(mesh)
+    };
+    let mesh = mesh_of(&all);
+    let others = is_split.then(|| (others.len() > 0).then(|| mesh_of(&others)));
+    (mesh.clone(), Whole(Arc::new(mesh)), Tall::of(&tall), others)
 }
 
 /// What stands in for something whose files are not there yet: its frame, or a plain house with a roof.
