@@ -29,6 +29,7 @@ use crate::{
     town::is_scenery,
 };
 
+mod afar;
 mod ahead;
 mod far_boxes;
 mod far_inside;

@@ -15,10 +15,18 @@ use crate::{
 /// The food of one look, whole and light, and what it wears.
 pub(super) type Food = ([Handle<Mesh>; 2], Handle<StandardMaterial>);
 
+/// What a detailed building wears: only one with an old roof has moss.
+pub(super) enum Paper {
+    Plain(Handle<StandardMaterial>),
+    Mossy(Handle<Finished>),
+}
+
 /// The meshes of each look, from near to far, and the material that they share.
 #[derive(Resource)]
 pub(super) struct Looks {
     pub(super) meshes: HashMap<Look, [Handle<Mesh>; 3]>,
+    /// The copy of a detailed building that shows from far, and what it wears.
+    pub(super) afar: HashMap<Look, (Handle<Mesh>, Paper)>,
     pub(super) patches: HashMap<Look, Handle<Mesh>>,
     pub(super) paint: Handle<Finished>,
     pub(super) plants: PlantPaint,
@@ -45,6 +53,7 @@ impl FromWorld for Looks {
         let shine = StandardMaterial { alpha_mode: AlphaMode::Add, unlit: true, ..default() };
         Self {
             meshes: HashMap::new(),
+            afar: HashMap::new(),
             patches: HashMap::new(),
             paint,
             plants,
@@ -75,11 +84,20 @@ impl Looks {
         ),
         shrinking: &mut Shrinking,
     ) {
-        let Made { meshes: details, patch, cloth, mut paint, rolling, food, .. } = made;
+        let Made { meshes: details, patch, cloth, mut paint, rolling, food, afar, .. } = made;
         self.meshes.insert(look, details.map(|mesh| meshes.add(mesh)));
         self.patches.extend(patch.map(|mesh| (look, meshes.add(mesh))));
         self.cloth.extend(cloth.map(|copies| (look, copies.map(|mesh| meshes.add(mesh)))));
         self.rolling.extend(rolling.map(|rolling| (look, rolling.kept(|part| meshes.add(part)))));
+        if let Some((mesh, base)) = afar {
+            base.base_color_texture.iter().for_each(|it| shrinking.add(it.clone()));
+            let paper = if has_an_old_roof(look) {
+                Paper::Mossy(finished.add(Finished { base, extension: Finish::default() }))
+            } else {
+                Paper::Plain(materials.add(base))
+            };
+            self.afar.insert(look, (meshes.add(mesh), paper));
+        }
         if has_an_old_roof(look)
             && let Some(base) = paint.take_if(|_| look != look.plain())
         {
@@ -113,6 +131,7 @@ impl Looks {
     /// Lets go of this look. What still shows it keeps its meshes until it goes away too.
     pub(super) fn forget(&mut self, look: Look) {
         self.meshes.remove(&look);
+        self.afar.remove(&look);
         self.patches.remove(&look);
         self.cloth.remove(&look);
         self.rolling.remove(&look);

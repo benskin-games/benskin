@@ -5,7 +5,7 @@ use std::collections::HashMap;
 use bevy::prelude::*;
 
 use super::{
-    Rolling,
+    Rolling, afar,
     built::frame_of,
     coarse,
     copies::{Copy, has_more, soup_of, stand_ins_of},
@@ -46,6 +46,8 @@ pub(super) struct Made {
     pub(super) far: Soup,
     /// The look before that, which wears the same pictures.
     pub(super) middle: Option<Soup>,
+    /// What shows from far in the place of the light copy.
+    pub(super) afar: Option<afar::Copy>,
     /// What its sides look like, for both.
     pub(super) facade: Option<Facade>,
     /// What better copies come from. The first of `meshes` may be a light copy.
@@ -68,11 +70,14 @@ pub(super) async fn make(look: Look, mut raw: Raw) -> Made {
     // One whose plain model wears a picture too only takes other files.
     let is_apart = look != look.plain() && !look.plain().is_textured();
     let detailed = raw.textured.take_if(|_| is_apart);
+    let copy = raw.afar.take();
     let made = make_plain(look.plain(), raw).await;
-    match detailed {
+    let made = match detailed {
         Some(detailed) => in_detail(made, detailed).await,
         None => made,
-    }
+    };
+    work::pause().await;
+    Made { afar: afar::finished(look, copy, &made), ..made }
 }
 
 /// A building with its detailed model and the light copy of it. Its largest parts and the patch under it
@@ -170,6 +175,7 @@ async fn make_plain(look: Look, raw: Raw) -> Made {
         meshes: [&near, &middle, &far].map(Soup::mesh),
         far,
         middle: Some(middle),
+        afar: None,
         facade,
         source: (!is_only_food(look)).then(|| full.unwrap_or(Source::Finished(near))),
         patch,
@@ -191,6 +197,7 @@ async fn grown(look: Look) -> Made {
         meshes: [near.clone(), near, far],
         far: Soup::default(),
         middle: None,
+        afar: None,
         facade: None,
         source: Some(Source::Grown),
         patch: flora::patch(look).await,
@@ -218,6 +225,7 @@ async fn with_its_texture(raw: Option<RawTextured>, far: Soup) -> Made {
         meshes: [boxes.clone(), boxes.clone(), boxes],
         far,
         middle: None,
+        afar: None,
         facade: None,
         source: None,
         patch: None,
