@@ -163,6 +163,7 @@ fn bench() -> Result<AppExit, Box<dyn std::error::Error>> {
             TravelViewPlugin,
             YardsViewPlugin,
         ))
+        .add_plugins((bevy::render::diagnostic::RenderDiagnosticsPlugin, benskin::probe::PassesPlugin))
         .add_plugins((TiredPlugin, FocusViewPlugin))
         .insert_resource(camera.unwrap_or_default());
     } else {
