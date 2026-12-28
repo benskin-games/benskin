@@ -9,6 +9,7 @@ use bevy::{ecs::system::SystemParam, light::NotShadowCaster, prelude::*};
 use super::{
     built::BuiltThing,
     far::{FarTown, REGION, Region, far_range, middle_of},
+    far_near::Nearer,
 };
 use crate::{
     finish::TownPaint,
@@ -39,8 +40,8 @@ pub(super) struct Whole(pub(super) Arc<Mesh>);
 pub(crate) struct Tallest(pub(crate) f32);
 
 impl Tallest {
-    pub(super) fn of(things: &[BuiltThing]) -> Self {
-        Self(things.iter().map(height).fold(0.0, f32::max))
+    pub(super) fn of<'a>(things: impl IntoIterator<Item = &'a BuiltThing>) -> Self {
+        Self(things.into_iter().map(height).fold(0.0, f32::max))
     }
 }
 
@@ -176,24 +177,28 @@ fn show(parts: &mut Parts, part: Entity, is_shown: bool) {
     }
 }
 
-fn shown(is_shown: bool) -> Visibility {
+pub(super) fn shown(is_shown: bool) -> Visibility {
     if is_shown { Visibility::Inherited } else { Visibility::Hidden }
 }
 
-/// Shows each group as one mesh, or as its parts when it is near.
+/// Shows each group as one mesh, or as its parts when it is near. A part whose houses are there as models shows
+/// another mesh.
 pub(super) fn show_the_far_groups(
     eye: Query<&GlobalTransform, Eye>,
     mut groups: Query<(&Together, &Transform, &mut Visibility)>,
     mut parts: Parts,
+    nearer: Query<(Entity, &Nearer)>,
 ) {
     let Some(eye) = eye.iter().next().map(GlobalTransform::translation) else { return };
+    let is_near = |part: Entity| nearer.get(part).is_ok_and(|(_, it)| it.is_near);
     for (Together(these), middle, mut visibility) in &mut groups {
         let is_joined = *visibility != Visibility::Hidden;
         let from = if is_joined { JOINED.1 } else { JOINED.0 };
-        let is_joined = middle.translation.distance(eye) > from;
+        let has_a_near_one = these.iter().any(|&part| is_near(part));
+        let is_joined = !has_a_near_one && middle.translation.distance(eye) > from;
         visibility.set_if_neq(shown(is_joined));
         for &part in these {
-            show(&mut parts, part, !is_joined);
+            show(&mut parts, part, !is_joined && !is_near(part));
         }
     }
 }
