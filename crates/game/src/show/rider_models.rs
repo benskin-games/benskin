@@ -111,11 +111,11 @@ impl Plugin for RiderModelsPlugin {
             )
             .add_systems(
                 PostUpdate,
-                (
-                    signal.after(AnimationSystems).before(TransformSystems::Propagate),
-                    afar::read_the_poses.after(TransformSystems::Propagate),
-                ),
-            );
+                signal.after(AnimationSystems).before(TransformSystems::Propagate),
+            )
+            // Whoever sat goes away here. Until then in a frame, others still write to them, such as the
+            // streaming of textures.
+            .add_systems(Last, afar::read_the_poses);
     }
 }
 
