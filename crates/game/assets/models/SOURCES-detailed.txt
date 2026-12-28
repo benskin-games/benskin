@@ -17,7 +17,6 @@ building-bar-fine.glb                 45aea48af9db5911cf9b3715bf43fa3bf12c7452  
 building-bar-fine.jpg                 45aea48af9db5911cf9b3715bf43fa3bf12c7452  CC-BY-4.0  0fc7e783ac829be4a0f40e5731945169924a56c7056ed847df8ffda053d551ca
 building-beach-terrace-fine.glb     cad740c76ae043d96b075ae20a44a4fc90760069  CC-BY-4.0  ae7b9d7b8ead3ee042bf4dea6839b8d6f1dd45e523e23b4b0b13e49bdcda299e
 building-beach-terrace-fine.jpg     cad740c76ae043d96b075ae20a44a4fc90760069  CC-BY-4.0  cbe46c2673e5c1294c54c6a108c8d89cece8cde925e0fb52956b80105adb019c
-building-beach-terrace-fine-afar.glb  31c250b80a6f356be25ce2ae1fbd2fe989c0f568  CC-BY-4.0  15562ad3fef575c2853961839cf75f0b23ef47899fc61cf314cc825baeff147d
 building-beach-terrace-fine-light.glb  cad740c76ae043d96b075ae20a44a4fc90760069  CC-BY-4.0  798fab90693def7408de99f522c7aa179dd215d24051b5041699099251dc1b57
 building-bottling-works-fine-afar.glb  31c250b80a6f356be25ce2ae1fbd2fe989c0f568  CC-BY-4.0  4415f374bfc43d5c1b02ddc9ef17dadde2907ee06a59b5c7f89d8ccc3972a53c
 building-bottling-works-fine-light.glb  fcc32462bf5ebc9a5a30b577d80274092502b977  CC-BY-4.0  202336c509c56de8dff463d15075b7f808d1f9d84036c611dcbf7874ae8d0348
@@ -77,7 +76,6 @@ building-customs-house-fine-afar.glb  31c250b80a6f356be25ce2ae1fbd2fe989c0f568  
 building-customs-house-fine-light.glb  cad740c76ae043d96b075ae20a44a4fc90760069  CC-BY-4.0  e4e1d1ba1adb681d8fe89ac4290492a34a8d9bd5d0b1eab5cf92b201bda43044
 building-docker-bar-fine.glb        cad740c76ae043d96b075ae20a44a4fc90760069  CC-BY-4.0  e863ad6687370a19028617d4388a870d3a322d954660d82b1f6bbe35f0347ab4
 building-docker-bar-fine.jpg        cad740c76ae043d96b075ae20a44a4fc90760069  CC-BY-4.0  9e65a3dd22670d0fc4299c9fc010a309281db2150a60d50240bf11f34d7bc7b3
-building-docker-bar-fine-afar.glb   31c250b80a6f356be25ce2ae1fbd2fe989c0f568  CC-BY-4.0  9cfcf24fc5e927a159eac248c3ab1f7ac047ce95ce5d5f7c53f9a0613c985614
 building-docker-bar-fine-light.glb  cad740c76ae043d96b075ae20a44a4fc90760069  CC-BY-4.0  0f46c02661926b84d80052ad25b20541ae8c220dd47a9967fbae0713048ee10e
 building-earth-brick-house-2-fine-afar.glb  31c250b80a6f356be25ce2ae1fbd2fe989c0f568  CC-BY-4.0  0777e2b48058e84c74f35b228aff853e05b0df5c53d2d7e9542783f3118b1e2a
 building-earth-brick-house-2-fine-light.glb  c479d8d635f8e9a5caa250b6a5ee4e5672a01621  CC-BY-4.0  989107b8961e9484455b8727934767534058f62c0d5c3c8732ad37ce85c986b8
@@ -221,7 +219,6 @@ building-mosque-wash-fine-afar.glb  31c250b80a6f356be25ce2ae1fbd2fe989c0f568  CC
 building-mosque-wash-fine-light.glb  cad740c76ae043d96b075ae20a44a4fc90760069  CC-BY-4.0  a1dd28ee593f96e468f751c162efaa3eec71628fdf73dbadf7e3e9b60ba45410
 building-open-container-fine.glb    cad740c76ae043d96b075ae20a44a4fc90760069  CC-BY-4.0  f6f7c14af6abdc6b6212438c1e8efeb3bb833c7ba05f8a5e92767e5b21ed2164
 building-open-container-fine.jpg    cad740c76ae043d96b075ae20a44a4fc90760069  CC-BY-4.0  23ed96af85947f12f21f201e300c7c31dd826bf5b5c2546884d7f4ffee93b4dc
-building-open-container-fine-afar.glb  31c250b80a6f356be25ce2ae1fbd2fe989c0f568  CC-BY-4.0  0ba66adf2ce450a5249f55e45c896b5fa95d97cbdd21756d76eb12c1dc9af477
 building-open-container-fine-light.glb  cad740c76ae043d96b075ae20a44a4fc90760069  CC-BY-4.0  07010bb4dd84ca23220b55fa1e7acc34e74d35f5fd6c1165339742f2c4c82b6a
 building-pharmacy-fine.glb          cad740c76ae043d96b075ae20a44a4fc90760069  CC-BY-4.0  dd97b2bc2496ea4df91c29246a16686cfe8fc5dcf58fafc70ee4620e7c65fb4f
 building-pharmacy-fine.jpg          cad740c76ae043d96b075ae20a44a4fc90760069  CC-BY-4.0  48745e1b031742c32b4135a454b9ca57e701495b12b4cdd140125407993c9664
@@ -241,11 +238,9 @@ building-police-hut-fine.glb        45aea48af9db5911cf9b3715bf43fa3bf12c7452  CC
 building-police-hut-fine.jpg        45aea48af9db5911cf9b3715bf43fa3bf12c7452  CC-BY-4.0  b5b212c7383b1b7c61f14e417ab6219e59279f27747692243077c9b6a134bcbf
 building-port-gate-fine.glb         cad740c76ae043d96b075ae20a44a4fc90760069  CC-BY-4.0  f64604402ebb1c15cf05c4f70f01c28abd41e3aa01f599009ced49c1c0807184
 building-port-gate-fine.jpg         cad740c76ae043d96b075ae20a44a4fc90760069  CC-BY-4.0  736bcbec0b53663b41f6d22d24d9c90a5c03b672699fbd72af1241fca692d238
-building-port-gate-fine-afar.glb    31c250b80a6f356be25ce2ae1fbd2fe989c0f568  CC-BY-4.0  cda717dcb6a54d6d053c4e66ce6b5e51ac95a836ee59cf3b6c457681c684bbb0
 building-port-gate-fine-light.glb   cad740c76ae043d96b075ae20a44a4fc90760069  CC-BY-4.0  f94e76eefd530aebdc7c4024f9c8ad2758c5d1f7df8b24309040858b434d08e9
 building-port-goods-fine.glb        cad740c76ae043d96b075ae20a44a4fc90760069  CC-BY-4.0  33d746b92a8f98612f476e98a409737160c04c98b4f0429a5f8907d56b813ec5
 building-port-goods-fine.jpg        cad740c76ae043d96b075ae20a44a4fc90760069  CC-BY-4.0  a5fb297a074cbf19f0059af7f0d3e67826522c6544f1062c8944290f6245fbf8
-building-port-goods-fine-afar.glb   31c250b80a6f356be25ce2ae1fbd2fe989c0f568  CC-BY-4.0  9ef4ec5a00548d8439096a04c16fc4ea1c03c068692138fe764e0fe4cdbf6422
 building-port-goods-fine-light.glb  cad740c76ae043d96b075ae20a44a4fc90760069  CC-BY-4.0  d5496a5813b9e145b30c8ef204e00b0a211df2e3b5cbaeb5a37b3b97a13263fb
 building-power-station-fine-afar.glb  31c250b80a6f356be25ce2ae1fbd2fe989c0f568  CC-BY-4.0  d64427654589f4263f96d8dc794b15362a2d96c5232413513ee4536d8c95ba6f
 building-power-station-fine-light.glb  fcc32462bf5ebc9a5a30b577d80274092502b977  CC-BY-4.0  a2af4f1ec9e62fe91fda6680ee4ef083456562dc9a1e96a8717828d59db4975c

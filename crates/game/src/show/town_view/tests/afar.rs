@@ -1,5 +1,7 @@
 //! The copies of the detailed buildings that show from far.
 
+use std::collections::BTreeSet;
+
 use super::*;
 use crate::show::town_view::{afar, ranges::FROM_AFAR};
 
@@ -10,15 +12,18 @@ fn with_a_copy() -> Vec<Look> {
 }
 
 #[test]
-fn each_copy_for_afar_is_there() {
-    let looks = with_a_copy();
-    assert!(looks.len() > 90, "{} buildings show a copy", looks.len());
-    eprintln!("USED {:?}", looks.iter().map(|it| afar::file_of(*it).unwrap()).collect::<Vec<_>>());
-    for look in looks {
-        let file = afar::file_of(look).unwrap();
-        let path = format!("{}/assets/models/{file}.glb", env!("CARGO_MANIFEST_DIR"));
-        assert!(std::path::Path::new(&path).exists(), "{look:?} needs {file}.glb");
-    }
+fn each_copy_for_afar_is_there_and_shows() {
+    let used: BTreeSet<_> =
+        with_a_copy().into_iter().map(|look| afar::file_of(look).unwrap() + ".glb").collect();
+    assert!(used.len() > 80, "{} buildings show a copy", used.len());
+    let models = std::fs::read_dir(concat!(env!("CARGO_MANIFEST_DIR"), "/assets/models")).unwrap();
+    let there: BTreeSet<_> = models
+        .map(|file| file.unwrap().file_name().into_string().unwrap())
+        .filter(|name| name.ends_with("-afar.glb"))
+        .collect();
+    let missing: Vec<_> = used.difference(&there).collect();
+    let idle: Vec<_> = there.difference(&used).collect();
+    assert!(missing.is_empty() && idle.is_empty(), "missing: {missing:?}, never shown: {idle:?}");
 }
 
 #[test]
