@@ -28,8 +28,8 @@ pub(super) struct Raw {
     /// The models that it is made of, each with the picture that holds its colours.
     pub(super) models: HashMap<&'static str, (Mesh, Image)>,
     pub(super) textured: Option<RawTextured>,
-    /// What shows from far.
-    pub(super) afar: Option<afar::Copy>,
+    /// What shows from halfway and from far.
+    pub(super) afar: afar::Each<afar::Copy>,
     /// What its food wears.
     pub(super) skin: Option<StandardMaterial>,
 }
@@ -100,7 +100,7 @@ pub(super) fn open(look: Look, assets: &AssetServer) -> Files {
     // `mipmaps.rs` reads these pictures.
     let textured = textured.into_iter().map(|name| open(name, RenderAssetUsages::default()));
     let afar =
-        afar::file_of(look).map(|file| (afar::NAME, load(&file, RenderAssetUsages::default())));
+        afar::files_of(look).map(|(name, file)| (name, load(&file, RenderAssetUsages::default())));
     painted.chain(textured).chain(afar).collect()
 }
 

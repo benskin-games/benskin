@@ -49,6 +49,8 @@ pub(super) const REGION: f32 = 130.0;
 const MORE_MAY_COME: f32 = 2.0;
 /// So many parts are joined at the same time, while the picture is dark and after that.
 const AT_ONCE: (usize, usize) = if cfg!(target_arch = "wasm32") { (1, 1) } else { (8, 2) };
+/// After a ride of this length, in metres, another part may have come close enough. It is less than `AHEAD`.
+const QUIET: f32 = 20.0;
 /// The roof of what stands in for a house: its colour, and its share of the height.
 const ROOF: (Color, f32) = (Color::srgb_u8(0x9a, 0x7d, 0x6c), 0.14);
 
@@ -109,6 +111,8 @@ pub(super) struct FarTowns {
     parts: BTreeMap<Region, Part>,
     pub(super) from_afar: HashMap<Look, Arc<Soup>>,
     joining: Vec<Joining>,
+    /// The level and the place where the last search found nothing to do. To search takes long.
+    quiet: Option<(Level, IVec2)>,
 }
 
 impl Part {
@@ -137,11 +141,13 @@ impl FarTowns {
         };
         self.parts = parts.into_iter().map(|(region, things)| (region, part(things))).collect();
         self.joining.clear();
+        self.quiet = None;
     }
 
     /// Takes in the far look of something. It stays, also when the rest of the look goes.
     pub(super) fn know(&mut self, look: Look, far: Soup, now: f32) {
         if self.from_afar.insert(look, Arc::new(far)).is_none() {
+            self.quiet = None;
             for part in self.parts.values_mut().filter(|part| part.looks.contains(&look)) {
                 part.latest = now;
             }
@@ -209,6 +215,11 @@ pub(super) fn join(
     let level = quality::now(choice);
     let eye = camera.iter().next().map_or(Vec2::ZERO, |eye| eye.translation().xz());
     let far = &mut *far;
+    let here = Some((level, (eye / QUIET).floor().as_ivec2()));
+    if far.quiet == here {
+        loading.far_is_done = true;
+        return;
+    }
     let mut still = Vec::new();
     for mut joining in std::mem::take(&mut far.joining) {
         let Some((mesh, tall)) = veil.go_on(&mut joining.steps) else {
@@ -252,6 +263,7 @@ pub(super) fn join(
         far.joining.push(Joining { region, real, steps });
     }
     loading.far_is_done = far.is_done(level, eye);
+    far.quiet = here.filter(|_| loading.far_is_done);
 }
 
 /// The far looks of all these things in one mesh, and those of the tall ones.

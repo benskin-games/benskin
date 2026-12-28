@@ -27,11 +27,22 @@ fn each_copy_for_afar_is_there_and_shows() {
 }
 
 #[test]
+fn each_copy_for_afar_has_one_for_halfway() {
+    for (look, (name, file)) in
+        with_a_copy().into_iter().flat_map(|look| afar::files_of(look).map(move |it| (look, it)))
+    {
+        let path = format!("{}/assets/models/{file}.glb", env!("CARGO_MANIFEST_DIR"));
+        assert!(std::path::Path::new(&path).exists(), "{look:?} needs its copy {name}, {file}");
+    }
+}
+
+#[test]
 fn a_detailed_building_changes_its_looks_little_by_little() {
     for look in with_a_copy() {
-        let [whole, light, far, copy] =
-            [0, 1, 2, afar::AFAR].map(|detail| range(look, detail, Level::Full, false));
-        for (one, next) in [(&whole, &light), (&light, &copy), (&copy, &far)] {
+        let [whole, light, halfway, copy, far] = [0, 1, afar::HALFWAY, afar::AFAR, 2]
+            .map(|detail| range(look, detail, Level::Full, false));
+        let changes = [(&whole, &light), (&light, &halfway), (&halfway, &copy), (&copy, &far)];
+        for (one, next) in changes {
             assert_eq!(one.end_margin, next.start_margin, "{look:?}");
             assert!(one.start_margin.end <= one.end_margin.start, "{look:?} has no time to show");
         }

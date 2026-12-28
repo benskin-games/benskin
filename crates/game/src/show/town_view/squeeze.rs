@@ -6,7 +6,7 @@ use bevy::{prelude::*, render::render_resource::TextureFormat};
 use crate::work::pause;
 
 /// Only pictures with at least so many texels along each side are squeezed. A smaller one costs little, and shows
-/// its texels from closer by.
+/// its texels from closer by. The copies of `afar.rs` never show theirs, and there are many: all are squeezed.
 pub(super) const LARGE: u32 = 4_096;
 /// Bytes of one texel before.
 const TEXEL: usize = 4;

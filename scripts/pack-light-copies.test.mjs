@@ -61,6 +61,12 @@ test("a phone gets no copy that a detailed building shows from far", () => {
   for (const name of copies) assert.ok(!isForAPhone(`models/${name}`), name);
 });
 
+test("a phone gets no copy that a detailed building shows halfway", () => {
+  const copies = models.filter((name) => name.endsWith("-fine-halfway.glb"));
+  assert.ok(copies.length > 90);
+  for (const name of copies) assert.ok(!isForAPhone(`models/${name}`), name);
+});
+
 test("each detailed group beside a house and each sign has its three files, which a phone does not get", () => {
   const list = readFileSync(join(game, "src/show/town_look/detailed/tables.rs"), "utf8");
   // What stands on a terrace keeps its picture inside its model, so it has no third file.

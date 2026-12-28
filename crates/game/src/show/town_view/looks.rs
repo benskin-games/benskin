@@ -4,7 +4,7 @@ use std::collections::HashMap;
 
 use bevy::prelude::*;
 
-use super::{Rolling, making::Made, mipmaps::Shrinking};
+use super::{Rolling, afar::Each, making::Made, mipmaps::Shrinking};
 use crate::{
     finish::{Finish, Finished, TownPaint},
     flora::PlantPaint,
@@ -25,8 +25,8 @@ pub(super) enum Paper {
 #[derive(Resource)]
 pub(super) struct Looks {
     pub(super) meshes: HashMap<Look, [Handle<Mesh>; 3]>,
-    /// The copy of a detailed building that shows from far, and what it wears.
-    pub(super) afar: HashMap<Look, (Handle<Mesh>, Paper)>,
+    /// The copies of a detailed building that show from halfway and from far, and what they wear.
+    pub(super) afar: HashMap<Look, Each<(Handle<Mesh>, Paper)>>,
     pub(super) patches: HashMap<Look, Handle<Mesh>>,
     pub(super) paint: Handle<Finished>,
     pub(super) plants: PlantPaint,
@@ -89,14 +89,17 @@ impl Looks {
         self.patches.extend(patch.map(|mesh| (look, meshes.add(mesh))));
         self.cloth.extend(cloth.map(|copies| (look, copies.map(|mesh| meshes.add(mesh)))));
         self.rolling.extend(rolling.map(|rolling| (look, rolling.kept(|part| meshes.add(part)))));
-        if let Some((mesh, base)) = afar {
+        let mut kept = |(mesh, base): (Mesh, StandardMaterial)| {
             base.base_color_texture.iter().for_each(|it| shrinking.add(it.clone()));
             let paper = if has_an_old_roof(look) {
                 Paper::Mossy(finished.add(Finished { base, extension: Finish::default() }))
             } else {
                 Paper::Plain(materials.add(base))
             };
-            self.afar.insert(look, (meshes.add(mesh), paper));
+            (meshes.add(mesh), paper)
+        };
+        if afar.iter().any(Option::is_some) {
+            self.afar.insert(look, afar.map(|copy| copy.map(&mut kept)));
         }
         if has_an_old_roof(look)
             && let Some(base) = paint.take_if(|_| look != look.plain())

@@ -13,7 +13,7 @@ use bevy::{
     render::render_resource::TextureFormat,
 };
 
-use super::{squeeze, veil::Veil};
+use super::{afar::is_a_copy, squeeze, veil::Veil};
 use crate::{
     finish::Finished,
     work::{Steps, Work, now, pause},
@@ -23,6 +23,8 @@ use crate::{
 const TEXEL: usize = 4;
 /// How many samples the graphics chip takes at most where it sees a picture from the side.
 const FROM_THE_SIDE: u16 = 8;
+/// How many pictures of copies for afar are squeezed at once. All of them come when the game starts.
+const COPIES_AT_ONCE: usize = 4;
 
 /// The pictures that wait for their smaller copies: the loaded one, and the one that the materials
 /// show. They may be the same.
@@ -88,8 +90,12 @@ pub(super) fn shrink(
     let Shrinking { waiting, apart, working, large } = &mut *shrinking;
     waiting.retain(|(loaded, shown)| {
         let Some(image) = images.get(loaded) else { return true };
+        let is_a_copy = shows_afar(shown);
+        if is_a_copy && large.len() >= COPIES_AT_ONCE {
+            return true;
+        }
         let has_a_file = apart.iter().position(|it| it == shown).map(|at| apart.swap_remove(at));
-        let is_large = has_a_file.is_some() || image.width() >= squeeze::LARGE;
+        let is_large = is_a_copy || has_a_file.is_some() || image.width() >= squeeze::LARGE;
         // The material keeps the loaded picture until its copies are ready.
         let image = if loaded == shown { Some(image.clone()) } else { images.remove(loaded) };
         match image {
@@ -105,7 +111,12 @@ pub(super) fn shrink(
     });
 }
 
-/// A large picture with its smaller copies, squeezed when the graphics chip can read that.
+/// Whether nobody sees the texels of this picture, because what wears it shows only from far away.
+fn shows_afar(shown: &Handle<Image>) -> bool {
+    shown.path().is_some_and(|it| is_a_copy(&it.path().to_string_lossy()))
+}
+
+/// A picture with its smaller copies, squeezed when the graphics chip can read that.
 async fn ready(image: Image, squeezes: bool) -> Image {
     let image = with_smaller_copies(image).await;
     if squeezes { squeeze::squeezed(image).await } else { image }
@@ -248,6 +259,38 @@ mod tests {
         let odd = now(with_smaller_copies(picture(6, |_| [9; 4])));
         assert_eq!(odd.texture_descriptor.mip_level_count, 1);
         assert_eq!(odd.data.unwrap().len(), 36 * TEXEL);
+    }
+
+    #[test]
+    fn the_picture_of_a_copy_for_afar_is_squeezed() {
+        let mut app = App::new();
+        app.add_plugins((MinimalPlugins, AssetPlugin::default()))
+            .init_asset::<Image>()
+            .init_asset::<StandardMaterial>()
+            .insert_resource(CompressedImageFormatSupport(CompressedImageFormats::BC))
+            .init_resource::<Shrinking>()
+            .init_resource::<Veil>()
+            .add_systems(Update, (shrink, show).chain());
+        let files =
+            ["models/none-fine-halfway.glb#Texture0", "models/none-fine-light.glb#Texture0"];
+        let shown = files.map(|file| app.world().resource::<AssetServer>().load::<Image>(file));
+        for shown in &shown {
+            let mut images = app.world_mut().resource_mut::<Assets<Image>>();
+            images.insert(shown, picture(16, |_| [90, 60, 30, 255])).unwrap();
+            app.world_mut().resource_mut::<Shrinking>().add(shown.clone());
+        }
+        let start = std::time::Instant::now();
+        let is_working = |app: &App| {
+            let shrinking = app.world().resource::<Shrinking>();
+            shown.iter().any(|it| shrinking.works_on(it))
+        };
+        while is_working(&app) {
+            assert!(start.elapsed() < std::time::Duration::from_secs(60), "never ready");
+            app.update();
+        }
+        let images = app.world().resource::<Assets<Image>>();
+        let formats = shown.map(|it| images.get(&it).unwrap().texture_descriptor.format);
+        assert_eq!(formats, [TextureFormat::Bc1RgbaUnormSrgb, TextureFormat::Rgba8UnormSrgb]);
     }
 
     #[test]
