@@ -24,9 +24,11 @@ const PATCHES_SHOW: (f32, f32) = (12.0, 70.0);
 /// So much further on the levels from Strong up.
 const PATCHES_SHOW_FURTHER: f32 = 2.0;
 
-/// From here on, a detailed building shows its copy for afar, in metres. Its light copy goes little by little
+/// From here on, a detailed building shows its copy for afar, in metres. The one before goes little by little
 /// before. The scripts that make the copy count on it: see `scripts/buildings/afar.py` in `benskin-assets`.
 pub(super) const FROM_AFAR: f32 = 260.0;
+/// The same for the copy that shows halfway.
+pub(super) const FROM_HALFWAY: f32 = 130.0;
 
 /// From how far one of the looks shows, and up to how far.
 pub(super) fn range(look: Look, detail: u8, level: Level, drives: bool) -> VisibilityRange {
@@ -39,7 +41,8 @@ pub(super) fn range(look: Look, detail: u8, level: Level, drives: bool) -> Visib
     }
     let (start_margin, end_margin) = match detail {
         0 => (0.0..0.0, fade(whole)),
-        1 if afar::file_of(look).is_some() => (fade(whole), fade(FROM_AFAR)),
+        1 if afar::file_of(look).is_some() => (fade(whole), fade(FROM_HALFWAY)),
+        afar::HALFWAY => (fade(FROM_HALFWAY), fade(FROM_AFAR)),
         1 => (fade(whole), fade(middle)),
         afar::AFAR => (fade(FROM_AFAR), fade(middle)),
         // What is in no mesh of the far town ends where that does.
