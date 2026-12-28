@@ -55,6 +55,7 @@ name = "bench"
 required-features = ["bench"]
 
 [dependencies]
+wgpu = { version = "=30.0.2", default-features = false, features = ["std"] }
 avian3d.workspace = true
 benskin-bench = { workspace = true, optional = true }
 benskin-sim.workspace = true

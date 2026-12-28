@@ -1,5 +1,7 @@
 //! Which parts of the picture a measurement leaves out: `BENSKIN_WITHOUT=folds,pebbles`.
 
+mod marks;
+
 /// Whether the measurement leaves this part out, or tries this change.
 pub fn without(part: &str) -> bool {
     std::env::var("BENSKIN_WITHOUT").is_ok_and(|parts| parts.split(',').any(|it| it == part))
@@ -20,6 +22,13 @@ pub struct PassesPlugin;
 impl bevy::prelude::Plugin for PassesPlugin {
     fn build(&self, app: &mut bevy::prelude::App) {
         app.init_resource::<Sums>().add_systems(bevy::prelude::Last, add_up);
+    }
+
+    fn finish(&self, app: &mut bevy::prelude::App) {
+        if let Some(render) = app.get_sub_app_mut(bevy::render::RenderApp) {
+            render.init_resource::<marks::Marks>();
+            marks::add(app);
+        }
     }
 }
 
