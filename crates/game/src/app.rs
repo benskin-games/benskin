@@ -91,16 +91,17 @@ pub(crate) fn build<Store: TextStore>(store: impl Fn(&str) -> Store) -> App {
 /// The same, drawn as `graphics` says.
 fn build_with<Store: TextStore>(store: impl Fn(&str) -> Store, graphics: WgpuSettings) -> App {
     let mut app = App::new();
-    app.add_plugins(
-        DefaultPlugins
-            .set(WindowPlugin { primary_window: Some(window()), ..default() })
-            // The models have no `.meta` file: without this, a browser asks for one each time.
-            .set(AssetPlugin { meta_check: AssetMetaCheck::Never, ..default() })
-            .set(RenderPlugin {
-                render_creation: RenderCreation::Automatic(Box::new(graphics)),
-                ..default()
-            }),
-    );
+    let engine = DefaultPlugins
+        .set(WindowPlugin { primary_window: Some(window()), ..default() })
+        // The models have no `.meta` file: without this, a browser asks for one each time.
+        .set(AssetPlugin { meta_check: AssetMetaCheck::Never, ..default() })
+        .set(RenderPlugin {
+            render_creation: RenderCreation::Automatic(Box::new(graphics)),
+            ..default()
+        });
+    #[cfg(target_os = "linux")]
+    let engine = crate::sound::loudspeaker::without_waiting(engine);
+    app.add_plugins(engine);
     #[cfg(any(
         feature = "demo",
         feature = "android-test",
