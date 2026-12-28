@@ -12,6 +12,7 @@ use crate::{
     map::{HALF_WIDTH, Life, Map, Street},
 };
 
+mod bridges;
 mod turn;
 
 pub use turn::turns;
@@ -200,9 +201,10 @@ fn roads(map: &Map) -> Vec<Vec<Point>> {
     }
     // Between two quarters, a large road is an open road. It never starts there.
     let mut open = rows(map, |it| !is_driven(it) && it.life == Life::OpenRoad);
-    // Through a quarter, it can be a street like the others there, as wide as itself.
-    let mut wide =
-        rows(map, |it| !is_driven(it) && it.life != Life::OpenRoad && it.half_width >= HALF_WIDTH);
+    // Through a quarter, it can be a street like the others there, as wide as itself. The stalls of a market
+    // stand on the road.
+    let is_wide = |it: &Street| it.half_width >= HALF_WIDTH && it.life != Life::Trade;
+    let mut wide = rows(map, |it| !is_driven(it) && it.life != Life::OpenRoad && is_wide(it));
     let mut roads = Vec::new();
     while !left.is_empty() {
         let mut road = left.remove(0);
@@ -270,7 +272,8 @@ pub fn lanes(map: &Map) -> Vec<Lane> {
             road.reverse();
         }
         let main = main.and(ends);
-        [1.0, -1.0].into_iter().filter_map(move |towards| Lane::new(&road, towards, main))
+        let lane = move |towards| Lane::new(&road, towards, main);
+        [1.0, -1.0].into_iter().filter_map(lane).map(|it| it.over(&map.waters.bridges))
     };
     roads(map).into_iter().flat_map(both_ways).collect()
 }

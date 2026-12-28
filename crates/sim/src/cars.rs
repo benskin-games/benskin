@@ -56,6 +56,9 @@ const TURNS_AT: f32 = 3.0;
 /// Room left between a car and what it waits for.
 const WAITS_AT: f32 = 2.0;
 
+/// Two drivers who block each other wait for so long. Then one of them goes on.
+const GIVES_UP: f32 = 4.0;
+
 /// How far before the middle of a crossroads a car gives way.
 const GIVES_WAY_AT: f32 = 6.5;
 /// Someone on the main street who gets to the crossroads sooner than this goes first.
@@ -173,6 +176,12 @@ impl Driver {
     #[must_use]
     pub fn speed(&self) -> f32 {
         self.speed
+    }
+
+    /// Whether they stand for so long that somebody who blocks them has to go on.
+    #[must_use]
+    pub fn gives_up(&self) -> bool {
+        self.waited > GIVES_UP
     }
 
     /// Tells the driver about a crash that they heard. They go slower for so many `seconds`.
