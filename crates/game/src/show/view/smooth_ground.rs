@@ -39,7 +39,7 @@ pub(super) struct HillLook {
 /// A square of the ground: its middle and its four corners.
 #[derive(Debug, Clone, Copy)]
 pub(super) struct Square {
-    middle: (f32, f32),
+    pub(super) middle: (f32, f32),
     corners: [Corner; 4],
 }
 
@@ -160,11 +160,6 @@ impl KnownCorners {
             Square { middle, corners }
         };
         middles.map(square).collect()
-    }
-
-    /// For another map, whose corners look different.
-    pub(super) fn forget(&mut self) {
-        self.0.clear();
     }
 }
 
