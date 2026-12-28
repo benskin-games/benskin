@@ -116,6 +116,7 @@ impl Soup {
             corners: it.corners.map(|corner| place.transform_point(corner)),
             normals: it.normals.map(|normal| place.rotation * normal),
             along: place.rotation * it.along,
+            pane: it.pane.map(|pane| pane.moved(place)),
             ..*it
         }));
     }
@@ -289,7 +290,11 @@ impl Soup {
                 triangle.corners.iter().zip(&triangle.normals).zip(triangle.light).zip(face)
             {
                 let inside = corner - triangle.origin;
-                let place = Vec2::new(inside.dot(across), inside.dot(triangle.along)).to_array();
+                let place = triangle.pane.map_or_else(
+                    || Vec2::new(inside.dot(across), inside.dot(triangle.along)),
+                    |pane| pane.place(*corner),
+                );
+                let place = place.to_array();
                 let shade = 1.0 - DARKEST * (1.0 - light);
                 let [red, green, blue, _] = triangle.color.map(|it| it * shade);
                 let color = [red, green, blue, made_of];

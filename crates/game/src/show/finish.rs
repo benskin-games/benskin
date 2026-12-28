@@ -68,6 +68,8 @@ pub(crate) enum Stuff {
     Steel = 12,
     /// Painted iron, such as a gate, a drum or the bars of a window.
     Iron = 13,
+    /// A window, a shutter or a door that is only painted: `pane.wesl`.
+    Pane = 14,
 }
 
 /// What the player chose of the detail of the models. The level of the picture decides what is `None`.
@@ -193,6 +195,7 @@ impl Plugin for FinishPlugin {
             load_shader_library!(app, "aged.wesl");
             load_shader_library!(app, "finish_parts.wesl");
             load_shader_library!(app, "moss.wesl");
+            load_shader_library!(app, "pane.wesl");
             load_shader_library!(app, "patterns.wesl");
             embedded_asset!(app, "finish.wesl");
             app.add_plugins(MaterialPlugin::<Finished>::default());

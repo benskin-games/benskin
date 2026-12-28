@@ -35,8 +35,7 @@ keep all pixels of the screen.
 
 | Tier of a phone | The short side of the picture |
 |---|---|
-| `low` | 720 pixels at most |
-| `medium` | 900 pixels at most |
+| `low`, `medium` | 720 pixels at most |
 | `high` | All of them |
 
 A computer paints every pixel at first. The player can lower the [sharpness](layout.md#the-settings-page) on the
