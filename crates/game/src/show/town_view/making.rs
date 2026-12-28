@@ -17,7 +17,9 @@ use super::{
 };
 use crate::{
     finish::ROUND,
-    flora, lamp_post, patch,
+    flora, lamp_post,
+    measured::measured,
+    patch,
     roof_garden::has_an_old_roof,
     shade::Tree,
     smooth,
@@ -77,7 +79,8 @@ pub(super) async fn make(look: Look, mut raw: Raw) -> Made {
         None => made,
     };
     work::pause().await;
-    Made { afar: afar::finished(look, copy, &made), ..made }
+    let afar = afar::finished(look, copy, &made).map(|(mesh, paint)| (measured(mesh), paint));
+    Made { afar, meshes: made.meshes.map(measured), ..made }
 }
 
 /// A building with its detailed model and the light copy of it. Its largest parts and the patch under it

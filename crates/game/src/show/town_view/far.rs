@@ -12,17 +12,14 @@ use benskin_sim::{
     map::{Map, STRIP},
     quality::Level,
 };
-use bevy::{
-    asset::RenderAssetUsages, camera::visibility::VisibilityRange, light::NotShadowCaster,
-    prelude::*,
-};
+use bevy::{camera::visibility::VisibilityRange, light::NotShadowCaster, prelude::*};
 
 use super::{
     Looks, OUT_OF_SIGHT,
-    built::{BuiltThing, boxed, frame_of},
-    far_groups::{Tall, Tallest, Whole, is_tall},
+    built::BuiltThing,
+    far_groups::Tallest,
+    far_mesh::{Joined, joined},
     loading::Loading,
-    making::{FAR, PLAIN},
     near::AHEAD,
     veil::Veil,
 };
@@ -32,7 +29,7 @@ use crate::{
     quality::{self, QualityChoice},
     soup::Soup,
     town_look::Look,
-    work::{self, Steps},
+    work::Steps,
 };
 
 /// How far away the middle of such a part shows on the light levels, in metres. `town.rs` lets things
@@ -49,8 +46,6 @@ pub(super) const REGION: f32 = 130.0;
 const MORE_MAY_COME: f32 = 2.0;
 /// So many parts are joined at the same time, while the picture is dark and after that.
 const AT_ONCE: (usize, usize) = if cfg!(target_arch = "wasm32") { (1, 1) } else { (8, 2) };
-/// The roof of what stands in for a house: its colour, and its share of the height.
-const ROOF: (Color, f32) = (Color::srgb_u8(0x9a, 0x7d, 0x6c), 0.14);
 
 /// The far looks of all that people built in one part of the map.
 #[derive(Component)]
@@ -100,7 +95,7 @@ struct Part {
 struct Joining {
     region: Region,
     real: HashSet<Look>,
-    steps: Steps<(Mesh, Tall)>,
+    steps: Steps<Joined>,
 }
 
 /// The far town of this map, and the far looks that are there.
@@ -211,7 +206,7 @@ pub(super) fn join(
     let far = &mut *far;
     let mut still = Vec::new();
     for mut joining in std::mem::take(&mut far.joining) {
-        let Some((mesh, tall)) = veil.go_on(&mut joining.steps) else {
+        let Some((mesh, whole, tall)) = veil.go_on(&mut joining.steps) else {
             still.push(joining);
             continue;
         };
@@ -221,7 +216,7 @@ pub(super) fn join(
         let shown = commands.spawn((
             Name::new("Far town"),
             far_range(&town, level),
-            (town, Tallest::of(&part.things), Whole(Arc::new(mesh.clone())), tall),
+            (town, Tallest::of(&part.things), whole, tall),
             Visibility::default(),
             Transform::from_translation(middle_of(region)),
             Mesh3d(meshes.add(mesh)),
@@ -254,42 +249,6 @@ pub(super) fn join(
     loading.far_is_done = far.is_done(level, eye);
 }
 
-/// The far looks of all these things in one mesh, and those of the tall ones.
-async fn joined(things: Arc<Vec<BuiltThing>>, known: HashMap<Look, Arc<Soup>>) -> (Mesh, Tall) {
-    let (mut all, mut tall) = (Soup::default(), Soup::default());
-    let mut plain: HashMap<Look, Soup> = HashMap::new();
-    for thing in things.iter() {
-        let BuiltThing { look, place, region, coat } = thing;
-        work::pause().await;
-        let place = place.with_translation(place.translation - middle_of(*region));
-        let painted = coat.filter(|_| known.contains_key(look)).map(|coat| {
-            let shape = |boxes: &[(Vec3, Vec3, Option<Color>)]| {
-                boxed(boxes, PLAIN.to_linear().to_f32_array())
-                    .simpler_inside(look.most_from_afar()[1], FAR)
-            };
-            let mut boxes = look.frame();
-            let before = shape(&boxes);
-            coat.paint(&mut boxes);
-            let after = shape(&boxes);
-            known.get(look).map_or_else(|| after.clone(), |it| it.in_a_coat(&before, &after))
-        });
-        let far = match (&painted, known.get(look)) {
-            (Some(painted), _) => painted,
-            (None, Some(far)) => far,
-            (None, None) => plain.entry(*look).or_insert_with(|| stand_in(*look)),
-        };
-        all.stand(far, place);
-        if is_tall(thing) {
-            tall.stand(far, place);
-        }
-    }
-    work::pause().await;
-    let mut mesh = all.mesh_with_faces();
-    // It loses the triangles of what breaks, so it stays in RAM too: see `gone`.
-    mesh.asset_usage = RenderAssetUsages::default();
-    (mesh, Tall::of(&tall))
-}
-
 /// The far looks of a whole map, made from the looks that are there.
 #[cfg(test)]
 pub(super) fn joined_at_once(
@@ -300,32 +259,8 @@ pub(super) fn joined_at_once(
     far.list(things);
     let parts = far.parts.into_iter();
     parts
-        .map(|(region, part)| (region, work::now(joined(part.things, from_afar.clone())).0))
+        .map(|(region, part)| (region, crate::work::now(joined(part.things, from_afar.clone())).0))
         .collect()
-}
-
-/// What stands in for something whose files are not there yet: its frame, or a plain house with a roof.
-fn stand_in(look: Look) -> Soup {
-    let walls = PLAIN.to_linear().to_f32_array();
-    let frame = frame_of(look, walls);
-    if frame.len() > 0 {
-        return frame;
-    }
-    let size = look.size();
-    if size.y < 2.0 {
-        return Soup::boxed(Vec3::Y * size.y / 2.0, size, walls);
-    }
-    let (color, share) = ROOF;
-    let (roof, wall) = (size.y * share, size.y * (1.0 - share));
-    let inside = Vec3::new(0.9, 1.0, 0.9);
-    let mut house = Soup::boxed(Vec3::Y * wall / 2.0, size.with_y(wall) * inside, walls);
-    let roof = Soup::boxed(
-        Vec3::Y * (wall + roof / 2.0),
-        size.with_y(roof),
-        color.to_linear().to_f32_array(),
-    );
-    house.add(&roof, Transform::IDENTITY);
-    house
 }
 
 #[cfg(test)]
@@ -382,16 +317,5 @@ mod tests {
         assert!(far.makes_room(HOUSE, HERE) && !far.makes_room(SHOP, HERE));
         // Nothing of the far town stands there.
         assert!(far.makes_room(SHOP, Some((4, 4))));
-    }
-
-    #[test]
-    fn a_plain_house_is_as_large_as_the_real_one() {
-        let (low, high) = {
-            let house = stand_in(HOUSE).mesh();
-            let corners = house.attribute(Mesh::ATTRIBUTE_POSITION).unwrap().as_float3().unwrap();
-            let corners = || corners.iter().copied().map(Vec3::from);
-            (corners().fold(Vec3::MAX, Vec3::min), corners().fold(Vec3::MIN, Vec3::max))
-        };
-        assert!((high - low).abs_diff_eq(HOUSE.size(), 0.01));
     }
 }

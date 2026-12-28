@@ -14,6 +14,7 @@ use super::{
 };
 use crate::{
     ground::{self, Ground, Shape, Stretch, Town, Yards},
+    measured::measured,
     mirror::{Eye, not_mirrored},
     quality::QualityChoice,
     travel::{OfAMap, ThisMap},
@@ -70,7 +71,10 @@ pub(super) fn prepare_the_ground(
     for (entity, &Ground(piece)) in &pieces {
         let work = first.0.remove(&key(piece.middle)).map(Work::done).unwrap_or_else(|| {
             let relief = shape.0.within(&piece.area());
-            Work::start(move || piece_meshes(&relief, piece))
+            Work::start(move || {
+                let meshes = piece_meshes(&relief, piece).into_iter();
+                meshes.map(|(mesh, detailed)| (measured(mesh), detailed)).collect()
+            })
         });
         commands.entity(entity).insert(Dressing(Some(work)));
     }

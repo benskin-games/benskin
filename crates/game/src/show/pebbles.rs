@@ -16,6 +16,7 @@ use bevy::{camera::visibility::VisibilityRange, light::NotShadowCaster, prelude:
 use crate::{
     flora::{FloraPlugin, Leafy, Net, PlantPaint, Solid},
     ground::{self, Piece, Shape, Town},
+    measured::measured,
     mirror::{Eye, not_mirrored},
     quality::QualityChoice,
     travel::{Journey, MapStage, OnEachMap, Over, RidesOver, rides_over},
@@ -177,7 +178,9 @@ fn lay_and_lift(
         // A piece of the main street reaches far out of the square.
         let relief = shape.0.within(&area.grown(2.0 * STRIP));
         let earth = field.earth.within(&area);
-        let work = Work::start(move || heap_of(&relief, &pieces, &earth, (net, square)).mesh());
+        let work = Work::start(move || {
+            heap_of(&relief, &pieces, &earth, (net, square)).mesh().map(measured)
+        });
         let entity = commands
             .spawn((
                 Name::new("Stones"),

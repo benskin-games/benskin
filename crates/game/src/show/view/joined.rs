@@ -15,6 +15,7 @@ use super::{
 };
 use crate::{
     ground,
+    measured::measured,
     mirror::{Eye, not_mirrored},
     quality::QualityChoice,
     work::Work,
@@ -60,10 +61,11 @@ pub(super) struct Making(pub(super) Option<(BTreeSet<Entity>, Work<Mesh>)>);
 
 /// All of them have the same attributes, so merging them cannot fail.
 pub(super) fn joined(meshes: impl Iterator<Item = Mesh>) -> Option<Mesh> {
-    meshes.reduce(|mut all, mesh| {
+    let joined = meshes.reduce(|mut all, mesh| {
         let _ = all.merge(&mesh);
         all
-    })
+    });
+    joined.map(measured)
 }
 
 fn look(mesh: Handle<Mesh>, earth: &Earth) -> impl Bundle {
@@ -151,7 +153,7 @@ pub(super) fn join_the_distance(
         let these = wanted.iter().filter_map(|&it| parts.get(it).ok());
         let these: Vec<_> = these.map(|(_, it, _)| it.squares.clone()).collect();
         let work = Work::start(move || {
-            from_far(these.iter().flat_map(|it| it.iter()), ground::DISTANT_BULGE)
+            measured(from_far(these.iter().flat_map(|it| it.iter()), ground::DISTANT_BULGE))
         });
         making.0 = Some((wanted, work));
     }

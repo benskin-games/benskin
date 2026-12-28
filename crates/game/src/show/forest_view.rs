@@ -13,6 +13,7 @@ use bevy::{
 use crate::{
     flora::{Detail, FloraPlugin, Leafy, Net, PlantPaint, Span, Stand},
     ground::{self, Piece, Shape, Town},
+    measured::measured,
     mirror::{Eye, not_mirrored},
     quality::{self, QualityChoice},
     travel::{Journey, MapStage, OnEachMap, Over, RidesOver, rides_over},
@@ -283,7 +284,9 @@ fn grow_and_go(
         let pieces: Vec<Piece> = near.copied().collect();
         let relief = shape.0.within(&part.grown(SQUARE));
         let work = Work::start(move || {
-            grown(&forest, &relief, &pieces, (net, square), &stand, (level, at)).mesh()
+            grown(&forest, &relief, &pieces, (net, square), &stand, (level, at))
+                .mesh()
+                .map(measured)
         });
         let growing = Growing { work: Some(work), has_shadow: has_shadow(level, detail) };
         let entity = if let Some((entity, _)) = old {
