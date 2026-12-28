@@ -79,18 +79,52 @@ fn painted(look: Look) -> impl Iterator<Item = &'static str> {
     })
 }
 
+/// The models of the town that something else also draws, straight from their files: `alone.rs`, the
+/// police checks and the bars. Their light copies count too.
+const ALSO_DRAWN: [&str; 13] = [
+    "prop-basket-peppers",
+    "prop-basket-tomatoes",
+    "prop-branch",
+    "prop-chair-blue",
+    "prop-chair-white",
+    "prop-cooking-fire",
+    "prop-cooking-pot",
+    "prop-crate-mangoes",
+    "prop-crate-oranges",
+    "prop-parasol-yellow",
+    "prop-plastic-table",
+    "prop-traffic-cone",
+    "prop-crate-tomatoes",
+];
+
+/// Whether something else draws this file as it is.
+pub(super) fn is_also_drawn(file: &str) -> bool {
+    ALSO_DRAWN.iter().any(|&whole| file == whole || light_copy(whole) == Some(file))
+}
+
+/// Starts to load a file.
+///
+/// The graphics chip never needs its meshes: only what is made of them. But whoever loads a file last
+/// decides for all who use it. So a file that something else draws stays on the chip, or that thing
+/// would vanish from the street.
+fn load(file: &str, materials: RenderAssetUsages, assets: &AssetServer) -> Handle<Gltf> {
+    let (meshes, materials) = if is_also_drawn(file) {
+        (RenderAssetUsages::default(), RenderAssetUsages::default())
+    } else {
+        (RenderAssetUsages::MAIN_WORLD, materials)
+    };
+    assets
+        .load_builder()
+        .with_settings(move |settings: &mut GltfLoaderSettings| {
+            settings.load_meshes = meshes;
+            settings.load_materials = materials;
+        })
+        .load(format!("models/{file}.glb"))
+}
+
 /// Starts to load the files of `look`.
 pub(super) fn open(look: Look, assets: &AssetServer) -> Files {
-    let load = |file: &str, materials| {
-        // The graphics chip never needs these meshes: only what is made of them.
-        assets
-            .load_builder()
-            .with_settings(move |settings: &mut GltfLoaderSettings| {
-                settings.load_meshes = RenderAssetUsages::MAIN_WORLD;
-                settings.load_materials = materials;
-            })
-            .load(format!("models/{file}.glb"))
-    };
+    let load = |file: &str, materials| load(file, materials, assets);
     let open = |name: &'static str, materials| (name, load(name, materials));
     let painted = painted(look).flat_map(|name| [Some(name), light_copy(name)]).flatten();
     let painted = painted.map(|name| open(name, RenderAssetUsages::MAIN_WORLD));
