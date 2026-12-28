@@ -47,7 +47,9 @@ impl Sharpness {
 
 impl Default for Sharpness {
     fn default() -> Self {
-        Self(100)
+        // Probe only.
+        let wish = std::env::var("BENSKIN_SHARPNESS").ok();
+        wish.and_then(|it| Self::from_text(&it)).unwrap_or(Self(100))
     }
 }
 

@@ -203,6 +203,8 @@ pub(crate) fn apply_quality(
             }),
             _ => settings.msaa_samples,
         };
+        // Probe only.
+        let samples = std::env::var("BENSKIN_SAMPLES").ok().and_then(|it| it.parse().ok()).unwrap_or(samples);
         let finer = MipBias(TextureTier::of(choice.level()).mip_bias());
         let edges = if choice.has_cheaper_shadows() {
             ShadowFilteringMethod::Hardware2x2
