@@ -261,7 +261,7 @@ large one is in `<model>.jpg`. `show/town_view/large.rs` loads one to four of th
 first. So the memory to unpack them does not grow with the number of buildings. The whole model shows up to 45 m. It has up to 75,000 triangles.
 A villa with the wall of its yard has up to 100,000, and so has a building longer or higher than 20 m. The tests of
 `benskin-assets` check these limits. Its light copy has 20,000, wears the same picture and shows
-up to 130 m. Then `<model>-halfway.glb` shows up to 260 m, with about 5,000 triangles. After it comes `<model>-afar.glb`
+up to 130 m. Then `<model>-halfway.glb` shows up to 260 m, with about 5,700 triangles. After it comes `<model>-afar.glb`
 up to 880 m, with about 3,000. Both have a small picture of their own. Most houses that a player sees stand that far away. `show/town_view/afar.rs` puts both there. The graphics card gets the picture squeezed to an eighth of its size. The lists are `DETAILED` and
 `TOGETHER` in `show/town_look/detailed/tables.rs`, and the package of
 a phone leaves these files out.
