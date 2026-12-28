@@ -1,23 +1,19 @@
 //! Gives the ground its meshes, near the player first.
 
-use std::{
-    collections::{BTreeMap, HashMap},
-    sync::Arc,
-};
+use std::{collections::HashMap, sync::Arc};
 
 use benskin_sim::map::Area;
 use bevy::{camera::visibility::VisibilityRange, light::NotShadowCaster, prelude::*};
 
 use super::{
     Earth,
-    ahead::{Ahead, Detailed, Reach, has_its_shape},
+    ahead::{Detailed, Reach},
     ground_mesh::{OUT_OF_SIGHT, far_mesh, piece_meshes},
-    joined::{FarGround, Outline, joined},
+    joined::{FarGround, Outline},
     smooth_ground::{HillLook, KnownCorners, Square, hill_looks, level_mesh, off_the_hills},
 };
 use crate::{
-    ground::{self, Ground, Piece, Shape, Stretch, Town, Yards},
-    lingers::Lingers,
+    ground::{self, Ground, Shape, Stretch, Town, Yards},
     mirror::{Eye, not_mirrored},
     quality::QualityChoice,
     travel::{OfAMap, ThisMap},
@@ -135,7 +131,7 @@ fn middle_of(stretch: &Stretch) -> Middle {
 fn far_look(shape: &Shape, stretch: &Stretch) -> FarLook {
     let (x, z) = stretch.area().middle();
     FarLook {
-        hanging: far_mesh(&shape.0, stretch).translated_by(Vec3::new(x, 0.0, z)),
+        hanging: Arc::new(far_mesh(&shape.0, stretch).translated_by(Vec3::new(x, 0.0, z))),
         part: (Vec2::new(x, z) / FAR_PART).round().as_ivec2().into(),
     }
 }
@@ -201,7 +197,7 @@ pub(super) fn dress_the_map(
 }
 
 /// Shows ground on a hill with its shape from near, and with fewer triangles from far.
-fn show_on_a_hill(
+pub(super) fn show_on_a_hill(
     parent: &mut EntityCommands,
     meshes: &mut Assets<Mesh>,
     earth: &Earth,
@@ -225,8 +221,8 @@ fn show_on_a_hill(
 #[derive(Component)]
 pub(super) struct FarLook {
     /// With an edge that hangs all around it.
-    hanging: Mesh,
-    part: Part,
+    pub(super) hanging: Arc<Mesh>,
+    pub(super) part: Part,
 }
 
 /// The number of a part of the map along `x` and along `z`.
@@ -235,95 +231,3 @@ pub(super) type Part = (i32, i32);
 /// The side of a part of the map, in metres: about four neighbourhoods. The camera leaves out the parts
 /// that it does not see.
 const FAR_PART: f32 = 680.0;
-
-/// Stretches, each with a yes or no.
-type Looks = Vec<(Entity, bool)>;
-
-/// The ground of the last map, for a while after a ride over a gate.
-type LastGround<'w, 's> = Query<'w, 's, (), With<Lingers>>;
-
-/// What it still remembers, and the corners of the ground that it knows.
-type Memory<'s> = (Local<'s, Looks>, Local<'s, BTreeMap<Part, Looks>>, Local<'s, KnownCorners>);
-
-/// Shows the far look of a stretch until something shows its ruts and holes. The mesh is only made again
-/// when that changes: it has few triangles.
-pub(super) fn join_the_far_look(
-    mut commands: Commands,
-    mut meshes: ResMut<Assets<Mesh>>,
-    (earth, shape, town): (Res<Earth>, Res<Shape>, Res<Town>),
-    stretches: Query<(Entity, &Stretch, &FarLook, Option<&Ahead>)>,
-    dressed: Query<(), With<Dressed>>,
-    (ground, last): (Query<(Entity, &FarGround)>, LastGround),
-    (mut seen, mut before, mut known): Memory,
-) {
-    if shape.is_changed() {
-        known.forget();
-    }
-    let is_far = |stretch: &Stretch, ahead| !has_its_shape(stretch, ahead, &dressed);
-    // Asking which stretches lie beside each other takes long, so nothing asks while all stay as
-    // they are.
-    let same = stretches.iter().map(|(entity, it, _, ahead)| (entity, is_far(it, ahead)));
-    if same.clone().eq(seen.iter().copied()) {
-        return;
-    }
-    *seen = same.collect();
-    let uneven = stretches.iter().filter(|(_, it, _, ahead)| it.is_main() || !is_far(it, *ahead));
-    let uneven: Vec<Area> = uneven.map(|(_, it, ..)| it.area().grown(1.0)).collect();
-    let mut now: BTreeMap<Part, Looks> = BTreeMap::new();
-    for (entity, stretch, look, ahead) in &stretches {
-        let part = now.entry(look.part).or_default();
-        if is_far(stretch, ahead) {
-            part.push((entity, uneven.iter().any(|area| area.overlaps(&stretch.area()))));
-        }
-    }
-    before.retain(|part, _| now.contains_key(part));
-    // While the ground of the last map stands in for this one, no frame has to make all parts.
-    let most = if last.is_empty() { usize::MAX } else { 1 };
-    let new = now.into_iter().filter(|(part, far)| before.get(part) != Some(far));
-    let new: Vec<_> = new.collect();
-    if new.len() > most {
-        // The next frame asks again.
-        seen.clear();
-    }
-    for (part, far) in new.into_iter().take(most) {
-        let of = |hangs: bool| {
-            let these = far.iter().filter(move |it| it.1 == hangs);
-            these.filter_map(|&(stretch, _)| stretches.get(stretch).ok())
-        };
-        // Where all ground around is level too, no edge has to hang, and neighbours are one block.
-        let mut level: Vec<_> =
-            of(false).flat_map(|(_, it, ..)| it.pieces.iter().map(|piece| piece.middle)).collect();
-        level.sort_by(|one, other| one.1.total_cmp(&other.1).then(one.0.total_cmp(&other.0)));
-        let hills = hill_looks(&shape.0, town.0.shown(), &level, &mut known);
-        let level = off_the_hills(town.0.shown(), &level);
-        let level = (!level.is_empty()).then(|| level_mesh(&shape.0, &level, &mut known));
-        let near = joined(of(true).map(|(_, _, look, _)| look.hanging.clone()).chain(level));
-        // From very far, nobody sees an edge.
-        let all = of(true).chain(of(false)).flat_map(|(_, it, ..)| &it.pieces);
-        let squares = known.squares(&shape.0, all.flat_map(Piece::squares));
-        for (old, _) in ground.iter().filter(|(_, ground)| ground.part == Some(part)) {
-            commands.entity(old).despawn();
-        }
-        let areas = far.iter().filter_map(|&(it, _)| Some(stretches.get(it).ok()?.1.area()));
-        if let Some(area) = areas.reduce(Area::with) {
-            let mut look = commands.spawn((
-                Name::new("Far ground"),
-                FarGround { part: Some(part), area: Some(area), squares: Arc::new(squares) },
-                Transform::default(),
-                Visibility::default(),
-            ));
-            if let Some(near) = near {
-                look.insert((
-                    Mesh3d(meshes.add(near)),
-                    MeshMaterial3d(earth.0.clone()),
-                    NotShadowCaster,
-                    not_mirrored(),
-                ));
-            }
-            for hill in hills {
-                show_on_a_hill(&mut look, &mut meshes, &earth, hill.middle, hill.looks);
-            }
-        }
-        before.insert(part, far);
-    }
-}
