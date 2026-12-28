@@ -20,7 +20,7 @@ use bevy::{
 use super::{
     Looks, OUT_OF_SIGHT,
     built::{BuiltThing, boxed, frame_of},
-    far_groups::{Tallest, Whole},
+    far_groups::{Tall, Tallest, Whole, is_tall},
     loading::Loading,
     making::{FAR, PLAIN},
     near::AHEAD,
@@ -100,7 +100,7 @@ struct Part {
 struct Joining {
     region: Region,
     real: HashSet<Look>,
-    steps: Steps<Mesh>,
+    steps: Steps<(Mesh, Tall)>,
 }
 
 /// The far town of this map, and the far looks that are there.
@@ -211,7 +211,7 @@ pub(super) fn join(
     let far = &mut *far;
     let mut still = Vec::new();
     for mut joining in std::mem::take(&mut far.joining) {
-        let Some(mesh) = veil.go_on(&mut joining.steps) else {
+        let Some((mesh, tall)) = veil.go_on(&mut joining.steps) else {
             still.push(joining);
             continue;
         };
@@ -221,7 +221,8 @@ pub(super) fn join(
         let shown = commands.spawn((
             Name::new("Far town"),
             far_range(&town, level),
-            (town, Tallest::of(&part.things), Whole(Arc::new(mesh.clone())), Visibility::default()),
+            (town, Tallest::of(&part.things), Whole(Arc::new(mesh.clone())), tall),
+            Visibility::default(),
             Transform::from_translation(middle_of(region)),
             Mesh3d(meshes.add(mesh)),
             MeshMaterial3d(paint.0.clone()),
@@ -253,11 +254,12 @@ pub(super) fn join(
     loading.far_is_done = far.is_done(level, eye);
 }
 
-/// The far looks of all these things in one mesh.
-async fn joined(things: Arc<Vec<BuiltThing>>, known: HashMap<Look, Arc<Soup>>) -> Mesh {
-    let mut all = Soup::default();
+/// The far looks of all these things in one mesh, and those of the tall ones.
+async fn joined(things: Arc<Vec<BuiltThing>>, known: HashMap<Look, Arc<Soup>>) -> (Mesh, Tall) {
+    let (mut all, mut tall) = (Soup::default(), Soup::default());
     let mut plain: HashMap<Look, Soup> = HashMap::new();
-    for BuiltThing { look, place, region, coat } in things.iter() {
+    for thing in things.iter() {
+        let BuiltThing { look, place, region, coat } = thing;
         work::pause().await;
         let place = place.with_translation(place.translation - middle_of(*region));
         let painted = coat.filter(|_| known.contains_key(look)).map(|coat| {
@@ -277,12 +279,15 @@ async fn joined(things: Arc<Vec<BuiltThing>>, known: HashMap<Look, Arc<Soup>>) -
             (None, None) => plain.entry(*look).or_insert_with(|| stand_in(*look)),
         };
         all.stand(far, place);
+        if is_tall(thing) {
+            tall.stand(far, place);
+        }
     }
     work::pause().await;
     let mut mesh = all.mesh_with_faces();
     // It loses the triangles of what breaks, so it stays in RAM too: see `gone`.
     mesh.asset_usage = RenderAssetUsages::default();
-    mesh
+    (mesh, Tall::of(&tall))
 }
 
 /// The far looks of a whole map, made from the looks that are there.
@@ -295,7 +300,7 @@ pub(super) fn joined_at_once(
     far.list(things);
     let parts = far.parts.into_iter();
     parts
-        .map(|(region, part)| (region, work::now(joined(part.things, from_afar.clone()))))
+        .map(|(region, part)| (region, work::now(joined(part.things, from_afar.clone())).0))
         .collect()
 }
 
