@@ -1,6 +1,5 @@
-//! Models that walk: animals, the passengers, the driver off his bike, and the man who pushes a handcart. Their feet and their wheels follow
-//! the way they really go. `assets/models/SOURCES.txt` says where the models come from.
-//!
+//! Models that walk: animals, the passengers, the driver off his bike, and the man who pushes a handcart. Their feet
+//! and their wheels follow the way they really go. `assets/models/SOURCES.txt` says where the models come from.
 //! Until a model is loaded, when it is missing, and far away on the lowest tier, a plain shape stands
 //! in for it.
 
@@ -34,6 +33,7 @@ mod model;
 mod posed;
 mod presence;
 mod stepping;
+mod still;
 mod weld;
 
 pub(crate) use clips::{
@@ -41,8 +41,7 @@ pub(crate) use clips::{
     WAIT, WALLOW,
 };
 use coats::wear_coats;
-pub(crate) use far::Body;
-pub(crate) use far::is_far;
+pub(crate) use far::{Body, is_far};
 use far::{Copies, wear_the_right_copy};
 pub(crate) use files::Models;
 use files::{load_again, tell_what_is_missing};
@@ -184,7 +183,7 @@ fn load(
 fn prepare(
     mut models: ResMut<Models>,
     files: Res<Assets<Gltf>>,
-    mut graphs: ResMut<Assets<AnimationGraph>>,
+    (mut graphs, mut clips): (ResMut<Assets<AnimationGraph>>, ResMut<Assets<AnimationClip>>),
 ) {
     let is_done = models
         .files
@@ -203,6 +202,7 @@ fn prepare(
         else {
             continue;
         };
+        still::leave_out(&mut clips, file.animations.iter());
         let mut graph = AnimationGraph::new();
         let names = [model.walking(), model.running()].into_iter().flatten().map(|it| it.0);
         let movements = names
