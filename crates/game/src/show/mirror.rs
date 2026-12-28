@@ -328,7 +328,7 @@ fn save_triangles(
                 let distance = middle.distance(camera.translation());
                 // A part of the town is wide and, on a slope, much higher than its houses. The height
                 // of the houses counts, from the nearest one.
-                let (size, distance) = if is_far {
+                let (size, distance) = if is_far || tallest.is_some() {
                     let height = tallest.map_or(2.0 * bounds.half_extents.y, |it| it.0);
                     (height, to_the_box(place, bounds, camera.translation()))
                 } else {
