@@ -3,11 +3,15 @@
 use std::{f32::consts::FRAC_PI_2, time::Duration};
 
 use avian3d::prelude::LinearVelocity;
-use bevy::{animation::RepeatAnimation, ecs::system::SystemParam, prelude::*};
+use bevy::{
+    animation::{AnimatedBy, RepeatAnimation},
+    ecs::system::SystemParam,
+    prelude::*,
+};
 
 use super::{
-    ANGER, CATCH_BREATH, DRINK, EitherLook, KNEEL, Keeps, Model, Models, PAY, SIT_ORDER,
-    STOP_ORDER, Shown, Standing, Variant, WALLOW,
+    ANGER, CATCH_BREATH, DRINK, KNEEL, Keeps, Model, Models, PAY, SIT_ORDER, STOP_ORDER, Shown,
+    StandIn, Standing, Variant, WALLOW,
     model::{HEAD_GOES_DOWN, STANDS},
 };
 pub(crate) use crate::bike::looking;
@@ -51,6 +55,8 @@ pub(crate) struct Rolls {
     /// In metres.
     pub(crate) radius: f32,
 }
+
+pub(super) type EitherLook = Or<(With<Model>, With<StandIn>)>;
 
 /// The goats have no front for the physics: they only look where they go. One on the ground slides
 /// without turning.
@@ -100,14 +106,34 @@ impl Pictures<'_, '_> {
     }
 }
 
+/// Finds the bones that a movement moves.
+#[derive(SystemParam)]
+pub(super) struct Limbs<'w, 's> {
+    children: Query<'w, 's, &'static Children>,
+    moved: Query<'w, 's, &'static AnimatedBy>,
+}
+
+impl Limbs<'_, '_> {
+    /// What this player moves. What someone holds or carries may have a player of its own.
+    fn of(&self, player: Entity) -> Vec<Entity> {
+        let is_its_own = |&part: &Entity| self.moved.get(part).is_ok_and(|it| it.0 == player);
+        std::iter::once(player)
+            .chain(self.children.iter_descendants(player))
+            .filter(is_its_own)
+            .collect()
+    }
+}
+
 /// Plays the movement that fits the speed. Those whom nobody sees stand still, after a first movement:
 /// without one, they would come into view with their arms stretched out, as in their file.
 ///
 /// Bevy works out every bone of a paused movement too, and most people of the town are hidden. So they
-/// also give their graph back until someone sees them again.
+/// also give their graph back until someone sees them again. Their bones forget who moves them: on the
+/// best level, Bevy would ask some 27,000 of them in each frame.
 pub(super) fn step(
     mut commands: Commands,
     models: Res<Models>,
+    limbs: Limbs,
     bodies: Query<&Going>,
     mut shown: Query<WhoSteps>,
     pictures: Pictures,
@@ -122,6 +148,10 @@ pub(super) fn step(
                 player.pause_all();
                 shown.rests = true;
                 commands.entity(bones).try_remove::<AnimationGraphHandle>();
+                shown.resting_limbs = limbs.of(bones);
+                for &limb in &shown.resting_limbs {
+                    commands.entity(limb).try_remove::<AnimatedBy>();
+                }
             }
             continue;
         }
@@ -138,6 +168,9 @@ pub(super) fn step(
             player.resume_all();
             shown.rests = false;
             commands.entity(bones).try_insert(AnimationGraphHandle(ready.graph.clone()));
+            for limb in shown.resting_limbs.drain(..) {
+                commands.entity(limb).try_insert(AnimatedBy(bones));
+            }
         }
         if shown.plays != Some(name) {
             let first = shown.plays.is_none();

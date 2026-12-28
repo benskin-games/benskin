@@ -109,6 +109,12 @@ impl Shown for Soup {
         let it = &self.0[triangle];
         let shade = 1.0 - DARKEST * (1.0 - shares.dot(Vec3::from(it.light)));
         let [red, green, blue, _] = it.color;
+        if let Some(pane) = it.pane {
+            let [a, b, c] = it.corners;
+            let at = a * shares.x + b * shares.y + c * shares.z;
+            let (color, glass) = pane.color(at, Vec3::new(red, green, blue));
+            return (color * shade).extend(glass);
+        }
         let is_glass = if it.stuff == Stuff::Glass { 1.0 } else { 0.0 };
         (Vec3::new(red, green, blue) * shade).extend(is_glass)
     }
@@ -230,8 +236,11 @@ impl Soup {
                 }))
             });
             if triangle.face.is_some() {
-                // The picture has the colours and the light.
+                // The picture has the colours and the light, and the windows too.
                 (triangle.color, triangle.light) = ([1.0; 4], [1.0; 3]);
+                if triangle.pane.take().is_some() {
+                    triangle.stuff = Stuff::Plain;
+                }
             }
         }
     }

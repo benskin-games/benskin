@@ -1,19 +1,21 @@
 //! What a house gets up close and its file does not have: ribs on its sheets, boards under its eaves,
 //! frames, glass and sills at its windows, slats on its shutters. The game finds the places by the
 //! shape and the colour of the parts, so a new house gets them by itself, and nothing more is
-//! downloaded. The light levels never make them.
+//! downloaded. The light levels only paint them: `dress/painted.rs`.
 
 use bevy::prelude::*;
 
 use super::{Part, Soup, Triangle};
 use crate::finish::Stuff;
 
+mod painted;
 mod pieces;
 mod roof;
 pub(super) mod slab;
 mod things;
 mod windows;
 
+pub(super) use painted::Pane;
 use pieces::Pieces;
 use slab::Slab;
 

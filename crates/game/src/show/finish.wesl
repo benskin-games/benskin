@@ -12,6 +12,7 @@ import benskin::show::dull_light::dull_light;
 import benskin::show::finish_parts::{facade_texel, finish, has_photos, look_up_the_finish, photo_texel};
 import benskin::show::haze::developed;
 import benskin::show::moss::moss;
+import benskin::show::pane::{glass_color, pane};
 import benskin::show::patterns::{bumped, shows, stones};
 import benskin::show::sun_map::{hash, noise, under_the_sun, without_needless_shadows};
 import bevy_pbr::render::{
@@ -35,6 +36,7 @@ const BOARDS: i32 = 10;
 const GLASS: i32 = 11;
 const STEEL: i32 = 12;
 const IRON: i32 = 13;
+const PANE: i32 = 14;
 
 // From one rib of a sheet to the next, in metres.
 const RIB: f32 = 0.16;
@@ -268,20 +270,8 @@ fn steel(at: vec3<f32>, up: f32, color: vec3<f32>, pixel: f32) -> Surface {
     return it;
 }
 
-// Glass shows the sky, or the street when it leans down. Its light is that of the hour, for the sun
-// and the lamps shine on this colour like on any other.
 fn glass(color: vec3<f32>, normal: vec3<f32>, to_eye: vec3<f32>) -> Surface {
-    let mirrored = reflect(-to_eye, normal);
-    let street = vec3(0.17, 0.21, 0.24);
-    let sky = mix(vec3(0.62, 0.70, 0.76), vec3(0.25, 0.42, 0.62), smoothstep(0.1, 0.8, mirrored.y));
-    let shown = mix(street, sky, smoothstep(-0.30, 0.12, mirrored.y));
-    let flat_on = max(dot(normal, to_eye), 0.0);
-    var it: Surface;
-    it.color = mix(color * 0.38, shown, 0.28 + 0.62 * pow(1.0 - flat_on, 3.0));
-    it.height = 0.0;
-    it.falls = vec2(0.0);
-    it.roughness = 0.12;
-    return it;
+    return Surface(glass_color(color, normal, to_eye), 0.0, vec2(0.0), 0.12);
 }
 
 @fragment
@@ -303,12 +293,12 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
 
     let is_upright = 1.0 - smoothstep(0.3, 0.6, abs(pbr_input.N.y));
     var plain = pbr_input.material.base_color.rgb;
-    var pane = 0.0;
+    var glazed = 0.0;
 @if(VERTEX_UVS_B) {
     let shown = facade_texel(vec2(in.uv_b.x, fract(in.uv_b.y)), max(i32(in.uv_b.y), 0));
     if in.uv_b.x >= 0.0 {
         plain *= shown.rgb;
-        pane = shown.a;
+        glazed = shown.a;
     }
 }
     pbr_input.material.base_color = vec4(plain, 1.0);
@@ -335,6 +325,9 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
         it = steel(country, at.y, plain, place.pixel);
     } else if kind == GLASS {
         it = glass(plain, pbr_input.N, pbr_input.V);
+    } else if kind == PANE {
+        let shown = pane(at, along, plain, pbr_input.N, pbr_input.V);
+        it = Surface(shown.rgb, 0.0, vec2(0.0), shown.a);
     } else if kind == LEAVES {
         // Through the air, not over the face: a crown shows no seam from one face to the next.
         let through = country.xz + country.y * vec2(0.7, 0.9);
@@ -354,8 +347,8 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     // Also always asked for.
     let slope = vec2(dpdx(it.height), dpdy(it.height))
         - vec2(dot(it.falls, place.right), dot(it.falls, place.down));
-    // The models without the detail have glass too.
-    let detail = select(finish.show.x, 1.0, kind == GLASS);
+    // The models without the detail have windows too.
+    let detail = select(finish.show.x, 1.0, kind == GLASS || kind == PANE);
     if detail > 0.0 && code > 0 {
         pbr_input.material.base_color = vec4(mix(plain, it.color, detail), 1.0);
         pbr_input.material.perceptual_roughness = it.roughness;
@@ -372,10 +365,10 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
         pbr_input.N = bumped(pbr_input.N, east, south, slope * detail);
     }
 
-    if pane > 0.0 {
+    if glazed > 0.0 {
         let window = glass(plain, pbr_input.N, pbr_input.V);
-        pbr_input.material.base_color = mix(pbr_input.material.base_color, vec4(window.color, 1.0), pane);
-        pbr_input.material.perceptual_roughness = mix(pbr_input.material.perceptual_roughness, window.roughness, pane);
+        pbr_input.material.base_color = mix(pbr_input.material.base_color, vec4(window.color, 1.0), glazed);
+        pbr_input.material.perceptual_roughness = mix(pbr_input.material.perceptual_roughness, window.roughness, glazed);
     }
 
     pbr_input.flags = without_needless_shadows(pbr_input.flags, pbr_input.N);
