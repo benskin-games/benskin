@@ -29,6 +29,7 @@ mod coats;
 mod far;
 mod files;
 mod fingers;
+mod idle_limbs;
 mod in_water;
 mod model;
 mod posed;
@@ -96,11 +97,10 @@ pub struct StandIn;
 pub struct Shown {
     pub(crate) player: Option<Entity>,
     wheels: Vec<Entity>,
-    /// What its skeleton moves.
     skins: Vec<Entity>,
     /// Nobody sees it and no clip moves it: what turns a bone each frame would turn it ever further.
     pub(crate) rests: bool,
-    resting_limbs: Vec<Entity>,
+    idle: idle_limbs::Idle,
     plays: Option<&'static str>,
 }
 
@@ -153,7 +153,7 @@ impl Plugin for WalkingPlugin {
                     in_water::keep_the_coat,
                     hand_over,
                     face_ahead,
-                    (step, fingers::hold_still).chain(),
+                    (step, idle_limbs::forget, fingers::hold_still).chain(),
                     turn_wheels,
                     roll,
                 )
