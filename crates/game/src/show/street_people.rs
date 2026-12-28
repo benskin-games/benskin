@@ -9,6 +9,7 @@
 mod mechanic;
 mod seller;
 mod shoppers;
+mod waiting;
 mod washer;
 mod worker;
 
@@ -20,7 +21,10 @@ use std::{f32::consts::FRAC_PI_2, time::Duration};
 use benskin_sim::{
     clutter::Clutter, map::BuildingKind, market::Pitch, noise::Hearer, quality::Level,
 };
-use bevy::{prelude::*, time::common_conditions::on_timer};
+use bevy::{
+    app::AnimationSystems, prelude::*, time::common_conditions::on_timer,
+    transform::TransformSystems,
+};
 
 use crate::{
     bystanders::{Bystander, BystandersPlugin},
@@ -32,6 +36,7 @@ use crate::{
     parts::Workshop,
     purse::Kiosk,
     quality::QualityChoice,
+    startle,
     town::{Beside, Built, Edition},
     town_look::Look,
     town_view::Alone,
@@ -157,6 +162,14 @@ impl Plugin for StreetPeoplePlugin {
             )
             .add_systems(Update, seller::shout_at_the_pieces)
             .add_plugins(shoppers::ShoppersPlugin)
+            .add_systems(Update, waiting::find_the_bones)
+            .add_systems(
+                PostUpdate,
+                waiting::look_around
+                    .after(AnimationSystems)
+                    .before(startle::react)
+                    .before(TransformSystems::Propagate),
+            )
             .add_systems(Update, mechanic::notice_the_repair.after(counter::serve))
             .add_plugins(washer::WasherPlugin)
             .add_systems(FixedUpdate, mechanic::mend);
