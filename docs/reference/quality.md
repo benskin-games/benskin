@@ -86,6 +86,11 @@ pixel in place of 12 or more, and leaves out small stones, moss and patches of t
 People, bikes, small things, water and mud have the same cheaper light. What is smooth there still shows a bright spot
 from the sun and a little of the sky. `show/engine_paint.rs` puts `engine_paint.wesl` in the place of the shader of the engine for that.
 
+The `medium` tier of a phone has this light too, but keeps the whole ground. There, the light also reads the sharp
+shadows of the sun, once for each pixel. The engine reads them nine times or more. On a Pixel 10, a frame
+took 35 ms with the light of the engine. It took 23 ms with the light, the ground and the missing shadows of
+`low`. A computer that draws Medium keeps the light of the engine.
+
 ## The finest ground
 
 On Full, the ground has more than on the other levels. [The kind of earth](soils.md#stones-moss-and-lawn) decides

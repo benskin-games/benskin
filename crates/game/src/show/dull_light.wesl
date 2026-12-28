@@ -11,6 +11,13 @@ import bevy_pbr::render::{
     pbr_lighting::getDistanceAttenuation,
     pbr_types::PbrInput,
 };
+@if(SHADOW_FILTER_METHOD_HARDWARE_2X2)
+import bevy_pbr::render::{
+    mesh_types::MESH_FLAGS_SHADOW_RECEIVER_BIT,
+    mesh_view_types::DIRECTIONAL_LIGHT_FLAGS_SHADOWS_ENABLED_BIT,
+    shadow_sampling::sample_shadow_map_hardware,
+    shadows::{get_cascade_index, world_to_directional_light_local},
+};
 
 const PI: f32 = 3.14159265;
 // The share of the light of the sky that the engine gives back from a dull surface.
@@ -37,16 +44,42 @@ fn of_a_lamp(number: u32, place: vec3<f32>, normal: vec3<f32>, is_spot: bool) ->
     return (*lamp).color_inverse_square_range.rgb * strength;
 }
 
+// How much of the light of the sun comes past what stands in its way, from 0 to 1. The engine reads its map
+// nine times or more for each pixel and mixes two steps of the shadows. This reads it once. Only the level
+// whose camera asks for this filter has sharp shadows, so `quality.rs` decides.
+@if(SHADOW_FILTER_METHOD_HARDWARE_2X2)
+fn past_the_houses(number: u32, it: PbrInput, deep: f32) -> f32 {
+    let light = &lights.directional_lights[number];
+    if ((*light).flags & DIRECTIONAL_LIGHT_FLAGS_SHADOWS_ENABLED_BIT) == 0u
+        || (it.flags & MESH_FLAGS_SHADOW_RECEIVER_BIT) == 0u {
+        return 1.0;
+    }
+    let step = get_cascade_index(number, deep);
+    if step >= (*light).num_cascades {
+        return 1.0;
+    }
+    let off = (*light).shadow_normal_bias * (*light).cascades[step].texel_size * it.world_normal
+        + (*light).shadow_depth_bias * (*light).direction_to_light;
+    let at = world_to_directional_light_local(number, step, vec4(it.world_position.xyz + off, 1.0));
+    if at.w == 0.0 {
+        return 1.0;
+    }
+    return sample_shadow_map_hardware(at.xy, at.z, i32((*light).depth_texture_base_index + step));
+}
+
 // All that reaches this place from every side.
 fn falls_on(it: PbrInput) -> vec3<f32> {
+    let deep = dot(vec4(view.view_from_world[0].z, view.view_from_world[1].z,
+        view.view_from_world[2].z, view.view_from_world[3].z), it.world_position);
     var direct = vec3(0.0);
     for (var number = 0u; number < lights.n_directional_lights; number++) {
         let light = &lights.directional_lights[number];
-        direct += (*light).color.rgb * max(dot(it.N, (*light).direction_to_light), 0.0);
+        var sun = (*light).color.rgb * max(dot(it.N, (*light).direction_to_light), 0.0);
+@if(SHADOW_FILTER_METHOD_HARDWARE_2X2)
+        sun *= past_the_houses(number, it, deep);
+        direct += sun;
     }
 
-    let deep = dot(vec4(view.view_from_world[0].z, view.view_from_world[1].z,
-        view.view_from_world[2].z, view.view_from_world[3].z), it.world_position);
     let cluster = clustering::view_fragment_cluster_index(it.frag_coord.xy, deep, it.is_orthographic);
     let near = clustering::unpack_clusterable_object_index_ranges(cluster);
     for (var at = near.first_point_light_index_offset; at < near.first_rect_light_index_offset; at++) {
