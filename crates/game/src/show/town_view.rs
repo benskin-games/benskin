@@ -17,6 +17,7 @@ use bevy::{camera::visibility::VisibilityRange, light::NotShadowCaster, prelude:
 use crate::{
     cars::Car,
     cars_view::{LAMPS_SHOW, LampsAt, LitGlass, Wheel},
+    chip,
     finish::{FinishPlugin, ModelDetail},
     flora::{FloraPlugin, Shapes, Solid, as_it_grew},
     ground::{Streamed, Town},
@@ -88,6 +89,7 @@ impl Plugin for TownViewPlugin {
         if !app.is_plugin_added::<FloraPlugin>() {
             app.add_plugins(FloraPlugin);
         }
+        chip::watch(app);
         app.init_resource::<mipmaps::Shrinking>()
             .init_resource::<large::LargePictures>()
             .init_resource::<Loading>()
@@ -116,7 +118,7 @@ impl Plugin for TownViewPlugin {
                     (name_the_looks, bridges::build, quays::build),
                     undress.run_if(resource_changed::<Looks>.or_else(quality_changed)),
                     (dress, food::serve, alone::show).chain(),
-                    veil::open,
+                    (veil::close_for_a_new_level, veil::open).chain(),
                     gone::hide_the_broken,
                     cloth::light.after(sky::light_the_street),
                     (follow_the_tier, food::follow_the_tier)

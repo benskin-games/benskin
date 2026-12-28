@@ -1,8 +1,10 @@
-//! What hides the map until the things around the player are there, at the start of the game and after
-//! a gate. The ride waits behind it, so nobody rides through houses that are not there yet.
+//! What hides the map until the things around the player are there, at the start of the game, after a
+//! gate and after a new level of quality. The ride waits behind it, so nobody rides through houses that
+//! are not there yet.
 
 use std::time::Duration;
 
+use benskin_sim::quality::Level;
 use bevy::{platform::time::Instant, prelude::*};
 
 use super::{
@@ -12,6 +14,7 @@ use super::{
     near::{AT_THE_START, FIRST_RIDE},
 };
 use crate::{
+    chip::Prepares,
     flora::Album,
     groves_view,
     mirror::Eye,
@@ -24,6 +27,10 @@ const FADES: f32 = 0.7;
 /// It goes after this time in any case, in seconds: on a slow network, plain boxes stand in for the
 /// houses that are still on their way.
 const LONGEST: f32 = 60.0;
+/// So many frames in a row, the graphics chip had nothing left to prepare: each new thing may need more.
+const CALM_FRAMES: u32 = 10;
+/// Once the things are there, the chip gets this long at most, in seconds.
+const LONGEST_FOR_THE_CHIP: f32 = 30.0;
 /// The least time that a browser works on the town in each frame, in milliseconds: during the ride, and
 /// behind the veil, where nobody sees a slow frame.
 const LEAST: (u64, u64) = (3, 60);
@@ -37,13 +44,16 @@ const MOST: (f32, f32) = (0.02, 0.5);
 pub struct Veil {
     waits: Option<f32>,
     darkness: f32,
+    /// Since when the things are there, in seconds of `waits`, and how long the chip is calm, in frames.
+    there: Option<f32>,
+    calm: u32,
     /// How long a browser may still work on the town in this frame.
     left: Duration,
 }
 
 impl Default for Veil {
     fn default() -> Self {
-        Self { waits: Some(0.0), darkness: 1.0, left: Duration::ZERO }
+        Self { waits: Some(0.0), darkness: 1.0, there: None, calm: 0, left: Duration::ZERO }
     }
 }
 
@@ -58,6 +68,20 @@ impl Veil {
     #[must_use]
     pub fn darkness(&self) -> f32 {
         self.darkness
+    }
+
+    /// Whether the graphics chip can draw what is there. It draws behind the veil, so that it knows all of
+    /// it when the veil goes.
+    fn chip_is_ready(&mut self, is_there: bool, is_busy: Option<bool>, waits: f32) -> bool {
+        if !is_there {
+            (self.there, self.calm) = (None, 0);
+            return false;
+        }
+        // Nothing draws in most tests.
+        let Some(is_busy) = is_busy else { return true };
+        self.calm = if is_busy { 0 } else { self.calm + 1 };
+        let since = *self.there.get_or_insert(waits);
+        self.calm >= CALM_FRAMES || waits - since > LONGEST_FOR_THE_CHIP
     }
 
     /// Goes on with this work. All that works on the town shares the time of the frame.
@@ -93,13 +117,28 @@ pub(super) fn close(mut veil: ResMut<Veil>, mut ride: ResMut<Time<Virtual>>) {
     ride.set_relative_speed(0.0);
 }
 
-/// Shows the map once what is around the player is there.
+/// Hides the map while another level of quality comes. The chip needs new programs for nearly all that it
+/// draws: on a phone with OpenGL, the picture stood still for 15 seconds, and things were missing.
+pub(super) fn close_for_a_new_level(
+    choice: Option<Res<QualityChoice>>,
+    mut last: Local<Option<Level>>,
+    veil: ResMut<Veil>,
+    ride: ResMut<Time<Virtual>>,
+) {
+    let level = quality::now(choice);
+    if last.replace(level).is_some_and(|last| last != level) {
+        close(veil, ride);
+    }
+}
+
+/// Shows the map once what is around the player is there, and the graphics chip can draw it.
 pub(super) fn open(
     (real, mut ride): (Res<Time<Real>>, ResMut<Time<Virtual>>),
     mut veil: ResMut<Veil>,
     (loading, looks, far): (Res<Loading>, Res<Looks>, Res<FarTowns>),
     (groves, album): (Option<Res<groves_view::Around>>, Option<Res<Album>>),
     (camera, choice): (Query<&GlobalTransform, Eye>, Option<Res<QualityChoice>>),
+    chip: Option<Res<Prepares>>,
 ) {
     let seconds = real.delta_secs();
     if let Some(waits) = veil.waits {
@@ -110,7 +149,8 @@ pub(super) fn open(
             && loading.has_the_first(&looks)
             && far.has_the_nearest(eye, reach, |look| loading.is_first(*look));
         veil.waits = Some(waits + seconds);
-        if is_there || waits > LONGEST {
+        let is_ready = veil.chip_is_ready(is_there, chip.map(|chip| chip.is_busy()), waits);
+        if is_ready || waits > LONGEST {
             veil.waits = None;
             info!("the first things of the town came after {:.1} s", waits + seconds);
             ride.set_relative_speed(1.0);
@@ -135,5 +175,42 @@ mod tests {
         assert_eq!(veil.slice(ms(16)), ms(3));
         assert!(veil.slice(ms(50)) > ms(5));
         assert_eq!(veil.slice(ms(5_000)), ms(20));
+    }
+
+    #[test]
+    fn the_veil_waits_for_the_graphics_chip_but_not_for_ever() {
+        let mut veil = Veil::default();
+        assert!(veil.chip_is_ready(true, None, 1.0), "nothing draws");
+        assert!(!veil.chip_is_ready(false, None, 1.0), "the houses are missing");
+        let mut frames = |is_busy, waits| {
+            (0..CALM_FRAMES).map(|_| veil.chip_is_ready(true, Some(is_busy), waits)).collect()
+        };
+        let busy: Vec<bool> = frames(true, 2.0);
+        assert!(!busy.contains(&true));
+        let calm: Vec<bool> = frames(false, 3.0);
+        assert_eq!(calm.iter().position(|it| *it), Some(calm.len() - 1));
+        let still_busy: Vec<bool> = frames(true, 3.0 + LONGEST_FOR_THE_CHIP);
+        assert!(still_busy.contains(&true));
+    }
+
+    #[test]
+    fn only_another_level_closes_the_veil_and_stops_the_ride() {
+        use benskin_sim::quality::{Platform, Quality};
+
+        let mut app = App::new();
+        app.init_resource::<Time<Virtual>>().add_systems(Update, close_for_a_new_level);
+        let mut closes = |tier| {
+            let open = Veil { waits: None, darkness: 0.0, ..default() };
+            app.insert_resource(open);
+            app.insert_resource(QualityChoice { tier, platform: Platform::Phone });
+            app.world_mut().resource_mut::<Time<Virtual>>().set_relative_speed(1.0);
+            app.update();
+            let speed = app.world().resource::<Time<Virtual>>().relative_speed();
+            (app.world().resource::<Veil>().is_closed(), speed)
+        };
+        assert_eq!(closes(Quality::Low), (false, 1.0), "the start has its own veil");
+        assert_eq!(closes(Quality::Low), (false, 1.0), "the same again");
+        assert_eq!(closes(Quality::Medium), (true, 0.0));
+        assert_eq!(closes(Quality::Medium), (false, 1.0));
     }
 }
