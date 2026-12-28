@@ -18,6 +18,8 @@ use crate::{
 mod crashes;
 mod cries;
 mod list;
+#[cfg(target_os = "linux")]
+pub(crate) mod loudspeaker;
 pub mod ride;
 pub mod street;
 mod volumes;

@@ -85,7 +85,7 @@ use benskin_sim::{
     quality::{Platform, Quality},
     shop::{Item, Kit},
 };
-use bevy::{asset::AssetMetaCheck, log::LogPlugin, prelude::*};
+use bevy::{asset::AssetMetaCheck, audio::AudioPlugin, log::LogPlugin, prelude::*};
 
 fn main() -> AppExit {
     // As in the game, or the report would count memory that no player loses.
@@ -123,7 +123,9 @@ fn bench() -> Result<AppExit, Box<dyn std::error::Error>> {
             DefaultPlugins
                 .set(options.window("Benskin bench"))
                 // As in the game: the models have no `.meta` file.
-                .set(AssetPlugin { meta_check: AssetMetaCheck::Never, ..default() }),
+                .set(AssetPlugin { meta_check: AssetMetaCheck::Never, ..default() })
+                // It makes no sound, and the engine would wait for the loudspeaker.
+                .disable::<AudioPlugin>(),
         )
         .add_plugins((
             ViewPlugin,

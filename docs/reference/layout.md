@@ -1101,6 +1101,9 @@ The game draws these buttons, and the map.
 
 Any part of the game asks for a short sound with the message `Heard`. A sound with a place is softer
 when it is far. Everything goes silent while the ride is stopped or the game is in the background.
+On Linux, `show/sound/loudspeaker.rs` opens the loudspeaker on a thread of its own, because PipeWire
+sometimes never answers. The game starts without waiting for it.
+
 The files are in `crates/game/assets/sounds`, where `SOURCES.txt` says where each one comes from.
 
 | Sound | When |

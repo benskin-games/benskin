@@ -67,6 +67,10 @@ toml.workspace = true
 [target.'cfg(any(windows, target_os = "linux", target_os = "macos"))'.dependencies]
 benskin-updater = { workspace = true, optional = true }
 
+# The engine's own version: the game opens the loudspeaker itself there.
+[target.'cfg(target_os = "linux")'.dependencies]
+rodio.workspace = true
+
 [target.'cfg(target_os = "android")'.dependencies]
 bevy = { workspace = true, features = ["android-native-activity"] }
 bevy_render = { version = "=0.20.1", default-features = false, features = ["gles"] }
