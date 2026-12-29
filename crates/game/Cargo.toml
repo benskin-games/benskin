@@ -63,6 +63,7 @@ bevy.workspace = true
 bevy_transform_interpolation.workspace = true
 fastrand.workspace = true
 toml.workspace = true
+wgpu = { version = "=30.0.2", default-features = false, features = ["std"] }
 
 [target.'cfg(any(windows, target_os = "linux", target_os = "macos"))'.dependencies]
 benskin-updater = { workspace = true, optional = true }

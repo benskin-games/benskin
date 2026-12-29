@@ -204,7 +204,7 @@ type Seen = (
     &'static Folds,
 );
 
-pub(super) fn darken(
+pub(crate) fn darken(
     view: ViewQuery<Seen>,
     passes: Res<Passes>,
     cache: Res<PipelineCache>,
@@ -233,15 +233,17 @@ pub(super) fn darken(
     let diagnostics = ctx.diagnostic_recorder();
     let diagnostics = diagnostics.as_deref();
     let span = diagnostics.time_span(ctx.command_encoder(), "folds");
-    for (pipeline, reads, writes) in [
+    let names = ["folds: distance", "folds: measure", "folds: smooth", "folds: darken"];
+    for (name, (pipeline, reads, writes)) in names.into_iter().zip([
         (distance, other, onto(one)),
         (measure, one, onto(other)),
         (smooth, other, onto(one)),
         (darken, one, paints_on(target, more_follows(extracted, &see_through))),
-    ] {
+    ]) {
         let entries = (uniform.clone(), &depth, &reads.default_view);
         let entries = BindGroupEntries::sequential(entries);
         let reads = ctx.render_device().create_bind_group("folds", &layout, &entries);
+        let own = diagnostics.time_span(ctx.command_encoder(), name);
         let mut pass = ctx.command_encoder().begin_render_pass(&RenderPassDescriptor {
             label: Some("folds"),
             color_attachments: &[Some(writes)],
@@ -250,6 +252,8 @@ pub(super) fn darken(
         pass.set_pipeline(pipeline);
         pass.set_bind_group(0, &reads, &[offset.offset]);
         pass.draw(0..3, 0..1);
+        drop(pass);
+        own.end(ctx.command_encoder());
     }
     span.end(ctx.command_encoder());
 }
