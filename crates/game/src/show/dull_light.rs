@@ -3,6 +3,9 @@
 //! These cover most of the picture, and the graphics chip of a phone works on each of their pixels. A
 //! shader is made without the light of the engine, instead of asking in each pixel, because a chip keeps
 //! room for all that a shader could do.
+//!
+//! On all other levels, leaves and grass have a light of their own, `leaf_light` in the same file. It
+//! looks like the light of the engine and costs far less where blades lie over each other.
 
 use bevy::{
     pbr::{ExtendedMaterial, MaterialExtension},
@@ -139,5 +142,16 @@ mod tests {
         let color = numbers.split(',').map(|it| it.trim().parse().expect("a number"));
         let color = Vec3::from_slice(&color.collect::<Vec<f32>>());
         assert!(color.abs_diff_eq(bounce::below(-1.0), 0.002), "{color}");
+    }
+
+    #[test]
+    fn leaves_keep_the_shadows_of_the_sun_in_their_own_light() {
+        for shader in [include_str!("flora/leafy.wesl"), include_str!("flora/portrait.wesl")] {
+            assert!(shader.contains("let lit = leaf_light(pbr_input);"));
+        }
+        let light = include_str!("dull_light.wesl");
+        let of_leaves = light.split_once("fn leaf_light").expect("leaves have a light").1;
+        let of_leaves = of_leaves.split_once("\n}").expect("it ends").0;
+        assert!(of_leaves.contains("past = fetch_directional_shadow("));
     }
 }

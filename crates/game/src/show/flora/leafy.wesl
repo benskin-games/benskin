@@ -6,7 +6,10 @@
 // A grove is one mesh with several copies of each plant, one for each step of detail. The alpha of
 // the corner colours says between which distances a copy shows: `Span` in `flora/span.rs` writes it.
 
+@if(DULL)
 import benskin::show::dull_light::dull_light;
+@if(!DULL)
+import benskin::show::dull_light::leaf_light;
 import benskin::show::flora::breeze::{NOWHERE, blown, early, in_the_country, is_away, is_of_the_other, shows};
 import benskin::show::flora::wood::{Skin, carved, worn};
 import benskin::show::haze::developed;
@@ -16,7 +19,7 @@ import bevy_pbr::render::{
     mesh_functions,
     mesh_view_bindings::view,
     pbr_fragment::pbr_input_from_standard_material,
-    pbr_functions::{alpha_discard, apply_pbr_lighting},
+    pbr_functions::alpha_discard,
     view_transformations::position_world_to_clip,
 };
 @if(VISIBILITY_RANGE_DITHER)
@@ -186,7 +189,7 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
 @if(DULL)
     let lit = dull_light(pbr_input);
 @if(!DULL)
-    let lit = apply_pbr_lighting(pbr_input);
+    let lit = leaf_light(pbr_input);
     out.color = under_the_sun(lit, pbr_input, wind.shade.x);
     out.color = developed(out.color, pbr_input.world_position.xyz);
     return out;
