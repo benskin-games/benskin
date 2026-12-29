@@ -10,7 +10,7 @@ use benskin_sim::{quality::Level, relief::Relief};
 use bevy::{camera::visibility::VisibilityRange, light::NotShadowCaster, prelude::*};
 
 use crate::{
-    flora::{FloraPlugin, Net, Nursery, PlantPaint},
+    flora::{Crowded, FloraPlugin, Net, Nursery, PlantPaint},
     ground::{self, Piece, Shape, Town},
     mirror::{Eye, not_mirrored},
     play::groves::Groves,
@@ -237,7 +237,7 @@ fn show(
                 ));
                 match part.kind {
                     Kind::Portraits => trees.insert(MeshMaterial3d(paint.portraits.clone())),
-                    _ => trees.insert(MeshMaterial3d(paint.leaves.clone())),
+                    _ => trees.insert((MeshMaterial3d(paint.leaves.clone()), Crowded::default())),
                 };
                 if part.kind != Kind::Casters {
                     trees.insert(NotShadowCaster);

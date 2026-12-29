@@ -17,10 +17,14 @@ use bevy::{
     },
 };
 
+use crate::flora::SHAPES;
+
 /// The shaders of what is mostly hidden or covers the whole picture, and their turn. All others come
 /// first.
 const LAST: [(&str, u8); 4] =
-    [("leafy.wesl", 1), ("portrait.wesl", 2), ("wet.wesl", 3), ("horizon.wesl", 4)];
+    [("leafy.wesl", 2), ("portrait.wesl", 3), ("wet.wesl", 4), ("horizon.wesl", 5)];
+/// The shapes of plants whose light comes later: `flora/hidden.rs`.
+const BEFORE_THEIR_LIGHT: u8 = 1;
 
 /// Draws what is costly and mostly hidden at the end.
 pub struct DrawOrderPlugin;
@@ -59,7 +63,8 @@ fn ground_last(
         }
         let paints = cache.get_render_pipeline_descriptor(pipeline).fragment.as_ref();
         let shader = paints.and_then(|it| it.shader.path()).map(ToString::to_string);
-        let found = shader.map_or(0, |shader| turn(&shader));
+        let is_shape = paints.is_some_and(|it| it.shader_defs.contains(&SHAPES.into()));
+        let found = if is_shape { BEFORE_THEIR_LIGHT } else { shader.map_or(0, |it| turn(&it)) };
         turns.insert(pipeline, found);
         found
     };
