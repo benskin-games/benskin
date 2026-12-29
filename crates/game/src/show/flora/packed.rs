@@ -13,16 +13,24 @@ use crate::measured::measured;
 
 /// A colour up to this fits. A bright tip of a leaf goes a little over 1.
 const BRIGHTEST: f32 = 2.0;
-/// Up to here, a distance keeps each metre. Further away, it keeps each step of [`STEP`].
-const FINE: f32 = 128.0;
-/// In metres. Eight of them are hardly longer than a plant takes to come at that distance.
-const STEP: f32 = 8.0;
+/// A distance keeps each metre up to the first of these, each second one up to the next, and from there
+/// each twelfth one, in metres. A plant takes longer than such a step to come.
+const FINE: f32 = 96.0;
+const MIDDLE: f32 = 256.0;
+/// The number of the distance `MIDDLE`.
+const FROM_THE_MIDDLE: f32 = FINE + (MIDDLE - FINE) / 2.0;
 /// In the place of both distances, this says that the plant shows at any distance.
 const EVERYWHERE: f32 = 254.0;
 
 /// The number of a distance, from 0 to 239.
 fn number_of(distance: f32) -> f32 {
-    if distance < FINE { distance } else { FINE + ((distance - FINE) / STEP).floor() }
+    if distance < FINE {
+        distance
+    } else if distance < MIDDLE {
+        FINE + ((distance - FINE) / 2.0).floor()
+    } else {
+        FROM_THE_MIDDLE + ((distance - MIDDLE) / 12.0).floor()
+    }
 }
 
 /// The alpha of a packed corner. `code` is what `Span::code` writes, or 1 for a plant without a span.
@@ -76,7 +84,9 @@ mod tests {
     fn code_of(alpha: u16) -> f32 {
         let until = (f32::from(alpha) / 256.0).floor();
         let from = f32::from(alpha) - until * 256.0;
-        let metres = |number: f32| number + (number - FINE).max(0.0) * (STEP - 1.0);
+        let metres = |number: f32| {
+            number + (number - FINE).max(0.0) + (number - FROM_THE_MIDDLE).max(0.0) * 10.0
+        };
         if until >= 240.0 { 1.0 } else { metres(from) + metres(until) * 1024.0 }
     }
 
@@ -86,8 +96,7 @@ mod tests {
 
     #[test]
     fn a_packed_corner_keeps_its_distances() {
-        for (from, until) in
-            [(0.0, 9.0), (12.0, 13.0), (90.0, 128.0), (127.0, 136.0), (0.0, 1016.0)]
+        for (from, until) in [(0.0, 9.0), (12.0, 13.0), (90.0, 128.0), (95.0, 254.0), (0.0, 1012.0)]
         {
             let code = Span::new(from, until).code();
             assert_eq!(code_of(sent(alpha(code))), code, "from {from} until {until} m");
@@ -103,7 +112,9 @@ mod tests {
                 .map(|it| code_of(sent(alpha(it.code()))));
             let until = (goes / 1024.0).floor();
             assert_eq!(until, comes % 1024.0);
-            assert!(until <= at && at - until < STEP, "{until} for {at} m");
+            // The forest goes from 135 m on, or from 171: nobody may see that this changes.
+            let step = if at < MIDDLE { 2.0 } else { 12.0 };
+            assert!(until <= at && at - until < step, "{until} for {at} m");
         }
     }
 

@@ -37,7 +37,8 @@ fn unpacked(color: vec4<f32>) -> vec4<f32> {
     let both = round(color.a * 65535.0);
     let until = floor(both / 256.0);
     let distances = vec2(both - until * 256.0, until);
-    let metres = distances + max(distances - 128.0, vec2(0.0)) * 7.0;
+    let metres = distances + max(distances - 96.0, vec2(0.0))
+        + max(distances - 176.0, vec2(0.0)) * 10.0;
     let code = metres.x + metres.y * 1024.0;
     return vec4(color.rgb * 2.0, select(code, 1.0, until >= 240.0));
 }
