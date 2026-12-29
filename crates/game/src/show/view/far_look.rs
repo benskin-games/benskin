@@ -37,7 +37,7 @@ type Stretches<'w, 's> =
 pub(super) struct StandsIn(pub(super) Entity);
 
 /// What is known about the ground of this map.
-#[derive(Default)]
+#[derive(Resource, Default)]
 pub(super) struct Memory {
     /// Every stretch, and whether it shows from far only.
     seen: Looks,
@@ -115,6 +115,12 @@ fn plain(mesh: Handle<Mesh>, earth: &Earth) -> impl Bundle {
 }
 
 impl Memory {
+    /// Whether another thread makes a mesh. Until it is there, the old mesh and the ruts of a stretch can both show.
+    #[cfg(test)]
+    pub(super) fn is_making(&self) -> bool {
+        self.making.is_some()
+    }
+
     /// Lists what each part has to show, when that changed.
     fn look_around(&mut self, stretches: &Stretches, dressed: &Query<(), With<Dressed>>) -> bool {
         let is_far = |stretch: &Stretch, ahead| !has_its_shape(stretch, ahead, dressed);
@@ -166,7 +172,7 @@ pub(super) fn join_the_far_look(
     (stretches, dressed): (Stretches, Query<(), With<Dressed>>),
     ground: Query<(Entity, &FarGround)>,
     (stand_ins, last): (Query<(Entity, &StandsIn)>, LastGround),
-    mut memory: Local<Memory>,
+    mut memory: ResMut<Memory>,
 ) {
     let memory = &mut *memory;
     if shape.is_changed() {
