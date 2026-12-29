@@ -35,6 +35,7 @@ use crate::{
 
 mod afar;
 mod alone;
+mod asleep;
 mod beyond;
 mod bridges;
 mod built;
@@ -101,7 +102,13 @@ impl Plugin for TownViewPlugin {
             .init_resource::<Better>()
             .init_resource::<Veil>()
             .init_resource::<pictures::Pictures>()
-            .add_plugins((FinishPlugin, PatchPlugin, facades::add_to, roof_garden::add_to))
+            .add_plugins((
+                FinishPlugin,
+                PatchPlugin,
+                facades::add_to,
+                roof_garden::add_to,
+                asleep::add_to,
+            ))
             .makes_ahead::<loading::Stands>()
             .on_each_map(MapStage::Now, || (loading::list, veil::close.run_if(not(rides_over))))
             .add_systems(
