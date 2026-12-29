@@ -37,7 +37,7 @@ other modules are still in `crates/game/src`, and move one area at a time. `lib.
 `just parts` fails when a file uses a part that it may not know: `play` never uses `show`, and only the
 root picks an adapter. It does not check the modules that are still outside the folders, nor the tests.
 
-The fixed step, which holds the physics and the rules, runs on one thread. `play/one_thread.rs` says why.
+The fixed step, which holds the physics and the rules, runs on one thread. So does the work before each picture. `play/one_thread.rs` says why.
 
 Inside that step, only solid things have a fresh `GlobalTransform`: those with a body or a collider. The
 others keep the one of the last frame. To know where such a thing is, read its `Transform`, or ask

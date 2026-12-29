@@ -262,4 +262,5 @@ pub fn add_game_plugins(app: &mut App, store: impl ports::TextStore) {
         ),
         quality::QualityPlugin::new(store),
     ));
+    play::one_thread::run_frames_on_one_thread(app);
 }
