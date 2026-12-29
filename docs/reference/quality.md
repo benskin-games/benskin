@@ -195,6 +195,8 @@ parts and about 6,000 triangles. The game loads only the one that it shows.
 
 On Least and Light, another rider has no skeleton beyond 28 metres, or 18 with a goat. A still copy shows the
 same bike, the same people and the same load in one mesh: `rider_models/afar.rs`. It has about 1,900 triangles.
+Beyond 55 metres it has about 1,100: `soup/coarse.rs` leaves out every detail under 10 centimetres, which is about a
+pixel there.
 With three clients, the still copy stands in for the models up close too. Until the models are loaded, `figure.rs`
 makes plain shapes: round people and bikes.
 

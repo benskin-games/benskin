@@ -17,6 +17,7 @@ use part::{Part, Triangle, rows};
 
 use inner::{DEPTH, Place, go_in, steps_in};
 
+mod coarse;
 mod dress;
 mod facade;
 mod finish;
