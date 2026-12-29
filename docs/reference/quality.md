@@ -86,6 +86,9 @@ highest level of a phone, leaves and grass have a light of their own: `leaf_ligh
 the sun with its shadows and its shine, the sky, the ground and the lamps. It leaves out the shine of lamps and the
 picture of the street, which nobody sees on a leaf.
 
+On Full, on a computer, the game draws groves, high grass and the forest near the player twice: `show/flora/hidden.rs`.
+The first drawing only leaves their shapes. The second one gives light to what shows, so a hidden blade costs little.
+
 ## The cheaper light and ground of a phone
 
 On Light and Least, a cheaper light falls on the ground, the town and the plants: `show/dull_light.wesl`. It
