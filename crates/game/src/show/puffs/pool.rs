@@ -239,10 +239,12 @@ impl Puffs {
         let is_mist = self.dice.of(self.seed).f32() < 0.2;
         let thick = self.between(0.03..0.075);
         let (width, alpha) = if is_mist { ((0.2, 0.9), 0.16) } else { ((thick, thick), 0.85) };
+        // Mist falls slowly, so it starts slowly, or it would rise above the drops.
+        let weight = if is_mist { 0.6 } else { 1.0 };
         self.add(Puff {
             at: wheel + back + across * 0.12,
-            velocity: ridden * 0.35 + across * out + Vec3::Y * up,
-            weight: if is_mist { 0.6 } else { 1.0 },
+            velocity: ridden * 0.35 + across * out + Vec3::Y * up * weight,
+            weight,
             drag: 0.0,
             age: 0.0,
             life: 2.0 * up / GRAVITY + 0.08,

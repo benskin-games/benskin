@@ -6,9 +6,9 @@ use benskin_sim::{
 use super::*;
 use super::{
     drawing::mesh_of,
-    pool::{Due, HALF_VIEW, SLOWEST, dust_of},
+    pool::{Due, HALF_VIEW, Load, SLOWEST, dust_of},
 };
-use crate::view::CREAM;
+use crate::{camera::CameraMode, view::CREAM};
 
 fn puffs(most: u16) -> Puffs {
     Puffs { most, ..Puffs::default() }
@@ -133,4 +133,57 @@ fn a_cloud_never_covers_the_camera_and_a_small_drop_still_shows() {
     assert_eq!(mesh_of(&puffs.alive, &camera, Vec3::ONE).indices().unwrap().len(), 0);
     puffs.splash(Vec3::NEG_Z * 0.5);
     assert_eq!(mesh_of(&puffs.alive, &camera, Vec3::ONE).indices().unwrap().len(), 6);
+}
+
+/// Everything that a wheel throws up at this speed, in and out of a puddle.
+fn thrown(speed: f32) -> Puffs {
+    let mut puffs = puffs(600);
+    let ridden = Vec3::NEG_Z * speed;
+    for each in 0..200u8 {
+        let earth = f32::from(each % 2);
+        puffs.lift(rolls(speed), Load { water: Color::WHITE, mud: Color::BLACK, earth }, 0.016);
+        puffs.spray(Vec3::ZERO, ridden, Color::WHITE);
+        puffs.sheet(Vec3::ZERO, ridden, 1.0, Color::WHITE);
+    }
+    puffs
+}
+
+#[test]
+fn no_water_of_a_wheel_comes_between_the_camera_and_the_driver() {
+    // The seat, and the shoulders of the driver, above the ground, in metres.
+    const SEAT: f32 = 1.2;
+    const SHOULDERS: f32 = 1.4;
+    // The turbo reaches 45 m/s.
+    for speed in [4.0, 10.0, 25.0, 45.0] {
+        let mut puffs = thrown(speed);
+        for frame in 1..=120u8 {
+            puffs.step(1.0 / 60.0);
+            let bike = Vec3::NEG_Z * speed * f32::from(frame) / 60.0;
+            for puff in &puffs.alive {
+                assert!(puff.at.y < SEAT, "{speed} m/s: {puff:?}");
+                for mode in [CameraMode::Behind, CameraMode::CloseUp, CameraMode::Far] {
+                    let shot = mode.shot();
+                    let camera = bike + shot.target() + shot.arm(0.0, Vec2::ZERO);
+                    // Where the camera sees the shoulders, at the distance of the puff.
+                    let part = (puff.at.z - bike.z) / (camera.z - bike.z);
+                    if (0.0..1.0).contains(&part) {
+                        let sight = SHOULDERS + (camera.y - SHOULDERS) * part;
+                        assert!(puff.at.y < sight, "{speed} m/s, {mode:?}: {puff:?}");
+                    }
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn a_drop_at_full_turbo_is_no_line_across_the_picture() {
+    let camera = Transform::from_xyz(0.0, 4.0, 8.0).looking_at(Vec3::Y, Vec3::Y);
+    let mesh = mesh_of(&thrown(45.0).alive, &camera, Vec3::ONE);
+    let corners = mesh.attribute(Mesh::ATTRIBUTE_POSITION).unwrap().as_float3().unwrap();
+    for corners in corners.chunks(4) {
+        let [below, .., above] = [0, 1, 2, 3].map(|corner| Vec3::from_array(corners[corner]));
+        // The streak, and the drop itself at both ends.
+        assert!(below.distance(above) < 0.6, "{}", below.distance(above));
+    }
 }
