@@ -28,6 +28,8 @@ const UNEVEN: f32 = 0.12;
 #[derive(Component, Debug, Clone, Copy)]
 pub(crate) struct Stands {
     bones: [Entity; 4],
+    /// Where the thigh starts in the file. No clip puts it back there after a step: see `walking/still.rs`.
+    hip: Vec3,
     foot: f32,
 }
 
@@ -53,6 +55,7 @@ fn find_the_legs(
     riders: Query<(Entity, Option<&Keeps>), OnABike>,
     children: Query<&Children>,
     names: Query<&Name>,
+    places: Query<&Transform>,
 ) {
     for (rider, keeps) in &riders {
         // Clients keep still on a bike too, but only its rider holds the handlebar.
@@ -69,7 +72,8 @@ fn find_the_legs(
             error!("a rider has no left leg: the foot stays on its peg");
             continue;
         };
-        commands.entity(rider).insert(Stands { bones: [thigh, shin, foot, toes], foot: 0.0 });
+        let Ok(hip) = places.get(thigh).map(|it| it.translation) else { continue };
+        commands.entity(rider).insert(Stands { bones: [thigh, shin, foot, toes], hip, foot: 0.0 });
     }
 }
 
@@ -98,11 +102,17 @@ pub(crate) fn put_down(
             let speed = going.map_or(0.0, |it| it.speed);
             foot_later(stands.foot, speed, rides, time.delta_secs())
         };
+        let [thigh, ..] = stands.bones;
+        // The step before may have brought the hip down. Without this, the leg grows with each step.
+        if let Ok(mut thigh) = bones.get_mut(thigh)
+            && thigh.translation != stands.hip
+        {
+            thigh.translation = stands.hip;
+        }
         if stands.foot <= 0.0 || !visible.get() {
             continue;
         }
         // From the bike down to what holds the leg.
-        let [thigh, ..] = stands.bones;
         let hips = parents
             .iter_ancestors(thigh)
             .take_while(|&part| part != rider)
@@ -124,5 +134,55 @@ pub(crate) fn put_down(
                 *bone = turned;
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use bevy::ecs::system::RunSystemOnce;
+
+    use super::*;
+
+    /// A rider whose left leg hangs from the model itself, as `leg.rs` has it, on a bike that stands. No
+    /// clip moves a bone, as in the game.
+    fn rider(world: &mut World) -> (Entity, Entity) {
+        world.init_resource::<Time>();
+        world.init_resource::<Time<Fixed>>();
+        let bike = world.spawn((GlobalTransform::IDENTITY, Going::default())).id();
+        let rider = world.spawn((ChildOf(bike), InheritedVisibility::VISIBLE)).id();
+        world.entity_mut(rider).insert(Transform::from_xyz(0.0, -0.5, 0.0));
+        let mut holder = rider;
+        let places = [
+            Vec3::new(-0.094, 0.872, -0.444),
+            Vec3::new(-0.190, -0.137, -0.291),
+            Vec3::new(0.073, -0.302, 0.203),
+            Vec3::new(-0.053, -0.101, -0.059),
+        ];
+        let bones = places.map(|place| {
+            holder = world.spawn((ChildOf(holder), Transform::from_translation(place))).id();
+            holder
+        });
+        world.entity_mut(rider).insert(Stands { bones, hip: places[0], foot: 1.0 });
+        (bike, bones[0])
+    }
+
+    #[test]
+    fn the_leg_never_grows_however_long_the_bike_stands() {
+        let mut world = World::new();
+        let (bike, thigh) = rider(&mut world);
+        let starts = world.get::<Transform>(thigh).unwrap().translation;
+        let mut furthest = 0.0_f32;
+        for _ in 0..200 {
+            world.run_system_once(put_down).unwrap();
+            let hip = world.get::<Transform>(thigh).unwrap().translation;
+            furthest = furthest.max(hip.distance(starts));
+        }
+        assert!(furthest > 0.0, "the hip never came down, so this shows nothing");
+        assert!(furthest < 0.051, "the hip is {furthest} m away from its place");
+
+        world.get_mut::<Going>(bike).unwrap().speed = 10.0;
+        world.resource_mut::<Time>().advance_by(std::time::Duration::from_secs(5));
+        world.run_system_once(put_down).unwrap();
+        assert_eq!(world.get::<Transform>(thigh).unwrap().translation, starts);
     }
 }
