@@ -10,8 +10,8 @@ import bevy_render::view::View;
 @group(0) @binding(1) var depth: texture_depth_multisampled_2d;
 @else
 @group(0) @binding(1) var depth: texture_depth_2d;
-// What the pass before wrote, at half the width and height: how open each place is, from 0 to 1, and how
-// far away it is, in metres.
+// What the pass before wrote, at half the width and height. The first pass writes how far away each place
+// is, in metres. The others write how open it is, from 0 to 1, and then how far away.
 @group(0) @binding(2) var last: texture_2d<f32>;
 
 const PI: f32 = 3.14159265;
@@ -51,7 +51,7 @@ fn metres(depth: f32) -> f32 {
 @fragment
 fn take_the_distance(in: FullscreenVertexOutput) -> @location(0) vec4<f32> {
     let far = metres(depth_at(vec2<i32>(in.position.xy) * COARSE, 0));
-    return vec4(1.0, min(far, SKY), 0.0, 0.0);
+    return vec4(min(far, SKY));
 }
 
 // Where this pixel of a small picture is, seen from the camera.
@@ -59,7 +59,7 @@ fn place(at: vec2<i32>) -> vec3<f32> {
     let inside = clamp(at, vec2(0), vec2<i32>(textureDimensions(last)) - 1);
     let share = (vec2<f32>(inside * COARSE) + 0.5 - view.viewport.xy) / view.viewport.zw;
     let clip = vec2(share.x * 2.0 - 1.0, 1.0 - share.y * 2.0);
-    let far = textureLoad(last, inside, 0).y;
+    let far = textureLoad(last, inside, 0).x;
     return vec3(clip / vec2(view.clip_from_view[0][0], view.clip_from_view[1][1]) * far, -far);
 }
 
@@ -145,6 +145,10 @@ fn smooth_out(in: FullscreenVertexOutput) -> @location(0) vec4<f32> {
     let at = vec2<i32>(in.position.xy);
     let most = vec2<i32>(textureDimensions(last)) - 1;
     let here = textureLoad(last, at, 0).xy;
+    // No shade reaches so far: see `left_at`.
+    if here.y > FADES.y {
+        return vec4(1.0, here.y, 0.0, 0.0);
+    }
     var sum = vec2(0.0);
     for (var row = -2; row <= 2; row++) {
         for (var column = -2; column <= 2; column++) {
@@ -182,9 +186,16 @@ fn left_at(at: vec2<i32>, far: f32) -> f32 {
 fn darken(in: FullscreenVertexOutput) -> @location(0) vec4<f32> {
     let at = vec2<i32>(in.position.xy);
     let far = metres(depth_at(at, 0));
+    var other = far;
+    @if(MANY_SAMPLES) {
+        other = metres(depth_at(at, 1));
+    }
+    // The sky and the far hills stay as they are.
+    if min(far, other) > FADES.y {
+        discard;
+    }
     var left = left_at(at, far);
     @if(MANY_SAMPLES) {
-        let other = metres(depth_at(at, 1));
         if abs(other - far) > 0.02 * far {
             left = 0.5 * (left + left_at(at, other));
         }
