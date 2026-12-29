@@ -19,7 +19,7 @@ use bevy::{
 };
 
 /// Water, glass and glows: the last thing that a camera paints on the samples.
-pub(super) type SeeThrough = ViewSortedRenderPhases<Transparent3d>;
+pub(crate) type SeeThrough = ViewSortedRenderPhases<Transparent3d>;
 
 /// Whether water, glass or glows follow for this camera. Their pass joins the samples.
 pub(super) fn more_follows(view: &ExtractedView, see_through: &SeeThrough) -> bool {

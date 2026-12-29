@@ -8,7 +8,7 @@ use std::f32::consts::TAU;
 
 use bevy::{
     asset::{RenderAssetUsages, embedded_asset, embedded_path},
-    camera::visibility::NoFrustumCulling,
+    camera::{CameraUpdateSystems, visibility::NoFrustumCulling},
     light::{NotShadowCaster, NotShadowReceiver},
     mesh::{Indices, PrimitiveTopology},
     prelude::*,
@@ -30,6 +30,7 @@ use crate::{
     wet::embedded,
 };
 
+mod apart;
 mod lightning;
 mod noise;
 
@@ -74,6 +75,9 @@ pub(crate) struct Heaven {
     #[texture(1)]
     #[sampler(2)]
     noise: Option<Handle<Image>>,
+    /// The low clouds that `apart.rs` drew.
+    #[texture(3)]
+    small: Option<Handle<Image>>,
 }
 
 #[derive(ShaderType, Debug, Clone, Copy, Default, PartialEq)]
@@ -126,10 +130,13 @@ impl Plugin for DomePlugin {
         if app.world().contains_resource::<AssetServer>() {
             embedded_asset!(app, "dome/dome.wesl");
             app.add_plugins(MaterialPlugin::<Heaven>::default());
+            apart::add_to(app);
         } else {
             app.init_resource::<Assets<Heaven>>();
         }
-        app.add_systems(Startup, spawn);
+        app.init_resource::<apart::Apart>()
+            .add_systems(Startup, spawn)
+            .add_systems(PostUpdate, apart::fit.after(CameraUpdateSystems).after(color));
     }
 }
 
@@ -144,7 +151,7 @@ fn spawn(
         Name::new("Sky"),
         Dome,
         Mesh3d(meshes.add(shape())),
-        MeshMaterial3d(heavens.add(Heaven { look: Look::default(), noise })),
+        MeshMaterial3d(heavens.add(Heaven { noise, ..default() })),
         NotShadowCaster,
         NotShadowReceiver,
         NoFrustumCulling,

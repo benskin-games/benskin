@@ -37,7 +37,7 @@ const COARSE: u32 = 2;
 
 /// What all passes share.
 #[derive(Resource)]
-pub(super) struct Passes {
+pub(crate) struct Passes {
     /// What they read, when the camera takes one sample for each pixel, and when it takes several.
     reads: [BindGroupLayoutDescriptor; 2],
     fullscreen: FullscreenShader,
@@ -62,14 +62,14 @@ enum Pass {
 
 /// Which pass, for a camera with this many samples for each pixel.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub(super) struct Key {
+pub(crate) struct Key {
     pass: Pass,
     samples: u32,
 }
 
 /// The pipelines of one camera, in the order of the passes.
 #[derive(Component)]
-pub(super) struct Chosen([CachedRenderPipelineId; 4]);
+pub(crate) struct Chosen([CachedRenderPipelineId; 4]);
 
 /// What was in the picture does not matter: the pass writes all of it.
 fn onto(picture: &CachedTexture) -> RenderPassColorAttachment<'_> {
@@ -80,7 +80,7 @@ fn onto(picture: &CachedTexture) -> RenderPassColorAttachment<'_> {
 
 /// The pictures between the passes. Each pass reads what the one before wrote.
 #[derive(Component)]
-pub(super) struct Between([CachedTexture; 3]);
+pub(crate) struct Between([CachedTexture; 3]);
 
 pub(super) fn prepare_the_pipelines(
     mut commands: Commands,
@@ -209,7 +209,7 @@ type Seen = (
     &'static Folds,
 );
 
-pub(super) fn darken(
+pub(crate) fn darken(
     view: ViewQuery<Seen>,
     passes: Res<Passes>,
     cache: Res<PipelineCache>,
