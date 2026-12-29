@@ -28,6 +28,16 @@ pub(crate) fn run_fixed_step_on_one_thread(app: &mut App) {
 /// On a Pixel 10, a frame on the low level took 60 ms with every core and takes 40 ms this way. A
 /// computer has not been measured, so it keeps every core.
 pub(crate) fn run_frames_on_one_thread_on_phones(app: &mut App) {
+    // A probe: which steps stay on one thread.
+    for word in std::env::var("BENSKIN_ROW").unwrap_or_default().split(',') {
+        match word {
+            "pre" => keep_on_one_thread(app, PreUpdate),
+            "update" => keep_on_one_thread(app, Update),
+            "post" => keep_on_one_thread(app, PostUpdate),
+            "draw" => prepare_drawing_on_one_thread(app),
+            _ => {}
+        }
+    }
     if cfg!(any(target_os = "android", target_os = "ios")) {
         run_frames_on_one_thread(app);
     }
