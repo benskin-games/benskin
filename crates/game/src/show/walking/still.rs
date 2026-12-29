@@ -40,7 +40,8 @@ fn places(curve: &VariableCurve) -> impl Iterator<Item = Vec3> {
 
 /// Leaves out the curves that keep a bone at the same place, or at the same size, in every clip of a
 /// model. The bone stays there without them, because its file starts it there. The curves that turn a
-/// bone all stay: others turn it further in each frame.
+/// bone all stay: others turn it further in each frame. Whoever moves such a bone must put it back
+/// themselves, as `foot_down` does with the hip.
 pub(crate) fn leave_out<'a>(
     clips: &mut Assets<AnimationClip>,
     of_a_model: impl Iterator<Item = &'a Handle<AnimationClip>> + Clone,
