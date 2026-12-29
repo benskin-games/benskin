@@ -101,7 +101,13 @@ impl Plugin for RiderModelsPlugin {
                             .and_then(not(resource_exists::<FineBikes>)),
                     ),
                     build_fine_bikes.run_if(resource_exists::<FineFile>),
-                    (dress, afar::look_alike, choose_the_bike, in_water::show)
+                    (
+                        dress,
+                        afar::look_alike,
+                        afar::choose_the_copy,
+                        choose_the_bike,
+                        in_water::show,
+                    )
                         .chain()
                         .run_if(resource_exists::<Bikes>),
                     find_the_limbs,
