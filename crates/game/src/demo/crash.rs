@@ -12,8 +12,8 @@ const AWAY: f32 = 9.0;
 const SPEED: f32 = 12.5;
 /// The bench of the first crossroads, as `x` and `z`.
 const BENCH: Vec2 = Vec2::new(6.5, -8.0);
-/// The middle of the street of the traders, and the way to people who shop there.
-const MARKET: Start = Start { at: Vec2::new(-52.3, 90.0), towards: Vec2::new(-0.952, -0.305) };
+/// Before a row of stalls, and the way to people who shop there.
+const MARKET: Start = Start { at: Vec2::new(-150.5, 4.5), towards: Vec2::new(0.435, -0.9) };
 
 pub(super) const UNITS: &[Unit] = &[
     unit("bench", "A wooden bench, which breaks", |_, scene| {
