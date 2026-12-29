@@ -58,8 +58,12 @@ impl Way {
             Draws::Light => {
                 if let Some(depth) = &mut pipeline.depth_stencil {
                     depth.depth_write_enabled = Some(false);
-                    // The same place may come out a hair further away the second time.
-                    depth.bias = DepthBiasState { constant: 2, ..depth.bias };
+                    if std::env::var("BENSKIN_EQUAL").is_ok_and(|it| it == "1") {
+                        depth.depth_compare =
+                            Some(bevy::render::render_resource::CompareFunction::Equal);
+                    } else {
+                        depth.bias = DepthBiasState { constant: 2, ..depth.bias };
+                    }
                 }
             }
         }
