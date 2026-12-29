@@ -11,6 +11,9 @@ use crate::{sky::SKY_WATER, view::CREAM};
 /// heavy and sticks longer, so it flies lower.
 const KEPT: Range<f32> = 0.4..0.68;
 const KEPT_BY_MUD: Range<f32> = 0.25..0.5;
+/// However fast a tyre goes, the air holds its drops back, and they rise no higher than those of a
+/// tyre at this speed, in metres per second. So they stay under the seat and out of the view.
+const LIFTS_AT_MOST: f32 = 6.3;
 /// How far the water on a tyre stands off the rubber, in metres.
 const STANDS_OFF: Range<f32> = 0.02..0.1;
 /// Shorter than any frame, in seconds.
@@ -67,7 +70,12 @@ impl Puffs {
         let is_mist = !is_mud && self.dice.of(self.seed).f32() < 0.25;
         let kept = self.between(if is_mud { KEPT_BY_MUD } else { KEPT });
         let aside = rolls.ahead().cross(Vec3::Y) * self.between(-0.45..0.45);
-        let velocity = speed * kept + aside;
+        let weight = if is_mist { 0.7 } else { 1.0 };
+        let ridden = rolls.ridden.length().max(AN_INSTANT);
+        // A slow wheel throws as it turns, and a fast one comes near the limit little by little.
+        let held = LIFTS_AT_MOST * (ridden / LIFTS_AT_MOST).tanh() / ridden;
+        // Mist falls slowly, so it starts slowly, or it would rise above the drops.
+        let velocity = speed * Vec3::new(1.0, held * weight, 1.0) * kept + aside;
         let thick = self.between(if is_mud { 0.07..0.18 } else { 0.03..0.085 });
         // Until it is back on the ground.
         let high = (at.y - rolls.ground.y).max(0.0);
@@ -76,7 +84,7 @@ impl Puffs {
         let mut puff = Puff {
             at: at - rolls.ridden * ago,
             velocity,
-            weight: if is_mist { 0.7 } else { 1.0 },
+            weight,
             drag: 0.0,
             // It was on the tyre already, so it does not appear little by little.
             age: SHOWN * flight / (1.0 - SHOWN),

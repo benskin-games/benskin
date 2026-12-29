@@ -31,6 +31,9 @@ const CLOUD: f32 = 0.4;
 const LARGE: f32 = 0.25;
 const CLEAR: f32 = 5.0;
 
+/// The longest streak of a flying drop, in metres. A fast bike would draw lines, not drops.
+const LONGEST: f32 = 0.3;
+
 /// The one mesh that shows every puff.
 #[derive(Component)]
 #[require(Stays)]
@@ -117,7 +120,7 @@ pub(super) fn mesh_of(puffs: &[Puff], camera: &Transform, light: Vec3) -> Mesh {
         let color = puff.color.to_linear().to_vec3() * light;
         let first = positions.len() as u16;
         // A streak lies along the flight as the camera sees it.
-        let flight = puff.velocity * puff.streak / 2.0;
+        let flight = (puff.velocity * puff.streak).clamp_length_max(LONGEST) / 2.0;
         let (over, along) = (flight.dot(right), flight.dot(up));
         let long = over.hypot(along);
         let is_cloud = puff.is_wide(CLOUD);

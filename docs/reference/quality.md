@@ -184,7 +184,8 @@ To make something stir the water, send `Stirs`, or give it `Wades` when it walks
 `crates/game/src/play/stir.rs`.
 
 Water and mud stick to a tyre. The wheel lifts them at its back and throws them up and backwards, for about
-10 metres after a puddle. On a wet earth road it also throws lumps of mud. On a dry one, bikes and
+10 metres after a puddle. However fast the wheel turns, nothing it throws rises above the seat of a bike, so the view
+stays clear. On a wet earth road it also throws lumps of mud. On a dry one, bikes and
 cars leave a cloud of dust that hangs in the air until the wind takes it. All of it is one mesh, and each level limits how many
 drops and clouds live at once. The code is in `crates/game/src/show/puffs/wheels.rs`. Try it with
 `just demo weather mud --speed 40` and `just demo weather dust --speed 40`.
