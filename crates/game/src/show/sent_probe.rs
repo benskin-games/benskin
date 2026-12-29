@@ -1,6 +1,6 @@
 //! Probe, never for main: what each frame sends to the graphics card, when it takes long.
 
-use std::time::Instant;
+use std::{hint::black_box, num::NonZero, time::Instant};
 
 use bevy::{
     prelude::*,
@@ -11,6 +11,8 @@ use bevy::{
             allocator::{MeshAllocator, allocate_and_free_meshes},
         },
         render_asset::{ExtractedAssets, prepare_assets},
+        render_resource::{BufferDescriptor, BufferUsages},
+        renderer::{RenderDevice, RenderQueue},
     },
 };
 
@@ -36,7 +38,8 @@ pub(super) fn build(app: &mut App) {
                 end.after(allocate_and_free_meshes).before(prepare_assets::<RenderMesh>),
             )
                 .in_set(RenderSystems::PrepareAssets),
-        );
+        )
+        .add_systems(Render, strides.in_set(RenderSystems::PrepareResources));
 }
 
 fn begin(mut began: ResMut<Began>, meshes: Res<ExtractedAssets<RenderMesh>>) {
@@ -80,5 +83,56 @@ fn end(mut began: ResMut<Began>, slabs: Res<MeshAllocator>) {
     );
     for line in &began.told {
         eprintln!("{line}");
+    }
+}
+
+const CORNERS: usize = 90_000;
+
+/// Times how long the bytes of one piece of plants take to the graphics card, in different orders.
+fn strides(device: Res<RenderDevice>, queue: Res<RenderQueue>, mut frame: Local<u32>) {
+    *frame += 1;
+    if *frame < 1500 || !(*frame).is_multiple_of(50) || *frame > 3000 {
+        return;
+    }
+    let time = |size: usize, name: &str, passes: &[(usize, usize)]| {
+        let bytes = black_box(vec![7u8; size * CORNERS]);
+        let buffer = device.create_buffer(&BufferDescriptor {
+            label: None,
+            size: (size * CORNERS) as u64,
+            usage: BufferUsages::COPY_DST | BufferUsages::VERTEX,
+            mapped_at_creation: false,
+        });
+        let start = Instant::now();
+        let Some(whole) = NonZero::new((size * CORNERS) as u64) else { return };
+        let Some(mut view) = queue.write_buffer_with(&buffer, 0, whole) else { return };
+        let mapped = start.elapsed();
+        if passes.is_empty() {
+            view.slice(..).copy_from_slice(&bytes);
+        }
+        let mut to = view.slice(..);
+        for &(offset, wide) in passes {
+            for (corner, from) in bytes.chunks_exact(wide).take(CORNERS).enumerate() {
+                let at = corner * size + offset;
+                to.slice(at..at + wide).copy_from_slice(from);
+            }
+        }
+        let written = start.elapsed();
+        drop(view);
+        let all = start.elapsed();
+        let ms = |it: std::time::Duration| it.as_secs_f32() * 1000.0;
+        eprintln!(
+            "STRIDE {name} map={:.2} write={:.2} end={:.2}",
+            ms(mapped),
+            ms(written),
+            ms(all)
+        );
+    };
+    // One kind in each of these frames, so that they do not wait for each other.
+    match *frame / 50 % 5 {
+        0 => time(56, "old-5", &[(0, 12), (12, 12), (24, 8), (32, 8), (40, 16)]),
+        1 => time(32, "packed-5", &[(0, 12), (12, 4), (16, 4), (20, 4), (24, 8)]),
+        2 => time(32, "packed-2", &[(0, 16), (16, 16)]),
+        3 => time(32, "packed-at-once", &[]),
+        _ => time(56, "old-at-once", &[]),
     }
 }
