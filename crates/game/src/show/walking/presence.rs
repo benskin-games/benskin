@@ -28,11 +28,12 @@ pub(super) struct Away;
 /// Up to how far from the camera a body has its models, in metres. `near` is how far the lowest level
 /// draws them.
 fn reach(level: Level, near: f32) -> f32 {
-    let seen = match level {
+    let seen: f32 = match level {
         Level::Least | Level::Light => 0.0,
         Level::Medium => 120.0,
         Level::Strong => 200.0,
-        Level::Full => f32::INFINITY,
+        // From here a person is a few pixels high.
+        Level::Full => 350.0,
     };
     seen.max(near + COMES_EARLY)
 }
@@ -139,7 +140,7 @@ mod tests {
     }
 
     #[test]
-    fn a_higher_level_keeps_models_farther_away_and_the_highest_keeps_all() {
+    fn a_higher_level_keeps_models_farther_away() {
         for (tier, distance, stays) in [
             (Quality::Low, 100.0, false),
             (Quality::Medium, 100.0, true),
@@ -150,7 +151,10 @@ mod tests {
             app.world_mut().spawn((StandIn, ChildOf(body)));
             assert_eq!(has_a_scene(&mut app, model), stays, "{tier:?} at {distance} m");
         }
-        assert_eq!(reach(Level::Full, NEAR_WHEN_LIGHT), f32::INFINITY);
+        let reaches = Level::ALL.map(|level| reach(level, NEAR_WHEN_LIGHT));
+        assert!(reaches.is_sorted());
+        // Whoever is nearer than this on the highest level keeps the model that they had.
+        assert_eq!(reaches.last(), Some(&350.0));
     }
 
     #[test]
