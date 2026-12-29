@@ -79,6 +79,13 @@ time and costs the processor nothing. No other level has it.
 The engine joins the 4 edge samples of each pixel after every pass. `show/folds/opaque.rs` paints what hides
 things behind it, and leaves this join to the last pass. The picture stays the same.
 
+## The light on leaves and grass
+
+Blades of high grass lie over each other, so one pixel there is worked out about 25 times. On a computer, and on the
+highest level of a phone, leaves and grass have a light of their own: `leaf_light` in `show/dull_light.wesl`. It keeps
+the sun with its shadows and its shine, the sky, the ground and the lamps. It leaves out the shine of lamps and the
+picture of the street, which nobody sees on a leaf.
+
 ## The cheaper light and ground of a phone
 
 On Light and Least, a cheaper light falls on the ground, the town and the plants: `show/dull_light.wesl`. It
