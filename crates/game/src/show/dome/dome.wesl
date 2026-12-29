@@ -1,8 +1,17 @@
 // The sky: its colour, the sun or the moon, the stars, high thin clouds, and low clouds with a flat
 // bottom and a round top. The low clouds are a layer of air that the ray walks through, step by step.
+//
+// That walk costs more than all the rest. For a computer with a graphics card, `apart.rs` lets one pixel in
+// four walk first, in a pass of its own (`APART`). The sky then takes the clouds from that small picture.
 
+@if(!APART)
 import benskin::show::haze::on_film;
+@if(!APART)
 import bevy_pbr::render::{forward_io::VertexOutput, mesh_view_bindings::view};
+@if(APART)
+import bevy_core_pipeline::fullscreen_vertex_shader::FullscreenVertexOutput;
+@if(APART)
+import bevy_render::view::View;
 
 struct Heaven {
     // The colour overhead, then how strong the stars are.
@@ -33,10 +42,32 @@ struct Heaven {
     haze: vec4<f32>,
 }
 
+// The noise has round clouds in red, their fine edges in green, thin streaks in blue, and wide patches in
+// alpha.
+@if(!APART)
 @group(constants::MATERIAL_BIND_GROUP) @binding(0) var<uniform> heaven: Heaven;
-// Round clouds in red, their fine edges in green, thin streaks in blue, and wide patches in alpha.
+@if(!APART)
 @group(constants::MATERIAL_BIND_GROUP) @binding(1) var noise: texture_2d<f32>;
+@if(!APART)
 @group(constants::MATERIAL_BIND_GROUP) @binding(2) var noise_sampler: sampler;
+// The low clouds at half the width and height: their colour, then 1 more than what they hide. It is 0 where
+// nobody walked. Where there is no such picture, it is a single pixel.
+@if(!APART)
+@group(constants::MATERIAL_BIND_GROUP) @binding(3) var small: texture_2d<f32>;
+
+@if(APART)
+@group(0) @binding(0) var<uniform> heaven: Heaven;
+@if(APART)
+@group(0) @binding(1) var noise: texture_2d<f32>;
+@if(APART)
+@group(0) @binding(2) var noise_sampler: sampler;
+@if(APART)
+@group(0) @binding(3) var<uniform> view: View;
+// How far away everything is, as the camera drew it: 0 at the sky.
+@if(APART && MANY_SAMPLES)
+@group(0) @binding(4) var depth: texture_depth_multisampled_2d;
+@if(APART && !MANY_SAMPLES)
+@group(0) @binding(4) var depth: texture_depth_2d;
 
 // The bottom of the low clouds is at a height of 1. The Earth is small here, so that the clouds come
 // down to the horizon while they still look large.
@@ -177,44 +208,126 @@ fn stars(ray: vec3<f32>) -> f32 {
     return step(0.9, own.z) * pow((own.z - 0.9) * 10.0, 3.0) * (1.0 - smoothstep(0.04, 0.16, away));
 }
 
-@fragment
-fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
-    let seen = normalize(in.world_position.xyz - view.world_position.xyz);
+// The ray through the sky for this way over the map.
+fn turned_back(way: vec3<f32>) -> vec3<f32> {
     let turn = heaven.turn.xy;
-    let ray = vec3(seen.x * turn.x - seen.z * turn.y, seen.y, seen.x * turn.y + seen.z * turn.x);
-    let up = max(ray.y, 0.0);
-    let jitter = grain(in.position.xy);
+    return vec3(way.x * turn.x - way.z * turn.y, way.y, way.x * turn.y + way.z * turn.x);
+}
 
-    // The dark clouds come from one side, and then lie over the whole sky.
+// The dark clouds come from one side, and then lie over the whole sky. This is how much of them is here.
+fn storm_along(ray: vec3<f32>, up: f32) -> f32 {
     let side = dot(normalize(ray.xz + vec2(0.0001)), STORM_FROM) * (1.0 - up);
-    let storm = smoothstep(0.0, 1.0, clamp(heaven.storm.a * 2.6 - 1.2 + side * 0.8, 0.0, 1.0)
+    return smoothstep(0.0, 1.0, clamp(heaven.storm.a * 2.6 - 1.2 + side * 0.8, 0.0, 1.0)
         * step(0.001, heaven.storm.a));
+}
 
+// The air between the eye and the clouds, without the disc of the sun.
+fn air_along(ray: vec3<f32>, up: f32) -> vec3<f32> {
     // Pale above the roofs, and deeper overhead.
-    let pale = exp(-up * 8.0);
-    var color = mix(heaven.zenith.rgb, heaven.horizon.rgb, pale);
+    var color = mix(heaven.zenith.rgb, heaven.horizon.rgb, exp(-up * 8.0));
     let towards = max(dot(ray, heaven.to_the_sun.xyz), 0.0);
     // The air around the sun shines too, and the moon has a small ring.
     let ring = mix(pow(towards, 60.0) * 0.25, pow(towards, 6.0) * 0.16 + pow(towards, 90.0) * 0.4, heaven.to_the_sun.w);
     color += heaven.sun.rgb * ring * heaven.sun.a;
-    color += vec3(0.8, 0.88, 1.0) * stars(ray) * heaven.zenith.a * smoothstep(0.03, 0.3, up);
-    // The haze in front of a cloud has the colour of the air, without the disc of the sun.
-    let air = color;
+    return color + vec3(0.8, 0.88, 1.0) * stars(ray) * heaven.zenith.a * smoothstep(0.03, 0.3, up);
+}
+
+// Under the dark clouds, a paler band stays above the roofs.
+fn dark_air(up: f32) -> vec3<f32> {
+    return heaven.storm.rgb * (1.0 + 0.3 * exp(-up * 8.0));
+}
+
+fn walked(ray: vec3<f32>, up: f32, air: vec3<f32>, storm: f32, jitter: f32) -> vec4<f32> {
+    return low_clouds(vec3(ray.x, up, ray.z), mix(air, dark_air(up), storm), storm, jitter);
+}
+
+// Whether the sky shows in one of the pixels that need this pixel of the small picture.
+@if(APART)
+fn sees_the_sky(at: vec2<i32>) -> bool {
+    let most = vec2<i32>(textureDimensions(depth)) - 1;
+    for (var number = 0; number < 16; number++) {
+        let it = vec2(number & 3, number >> 2);
+        let pixel = clamp(at * 2 + it - 1, vec2(0), most);
+        @if(MANY_SAMPLES) {
+            // Another sample in each of them: the sky may show in a part of a pixel, between two leaves.
+            let sample = (it.x + it.y * 2) % i32(textureNumSamples(depth));
+            if textureLoad(depth, pixel, sample) == 0.0 {
+                return true;
+            }
+        }
+        @if(!MANY_SAMPLES) {
+            if textureLoad(depth, pixel, 0) == 0.0 {
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
+@if(APART)
+@fragment
+fn walk_apart(in: FullscreenVertexOutput) -> @location(0) vec4<f32> {
+    if !sees_the_sky(vec2<i32>(in.position.xy)) {
+        return vec4(0.0);
+    }
+    let share = (in.position.xy * 2.0 - view.viewport.xy) / view.viewport.zw;
+    let there = view.world_from_clip * vec4(share.x * 2.0 - 1.0, 1.0 - share.y * 2.0, 1.0, 1.0);
+    let ray = turned_back(normalize(there.xyz / there.w - view.world_position));
+    let up = max(ray.y, 0.0);
+    let low = walked(ray, up, air_along(ray, up), storm_along(ray, up), grain(in.position.xy));
+    return vec4(low.rgb, 1.0 + low.a);
+}
+
+// The low clouds from the small picture. The last number is below 1 where it does not know them.
+@if(!APART)
+fn from_the_small(pixel: vec2<f32>) -> vec4<f32> {
+    let size = vec2<i32>(textureDimensions(small));
+    if any(size != (vec2<i32>(view.viewport.zw) + 1) / 2) {
+        return vec4(0.0);
+    }
+    let between = (pixel - view.viewport.xy) * 0.5 - 0.5;
+    let first = vec2<i32>(floor(between));
+    let share = fract(between);
+    var sum = vec4(0.0);
+    for (var corner = 0; corner < 4; corner++) {
+        let step = vec2(corner & 1, corner >> 1);
+        let it = textureLoad(small, clamp(first + step, vec2(0), size - 1), 0);
+        if it.a < 1.0 {
+            return vec4(0.0);
+        }
+        let near = mix(1.0 - share, share, vec2<f32>(step));
+        sum += it * near.x * near.y;
+    }
+    return sum;
+}
+
+@if(!APART)
+@fragment
+fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
+    let seen = normalize(in.world_position.xyz - view.world_position.xyz);
+    let ray = turned_back(seen);
+    let up = max(ray.y, 0.0);
+    let jitter = grain(in.position.xy);
+
+    let storm = storm_along(ray, up);
+    let air = air_along(ray, up);
+    let towards = max(dot(ray, heaven.to_the_sun.xyz), 0.0);
     let disc = mix(smoothstep(0.99986, 0.9999, towards), smoothstep(0.9997, 0.9998, towards), heaven.to_the_sun.w);
-    color = mix(color, heaven.sun.rgb * 1.6, disc * heaven.sun.a);
+    var color = mix(air, heaven.sun.rgb * 1.6, disc * heaven.sun.a);
 
     let thin = high_clouds(ray) * (1.0 - storm);
     color = mix(color, mix(heaven.lit.rgb, heaven.horizon.rgb, 0.25), thin);
-    // Under the dark clouds, a paler band stays above the roofs.
-    let dark = heaven.storm.rgb * (1.0 + 0.3 * pale);
-    color = mix(color, dark, storm);
+    color = mix(color, dark_air(up), storm);
 
-    let low = low_clouds(vec3(ray.x, up, ray.z), mix(air, dark, storm), storm, jitter);
+    var low = from_the_small(in.position.xy) - vec4(0.0, 0.0, 0.0, 1.0);
+    if low.a < -0.5 {
+        low = walked(ray, up, air, storm, jitter);
+    }
     color = color * (1.0 - low.a) + low.rgb;
     // Rain hides the clouds above the roofs too. There the sky has the colour of the haze over the land, so
     // that no edge shows between them.
     let haze = mix(heaven.horizon.rgb, heaven.storm.rgb, heaven.storm.a);
-    color = mix(color, haze, pale * storm);
+    color = mix(color, haze, exp(-up * 8.0) * storm);
 
     // The haze that hides the land also hides the sky up to over the trees. The film changes the colours of
     // the land and not of the sky, so this haze takes them as they are on the film.
