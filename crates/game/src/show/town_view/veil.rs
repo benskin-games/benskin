@@ -39,6 +39,20 @@ const SHARE: (f32, f32) = (0.12, 0.6);
 /// Never more than this in one frame, in seconds.
 const MOST: (f32, f32) = (0.02, 0.5);
 
+/// What only looks how far away things are does so once in so many frames.
+const TURNS: u32 = 4;
+
+/// Once in [`TURNS`] frames, or in each one while nobody sees the map: then the town should come soon.
+/// Systems with another `turn` run in other frames, so that no frame has them all.
+pub(crate) fn takes_turns(
+    turn: u32,
+) -> impl FnMut(Option<Res<Veil>>, Local<u32>) -> bool + Clone + Send + 'static {
+    move |veil, mut frame| {
+        *frame = frame.wrapping_add(1);
+        veil.is_none_or(|veil| veil.is_closed()) || (*frame + turn).is_multiple_of(TURNS)
+    }
+}
+
 /// How dark the picture is while the town comes.
 #[derive(Resource, Debug, Clone, Copy, PartialEq)]
 pub struct Veil {
@@ -164,6 +178,25 @@ pub(super) fn open(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_system_takes_its_turn_only_once_the_map_shows() {
+        #[derive(Resource, Default)]
+        struct Ran([u32; 2]);
+        let mut app = App::new();
+        app.init_resource::<Ran>().init_resource::<Veil>().add_systems(
+            Update,
+            (
+                (|mut ran: ResMut<Ran>| ran.0[0] += 1).run_if(takes_turns(0)),
+                (|mut ran: ResMut<Ran>| ran.0[1] += 1).run_if(takes_turns(1)),
+            ),
+        );
+        (0..8).for_each(|_| app.update());
+        assert_eq!(app.world().resource::<Ran>().0, [8, 8]);
+        app.world_mut().resource_mut::<Veil>().waits = None;
+        (0..8).for_each(|_| app.update());
+        assert_eq!(app.world().resource::<Ran>().0, [10, 10]);
+    }
 
     #[test]
     fn a_slow_device_works_longer_but_never_stops_the_ride() {
