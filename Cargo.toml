@@ -75,10 +75,13 @@ opt-level = 1
 [profile.test.package.benskin-sim]
 opt-level = 2
 
-# `just play`: slow to build once, smooth to play.
+# `just play`: slow to build once, smooth to play. The checks of `dev` run in each frame, in Bevy
+# too. The tests and CI keep them.
 [profile.play]
 inherits = "dev"
 opt-level = 2
+debug-assertions = false
+overflow-checks = false
 
 [profile.play.package."*"]
 opt-level = 3
