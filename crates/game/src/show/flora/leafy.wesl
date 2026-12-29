@@ -163,6 +163,13 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     if (pbr_input.material.base_color.a <= 0.0) {
         discard;
     }
+    // The first of two drawings: `hidden.rs`.
+    @if(SHAPES) {
+        var shape: FragmentOutput;
+        shape.color = vec4(vec3(0.0), alpha_discard(pbr_input.material.flags,
+            pbr_input.material.alpha_cutoff, pbr_input.material.base_color).a);
+        return shape;
+    }
     if (in.uv_b.y < WOOD) {
         let kind = i32(round(-in.uv_b.y));
         // Where it is without the wind, or the spots would wander over the bark.

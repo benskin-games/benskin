@@ -11,7 +11,7 @@ use bevy::{
 };
 
 use crate::{
-    flora::{Detail, FloraPlugin, Leafy, Net, PlantPaint, Span, Stand},
+    flora::{Crowded, Detail, FloraPlugin, Leafy, Net, PlantPaint, Span, Stand},
     ground::{self, Piece, Shape, Town},
     measured::measured,
     mirror::{Eye, not_mirrored},
@@ -294,7 +294,8 @@ fn grow_and_go(
             entity
         } else {
             let place = net.place(area.middle().into());
-            commands.spawn((Name::new("Forest"), Trees, growing, place, Visibility::default())).id()
+            let forest = (Name::new("Forest"), Trees, Crowded::default());
+            commands.spawn((forest, growing, place, Visibility::default())).id()
         };
         here.insert(square, (entity, detail));
         grew.insert(entity, at);

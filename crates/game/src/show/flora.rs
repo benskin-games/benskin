@@ -22,6 +22,7 @@ mod copse;
 mod crown;
 mod forest;
 mod garden;
+mod hidden;
 mod leafy;
 mod leaves;
 mod net;
@@ -38,6 +39,7 @@ mod trees;
 
 pub(crate) use copse::{Copse, Nursery, Seen};
 pub(crate) use forest::{Stand, Thicket};
+pub(crate) use hidden::{Crowded, SHAPES};
 pub(crate) use leafy::{Album, FloraPlugin, Leafy, PlantPaint, Portrait, Turning, Wind};
 pub(crate) use net::{Net, holds};
 use plant::Plant;

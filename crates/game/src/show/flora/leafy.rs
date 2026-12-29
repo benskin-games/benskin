@@ -15,6 +15,7 @@ use bevy::{
 
 use super::{
     clear::ClearPlugin,
+    hidden::{Draws, HiddenPlugin, Way},
     portrait,
     room::{Shapes, Solid, measure},
     sheet::{self, Sheet},
@@ -36,10 +37,12 @@ pub(crate) type Leafy = ExtendedMaterial<StandardMaterial, Wind>;
 /// Moves the corners of a plant in the wind and where somebody touches it, and darkens what lies in the
 /// shade. `leafy.wesl` does it.
 #[derive(Asset, AsBindGroup, TypePath, Debug, Clone, Default)]
-#[bind_group_data(Dull)]
+#[bind_group_data(Way)]
 pub(crate) struct Wind {
     /// Whether it has the cheaper light of a phone: `dull_light.rs`.
     pub(crate) dull: Dull,
+    /// Whether it draws shapes and light together: `hidden.rs`.
+    pub(super) draws: Draws,
     /// The share of the sunlight that the shade takes away, from 0 to 1. Then how the map lies in the
     /// country, as in [`Laid`](benskin_sim::country::Laid): how far it is turned, and where its zero is.
     #[uniform(100)]
@@ -152,7 +155,7 @@ impl Plugin for FloraPlugin {
             app.init_resource::<Assets<Leafy>>().init_resource::<Assets<Portrait>>();
         }
         app.init_resource::<PlantPaint>()
-            .add_plugins((TouchPlugin, ClearPlugin))
+            .add_plugins((TouchPlugin, ClearPlugin, HiddenPlugin))
             .init_resource::<Shapes>()
             .init_resource::<Solid>()
             .add_systems(PreUpdate, hang_pictures.run_if(|it: Res<Album>| !it.is_painted()))
