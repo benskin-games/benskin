@@ -91,6 +91,7 @@ struct Look {
     flash: f32,
     flash_at: Vec2,
     turn: Vec4,
+    haze: Vec4,
 }
 
 impl Material for Heaven {
@@ -240,6 +241,7 @@ impl Look {
             to_the_sun: hour.to_its_disc.extend(hour.sun_is_up.round()),
             lit: lit.extend(cut(air.low_clouds)),
             shade: shade.extend(air.high_clouds),
+            haze: light.horizon.to_vec3().extend(air.closes()),
             ..default()
         }
     }

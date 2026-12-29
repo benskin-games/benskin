@@ -1,6 +1,7 @@
 // The sky: its colour, the sun or the moon, the stars, high thin clouds, and low clouds with a flat
 // bottom and a round top. The low clouds are a layer of air that the ray walks through, step by step.
 
+import benskin::show::haze::on_film;
 import bevy_pbr::render::{forward_io::VertexOutput, mesh_view_bindings::view};
 
 struct Heaven {
@@ -28,6 +29,8 @@ struct Heaven {
     flash_at: vec2<f32>,
     // How far the sky is turned over the map: a cosine and a sine.
     turn: vec4<f32>,
+    // The colour of the haze over the land, then how much it hides of what is behind the furthest trees.
+    haze: vec4<f32>,
 }
 
 @group(constants::MATERIAL_BIND_GROUP) @binding(0) var<uniform> heaven: Heaven;
@@ -44,6 +47,8 @@ const HIGH: f32 = 3.2;
 const BEND: f32 = 2.2;
 // The picture of the noise repeats after this distance.
 const TILE: f32 = 9.0;
+// The haze over the land hides the sky up to here, and ends there: as shares of the way up.
+const HAZE_UP_TO: vec2<f32> = vec2<f32>(0.14, 0.36);
 // The storm comes from here: ahead of a rider who leaves the start.
 const STORM_FROM: vec2<f32> = vec2<f32>(0.35, -0.94);
 
@@ -210,6 +215,13 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
     // that no edge shows between them.
     let haze = mix(heaven.horizon.rgb, heaven.storm.rgb, heaven.storm.a);
     color = mix(color, haze, pale * storm);
+
+    // The haze that hides the land also hides the sky up to over the trees. The film changes the colours of
+    // the land and not of the sky, so this haze takes them as they are on the film.
+    let hides = heaven.haze.a * (1.0 - smoothstep(HAZE_UP_TO.x, HAZE_UP_TO.y, up));
+    if hides > 0.0 {
+        color = mix(color, on_film(heaven.haze.rgb), hides);
+    }
 
     // Lightning lights a part of the clouds from the inside.
     if heaven.flash > 0.0 {

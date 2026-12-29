@@ -2,21 +2,14 @@
 
 use bevy::math::Vec2;
 
-/// The same number as `hash` in `sun_map.wesl`.
-fn hash(at: Vec2) -> f32 {
-    let mut p = [at.x * 0.1031, at.y * 0.1030, at.x * 0.0973].map(|it| it - it.floor());
-    let more = p[0] * (p[1] + 33.33) + p[1] * (p[2] + 33.33) + p[2] * (p[0] + 33.33);
-    p = p.map(|it| it + more);
-    let mixed = (p[0] + p[1]) * p[2];
-    mixed - mixed.floor()
-}
+use crate::country_net::corner;
 
 /// The same number as `noise` in `sun_map.wesl`.
 fn noise(at: Vec2) -> f32 {
     let (cell, part) = (at.floor(), at - at.floor());
     let ease = part * part * (3.0 - 2.0 * part);
     let row = |up: f32| {
-        let [one, other] = [0.0, 1.0].map(|right| hash(cell + Vec2::new(right, up)));
+        let [one, other] = [0.0, 1.0].map(|right| corner(cell + Vec2::new(right, up)));
         one + (other - one) * ease.x
     };
     let (near, far) = (row(0.0), row(1.0));

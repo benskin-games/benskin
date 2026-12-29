@@ -109,7 +109,8 @@ pub(super) fn build(
 ) {
     last.iter().for_each(|plate| commands.entity(plate).despawn());
     let area = paper::area(&town.0);
-    let look = Look { low: area.low.into(), size: area.size().into(), ..default() };
+    let look =
+        Look { low: area.low.into(), size: area.size().into(), layer: Look::LAND, ..default() };
     // Without a drawing that is ready, there is nothing but bush until it is done.
     let ready = map.ready_part::<Drawn>();
     let Drawn { sheet, trades, washers } = ready.unwrap_or_else(|| Drawn::signs(&town, bush()));

@@ -50,7 +50,7 @@ fn draw(part: &[Reach]) -> Option<Drawing<Image>> {
     let area = part.iter().map(around).reduce(Area::with)?;
     let [sheet, ridden] = paper::draw_river(COARSE, &area, part);
     let look = Look { low: area.low.into(), size: area.size().into(), ..default() };
-    Some((look, [sheet, ridden, paper::uncovered(&Seen::banks(area, part))]))
+    Some((look, [sheet, ridden, paper::uncovered(&Seen::banks(paper::around(area), part))]))
 }
 
 /// When the driver knows more about the country: draws the river again, on another thread. It waits until
@@ -85,7 +85,7 @@ mod tests {
         let (look, [sheet, _, seen]) = draw(&part).unwrap();
         assert_eq!((look.low, look.size), (Vec2::new(15.0, -135.0), Vec2::new(370.0, 170.0)));
         assert_eq!((sheet.width(), sheet.height()), (185, 85));
-        assert_eq!((seen.width(), seen.height()), (19, 9));
+        assert_eq!((seen.width(), seen.height()), (47, 37));
         assert!(draw(&[]).is_none());
     }
 }

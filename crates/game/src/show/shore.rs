@@ -3,12 +3,15 @@
 //! changes there changes here too.
 
 use benskin_sim::{
+    country::Laid,
+    region::Region,
     relief::{Cover, Relief},
     soil::Soils,
 };
 use bevy::{ecs::system::SystemParam, math::Vec3Swizzles, prelude::*, tasks::ComputeTaskPool};
 
 use crate::{
+    country_net::corner,
     ground::{Shape, Town},
     hazard::PUDDLE_SIZE,
     view::SHORE,
@@ -34,19 +37,12 @@ const MOVED: i32 = 6;
 /// A smaller change of a puddle does not matter, as a share of its size.
 const GREW: f32 = 0.01;
 
-/// A number from 0 to 1 for a corner of the noise.
-fn hash(cell: Vec2) -> f32 {
-    let mut p = (cell.xyx() * Vec3::new(0.1031, 0.1030, 0.0973)).fract_gl();
-    p += p.dot(p.yxz() + 33.33);
-    ((p.x + p.y) * p.z).fract_gl()
-}
-
 /// The noise of `street_water.wesl`: its height, then how it tips.
 fn noise(at: Vec2) -> (f32, Vec2) {
     let cell = at.floor();
     let part = at - cell;
     let ease = part * part * (3.0 - 2.0 * part);
-    let [a, b, c, d] = [Vec2::ZERO, Vec2::X, Vec2::Y, Vec2::ONE].map(|corner| hash(cell + corner));
+    let [a, b, c, d] = [Vec2::ZERO, Vec2::X, Vec2::Y, Vec2::ONE].map(|at| corner(cell + at));
     let twist = a - b - c + d;
     let height = a + (b - a) * ease.x + (c - a) * ease.y + twist * ease.x * ease.y;
     (height, 6.0 * part * (1.0 - part) * (Vec2::new(b - a, c - a) + twist * ease.yx()))
@@ -57,14 +53,15 @@ fn smooth(from: f32, to: f32, at: f32) -> f32 {
     share * share * (3.0 - 2.0 * share)
 }
 
-/// Whether the water of this puddle covers a place.
-pub(crate) fn in_puddle(puddle: &Transform, at: Vec2) -> bool {
+/// Whether the water of this puddle covers a place. The bays of the shore belong to the country.
+fn in_puddle(puddle: &Transform, at: Vec2, laid: Laid) -> bool {
     let half = PUDDLE_SIZE.xz() * puddle.scale.xz() * SHORE / 2.0;
     let away = (at - puddle.translation.xz()) / half;
     // The mesh ends there, and most places are far from every puddle.
     if away.length_squared() > 1.0 {
         return false;
     }
+    let at = Vec2::from(laid.out(at.into()));
     let bend = noise(at * 0.75 + 5.0).1 * 0.05;
     let shore = noise(at * 0.8).0 * 0.6 + noise(at * 2.3).0 * 0.28 + noise(at * 7.0).0 * 0.12;
     1.0 - (away / 2.0 + bend).length() * 2.0 - 0.44 * shore > 0.1
@@ -74,11 +71,12 @@ pub(crate) fn in_puddle(puddle: &Transform, at: Vec2) -> bool {
 ///
 /// The shader also moves the tracks of the wheels a little with the stains of the ground. This does
 /// not, so its shore can lie a few centimetres beside the one that the player sees.
-pub(crate) fn stands_from(relief: &Relief, soils: &Soils, at: Vec2) -> f32 {
-    let low = noise(at * Vec2::new(0.3, 0.17)).0 * 0.62
-        + noise(at * 1.1).0 * 0.24
-        + noise(at * 4.1).0 * 0.11
-        + noise(at * 13.0).0 * 0.03;
+fn stands_from(relief: &Relief, soils: &Soils, laid: Laid, at: Vec2) -> f32 {
+    let place = Vec2::from(laid.out(at.into()));
+    let low = noise(place * Vec2::new(0.3, 0.17)).0 * 0.62
+        + noise(place * 1.1).0 * 0.24
+        + noise(place * 4.1).0 * 0.11
+        + noise(place * 13.0).0 * 0.03;
     // Even clay in the deepest rut needs more than this, so many places are done here.
     if low <= 0.5 - RUT {
         return NEVER;
@@ -110,19 +108,26 @@ impl Land<'_> {
         self.town.as_ref().is_some_and(|town| town.0.shown().waters.is_near(at.x, at.y, metres))
     }
 
+    /// How the map lies in the country.
+    pub(crate) fn laid(&self) -> Laid {
+        let own = |town: &Res<Town>| town.0.region.laid();
+        self.town.as_ref().map_or(Region::LargeTown.laid(), own)
+    }
+
     /// How to ask [`stands_from`] about each place. Without a map, water stands on
     /// all wet ground.
     pub(crate) fn stands_from(&self) -> impl Fn(Vec2) -> f32 + Sync {
         let known = self.shape.as_ref().zip(self.town.as_ref());
         let known = known.map(|(shape, town)| (&shape.0, town.0.shown().soils()));
         let waters = self.town.as_ref().map(|town| &town.0.shown().waters);
+        let laid = self.laid();
         move |at| {
             if waters.is_some_and(|waters| waters.depth(at.x, at.y) > 0.0) {
                 return 0.0;
             }
             known
                 .as_ref()
-                .map_or(f32::MIN_POSITIVE, |(relief, soils)| stands_from(relief, soils, at))
+                .map_or(f32::MIN_POSITIVE, |(relief, soils)| stands_from(relief, soils, laid, at))
         }
     }
 }
@@ -131,6 +136,8 @@ impl Land<'_> {
 #[derive(Debug)]
 pub(crate) struct Shores {
     square: Square,
+    /// How the map of the puddles lies in the country.
+    pub(crate) laid: Laid,
     /// How wet the street must be before water stands in each cell.
     from: Vec<f32>,
     /// 1 where a puddle is.
@@ -149,7 +156,16 @@ impl Shores {
         let dry = vec![0.0; cells];
         let from = vec![UNKNOWN; cells];
         let drawn = (Vec::new(), square.first);
-        Self { square, from, pools: dry.clone(), drawn, water: dry, unknown: (0..cells).collect() }
+        let laid = Region::LargeTown.laid();
+        Self {
+            square,
+            laid,
+            from,
+            pools: dry.clone(),
+            drawn,
+            water: dry,
+            unknown: (0..cells).collect(),
+        }
     }
 
     /// 1 for each cell with water, and 0 for dry ground.
@@ -237,7 +253,7 @@ impl Shores {
             for z in low.y..=high.y {
                 for x in low.x..=high.x {
                     let at = IVec2::new(x, z);
-                    if in_puddle(puddle, self.square.middle(at)) {
+                    if in_puddle(puddle, self.square.middle(at), self.laid) {
                         self.pools[self.square.index(at)] = 1.0;
                     }
                 }
@@ -253,6 +269,7 @@ mod tests {
 
     use super::*;
 
+    const HERE: Laid = Laid { at: (0.0, 0.0), turn: 0.0 };
     const SQUARE: Square = Square { side: 128, cell: 0.1, first: IVec2::splat(-64) };
 
     fn wet_at(shores: &Shores, at: Vec2) -> bool {
@@ -263,9 +280,9 @@ mod tests {
     #[test]
     fn a_puddle_has_water_in_its_middle_and_none_beyond_its_shore() {
         let puddle = Transform::from_xyz(2.0, 0.0, 1.0);
-        assert!(in_puddle(&puddle, Vec2::new(2.0, 1.0)));
-        assert!(!in_puddle(&puddle, Vec2::new(4.1, 1.0)));
-        assert!(!in_puddle(&puddle.with_scale(Vec3::splat(0.5)), Vec2::new(3.1, 1.0)));
+        assert!(in_puddle(&puddle, Vec2::new(2.0, 1.0), HERE));
+        assert!(!in_puddle(&puddle, Vec2::new(4.1, 1.0), HERE));
+        assert!(!in_puddle(&puddle.with_scale(Vec3::splat(0.5)), Vec2::new(3.1, 1.0), HERE));
     }
 
     #[test]
@@ -303,7 +320,7 @@ mod tests {
             map.zones.iter_mut().for_each(|zone| zone.soil = soil);
             let soils = map.soils();
             let places = (0..2500).map(|n| Vec2::new((n % 50) as f32, (n / 50) as f32) * 0.31);
-            places.filter(|at| stands_from(&relief, &soils, *at) <= 1.0).count()
+            places.filter(|at| stands_from(&relief, &soils, HERE, *at) <= 1.0).count()
         };
         let (clay, sand) = (on(Soil::RedClay), on(Soil::CoastSand));
         assert!(clay > 2 * sand && sand > 0, "{clay} on clay, {sand} on sand");

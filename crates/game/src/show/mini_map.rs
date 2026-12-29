@@ -40,6 +40,7 @@ pub(crate) use window::small_map;
 use window::{LARGE_ICON, build, build_over, fit};
 pub(crate) use window::{corner, fitting};
 
+mod land;
 mod large;
 
 mod nearby;

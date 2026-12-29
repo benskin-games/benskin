@@ -26,6 +26,10 @@ const PALE_HORIZON: f32 = 0.62;
 /// rider needs to see.
 const THICKEST_FOG: f32 = 0.009;
 
+/// The haze starts to hide what is behind the furthest trees, and hides all of it. A dry day and a strong
+/// sun have less.
+const CLOSES: (f32, f32) = (0.0036, 0.0052);
+
 /// Below this share of low clouds, the sun shines as in a clear sky.
 const OPEN_SKY: f32 = 0.35;
 /// How much of the sunlight a sky full of white clouds takes away.
@@ -173,6 +177,15 @@ impl Air {
         usual.max(self.shadow_strength(light) * DARKEST_SHADE)
     }
 
+    /// How much the haze hides of what is behind the furthest trees, from 0 to 1. Those trees have the colour
+    /// of the haze then. The mountains and the low sky behind them need it too, or their outline shows
+    /// as a pale wall with a torn edge.
+    pub(crate) fn closes(&self) -> f32 {
+        let (from, to) = CLOSES;
+        let share = ((self.haze - from) / (to - from)).clamp(0.0, 1.0);
+        share * share * (3.0 - 2.0 * share)
+    }
+
     pub(super) fn fog(&self, horizon: LinearRgba, laid: Laid) -> DistanceFog {
         let (sin, cos) = laid.turn.sin_cos();
         DistanceFog {
@@ -261,6 +274,17 @@ mod tests {
             let fog = Air::of(weather).fog(LinearRgba::WHITE, NOWHERE);
             assert!(matches!(fog.falloff, FogFalloff::ExponentialSquared { .. }), "{weather:?}");
             assert_eq!(fog.directional_light_color.alpha(), 0.0, "{weather:?}");
+        }
+    }
+
+    #[test]
+    fn haze_hides_the_mountains_only_when_it_hides_the_furthest_trees() {
+        // How much of a tree at the end of the map one still sees.
+        let tree = |air: Air| (-(400.0 * air.haze).powi(2)).exp();
+        let rain = Air::towards(Weather::Rain, None);
+        assert!(tree(rain) < 0.05 && rain.closes() > 0.99, "{rain:?}");
+        for clear in [Air::dry(), Air::towards(Weather::StrongSun, None)] {
+            assert!(tree(clear) > 0.05 && clear.closes() < 0.01, "{clear:?}");
         }
     }
 }

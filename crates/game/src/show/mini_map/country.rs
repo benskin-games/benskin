@@ -3,6 +3,8 @@
 //!
 //! The game draws a map that he has been to when the large map opens, on another thread, and keeps the
 //! drawing until he learns more about that map. Between the maps, `river.rs` draws the great river.
+//!
+//! The bush around every map lies under all of them. So where two maps meet, neither hides the other.
 
 use benskin_sim::{
     country::Laid,
@@ -79,6 +81,11 @@ impl Place {
 
 /// The three pictures of a map, before they are on the graphics card.
 struct Pictures([Image; 3], Place);
+
+/// What the driver saw of a map, up to where it ends in a round edge.
+fn uncovered(map: &Map, known: &Known) -> Image {
+    paper::uncovered(&Seen::of(paper::around(paper::area(map)), known))
+}
 
 /// Every map that the driver has been to.
 #[derive(Resource, Default)]
@@ -168,7 +175,7 @@ fn draw(region: Region, text: &str, days: Days) -> Pictures {
     let images = [
         paper::draw_at(COARSE, &map, &known),
         paper::ridden(&map, &known),
-        paper::uncovered(&place.seen),
+        uncovered(&map, &known),
     ];
     Pictures(images, place)
 }
@@ -192,7 +199,7 @@ pub(super) fn open(
     }
     let here = Place::of(&town.0, &found.0);
     if let Some(mut paper) = papers.get_mut(&map.0) {
-        paper.seen = images.add(paper::uncovered(&here.seen));
+        paper.seen = images.add(uncovered(&town.0, &found.0));
     }
     country.here = Some(here);
 
@@ -239,7 +246,12 @@ pub(super) fn draw_next(mut images: ResMut<Assets<Image>>, mut country: ResMut<C
     if is_old {
         return;
     }
-    let look = Look { low: place.area.low.into(), size: place.area.size().into(), ..default() };
+    let look = Look {
+        low: place.area.low.into(),
+        size: place.area.size().into(),
+        layer: Look::LAND,
+        ..default()
+    };
     let images = pictures.map(|picture| images.add(picture));
     country.others.push(Drawn { region, from: (text, days), look, images, place });
 }
@@ -252,7 +264,7 @@ pub(super) fn build(
     assets: Res<AssetServer>,
     country: Res<Country>,
     plate: Single<(Entity, Ref<Plate>)>,
-    last: Query<Entity, OfTheCountry>,
+    (last, this_map): (Query<Entity, OfTheCountry>, OfThisMap),
     mut papers: ResMut<Assets<Paper>>,
 ) {
     let (plate, is_new) = (plate.0, plate.1.is_added());
@@ -266,13 +278,26 @@ pub(super) fn build(
         height: percent(100),
         ..default()
     };
-    let maps = country.others.iter().map(|it| (Some(it.region), it.look, &it.images));
-    // Each one goes under those before it, so the river is under every map.
-    let river = country.river.parts().map(|(look, images)| (None, look, images));
-    for (region, look, images) in maps.chain(river) {
+    let maps = country.others.iter().map(|it| {
+        let [sheet, ridden, seen] = it.images.clone();
+        (Some(it.region), Paper { look: it.look, sheet, ridden, seen })
+    });
+    let river = country.river.parts().map(|(look, images)| {
         let [sheet, ridden, seen] = images.clone();
-        let paper = papers.add(Paper { look, sheet, ridden, seen });
-        let map = (OtherMap(region), MaterialNode(paper), whole.clone(), Visibility::Hidden);
+        (None, Paper { look, sheet, ridden, seen })
+    });
+    let here = country.here.as_ref().zip(papers.get(&this_map.0));
+    let here = here.map(|(here, paper)| (Some(here.region), paper.clone()));
+    let bush = maps.clone().chain(here).map(|(region, Paper { look, seen, .. })| {
+        let look = Look { layer: Look::BUSH, ..look };
+        // It needs no drawing.
+        (region, Paper { look, sheet: seen.clone(), ridden: seen.clone(), seen })
+    });
+    // Each one goes under those before it, so the bush is under the river, and the river under every map.
+    let layers: Vec<_> = maps.chain(river).chain(bush).collect();
+    for (region, paper) in layers {
+        let map =
+            (OtherMap(region), MaterialNode(papers.add(paper)), whole.clone(), Visibility::Hidden);
         let map = commands.spawn(map).id();
         commands.entity(plate).insert_children(0, &[map]);
     }

@@ -33,6 +33,10 @@ pub(super) const UNITS: &[Unit] = &[
             opens(app, scene, 0.17, Vec2::new(2_000.0, -1_200.0), been, 0.6);
         },
     ),
+    unit("gate", "Where the first road leaves Big Wata, on the large map", |app, scene| {
+        let been = &[Region::LargeTown, Region::FirstRoad];
+        opens(app, scene, 0.8, Vec2::new(1_185.0, -1_010.0), been, 1.0);
+    }),
     unit("everything", "The country, for a driver who went everywhere", |app, scene| {
         opens(app, scene, 0.13, Vec2::new(2_900.0, -1_300.0), &Region::ALL, 1.0);
     }),

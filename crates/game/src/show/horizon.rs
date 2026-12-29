@@ -69,7 +69,8 @@ struct Look {
     sky: Vec4,
     air: Vec4,
     high_air: Vec4,
-    /// The share of the pixels that show it, then 1 where the others show another horizon.
+    /// The share of the pixels that show it, then 1 where the others show another horizon, then how much
+    /// the haze before it hides.
     shown: Vec4,
 }
 
@@ -222,7 +223,7 @@ pub(crate) fn color(
         // The mountains of the last map keep their directions.
         let to_the_sun = place.rotation.inverse() * turn * look.to_the_sun.xyz();
         look.to_the_sun = to_the_sun.extend(0.0);
-        look.shown = Vec4::new(fades.share, f32::from(u8::from(fades.goes)), 0.0, 0.0);
+        look.shown = Vec4::new(fades.share, f32::from(u8::from(fades.goes)), air.closes(), 0.0);
         look.sky.w = if is_level { 0.0 } else { 1.0 };
         if materials.get(&material.0).is_some_and(|it| it.look != look)
             && let Some(mut slopes) = materials.get_mut(&material.0)

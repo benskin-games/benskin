@@ -93,6 +93,7 @@ pub(crate) use show::{
 pub use show::{bike_mirrors, bike_plate, pitch_view};
 
 pub use show::climbing_view;
+pub(crate) use show::country_net;
 pub use show::decks_view;
 pub use show::foundations;
 pub(crate) use show::limb;
