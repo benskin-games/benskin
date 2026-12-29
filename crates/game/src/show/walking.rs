@@ -36,13 +36,13 @@ mod posed;
 mod presence;
 mod stepping;
 mod still;
+mod turns;
 mod weld;
 
 pub(crate) use clips::{
     ANGER, CARRIED, CATCH_BREATH, DRINK, KNEEL, MEND, PAY, RIDE, SIT, SIT_ORDER, STEER, STOP_ORDER,
     WAIT, WALLOW,
 };
-use coats::wear_coats;
 pub(crate) use far::{Body, is_far};
 use far::{Copies, wear_the_right_copy};
 pub(crate) use files::Models;
@@ -52,13 +52,12 @@ pub(crate) use model::{Movement, ZEBU};
 pub(crate) use posed::Poses;
 use presence::{Away, come_and_go};
 pub use stepping::Going;
-use stepping::{EitherLook, face_ahead, roll, step, turn_wheels};
+use stepping::{EitherLook, face_ahead, roll, turn_wheels};
 pub(crate) use stepping::{Rolls, looking};
 
 /// How fast the measured speed follows the real one, per second.
 const FOLLOWS: f32 = 12.0;
-/// On the light levels, a model is only drawn nearer than this, in metres. Farther away its plain
-/// shape does, for the triangles of a whole herd are too many for a slow phone.
+/// Light levels draw a model only nearer than this, in metres. A herd has too many triangles for a phone.
 const NEAR_WHEN_LIGHT: f32 = 40.0;
 /// A model stays until it is this much farther, so it does not flicker, in metres.
 const STAYS_FOR: f32 = 5.0;
@@ -75,7 +74,7 @@ pub(crate) struct Keeps {
     pub(crate) at: Option<f32>,
 }
 
-/// On the lowest tier, the models of this body are only drawn nearer than this, in metres.
+/// The lowest tier draws the models of this body only nearer than this, in metres.
 #[derive(Component, Debug, Clone, Copy)]
 pub(crate) struct DrawnNear(pub(crate) f32);
 
@@ -98,9 +97,10 @@ pub struct Shown {
     pub(crate) player: Option<Entity>,
     wheels: Vec<Entity>,
     skins: Vec<Entity>,
-    /// Nobody sees it and no clip moves it: what turns a bone each frame would turn it ever further.
+    /// No clip moves it in this frame: what turns a bone each frame would turn it ever further.
     pub(crate) rests: bool,
     idle: idle_limbs::Idle,
+    turn: turns::Turn,
     plays: Option<&'static str>,
 }
 
@@ -148,12 +148,12 @@ impl Plugin for WalkingPlugin {
                     show,
                     choose_the_look,
                     wear_the_right_copy,
-                    wear_coats,
+                    coats::wear_coats,
                     in_water::show,
                     in_water::keep_the_coat,
                     hand_over,
                     face_ahead,
-                    (step, idle_limbs::forget, fingers::hold_still).chain(),
+                    turns::in_order(),
                     turn_wheels,
                     roll,
                 )

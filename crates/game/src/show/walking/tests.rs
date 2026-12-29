@@ -1,4 +1,4 @@
-use super::*;
+use super::{stepping::step, *};
 
 #[test]
 fn a_goat_walks_across_the_street_and_runs_when_bumped() {
