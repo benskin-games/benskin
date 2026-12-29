@@ -28,6 +28,11 @@ pub(crate) struct Dull(pub(crate) bool);
 impl Dull {
     /// Tells the shader, which has `@if(DULL)` where the two differ.
     pub(crate) fn tell(self, pipeline: &mut RenderPipelineDescriptor) {
+        if let (Ok(probe), Some(fragment)) = (std::env::var("BENSKIN_LEAF"), &mut pipeline.fragment) {
+            for word in probe.split(',').filter(|it| !it.is_empty()) {
+                fragment.shader_defs.push(format!("PROBE_{word}").into());
+            }
+        }
         if self.0
             && let Some(fragment) = &mut pipeline.fragment
         {

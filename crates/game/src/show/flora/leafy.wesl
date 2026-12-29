@@ -163,6 +163,15 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     if (pbr_input.material.base_color.a <= 0.0) {
         discard;
     }
+    @if(PROBE_CUT)
+    if (pbr_input.material.base_color.a < 0.12) {
+        discard;
+    }
+    @if(PROBE_FLAT) {
+        var plain: FragmentOutput;
+        plain.color = vec4(pbr_input.material.base_color.rgb * 0.3, pbr_input.material.base_color.a);
+        return plain;
+    }
     if (in.uv_b.y < WOOD) {
         let kind = i32(round(-in.uv_b.y));
         // Where it is without the wind, or the spots would wander over the bark.
@@ -190,7 +199,11 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     let lit = dull_light(pbr_input);
 @if(!DULL)
     let lit = leaf_light(pbr_input);
+    @if(!PROBE_NOMAP)
     out.color = under_the_sun(lit, pbr_input, wind.shade.x);
+    @if(PROBE_NOMAP)
+    out.color = lit;
+    @if(!PROBE_NOHAZE)
     out.color = developed(out.color, pbr_input.world_position.xyz);
     return out;
 }

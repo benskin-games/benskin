@@ -131,6 +131,7 @@ fn leaf_light(it: PbrInput) -> vec4<f32> {
         for (var number = 0u; number < lights.n_directional_lights; number++) {
             let light = &lights.directional_lights[number];
             var past = 1.0;
+            @if(!PROBE_NOSHADOW)
             if ((*light).flags & DIRECTIONAL_LIGHT_FLAGS_SHADOWS_ENABLED_BIT) != 0u
                 && (it.flags & MESH_FLAGS_SHADOW_RECEIVER_BIT) != 0u {
                 past = fetch_directional_shadow(number, it.world_position, it.world_normal, deep, it.frag_coord.xy);
@@ -147,7 +148,10 @@ fn leaf_light(it: PbrInput) -> vec4<f32> {
     }
     let sky = lights.ambient_color.rgb
         * EnvBRDFApprox(vec3(mirrors), F_AB(it.material.perceptual_roughness, facing));
+    @if(!PROBE_NOLAMPS)
     let around = color.rgb * (of_the_lamps(it, deep) / PI + from_around(it));
+    @if(PROBE_NOLAMPS)
+    let around = color.rgb * from_around(it);
     return vec4((sun + around + sky) * view.exposure, color.a);
 }
 
