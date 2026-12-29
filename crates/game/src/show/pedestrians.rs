@@ -4,8 +4,9 @@
 use bevy::prelude::*;
 
 use crate::{
+    client::Passenger,
     quality::{self, QualityChoice},
-    walking::{Model, Movement, Shown},
+    walking::{Model, Movement, Shown, Standing, WAIT},
 };
 
 /// Someone who crosses the street on foot.
@@ -77,6 +78,45 @@ const HOOP_STICK: Held = Held {
     place: Vec3::new(-0.039, 0.267, 0.010),
     turn: Quat::from_xyzw(0.687, 0.719, 0.062, 0.086),
 };
+
+/// She makes a call on one phone, and holds the other.
+const TWO_PHONES: [Held; 2] = [
+    Held {
+        model: "prop-phone",
+        bone: RIGHT_HAND,
+        place: Vec3::new(-0.044, 0.009, -0.004),
+        turn: Quat::from_xyzw(0.086, -0.344, -0.226, 0.907),
+    },
+    Held {
+        model: "prop-phone",
+        bone: LEFT_HAND,
+        place: Vec3::new(0.039, 0.037, -0.005),
+        turn: Quat::from_xyzw(0.081, 0.367, 0.201, 0.905),
+    },
+];
+const STICK_AND_RADIO: [Held; 2] = [
+    Held {
+        model: "prop-walking-stick",
+        bone: RIGHT_HAND,
+        place: Vec3::new(-0.621, 0.562, 0.550),
+        turn: Quat::from_xyzw(-0.802, -0.216, -0.331, 0.447),
+    },
+    Held {
+        model: "prop-radio",
+        bone: LEFT_HAND,
+        place: Vec3::new(0.035, 0.133, -0.005),
+        turn: Quat::from_xyzw(0.099, -0.444, -0.700, 0.550),
+    },
+];
+
+/// What a passenger holds while they wait with their hands before them. The light levels save it.
+fn held_while_waiting(who: Passenger) -> &'static [Held] {
+    match who {
+        Passenger::Businesswoman => &TWO_PHONES,
+        Passenger::Grandfather => &STICK_AND_RADIO,
+        _ => &[],
+    }
+}
 
 impl Pedestrian {
     /// Everyone.
@@ -167,19 +207,30 @@ impl Pedestrian {
     }
 }
 
-/// Puts the thing in the hand of a model that just came. It goes away with the model.
+type WhoHolds = (Entity, &'static Model, Option<&'static Standing>);
+
+/// Puts the things in the hands of a model that just came. They go away with the model.
 pub(crate) fn hand_over(
     mut commands: Commands,
     assets: Res<AssetServer>,
     choice: Option<Res<QualityChoice>>,
-    shown: Query<(Entity, &Model), Added<Shown>>,
+    shown: Query<WhoHolds, Added<Shown>>,
     children: Query<&Children>,
     names: Query<&Name>,
 ) {
-    let light = if quality::now(choice).is_light() { "-light" } else { "" };
-    for (entity, model) in &shown {
-        let Model::Pedestrian(who) = model else { continue };
-        let Some(held) = who.holds() else { continue };
+    let is_light = quality::now(choice).is_light();
+    let light = if is_light { "-light" } else { "" };
+    let held = |model: &Model, standing: Option<&Standing>| match *model {
+        Model::Pedestrian(who) => who.holds().into_iter().collect(),
+        Model::Passenger(who) if !is_light && standing.is_some_and(|it| it.0 == WAIT) => {
+            held_while_waiting(who).to_vec()
+        }
+        _ => Vec::new(),
+    };
+    let all = shown.iter().flat_map(|(entity, model, standing)| {
+        held(model, standing).into_iter().map(move |held| (entity, model, held))
+    });
+    for (entity, model, held) in all {
         let hand = children
             .iter_descendants(entity)
             .find(|&part| names.get(part).is_ok_and(|name| name.as_str() == held.bone));
@@ -207,6 +258,19 @@ mod tests {
             let all = moves.into_iter().chain(who.running().map(|run| run.0));
             for name in all {
                 assert!(name.ends_with("_carry"), "{who:?} opens the hand in {name}");
+            }
+        }
+    }
+
+    #[test]
+    fn the_things_of_waiting_passengers_have_their_files() {
+        for who in [Passenger::Businesswoman, Passenger::Grandfather] {
+            let things = held_while_waiting(who);
+            assert_eq!(things.len(), 2, "{who:?}");
+            for held in things {
+                let file =
+                    format!("{}/assets/models/{}.glb", env!("CARGO_MANIFEST_DIR"), held.model);
+                assert!(std::path::Path::new(&file).exists(), "{file}");
             }
         }
     }

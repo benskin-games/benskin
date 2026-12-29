@@ -18,6 +18,7 @@ use crate::{
     figure::someone,
     footing::Footing,
     ground::Shape,
+    neighbours::Neighbour,
     noise::Hears,
     on_foot::Player,
     onlookers,
@@ -54,7 +55,8 @@ const WHO: [Model; 10] = [
     Model::Passenger(Passenger::Businesswoman),
     Model::Pedestrian(Pedestrian::Schoolboy),
     Model::Worker(Worker::StallOwner),
-    Model::Passenger(Passenger::GoatOwner),
+    // The goat owner would hold a goat that is not there.
+    Model::Neighbour(Neighbour::Mason),
     Model::Pedestrian(Pedestrian::DressGirl),
 ];
 

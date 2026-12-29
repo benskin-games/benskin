@@ -10,7 +10,7 @@ use bevy::prelude::*;
 
 use super::clips::{
     ANGER, CARRIED, CATCH_BREATH, DRINK, KNEEL, MEND, PAY, RIDE, SIT, SIT_ORDER, STEER, STOP_ORDER,
-    WAIT, WALLOW, WAVE,
+    WAIT, WALK_AND_CARRY, WALLOW, WAVE,
 };
 use crate::{
     client::Passenger,
@@ -306,7 +306,7 @@ impl Model {
     /// What only some of them do: see [`Standing`], [`Keeps`] and `passenger_view`.
     pub(super) fn others(self) -> &'static [&'static str] {
         match self {
-            Self::Passenger(_) => &[RIDE, CATCH_BREATH, WAIT],
+            Self::Passenger(_) => &[RIDE, CATCH_BREATH, WAIT, WALK_AND_CARRY],
             Self::Zebu | Self::Dog => &[DRINK],
             Self::Goat => &[DRINK, CARRIED],
             Self::Pig => &[DRINK, WALLOW],

@@ -7,7 +7,8 @@ use bevy::{animation::RepeatAnimation, ecs::system::SystemParam, prelude::*};
 
 use super::{
     ANGER, CATCH_BREATH, DRINK, KNEEL, Keeps, Model, Models, PAY, SIT_ORDER, STOP_ORDER, Shown,
-    StandIn, Standing, Variant, WALLOW,
+    StandIn, Standing, Variant, WAIT, WALLOW,
+    clips::WALK_AND_CARRY,
     model::{HEAD_GOES_DOWN, STANDS},
 };
 pub(crate) use crate::bike::looking;
@@ -145,6 +146,13 @@ pub(super) fn step(
             continue;
         };
         let Some(ready) = models.ready.get(model) else { continue };
+        // Whoever waits with things in their hands also walks with them.
+        let carries = name == "walk" && standing.is_some_and(|it| it.0 == WAIT);
+        let name = if carries && ready.movements.contains_key(WALK_AND_CARRY) {
+            WALK_AND_CARRY
+        } else {
+            name
+        };
         let Some(&movement) = ready.movements.get(name) else { continue };
         // Whoever just came has their graph already. One made in this same frame, when the level changes,
         // would not move them before the next.
