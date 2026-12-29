@@ -121,7 +121,7 @@ fn leaf_light(it: PbrInput) -> vec4<f32> {
     let color = it.material.base_color;
     let deep = depth_of(it);
     let rough = it.material.perceptual_roughness * it.material.perceptual_roughness;
-    let mirrors = 0.16 * it.material.reflectance * it.material.reflectance;
+    let mirrors = 0.16 * it.material.reflectance.x * it.material.reflectance.x;
     let facing = max(dot(it.N, it.V), 0.0001);
     var sun = vec3(0.0);
     let to_sun = lights.directional_lights[0].direction_to_light;
