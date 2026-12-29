@@ -8,6 +8,18 @@
 import bevy_core_pipeline::tonemapping::{ACESFitted, saturation};
 import bevy_pbr::render::mesh_view_bindings::{fog, view};
 
+// What the film makes of a colour.
+fn on_film(light: vec3<f32>) -> vec3<f32> {
+    var color = light;
+@if(TONEMAP_IN_SHADER) {
+    color = max(color, vec3(0.0)) * exp2(view.color_grading.exposure);
+@if(TONEMAP_METHOD_ACES_FITTED)
+    color = ACESFitted(color);
+    color = saturation(color, view.color_grading.post_saturation);
+}
+    return color;
+}
+
 // What the player sees of this light, from a surface at `place`.
 fn developed(light: vec4<f32>, place: vec3<f32>) -> vec4<f32> {
     var color = light.rgb;
@@ -15,11 +27,5 @@ fn developed(light: vec4<f32>, place: vec3<f32>) -> vec4<f32> {
     let far = distance(place, view.world_position) * fog.be.x;
     color = mix(color, fog.base_color.rgb, fog.base_color.a * (1.0 - exp(-far * far)));
 }
-@if(TONEMAP_IN_SHADER) {
-    color = max(color, vec3(0.0)) * exp2(view.color_grading.exposure);
-@if(TONEMAP_METHOD_ACES_FITTED)
-    color = ACESFitted(color);
-    color = saturation(color, view.color_grading.post_saturation);
-}
-    return vec4(color, light.a);
+    return vec4(on_film(color), light.a);
 }

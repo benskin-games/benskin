@@ -15,13 +15,17 @@ use bevy::{
     shader::ShaderRef,
 };
 
-use super::waters;
+use super::{land, waters};
 
 /// How many pixels of the drawing a metre takes, if the graphics chip can hold so many.
 const FINE: f32 = 1.5;
 /// The drawing goes on this far past the ground, in metres, so that its edge is never in sight as
 /// a line.
 const MARGIN: f32 = 24.0;
+/// What the driver uncovered goes on this far past the drawing, in metres: further than he sees from a
+/// road or around a place. So it ends in a round edge, and not at the border of the map. `paper.wesl` has
+/// it too.
+const BEYOND: f32 = 280.0;
 /// One pixel of the ridden roads, in metres.
 const COARSE: f32 = 5.0;
 /// A point of a ridden road colours this much around it, in metres.
@@ -55,6 +59,9 @@ const LANE: Paint = [0x9a, 0x94, 0x8a];
 const TRACK: Paint = [0xb8, 0x6b, 0x42];
 const ROAD_EDGE: Paint = [0x17, 0x15, 0x14];
 
+/// The last number of a pixel beside the roads. In the bush it is 0.
+const OFF_ROAD: u8 = 128;
+
 /// The drawing, and the roads that the driver rode on top of it.
 #[derive(Asset, AsBindGroup, TypePath, Debug, Clone)]
 pub(super) struct Paper {
@@ -81,8 +88,15 @@ pub(super) struct Look {
     pub(super) low: Vec2,
     pub(super) size: Vec2,
     pub(super) round: f32,
-    /// The browser needs the size of a uniform to be a multiple of 16 bytes.
-    pub(super) unused: f32,
+    /// Without one, everything that the drawing has.
+    pub(super) layer: f32,
+}
+
+impl Look {
+    /// Only the bush: it lies under every map, or it would hide the next one.
+    pub(super) const BUSH: f32 = 1.0;
+    /// Everything but the bush.
+    pub(super) const LAND: f32 = 2.0;
 }
 
 impl UiMaterial for Paper {
@@ -107,6 +121,11 @@ pub(super) fn fine_within(most: u32, map: &Map) -> f32 {
     let (width, height) = area(map).size();
     // Half a pixel less, because a side is rounded up.
     FINE.min((most as f32 - 0.5) / width.max(height))
+}
+
+/// The area for what the driver uncovered of a drawing.
+pub(super) fn around(drawing: Area) -> Area {
+    drawing.grown(BEYOND)
 }
 
 /// Pixels in rows, from the corner with the lowest `x` and `z`.
@@ -138,7 +157,7 @@ impl<const N: usize> Sheet<N> {
     }
 
     /// The pixels whose middle is inside.
-    fn fill(&mut self, area: &Area, paint: [u8; N]) {
+    pub(super) fn fill(&mut self, area: &Area, paint: [u8; N]) {
         self.fill_where(area, |_, _| 1.0, paint);
     }
 
@@ -208,9 +227,10 @@ fn class(street: &Street, known: &Known) -> Option<Class> {
 }
 
 /// The ground of a road, and a little more at its ends, so that a bend has no gap on its outside.
-fn joined(street: &Street, half: f32) -> Lot {
+/// Its dark edge lies only beside it: before its end, the edge would cross the road of the next map.
+fn joined(street: &Street, half: f32, edge: f32) -> Lot {
     let middle = street.point(street.length() / 2.0, 0.0);
-    Lot::around(middle, (street.length() / 2.0 + half / 2.0, half), street.ahead())
+    Lot::around(middle, (street.length() / 2.0 + half / 2.0, half + edge), street.ahead())
 }
 
 /// The finest drawing.
@@ -219,15 +239,23 @@ fn draw(map: &Map, known: &Known) -> Image {
     draw_at(FINE, map, known)
 }
 
+// The last number of a pixel says where the roads are, and what is only bush.
+fn in_the_bush([red, green, blue]: Paint) -> [u8; 4] {
+    [red, green, blue, 0]
+}
+
+fn off_road([red, green, blue]: Paint) -> [u8; 4] {
+    [red, green, blue, OFF_ROAD]
+}
+
+fn on_road([red, green, blue]: Paint) -> [u8; 4] {
+    [red, green, blue, u8::MAX]
+}
+
 /// Draws the map for a driver who knows these roads, with this many pixels for each metre.
 pub(super) fn draw_at(fine: f32, map: &Map, known: &Known) -> Image {
-    // The last number says where the roads are.
-    let off_road = |[red, green, blue]: Paint| [red, green, blue, 0];
-    let on_road = |[red, green, blue]: Paint| [red, green, blue, u8::MAX];
-    let mut sheet = Sheet::new(&area(map), fine, off_road(BUSH));
-    for ground in &map.ground {
-        sheet.fill(ground, off_road(GROUND));
-    }
+    let mut sheet = Sheet::new(&area(map), fine, in_the_bush(BUSH));
+    land::draw(&mut sheet, map, off_road(GROUND));
     waters::draw(&mut sheet, map, off_road);
     let is_tree = |kind: ObjectKind| {
         use ObjectKind::{BananaPlant, Crop, LargeTree, Palm, SmallTree};
@@ -255,15 +283,18 @@ pub(super) fn draw_at(fine: f32, map: &Map, known: &Known) -> Image {
         dash(&mut sheet, yard.way(), TRACK_HALF, on_road(TRACK));
     }
     // The main roads come first in the list, and lie over the others.
-    let roads: Vec<_> = (map.streets.iter().rev())
-        .filter_map(|street| Some((street, class(street, known)?)))
+    let behind = land::roads_behind_gates(map);
+    let behind = behind.iter().map(|(road, goes_on)| (road, goes_on));
+    let roads: Vec<_> = behind
+        .chain(map.streets.iter().rev().map(|street| (street, street)))
+        .filter_map(|(road, street)| Some((street, class(road, known)?)))
         .collect();
     for (street, class) in roads.iter().filter(|(_, class)| !class.dashed) {
-        sheet.fill_lot(&joined(street, class.half + CASING), on_road(ROAD_EDGE));
+        sheet.fill_lot(&joined(street, class.half, CASING), on_road(ROAD_EDGE));
     }
     for (street, class) in &roads {
         if !class.dashed {
-            sheet.fill_lot(&joined(street, class.half), on_road(class.paint));
+            sheet.fill_lot(&joined(street, class.half, 0.0), on_road(class.paint));
             continue;
         }
         dash(&mut sheet, street, class.half, on_road(class.paint));
@@ -273,8 +304,7 @@ pub(super) fn draw_at(fine: f32, map: &Map, known: &Known) -> Image {
 
 /// Draws a part of the river of the country, where no other map is known. No road is on it.
 pub(super) fn draw_river(fine: f32, area: &Area, river: &[Reach]) -> [Image; 2] {
-    let off_road = |[red, green, blue]: Paint| [red, green, blue, 0];
-    let mut sheet = Sheet::new(area, fine, off_road(BUSH));
+    let mut sheet = Sheet::new(area, fine, in_the_bush(BUSH));
     waters::draw_river(&mut sheet, river, off_road);
     let nobody_rode = Sheet { pixels: vec![[0]], width: 1, low: area.low, fine: 1.0 };
     [image(sheet, TextureFormat::Rgba8UnormSrgb), image(nobody_rode, TextureFormat::R8Unorm)]
@@ -292,7 +322,7 @@ fn dash<const N: usize>(sheet: &mut Sheet<N>, way: &Street, half: f32, paint: [u
 /// Where the driver rode.
 pub(super) fn ridden(map: &Map, known: &Known) -> Image {
     let mut sheet = Sheet::new(&area(map), 1.0 / COARSE, [0]);
-    for point in known.ridden() {
+    for point in known.ridden().chain(land::ridden_behind_gates(map, known)) {
         sheet.fill(&Area::around(point, (COLOURS, COLOURS)), [u8::MAX]);
     }
     image(sheet, TextureFormat::R8Unorm)

@@ -12,7 +12,7 @@ fn pixel(map: &Map, image: &Image, (x, z): (f32, f32)) -> (Paint, bool) {
     let at = (row * image.width() as usize + column) * 4;
     let data = image.data.as_deref().unwrap_or_default();
     let &[red, green, blue, road] = &data[at..at + 4] else { return default() };
-    ([red, green, blue], road > 0)
+    ([red, green, blue], road > OFF_ROAD)
 }
 
 #[test]
@@ -96,7 +96,7 @@ fn a_town_that_is_too_wide_for_the_chip_has_a_coarser_drawing_with_the_same_road
     let (low, data) = (area(&map).low, image.data.unwrap_or_default());
     let on_road = |x: f32, z: f32| {
         let (column, row) = (((x - low.0) * fine) as usize, ((z - low.1) * fine) as usize);
-        data[(row * width + column) * 4 + 3] > 0
+        data[(row * width + column) * 4 + 3] > OFF_ROAD
     };
     assert!(on_road(0.0, 30.0) && !on_road(low.0 + 5.0, low.1 + 5.0));
 }
@@ -104,4 +104,13 @@ fn a_town_that_is_too_wide_for_the_chip_has_a_coarser_drawing_with_the_same_road
 #[test]
 fn a_town_that_fits_keeps_the_finest_drawing() {
     assert_eq!(fine_within(16_384, &Map::first(1)), FINE);
+}
+
+#[test]
+fn the_shader_has_the_same_edge_and_the_same_bush() {
+    let shader = include_str!("../paper.wesl");
+    assert!(shader.contains(&format!("BEYOND: f32 = {BEYOND:.1};")), "the edge of the paper");
+    let bush = LinearRgba::from(Srgba::rgb_u8(BUSH[0], BUSH[1], BUSH[2]));
+    let line = format!("vec3({:.4}, {:.4}, {:.4})", bush.red, bush.green, bush.blue);
+    assert!(shader.contains(&line), "the bush is {line}");
 }

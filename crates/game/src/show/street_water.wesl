@@ -1,6 +1,7 @@
 // What all water on the street has in common: rings of drops, small waves, and the sky in it.
 // `water.wesl` draws the puddles with it, and `wet.wesl` the water on the road.
 
+import benskin::show::country::corner;
 import bevy_pbr::render::mesh_view_bindings::{fog, view};
 
 fn hash(at: vec2<f32>) -> vec3<f32> {
@@ -16,10 +17,10 @@ fn noise(at: vec2<f32>) -> vec3<f32> {
     let part = at - cell;
     let ease = part * part * (3.0 - 2.0 * part);
     let tips = 6.0 * part * (1.0 - part);
-    let a = hash(cell).x;
-    let b = hash(cell + vec2(1.0, 0.0)).x;
-    let c = hash(cell + vec2(0.0, 1.0)).x;
-    let d = hash(cell + vec2(1.0, 1.0)).x;
+    let a = corner(cell);
+    let b = corner(cell + vec2(1.0, 0.0));
+    let c = corner(cell + vec2(0.0, 1.0));
+    let d = corner(cell + vec2(1.0, 1.0));
     let twist = a - b - c + d;
     return vec3(
         a + (b - a) * ease.x + (c - a) * ease.y + twist * ease.x * ease.y,

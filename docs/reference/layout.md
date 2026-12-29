@@ -895,6 +895,8 @@ remain, so that the shape of the towns shows. He picks a point only on the map w
 
 Another thread draws the other maps when the large map opens, at half a pixel for each metre, one after the
 other: `crates/game/src/show/mini_map/country.rs`. `just demo map everything` shows them all.
+The bush around every map lies under all of them, so a road goes on from one map to the next. `just demo map gate`
+shows such a place.
 
 ### What the map keeps to itself
 

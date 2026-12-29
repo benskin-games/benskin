@@ -3,7 +3,7 @@
 // The materials of the town, of the ground and of the plants carry it in place of a glow. The picture
 // lies on the metres of the country, so it stays when the next map takes over.
 
-import benskin::show::country::{in_the_country, turned_to_the_country};
+import benskin::show::country::{corner, in_the_country, turned_to_the_country};
 import bevy_pbr::render::{
     mesh_view_bindings::{lights, view},
     mesh_types::MESH_FLAGS_SHADOW_RECEIVER_BIT,
@@ -44,8 +44,8 @@ fn noise(at: vec2<f32>) -> f32 {
     let cell = floor(at);
     let part = fract(at);
     let ease = part * part * (3.0 - 2.0 * part);
-    let near = mix(hash(cell), hash(cell + vec2(1.0, 0.0)), ease.x);
-    let far = mix(hash(cell + vec2(0.0, 1.0)), hash(cell + vec2(1.0, 1.0)), ease.x);
+    let near = mix(corner(cell), corner(cell + vec2(1.0, 0.0)), ease.x);
+    let far = mix(corner(cell + vec2(0.0, 1.0)), corner(cell + vec2(1.0, 1.0)), ease.x);
     return mix(near, far, ease.y);
 }
 

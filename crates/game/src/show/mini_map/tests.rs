@@ -176,3 +176,12 @@ fn a_phone_or_an_older_chip_limits_the_drawing_and_a_computer_does_not() {
     assert_eq!(most(Platform::Computer, Some(2048)), 2048);
     assert_eq!(most(Platform::Computer, Some(16_384)), 16_384);
 }
+
+/// The small map and the large one change the same paper.
+#[test]
+fn the_large_map_leaves_the_bush_out_also_after_the_small_one_showed() {
+    let small = view(Vec2::ZERO, Vec2::NEG_Y);
+    let large = View { round: false, ..small };
+    let drawn = Look { layer: Look::LAND, ..default() };
+    assert_eq!(large.look(small.look(drawn)).layer, Look::LAND);
+}

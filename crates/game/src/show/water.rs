@@ -176,6 +176,7 @@ fn ripple(
     let middle = eye.translation.xz() + ahead;
     let is_wet = waters.wetness() > 0.0 || land.has_open_water(middle, waves.span() / 2.0);
     let wetness = is_wet.then(|| waters.wetness());
+    shores.laid = land.laid();
     shores.find(waves.square(), wetness, waters.shown().copied(), land.stands_from());
     for stir in stirs.read().filter(|stir| waters.reach(stir.at)) {
         let (radius, depth) = dent(stir.strength);

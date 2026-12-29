@@ -1,5 +1,7 @@
 // The mountains on the horizon: grass and forest on their slopes, and the air in front of them.
 
+import benskin::show::country::corner;
+import benskin::show::haze::on_film;
 import bevy_pbr::render::{
     mesh_functions::{get_world_from_local, mesh_position_local_to_world},
     view_transformations::position_world_to_clip,
@@ -15,7 +17,8 @@ struct Look {
     air: vec4<f32>,
     // The colour of the air in front of a summit.
     high_air: vec4<f32>,
-    // The share of the pixels that show it, then 1 where it goes and the others show the next one.
+    // The share of the pixels that show it, then 1 where it goes and the others show the next one, then how
+    // much the haze hides that ends the view.
     shown: vec4<f32>,
 }
 
@@ -45,18 +48,12 @@ fn vertex(corner: Corner) -> Seen {
     return seen;
 }
 
-fn hash(cell: vec2<f32>) -> f32 {
-    var p = fract(vec3(cell.xyx) * vec3(0.1031, 0.1030, 0.0973));
-    p += dot(p, p.yzx + 33.33);
-    return fract((p.x + p.y) * p.z);
-}
-
 fn noise(at: vec2<f32>) -> f32 {
     let cell = floor(at);
     let part = at - cell;
     let ease = part * part * (3.0 - 2.0 * part);
-    let near = mix(hash(cell), hash(cell + vec2(1.0, 0.0)), ease.x);
-    let far = mix(hash(cell + vec2(0.0, 1.0)), hash(cell + vec2(1.0, 1.0)), ease.x);
+    let near = mix(corner(cell), corner(cell + vec2(1.0, 0.0)), ease.x);
+    let far = mix(corner(cell + vec2(0.0, 1.0)), corner(cell + vec2(1.0, 1.0)), ease.x);
     return mix(near, far, ease.y);
 }
 
@@ -101,7 +98,9 @@ fn fragment(seen: Seen) -> @location(0) vec4<f32> {
     // From a slope one looks down on the low land. The haze around the player has hidden the land in front
     // of it, so it comes out of that same haze little by little, and no edge shows.
     let near = (1.0 - smoothstep(0.6, 6.0, seen.place.w)) * (1.0 - smoothstep(0.5, 2.0, high));
-    let shows = through * (1.0 - near * look.sky.a);
+    let shows = through * (1.0 - near * look.sky.a) * (1.0 - look.shown.z);
     let air = mix(look.air.rgb, look.high_air.rgb, smoothstep(0.0, 6.0, high));
-    return vec4(mix(air, lit, shows), 1.0);
+    // The haze that ends the view has the colour that the film gives it on the land.
+    let ends = mix(air, on_film(look.air.rgb), look.shown.z);
+    return vec4(mix(ends, lit, shows), 1.0);
 }

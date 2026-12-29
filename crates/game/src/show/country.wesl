@@ -16,6 +16,17 @@ fn turned_to_the_country(way: vec2<f32>) -> vec2<f32> {
     return vec2(way.x * laid.x - way.y * laid.y, way.x * laid.y + way.y * laid.x);
 }
 
+// A number from 0 to 1 for each corner of a net over the country. Each place asks for the four corners around
+// it, and its neighbour in the next cell must get the same numbers, or the pattern has a cut there. Thousands
+// of metres from the middle of the country, a sum of fractions is not the same twice on every chip. Whole
+// numbers are.
+fn corner(at: vec2<f32>) -> f32 {
+    let mixed = vec2<u32>(vec2<i32>(at)) * vec2(374761393u, 668265263u);
+    var one = mixed.x ^ mixed.y;
+    one = (one ^ (one >> 13u)) * 1274126177u;
+    return f32((one ^ (one >> 16u)) & 0xffffu) / 65535.0;
+}
+
 fn in_the_country(place: vec2<f32>) -> vec2<f32> {
     return turned_to_the_country(place) + laid().zw;
 }

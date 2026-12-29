@@ -24,6 +24,7 @@ pub(crate) mod chip;
 pub mod climbing_view;
 pub mod coats;
 pub mod counter_page;
+pub(crate) mod country_net;
 pub mod crossing_view;
 pub mod cut;
 pub mod dam_view;
