@@ -11,7 +11,7 @@ use crate::flora::Copse;
 
 /// Slices go to the graphics chip together up to this many bytes in a frame of 60 in a second. More
 /// makes the frame too long.
-const TOGETHER: f32 = 2.0 * 1024.0 * 1024.0;
+const TOGETHER: f32 = 1.3 * 1024.0 * 1024.0;
 /// Where frames take longer, more go in each, or the plants would come after the bike. Up to so many times
 /// as many.
 const MOST_LATE: f32 = 3.0;
