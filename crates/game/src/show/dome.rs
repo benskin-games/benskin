@@ -177,7 +177,7 @@ pub(crate) fn color(
     let is_other = before.is_none_or(|(seen, hour)| seen != today && hour < SEES_THE_MORNING);
     let fresh = is_other.then(|| anywhere(today));
     let level = quality::now(tier);
-    let steps = level.settings().cloud_steps;
+    let steps = crate::probe::steps().unwrap_or(level.settings().cloud_steps);
     let turn = turn.map_or(Vec2::X, |it| it.back()).extend(0.0).extend(0.0);
     let flash = lightning::at(time.elapsed_secs(), air.rain(), &seeds);
     *waited += time.delta_secs();

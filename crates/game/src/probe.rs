@@ -7,6 +7,12 @@ pub fn without(part: &str) -> bool {
     std::env::var("BENSKIN_WITHOUT").is_ok_and(|parts| parts.split(',').any(|it| it == part))
 }
 
+/// How many steps through the clouds: `BENSKIN_STEPS=1`.
+pub fn steps() -> Option<u8> {
+    static STEPS: std::sync::OnceLock<Option<u8>> = std::sync::OnceLock::new();
+    *STEPS.get_or_init(|| std::env::var("BENSKIN_STEPS").ok()?.parse().ok())
+}
+
 /// Adds up what each pass took in every frame, for all cameras, and logs the mean of the last seconds.
 #[derive(bevy::prelude::Resource, Default)]
 struct Sums {
