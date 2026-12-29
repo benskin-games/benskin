@@ -65,9 +65,17 @@ pub(super) fn read_the_poses(
     sitters: Query<(Entity, &Model), With<Sits>>,
     poses: Poses,
     shapes: Shapes,
+    assets: Res<AssetServer>,
 ) {
+    // The picture of a person is a file of its own, and may come later than their shape.
+    let is_whole = |model: &Model| {
+        poses.file(model).is_some_and(|it| !assets.recursive_dependency_load_state(it).is_loading())
+    };
     // One in each frame.
-    let still = sitters.iter().find_map(|(it, model)| Some((it, *model, poses.still(it)?)));
+    let still = sitters
+        .iter()
+        .filter(|(_, model)| is_whole(model))
+        .find_map(|(it, model)| Some((it, *model, poses.still(it)?)));
     let Some((sitter, model, (mesh, file))) = still else { return };
     if let Some(person) = shapes.painted_as_in(&file, &mesh) {
         afar.people.insert(model, person);

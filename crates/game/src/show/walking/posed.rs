@@ -24,6 +24,11 @@ pub(crate) struct Poses<'w, 's> {
 }
 
 impl Poses<'_, '_> {
+    /// The file that this model comes from, on its way or loaded.
+    pub(crate) fn file(&self, model: &Model) -> Option<&Handle<Gltf>> {
+        self.files.files.get(model)
+    }
+
     /// The welded copy of this model, in the space of the model, and the file it comes from. `None` until
     /// a first movement gave it a pose.
     pub(crate) fn still(&self, model: Entity) -> Option<(Mesh, Handle<Gltf>)> {
@@ -38,7 +43,7 @@ impl Poses<'_, '_> {
         let bones: Vec<Mat4> = bones.collect::<Option<_>>()?;
         let light = welded_for_a_still(self.meshes.get(&body.whole)?)?;
         let still = frozen(&light, &bones)?;
-        Some((still, self.files.files.get(kind)?.clone()))
+        Some((still, self.file(kind)?.clone()))
     }
 }
 
