@@ -206,6 +206,10 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
 
     let low = low_clouds(vec3(ray.x, up, ray.z), mix(air, dark, storm), storm, jitter);
     color = color * (1.0 - low.a) + low.rgb;
+    // Rain hides the clouds above the roofs too. There the sky has the colour of the haze over the land, so
+    // that no edge shows between them.
+    let haze = mix(heaven.horizon.rgb, heaven.storm.rgb, heaven.storm.a);
+    color = mix(color, haze, pale * storm);
 
     // Lightning lights a part of the clouds from the inside.
     if heaven.flash > 0.0 {
