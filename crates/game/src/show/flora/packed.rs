@@ -176,4 +176,23 @@ mod tests {
         let again: Vec<_> = packed.iter().map(|it| it.map(|it| it.to_f32())).collect();
         assert_eq!(again, kinds);
     }
+
+    /// Our copy of the engine writes them in blocks: `vendor/bevy_mesh`.
+    #[test]
+    fn the_engine_puts_each_number_of_each_corner_in_its_place() {
+        for corners in [1u16, 3, 511, 512, 513, 2_000] {
+            let number = |corner: u16, more: u16| f32::from(corner) + f32::from(more) * 0.25;
+            let all = 0..corners;
+            let places: Vec<_> = all.clone().map(|it| [0, 1, 2].map(|at| number(it, at))).collect();
+            let other: Vec<_> = all.map(|it| [3, 4].map(|at| number(it, at))).collect();
+            let mesh = Mesh::new(PrimitiveTopology::TriangleList, default())
+                .with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, places)
+                .with_inserted_attribute(Mesh::ATTRIBUTE_UV_0, other);
+            let bytes = mesh.create_packed_vertex_buffer_data();
+            assert_eq!(bytes.len(), usize::from(corners) * 20);
+            let sent = bytes.as_chunks::<4>().0.iter().map(|it| f32::from_ne_bytes(*it));
+            let right = (0..corners).flat_map(|it| (0..5).map(move |at| number(it, at)));
+            assert!(sent.eq(right), "{corners} corners");
+        }
+    }
 }

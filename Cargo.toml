@@ -5,6 +5,8 @@ resolver = "3"
 [patch.crates-io]
 # Upstream gfx-rs/wgpu#10264: recover from VK_ERROR_FRAGMENTED_POOL on Android Vulkan.
 wgpu-hal = { path = "vendor/wgpu-hal" }
+# Sends the corners of a mesh to the graphics chip in one pass: see its README.
+bevy_mesh = { path = "vendor/bevy_mesh" }
 
 [workspace.package]
 version = "0.1.0"
