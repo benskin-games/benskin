@@ -2,7 +2,10 @@
 // that it sees. `Plant::portrait` in `flora/plant.rs` writes the mesh, and `flora/portrait.rs` paints the
 // pictures. Everything else is the standard material.
 
+@if(DULL)
 import benskin::show::dull_light::dull_light;
+@if(!DULL)
+import benskin::show::dull_light::leaf_light;
 import benskin::show::flora::breeze::{NOWHERE, blown, early, in_the_country, is_of_the_other, shows};
 import benskin::show::haze::developed;
 import benskin::show::sun_map::{under_the_sun, without_needless_shadows};
@@ -11,7 +14,7 @@ import bevy_pbr::render::{
     mesh_functions,
     mesh_view_bindings::view,
     pbr_fragment::pbr_input_from_standard_material,
-    pbr_functions::{alpha_discard, apply_pbr_lighting},
+    pbr_functions::alpha_discard,
     view_transformations::position_world_to_clip,
 };
 @if(VISIBILITY_RANGE_DITHER)
@@ -116,7 +119,7 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
 @if(DULL)
     let lit = dull_light(pbr_input);
 @if(!DULL)
-    let lit = apply_pbr_lighting(pbr_input);
+    let lit = leaf_light(pbr_input);
     out.color = under_the_sun(lit, pbr_input, shade.x);
     out.color = developed(out.color, pbr_input.world_position.xyz);
     return out;
