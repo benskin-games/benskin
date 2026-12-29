@@ -19,3 +19,17 @@ fn only_a_ride_through_a_gate_tells_where_the_player_came_to() {
     (0..5).for_each(|_| app.update());
     assert_eq!(app.world().resource::<Told>().0, [Region::FirstRoad, Region::MountainTown]);
 }
+
+/// Without ground there, the bike would fall for ever.
+#[test]
+fn every_map_has_ground_where_a_rider_comes_to_it() {
+    for region in Region::ALL {
+        let map = Map::of(region, street::SEED);
+        let shape = Shape(benskin_sim::relief::Relief::of(&map));
+        let from = map.gates.iter().map(|gate| Some(gate.to));
+        for from in from.chain([None]) {
+            let at = first_place(&map, &shape, from).translation;
+            assert!(map.has_ground(at.x, at.z), "{region:?} from {from:?}: no ground at {at}");
+        }
+    }
+}

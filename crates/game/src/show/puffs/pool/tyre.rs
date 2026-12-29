@@ -83,6 +83,7 @@ impl Puffs {
         let flight = (velocity.y + fall) / GRAVITY + 0.05;
         let mut puff = Puff {
             at: at - rolls.ridden * ago,
+            ground: rolls.ground.y,
             velocity,
             weight,
             drag: 0.0,
@@ -117,6 +118,7 @@ impl Puffs {
         let off = (at - axle).normalize_or_zero() * self.between(STANDS_OFF);
         self.add(Puff {
             at: at + off,
+            ground: rolls.ground.y,
             velocity: speed,
             weight: 0.0,
             drag: 0.0,
@@ -147,6 +149,7 @@ impl Puffs {
         let back = self.behind(rolls.ridden);
         self.add(Puff {
             at: rolls.ground + back + Vec3::Y * 0.15,
+            ground: rolls.ground.y,
             velocity: rolls.ridden * 0.3 + Vec3::new(side.x, up, side.y),
             weight: 0.0,
             drag: 1.8,

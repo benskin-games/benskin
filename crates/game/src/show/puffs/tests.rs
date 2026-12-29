@@ -135,6 +135,33 @@ fn a_cloud_never_covers_the_camera_and_a_small_drop_still_shows() {
     assert_eq!(mesh_of(&puffs.alive, &camera, Vec3::ONE).indices().unwrap().len(), 6);
 }
 
+#[test]
+fn the_ground_never_cuts_a_cloud_off() {
+    let camera = Transform::from_xyz(0.0, 4.0, 8.0).looking_at(Vec3::Y, Vec3::Y);
+    let mut puffs = puffs(PUFFS);
+    for each in 0..40_u8 {
+        let ground = Vec3::new(f32::from(each % 8) - 4.0, 1.0, -f32::from(each / 8) * 3.0);
+        puffs.mist(ground);
+        puffs.gust(ground, 1.0, CREAM);
+    }
+    puffs.step(0.8);
+    let corners = |puffs: &Puffs| {
+        let mesh = mesh_of(&puffs.alive, &camera, Vec3::ONE);
+        mesh.attribute(Mesh::ATTRIBUTE_POSITION).unwrap().as_float3().unwrap().to_vec()
+    };
+    let shown = corners(&puffs);
+    puffs.alive.iter_mut().for_each(|puff| puff.ground = f32::NEG_INFINITY);
+    let mut lifted = 0;
+    for (shown, plain) in shown.into_iter().zip(corners(&puffs)) {
+        let [shown, plain] = [shown, plain].map(Vec3::from_array);
+        assert!(shown.y > 1.0, "{shown} is in the ground");
+        let [one, other] = [shown, plain].map(|it| (it - camera.translation).normalize());
+        assert!(one.dot(other) > 0.999_99, "the camera sees it elsewhere");
+        lifted += u32::from(shown != plain);
+    }
+    assert!(lifted > 20, "{lifted} corners were in the ground");
+}
+
 /// Everything that a wheel throws up at this speed, in and out of a puddle.
 fn thrown(speed: f32) -> Puffs {
     let mut puffs = puffs(600);
