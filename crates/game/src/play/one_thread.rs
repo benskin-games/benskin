@@ -1,4 +1,4 @@
-//! The fixed step runs on one thread, and on a phone the work before each picture too. Both hold
+//! The fixed step runs on one thread, and the work before each picture too. Both hold
 //! hundreds of very small systems, and giving each of them to another core costs more than it saves:
 //! on a Pixel 10, a frame took 43 ms that way and takes 23 ms with the fixed step on one thread.
 //!
@@ -23,17 +23,11 @@ pub(crate) fn run_fixed_step_on_one_thread(app: &mut App) {
     keep_on_one_thread(app, FixedLast);
 }
 
-/// Keeps the work before each picture on one thread too, on a phone.
+/// Keeps the work before each picture on one thread too.
 ///
-/// On a Pixel 10, a frame on the low level took 60 ms with every core and takes 40 ms this way. A
-/// computer has not been measured, so it keeps every core.
-pub(crate) fn run_frames_on_one_thread_on_phones(app: &mut App) {
-    if cfg!(any(target_os = "android", target_os = "ios")) {
-        run_frames_on_one_thread(app);
-    }
-}
-
-fn run_frames_on_one_thread(app: &mut App) {
+/// On a Pixel 10, a frame on the low level took 60 ms with every core and takes 40 ms this way. On a
+/// computer with an i7-13700KF, a frame in a full market took 8.4 ms and takes 6.9 ms this way.
+pub(crate) fn run_frames_on_one_thread(app: &mut App) {
     keep_on_one_thread(app, PreUpdate);
     keep_on_one_thread(app, Update);
     keep_on_one_thread(app, PostUpdate);

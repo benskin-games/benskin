@@ -155,7 +155,6 @@ fn build_with<Store: TextStore>(store: impl Fn(&str) -> Store, graphics: WgpuSet
     // Not through `store`: the command looks in the folder of this device, also beside a demo.
     #[cfg(not(target_arch = "wasm32"))]
     app.add_plugins(crate::memory_parts::MemoryPartsPlugin::new(platform_store));
-    crate::play::one_thread::run_frames_on_one_thread_on_phones(&mut app);
     crate::play::one_thread::prepare_drawing_on_one_thread_on_android(&mut app);
     app
 }
