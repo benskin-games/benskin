@@ -815,6 +815,7 @@ prop-parasol-red-light.glb          9a1c1a65832b52e3a13c19c4aefa087bc1cecf11  CC
 prop-parasol-red.glb                9a1c1a65832b52e3a13c19c4aefa087bc1cecf11  CC-BY-4.0  fcb04de6c882572c77fbed9764a0fa02695ea13f7ef20df14c7e703bb6441572
 prop-parasol-yellow-light.glb       9a1c1a65832b52e3a13c19c4aefa087bc1cecf11  CC-BY-4.0  009c42d31536278999af2173acce5566fc732f2e753a37cffff6750117a3d7c7
 prop-parasol-yellow.glb             9a1c1a65832b52e3a13c19c4aefa087bc1cecf11  CC-BY-4.0  d0f63b7efdd0530239d2a1cdda2643d6238d711e861966b5682258918b79dd22
+prop-phone.glb                      91c84a86c0eb33ac12f521437cddc6c77704fb03  CC-BY-4.0  bc83d6a65edb8c49dd8ad8642441de9081a97e26678b033918561c24d020a054
 prop-pickup-cream-small.png         5ab86729fcad2f9ef0227fd2052c97fd17d40f49  CC-BY-4.0  c79f5983d8b9aaac4a05a101a80de41513f3dfa0dabbcc64230f9945c3a73cff
 prop-pickup-fine.glb                5ab86729fcad2f9ef0227fd2052c97fd17d40f49  CC-BY-4.0  d2734495ac07008f450c73cf58e87a5409fe7340ef06b69c892b530bf658d5ab
 prop-pickup-green-small.png         5ab86729fcad2f9ef0227fd2052c97fd17d40f49  CC-BY-4.0  4311a357666d58124dd6e823ea4ea3cb58bc6dc2fd61591f14b23352d59cbdff
@@ -849,6 +850,7 @@ prop-quarry-gravel-simple.glb       11ded30cf911fbd20bb5da166d81fb47d16bc148  CC
 prop-quarry-gravel.glb              11ded30cf911fbd20bb5da166d81fb47d16bc148  CC-BY-4.0  9d62dceca921fe66ff5bbb1867e76f5e5b44f6ddce210a937452110d531da4ca
 prop-quarry-sand-simple.glb         11ded30cf911fbd20bb5da166d81fb47d16bc148  CC-BY-4.0  d88102885bd4790bb9d99ad2b54fe187e0b5debe4b8fc0f5ca0581edd5dc80b7
 prop-quarry-sand.glb                11ded30cf911fbd20bb5da166d81fb47d16bc148  CC-BY-4.0  de87575f0384c0227e538cde06c523b751eb28c6cfe3d746de62c0f45f76109a
+prop-radio.glb                      91c84a86c0eb33ac12f521437cddc6c77704fb03  CC-BY-4.0  1d5ac4dace5958076d6aded41e258e860d8be39ac6b7437267a3186a2132dea8
 prop-road-divider-fine-light.glb      a9ecbe55161a450449cdfb4d38946c78d3072905  CC-BY-4.0  dc2d73b7175d167248bb89a24aa82c05b983f04894dde503af7f4ef8ec3f788c
 prop-road-divider-fine.glb            a9ecbe55161a450449cdfb4d38946c78d3072905  CC-BY-4.0  4f63c2bbb0326defec16bc9c4c771985a6ba0a2cf36302fdfb1feabfcad0559b
 prop-road-divider-fine.jpg            a9ecbe55161a450449cdfb4d38946c78d3072905  CC-BY-4.0  cb0b2f06a8ca6b5322de055c4032d4883cba8bd28c0caeec154959b159b82517
@@ -997,6 +999,7 @@ prop-truck-red-small.png            5ab86729fcad2f9ef0227fd2052c97fd17d40f49  CC
 prop-truck-yellow-small.png         5ab86729fcad2f9ef0227fd2052c97fd17d40f49  CC-BY-4.0  152646d6b5440b41c15e76fd5c659b7b0f3c5cb11740c756b4ae528e03d707c7
 prop-truck.glb                      b8b2cfdadd5d97935791836872877aed8e9fcffe  CC-BY-4.0  0a033e0aa1b6316eb9f6aca3a9bee80ab8d26f519ebcf04e9caeb01053356670
 prop-tyre-pile.glb                  253200bc282a95a9c2d6e2fa94ac5508eccce33a  CC-BY-4.0  0df88229cecb629519b32c214e91b069694c6c54541a0d21b0df40d0951524fc
+prop-walking-stick.glb              91c84a86c0eb33ac12f521437cddc6c77704fb03  CC-BY-4.0  1cc2c1c16fd268a7ca38e10cf84ec5ada6c78ccb88463193e82aff624da81177
 prop-washing-line-fine-light.glb      a9ecbe55161a450449cdfb4d38946c78d3072905  CC-BY-4.0  f0577e6cd260d8636297af3b127b08fb53f307e669aa497322bc36b83106871e
 prop-washing-line-fine.glb            a9ecbe55161a450449cdfb4d38946c78d3072905  CC-BY-4.0  cedd7eddf4027b76e298351e64093c10d4a78ed57f08365805a60699b84f0f52
 prop-washing-line-fine.jpg            a9ecbe55161a450449cdfb4d38946c78d3072905  CC-BY-4.0  971d75d5a990efc52d6ea86811b443e619d005a64378362d8e7e1877541a9c19

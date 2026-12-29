@@ -29,3 +29,5 @@ pub(crate) const SIT: &str = "sit";
 pub(crate) const ANGER: &str = "anger";
 /// Some passengers wait with their hands in front of them.
 pub(crate) const WAIT: &str = "wait_carry";
+/// The same ones walk so.
+pub(super) const WALK_AND_CARRY: &str = "walk_carry";
