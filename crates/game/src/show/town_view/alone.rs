@@ -74,12 +74,17 @@ mod tests {
 
     use benskin_sim::quality::{Platform, Quality};
     use bevy::{
+        asset::RenderAssetUsages,
         log::LogPlugin,
         render::{RenderPlugin, settings::WgpuSettings},
         winit::WinitPlugin,
     };
 
-    use super::*;
+    use super::{
+        super::files::{are_settled, is_also_drawn, open},
+        *,
+    };
+    use crate::town_look::Look;
 
     /// Everything that the game shows on its own.
     const ALL: [&str; 7] = [
@@ -129,6 +134,51 @@ mod tests {
                 std::thread::sleep(Duration::from_millis(5));
                 app.update();
             }
+        }
+    }
+
+    #[test]
+    fn a_thing_on_its_own_stays_when_the_town_loads_the_same_file() {
+        let mut app = App::new();
+        let no_graphics = WgpuSettings { backends: None, ..default() };
+        app.add_plugins(
+            DefaultPlugins
+                .set(RenderPlugin { render_creation: no_graphics.into(), ..default() })
+                .disable::<WinitPlugin>()
+                .disable::<LogPlugin>(),
+        )
+        .init_resource::<Pictures>()
+        .insert_resource(QualityChoice { tier: Quality::High, platform: Platform::Computer })
+        .add_systems(Update, show);
+        app.finish();
+        app.cleanup();
+        for model in ALL {
+            assert!(is_also_drawn(model), "{model} is not in the list of `files.rs`");
+        }
+        let crate_of_oranges = app.world_mut().spawn(Alone("prop-crate-oranges")).id();
+        app.update();
+        let copies = app.world().get::<Children>(crate_of_oranges).unwrap().to_vec();
+        let shapes: Vec<_> =
+            copies.iter().map(|&it| app.world().get::<Mesh3d>(it).unwrap().0.clone()).collect();
+        let wait = |app: &mut App, is_done: &dyn Fn(&World) -> bool| {
+            let start = Instant::now();
+            while !is_done(app.world()) {
+                assert!(start.elapsed() < Duration::from_secs(60), "the files never load");
+                std::thread::sleep(Duration::from_millis(5));
+                app.update();
+            }
+        };
+        let are_there = |world: &World| {
+            shapes.iter().all(|it| world.resource::<Assets<Mesh>>().get(it).is_some())
+        };
+        wait(&mut app, &are_there);
+        // Later the town needs the same crate at a stall.
+        let files = open(Look::Ware("prop-crate-oranges"), app.world().resource::<AssetServer>());
+        wait(&mut app, &|world| are_settled(&files, world.resource::<AssetServer>()));
+        app.update();
+        for shape in &shapes {
+            let shape = app.world().resource::<Assets<Mesh>>().get(shape).unwrap();
+            assert!(shape.asset_usage.contains(RenderAssetUsages::RENDER_WORLD));
         }
     }
 

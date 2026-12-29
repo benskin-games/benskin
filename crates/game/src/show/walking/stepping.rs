@@ -6,8 +6,8 @@ use avian3d::prelude::LinearVelocity;
 use bevy::{animation::RepeatAnimation, ecs::system::SystemParam, prelude::*};
 
 use super::{
-    ANGER, CATCH_BREATH, DRINK, EitherLook, KNEEL, Keeps, Model, Models, PAY, SIT_ORDER,
-    STOP_ORDER, Shown, Standing, Variant, WALLOW,
+    ANGER, CATCH_BREATH, DRINK, KNEEL, Keeps, Model, Models, PAY, SIT_ORDER, STOP_ORDER, Shown,
+    StandIn, Standing, Variant, WALLOW,
     model::{HEAD_GOES_DOWN, STANDS},
 };
 pub(crate) use crate::bike::looking;
@@ -52,6 +52,8 @@ pub(crate) struct Rolls {
     pub(crate) radius: f32,
 }
 
+pub(super) type EitherLook = Or<(With<Model>, With<StandIn>)>;
+
 /// The goats have no front for the physics: they only look where they go. One on the ground slides
 /// without turning.
 pub(super) fn face_ahead(
@@ -66,6 +68,18 @@ pub(super) fn face_ahead(
         let ahead = model.map_or(Quat::IDENTITY, |model| model.ahead());
         let across = Quat::from_rotation_y(-FRAC_PI_2.copysign(velocity.x)) * ahead;
         place.rotation = place.rotation.slerp(across, blend);
+    }
+}
+
+impl Shown {
+    /// The movement that they play now.
+    pub(crate) fn plays(&self) -> Option<&'static str> {
+        self.plays
+    }
+
+    #[cfg(test)]
+    pub(crate) fn playing(name: &'static str, rests: bool) -> Self {
+        Self { plays: Some(name), rests, ..Self::default() }
     }
 }
 
