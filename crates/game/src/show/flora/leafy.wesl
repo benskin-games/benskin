@@ -109,9 +109,24 @@ fn is_in_the_way(at: vec3<f32>, pixel: vec2<f32>) -> bool {
     return is_of_the_other(pixel, i32(round(16.0 - 16.0 * smoothstep(STAYS * wide, wide, beside))));
 }
 
+// The `VertexOutput` of the engine, with a place that comes out the same in both drawings of a plant,
+// whatever else their shaders need: `hidden.rs`.
+struct Corner {
+    @invariant @builtin(position) position: vec4<f32>,
+    @location(0) world_position: vec4<f32>,
+    @location(1) world_normal: vec3<f32>,
+    @location(2) uv: vec2<f32>,
+    @location(3) uv_b: vec2<f32>,
+    @location(5) color: vec4<f32>,
+    @if(VERTEX_OUTPUT_INSTANCE_INDEX)
+    @location(6) @interpolate(flat) instance_index: u32,
+    @if(VISIBILITY_RANGE_DITHER)
+    @location(7) @interpolate(flat) visibility_range_dither: i32,
+}
+
 @vertex
-fn vertex(packed: Vertex) -> VertexOutput {
-    var out: VertexOutput;
+fn vertex(packed: Vertex) -> Corner {
+    var out: Corner;
     let vertex = decompress_vertex(packed, packed.instance_index);
     let world_from_local = mesh_functions::get_world_from_local(packed.instance_index);
     let still = mesh_functions::mesh_position_local_to_world(world_from_local, vec4(vertex.position, 1.0));

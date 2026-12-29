@@ -9,7 +9,7 @@ use bevy::{
     camera::visibility::{RenderLayers, VisibilityRange, VisibilitySystems},
     light::NotShadowCaster,
     prelude::*,
-    render::render_resource::{ColorWrites, DepthBiasState, RenderPipelineDescriptor},
+    render::render_resource::{ColorWrites, CompareFunction, RenderPipelineDescriptor},
 };
 
 use super::leafy::{Leafy, PlantPaint, Wind};
@@ -26,7 +26,7 @@ pub(crate) enum Draws {
     All,
     /// Only how near the plants are. They throw the shadow of the plants too.
     Shapes,
-    /// Only the light, where these shapes are the nearest.
+    /// Only the light, exactly where these shapes show.
     Light,
 }
 
@@ -58,8 +58,8 @@ impl Way {
             Draws::Light => {
                 if let Some(depth) = &mut pipeline.depth_stencil {
                     depth.depth_write_enabled = Some(false);
-                    // The same place may come out a hair further away the second time.
-                    depth.bias = DepthBiasState { constant: 2, ..depth.bias };
+                    // The clear part of a leaf in front is nearer than what shows, and gets no light.
+                    depth.depth_compare = Some(CompareFunction::Equal);
                 }
             }
         }
