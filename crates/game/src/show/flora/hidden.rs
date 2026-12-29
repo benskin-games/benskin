@@ -100,6 +100,9 @@ impl Plugin for HiddenPlugin {
 
 /// Whether these plants are drawn twice. A phone has no time for twice as many corners.
 fn pays(choice: Option<&QualityChoice>) -> bool {
+    if let Ok(word) = std::env::var("BENSKIN_TWICE") {
+        return word == "1";
+    }
     choice.is_some_and(|it| it.platform == Platform::Computer && it.level() == Level::Full)
 }
 
