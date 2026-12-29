@@ -28,6 +28,20 @@ fn early(level: i32) -> i32 {
     return max(2 * level - 16, 0);
 }
 
+// The colour of a corner as `Plant` wrote it. `flora/packed.rs` packs it: no such corner has an alpha of 1
+// or more, and every other one stays as it is.
+fn unpacked(color: vec4<f32>) -> vec4<f32> {
+    if (color.a >= 1.0) {
+        return color;
+    }
+    let both = round(color.a * 65535.0);
+    let until = floor(both / 256.0);
+    let distances = vec2(both - until * 256.0, until);
+    let metres = distances + max(distances - 128.0, vec2(0.0)) * 7.0;
+    let code = metres.x + metres.y * 1024.0;
+    return vec4(color.rgb * 2.0, select(code, 1.0, until >= 240.0));
+}
+
 // How much of a copy shows, as Bevy counts it: nothing at -16 and 16, and all of it at 0.
 fn shows(code: f32, away: f32) -> i32 {
     let until = floor(code / 1024.0);

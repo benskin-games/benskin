@@ -32,6 +32,7 @@ pub mod yards;
 
 pub use play::bargain;
 pub(crate) use play::floor;
+pub use play::one_thread::run_frames_on_one_thread;
 
 pub use play::climbing;
 pub use play::drenched;

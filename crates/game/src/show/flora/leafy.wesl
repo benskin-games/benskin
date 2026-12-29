@@ -10,7 +10,7 @@
 import benskin::show::dull_light::dull_light;
 @if(!DULL)
 import benskin::show::dull_light::leaf_light;
-import benskin::show::flora::breeze::{NOWHERE, blown, early, in_the_country, is_away, is_of_the_other, shows};
+import benskin::show::flora::breeze::{NOWHERE, blown, early, in_the_country, is_away, is_of_the_other, shows, unpacked};
 import benskin::show::flora::wood::{Skin, carved, worn};
 import benskin::show::haze::developed;
 import benskin::show::sun_map::{under_the_sun, without_needless_shadows};
@@ -140,17 +140,18 @@ fn vertex(packed: Vertex) -> Corner {
     out.world_normal = mesh_functions::mesh_normal_local_to_world(vertex.normal, packed.instance_index);
     out.uv = vertex.uv;
     out.uv_b = vertex.uv_b;
-    out.color = vertex.color;
+    let color = unpacked(vertex.color);
+    out.color = color;
 @if(VERTEX_OUTPUT_INSTANCE_INDEX)
     out.instance_index = packed.instance_index;
 @if(VISIBILITY_RANGE_DITHER)
     out.visibility_range_dither = early(mesh_functions::get_visibility_range_dither_level(
         packed.instance_index, world_from_local[3]));
-    if (vertex.color.a >= 1024.0) {
+    if (color.a >= 1024.0) {
         out.color.a = 1.0;
         let away = distance(still.xz, view.lod_view_world_position.xz);
-        let level = shows(vertex.color.a, away);
-        if (is_away(vertex.color.a, away)) {
+        let level = shows(color.a, away);
+        if (is_away(color.a, away)) {
             out.position = NOWHERE;
         }
 @if(VISIBILITY_RANGE_DITHER)

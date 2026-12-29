@@ -173,3 +173,12 @@ fn the_bench_shows_everything_that_the_game_shows() {
     assert!(!game.is_empty());
     assert_eq!(shown(include_str!("../src/bin/bench.rs")), game);
 }
+
+/// The game keeps the work before each picture on one thread, so the bench must too, or it measures
+/// something else.
+#[test]
+fn the_bench_runs_its_frames_as_the_game_does() {
+    for source in [include_str!("../src/lib.rs"), include_str!("../src/bin/bench.rs")] {
+        assert!(source.contains("run_frames_on_one_thread("));
+    }
+}
