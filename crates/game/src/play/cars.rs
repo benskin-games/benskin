@@ -73,6 +73,12 @@ pub struct Car {
 }
 
 impl Car {
+    /// One that waits for its first way.
+    #[cfg(test)]
+    pub(crate) fn that_waits(kind: VehicleKind) -> Self {
+        Self { kind, driver: Driver::default(), lane: None }
+    }
+
     /// What it is.
     #[must_use]
     pub fn kind(&self) -> VehicleKind {

@@ -1,6 +1,7 @@
 //! Each thing of the town has a whole model, a light one, one for afar and food, and shows one of them. The
 //! engine still looked at all of them in each frame, for each camera. So whatever is far out of its range
-//! sleeps: the engine passes it over, until a camera comes closer.
+//! sleeps: the engine passes it over, until a camera comes closer. A car that drives stays awake, because
+//! one that has left comes back somewhere else at once.
 
 use bevy::{
     camera::{
@@ -12,10 +13,9 @@ use bevy::{
 };
 
 use super::{Detail, LitGlass, food::Food};
-use crate::mirror_copies::WaterCopy;
+use crate::{cars::Car, mirror_copies::WaterCopy};
 
-/// So near its range, in metres, something wakes, and so much further away it falls asleep. A vehicle and a
-/// rider who come towards each other do less in [`AFTER`], once the camera counts for itself.
+/// So near its range, in metres, something wakes, and so much further away it falls asleep.
 const WAKES: f32 = 15.0;
 const SLEEPS: f32 = 20.0;
 /// Who should sleep is looked up again once a camera went so far, in metres, or after this time, in seconds.
@@ -46,7 +46,8 @@ fn rest(
     mut commands: Commands,
     time: Res<Time>,
     eyes: Query<&GlobalTransform, AnyEye>,
-    copies: Query<(Entity, &GlobalTransform, &VisibilityRange, Has<Sleeps>), Copies>,
+    copies: Query<(Entity, &GlobalTransform, &VisibilityRange, &ChildOf, Has<Sleeps>), Copies>,
+    cars: Query<(), With<Car>>,
     (mut last, mut waited): (Local<Vec<Vec3>>, Local<f32>),
 ) {
     *waited += time.delta_secs();
@@ -58,13 +59,13 @@ fn rest(
     *waited = 0.0;
     last.clear();
     last.extend(eyes.iter().map(GlobalTransform::translation));
-    for (copy, place, range, sleeps) in &copies {
+    for (copy, place, range, parent, sleeps) in &copies {
         let at = place.translation();
         let nearest = last.iter().map(|eye| outside(range, eye.distance(at)));
         let nearest = nearest.fold(f32::INFINITY, f32::min);
         if sleeps && nearest < WAKES {
             commands.entity(copy).insert(Visibility::Inherited).remove::<(Sleeps, NoCpuCulling)>();
-        } else if !sleeps && nearest > SLEEPS {
+        } else if !sleeps && nearest > SLEEPS && !cars.contains(parent.parent()) {
             commands.entity(copy).insert((Sleeps, NoCpuCulling, Visibility::Hidden));
         }
     }
@@ -72,6 +73,7 @@ fn rest(
 
 #[cfg(test)]
 mod tests {
+    use benskin_sim::map::VehicleKind;
     use bevy::{
         asset::AssetPlugin,
         camera::{
@@ -85,7 +87,7 @@ mod tests {
 
     /// Which of a whole and a light model the engine shows, and which sleep, with a camera at each distance
     /// in turn.
-    fn seen(distances: &[f32]) -> Vec<([bool; 2], [bool; 2])> {
+    fn seen(distances: &[f32], drives: bool) -> Vec<([bool; 2], [bool; 2])> {
         let mut app = App::new();
         app.add_plugins((
             MinimalPlugins,
@@ -99,6 +101,9 @@ mod tests {
         let world = app.world_mut();
         let eye = world.spawn((Camera3d::default(), Frustum::default())).id();
         let house = world.spawn((Transform::default(), Visibility::default())).id();
+        if drives {
+            world.entity_mut(house).insert(Car::that_waits(VehicleKind::Taxi));
+        }
         let mut copy = |detail, from: f32, until: f32| {
             let range = VisibilityRange::abrupt(from, until);
             let always = (NoFrustumCulling, Mesh3d::default());
@@ -118,7 +123,7 @@ mod tests {
 
     #[test]
     fn a_model_sleeps_far_out_of_its_range_and_shows_in_the_frame_when_a_camera_comes() {
-        let seen = seen(&[5.0, 60.0, 500.0, 60.0, 5.0]);
+        let seen = seen(&[5.0, 60.0, 500.0, 60.0, 5.0], false);
         let [whole, light, none] = [[true, false], [false, true], [false, false]];
         assert_eq!(
             seen,
@@ -134,8 +139,13 @@ mod tests {
 
     #[test]
     fn a_model_wakes_before_its_range_begins() {
-        let seen = seen(&[60.0, 46.0, 41.0]);
+        let seen = seen(&[60.0, 46.0, 41.0], false);
         let sleeps: Vec<bool> = seen.iter().map(|(_, sleep)| sleep[0]).collect();
         assert_eq!(sleeps, [true, true, false]);
+    }
+
+    #[test]
+    fn a_car_that_drives_never_sleeps() {
+        assert!(seen(&[5.0, 60.0, 500.0], true).iter().all(|(_, sleep)| *sleep == [false; 2]));
     }
 }
