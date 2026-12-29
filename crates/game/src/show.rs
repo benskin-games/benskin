@@ -110,6 +110,7 @@ pub mod rocks;
 pub(crate) mod roof_garden;
 pub(crate) mod round;
 pub mod runaway_view;
+mod sent_probe;
 pub mod settings;
 pub mod settings_page;
 pub(crate) mod shade;

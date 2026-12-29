@@ -202,6 +202,7 @@ impl Plugin for FinishPlugin {
         } else {
             app.init_resource::<Assets<Finished>>();
         }
+        super::sent_probe::build(app);
         if let Some(render) = app.get_sub_app_mut(RenderApp) {
             let mut settings = MeshAllocatorSettings::default();
             settings.slab_allocator_settings.max_slab_size = MOST_BYTES;
