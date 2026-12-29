@@ -52,6 +52,7 @@ fn ground_last(
     mut phases: ResMut<ViewBinnedRenderPhases<Opaque3d>>,
     cache: Res<PipelineCache>,
     mut turns: Local<HashMap<CachedRenderPipelineId, u8>>,
+    mut said: Local<Option<std::time::Instant>>,
 ) {
     let mut turn_of = |pipeline: CachedRenderPipelineId| {
         if let Some(&known) = turns.get(&pipeline) {
@@ -73,6 +74,34 @@ fn ground_last(
         phase.multidrawable_meshes.sort_by_cached_key(|key, _| turn_of(key.pipeline));
         phase.batchable_meshes.sort_by_cached_key(|(key, _), _| turn_of(key.pipeline));
         phase.unbatchable_meshes.sort_by_cached_key(|(key, _), _| turn_of(key.pipeline));
+        if crate::probe::reversed() {
+            let mut place = 0;
+            phase.multidrawable_meshes.sort_by_cached_key(|key, _| {
+                place -= 1;
+                (turn_of(key.pipeline), place)
+            });
+        }
+    }
+    if said.is_some_and(|it| it.elapsed().as_secs_f32() < 5.0) {
+        return;
+    }
+    *said = Some(std::time::Instant::now());
+    let Some(largest) = phases.values().max_by_key(|it| it.multidrawable_meshes.len()) else { return };
+    for (place, key) in largest.multidrawable_meshes.keys().enumerate() {
+        if cache.get_render_pipeline(key.pipeline).is_none() {
+            continue;
+        }
+        let it = cache.get_render_pipeline_descriptor(key.pipeline);
+        let paints = it.fragment.as_ref();
+        let shader = paints.and_then(|it| it.shader.path()).map(ToString::to_string).unwrap_or_default();
+        let shader = shader.rsplit('/').next().unwrap_or_default().to_owned();
+        let defs = paints.map_or(0, |it| it.shader_defs.len());
+        let corners: Vec<_> = it.vertex.buffers.iter().map(|it| (it.array_stride, it.attributes.len())).collect();
+        info!(
+            "ORDER {place} turn {} pipeline {} {shader} defs {defs} corners {corners:?} cull {:?} front {:?} slab {:?} material {:?}",
+            turn_of(key.pipeline), key.pipeline.id(), it.primitive.cull_mode, it.primitive.front_face,
+            key.slabs.vertex_slab_id, key.material_bind_group_index,
+        );
     }
 }
 

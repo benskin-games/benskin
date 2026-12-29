@@ -13,6 +13,12 @@ pub fn steps() -> Option<u8> {
     *STEPS.get_or_init(|| std::env::var("BENSKIN_STEPS").ok()?.parse().ok())
 }
 
+/// Whether the solid things are drawn the other way around: `BENSKIN_ORDER=reverse`.
+pub fn reversed() -> bool {
+    static IT: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *IT.get_or_init(|| std::env::var("BENSKIN_ORDER").is_ok_and(|it| it == "reverse"))
+}
+
 /// Adds up what each pass took in every frame, for all cameras, and logs the mean of the last seconds.
 #[derive(bevy::prelude::Resource, Default)]
 struct Sums {
