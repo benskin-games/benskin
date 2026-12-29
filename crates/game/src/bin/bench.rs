@@ -243,6 +243,7 @@ fn bench() -> Result<AppExit, Box<dyn std::error::Error>> {
             .notes
             .push(format!("the ride starts at hour {hour}"));
     }
+    benskin::run_frames_on_one_thread(&mut app);
     Ok(benskin::adapters::run(&mut app))
 }
 

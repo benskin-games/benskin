@@ -144,7 +144,7 @@ impl Plugin for WalkingPlugin {
                     tell_what_is_missing,
                     prepare,
                     show_goats,
-                    come_and_go,
+                    come_and_go.run_if(crate::town_view::takes_turns(3)),
                     show,
                     choose_the_look,
                     wear_the_right_copy,

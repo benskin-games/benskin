@@ -81,6 +81,7 @@ pub(crate) use pictures::texel;
 pub(crate) use ranges::fade;
 use ranges::{looks_of, patch_reach, quality_changed, range};
 pub use veil::Veil;
+pub(crate) use veil::takes_turns;
 
 /// Farther than the camera sees, in metres.
 const OUT_OF_SIGHT: f32 = 2_000.0;
@@ -110,14 +111,19 @@ impl Plugin for TownViewPlugin {
                     (veil::share_the_frame, beyond::know, loading::ask, loading::read).chain(),
                     // The far town comes first: the models near the player wait for it.
                     (
-                        far::join,
+                        far::join.run_if(veil::takes_turns(0)),
                         far_groups::join_the_parts,
                         far_near::leave_out_the_houses,
                         far_groups::show_the_far_groups,
                         loading::take,
                     )
                         .chain(),
-                    (pictures::load, large::load, mipmaps::shrink, mipmaps::show)
+                    (
+                        pictures::load,
+                        large::load.run_if(veil::takes_turns(1)),
+                        mipmaps::shrink,
+                        mipmaps::show,
+                    )
                         .run_if(resource_exists::<Assets<Image>>),
                     (name_the_looks, bridges::build, quays::build),
                     undress.run_if(resource_changed::<Looks>.or_else(quality_changed)),
@@ -133,7 +139,9 @@ impl Plugin for TownViewPlugin {
                     (
                         fine::open.run_if(not(resource_exists::<fine::FineVehicles>)),
                         fine::read.run_if(resource_exists::<fine::FineVehicles>),
-                        fine::choose.run_if(resource_exists::<fine::FineVehicles>),
+                        fine::choose.run_if(
+                            resource_exists::<fine::FineVehicles>.and_then(veil::takes_turns(2)),
+                        ),
                     )
                         .chain(),
                 )

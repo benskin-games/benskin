@@ -174,8 +174,8 @@ impl Copse {
 
     /// What its mesh takes, in bytes.
     pub(crate) fn bytes(&self) -> usize {
-        // Place, normal, colour, picture and wind of each corner, then the triangles.
-        self.0.corners() * 56 + self.triangles() * 12
+        // Each corner as `packed.rs` leaves it, then the triangles.
+        self.0.corners() * 32 + self.triangles() * 12
     }
 
     /// The corners of its triangles.

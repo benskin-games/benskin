@@ -7,7 +7,7 @@
 //! reads their notes: without one, they all share the note that Bevy keeps for such a mesh.
 
 use bevy::{
-    mesh::MeshVertexAttribute,
+    mesh::{MeshVertexAttribute, VertexFormat},
     prelude::*,
     render::{
         Render, RenderApp, RenderSystems,
@@ -18,9 +18,13 @@ use bevy::{
     },
 };
 
-/// The attributes that a note unpacks.
-const UNPACKED_WITH_A_NOTE: [MeshVertexAttribute; 3] =
-    [Mesh::ATTRIBUTE_POSITION, Mesh::ATTRIBUTE_UV_0, Mesh::ATTRIBUTE_UV_1];
+/// The attributes that a note unpacks, and how Bevy packs them. `flora/packed.rs` packs plants in other
+/// ways, which need no note.
+const UNPACKED_WITH_A_NOTE: [(MeshVertexAttribute, VertexFormat); 3] = [
+    (Mesh::ATTRIBUTE_POSITION, VertexFormat::Snorm16x4),
+    (Mesh::ATTRIBUTE_UV_0, VertexFormat::Unorm16x2),
+    (Mesh::ATTRIBUTE_UV_1, VertexFormat::Unorm16x2),
+];
 
 /// Lets all meshes share one note where the graphics chip needs a buffer for each.
 pub struct SharedNotePlugin;
@@ -61,14 +65,17 @@ fn is_packed(mesh: &Mesh) -> bool {
         attributes.any(|(found, _)| {
             UNPACKED_WITH_A_NOTE
                 .iter()
-                .any(|plain| plain.id == found.id && plain.format != found.format)
+                .any(|(plain, packed)| plain.id == found.id && *packed == found.format)
         })
     })
 }
 
 #[cfg(test)]
 mod tests {
-    use bevy::asset::{AssetId, uuid::Uuid};
+    use bevy::{
+        asset::{AssetId, uuid::Uuid},
+        mesh::AttributeQuantization,
+    };
 
     use super::*;
 
@@ -105,6 +112,15 @@ mod tests {
     #[test]
     fn the_shared_note_itself_stays() {
         assert!(keeps_its_note(SHARED, cube()));
+    }
+
+    #[test]
+    fn a_packed_plant_needs_no_note() {
+        let mut plant = cube();
+        plant
+            .quantize_float32_attribute(Mesh::ATTRIBUTE_UV_0, AttributeQuantization::Snorm16)
+            .expect("a cube can be packed");
+        assert!(!keeps_its_note(OTHER, plant));
     }
 
     #[test]

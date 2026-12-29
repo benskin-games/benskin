@@ -15,9 +15,8 @@ use super::{
     reach::{Blades, CLOSER, CLOSEST, ROOM, Reach, Ring, copies, end, reach},
 };
 use crate::{
-    flora::{Copse, Net, Nursery, Seen, Span, holds},
+    flora::{Copse, Net, Nursery, Seen, Span, holds, packed},
     ground::Piece,
-    measured::measured,
     view::SeenGround,
 };
 
@@ -145,7 +144,7 @@ impl Soil {
         let ring = &rings[number];
         let parts = copses.into_iter().enumerate().filter_map(|(number, copse)| {
             let bytes = copse.bytes();
-            Some(Part { mesh: measured(copse.mesh()?), kind: ring.kind_of(number), bytes })
+            Some(Part { mesh: packed(copse.mesh()?), kind: ring.kind_of(number), bytes })
         });
         Grown { parts: parts.collect(), share, next }
     }

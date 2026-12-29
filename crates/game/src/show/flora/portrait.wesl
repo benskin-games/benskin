@@ -6,7 +6,7 @@
 import benskin::show::dull_light::dull_light;
 @if(!DULL)
 import benskin::show::dull_light::leaf_light;
-import benskin::show::flora::breeze::{NOWHERE, blown, early, in_the_country, is_of_the_other, shows};
+import benskin::show::flora::breeze::{NOWHERE, blown, early, in_the_country, is_of_the_other, shows, unpacked};
 import benskin::show::haze::developed;
 import benskin::show::sun_map::{under_the_sun, without_needless_shadows};
 import bevy_pbr::render::{
@@ -33,7 +33,8 @@ fn vertex(packed: Vertex) -> VertexOutput {
     var out: VertexOutput;
     let vertex = decompress_vertex(packed, packed.instance_index);
     let world_from_local = mesh_functions::get_world_from_local(packed.instance_index);
-    let is_second = vertex.color.g > 0.5;
+    let color = unpacked(vertex.color);
+    let is_second = color.g > 0.5;
     let along = select(vec3(1.0, 0.0, 0.0), vec3(0.0, 0.0, 1.0), is_second);
     let local_foot = vertex.position - along * vertex.uv_b.x - vec3(0.0, vertex.uv_b.y, 0.0);
     let foot = (world_from_local * vec4(local_foot, 1.0)).xyz;
@@ -56,7 +57,7 @@ fn vertex(packed: Vertex) -> VertexOutput {
     let picture = select(number, number - VIEWS, is_mirrored);
     let is_right = vertex.uv_b.x > 0.0;
     let across = select(0.0, 1.0, is_right != is_mirrored);
-    out.uv = vec2(vertex.uv.x + (picture + across) * vertex.color.r, vertex.uv.y);
+    out.uv = vec2(vertex.uv.x + (picture + across) * color.r, vertex.uv.y);
 
     let right = vec3(eye.y, 0.0, -eye.x);
     let still = foot + right * vertex.uv_b.x * length(axis) + up * vertex.uv_b.y;
@@ -70,7 +71,7 @@ fn vertex(packed: Vertex) -> VertexOutput {
         out.position = NOWHERE;
     }
     // The light falls on it as on something round.
-    let rises = mix(-0.1, 1.1, vertex.color.b);
+    let rises = mix(-0.1, 1.1, color.b);
     out.world_normal = normalize(
         right * select(-0.75, 0.75, is_right) + vec3(eye.x, 0.0, eye.y) * 0.55 + vec3(0.0, rises, 0.0));
     // Which part of the pixels the other picture has.
@@ -81,8 +82,8 @@ fn vertex(packed: Vertex) -> VertexOutput {
 @if(VISIBILITY_RANGE_DITHER)
     out.visibility_range_dither = early(mesh_functions::get_visibility_range_dither_level(
         packed.instance_index, world_from_local[3]));
-    if (vertex.color.a >= 1024.0) {
-        let level = shows(vertex.color.a, distance(foot.xz, view.lod_view_world_position.xz));
+    if (color.a >= 1024.0) {
+        let level = shows(color.a, distance(foot.xz, view.lod_view_world_position.xz));
         if (abs(level) >= 16) {
             out.position = NOWHERE;
         }
