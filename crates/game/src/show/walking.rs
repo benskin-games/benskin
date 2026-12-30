@@ -1,7 +1,6 @@
 //! Models that walk: animals, the passengers, the driver off his bike, and the man who pushes a handcart. Their feet
 //! and their wheels follow the way they really go. `assets/models/SOURCES.txt` says where the models come from.
-//! Until a model is loaded, when it is missing, and far away on the lowest tier, a plain shape stands
-//! in for it.
+//! Until a model is loaded, and far away on the lowest tier, a plain shape stands in: see `far_look.rs`.
 
 use std::sync::PoisonError;
 
@@ -27,6 +26,7 @@ use crate::{
 mod clips;
 mod coats;
 mod far;
+mod far_look;
 mod files;
 mod fingers;
 mod idle_limbs;
@@ -59,7 +59,7 @@ pub(crate) use stepping::{Rolls, looking};
 const FOLLOWS: f32 = 12.0;
 /// Light levels draw a model only nearer than this, in metres. A herd has too many triangles for a phone.
 const NEAR_WHEN_LIGHT: f32 = 40.0;
-/// A model stays until it is this much farther, so it does not flicker, in metres.
+/// It stays until it is this much farther, so it does not flicker, in metres.
 const STAYS_FOR: f32 = 5.0;
 
 /// What this one does while they stand, in place of what their model does.
@@ -117,7 +117,8 @@ pub struct WalkingPlugin;
 
 impl Plugin for WalkingPlugin {
     fn build(&self, app: &mut App) {
-        app.init_resource::<Models>()
+        app.add_plugins(far_look::FarLookPlugin)
+            .init_resource::<Models>()
             .init_resource::<Copies>()
             .init_resource::<chase_view::Looks>()
             .init_resource::<crossing_view::Looks>()
@@ -245,8 +246,7 @@ fn show_goats(
     }
 }
 
-/// So many bodies that nobody sees get their scene in one frame. A new map brings hundreds of them, and
-/// all at once they take half a second.
+/// So many unseen bodies get their scene in one frame: all those of a new map take half a second.
 const UNSEEN_IN_A_FRAME: u8 = 4;
 
 /// A model whose scenes all come to life.

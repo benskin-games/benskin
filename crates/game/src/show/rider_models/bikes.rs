@@ -173,20 +173,21 @@ impl Shapes<'_> {
         parts
     }
 
-    /// The light copy of a model with one part. It has no picture of its own, so it takes its colours
-    /// from the one of the whole model.
+    /// The light copy of a model with one part, in the colours of the picture of the whole model.
     pub(crate) fn light_copy(&self, light: &Handle<Gltf>, whole: &Handle<Gltf>) -> Option<Soup> {
-        let shape =
-            |file| self.shapes.get(self.files.get(file)?.meshes.first()?)?.primitives.first();
-        let picture = self.materials.get(shape(whole)?.material.as_ref()?)?;
-        let image = self.images.get(picture.base_color_texture.as_ref()?)?;
-        Soup::read(self.meshes.get(&shape(light)?.mesh)?, |at| texel(image, at))
+        let shape = self.shapes.get(self.files.get(light)?.meshes.first()?)?.primitives.first()?;
+        self.painted_as_in(whole, self.meshes.get(&shape.mesh)?)
     }
 
     /// A mesh made of the first part of this file, in the colours of its picture.
-    pub(super) fn painted_as_in(&self, file: &Handle<Gltf>, mesh: &Mesh) -> Option<Soup> {
+    pub(crate) fn painted_as_in(&self, file: &Handle<Gltf>, mesh: &Mesh) -> Option<Soup> {
         let shape = self.shapes.get(self.files.get(file)?.meshes.first()?)?.primitives.first()?;
         let picture = self.materials.get(shape.material.as_ref()?)?.base_color_texture.as_ref()?;
+        self.painted_with(picture, mesh)
+    }
+
+    /// The same in the colours of this picture.
+    pub(crate) fn painted_with(&self, picture: &Handle<Image>, mesh: &Mesh) -> Option<Soup> {
         let image = self.images.get(picture)?;
         Soup::read(mesh, |at| texel(image, at))
     }
