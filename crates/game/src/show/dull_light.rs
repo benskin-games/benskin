@@ -36,7 +36,7 @@ impl Dull {
     }
 }
 
-/// Gives a phone the cheaper light, but not on its highest level.
+/// Gives a phone the cheaper light.
 pub(crate) struct DullLightPlugin;
 
 impl Plugin for DullLightPlugin {
@@ -94,7 +94,7 @@ mod tests {
     };
 
     #[test]
-    fn the_low_and_the_medium_level_of_a_phone_have_the_cheaper_light() {
+    fn every_level_of_a_phone_has_the_cheaper_light() {
         let mut app = App::new();
         app.init_resource::<Assets<Wet>>()
             .init_resource::<Assets<Finished>>()
@@ -127,7 +127,7 @@ mod tests {
         };
         assert!(is_dull_on(Quality::Low, Platform::Phone));
         assert!(is_dull_on(Quality::Medium, Platform::Phone));
-        assert!(!is_dull_on(Quality::High, Platform::Phone));
+        assert!(is_dull_on(Quality::High, Platform::Phone));
         assert!(!is_dull_on(Quality::Low, Platform::Computer));
     }
 

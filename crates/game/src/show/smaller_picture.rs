@@ -64,6 +64,7 @@ fn short_side_on(choice: QualityChoice) -> Option<u32> {
     match (choice.platform, choice.tier) {
         // The pixels are what a phone waits for on medium too.
         (Platform::Phone, Quality::Low | Quality::Medium) => Some(720),
+        (Platform::Phone, Quality::High) => Some(900),
         _ => None,
     }
 }
@@ -193,24 +194,24 @@ mod tests {
     use super::*;
 
     #[test]
-    fn the_street_gets_all_its_pixels_back_when_the_player_picks_a_higher_level() {
+    fn the_street_gets_all_its_pixels_back_when_nothing_limits_them() {
         let mut world = World::new();
         world.init_resource::<Assets<Image>>();
         let resolution = WindowResolution::new(2244, 1008);
         world.spawn((Window { resolution, ..default() }, PrimaryWindow));
         let eye = world.spawn((Camera3d::default(), Projection::default())).id();
-        let mut fits_on = |tier| {
-            world.insert_resource(QualityChoice { tier, platform: Platform::Phone });
+        let mut fits_on = |platform| {
+            world.insert_resource(QualityChoice { tier: Quality::High, platform });
             world.clear_trackers();
             world.run_system_once(fit).expect("there is a window and a camera");
             let eye = world.entity(eye);
             let is_small = matches!(eye.get::<RenderTarget>(), Some(RenderTarget::Image(_)));
             (is_small, eye.get_ref::<Projection>().is_some_and(|it| it.is_changed()))
         };
-        assert_eq!(fits_on(Quality::Low), (true, false));
+        assert_eq!(fits_on(Platform::Phone), (true, false));
         // The engine reads the size of the new target only when the projection changes.
-        assert_eq!(fits_on(Quality::High), (false, true));
-        assert_eq!(fits_on(Quality::High), (false, false));
+        assert_eq!(fits_on(Platform::Computer), (false, true));
+        assert_eq!(fits_on(Platform::Computer), (false, false));
     }
 
     #[test]
@@ -243,7 +244,7 @@ mod tests {
         assert_eq!(size(Sharpness(50)), Some(UVec2::new(1280, 720)));
         // The levels decide on a phone, whatever a copied text says.
         let phone = QualityChoice { platform: Platform::Phone, ..high };
-        assert_eq!(most_for(phone, Sharpness(50), screen), None);
+        assert_eq!(most_for(phone, Sharpness(50), screen), Some(900));
     }
 
     #[test]

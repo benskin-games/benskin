@@ -211,7 +211,7 @@ fn find_riders(
 /// Only a strong enough chip draws the street twice.
 fn choose(tier: Option<Res<QualityChoice>>, mut mirror: ResMut<Mirror>) {
     mirror.is_on = tier.as_ref().is_some_and(|tier| !tier.level().is_light());
-    mirror.shows_copies = tier.is_some_and(|tier| tier.level() == Level::Medium);
+    mirror.shows_copies = tier.is_some_and(|tier| tier.mirrors_copies());
 }
 
 /// A smaller change of the weather is not seen, and costs an upload.
