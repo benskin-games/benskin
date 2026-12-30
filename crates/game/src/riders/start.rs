@@ -5,6 +5,7 @@ use bevy::prelude::*;
 
 use super::{END, Far, OtherRider, RidersRoad, Traffic, Waving, moto_taxi};
 use crate::{
+    bystanders::Bystander,
     ground::{Shape, Town},
     seeds::{Behaviour, Seeds},
 };
@@ -73,7 +74,14 @@ pub(super) fn spawn(
         let client = Waving { number, turn: 0, away: None };
         let place = client.place(&traffic, clients, &shape, (far, near));
         let who = client.who(&traffic, clients);
-        commands.spawn((Name::new("Waving client"), client, who, place, Visibility::default()));
+        commands.spawn((
+            Name::new("Waving client"),
+            client,
+            who,
+            place,
+            Bystander { has_own_way: false },
+            Visibility::default(),
+        ));
     }
 }
 

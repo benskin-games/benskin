@@ -8,6 +8,7 @@ use benskin::{
     bike::{Bike, Controls, Fitted},
     client::{Client, Passenger},
     ground::Shape,
+    moving::Brings,
     riders::{RidersPlugin, Traffic, Waving},
 };
 use benskin_sim::{bike_kind::BikeKind, relief::Relief, shop::Kit};
@@ -45,9 +46,12 @@ fn hold(app: &mut App, frames: u32) {
 fn stop_beside_someone(app: &mut App) {
     let world = app.world_mut();
     // A stranger would ride alone, so only people whom everybody knows wait here.
-    let mut waving = world.query::<(&Waving, &Transform, &mut Passenger)>();
-    let next = waving.iter_mut(world).find(|(waving, ..)| waving.waits());
-    let Some((_, place, mut who)) = next else { return };
+    // Someone with luggage would not get on beside others.
+    let mut waving = world.query::<(&Waving, &Transform, &mut Passenger, Option<&Brings>)>();
+    let next = waving
+        .iter_mut(world)
+        .find(|(waving, .., brings)| waving.waits() && !brings.is_some_and(Brings::something));
+    let Some((_, place, mut who, _)) = next else { return };
     *who = Passenger::Grandfather;
     let at = place.translation.xz();
     let mut bikes = world.query_filtered::<(&mut Transform, &mut LinearVelocity), With<Bike>>();

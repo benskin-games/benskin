@@ -8,8 +8,6 @@ use fastrand::Rng;
 
 /// How far in front of the goods they stand.
 pub const BEFORE_THE_GOODS: f32 = 0.45;
-/// Someone who makes room for a bike goes this near to the goods.
-pub const MAKES_ROOM: f32 = 0.2;
 /// How fast they go from heap to heap, in metres per second.
 const STROLLS: f32 = 0.9;
 /// How long they look at a heap, at least and at most, in seconds.

@@ -212,7 +212,7 @@ the police checks out. `crates/sim/src/shortcut.rs` has the rule. [The map](map.
 
 | What the driver does | What the owner does |
 |---|---|
-| Rides through | Shouts, and steps aside in time |
+| Rides through | Shouts from beside the way |
 | Knocks over a pot or a bench | Asks for its price at once |
 | Rides through 3 to 5 times in a short time, or fewer times when things break | Warns him, once |
 | Rides through after the warning | Closes both ends for three days: with a rope, the next time with benches, then with a rope and a dog that only barks |

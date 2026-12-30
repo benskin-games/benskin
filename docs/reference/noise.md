@@ -21,7 +21,7 @@ the same kind makes a stronger and longer reaction.
 | Wheel in a puddle | 72 at 3 m/s, 85 at 14 m/s | Are annoyed when it is near |
 | Tyres that slide | 90 at 6 m/s, 97 at 14 m/s | Get a fright |
 | Glass or a part of the bike that breaks | 95 | Get a fright |
-| Someone who jumped away from the bike and shouts | 94 | Get a fright |
+| Someone who had to make room for a bike, or was hit, and shouts | 94 | Get a fright |
 
 The rain, the wind, the radio of a bar and an engine that runs evenly are part of the street: nobody
 reacts to them.

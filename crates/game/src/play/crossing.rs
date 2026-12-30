@@ -168,13 +168,9 @@ pub(crate) fn spawn(
 
 /// Puts a party beside the street at `z`.
 pub fn add_party(commands: &mut Commands, shape: &Shape, kind: Kind, seed: u64, z: f32) -> Entity {
-    let mut party = Party::new(kind, seed);
+    let party = Party::new(kind, seed);
     // Each party of one kind looks a little different.
     let first = (seed % 7) as u8;
-    // Nobody with a baby on her back falls.
-    if (first..).zip(party.members()).any(|(number, it)| it.who.has_a_baby(number)) {
-        party.takes_care();
-    }
     let mut bodies = Vec::new();
     for (number, member) in (first..).zip(party.members()) {
         let who = member.who;

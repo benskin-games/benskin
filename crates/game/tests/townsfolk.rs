@@ -175,11 +175,11 @@ fn ride_at(app: &mut App, who: Entity, from: Vec3, speed: f32) -> Option<bool> {
     Some(falls)
 }
 
-/// Those who stand near the player and whom a bike can knock over, or not.
-fn standing(app: &mut App, can_fall: bool) -> Vec<Entity> {
+/// The grown-ups or the children who stand near the player.
+fn standing(app: &mut App, young: bool) -> Vec<Entity> {
     let world = app.world_mut();
-    let mut people = world.query::<(Entity, &Townsperson, &Bystander)>();
-    let people = people.iter(world).filter(|it| it.2.can_fall == can_fall);
+    let mut people = world.query_filtered::<(Entity, &Townsperson), With<Bystander>>();
+    let people = people.iter(world).filter(|it| it.1.who.is_young() == young);
     people.filter(|it| matches!(it.1.does, Does::Stands(..))).map(|it| it.0).collect()
 }
 
@@ -192,7 +192,7 @@ fn a_fast_bike_knocks_people_over_and_they_go_back_to_the_others() {
             break;
         }
         let mut app = town(FOLK);
-        let Some(who) = standing(&mut app, true).get(number).copied() else { break };
+        let Some(who) = standing(&mut app, false).get(number).copied() else { break };
         let home = app.world().get::<Transform>(who).unwrap().translation;
         if !ride_at(&mut app, who, Vec3::Z, 14.0).unwrap() {
             continue;
@@ -216,15 +216,14 @@ fn a_fast_bike_knocks_people_over_and_they_go_back_to_the_others() {
 }
 
 #[test]
-fn a_child_of_the_town_never_falls() {
-    let mut tried = 0;
-    for seed in 5..9 {
+fn a_child_of_the_town_falls_as_well() {
+    // A thing of the street can stand between the bike and one of them.
+    let falls = (5..13).any(|seed| {
         let mut app = town(Townsfolk { seed, ..FOLK });
-        let Some(who) = standing(&mut app, false).first().copied() else { continue };
-        tried += 1;
-        assert!(!ride_at(&mut app, who, Vec3::Z, 14.0).unwrap(), "a child falls");
-    }
-    assert!(tried > 1, "no child is out");
+        let who = standing(&mut app, true).first().copied();
+        who.is_some_and(|who| ride_at(&mut app, who, Vec3::Z, 14.0).unwrap())
+    });
+    assert!(falls, "every child gets away");
 }
 
 #[test]
@@ -232,7 +231,7 @@ fn a_guest_whom_a_fast_bike_hits_falls_off_the_chair_and_nobody_stays_seated() {
     let mut fell = 0;
     for number in 0..4 {
         let mut app = before_a_bar().unwrap();
-        let mut guests = sitting(&mut app).into_iter().filter(|it| it.1.who.can_fall(it.1.number));
+        let mut guests = sitting(&mut app).into_iter();
         let Some((who, guest, chair)) = guests.nth(number) else { break };
         // They look along the front of the bar, to the right one from the left chair.
         let world = app.world_mut();

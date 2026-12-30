@@ -135,35 +135,40 @@ fn alone(town: &Town, who: Walker) -> Company {
     company
 }
 
-/// How near a bike of this speed comes to the middle of someone who stands in its way.
-fn nearest(town: &Town, who: Walker, speed: f32) -> f32 {
+/// How near a vehicle of this speed comes to the middle of someone who stands in its way.
+fn nearest(town: &Town, who: Walker, speed: f32, knocks: bool) -> f32 {
     let mut company = alone(town, who);
     let at = company.members[0].at;
-    let mut bike =
-        Vehicle { at: (at.0 + 0.1, at.1 + 30.0), velocity: (0.0, -speed), half_width: 0.4 };
+    let start = (at.0 + 0.1, at.1 + 4.0 * speed);
+    let mut comes = Vehicle { at: start, velocity: (0.0, -speed), half_width: 0.4, knocks };
     let mut nearest = f32::MAX;
     for _ in 0..(8 * 64) {
-        company.step(STEP, 1.0, Seen { vehicles: &[bike], others: &[] });
-        bike.at.1 += bike.velocity.1 * STEP;
-        nearest = nearest.min(length(minus(bike.at, company.members[0].at)));
+        company.step(STEP, 1.0, Seen { vehicles: &[comes], others: &[] });
+        comes.at.1 += comes.velocity.1 * STEP;
+        nearest = nearest.min(length(minus(comes.at, company.members[0].at)));
     }
     assert!(length(minus(company.members[0].at, at)) < 0.1, "they go back to their place");
     nearest
 }
 
 #[test]
-fn people_jump_out_of_the_way_of_a_bike() {
+fn people_jump_out_of_the_way_of_a_car() {
     let town = town();
-    for (who, speed) in [(Walker::Man, 7.0), (Walker::Man, 9.5), (Walker::Child, 14.0)] {
-        let nearest = nearest(&town, who, speed);
+    for (who, speed) in [(Walker::Man, 7.0), (Walker::Child, 5.0)] {
+        let nearest = nearest(&town, who, speed, false);
         assert!(nearest > 0.8, "{who:?}: {nearest} m at {speed} m/s");
     }
 }
 
 #[test]
-fn a_grown_up_sees_a_fast_bike_too_late() {
-    let nearest = nearest(&town(), Walker::Man, 14.0);
-    assert!(nearest < 0.4, "{nearest} m");
+fn nobody_gets_away_from_a_bike_that_rides() {
+    let town = town();
+    for who in Walker::ALL {
+        for speed in [3.0, 7.0, 14.0] {
+            let nearest = nearest(&town, who, speed, true);
+            assert!(nearest < 0.4, "{who:?}: {nearest} m at {speed} m/s");
+        }
+    }
 }
 
 #[test]
@@ -195,7 +200,12 @@ fn people_make_room_for_a_bike_that_creeps_and_stand_still_beside_it() {
     let mut company = town.near(TRADE, 40).into_iter().find(|it| it.members.len() == 1).unwrap();
     company.does = Does::Stands(HauntKind::Roadside, 60.0);
     let at = company.members[0].at;
-    let mut bike = Vehicle { at: (at.0 + 0.1, at.1 + 3.0), velocity: (0.0, -1.0), half_width: 0.3 };
+    let mut bike = Vehicle {
+        at: (at.0 + 0.1, at.1 + 3.0),
+        velocity: (0.0, -1.0),
+        half_width: 0.3,
+        knocks: true,
+    };
     for step in 0..(6 * 64) {
         let before = company.members[0].at;
         company.step(STEP, 1.0, Seen { vehicles: &[bike], others: &[] });
@@ -213,7 +223,7 @@ fn people_make_room_for_a_bike_that_creeps_and_stand_still_beside_it() {
 #[test]
 fn nobody_steps_on_a_road_in_front_of_a_car() {
     let town = town();
-    let car = Vehicle { at: (2.0, 60.0), velocity: (0.0, -10.0), half_width: 0.9 };
+    let car = Vehicle { at: (2.0, 60.0), velocity: (0.0, -10.0), half_width: 0.9, knocks: false };
     let ways = &town.ways;
     let way = ways.stroll(End::At((6.0, 20.0)), End::At((-6.0, 20.0)));
     let way = way.unwrap();
@@ -309,14 +319,14 @@ fn guests_sit_on_the_chairs_of_a_bar_and_look_at_the_table() {
 }
 
 #[test]
-fn guests_jump_up_from_a_bike_and_then_walk_away() {
+fn guests_get_up_for_a_bike_that_creeps_up_to_them_and_then_walk_away() {
     let town = town();
     let (table, mut company) = guests_near(&town, TRADE).remove(0);
     let front = (-table.towards.1, table.towards.0);
-    let at = (table.at.0 + front.0 * 6.0, table.at.1 + front.1 * 6.0);
-    // Grown-ups see a faster bike too late.
-    let velocity = (front.0 * -7.0, front.1 * -7.0);
-    let bike = Vehicle { at, velocity, half_width: 0.4 };
+    let at = (table.at.0 + front.0 * 3.0, table.at.1 + front.1 * 3.0);
+    // A faster bike knocks them off their chairs.
+    let velocity = (front.0 * -1.8, front.1 * -1.8);
+    let bike = Vehicle { at, velocity, half_width: 0.4, knocks: true };
     company.step(STEP, 1.0, Seen { vehicles: &[bike], others: &[] });
     assert!(matches!(company.does(), Does::Stands(HauntKind::Roadside, _)), "{:?}", company.does());
     let mut people = vec![company];

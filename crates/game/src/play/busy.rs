@@ -21,6 +21,8 @@ pub enum Work {
     Mends(Part),
     /// He gets on the bike, or off it.
     Climbs,
+    /// Someone ran him over: he lies there and gets up.
+    Lies,
 }
 
 /// The driver on foot is busy.
@@ -39,7 +41,7 @@ impl Busy {
         let lasts = match work {
             Work::Pays => time.pay,
             Work::Mends(_) => time.mend,
-            Work::Climbs => return Self::until_done(work),
+            Work::Climbs | Work::Lies => return Self::until_done(work),
         };
         Self { work, since: 0.0, lasts: lasts as f32 }
     }

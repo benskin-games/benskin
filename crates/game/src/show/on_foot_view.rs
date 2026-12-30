@@ -102,7 +102,7 @@ fn gesture(busy: &Busy) -> Option<&'static str> {
         Work::Pays => Some(PAY),
         Work::Mends(_) if busy.since < KNEELS_DOWN => Some(KNEEL),
         Work::Mends(_) => Some(MEND),
-        Work::Climbs => None,
+        Work::Climbs | Work::Lies => None,
     }
 }
 

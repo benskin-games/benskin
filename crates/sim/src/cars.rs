@@ -1,7 +1,8 @@
 //! How a car, a taxi or a minibus drives on the large roads. Free of any engine.
 //!
 //! A driver keeps to the right, never overtakes and never leaves their line. They stop for whatever
-//! is in front of them, and wait until it is gone. Lengths are in metres, times in seconds and
+//! is in front of them, and wait until it is gone. But a driver is no machine: whoever cuts in too close
+//! gets hit. Lengths are in metres, times in seconds and
 //! speeds in metres per second.
 
 use crate::{crossing::Who, map::VehicleKind, slip};
@@ -49,6 +50,10 @@ const GAINS: f32 = 1.5;
 const PLANNED_BRAKING: f32 = 4.0;
 /// The hardest a car brakes, for something that comes from the side.
 const HARDEST_BRAKING: f32 = 9.0;
+/// A driver needs so many seconds to see something that is suddenly there, before the car brakes.
+const REACTS: f32 = 0.8;
+/// Something is suddenly there when it asks for a speed this much lower at once, in metres per second.
+const SUDDEN: f32 = 1.0;
 /// Share of their speed at which drivers pass when they just heard a crash.
 const AFTER_A_CRASH: f32 = 0.5;
 /// The speed in a bend where a car turns into another road.
@@ -98,6 +103,9 @@ pub struct InFront {
     pub gap: f32,
     /// How fast it goes the same way as the car. Negative when it comes closer by itself.
     pub speed: f32,
+    /// Whether the driver counts on it, like a bend, a crossroads or another car. For anyone else,
+    /// they need a moment.
+    pub is_expected: bool,
 }
 
 impl InFront {
@@ -116,7 +124,7 @@ pub fn stops_for(who: Who, gap: f32, aside: f32) -> Option<InFront> {
     let waits = gap < who.stands_off();
     let room = if waits { BESIDE_WHO_WAITS } else { BESIDE_A_PERSON };
     let is_near = aside < room && (-who.size()[2]..SEES).contains(&gap);
-    is_near.then_some(InFront { gap, speed: 0.0 })
+    is_near.then_some(InFront { gap, speed: 0.0, is_expected: false })
 }
 
 /// Someone on the main street, as a car that waits at the crossroads sees them.
@@ -144,7 +152,7 @@ pub fn gives_way(before: f32, others: impl IntoIterator<Item = Crosses>) -> Opti
     let gap = before - GIVES_WAY_AT + WAITS_AT;
     let is_near = (0.0..SEES).contains(&gap);
     let waits = is_near && others.into_iter().any(|it| it.goes_first());
-    waits.then_some(InFront { gap, speed: 0.0 })
+    waits.then_some(InFront { gap, speed: 0.0, is_expected: true })
 }
 
 /// The bend in front of a car that turns into another road, or around it. It slows down for that.
@@ -153,7 +161,7 @@ pub fn bend(lane: &Lane, along: f32) -> Option<InFront> {
     let (start, end) = lane.bend?;
     // Such a lane always goes on towards the higher places.
     let gap = (start - along).max(0.0) + WAITS_AT;
-    (along < end).then_some(InFront { gap, speed: TURNS_AT })
+    (along < end).then_some(InFront { gap, speed: TURNS_AT, is_expected: true })
 }
 
 /// Someone who drives a car.
@@ -163,6 +171,8 @@ pub struct Driver {
     waited: f32,
     /// How long a crash near the road still makes them careful.
     careful: f32,
+    /// Since when something is suddenly there.
+    surprised: f32,
 }
 
 impl Driver {
@@ -201,7 +211,16 @@ impl Driver {
         self.careful = (self.careful - seconds).max(0.0);
         let calm = if self.careful > 0.0 { AFTER_A_CRASH } else { 1.0 };
         let likes = pace(quality) * slip::careful_pace(grip) * calm;
-        let wanted = in_front.into_iter().map(|it| it.allows(grip)).fold(likes, f32::min);
+        let (mut wanted, mut suddenly) = (likes, f32::MAX);
+        for it in in_front {
+            let least = if it.is_expected { &mut wanted } else { &mut suddenly };
+            *least = least.min(it.allows(grip));
+        }
+        self.surprised =
+            if suddenly < self.speed - SUDDEN { self.surprised + seconds } else { 0.0 };
+        if self.surprised == 0.0 || self.surprised > REACTS {
+            wanted = wanted.min(suddenly);
+        }
         let least = (self.speed - HARDEST_BRAKING * grip * seconds).max(0.0);
         self.speed = wanted.clamp(least, self.speed + GAINS * grip * seconds);
         self.waited = if self.speed < STANDS { self.waited + seconds } else { 0.0 };

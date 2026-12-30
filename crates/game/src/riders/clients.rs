@@ -8,7 +8,9 @@ use super::{
     pillion::{RidesWith, StoodAt},
 };
 use crate::{
+    bystanders::Astray,
     client::{self, Passenger},
+    floored::Floored,
     ground::{Shape, Town},
     in_view::InView,
     on_foot::Player,
@@ -207,6 +209,8 @@ pub(super) fn wait_somewhere_else(
             }
             *client = next;
             *place = there;
+            // Whoever lay on the ground is someone else now.
+            commands.entity(entity).remove::<(Astray, Floored)>();
             visibility.set_if_neq(Visibility::Inherited);
         }
     }

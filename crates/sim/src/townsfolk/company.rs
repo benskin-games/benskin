@@ -311,7 +311,7 @@ impl Company {
                 self.does = Does::Stands(kind, left - seconds);
             }
             Does::Stands(..) => self.does = Does::Thinks,
-            // Guests jump up from a bike that comes at them.
+            // Guests get up for a bike that creeps up to them, and jump up from a car.
             Does::Sits if self.members.iter().any(|it| it.refuge.is_some()) => self.get_up(),
             Does::Thinks | Does::Sits | Does::IsHome => {}
         }

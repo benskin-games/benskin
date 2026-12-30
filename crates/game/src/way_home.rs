@@ -14,6 +14,7 @@ use bevy::{ecs::system::SystemParam, prelude::*};
 
 use crate::{
     bike::{Bike, Fitted},
+    bystanders::{Astray, Bystander},
     cars::Car,
     client::{self, Passenger},
     climbing::Climbs,
@@ -232,6 +233,7 @@ pub(crate) fn set_down(
         let place = floor.body(home.walk.place());
         let mut person =
             commands.spawn((Name::new("Walks home"), home, place, Visibility::default()));
+        person.insert(Bystander { has_own_way: true });
         // The mud of the ride stays on their shoes, and the rain in their clothes.
         person.insert((
             soiled.get(client).copied().unwrap_or_default(),
@@ -288,7 +290,7 @@ pub(crate) fn go_home(
     traffic: Traffic,
     bike: Single<&Transform, With<Bike>>,
     eyes: Query<&GlobalTransform, crate::mirror::Eye>,
-    mut people: Query<Walker, NotTheBike>,
+    mut people: Query<Walker, (NotTheBike, Without<Astray>)>,
 ) {
     let ground = footing.now();
     if people.is_empty() {

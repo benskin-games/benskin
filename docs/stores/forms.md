@@ -11,7 +11,7 @@ Use this table when a form asks a question that this page does not list.
 |---|---|
 | Bribery | Yes. A corrupt officer wants a bribe, and the player can pay it |
 | Theft | Yes. A thief in uniform takes the cash. Clients flee without paying. A bandit who poses as a client takes the cash, and the picture goes black first |
-| Violence | Slapstick. A hard crash throws the driver off the bike, and he gets up after two seconds. Other riders and clients fall too. A fast bike can knock over an adult, a hen or a goat, and they lie there for some seconds, get up and complain. Pupils and mothers with a baby always get away. The player can kick an animal away, such as a dog that bites. It rolls over, lies there for some seconds, stands up and runs off. No blood, wound, death or weapon, and no reward for a crash or a kick |
+| Violence | Slapstick. A hard crash throws the driver off the bike, and he gets up after two seconds. Other riders and clients fall too. A bike can knock over anyone on foot, children and mothers with a baby included, and hens and goats. They lie there for some seconds, get up and complain. Cars and other bikes can knock over the driver too. The player can kick an animal away, such as a dog that bites. It rolls over, lies there for some seconds, stands up and runs off. No blood, wound, death or weapon, and no reward for a crash or a kick |
 | Alcohol | Bars stand along the street. Nobody drinks |
 | Tobacco, drugs, sex, swearing, gambling | None |
 | Player contact, accounts, shared content | None |
@@ -27,7 +27,7 @@ These issues change the table: bike theft
 Apple's list has no question on crime, bribery or theft. The questions of Google and Steam are visible
 only with an account. So the notes for the reviewer say it on every store:
 
-> Benskin is a comedy about moto-taxi drivers, inspired by Cameroon and set in invented towns. It shows police bribery and theft. An officer may ask for a bribe, which the player can pay or avoid. A thief in uniform may take the player's cash. Clients may leave without paying. A bandit who poses as a client may take the cash, and the scene ends before any violence. The officers belong to no real unit. A crash throws riders off their bikes, and a fast bike can knock over a person or an animal in the street. The player can kick away an animal that attacks. All of them get up, without blood or wounds. AI tools made the images, 3D models and texts, and most of the code. No AI runs in the game. It needs no account and no connection.
+> Benskin is a comedy about moto-taxi drivers, inspired by Cameroon and set in invented towns. It shows police bribery and theft. An officer may ask for a bribe, which the player can pay or avoid. A thief in uniform may take the player's cash. Clients may leave without paying. A bandit who poses as a client may take the cash, and the scene ends before any violence. The officers belong to no real unit. A crash throws riders off their bikes, and a bike can knock over people in the street, children included, and animals. The player can kick away an animal that attacks. All of them get up, without blood or wounds. AI tools made the images, 3D models and texts, and most of the code. No AI runs in the game. It needs no account and no connection.
 
 ## Google Play
 
@@ -37,7 +37,7 @@ only with an account. So the notes for the reviewer say it on every store:
 | Data safety: collects or shares data | No | The app has no network permission, so nothing leaves the phone |
 | Ads | No | The code has none |
 | Sign-in details | Everything is open without an account | |
-| Target age | 13-15, 16-17, 18 and over | Bribery and theft. Groups under 13 bring the Families rules |
+| Target age | 18 and over only | The game is for adults: bribery, theft, and hits on people, children included. Groups under 13 bring the Families rules |
 | Content rating | Answer from the table above | One form gives the ratings of all regions |
 | Generative AI policy | Does not apply | It covers apps that create content with AI while they run |
 
@@ -52,12 +52,20 @@ only with an account. So the notes for the reviewer say it on every store:
 | Horror or fear | None |
 | Alcohol, tobacco or drug use or references | Infrequent: the street has bars |
 | Medical, sexual or suggestive content | None |
-| Cartoon or fantasy violence | Frequent: riders fall off their bikes, people and animals are knocked over, the player kicks animals away, and all get up |
+| Cartoon or fantasy violence | Frequent: riders fall off their bikes, people, children included, and animals are knocked over, the player kicks animals away, and all get up |
 | Realistic violence, weapons | None |
 | Gambling, contests, loot boxes | None |
 
 The game is for players of 18 and older. These answers alone give 13+ in Apple's table, so choose the higher age by
 hand. Never soften an answer to get a lower age.
+
+A person can hit children in the game since 2026-12-30. Two rules matter for the review:
+
+- [Guideline 1.1.2](https://developer.apple.com/app-store/review/guidelines/) of Apple refuses realistic pictures of
+  people who are killed, maimed, tortured or abused, and content that encourages violence. So nobody is wounded, everyone
+  gets up, and no hit earns money or points. A reviewer can still object.
+- [PEGI](https://www.pegi.info/what-do-the-labels-mean) names violence towards defenceless characters as a reason for its
+  18 label.
 
 ## Steam
 

@@ -3,12 +3,11 @@
 //! `across` is measured from the middle of the road and `along` from the place where a party
 //! crosses. Lengths are in metres, times in seconds and speeds in metres per second.
 //!
-//! Three rules hold for everyone. They show it at the edge for [`NOTICE`] before they leave it.
-//! Nobody steps on the road in front of a bike that could not stop. And everyone steps out of the way
-//! of a bike that does not brake.
+//! Two rules hold for everyone. They show it at the edge for [`NOTICE`] before they leave it. And
+//! nobody steps on the road in front of a bike that could not stop.
 //!
-//! Faster than about 40 km/h, a grown-up or a hen may be too late. The bike knocks them over, they get
-//! up, and go on. A child, and a mother with her baby, are never too late. Nobody is ever hurt.
+//! Once they are on the road, only the rider can avoid a crash. People stand still with fright, and the
+//! bike knocks them over, children too. They lie there, get up, and go on. Nobody is ever hurt.
 
 use fastrand::Rng;
 
@@ -20,7 +19,7 @@ mod kind;
 mod party;
 
 pub use bike::Bike;
-pub(crate) use down::{ASIDE, KNOCKS, thrown, too_late};
+pub(crate) use down::{ASIDE, KNOCKS, ROLLS_WITHIN, thrown};
 pub use down::{Down, graze};
 pub use kind::{Kind, Who};
 pub(crate) use party::{JUMPING, JUMPS_WITHIN};
@@ -28,7 +27,7 @@ pub use party::{Member, Party};
 
 /// How long the first of a party faces the road before they step on it.
 pub const NOTICE: f32 = 0.8;
-/// Share of the speed of a bike that scares its client like a jolt, when someone jumps aside.
+/// Share of the speed of a bike that scares its client like a jolt, when it hits someone.
 const SCARE: f32 = 0.25;
 /// Nobody crosses this close to the middle of a crossroads: a bike that turns could not see them.
 const CROSSROADS: f32 = 14.0;
@@ -37,7 +36,7 @@ const APART: f32 = 12.0;
 /// How many places a party tries in its part of the street, and then in the rest.
 const TRIES: u8 = 60;
 
-/// The jolt that a client feels when someone jumps away from their bike, in metres per second.
+/// The jolt that a client feels when their bike hits someone or someone jumps away, in metres per second.
 #[must_use]
 pub fn scare(speed: f32) -> f32 {
     SCARE * speed.abs()

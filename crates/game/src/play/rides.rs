@@ -14,6 +14,7 @@ use crate::{
     bargain::{self, Agreed, Bargain, Wish},
     bike::{self, Bike},
     bike_motion::OnStand,
+    bystanders::Astray,
     client::{self, Client, Passenger},
     climbing::{Climbs, end_the_ride},
     drenched::MindsTheRain,
@@ -227,7 +228,7 @@ pub(crate) fn get_on(
     bike: Single<(Entity, &Transform, &LinearVelocity), Ridden>,
     (seats, mut seated, alone): (Seats, Query<&mut Client>, Query<(), RidesAlone>),
     (meeting, runners, stolen): (Res<Meeting>, Query<&Runner>, Query<&StolenBike>),
-    mut waving: Query<WhoWaves, Without<Bike>>,
+    mut waving: Query<WhoWaves, (Without<Bike>, Without<Astray>)>,
     (seeds, mut day, mut rides, mut stood): (Res<Seeds>, ResMut<Day>, Local<u64>, Local<f32>),
 ) {
     let before = std::mem::take(&mut *stood);

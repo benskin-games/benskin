@@ -1,13 +1,17 @@
 //! Someone whom a bike knocked over: they slide, lie there for a while, get up, complain, and go on.
 
-use super::{Bike, Member, Who};
+use super::{Bike, JUMPS_WITHIN, Member, Who};
 use crate::lying::Lying;
 
-/// A slower bike never knocks anyone over: everyone steps aside in time. In metres per second.
-pub(crate) const KNOCKS: f32 = 8.0;
-/// How much later someone jumps for each metre per second above that, in seconds. Faster than about
-/// 40 km/h, whoever is in the middle of the way is too late.
+/// A faster bike knocks over whomever it touches: nobody jumps away from it. A slower one only pushes,
+/// and people make room for it. In metres per second.
+pub(crate) const KNOCKS: f32 = 2.0;
+/// A hen still gets away from a bike slower than this, in metres per second.
+const CATCHES_A_HEN: f32 = 8.0;
+/// How much later she jumps for each metre per second above that, in seconds.
 const LATER: f32 = 0.15;
+/// Whoever lies there is pushed out of the way of a bike this long before it is over them, in seconds.
+pub(crate) const ROLLS_WITHIN: f32 = 0.25;
 /// Share of the speed of the bike with which they slide on. The bike only grazes them.
 const TAKES: f32 = 0.45;
 /// Nobody slides on faster than this, however fast the bike is, in metres per second.
@@ -52,14 +56,18 @@ pub fn graze(speed: f32) -> f32 {
     COSTS.min(speed.abs()).copysign(speed)
 }
 
-/// How much later than the others this one jumps away from a bike of this speed, in seconds.
-pub(super) fn is_late(member: &Member, speed: f32) -> f32 {
-    if member.can_fall() { too_late(speed) } else { 0.0 }
-}
-
-/// How much later a grown-up jumps away from a bike of this speed than from a slow one, in seconds.
-pub(crate) fn too_late(speed: f32) -> f32 {
-    LATER * (speed.abs() - KNOCKS).max(0.0)
+/// How long before a bike of this speed arrives this one gets out of its way, in seconds. A person does not
+/// get away from a bike that can knock them over.
+pub(super) fn jumps_within(member: &Member, speed: f32) -> f32 {
+    if member.down.is_some() {
+        ROLLS_WITHIN
+    } else if member.who.is_person() && speed.abs() > KNOCKS {
+        0.0
+    } else if member.who == Who::Hen {
+        JUMPS_WITHIN - LATER * (speed.abs() - CATCHES_A_HEN).max(0.0)
+    } else {
+        JUMPS_WITHIN
+    }
 }
 
 /// How fast a bike of this speed throws someone along its way, in metres per second.
@@ -71,7 +79,8 @@ pub(crate) fn thrown(speed: f32) -> f32 {
 pub(super) fn hit(member: &Member, by: usize, bike: &Bike, chance: f32) -> Option<Down> {
     let is_near = (bike.across - member.across).abs() < bike.half_width + member.who.half_length()
         && (bike.along - member.along).abs() < bike.half_length + member.who.half_width();
-    let is_hit = is_near && member.can_fall() && bike.speed_along.abs() > KNOCKS;
+    let least = if member.who == Who::Hen { CATCHES_A_HEN } else { KNOCKS };
+    let is_hit = is_near && member.who.may_fall() && bike.speed_along.abs() > least;
     let aside = ASIDE.copysign(member.across - bike.across);
     let lying = if member.who == Who::Hen { Lying::animal(chance) } else { Lying::person(chance) };
     is_hit.then_some(Down {

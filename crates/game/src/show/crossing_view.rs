@@ -383,14 +383,6 @@ mod tests {
     }
 
     #[test]
-    fn whoever_has_a_baby_is_the_mother() {
-        for look in 0..Who::Adult.looks() {
-            let is_mother = pedestrian(Who::Adult, look) == Some(Pedestrian::Mother);
-            assert_eq!(Who::Adult.has_a_baby(look), is_mother, "look {look}");
-        }
-    }
-
-    #[test]
     fn a_figure_stays_light_for_a_cheap_phone() {
         for who in EVERYONE {
             let triangles = blocks(who, 0).len() * 12;

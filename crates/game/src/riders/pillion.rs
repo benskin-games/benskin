@@ -7,7 +7,7 @@ use super::{
     Far, OtherRider,
     clients::{NEXT_TO, Waving, is_on_the_main_street},
 };
-use crate::{bike::Bike, client, ground::Shape, rides, second_client::Seats};
+use crate::{bike::Bike, bystanders::Astray, client, ground::Shape, rides, second_client::Seats};
 
 /// How fast they go to the bike, in metres per second: they are there when the bargain ends.
 const WALKS: f32 = 1.7;
@@ -33,7 +33,7 @@ type WhoWaits<'w, 's> = Query<
     'w,
     's,
     (Entity, &'static Waving, &'static mut Transform, Option<&'static StoodAt>),
-    Without<OtherRider>,
+    (Without<OtherRider>, Without<Astray>),
 >;
 
 type PlayersBike = (With<Bike>, Without<Waving>);

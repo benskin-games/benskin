@@ -18,7 +18,7 @@ use bevy::{platform::collections::HashMap, prelude::*};
 
 use crate::{
     bike,
-    bystanders::{self, Astray, BystandersPlugin},
+    bystanders::{self, Astray},
     cars::Car,
     crossing::RealBike,
     floor::Floor,
@@ -112,9 +112,6 @@ pub struct TownsfolkPlugin;
 
 impl Plugin for TownsfolkPlugin {
     fn build(&self, app: &mut App) {
-        if !app.is_plugin_added::<BystandersPlugin>() {
-            app.add_plugins(BystandersPlugin);
-        }
         app.init_resource::<Townsfolk>()
             .init_resource::<Seeds>()
             .init_resource::<InView>()
@@ -316,6 +313,7 @@ pub(crate) fn live(
         at: place.translation.xz().into(),
         velocity: ((place.rotation * Vec3::Z).xz() * car.speed()).into(),
         half_width: car.half().x,
+        knocks: false,
     });
     let bikes =
         bikes.iter().filter(|(place, ..)| is_near(place)).map(|(place, velocity, fitted)| {
@@ -323,6 +321,7 @@ pub(crate) fn live(
                 at: place.translation.xz().into(),
                 velocity: velocity.xz().into(),
                 half_width: bike::half_width(bike::kind_of(fitted)),
+                knocks: true,
             }
         });
     let vehicles: Vec<_> = bikes.chain(cars).collect();
