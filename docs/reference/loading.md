@@ -10,7 +10,7 @@ The code is in `crates/game/src/show/town_view`.
 | Moment | What happens |
 |---|---|
 | Before the player sees the map | Everything that shows within 700 m comes, and so do the plants. The picture is dark and the ride waits, for a minute at most |
-| During the ride | A model comes 180 m before anybody can see it. The nearest comes first, and six load at a time |
+| During the ride | A model comes 180 m before anybody can see it. What the player may see soon comes first, then what a crash may throw. Six load at a time |
 | Later | A model goes when the last thing that shows it is 100 m farther than that |
 | Behind [a gate](town-plan.md#open-gates) | What the new map does not have goes. The picture stays as it is |
 | Behind a gate, when the next map was not ready | What the new map does not have goes. The picture stays dark until the first models are there |
@@ -56,7 +56,9 @@ house shows its nearer looks only after that, so nobody sees a plain house throu
 The graphics chip draws each mesh by itself. So a computer shows four neighbouring parts as one mesh once
 they are more than 300 m away. The mesh is made of the same houses, so the player sees no change.
 
-Other threads make the models, so the ride goes on.
+Other threads make the models, so the ride goes on. Work of a
+tenth of a second or more, such as the growth of plants, has threads of its own: a computer with four
+cores has one shared thread, and all models would wait behind it.
 
 ## The next map
 

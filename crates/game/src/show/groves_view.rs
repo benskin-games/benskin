@@ -18,7 +18,7 @@ use crate::{
     travel::{
         Journey, MakesAhead, MapStage, OfAMap, OnEachMap, Over, RidesOver, ThisMap, rides_over,
     },
-    work::Work,
+    work::{self, Work},
 };
 
 mod cut;
@@ -155,11 +155,12 @@ fn grow(
         around.start_again(level);
     }
     let Reach { rings, trees, casts, bushes, .. } = reach(level);
+    let mut growing = around.rings.iter().filter(|it| it.growing.is_some()).count();
     // The last ring finds the share for all of them.
     for (number, ring) in rings.iter().enumerate().rev() {
         let (share, shown) = (around.share, &mut around.rings[number]);
         let is_last = number + 1 == rings.len();
-        if shown.is_busy() || (share.is_none() && !is_last) {
+        if shown.is_busy() || (share.is_none() && !is_last) || growing >= work::spare_threads() {
             continue;
         }
         // Two rings meet only where both have the same share.
@@ -180,7 +181,9 @@ fn grow(
             nursery: nursery.clone(),
             net,
         };
-        shown.growing = Some(Work::start(move || soil.grow(middle, number, share)));
+        // It takes up to half a second. On the few shared threads, the town would wait behind it.
+        shown.growing = Some(Work::aside(move || soil.grow(middle, number, share)));
+        growing += 1;
     }
 }
 

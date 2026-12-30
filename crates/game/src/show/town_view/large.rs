@@ -38,7 +38,7 @@ impl LargePictures {
 
 /// How many large pictures the game holds unpacked at the same time, 64 MB each: a quarter of the cores.
 fn at_once() -> usize {
-    std::thread::available_parallelism().map_or(1, |cores| cores.get() / 4).clamp(1, 4)
+    crate::work::spare_threads()
 }
 
 /// Loads the next ones once there is room.
