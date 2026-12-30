@@ -31,6 +31,12 @@ const CLOUD: f32 = 0.4;
 const LARGE: f32 = 0.25;
 const CLEAR: f32 = 5.0;
 
+/// What gets this wide hangs over the ground for a while, in metres. The water of a wheel is smaller and gone
+/// at once.
+const HANGS: f32 = 1.0;
+/// The lowest corners of such a cloud lie this high over the ground, in metres: the road is not quite flat.
+const OVER: f32 = 0.06;
+
 /// The longest streak of a flying drop, in metres. A fast bike would draw lines, not drops.
 const LONGEST: f32 = 0.3;
 
@@ -102,6 +108,13 @@ fn clear_of(camera: Vec3, puff: Vec3, half: f32) -> f32 {
     ((camera.distance(puff) - half) / CLEAR).clamp(0.0, 1.0)
 }
 
+/// The ground would cut the lower part of a cloud off along a straight line. So a corner under the ground comes
+/// towards the camera until it lies on it. The camera sees it at the same place.
+fn on_the_ground(corner: Vec3, ground: f32, camera: Vec3) -> Vec3 {
+    let (stands, lies) = (camera.y - ground - OVER, camera.y - corner.y);
+    if stands <= 0.0 || lies <= stands { corner } else { camera.lerp(corner, stands / lies) }
+}
+
 /// A square that faces the camera for each puff.
 pub(super) fn mesh_of(puffs: &[Puff], camera: &Transform, light: Vec3) -> Mesh {
     let (right, up) = (*camera.right(), *camera.up());
@@ -134,7 +147,12 @@ pub(super) fn mesh_of(puffs: &[Puff], camera: &Transform, light: Vec3) -> Mesh {
         };
         let (thick, tall) = (right * cos - up * sin, right * sin + up * cos);
         for (x, y) in [(-1.0, -1.0), (1.0, -1.0), (1.0, 1.0), (-1.0, 1.0)] {
-            positions.push(puff.at + thick * x * half + tall * y * (half + long));
+            let corner = puff.at + thick * x * half + tall * y * (half + long);
+            positions.push(if puff.is_wide(HANGS) {
+                on_the_ground(corner, puff.ground, camera.translation)
+            } else {
+                corner
+            });
             colors.push(color.extend(alpha).to_array());
             uvs.push([(x + 1.0) / 4.0 + if is_cloud { 0.5 } else { 0.0 }, (1.0 - y) / 2.0]);
         }

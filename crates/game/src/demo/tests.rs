@@ -232,3 +232,29 @@ fn a_car_moves_the_water_with_its_four_tyres() {
 /// Where something touched the water.
 #[derive(Resource, Default)]
 struct Touched(Vec<Vec2>);
+
+/// Many maps have no ground in their middle, where the first town starts.
+#[test]
+fn a_demo_starts_on_the_ground_of_every_map() {
+    let is_on_the_ground = |line: &str| {
+        let (_, Scene { region, start, .. }) = started(line);
+        let map = benskin_sim::map::Map::of(region, crate::street::SEED);
+        assert!(map.has_ground(start.at.x, start.at.y), "{line}: no ground at {}", start.at);
+    };
+    for name in Region::ALL.map(Region::key) {
+        is_on_the_ground(&format!("weather rain --map {name}"));
+    }
+    is_on_the_ground("place market --map first-road");
+    is_on_the_ground("place start --map first-road --at 0,0,10,0");
+}
+
+#[test]
+fn the_bike_does_not_fall_in_the_rain_of_the_first_road() {
+    let (mut app, scene) = started("weather rain --map first-road");
+    wait(&mut app, 3.0);
+    let world = app.world_mut();
+    let mut bikes = world.query_filtered::<(&Transform, &Damage), With<Bike>>();
+    let (place, damage) = bikes.single(world).unwrap();
+    assert!(place.translation.xz().distance(scene.start.at) < 1.0, "it went to {place:?}");
+    assert_eq!(damage.0, scene.broken, "it broke");
+}

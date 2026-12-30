@@ -109,6 +109,19 @@ impl Default for Start {
     }
 }
 
+/// The same place, or a road where this map has no ground there: the bike would fall for ever. A demo that
+/// chose no place starts where a rider comes to such a map: at its first gate.
+pub(super) fn on_the_ground(region: Region, start: Start) -> Start {
+    let map = Map::of(region, street::SEED);
+    if map.has_ground(start.at.x, start.at.y) {
+        return start;
+    }
+    match map.gates.first().filter(|_| start == Start::default()) {
+        Some(gate) => Start { at: gate.comes_in().into(), towards: gate.inwards.into() },
+        None => on_the_street(&map, start.at),
+    }
+}
+
 /// Where the unit of this name starts on this map, or the place that four numbers name: `x` and `z`,
 /// then those of a spot to look at, as in `0,160,0,20`.
 pub(super) fn start(name: &str, region: Region) -> Option<Start> {

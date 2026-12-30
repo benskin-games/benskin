@@ -135,11 +135,15 @@ fn stage(app: &mut App, unit: &Unit, region: Option<Region>, change: impl FnOnce
     app.init_schedule(Stage);
     app.world_mut().resource_mut::<MainScheduleOrder>().insert_startup_after(PostStartup, Stage);
     ready::add(app);
-    let mut scene = Scene { region: region.unwrap_or_default(), ..default() };
+    let region = region.unwrap_or_default();
+    // Some units look for their place from here.
+    let start = place::on_the_ground(region, place::Start::default());
+    let mut scene = Scene { region, start, ..default() };
     // The unit fills the empty street, so it comes after.
     scene::empty_the_street(app);
     (unit.stage)(app, &mut scene);
     change(&mut scene);
+    scene.start = place::on_the_ground(scene.region, scene.start);
     scene::add(app, scene);
     app.add_systems(Stage, set.before(AfterTheScene));
 }

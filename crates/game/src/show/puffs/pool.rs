@@ -38,6 +38,8 @@ pub(super) const HALF_VIEW: f32 = 0.75;
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(super) struct Puff {
     pub(super) at: Vec3,
+    /// How high the ground under it lies. Smoke and what else rises has none.
+    pub(super) ground: f32,
     /// Metres per second.
     pub(super) velocity: Vec3,
     /// How much of the gravity pulls it down, from 0 to 1.
@@ -170,6 +172,7 @@ impl Puffs {
         let side = Vec2::from_angle(self.between(0.0..TAU)) * self.between(0.0..0.5);
         self.add(Puff {
             at,
+            ground: at.y,
             velocity: Vec3::new(side.x, up, side.y),
             weight: 1.0,
             drag: 0.0,
@@ -188,6 +191,7 @@ impl Puffs {
         let life = self.between(0.9..1.6);
         self.add(Puff {
             at: ground + Vec3::Y * width * 0.2,
+            ground: ground.y,
             velocity: WIND * 0.5,
             weight: 0.0,
             drag: 0.0,
@@ -215,6 +219,7 @@ impl Puffs {
         let is_mist = self.dice.of(self.seed).f32() < 0.3;
         self.add(Puff {
             at: wheel + back,
+            ground: wheel.y,
             velocity: ridden * 0.45 + Vec3::new(side.x, up, side.y),
             weight: 0.8,
             drag: 0.0,
@@ -243,6 +248,7 @@ impl Puffs {
         let weight = if is_mist { 0.6 } else { 1.0 };
         self.add(Puff {
             at: wheel + back + across * 0.12,
+            ground: wheel.y,
             velocity: ridden * 0.35 + across * out + Vec3::Y * up * weight,
             weight,
             drag: 0.0,
@@ -263,6 +269,7 @@ impl Puffs {
             let thick = self.between(0.025..0.06);
             self.add(Puff {
                 at,
+                ground: at.y,
                 velocity: Vec3::new(side.x, up, side.y),
                 weight: 1.0,
                 drag: 0.0,
@@ -284,6 +291,7 @@ impl Puffs {
         let back = self.behind(ridden);
         self.add(Puff {
             at: engine + back,
+            ground: f32::NEG_INFINITY,
             velocity: ridden * 0.5 + Vec3::new(side.x, up, side.y),
             weight: 0.0,
             drag: 0.0,
@@ -302,6 +310,7 @@ impl Puffs {
         let life = self.between(3.0..4.5);
         self.add(Puff {
             at: ground + Vec3::Y * width * 0.35,
+            ground: ground.y,
             velocity: WIND,
             weight: 0.0,
             drag: 0.0,
