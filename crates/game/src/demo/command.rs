@@ -147,8 +147,10 @@ impl Options {
                 }
                 "--platform" => {
                     let platform = Platform::from_name(value()?);
-                    options.platform =
-                        Some(platform.ok_or("--platform needs phone, browser or computer")?);
+                    options.platform = Some(
+                        platform
+                            .ok_or("--platform needs phone, built-in-chip, browser or computer")?,
+                    );
                 }
                 "--sharpness" => {
                     let sharpness = Sharpness::from_text(value()?);

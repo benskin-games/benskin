@@ -248,7 +248,7 @@ pub(super) fn fit(
     next.fullscreen = fullscreen.is_some() && every_row;
     next.gears = gearbox::OFFERED && every_row;
     let platform = quality.map_or(Platform::of_this_build(), |choice| choice.platform);
-    next.sharpness = platform == Platform::Computer && every_row;
+    next.sharpness = platform.is_computer() && every_row;
     next.places_the_map = every_row
         && !matches!(hands, (Some(device), Some(learned)) if thumbs_need_the_corners(*device, *learned));
     if !next.has(Row::ALL[next.chosen]) {
