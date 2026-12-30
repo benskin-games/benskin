@@ -29,8 +29,9 @@ const SKY_TINT: vec3<f32> = vec3(0.93, 0.99, 1.13);
 // How much of the light of the sky a narrow passage loses.
 const CLOSED_IN: f32 = 0.42;
 // Where the sharp shadows of the engine reach further than this, in metres, they do the work near the
-// player. Only the highest level goes so far. This shade takes over between the two shares of their reach.
-const FAR_REACHING: f32 = 55.0;
+// player. Only the two highest levels of a computer go so far. This shade takes over between the two
+// shares of their reach.
+const FAR_REACHING: f32 = 30.0;
 const SHARP_UNTIL: f32 = 0.6;
 const SOFT_FROM: f32 = 0.95;
 

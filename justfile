@@ -31,6 +31,10 @@ play: font large-textures
 demo *words:
     node scripts/demo.mjs {{ words }}
 
+# Take the same pictures on every level of a computer, and compare two versions; see docs/how-to/improve-the-picture.md
+look *options:
+    node scripts/look.mjs {{ options }}
+
 # Simulate working days without a screen
 ride days="500":
     cargo run --release -q -p benskin-sim --bin ride -- {{ days }}

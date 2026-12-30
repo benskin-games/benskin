@@ -205,8 +205,9 @@ pub(crate) fn light_the_street(
     sky_light.brightness = hour.sky_brightness() * air.sky_light;
 
     // Only a strong sun and the evening cast sharp shadows, and only on a tier that can pay for a
-    // second drawing of the street. The highest one casts them whenever there is a shade at all.
-    let tier = tier.map(|choice| choice.level().settings());
+    // second drawing of the street. The two highest ones of a computer cast them whenever there is
+    // a shade at all.
+    let tier = tier.map(|choice| choice.settings());
     let every_day = tier.as_ref().is_some_and(|tier| tier.everyday_shadow_distance.is_some());
     let usual = if every_day { air.shade(&hour) } else { 0.0 };
     let turn = sky_turn.map_or(Quat::IDENTITY, |it| it.turn());
@@ -235,7 +236,7 @@ pub(crate) fn reach_of_the_shadows(
     tier: Option<Res<QualityChoice>>,
     mut suns: Query<&mut CascadeShadowConfig, Without<Scattered>>,
 ) {
-    let Some(settings) = tier.map(|choice| choice.level().settings()) else { return };
+    let Some(settings) = tier.map(|choice| choice.settings()) else { return };
     let Some(everyday) = settings.everyday_shadow_distance else { return };
     let is_hard = air.shadow_strength(&Daylight::at(day.hour())) > PALEST_SHADOWS;
     let reach = f32::from(if is_hard { settings.shadow_distance } else { everyday });
