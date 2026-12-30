@@ -120,9 +120,8 @@ fn dress(
             Variant { number, ..default() },
             on_the_ground,
         ));
-        if beast == Beast::Hen {
-            commands.entity(plain).insert(Small::HEN);
-        }
+        let small = if beast == Beast::Hen { Small::HEN } else { Small::animal(beast.size()[1]) };
+        commands.entity(plain).insert(small);
         if let Some(mouth) = mouth(beast) {
             let held = Transform::from_translation(mouth + Vec3::Y * ground);
             commands.entity(body).with_child((

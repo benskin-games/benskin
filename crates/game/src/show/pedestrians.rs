@@ -218,8 +218,8 @@ pub(crate) fn hand_over(
     children: Query<&Children>,
     names: Query<&Name>,
 ) {
-    let is_light = quality::now(choice).is_light();
-    let light = if is_light { "-light" } else { "" };
+    let level = quality::now(choice);
+    let is_light = level.is_light();
     let held = |model: &Model, standing: Option<&Standing>| match *model {
         Model::Pedestrian(who) => who.holds().into_iter().collect(),
         Model::Passenger(who) if !is_light && standing.is_some_and(|it| it.0 == WAIT) => {
@@ -237,6 +237,12 @@ pub(crate) fn hand_over(
         let Some(hand) = hand else {
             error!("{} has no bone {}: the hands stay empty", model.name(), held.bone);
             continue;
+        };
+        let is_carried_along = matches!(model, Model::Pedestrian(_));
+        let light = if is_carried_along && level <= benskin_sim::quality::Level::Medium {
+            "-light"
+        } else {
+            ""
         };
         let file = format!("models/{}{light}.glb", held.model);
         commands.entity(hand).with_child((

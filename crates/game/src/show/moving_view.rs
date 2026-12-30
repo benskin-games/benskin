@@ -14,6 +14,7 @@ use crate::{
     moving::{Moves, Pile},
     patch::HasPatch,
     quality::{self, QualityChoice},
+    small::Small,
     walking::{Going, Keeps, Model, Variant},
 };
 
@@ -31,6 +32,8 @@ const RACK: Vec3 = Vec3::new(0.0, 0.85, 1.15 - BETWEEN_THE_AXLES);
 const FLOOR: Vec3 = Vec3::new(0.0, 0.715, 1.755 - BETWEEN_THE_AXLES);
 /// The walls of a box hold most of what a loose load does.
 const BETWEEN_WALLS: f32 = 0.15;
+/// Most luggage is about this long or longer, in metres.
+const LONG: f32 = 0.7;
 /// How far a loose load leans, in radians, and how far it swings while the bike rolls.
 const LEANS: f32 = 0.2;
 const SWINGS: f32 = 0.03;
@@ -103,7 +106,7 @@ fn show_piles(
                 continue;
             }
             let look = known.painted(Drawn::Thing(piece, number, fine), &mut meshes, &paint);
-            body.with_child((look, place));
+            body.with_child((look, place, Small::luggage(LONG)));
         }
     }
 }

@@ -206,6 +206,9 @@ impl Look {
         }
         if self != self.plain() {
             let reach = super::detailed::REACH;
+            let nearer = super::detailed::WHOLE_ON_MEDIUM;
+            let whole = if level == Level::Medium { nearer } else { reach.whole };
+            let reach = Reach { whole, ..reach };
             if !self.plain().is_textured() {
                 return reach;
             }

@@ -175,26 +175,26 @@ pub(super) fn wear_the_right_copy(
         if body.is_fine != fine.is_some() {
             body.is_fine = fine.is_some();
         }
-        let next = if fine.is_some() {
-            fine
-        } else if body.model.has_a_light_copy() {
-            let light = if level.is_light() {
-                Some(body.whole.clone())
-            } else if is_far(level, mesh.0 != body.whole, distance) {
-                copies.mesh(&body, Cut::Light, assets)
-            } else {
-                None
-            };
-            light.map(|light| {
-                let was_welded = mesh.0 != light && mesh.0 != body.whole;
-                let welded = (body.part.is_none() && is_welded(level, was_welded, distance))
-                    .then(|| copies.weld(&light, &mut shapes))
-                    .flatten();
-                welded.unwrap_or(light)
-            })
-        } else {
+        let light = if fine.is_some() || body.model == Model::Driver {
             None
+        } else if level.is_light() {
+            Some(body.whole.clone())
+        } else if !is_far(level, mesh.0 != body.whole, distance) {
+            None
+        } else if body.model.has_a_light_copy() {
+            copies.mesh(&body, Cut::Light, assets)
+        } else {
+            // A cat has no light file, but it can lose points too.
+            Some(body.whole.clone())
         };
+        let light = light.map(|light| {
+            let was_welded = mesh.0 != light && mesh.0 != body.whole;
+            let welded = (body.part.is_none() && is_welded(level, was_welded, distance))
+                .then(|| copies.weld(&light, &mut shapes))
+                .flatten();
+            welded.unwrap_or(light)
+        });
+        let next = fine.or(light);
         let next = next.as_ref().unwrap_or(&body.whole);
         if mesh.0 != *next {
             mesh.0 = next.clone();

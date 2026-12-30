@@ -19,6 +19,9 @@ const STALLS: [&str; 2] = ["building-stall-food", "building-stall-cloth"];
 /// From how far the detailed models show. Beyond the first distance, a pixel is as wide as what the
 /// light copy leaves out.
 pub(super) const REACH: Reach = Reach { whole: 45.0, middle: 880.0 };
+/// The same first distance on the Medium level, which draws near its limit of triangles beside a row of
+/// detailed houses.
+pub(super) const WHOLE_ON_MEDIUM: f32 = 36.0;
 
 impl Look {
     /// The detailed model of a building in place of its plain one, on the level that shows it at every
