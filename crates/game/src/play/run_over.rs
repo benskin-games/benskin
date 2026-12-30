@@ -90,12 +90,10 @@ fn fall(
     }
 }
 
+type Lies = (Entity, &'static mut Floored, &'static mut LinearVelocity);
+
 /// He slides on the ground, gets up and walks again.
-fn lie_there(
-    mut commands: Commands,
-    time: Res<Time>,
-    walker: Option<Single<(Entity, &mut Floored, &mut LinearVelocity), With<OnFoot>>>,
-) {
+fn lie_there(mut commands: Commands, time: Res<Time>, walker: Option<Single<Lies, With<OnFoot>>>) {
     let Some(walker) = walker else { return };
     let (body, mut floored, mut velocity) = walker.into_inner();
     let slides = floored.thrown * Lying::slides(floored.seconds);
