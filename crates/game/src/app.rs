@@ -100,6 +100,8 @@ fn build_with<Store: TextStore>(store: impl Fn(&str) -> Store, graphics: WgpuSet
             render_creation: RenderCreation::Automatic(Box::new(graphics)),
             ..default()
         });
+    #[cfg(feature = "demo")]
+    let engine = engine.set(crate::play::one_thread::asked_threads());
     #[cfg(target_os = "linux")]
     let engine = crate::sound::loudspeaker::without_waiting(engine);
     app.add_plugins(engine);
@@ -161,6 +163,8 @@ fn build_with<Store: TextStore>(store: impl Fn(&str) -> Store, graphics: WgpuSet
     #[cfg(not(target_arch = "wasm32"))]
     app.add_plugins(crate::memory_parts::MemoryPartsPlugin::new(platform_store));
     crate::play::one_thread::prepare_drawing_on_one_thread_on_android(&mut app);
+    #[cfg(feature = "demo")]
+    crate::play::one_thread::prepare_drawing_on_few_threads(&mut app);
     app
 }
 

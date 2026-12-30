@@ -20,6 +20,10 @@ To check that the tool sees a slower game, compare a run with `--slow-ms 5` to o
 processor waits 5 ms in each frame. A slow graphics chip hides that wait. If you see no difference, add
 `--size 320x180` to both runs, so that the chip has little to draw.
 
+To see whether a computer rides faster when the engine splits less work between its cores, start a
+demo build with few threads: `BENSKIN_THREADS=few just demo place start`. Compare the numbers on the screen with
+those of a start without it.
+
 To measure another town, put its key before the command: `BENSKIN_MAP=mountain-town just bench`.
 
 To measure another scene, or the Android build, see

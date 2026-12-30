@@ -44,6 +44,32 @@ pub(crate) fn prepare_drawing_on_one_thread_on_android(app: &mut App) {
     }
 }
 
+/// Whether someone who measures a computer asked for few threads, as in `BENSKIN_THREADS=few`. On a
+/// cloud computer with 4 cores, the game's own work took about a sixth less that way. Nobody knows yet whether a real
+/// computer gains too.
+pub(crate) fn wants_few_threads() -> bool {
+    std::env::var("BENSKIN_THREADS").is_ok_and(|asked| asked == "few")
+}
+
+/// The threads of the engine: with few of them, it splits no work of a frame between cores.
+#[cfg(feature = "demo")]
+pub(crate) fn asked_threads() -> TaskPoolPlugin {
+    let mut threads = TaskPoolPlugin::default();
+    if wants_few_threads() {
+        threads.task_pool_options.compute.min_threads = 1;
+        threads.task_pool_options.compute.max_threads = 1;
+    }
+    threads
+}
+
+/// Keeps the preparation of the drawing on one thread, for whoever asked for few of them.
+#[cfg(feature = "demo")]
+pub(crate) fn prepare_drawing_on_few_threads(app: &mut App) {
+    if wants_few_threads() {
+        prepare_drawing_on_one_thread(app);
+    }
+}
+
 fn prepare_drawing_on_one_thread(app: &mut App) {
     let Some(drawing) = app.get_sub_app_mut(RenderApp) else { return };
     for (_, schedule) in drawing.world_mut().resource_mut::<Schedules>().iter_mut() {
