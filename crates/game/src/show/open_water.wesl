@@ -13,10 +13,14 @@ import bevy_pbr::render::{
     view_transformations::position_world_to_clip,
 };
 import benskin::show::street_water::{
-    beaten, blurred, glitter, hash, mirror_fits, mirror_place, mirrors, noise, overcast, sky_in, stirred, street_in, waves_reach,
+    beaten, blurred, glitter, hash, mirrors, noise, overcast, sky_in, stirred, street_in, waves_reach,
 };
 
 import benskin::show::eddies::{Eddies, behind_posts, fans_out, joins};
+import benskin::show::adrift::{LEAF_DRY, LEAF_GREEN, LEAVES_SEEN, leaves};
+import benskin::show::still_water::{
+    LAKE_DEEP, LAKE_MURKY, LAKE_SHALLOW, LAKE_TINT, breath, fits_far, is_lake, lake_waves, mirrored_far,
+};
 
 struct Surface {
     // How hard it rains, from 0 to 1.
@@ -32,7 +36,8 @@ struct Surface {
     // 1 when the picture of the mirror is there, else 0, and the height of the water it is for.
     mirrors: f32,
     level: f32,
-    unused: f32,
+    // 1 on a graphics card that pays for more, else 0.
+    rich: f32,
     eddies: Eddies,
 };
 
@@ -66,16 +71,9 @@ const SEA_DEEP: vec3<f32> = vec3<f32>(0.03, 0.075, 0.085);
 // above it, so one would see through it in clear water.
 const MURKY: f32 = 7.0;
 // The brown water also tints the sky in it.
-const TINT: vec3<f32> = vec3<f32>(0.78, 0.62, 0.42);
+const TINT: vec3<f32> = vec3<f32>(0.88, 0.79, 0.65);
 // A bubble of foam has a square this wide, in metres.
 const BUBBLE: f32 = 0.055;
-// A lane of leaves is this wide, and one leaf or none has this much of it, in metres.
-const LANE: f32 = 0.7;
-const LEAF_EVERY: f32 = 2.6;
-// Leaves are seen up to here, in metres.
-const LEAVES_SEEN: f32 = 26.0;
-const LEAF_GREEN: vec3<f32> = vec3<f32>(0.09, 0.14, 0.03);
-const LEAF_DRY: vec3<f32> = vec3<f32>(0.3, 0.17, 0.05);
 // The water of a brook carries less mud than the large river that it joins: its colour against the
 // one of the river.
 const BROOK: vec3<f32> = vec3<f32>(0.72, 0.95, 1.15);
@@ -143,7 +141,7 @@ fn rapids(place: vec4<f32>, seconds: f32) -> vec3<f32> {
 // Foam and mud on a river. `place` is how far along the river it is, and how far aside. Each lane of
 // water carries its own, so nothing is ever pulled apart. The first number is the foam, the second
 // one is how light the water is.
-fn carries(place: vec4<f32>, tip: vec2<f32>, seconds: f32) -> vec2<f32> {
+fn carries(place: vec4<f32>, tip: vec2<f32>, pixel: f32, seconds: f32) -> vec2<f32> {
     let way = vec2(drifted(place, seconds), place.y) + tip * 0.4;
     let mud = noise(way * vec2(0.07, 0.5)).x * 0.6 + noise(way * vec2(0.23, 1.7) + 9.0).x * 0.4;
     // Foam gathers in thin lines where fast water passes slow water. It is made of bubbles.
@@ -161,31 +159,8 @@ fn carries(place: vec4<f32>, tip: vec2<f32>, seconds: f32) -> vec2<f32> {
     let bubble = (1.0 - smoothstep(0.2, 0.34, from_it / wide)) * step(one.x, thick * 0.42);
     // The film between them has holes, or it would look like paint on a road.
     let film = thick * smoothstep(0.3, 0.7, noise(way * vec2(1.1, 5.0) + 13.0).x);
-    let foam = mix(max(bubble * 0.8, film * 0.3), film * 0.4, smoothstep(0.25, 0.8, fwidth(square.y) + fwidth(square.x) * 0.3));
+    let foam = mix(max(bubble * 0.8, film * 0.3), film * 0.4, smoothstep(0.25, 0.8, pixel / BUBBLE));
     return vec2(foam, mud);
-}
-
-// Leaves that float down a river: their share of the pixel, and which colour they have.
-fn leaves(place: vec4<f32>, seconds: f32) -> vec2<f32> {
-    let lane = floor(place.y / LANE);
-    let own = hash(vec2(lane, 3.7));
-    // The whole lane goes at one speed.
-    let steady = mix(FLOWS.x, FLOWS.y, place.w) * (0.55 + 0.35 * own.x);
-    let way = (place.x - steady * seconds) / LEAF_EVERY + own.y * 40.0;
-    let one = hash(vec2(floor(way), lane));
-    if one.x > 0.4 || abs(place.z) > 0.92 {
-        return vec2(0.0);
-    }
-    let from_it = vec2(
-        (fract(way) - 0.2 - 0.6 * one.y) * LEAF_EVERY,
-        (fract(place.y / LANE) - 0.3 - 0.4 * one.z) * LANE,
-    );
-    let turn = one.y * 40.0 + seconds * (one.z - 0.5) * 0.5;
-    let ahead = vec2(cos(turn), sin(turn));
-    let lies = vec2(dot(from_it, ahead), dot(from_it, vec2(-ahead.y, ahead.x)));
-    let size = 0.05 + 0.07 * one.z;
-    let round = length(lies * vec2(1.0, 2.3)) / size;
-    return vec2(1.0 - smoothstep(0.8, 1.0, round), one.y);
 }
 
 // The long waves of the sea. They come from far out, along z, and get steeper near the beach.
@@ -212,9 +187,9 @@ fn surf(at: vec2<f32>, out: f32, seconds: f32) -> f32 {
     return clamp((front * grain + lace * 0.7) * breaks, 0.0, 1.0);
 }
 
-// How much higher than usual the water is, `out` metres from the beach.
-fn risen(out: f32) -> f32 {
-    return surface.eddies.flood.x * (1.0 - smoothstep(AT_SEA.x, AT_SEA.y, out));
+// How much higher than usual the water is, `out` metres from the beach. A lake never rises.
+fn risen(out: f32, share: f32) -> f32 {
+    return surface.eddies.flood.x * (1.0 - is_lake(share)) * (1.0 - smoothstep(AT_SEA.x, AT_SEA.y, out));
 }
 
 @vertex
@@ -225,7 +200,7 @@ fn vertex(packed: Vertex) -> VertexOutput {
     out.world_position = mesh_functions::mesh_position_local_to_world(to_world, vec4(corner.position, 1.0));
     let is_copy = corner.color.w > COPY - 0.5;
     if !is_copy {
-        out.world_position.y += risen(corner.uv.y);
+        out.world_position.y += risen(corner.uv.y, corner.color.z);
     }
     out.position = position_world_to_clip(out.world_position.xyz);
     out.world_normal = mesh_functions::mesh_normal_local_to_world(corner.normal, packed.instance_index);
@@ -257,7 +232,9 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     // flows.
     let out = in.uv.y;
     let salt = smoothstep(AT_SEA.x, AT_SEA.y, out);
-    let bed = in.uv.x + risen(out);
+    let bed = in.uv.x + risen(out, in.color.z);
+    let lake = is_lake(in.color.z);
+    let pixel = max(length(dpdx(place)), length(dpdy(place)));
     // Each wave runs up the sand and back.
     let run = salt * (0.09 * sin(seconds * COMES * 6.2831853 + noise(place * 0.06).x * 9.0) - 0.05);
     let bays = noise(place * 0.55 + 5.0).x * 0.55 + noise(place * 1.7).x * 0.3 + noise(place * 6.1).x * 0.15;
@@ -284,7 +261,9 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
         // Water boils up from the bed in smooth patches. Between them, fast water is rough.
         let smooth_here = noise(vec2(drifted(in.color, flowed), in.color.y) * vec2(0.22, 0.45) + 17.0).x;
         let rough = mix(0.03, mix(0.07, 0.17, wild), smoothstep(0.35, 0.65, smooth_here) * length(in.uv_b));
-        tip = carried(place, flow, wild, seconds) * mix(rough, 0.085, salt) * (1.0 + 0.7 * surface.wind) * near;
+        if lake < 1.0 {
+            tip = carried(place, flow, wild, seconds) * mix(rough, 0.085, salt) * (1.0 + 0.7 * surface.wind) * near;
+        }
         if wild > 0.05 && salt < 1.0 {
             let rushes = rapids(in.color, flowed) * (1.0 - salt);
             let ahead = normalize(in.uv_b + vec2(1e-5, 0.0));
@@ -314,6 +293,13 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
         // The thin water that runs up the sand is white at its edge.
         foam = max(foam, salt * (1.0 - smoothstep(0.015, 0.06, depth)) * 0.75);
     }
+    // What the wind does to a lake, and how rough that is beyond what one sees.
+    var rough_far = 0.0;
+    if lake > 0.0 {
+        let waves = lake_waves(place, seconds, breath(place, seconds, surface.wind), pixel);
+        tip += waves.xy * lake;
+        rough_far = waves.z * lake;
+    }
     tip *= smoothstep(0.0, 0.25, depth);
     tip += pushed.xy;
     // What moves in the water leaves foam for a moment.
@@ -326,7 +312,10 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     let way = depth / max(eye.y, 0.3);
     let drift = noise(place * vec2(0.35, 0.22) + tip * 2.0 - in.uv_b * 0.2 * seconds).x;
     // Clouds of mud draw long streaks along the river.
-    let carried_here = carries(in.color, tip, flowed);
+    var carried_here = vec2(0.0, 0.5);
+    if lake < 1.0 {
+        carried_here = mix(carries(in.color, tip, pixel, flowed), carried_here, lake);
+    }
     let streaks = carried_here.y;
     let calm = mix(RIVER_SHALLOW, RIVER_DEEP, smoothstep(0.1, 1.6, depth + (streaks - 0.5) * 1.6));
     let river = mix(calm, RIVER_IN_FLOOD, 0.7 * surface.eddies.flood.w)
@@ -334,11 +323,14 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     let joined = joins(surface.eddies, place, in.color, pace, flowed);
     let two_rivers = mix(river, river * BROOK, joined.x * (1.0 - surface.eddies.flood.w));
     turned = max(turned, joined.y * near);
+    // The mirror brings light of its own, so calm brown water is darker.
+    let dark = mix(0.55, 1.0, max(wild, surface.eddies.flood.w));
+    let still = mix(LAKE_SHALLOW, LAKE_DEEP, smoothstep(0.1, 1.5, depth)) * (0.9 + 0.2 * drift);
     let sea = mix(SEA_SHALLOW, SEA_DEEP, smoothstep(0.3, 3.2, depth + (drift - 0.5) * 0.8));
     // The brown water of a river goes on into the sea.
-    let own = mix(two_rivers, sea, smoothstep(0.3, 0.75, salt + (drift - 0.5) * 0.4) * (1.0 - 0.9 * fan.x));
+    let own = mix(mix(two_rivers * dark, still, lake), sea, smoothstep(0.3, 0.75, salt + (drift - 0.5) * 0.4) * (1.0 - 0.9 * fan.x));
     let clear = salt * (1.0 - fan.x);
-    let thick = 1.0 - exp(-way * mix(MURKY, 1.1, clear));
+    let thick = 1.0 - exp(-way * mix(mix(MURKY, LAKE_MURKY, lake), 1.1, clear));
     var colour = mix(own, FOAM, foam);
     let floats = carried_here.x * (1.0 - 0.8 * wild) * (1.0 - salt) * smoothstep(0.02, 0.2, depth) * (1.0 - smoothstep(40.0, 130.0, far));
     colour = mix(colour, FOAM_ON_MUD, floats * 0.7);
@@ -350,7 +342,7 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     colour = mix(colour, FOAM_ON_MUD, turns * 0.8);
     foam = max(foam, turns * 0.7);
     if surface.fine > 0.5 && far < LEAVES_SEEN && salt < 0.5 {
-        let leaf = leaves(in.color, flowed);
+        let leaf = leaves(in.color, pace, flowed);
         let shown = leaf.x * smoothstep(0.03, 0.08, depth) * (1.0 - smoothstep(0.6, 1.0, far / LEAVES_SEEN));
         colour = mix(colour, mix(LEAF_GREEN, LEAF_DRY, smoothstep(0.35, 0.5, leaf.y * 2.5)), shown);
         foam = max(foam, shown);
@@ -358,17 +350,20 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     pbr_input.material.base_color = vec4(colour, 1.0);
     pbr_input.material.perceptual_roughness = mix(pbr_input.material.perceptual_roughness, 0.9, foam);
     // Mud in the water makes it dull, so a river shows its own colour more than the sky.
-    pbr_input.material.reflectance *= mix(0.45, 1.0, clear);
+    pbr_input.material.reflectance *= mix(0.3, 1.0, clear);
     pbr_input.material.perceptual_roughness = mix(max(pbr_input.material.perceptual_roughness, 0.34),
-        pbr_input.material.perceptual_roughness, salt);
+        pbr_input.material.perceptual_roughness, max(salt, lake));
     var out_color: FragmentOutput;
 @if(DULL)
     out_color.color = glossy_light(pbr_input);
 @if(!DULL)
     out_color.color = apply_pbr_lighting(pbr_input);
 
-    let mirror = mirrors(dot(pbr_input.N, eye)) * (1.0 - 0.85 * foam) * smoothstep(0.0, 0.12, depth)
-        * mix(0.2, 0.62, salt * (1.0 - 0.6 * fan.x));
+    // Rough water never lies quite flat to the eye. A calm river mirrors more than a wild one.
+    var mirror = mirrors(dot(pbr_input.N, eye) + 0.8 * rough_far) * (1.0 - 0.85 * foam) * smoothstep(0.0, 0.12, depth)
+        * mix(mix(mix(0.85, 0.3, wild), 0.95, lake), 0.62, salt * (1.0 - 0.6 * fan.x));
+@if(DULL)
+    mirror *= mix(0.75, 1.0, salt);
     let ray = reflect(-eye, pbr_input.N);
     var above = sky_in(ray);
     // Trees and houses stand on both sides of a river, and only the sky over the sea.
@@ -376,17 +371,18 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
         above = street_in(ray);
     }
     if surface.mirrors > 0.5 {
-        let picture = textureSampleLevel(
-            mirror_picture, mirror_sampler, mirror_place(in.position.xy, tip, far), 0.0,
-        ).rgb;
-        let fits = mirror_fits(in.world_position.y, surface.level, far) * (1.0 - 0.7 * salt);
+        let picture = mirrored_far(mirror_picture, mirror_sampler, in.position.xy, tip, rough_far, surface.rich);
+        let fits = fits_far(in.world_position.y, surface.level, far) * (1.0 - 0.7 * salt);
         above = mix(above * overcast(ray, far), picture, fits);
     } else {
         above *= overcast(ray, far);
     }
+@if(DULL)
+    // Without a picture, the pale light of the horizon would make all of it white.
+    above *= mix(vec3(0.5, 0.63, 0.72), vec3(1.0), salt);
     above = blurred(above, surface.rain, far);
     // The sea lies wide open: its light changes less from one wave to the next.
-    let shine = above * mix(TINT, vec3(1.0), clear) * mix(glitter(eye, pbr_input.N, ray), 1.0, 0.45 * salt);
+    let shine = above * mix(mix(TINT, LAKE_TINT, lake), vec3(1.0), clear) * mix(glitter(eye, pbr_input.N, ray), 1.0, max(0.45 * salt, 0.75 * lake));
     // One sees the bed through what is left.
     let covers = 1.0 - (1.0 - max(thick, foam)) * (1.0 - mirror);
     let seen = out_color.color.rgb * (1.0 - mirror) + shine * mirror / max(covers, 0.05);

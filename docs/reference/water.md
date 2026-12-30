@@ -74,6 +74,21 @@ the two meet. `Waters::mouths` finds each mouth.
 Without rain, all water is 0.8 m under the ground beside it. On level ground it is level too, and one mirror shows
 the houses in it.
 
+## What the water mirrors
+
+`show/still_water.wesl` draws the water of a lake: wind that wrinkles it in patches, and a mirror that reaches far.
+A calm river has the same mirror. The less steeply one looks at the water, the more it mirrors. Close to the player,
+one sees its own brown colour.
+
+| Level | What the mirror shows | Where it looks for water |
+|---|---|---|
+| Least and Light | Only the light of the sky | Nowhere |
+| Medium, and high on a phone | Simple copies of near houses | Straight ahead, up to 22 m |
+| High on a computer | Houses up to 320 m away, and boardwalks | Ahead and to both sides, up to 50 m |
+
+`show/mirror/open.rs` finds the water, and a lake comes before a puddle on its shore. A lake never rises
+after rain, so its boats stay afloat.
+
 ## Water on a slope
 
 On a hill or a [land](map.md#land), water, banks and bridges lie on the ground and lean with it

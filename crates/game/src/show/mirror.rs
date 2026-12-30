@@ -3,7 +3,6 @@
 
 use std::any::TypeId;
 
-use benskin_sim::water::LEVEL;
 use bevy::{
     camera::{
         RenderTarget,
@@ -35,6 +34,10 @@ use crate::{
     weather::Wetness,
 };
 
+mod open;
+
+use open::open_water;
+
 /// The layers that the player sees. The water mirrors only the first.
 const SEEN: [usize; 2] = [0, 1];
 /// The layer that only the water shows.
@@ -50,6 +53,9 @@ const WIDEST: f32 = 1280.0;
 /// The water moves, so nobody sees a small or distant thing in it. This is the smallest size that
 /// counts, as a share of the distance: a person shows up to 20 m away, and a house up to 100 m.
 const SMALLEST: f32 = 0.05;
+/// Open water is level and wide, so it shows a row of houses far away: the smallest size that counts for a
+/// part of the town, where the level pays for it.
+const SMALLEST_OVER_WATER: f32 = 0.018;
 /// The picture around the player is this much coarser, so things must be this much larger in it.
 const COARSER: f32 = 2.0;
 /// The driver looks into the mirrors of the bike for whoever follows, so smaller things count there: a
@@ -109,6 +115,8 @@ pub(crate) struct Mirror {
     pub(crate) level: Option<f32>,
     /// Whether the level pays for it.
     pub(crate) is_on: bool,
+    /// Whether the picture is for a river, a lake or the sea.
+    pub(crate) is_open: bool,
     /// Whether simple copies take the place of large things, to save triangles.
     pub(crate) shows_copies: bool,
 }
@@ -213,26 +221,6 @@ fn level_ahead<'a>(
         .map(|(_, level)| level)
 }
 
-/// How far ahead of the camera to look for a river or the sea, in metres.
-const RIVER_AHEAD: [f32; 4] = [4.0, 9.0, 15.0, 22.0];
-
-/// The mirror follows a river that rises in steps of so many metres.
-const RISES_BY: f32 = 0.02;
-
-/// The height of the rivers and of the sea, when the camera looks at one that is near.
-fn river_ahead(camera: &Transform, rivers: &RiverLevel) -> Option<f32> {
-    let (from, ahead) = (camera.translation.xz(), camera.forward().xz().normalize_or_zero());
-    let mut places = RIVER_AHEAD.into_iter().map(|metres| from + ahead * metres);
-    let at = places.find(|&at| rivers.depth(at) > 0.0)?;
-    if rivers.runs_down(at) {
-        return None;
-    }
-    let level = rivers.surface(at);
-    // It rises in small steps, because each new height costs an upload.
-    let level = LEVEL + ((level - LEVEL) / RISES_BY).round() * RISES_BY;
-    (camera.translation.y > level).then_some(level)
-}
-
 /// The height of the street ahead of the camera while water stands in its ruts. It changes in small
 /// steps, because each new height costs an upload.
 fn flooded(camera: &Transform, wetness: Option<&Wetness>, shape: Option<&Shape>) -> Option<f32> {
@@ -278,19 +266,24 @@ fn look_up(
     let seen = match eye.single() {
         Ok((eye, Projection::Perspective(lens))) if draws => {
             let street = || flooded(eye, wetness.as_deref(), shape.as_deref());
-            let river = || river_ahead(eye, &rivers);
-            level_ahead(eye, water)
-                .or_else(river)
-                .or_else(street)
-                .map(|level| (level, mirrored(eye, lens, level)))
+            let open = open_water(eye, &rivers, !mirror.shows_copies);
+            // A puddle on the shore must not take the houses out of a whole lake.
+            let puddle = || level_ahead(eye, water).map(|level| (level, false));
+            open.filter(|open| open.is_lake)
+                .map(|lake| (lake.level, true))
+                .or_else(puddle)
+                .or_else(|| open.map(|river| (river.level, true)))
+                .or_else(|| street().map(|level| (level, false)))
+                .map(|(level, is_open)| (level, is_open, mirrored(eye, lens, level)))
         }
         _ => None,
     };
-    mirror.level = seen.as_ref().map(|(level, _)| *level);
+    mirror.level = seen.as_ref().map(|(level, ..)| *level);
+    mirror.is_open = seen.as_ref().is_some_and(|(_, is_open, _)| *is_open);
     if camera.is_active != seen.is_some() {
         camera.is_active = seen.is_some();
     }
-    if let Some((_, (next, lens))) = seen {
+    if let Some((.., (next, lens))) = seen {
         *place = next;
         *projection = Projection::Perspective(lens);
     }
@@ -338,12 +331,15 @@ fn save_triangles(
                 let distance = middle.distance(camera.translation());
                 // A part of the town is wide and, on a slope, much higher than its houses. The height
                 // of the houses counts, from the nearest one.
-                let (size, distance) = if is_far || tallest.is_some() {
+                let is_part = is_far || tallest.is_some();
+                let (size, distance) = if is_part {
                     let height = tallest.map_or(2.0 * bounds.half_extents.y, |it| it.0);
                     (height, to_the_box(place, bounds, camera.translation()))
                 } else {
                     (size, distance)
                 };
+                let is_over_water = is_part && !is_inside && mirror.is_open && !mirror.shows_copies;
+                let finer = if is_over_water { SMALLEST / SMALLEST_OVER_WATER } else { 1.0 };
                 let has_another = if mirror.shows_copies { has_a_copy } else { is_copy };
                 let is_in_the_way = is_inside && is_the_player(size, distance);
                 // The water never shows the forest. A single tree without it, as simple as a copy
@@ -352,7 +348,7 @@ fn save_triangles(
                 !has_another
                     && !is_in_the_way
                     && !is_a_stain
-                    && is_worth_it(size / coarser, distance)
+                    && is_worth_it(size * finer / coarser, distance)
             })
         });
     }
