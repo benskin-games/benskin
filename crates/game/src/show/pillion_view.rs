@@ -18,7 +18,8 @@ const GETS_ON: f32 = 0.6;
 struct OnTheSeat(f32);
 
 /// Shows the clients of the other riders on their bikes. It needs `PassengerViewPlugin`.
-pub(crate) struct PillionViewPlugin;
+#[derive(Debug, Clone, Copy, Default)]
+pub struct PillionViewPlugin;
 
 impl Plugin for PillionViewPlugin {
     fn build(&self, app: &mut App) {
