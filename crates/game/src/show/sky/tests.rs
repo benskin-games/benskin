@@ -256,7 +256,7 @@ fn only_a_strong_sun_on_a_tier_with_shadows_casts_shadows() {
 fn shadows_stay_near_the_player_and_reach_further_on_a_strong_computer() {
     for (platform, key, cascades, furthest) in [
         (Platform::Phone, KeyCode::Digit2, 2, SHADOW_DISTANCE),
-        (Platform::Phone, KeyCode::Digit3, 4, 50.0),
+        (Platform::Phone, KeyCode::Digit3, 2, SHADOW_DISTANCE),
         (Platform::Computer, KeyCode::Digit3, 4, 150.0),
     ] {
         let mut app = street_with_tiers(Weather::StrongSun, platform);

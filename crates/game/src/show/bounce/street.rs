@@ -1,9 +1,8 @@
-//! From `Level::Strong` up, smooth things mirror the real street: a small camera next to the player
+//! On a computer, from `Level::Strong` up, smooth things mirror the real street: a small camera next to the player
 //! draws one side of the picture at a time, all around.
 //!
 //! The soft copies for rough things stay painted.
 
-use benskin_sim::quality::Level;
 use bevy::{
     camera::{RenderTarget, visibility::RenderLayers},
     core_pipeline::tonemapping::{DebandDither, Tonemapping},
@@ -21,11 +20,7 @@ use super::{
     shiny::{self, FORMAT, SIDE},
 };
 use crate::{
-    mirror::Eye,
-    on_foot::Player,
-    quality::{self, QualityChoice},
-    sky::StreetLight,
-    travel::Stays,
+    mirror::Eye, on_foot::Player, quality::QualityChoice, sky::StreetLight, travel::Stays,
 };
 
 /// How high above the player's middle the camera is, in metres: about where the tank and the glass
@@ -141,7 +136,7 @@ fn look_around(
     mut camera: Query<(&mut Transform, &mut Camera), Around>,
 ) {
     let (Some(bounce), Some(mut images)) = (bounce, images) else { return };
-    let is_on = quality::now(tier) >= Level::Strong && !eye.is_empty();
+    let is_on = tier.is_some_and(|tier| tier.mirrors_the_street()) && !eye.is_empty();
     let Ok((mut place, mut camera)) = camera.single_mut() else {
         if is_on && is_possible(chip.as_deref()) {
             let wide = SIDE * FINER;
