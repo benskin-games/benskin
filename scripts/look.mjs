@@ -5,7 +5,7 @@
 //        [--against <folder>] [--out <folder>]
 
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
+import { closeSync, existsSync, mkdirSync, openSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -61,14 +61,25 @@ ${rows.join("\n")}
 `;
 }
 
+/** The errors in what the game wrote. A shader that does not compile leaves its effect out, and the picture looks fine. */
+export function errorsIn(log) {
+  const lines = log.replaceAll(/\x1b\[\d+m/g, "").split("\n");
+  const found = lines.flatMap((line, at) => (/\bERROR\b/.test(line) ? [`${line.replace(/^.*?\bERROR\b\s*/, "")} ${lines[at + 1] ?? ""}`.trim()] : []));
+  return [...new Set(found)];
+}
+
 function main() {
   const options = read(process.argv.slice(2));
   const out = resolve(options.out ?? join(ROOT, "target/look", options.branch?.replaceAll(/[^\w.-]/g, "-") ?? "here"));
   mkdirSync(out, { recursive: true });
-  const failed = [];
+  const [failed, errors] = [[], new Set()];
   for (const { file, words } of plan(options, out)) {
-    console.log(`Taking ${file}`);
-    const { status } = spawnSync("node", [join(ROOT, "scripts/demo.mjs"), ...words], { cwd: ROOT, stdio: "inherit" });
+    const log = join(out, file.replace(".png", ".log"));
+    console.log(`Taking ${file}. What the game writes is in ${log}`);
+    const into = openSync(log, "w");
+    const { status } = spawnSync("node", [join(ROOT, "scripts/demo.mjs"), ...words], { cwd: ROOT, stdio: ["inherit", into, into] });
+    closeSync(into);
+    for (const error of errorsIn(readFileSync(log, "utf8"))) errors.add(error);
     if (status !== 0 || !existsSync(join(out, file))) failed.push(file);
   }
   if (options.against) {
@@ -79,6 +90,7 @@ function main() {
     console.log(`Compare them in ${join(out, "compare.html")}`);
   }
   if (failed.length > 0) throw new Error(`No picture of ${failed.join(", ")}`);
+  if (errors.size > 0) throw new Error(`The game reported errors, so an effect may be missing:\n${[...errors].join("\n")}`);
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {

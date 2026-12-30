@@ -23,8 +23,8 @@ use crate::{mirror::Eye, quality::QualityChoice, sky::StreetLight};
 mod draw;
 
 /// How strong the light spreads by day and at night. By day the eye is used to bright things.
-const BY_DAY: f32 = 0.35;
-const AT_NIGHT: f32 = 1.6;
+const BY_DAY: f32 = 0.2;
+const AT_NIGHT: f32 = 0.8;
 
 /// The camera of the player, while bright things shine over their edges.
 #[derive(Component, ExtractComponent, Debug, Clone, Copy, PartialEq)]

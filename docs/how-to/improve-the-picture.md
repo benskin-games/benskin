@@ -4,6 +4,8 @@ Each round makes one part of the picture better, and ends in one small pull requ
 
 1. **Look.** Run `just look`. It takes the same 8 scenes on `low`, `medium` and `high`, and saves them in
    `target/look/here`. On a computer with a graphics card, a picture takes less than a minute.
+   It ends with an error when the game reports one: a broken shader leaves its effect out without a sign in
+   the picture.
 2. **Pick.** Find the weakest thing in these pictures. Compare it with the column "Missing" of
    [the picture on a computer](../reference/pc-graphics.md). Prefer what also helps `low`, but `low` has no
    time to spare: there, a new effect needs a saving that pays for it.
