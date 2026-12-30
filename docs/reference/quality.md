@@ -21,7 +21,7 @@ things are there and the graphics chip is ready to draw them. The chip gets 30 s
 | Least | off | off | 1024 | 1 | - | 1 | 1 | 1 | 60 | 80 | 4 |
 | Light | off | off | 1024 | 1 | - | 2 | 2 | 2 | 100 | 150 | 4 |
 | Medium | 2 samples | under a strong sun, and in the evening | 2048 | 2 | 25 m | 4 | 6 | 5 | 170 | 250 | 8 |
-| Strong | 4 samples | under a strong sun, and in the evening | 4096 | 4 | 50 m | 6 | 10 | 7 | 260 | 400 | 14 |
+| Strong | 4 samples | on every dry day | 4096 | 4, or 2 without a strong sun | 50 m | 6 | 10 | 7 | 260 | 400 | 14 |
 | Full | 4 samples | on every dry day | 4096 | 4, or 2 without a strong sun | 150 m, or 60 m without a strong sun | 10 | 16 | 8 | 380 | 600 | 24 |
 
 The `high` tier of a phone draws Strong with the anti-aliasing and the sharp shadows of Medium.
@@ -68,18 +68,31 @@ player went 40 m.
 It holds what stands still. People, vehicles that drive and the bike cast no shade in it, and take none.
 White clouds make the shade paler, and the clouds of the rain leave none.
 
-The column "Shadows" above is about the sharp shadows of the engine, near the player. On Full they fall on
+The column "Shadows" above is about the sharp shadows of the engine, near the player. On Strong and Full they fall on
 every dry day, also from people, vehicles and cables. The soft shade steps back for them near the player,
 and takes over again near the end of their reach.
 
 ## The soft shade where things meet
 
-Little light reaches the ground under a table, the corner of two walls, or the earth around a foot. Full
-darkens such places: `show/folds.rs`. It reads how far away each pixel is, so it draws nothing a second
-time and costs the processor nothing. No other level has it.
+Little light reaches the ground under a table, the corner of two walls, or the earth around a foot. The
+`medium` and `high` tiers of a computer darken such places: `show/folds.rs`. It reads how far away each pixel is, so it draws nothing a second
+time and costs the processor nothing. The `low` tier has no
+time for it, because it must run on weak computers. A phone does not have it either.
+
+| Tier of a computer | Directions for each pixel | Steps in each | Fades out between |
+|---|---|---|---|
+| `medium` | 2 | 3 | 35 m and 70 m |
+| `high` | 3 | 5 | 70 m and 140 m |
 
 The engine joins the 4 edge samples of each pixel after every pass. `show/folds/opaque.rs` paints what hides
 things behind it, and leaves this join to the last pass. The picture stays the same.
+
+## Bright things shine over their edges
+
+On `medium` and `high` on a computer, bright things spread some of their light over what is beside them:
+`show/bloom.rs`. Such things are a lit window, a lamp on a wet road, or the sun on chrome. It takes what is
+nearly white in the finished picture, and blurs it in 5 steps. By day it is weak, because the eye is used to
+the light. It adds no triangle.
 
 ## The light on leaves and grass
 

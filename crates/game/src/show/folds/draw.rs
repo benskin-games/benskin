@@ -65,6 +65,7 @@ enum Pass {
 pub(super) struct Key {
     pass: Pass,
     samples: u32,
+    is_quick: bool,
 }
 
 /// The pipelines of one camera, in the order of the passes.
@@ -104,7 +105,7 @@ pub(super) fn prepare_the_pipelines(
 impl SpecializedRenderPipeline for Passes {
     type Key = Key;
 
-    fn specialize(&self, Key { pass, samples }: Key) -> RenderPipelineDescriptor {
+    fn specialize(&self, Key { pass, samples, is_quick }: Key) -> RenderPipelineDescriptor {
         // The light that is there, times what the shader says.
         let times = BlendState {
             color: BlendComponent {
@@ -126,6 +127,7 @@ impl SpecializedRenderPipeline for Passes {
         };
         let onto_the_picture = matches!(pass, Pass::Darken(_));
         let has_many = (samples > 1).then(|| "MANY_SAMPLES".into());
+        let quick = is_quick.then(|| "QUICK".into());
         RenderPipelineDescriptor {
             label: Some(format!("folds: {entry}").into()),
             layout: vec![self.reads(samples).clone()],
@@ -136,7 +138,7 @@ impl SpecializedRenderPipeline for Passes {
             },
             fragment: Some(FragmentState {
                 shader: self.shader.clone(),
-                shader_defs: has_many.into_iter().collect(),
+                shader_defs: has_many.into_iter().chain(quick).collect(),
                 entry_point: Some(entry.into()),
                 targets: vec![Some(ColorTargetState {
                     format,
@@ -155,13 +157,13 @@ pub(super) fn choose_the_pipelines(
     cache: Res<PipelineCache>,
     passes: Res<Passes>,
     mut pipelines: ResMut<SpecializedRenderPipelines<Passes>>,
-    cameras: Query<(Entity, &ExtractedView, &Msaa), With<Folds>>,
+    cameras: Query<(Entity, &ExtractedView, &Msaa, &Folds)>,
 ) {
-    for (camera, view, msaa) in &cameras {
-        let samples = msaa.samples();
+    for (camera, view, msaa, folds) in &cameras {
+        let (samples, is_quick) = (msaa.samples(), folds.is_quick);
         let chosen =
             [Pass::Distance, Pass::Measure, Pass::Smooth, Pass::Darken(view.target_format)]
-                .map(|pass| pipelines.specialize(&cache, &passes, Key { pass, samples }));
+                .map(|pass| pipelines.specialize(&cache, &passes, Key { pass, samples, is_quick }));
         commands.entity(camera).insert(Chosen(chosen));
     }
 }

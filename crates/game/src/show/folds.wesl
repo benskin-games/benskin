@@ -21,13 +21,22 @@ const REACH: f32 = 1.6;
 // From very close, that would be the whole picture. It never is more than this share of its height.
 const WIDEST: f32 = 0.22;
 // In so many directions, and so many steps along each, to both sides.
+@if(QUICK)
+const SLICES: i32 = 2;
+@else
 const SLICES: i32 = 3;
+@if(QUICK)
+const STEPS: i32 = 3;
+@else
 const STEPS: i32 = 5;
 // One pixel of the small pictures stands for so many of the whole one, in each direction.
 const COARSE: i32 = 2;
 // How dark the deepest fold gets: the light of the sun and of lamps reaches in too.
 const STRENGTH: f32 = 0.85;
 // The shade fades out between these distances from the camera, in metres.
+@if(QUICK)
+const FADES: vec2<f32> = vec2(35.0, 70.0);
+@else
 const FADES: vec2<f32> = vec2(70.0, 140.0);
 // Farther than anything, for the sky.
 const SKY: f32 = 30000.0;

@@ -1,7 +1,7 @@
-//! The sharp shadows of the highest level, and where the soft shade of the sun map takes over.
+//! The sharp shadows of ordinary days, and where the soft shade of the sun map takes over.
 
 use super::*;
-use benskin_sim::quality::Level;
+use benskin_sim::quality::Quality;
 
 fn sun_after(key: KeyCode, weather: Weather) -> App {
     let mut app = street_with_tiers(weather, Platform::Computer);
@@ -19,8 +19,9 @@ fn reach(app: &mut App) -> f32 {
 }
 
 #[test]
-fn the_sun_of_every_dry_day_casts_shadows_on_the_highest_level() {
-    for (key, expected) in [(KeyCode::Digit2, false), (KeyCode::Digit3, true)] {
+fn the_sun_of_every_dry_day_casts_shadows_from_medium_up() {
+    let keys = [(KeyCode::Digit1, false), (KeyCode::Digit2, true), (KeyCode::Digit3, true)];
+    for (key, expected) in keys {
         let mut app = sun_after(key, Weather::Dry);
         assert_eq!(casts_shadows(&mut app), expected, "{key:?}");
     }
@@ -34,19 +35,19 @@ fn shadows_reach_less_far_without_a_strong_sun() {
     }
 }
 
-/// The shader knows the highest level only by how far its shadows reach.
+/// The shader knows these levels only by how far its shadows reach.
 #[test]
-fn the_soft_shade_steps_back_on_the_highest_level_only() {
+fn the_soft_shade_steps_back_where_sharp_shadows_fall_every_day() {
     let shader = include_str!("../../sun_map.wesl");
     let far = shader.split("const FAR_REACHING: f32 = ").nth(1).unwrap().split(';').next().unwrap();
     let far: u16 = far.trim_end_matches(".0").parse().unwrap();
-    for level in Level::ALL {
-        let settings = level.settings();
+    let on = |platform| Quality::ALL.map(|tier| QualityChoice { tier, platform }.settings());
+    for settings in [on(Platform::Computer), on(Platform::Phone)].concat() {
         match settings.everyday_shadow_distance {
             Some(everyday) => {
-                assert!(everyday > far && settings.shadow_distance > far, "{level:?}")
+                assert!(everyday > far && settings.shadow_distance > far, "{settings:?}")
             }
-            None => assert!(settings.shadow_distance <= far, "{level:?}"),
+            None => assert!(settings.shadow_distance <= far, "{settings:?}"),
         }
     }
 }
