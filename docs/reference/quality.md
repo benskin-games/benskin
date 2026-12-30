@@ -24,6 +24,8 @@ things are there and the graphics chip is ready to draw them. The chip gets 30 s
 | Strong | 4 samples | under a strong sun, and in the evening | 4096 | 4 | 50 m | 6 | 10 | 7 | 260 | 400 | 14 |
 | Full | 4 samples | on every dry day | 4096 | 4, or 2 without a strong sun | 150 m, or 60 m without a strong sun | 10 | 16 | 8 | 380 | 600 | 24 |
 
+The `high` tier of a phone draws Strong with the anti-aliasing and the sharp shadows of Medium.
+
 Some graphics chips do not offer 2 samples: Medium then turns
 anti-aliasing off. Where a chip does not offer 8, Full takes 4.
 
@@ -36,7 +38,7 @@ keep all pixels of the screen.
 | Tier of a phone | The short side of the picture |
 |---|---|
 | `low`, `medium` | 720 pixels at most |
-| `high` | All of them |
+| `high` | 900 pixels at most |
 
 A computer paints every pixel at first. The player can lower the [sharpness](layout.md#the-settings-page) on the
 settings page: to 85%, 75%, 67% or 50% of the width and of the height. The graphics card then paints fewer
@@ -81,8 +83,7 @@ things behind it, and leaves this join to the last pass. The picture stays the s
 
 ## The light on leaves and grass
 
-Blades of high grass lie over each other, so one pixel there is worked out about 25 times. On a computer, and on the
-highest level of a phone, leaves and grass have a light of their own: `leaf_light` in `show/dull_light.wesl`. It keeps
+Blades of high grass lie over each other, so one pixel there is worked out about 25 times. On a computer, leaves and grass have a light of their own: `leaf_light` in `show/dull_light.wesl`. It keeps
 the sun with its shadows and its shine, the sky, the ground and the lamps. It leaves out the shine of lamps and the
 picture of the street, which nobody sees on a leaf.
 
@@ -98,7 +99,7 @@ pixel in place of 12 or more, and leaves out small stones, moss and patches of t
 People, bikes, small things, water and mud have the same cheaper light. What is smooth there still shows a bright spot
 from the sun and a little of the sky. `show/engine_paint.rs` puts `engine_paint.wesl` in the place of the shader of the engine for that.
 
-The `medium` tier of a phone has this light too, but keeps the whole ground. There, the light also reads the sharp
+The `medium` and `high` tiers of a phone have this light too, but keep the whole ground. There, the light also reads the sharp
 shadows of the sun, once for each pixel. The engine reads them nine times or more. On a Pixel 10, a frame
 took 35 ms with the light of the engine. It took 23 ms with the light, the ground and the missing shadows of
 `low`. A computer that draws Medium keeps the light of the engine.
@@ -160,7 +161,7 @@ On a dry day, the ground has a shader without water, which costs the graphics ch
 For the real mirror, the game draws the street a second time, from below. It does so while a puddle is
 close or the street is flooded. That picture has no ground, no grass and no shadows.
 It leaves out what looks small from the camera: a person beyond 20 metres, a house beyond 100. On
-Medium, it shows simple copies of the houses and the cars. People and animals wear the copies that they
+Medium, and on the `high` tier of a phone, it shows simple copies of the houses and the cars. People and animals wear the copies that they
 wear far away. The handcart and the bikes of other riders have light copies there.
 
 Smooth things, such as new paint, chrome and window glass, mirror what is around them in their own
@@ -169,7 +170,7 @@ colour. Rough things, such as earth and cloth, mirror nothing. The roughness of 
 | Level | What smooth things mirror |
 |---|---|
 | Least, Light and Medium | A painted picture: the sky of the hour, houses, the ground and, at night, lamps |
-| Strong and Full | The real street around the player. A small camera draws one of six sides in each frame, and at most 60 in a second |
+| Strong and Full, on a computer | The real street around the player. A small camera draws one of six sides in each frame, and at most 60 in a second |
 
 The real picture has no shadows, and leaves out the player and what looks small. All things
 share it, so a car far away mirrors the street of the player. A chip that cannot draw such a picture
@@ -186,7 +187,7 @@ its own side, and both show what is right behind.
 
 For the real street, the game draws it a second time while a mirror is close to the camera. The picture
 has no shadows, and leaves out the player and what looks small: a rider beyond 45 metres, or 30
-on Medium. A smashed mirror shows nothing. On Medium, the water mirrors only the sky while the mirrors show
+on Medium. A smashed mirror shows nothing. On Medium and on a phone, the water mirrors only the sky while the mirrors show
 the real street, so that the game never draws the street three times. The code is in `crates/game/src/show/bike_mirrors.rs`. Try it with
 `just demo bike mirrors`.
 

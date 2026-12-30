@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use benskin_sim::quality::{Level, Platform, Quality, initial_tier};
+use benskin_sim::quality::{Level, Platform, Quality, RenderSettings, initial_tier};
 use bevy::{
     core_pipeline::core_3d::CORE_3D_DEPTH_FORMAT,
     ecs::system::SystemParam,
@@ -47,7 +47,33 @@ impl QualityChoice {
 
     /// Whether that light also looks for the sharp shadows of the sun, with one read of their map.
     fn has_cheaper_shadows(self) -> bool {
-        self.platform == Platform::Phone && self.level() == Level::Medium
+        self.platform == Platform::Phone && !self.level().is_light()
+    }
+
+    /// Whether smooth things mirror the real street, which a small camera draws again and again.
+    pub(crate) fn mirrors_the_street(self) -> bool {
+        self.platform != Platform::Phone && self.level() >= Level::Strong
+    }
+
+    /// Whether one picture draws the street twice at most, and the water mirrors simple copies of things.
+    pub(crate) fn mirrors_copies(self) -> bool {
+        self.level() == Level::Medium || self.platform == Platform::Phone
+    }
+
+    /// What the renderer draws. On its highest tier, a phone takes the edges and the sharp shadows of Medium.
+    fn settings(self) -> RenderSettings {
+        let level = self.level().settings();
+        if !self.has_cheaper_shadows() {
+            return level;
+        }
+        let medium = Level::Medium.settings();
+        RenderSettings {
+            msaa_samples: medium.msaa_samples,
+            shadow_map_size: medium.shadow_map_size,
+            cascades: medium.cascades,
+            shadow_distance: medium.shadow_distance,
+            ..level
+        }
     }
 }
 
@@ -194,7 +220,7 @@ pub(crate) fn apply_quality(
     shadow_map: Option<ResMut<DirectionalLightShadowMap>>,
     mut cascades: Query<&mut CascadeShadowConfig, Without<sky::Scattered>>,
 ) {
-    let settings = choice.level().settings();
+    let settings = choice.settings();
     if let Some(camera) = camera {
         // Without a renderer, as in the tests, nothing limits the count.
         let samples = match chip {
@@ -245,7 +271,7 @@ mod tests {
     }
 
     #[test]
-    fn only_the_medium_level_of_a_phone_reads_a_shadow_once() {
+    fn only_the_upper_levels_of_a_phone_read_a_shadow_once() {
         for platform in Platform::ALL {
             for tier in Quality::ALL {
                 let mut app = App::new();
@@ -255,7 +281,7 @@ mod tests {
                 app.update();
                 let edges = app.world().get::<ShadowFilteringMethod>(camera);
                 let reads_once = edges == Some(&ShadowFilteringMethod::Hardware2x2);
-                let is_it = platform == Platform::Phone && tier == Quality::Medium;
+                let is_it = platform == Platform::Phone && tier != Quality::Low;
                 assert_eq!(reads_once, is_it, "{tier:?} on {platform:?}");
             }
         }

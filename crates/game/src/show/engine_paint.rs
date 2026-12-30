@@ -78,8 +78,10 @@ mod tests {
         registry.insert_asset(place.into(), place, b"const OF_THE_ENGINE: f32 = 1.0;".as_slice());
         let puddle = std::path::Path::new("benskin/show/water.wesl");
         registry.insert_asset(puddle.into(), puddle, b"const WATER: f32 = 1.0;".as_slice());
-        for (tier, dull) in [(Quality::Low, true), (Quality::High, false), (Quality::Low, true)] {
-            app.insert_resource(QualityChoice { tier, platform: Platform::Phone });
+        for (platform, dull) in
+            [(Platform::Phone, true), (Platform::Computer, false), (Platform::Phone, true)]
+        {
+            app.insert_resource(QualityChoice { tier: Quality::High, platform });
             let is_right = |app: &App| {
                 let is = |path, own: &str| {
                     let handle = app.world().resource::<AssetServer>().get_handle(path);
@@ -95,7 +97,7 @@ mod tests {
                 std::thread::sleep(std::time::Duration::from_millis(2));
                 is_right(&app)
             });
-            assert!(came, "{tier:?} keeps another paint");
+            assert!(came, "{platform:?} keeps another paint");
         }
     }
 }
