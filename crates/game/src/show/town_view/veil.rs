@@ -47,7 +47,11 @@ const TURNS: u32 = 4;
 pub(crate) fn takes_turns(
     turn: u32,
 ) -> impl FnMut(Option<Res<Veil>>, Local<u32>) -> bool + Clone + Send + 'static {
+    let all = std::env::var("BENSKIN_TURNS").is_ok_and(|it| !it.contains(&turn.to_string()));
     move |veil, mut frame| {
+        if all {
+            return true;
+        }
         *frame = frame.wrapping_add(1);
         veil.is_none_or(|veil| veil.is_closed()) || (*frame + turn).is_multiple_of(TURNS)
     }

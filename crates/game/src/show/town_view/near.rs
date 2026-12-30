@@ -88,6 +88,9 @@ impl Need {
     /// Which of two looks comes first: the one with the smaller answer. What the player may see soon comes
     /// before what a crash may throw.
     pub(super) fn order(&self, other: &Self) -> Ordering {
+        if std::env::var("BENSKIN_OLD_ORDER").is_ok() {
+            return self.turn.total_cmp(&other.turn);
+        }
         let may_wait = |need: &Self| !need.at_the_start && need.turn > 0.0;
         may_wait(self).cmp(&may_wait(other)).then(self.turn.total_cmp(&other.turn))
     }

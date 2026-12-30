@@ -160,7 +160,7 @@ fn grow(
     for (number, ring) in rings.iter().enumerate().rev() {
         let (share, shown) = (around.share, &mut around.rings[number]);
         let is_last = number + 1 == rings.len();
-        if shown.is_busy() || (share.is_none() && !is_last) || growing >= work::spare_threads() {
+        if shown.is_busy() || (share.is_none() && !is_last) || (growing >= work::spare_threads() && std::env::var("BENSKIN_OLD_GROVES").is_err()) {
             continue;
         }
         // Two rings meet only where both have the same share.
@@ -182,7 +182,9 @@ fn grow(
             net,
         };
         // It takes up to half a second. On the few shared threads, the town would wait behind it.
-        shown.growing = Some(Work::aside(move || soil.grow(middle, number, share)));
+        let old = std::env::var("BENSKIN_OLD_GROVES").is_ok();
+        let make = move || soil.grow(middle, number, share);
+        shown.growing = Some(if old { Work::start(make) } else { Work::aside(make) });
         growing += 1;
     }
 }
