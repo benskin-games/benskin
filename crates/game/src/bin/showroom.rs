@@ -168,7 +168,8 @@ fn showroom() -> Result<AppExit, Box<dyn std::error::Error>> {
             "--hours" => hours = words().map(str::parse).collect::<Result<_, _>>()?,
             "--tier" => tier = Quality::from_name(&value).ok_or("a tier is low, medium or high")?,
             "--platform" => {
-                platform = Platform::from_name(&value).ok_or("browser, phone or computer")?;
+                platform = Platform::from_name(&value)
+                    .ok_or("browser, phone, built-in-chip or computer")?;
             }
             "--relief" => detail.relief = Some(value == "on"),
             "--round" => detail.round = Some(value == "on"),
