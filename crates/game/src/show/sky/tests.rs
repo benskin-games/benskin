@@ -1,7 +1,7 @@
 use std::time::Duration;
 
 use benskin_sim::{
-    quality::Platform,
+    quality::{Platform, Quality},
     weather::{Sky, Weather},
 };
 use bevy::{input::InputPlugin, time::TimeUpdateStrategy};
@@ -311,6 +311,8 @@ fn the_evening_casts_shadows_that_darken_slowly_and_the_night_casts_none() {
 #[test]
 fn pale_shadows_reach_as_far_as_dark_ones_and_take_no_light_from_the_street() {
     let mut app = street_with_tiers(Weather::Dry, Platform::Computer);
+    // The higher tiers have the shadows of ordinary days on top.
+    app.world_mut().resource_mut::<QualityChoice>().tier = Quality::Low;
     let mut last = None;
     for shadows in [0.0, 0.3, 0.7, 1.0] {
         let mut air = Air::dry();
