@@ -29,7 +29,9 @@ placeholders until the name is cleared (#10).
 In debug and test builds, the game logs the backend and GPU at startup. Every 10 seconds it
 logs the frame time median, p99 and the share over 16.7 ms. The bottom of the screen
 shows the frame rate, the slowest frame, the time of the game's own work, the quality and the
-backend. Release builds do not force a backend, log frame times or show them.
+backend. A second line shows how long the processor prepares the drawing, how long the graphics chip draws,
+and how many pixels the street has. The longest of the game, the drawing and the chip sets the frame rate.
+`just demo` shows both lines too. Release builds do not force a backend, log frame times or show them.
 
 ## Check the APK
 

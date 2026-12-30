@@ -54,7 +54,7 @@ impl Default for Sharpness {
 /// The most pixels of the short side of the picture. `None` where it fills the screen.
 fn most_for(choice: QualityChoice, sharpness: Sharpness, screen: UVec2) -> Option<u32> {
     match choice.platform {
-        Platform::Computer => sharpness.short_side(screen.min_element()),
+        Platform::BuiltInChip | Platform::Computer => sharpness.short_side(screen.min_element()),
         _ => short_side_on(choice),
     }
 }

@@ -10,7 +10,7 @@ const ENOUGH_RAM: u64 = 4_800;
 /// Whether every model of a map may stay loaded, so that none has to come during the ride.
 pub(super) fn holds_the_whole_map(platform: Platform) -> bool {
     match platform {
-        Platform::Computer => true,
+        Platform::BuiltInChip | Platform::Computer => true,
         Platform::Phone => ram().is_some_and(|ram| ram >= ENOUGH_RAM),
         Platform::Browser => false,
     }
