@@ -76,6 +76,9 @@ fn count_triangles(
     cameras: Extract<Query<(&Camera, &VisibleEntities), With<Camera3d>>>,
     bodies: Extract<Query<&Mesh3d>>,
     meshes: Res<RenderAssets<RenderMesh>>,
+    whole: Extract<Query<(Entity, &Mesh3d)>>,
+    names: Extract<Query<&Name>>,
+    parents: Extract<Query<&ChildOf>>,
 ) {
     let triangles = cameras
         .iter()
@@ -85,6 +88,24 @@ fn count_triangles(
         .map(triangles_of)
         .sum();
     drawn.0.triangles.store(triangles, Ordering::Relaxed);
+    let most = std::env::var("BENSKIN_SEEN").ok().and_then(|it| it.parse::<u32>().ok());
+    if most.is_some_and(|most| triangles > most) {
+        let mut all = std::collections::HashMap::<String, (u32, u32)>::new();
+        for (_, visible) in cameras.iter().filter(|(camera, _)| camera.is_active) {
+            for (entity, mesh) in whole.iter_many(visible.get(TypeId::of::<Mesh3d>())).flatten() {
+                let Some(mesh) = meshes.get(&mesh.0) else { continue };
+                let up = std::iter::once(entity).chain(parents.iter_ancestors(entity));
+                let name: Vec<&str> = up.filter_map(|it| names.get(it).ok()).map(Name::as_str).collect();
+                let place = all.entry(name.join("<")).or_default();
+                place.0 += triangles_of(mesh);
+                place.1 += 1;
+            }
+        }
+        let mut all: Vec<_> = all.into_iter().collect();
+        all.sort_by_key(|it| std::cmp::Reverse(it.1.0));
+        let list: Vec<String> = all.iter().take(45).map(|(name, (tri, n))| format!("{name}={tri}/{n}")).collect();
+        println!("SEEN {triangles} {}", list.join(" | "));
+    }
 }
 
 fn triangles_of(mesh: &RenderMesh) -> u32 {
