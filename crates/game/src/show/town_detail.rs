@@ -142,7 +142,7 @@ const REST: u8 = 15;
 
 /// Copies in the making at the same time: a quarter of the cores, and never many.
 fn at_once() -> usize {
-    std::thread::available_parallelism().map_or(1, |cores| cores.get() / 4).clamp(1, 2)
+    work::spare_threads().min(2)
 }
 
 /// How many leaves a plant of this grade has.

@@ -1,7 +1,7 @@
 //! Which looks the player needs, by how close the nearest thing of each one is. A quarter needs no
 //! list of its own: whatever stands on the map says when its files must be there.
 
-use std::collections::HashMap;
+use std::{cmp::Ordering, collections::HashMap};
 
 use benskin_sim::{
     breakage::is_loose,
@@ -79,8 +79,18 @@ impl Need {
     pub(super) const NOW: Self = Self { turn: 0.0, ahead: 0.0, at_the_start: false };
     /// A test asks for it.
     pub(super) const FIRST: Self = Self { turn: 0.0, ahead: 0.0, at_the_start: true };
+    /// Nobody asks for it any more.
+    pub(super) const LAST: Self =
+        Self { turn: f32::INFINITY, ahead: f32::INFINITY, at_the_start: false };
     /// Something may ask for it at any time.
     const ANY_TIME: Self = Self { turn: AHEAD, ahead: 0.0, at_the_start: false };
+
+    /// Which of two looks comes first: the one with the smaller answer. What the player may see soon comes
+    /// before what a crash may throw.
+    pub(super) fn order(&self, other: &Self) -> Ordering {
+        let may_wait = |need: &Self| !need.at_the_start && need.turn > 0.0;
+        may_wait(self).cmp(&may_wait(other)).then(self.turn.total_cmp(&other.turn))
+    }
 
     pub(super) fn loads(&self) -> bool {
         self.ahead < AHEAD
@@ -198,6 +208,15 @@ mod tests {
         assert_eq!(trees(Level::Light), 0);
         assert!(trees(Level::Strong) > 0);
         assert!(need(Look::Object(ObjectKind::LargeTree), 50.0, Level::Light).is_some());
+    }
+
+    #[test]
+    fn what_the_player_soon_sees_comes_before_what_a_crash_throws() {
+        let far = need(HOUSE, 800.0, Level::Strong).unwrap();
+        let farther = need(HOUSE, 1_500.0, Level::Strong).unwrap();
+        let mut all = [Need::LAST, farther, Need::ANY_TIME, far, Need::NOW];
+        all.sort_by(Need::order);
+        assert_eq!(all, [Need::NOW, far, Need::ANY_TIME, farther, Need::LAST]);
     }
 
     #[test]

@@ -198,6 +198,12 @@ pub(crate) fn on_all_cores<I: Send + Sync, T: Send>(
     }
 }
 
+/// How many threads may do the same kind of long work [`Work::aside`] at the same time: a quarter of the
+/// cores, as many as Bevy shares out for all other work.
+pub(crate) fn spare_threads() -> usize {
+    std::thread::available_parallelism().map_or(1, |cores| cores.get() / 4).clamp(1, 4)
+}
+
 /// A place where long work may stop until the next frame. Only a browser stops here: elsewhere,
 /// another thread does the work.
 pub(crate) async fn pause() {
