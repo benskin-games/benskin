@@ -12,6 +12,7 @@ use benskin::{
     bystanders::{Astray, Bystander},
     floored::Floored,
     ground::{Shape, Town},
+    pedestrians::Pedestrian,
     street_people::{StreetPeoplePlugin, Worker},
     view::ViewPlugin,
     walking::{Model, WalkingPlugin},
@@ -151,12 +152,20 @@ fn a_market_is_full_of_people_and_nobody_stands_in_the_goods_or_in_someone_else(
     assert!(people < 5, "{people} people shop at night");
 }
 
-/// Everyone on foot whom a bike can knock over, or not, and where they stand.
-fn bystanders(app: &mut App, can_fall: bool) -> Vec<(Entity, Transform)> {
+/// Everyone who shops, whom a bike can knock over, and where they stand.
+fn bystanders(app: &mut App) -> Vec<(Entity, Transform)> {
     let world = app.world_mut();
-    let mut people = world.query::<(Entity, &Bystander, &Name, &Transform)>();
-    let people = people.iter(world).filter(|it| it.1.can_fall == can_fall);
-    people.filter(|it| it.2.as_str() == "Shopper").map(|it| (it.0, *it.3)).collect()
+    let mut people = world.query_filtered::<(Entity, &Name, &Transform), With<Bystander>>();
+    let people = people.iter(world).filter(|it| it.1.as_str() == "Shopper");
+    people.map(|it| (it.0, *it.2)).collect()
+}
+
+fn is_a_child(app: &App, who: Entity) -> bool {
+    let world = app.world();
+    let parts = world.get::<Children>(who).into_iter().flatten();
+    parts
+        .filter_map(|it| world.get::<Model>(*it))
+        .any(|it| matches!(it, Model::Pedestrian(Pedestrian::Schoolboy | Pedestrian::DressGirl)))
 }
 
 /// The bike comes at this person from the middle of the street, 8 m away.
@@ -209,7 +218,7 @@ fn a_fast_bike_knocks_shoppers_over_and_they_go_back_to_the_goods() {
         if fell == 2 {
             break;
         }
-        let Some((who, place)) = bystanders(&mut app, true).into_iter().nth(turn) else { break };
+        let Some((who, place)) = bystanders(&mut app).into_iter().nth(turn) else { break };
         let mut falls = false;
         ride_at(&mut app, place, 14.0, &mut |app| {
             falls |= app.world().get::<Floored>(who).is_some()
@@ -236,29 +245,17 @@ fn a_fast_bike_knocks_shoppers_over_and_they_go_back_to_the_goods() {
 }
 
 #[test]
-fn a_child_jumps_clear_of_a_fast_bike() {
+fn a_fast_bike_knocks_a_child_over_too() {
     let mut app = town(11.0, MARKET);
     wait(&mut app, 1.0);
-    let children = bystanders(&mut app, false);
+    let children = bystanders(&mut app).into_iter().filter(|it| is_a_child(&app, it.0));
+    let children: Vec<_> = children.collect();
     assert!(!children.is_empty(), "no child shops here");
-    let mut jumped = 0;
-    for (who, place) in children.into_iter().take(4) {
-        let (mut left, mut nearest) = (false, f32::MAX);
-        ride_at(&mut app, place, 14.0, &mut |app| {
-            let world = app.world_mut();
-            let mut bikes = world.query_filtered::<&Transform, With<Bike>>();
-            let bike = bikes.single(world).unwrap().translation.xz();
-            // Those far behind the player go home.
-            let Ok(person) = world.get_entity(who) else { return };
-            assert!(!person.contains::<Floored>(), "a child falls");
-            left |= person.contains::<Astray>();
-            nearest =
-                nearest.min(person.get::<Transform>().unwrap().translation.xz().distance(bike));
-        });
-        assert!(!left || nearest > 0.55, "the bike comes to {nearest} m from a child");
-        jumped += usize::from(left);
-    }
-    assert!(jumped > 0, "no child jumps");
+    // Heaps of goods stop the bike before some of them.
+    let falls = children.into_iter().take(6).any(|(who, place)| {
+        ride_until(&mut app, place, 14.0, &mut |app| app.world().get::<Floored>(who).is_some())
+    });
+    assert!(falls, "every child gets away");
 }
 
 #[test]
@@ -266,9 +263,9 @@ fn nobody_goes_back_into_a_bike_that_stands_in_their_place() {
     let mut app = town(11.0, MARKET);
     wait(&mut app, 1.0);
     // A stall can stand in the way of the bike to some of them.
-    let mut people = bystanders(&mut app, true).into_iter();
+    let mut people = bystanders(&mut app).into_iter();
     let left = people.find(|(who, place)| {
-        ride_until(&mut app, *place, 5.0, &mut |app| {
+        ride_until(&mut app, *place, 1.8, &mut |app| {
             let now = app.world().get::<Transform>(*who);
             now.is_some_and(|now| now.translation.distance(place.translation) > 0.9)
         })

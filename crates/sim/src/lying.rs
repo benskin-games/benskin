@@ -27,6 +27,12 @@ impl Lying {
         Self { stays: PERSON.0 + PERSON.1 * chance.clamp(0.0, 1.0), is_animal: false }
     }
 
+    /// The driver on foot. He gets up as soon as he can: the player waits for him.
+    #[must_use]
+    pub fn driver() -> Self {
+        Self { stays: 0.0, is_animal: false }
+    }
+
     /// An animal. A larger `chance`, from 0 to 1, keeps it on the ground longer.
     #[must_use]
     pub fn animal(chance: f32) -> Self {

@@ -10,6 +10,7 @@ use bevy::prelude::*;
 
 use crate::{
     bike::Bike,
+    bystanders::{Astray, Bystander},
     floor::Floor,
     footing::Footing,
     headlamp::is_dark,
@@ -165,16 +166,21 @@ fn come_out(
         Name::new("Onlooker"),
         Watches { rule, at, is_the_players, number },
         Hears::new(Hearer::Person, number.into()),
+        Bystander { has_own_way: true },
         place,
         Visibility::Hidden,
     ));
 }
 
+type Watcher =
+    (Entity, &'static mut Watches, &'static mut Transform, &'static mut Visibility, &'static Hears);
+
+/// Whoever a bike knocked over goes on once they are back.
 pub(crate) fn watch(
     mut commands: Commands,
     (time, floor, footing): (Res<Time>, Floor, Footing),
     bike: Single<&Transform, (With<Bike>, Without<Watches>)>,
-    mut people: Query<(Entity, &mut Watches, &mut Transform, &mut Visibility, &Hears)>,
+    mut people: Query<Watcher, Without<Astray>>,
 ) {
     let ground = footing.now();
     let seconds = time.delta_secs();

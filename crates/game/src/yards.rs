@@ -1,7 +1,7 @@
 //! The shortcuts through back yards, passages and verandas, with their owners, their belongings and
 //! what closes them. Their places and the patience of an owner are in `benskin_sim::shortcut`.
 //!
-//! Nobody is ever hurt: an owner steps aside, and nothing stops a bike but wood and rope.
+//! Nobody is ever hurt. An owner stands beside the way, and nothing stops a bike but wood and rope.
 
 mod barriers;
 mod belongings;
@@ -21,6 +21,7 @@ pub use memory::YardsMemoryPlugin;
 
 use crate::{
     bike::{self, Bike, Fitted},
+    bystanders::Bystander,
     chase::Chased,
     client::{self, Bumped, Client},
     ground::{Shape, Town},
@@ -39,9 +40,6 @@ const SEES: f32 = 9.0;
 const THROUGH: f32 = 3.0;
 /// The owner tells a driver who comes this close to a closed way, in metres.
 const TELLS: f32 = 13.0;
-/// How close a bike comes before the owner steps aside, and how fast they do, in metres and metres
-/// per second. A bike at its top speed needs a second for this distance.
-const STEPS_ASIDE: (f32, f32) = (15.0, 2.4);
 /// Below this speed the ground shakes nobody, in metres per second.
 const ROLLS: f32 = 1.0;
 /// How tall an owner is, in metres.
@@ -111,10 +109,8 @@ pub struct Yards(pub Vec<Yard>);
 pub struct Owner {
     /// The number of their yard.
     pub yard: usize,
-    /// Where they stand, and where they step aside to.
-    places: [Vec2; 2],
-    /// Where they look.
-    looks_at: Vec2,
+    /// Where they stand.
+    stands: Vec2,
 }
 
 /// A rope between two posts. Its origin is on the ground in its middle, and it goes along `x`.
@@ -149,7 +145,7 @@ impl Plugin for YardsPlugin {
             .on_each_map(MapStage::After, || find)
             .add_systems(
                 FixedUpdate,
-                (a_new_day, come_and_go, barriers::close, belongings::pay, visit, step_aside)
+                (a_new_day, come_and_go, barriers::close, belongings::pay, visit)
                     .chain()
                     .after(bike::drive)
                     .after(on_foot::walk),
@@ -214,14 +210,14 @@ fn come_and_go(
 
 /// Puts the owner and their belongings in a yard.
 fn fill(commands: &mut Commands, shape: &Shape, number: usize, yard: &mut Yard) {
-    let (stands, aside) = yard.place.owner();
-    let places = [stands, aside].map(Vec2::from);
     // They look at the way, and not at their own wall.
-    let owner = Owner { yard: number, places, looks_at: places[0] * 2.0 - places[1] };
+    let (stands, looks_at) = yard.place.owner();
+    let owner = Owner { yard: number, stands: stands.into() };
     let owner = commands.spawn((
         Name::new("Owner of a yard"),
         owner,
-        standing(shape, places[0], owner.looks_at),
+        Bystander { has_own_way: false },
+        standing(shape, owner.stands, looks_at.into()),
         Visibility::default(),
     ));
     let owner = owner.id();
@@ -315,27 +311,6 @@ fn visit(
     }
     if changed {
         yards.set_changed();
-    }
-}
-
-type Someone = (&'static Owner, &'static mut Transform);
-
-/// An owner is out of the way before the bike is there, and comes back when it is gone.
-fn step_aside(
-    time: Res<Time>,
-    shape: Res<Shape>,
-    bike: Single<&Transform, (With<Bike>, Without<Owner>)>,
-    mut owners: Query<Someone>,
-) {
-    let bike = bike.translation.xz();
-    for (owner, mut body) in &mut owners {
-        let is_near = bike.distance(owner.places[0]) < STEPS_ASIDE.0;
-        let goal = owner.places[usize::from(is_near)];
-        let at = body.translation.xz();
-        let next = at.move_towards(goal, STEPS_ASIDE.1 * time.delta_secs());
-        if next != at {
-            body.translation = standing(&shape, next, owner.looks_at).translation;
-        }
     }
 }
 

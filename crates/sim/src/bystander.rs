@@ -1,12 +1,11 @@
 //! People on foot anywhere in the town, and a bike that comes at them. Free of any engine.
 //!
-//! They follow the rule of those who [cross the road](crate::crossing): everyone jumps out of the way
-//! of a slow bike. The faster it is, the later a grown-up jumps, until the bike knocks them over.
-//! Children, and a mother with her baby, are never too late.
+//! They follow the rule of those who [cross the road](crate::crossing): they make room for a bike that
+//! hardly moves, and any faster one knocks over whomever it touches. Nobody jumps away from it.
 //!
 //! Places are seen from above, as `x` and `z` in metres.
 
-use crate::crossing::{ASIDE, JUMPING, JUMPS_WITHIN, KNOCKS, thrown, too_late};
+use crate::crossing::{ASIDE, JUMPING, JUMPS_WITHIN, KNOCKS, ROLLS_WITHIN, thrown};
 
 /// A slower bike frightens nobody, in metres per second.
 const CREEPS: f32 = 1.5;
@@ -49,9 +48,10 @@ pub struct Jump {
     pub or: Place,
 }
 
-/// What this bike makes someone do who stands here. `None` when it does not come at them.
+/// What this bike makes someone do who is here. `None` when it does not come at them, or when they
+/// do not get away. Whoever `lies` there already only rolls aside.
 #[must_use]
-pub fn meets(bike: &Bike, at: Place, can_fall: bool) -> Option<Meets> {
+pub fn meets(bike: &Bike, at: Place, lies: bool) -> Option<Meets> {
     let speed = bike.velocity.0.hypot(bike.velocity.1);
     if speed < CREEPS {
         return None;
@@ -66,18 +66,22 @@ pub fn meets(bike: &Bike, at: Place, can_fall: bool) -> Option<Meets> {
         return None;
     }
     let side = if across < 0.0 { -1.0 } else { 1.0 };
-    if along < long && can_fall && speed > KNOCKS {
+    if along < long && !lies && speed > KNOCKS {
         let (on, out) = (thrown(speed), ASIDE * side);
         return Some(Meets::Falls((ahead.0 * on + right.0 * out, ahead.1 * on + right.1 * out)));
     }
-    let late = if can_fall { too_late(speed) } else { 0.0 };
+    let within = match lies {
+        true => ROLLS_WITHIN,
+        false if speed > KNOCKS => 0.0,
+        false => JUMPS_WITHIN,
+    };
     let arrives = (along - long) / speed;
     let beside = |side: f32| {
         let far = side * (wide + SPARE) - across;
         (at.0 + right.0 * far, at.1 + right.1 * far)
     };
     let jump = Jump { to: beside(side), or: beside(-side) };
-    (arrives < JUMPS_WITHIN - late).then_some(Meets::Jumps(jump))
+    (arrives < within).then_some(Meets::Jumps(jump))
 }
 
 /// Where someone is who goes from here to there for some `seconds`, and whether they arrived.
@@ -104,13 +108,13 @@ mod tests {
 
     /// Rides past someone who stands this far to the right of the middle of the way. Returns whether
     /// they fell, and whether the bike touched them.
-    fn ride(speed: f32, aside: f32, can_fall: bool) -> (bool, bool) {
+    fn ride(speed: f32, aside: f32, lies: bool) -> (bool, bool) {
         let mut bike =
             Bike { at: (0.0, 0.0), velocity: (0.0, speed), half_width: 0.3, half_length: 0.95 };
         let mut at = (-aside, 30.0);
         let (mut touched, mut goal) = (false, None);
         while bike.at.1 < 40.0 {
-            match meets(&bike, at, can_fall) {
+            match meets(&bike, at, lies) {
                 Some(Meets::Falls(_)) => return (true, true),
                 Some(Meets::Jumps(jump)) => goal = goal.or(Some(jump.to)),
                 None => {}
@@ -126,42 +130,41 @@ mod tests {
     }
 
     #[test]
-    fn a_child_always_gets_away() {
-        for speed in [2.0, 6.0, 12.0, 18.0, 25.0, 33.0] {
+    fn nobody_gets_away_from_a_bike_that_rides() {
+        for speed in [KNOCKS + 0.1, 5.0, 7.5, 14.0, turbo::TOP_SPEED] {
             for aside in [-0.5, -0.2, 0.0, 0.2, 0.5] {
-                assert_eq!(ride(speed, aside, false), (false, false), "at {speed} m/s, {aside} m");
+                assert_eq!(ride(speed, aside, false), (true, true), "at {speed} m/s, {aside} m");
             }
         }
     }
 
     #[test]
-    fn a_child_gets_away_from_the_fastest_ride() {
-        for aside in [-0.5, -0.2, 0.0, 0.2, 0.5] {
-            assert_eq!(ride(turbo::TOP_SPEED, aside, false), (false, false), "{aside} m");
+    fn people_make_room_for_a_bike_that_hardly_moves() {
+        for aside in [-0.5, 0.0, 0.5] {
+            assert_eq!(ride(KNOCKS - 0.1, aside, false), (false, false), "{aside} m");
         }
     }
 
     #[test]
-    fn a_grown_up_jumps_from_a_slow_bike_and_falls_under_a_fast_one() {
-        for aside in [-0.5, 0.0, 0.5] {
-            assert_eq!(ride(7.5, aside, true), (false, false), "{aside} m");
+    fn a_bike_does_not_ride_over_someone_who_lies_there() {
+        for speed in [5.0, 14.0, turbo::TOP_SPEED] {
+            assert_eq!(ride(speed, 0.0, true), (false, false), "at {speed} m/s");
         }
-        assert!(ride(14.0, 0.0, true).0);
     }
 
     #[test]
     fn a_bike_that_passes_by_leaves_them_alone() {
-        assert_eq!(ride(20.0, 1.0, true), (false, false));
+        assert_eq!(ride(20.0, 1.0, false), (false, false));
         let stands =
             Bike { at: (0.0, 0.0), velocity: (0.0, 0.5), half_width: 0.3, half_length: 0.95 };
-        assert_eq!(meets(&stands, (0.0, 1.0), true), None);
+        assert_eq!(meets(&stands, (0.0, 1.0), false), None);
     }
 
     #[test]
     fn the_bike_throws_them_on_and_out_of_its_way() {
         let bike =
             Bike { at: (0.0, 0.0), velocity: (10.0, 0.0), half_width: 0.3, half_length: 0.95 };
-        let Some(Meets::Falls((on, out))) = meets(&bike, (0.9, 0.1), true) else {
+        let Some(Meets::Falls((on, out))) = meets(&bike, (0.9, 0.1), false) else {
             panic!("nobody falls")
         };
         assert!(on > 3.0 && out > 1.0, "{on} and {out}");

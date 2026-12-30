@@ -27,7 +27,7 @@ pub(super) fn bodies(commands: &mut Commands, company: &Company, floor: &Floor) 
                 Name::new("Townsperson"),
                 person,
                 ears,
-                Bystander { can_fall: member.can_fall(), has_own_way: true },
+                Bystander { has_own_way: true },
                 Wades { strength: 0.35, stride: 0.5 },
                 floor.body(member.at),
                 Visibility::default(),

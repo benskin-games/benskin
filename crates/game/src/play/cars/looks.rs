@@ -72,7 +72,7 @@ pub(super) fn feels(
         }
         let other = others.iter().find(|it| it.entity == hit.entity);
         let speed = other.map_or_else(|| moves(hit.entity), |it| it.way() * it.speed).dot(way);
-        return Some(InFront { gap: hit.distance, speed });
+        return Some(InFront { gap: hit.distance, speed, is_expected: other.is_some() });
     }
     None
 }
@@ -101,6 +101,6 @@ pub(super) fn joins<'a>(
         let meets = ahead > 0.0 && aside < car.half.x + other.half.x && goes > SAME_WAY;
         let gap = ahead - car.half.y - other.half.y;
         let speed = if gap < 0.0 { 0.0 } else { other.speed };
-        meets.then_some(InFront { gap, speed })
+        meets.then_some(InFront { gap, speed, is_expected: true })
     })
 }

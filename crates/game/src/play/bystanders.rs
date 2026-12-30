@@ -1,5 +1,5 @@
-//! People on foot beside the street who jump out of the way of a bike, or fall under it. Then they
-//! walk back to where they were. When someone jumps or falls is in `benskin_sim::bystander`.
+//! People on foot beside the street whom a bike knocks over. They make room only for one that hardly
+//! moves. Then they walk back to where they were. Who falls is in `benskin_sim::bystander`.
 //!
 //! Whoever moves someone with a [`Bystander`] leaves them alone while they are [`Astray`].
 
@@ -36,11 +36,9 @@ const STANDS_AGAIN: f32 = 0.05;
 /// Where something is in the way, they try to walk around it at these angles, in radians.
 const AROUND: [f32; 7] = [0.0, 0.5, -0.5, 1.0, -1.0, 1.6, -1.6];
 
-/// Someone on foot whom a bike can frighten.
+/// Someone on foot whom a bike can knock over.
 #[derive(Component, Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Bystander {
-    /// Whether a fast bike knocks them over. No child, and nobody with a baby.
-    pub can_fall: bool,
     /// Whether they get out of the way by themselves and turn their own model, as those do who walk
     /// through the town. Then this only makes them fall and brings them back.
     pub has_own_way: bool,
@@ -55,7 +53,7 @@ pub struct Astray {
     jumps: Option<Vec2>,
 }
 
-/// Lets people jump and fall.
+/// Lets people fall.
 pub struct BystandersPlugin;
 
 impl Plugin for BystandersPlugin {
@@ -67,8 +65,14 @@ impl Plugin for BystandersPlugin {
 }
 
 type OnFoot = (With<Bystander>, Without<Motorbike>);
-type Person =
-    (Entity, &'static Bystander, &'static Transform, Option<&'static mut Astray>, Has<Floored>);
+type Person = (
+    Entity,
+    &'static Bystander,
+    &'static Transform,
+    Option<&'static mut Astray>,
+    Has<Floored>,
+    Option<&'static Visibility>,
+);
 type Bikes = (RealBike, Without<Bystander>);
 type Rides =
     (Entity, &'static Transform, &'static LinearVelocity, Has<Bike>, Option<&'static Fitted>);
@@ -82,10 +86,12 @@ fn meet(
     mut clients: Query<&mut Client>,
     (mut falls, mut scared): (MessageWriter<KnockedOver>, MessageWriter<Scared>),
 ) {
-    for (body, person, place, astray, is_down) in &mut people {
+    for (body, person, place, astray, is_down, look) in &mut people {
+        // They are inside a house, on a bike or not there yet.
+        if look == Some(&Visibility::Hidden) {
+            continue;
+        }
         let at = place.translation.xz();
-        // Whoever lies there only rolls aside.
-        let can_fall = person.can_fall && !is_down;
         let met = bikes.iter().find_map(|(bike, place, velocity, is_the_players, fitted)| {
             let seen = bystander::Bike {
                 at: place.translation.xz().into(),
@@ -93,7 +99,7 @@ fn meet(
                 half_width: bike::half_width(bike::kind_of(fitted)),
                 half_length: bike::SIZE.z / 2.0,
             };
-            Some((bike, velocity.length(), is_the_players, meets(&seen, at.into(), can_fall)?))
+            Some((bike, velocity.length(), is_the_players, meets(&seen, at.into(), is_down)?))
         });
         let Some((bike, speed, is_the_players, met)) = met else { continue };
         let mut now = astray.as_deref().copied().unwrap_or(Astray { home: *place, jumps: None });
@@ -285,7 +291,7 @@ mod tests {
         let place = floor(&mut world, Vec2::ZERO);
         let lying = Lying::person(0.5);
         let who = (
-            Bystander { can_fall: true, has_own_way: true },
+            Bystander { has_own_way: true },
             Astray { home: place, jumps: None },
             Floored { seconds: 0.0, thrown, lying },
             place,
@@ -313,7 +319,7 @@ mod tests {
         world.resource_mut::<Time>().advance_by(Duration::from_micros(15_625));
         let home = Transform::from_xyz(3.5, 1.0, 0.0);
         let who = (
-            Bystander { can_fall: true, has_own_way: true },
+            Bystander { has_own_way: true },
             Astray { home, jumps: None },
             Transform::from_xyz(6.0, 1.0, 0.0),
         );

@@ -201,7 +201,7 @@ fn come_and_go(
                 Visibility::default(),
                 Going::default(),
                 Hears::new(Hearer::Person, number.into()),
-                Bystander { can_fall: true, has_own_way: false },
+                Bystander { has_own_way: false },
             ))
             .with_child((
                 StandIn,

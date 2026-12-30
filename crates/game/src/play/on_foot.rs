@@ -21,6 +21,7 @@ use crate::{
     client::{self, Client},
     climbing::{Climbs, hands_full},
     deep_water::Sinks,
+    floored::Floored,
     footing::Footing,
     ground::Shape,
     kick::Kicks,
@@ -230,8 +231,8 @@ type Walks = (
     Option<&'static Climbs>,
 );
 
-/// In a bar, `bar` moves him.
-type Strolls = (Without<AtTheBar>, Without<Bike>, Without<Sinks>);
+/// In a bar, `bar` moves him, and after a hit `run_over`.
+type Strolls = (Without<AtTheBar>, Without<Floored>, Without<Bike>, Without<Sinks>);
 
 pub(crate) fn walk(
     (time, shape, footing): (Res<Time>, Res<Shape>, Footing),

@@ -14,7 +14,8 @@ const STEP: f32 = 1.0 / 64.0;
 fn drives_up_to(mut gap: f32, seconds: u16) -> (f32, Driver) {
     let mut driver = Driver::on_the_way(1.0);
     for _ in 0..seconds * 64 {
-        gap -= driver.drive(1.0, DRY, [InFront { gap, speed: 0.0 }], STEP) * STEP;
+        gap -=
+            driver.drive(1.0, DRY, [InFront { gap, speed: 0.0, is_expected: false }], STEP) * STEP;
     }
     (gap, driver)
 }
@@ -76,9 +77,15 @@ fn a_car_stops_before_what_stands_in_front_of_it() {
 }
 
 #[test]
-fn a_car_stops_for_someone_who_steps_in_front_of_it_at_four_metres() {
-    let (left, _) = drives_up_to(4.0, 5);
+fn a_car_stops_for_someone_twelve_metres_away_and_hits_whoever_cuts_in_at_four() {
+    let (left, _) = drives_up_to(12.0, 5);
     assert!(left > 0.5, "{left}");
+    let (mut gap, mut driver) = (4.0, Driver::on_the_way(1.0));
+    while gap > 0.0 {
+        gap -=
+            driver.drive(1.0, DRY, [InFront { gap, speed: 0.0, is_expected: false }], STEP) * STEP;
+        assert!(driver.speed() > 2.0, "it stops {gap} m before them");
+    }
 }
 
 #[test]
@@ -105,7 +112,9 @@ fn a_car_follows_a_slower_one() {
     let mut driver = Driver::on_the_way(1.0);
     let mut gap = 20.0;
     for _ in 0..64 * 30 {
-        gap += (3.0 - driver.drive(1.0, DRY, [InFront { gap, speed: 3.0 }], STEP)) * STEP;
+        gap += (3.0
+            - driver.drive(1.0, DRY, [InFront { gap, speed: 3.0, is_expected: true }], STEP))
+            * STEP;
     }
     assert!((driver.speed() - 3.0).abs() < 0.2 && gap > 1.9, "{gap}");
 }
@@ -171,7 +180,8 @@ fn a_car_is_slower_on_wet_ground_and_still_stops_before_what_stands_in_front_of_
         assert!((2.0..0.9 * pace(1.0)).contains(&driver.speed()), "{}", driver.speed());
         let mut gap = SEES;
         for _ in 0..64 * 30 {
-            gap -= driver.drive(1.0, grip, [InFront { gap, speed: 0.0 }], STEP) * STEP;
+            gap -= driver.drive(1.0, grip, [InFront { gap, speed: 0.0, is_expected: false }], STEP)
+                * STEP;
         }
         assert!((WAITS_AT - 0.1..WAITS_AT + 0.5).contains(&gap), "{gap} at {grip}");
     }

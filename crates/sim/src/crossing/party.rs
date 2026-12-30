@@ -15,7 +15,7 @@ const CALMS_DOWN: f32 = 3.0;
 const LOOKS_BEFORE: f32 = 0.4;
 /// How long before a bike arrives a walker cares about it.
 const LOOKS_AHEAD: f32 = 3.0;
-/// How long before a bike arrives anyone jumps aside.
+/// How long before a slow bike arrives someone steps aside. Before a fast one, people stand still.
 pub(crate) const JUMPS_WITHIN: f32 = 0.6;
 /// How fast someone jumps aside.
 pub(crate) const JUMPING: f32 = 4.5;
@@ -39,8 +39,6 @@ pub struct Member {
     pub moves: bool,
     /// Whether a bike knocked them over.
     pub down: Option<Down>,
-    /// Whether they always jump in time.
-    is_careful: bool,
     /// How far behind the first of the party.
     behind: f32,
     /// How far aside of the first of the party.
@@ -56,10 +54,6 @@ impl Member {
     #[must_use]
     pub fn is_on_the_road(&self) -> bool {
         self.across.abs() - self.who.half_length() < ROAD_HALF_WIDTH
-    }
-
-    pub(super) fn can_fall(&self) -> bool {
-        self.who.may_fall() && !self.is_careful
     }
 }
 
@@ -103,7 +97,6 @@ impl Party {
             along: aside,
             moves: false,
             down: None,
-            is_careful: false,
             behind,
             aside,
             later,
@@ -145,13 +138,7 @@ impl Party {
         (!matches!(self.phase, Phase::Rests(_))).then_some(-self.side)
     }
 
-    /// From now on, everyone jumps away in time from any bike.
-    pub fn takes_care(&mut self) {
-        self.members.iter_mut().for_each(|member| member.is_careful = true);
-    }
-
-    /// Tells them how much of the dry grip is left. With less, they walk more slowly. They still
-    /// jump aside as fast.
+    /// Tells them how much of the dry grip is left. With less, they walk more slowly.
     pub fn walks_on(&mut self, grip: f32) {
         self.footing = slip::on_foot(grip);
     }
@@ -206,7 +193,8 @@ impl Party {
         }
     }
 
-    /// Lets everyone act for some `seconds`. Returns the bike that someone had to jump away from.
+    /// Lets everyone act for some `seconds`. Returns the bike that hit someone, or that
+    /// someone had to jump away from.
     pub fn step(&mut self, bikes: &[Bike], seconds: f32) -> Option<usize> {
         self.since_scare += seconds;
         self.frozen = (self.frozen - seconds).max(0.0);
@@ -240,10 +228,12 @@ impl Party {
                     scared_by = Some(by);
                 }
             } else if member.down.is_some() {
-                lie(&mut member, &paths, imminent.is_some(), seconds);
+                let rolls = imminent
+                    .is_some_and(|path| path.arrives < down::jumps_within(&member, path.speed));
+                lie(&mut member, &paths, rolls, seconds);
             } else if let Some(path) = imminent {
-                // Whoever is late stands still with fright before they jump.
-                if path.arrives < JUMPS_WITHIN - down::is_late(&member, path.speed) {
+                // Whoever does not jump stands still with fright.
+                if path.arrives < down::jumps_within(&member, path.speed) {
                     member.across = jump(&member, &paths, seconds);
                     if member.who.is_person() && self.since_scare >= CALMS_DOWN {
                         self.since_scare = 0.0;

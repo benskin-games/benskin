@@ -44,12 +44,14 @@ A bump, a pothole, a bench and a goat do not knock the bike: they have their own
 
 ## People and animals
 
-Nobody falls under a bike slower than 8 m/s (29 km/h): everyone steps aside in time. Above that, each one jumps later.
+A bike faster than 2 m/s (7 km/h) knocks over every person it touches. Nobody jumps away from it: whoever stands in
+its way stays there with fright. They still look before they step on the road. A slower bike only pushes people aside.
+
+A hen gets away from a bike slower than 8 m/s (29 km/h). Above that, she jumps later.
 
 | Hit by the bike | Effect |
 |---|---|
-| Adult on foot | Is thrown aside, rolls, lies there, gets up, complains and walks on |
-| Pupil, child, mother with a baby | Never hit: they always get away |
+| Anyone on foot, children included | Is thrown aside, rolls, lies there, gets up, complains and walks on |
 | Hen | Rolls over once, lies on her side, gets up and runs off |
 | Goat | The same. A softer hit than 3 m/s only makes it run |
 | Zebu | Stops the bike, sways and stays on its feet. The herd hurries away |
@@ -59,16 +61,16 @@ Someone who falls takes 0.8 m/s from the bike, and its handlebars shake. It cost
 
 ### People at the markets
 
-The sellers behind the goods and the people who shop fall in the same way. A guard on his chair does not, and neither
+The sellers behind the goods and the people who shop fall in the same way. So do clients who wait or walk home, people who
+come to look at a crash, and the owners of [yards](layout.md#shortcuts-through-yards). A guard on his chair does not, and neither
 do the owner of the bike and the mechanic at their work.
 
-Whoever jumped or fell walks back to their place, around whatever stands in the way. While a bike stands there, they
+Whoever made room or fell walks back to their place, around whatever stands in the way. While a bike stands there, they
 wait beside it. Try it with `just demo crash market`.
 
 ### People who walk through the town
 
-They follow the same rule. No child falls, and neither does a mother with her baby or a woman who expects one. The
-others of the group wait until whoever fell is back with them. See [People of the town](townsfolk.md).
+They follow the same rule. They still jump away from cars. The others of the group wait until whoever fell is back with them. See [People of the town](townsfolk.md).
 
 ### Who lies there
 
@@ -134,6 +136,13 @@ Each saved game keeps the poles that lie in the text `poles`: where each one sto
 height and the nights left. A pole that is paid for stands at the next start.
 Each map has its own part of that text. The nights pass on every map, also where the player is not.
 
+## When others hit the player
+
+- A driver of a car needs 0.8 seconds to react to someone who cuts in right before the car. So it hits a player who
+  crosses too late. A driver who sees the player in time stops.
+- A moto-taxi or a car also knocks over the driver on foot. He slides, gets up and walks on after about four seconds.
+  Meanwhile he can do nothing else. It costs no money. In a bar, or while he pays or works, nothing hits him.
+
 ## Where the code is
 
 | File in `crates/game/src` | Does |
@@ -141,7 +150,8 @@ Each map has its own part of that text. The nights pass on every map, also where
 | `play/knock.rs` | Moves the bike |
 | `bike_motion/hit.rs` | Shows the crushed front, the back that goes up, and the fall |
 | `play/floored.rs` | Says who is not on their feet after a hit |
-| `play/bystanders.rs` | Lets people beside the street jump, fall and walk back |
+| `play/bystanders.rs` | Lets people beside the street fall and walk back |
+| `play/run_over.rs` | Lets others run over the driver on foot |
 | `lying.rs` in `crates/sim/src` | Says how long they lie there |
 | `show/floored_view.rs` | Shows people and animals who fall, and clients who fall off for good |
 | `show/thrown.rs` | Shows those who are thrown off, on their way |

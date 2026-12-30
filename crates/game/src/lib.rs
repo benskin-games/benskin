@@ -53,6 +53,7 @@ pub use play::floored;
 pub use play::gearbox;
 pub use play::kick;
 pub use play::minister;
+pub use play::run_over;
 pub use play::springs;
 pub use play::{
     bike, bindings, bumps, busy, cars, chase, client, crossing, daylight, deep_water, edge,
@@ -163,7 +164,7 @@ impl Plugin for SimulationPlugin {
             (weather::WeatherPlugin, drenched::DrenchedPlugin, travel::TravelPlugin),
         ))
         .add_plugins((
-            on_foot::OnFootPlugin,
+            (on_foot::OnFootPlugin, run_over::RunOverPlugin, bystanders::BystandersPlugin),
             trunks::TrunksPlugin,
             (busy::BusyPlugin, deep_water::DeepWaterPlugin),
             (drunk::DrunkPlugin, bar::BarPlugin),

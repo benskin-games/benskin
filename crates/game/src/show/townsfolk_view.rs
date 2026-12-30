@@ -112,7 +112,6 @@ fn cast(who: Walker) -> &'static [Model] {
             Model::Neighbour(StudentWoman),
             Model::Neighbour(TeaPicker),
             Model::Neighbour(Fishmonger),
-            // `Walker::can_fall` counts by six, so this list has twelve.
             Model::Neighbour(KabaWoman),
             Model::Neighbour(Hairdresser),
             Model::Neighbour(Teacher),
@@ -347,18 +346,6 @@ mod tests {
         let all = Walker::ALL.iter().flat_map(|who| cast(*who));
         for model in all {
             assert!(matches!(model, Model::Neighbour(_) | Model::Pedestrian(_)), "{model:?}");
-        }
-    }
-
-    #[test]
-    fn nobody_falls_who_looks_as_if_they_expect_a_child_or_carry_one() {
-        let safe =
-            [Model::Neighbour(Neighbour::PregnantWoman), Model::Pedestrian(Pedestrian::Mother)];
-        for (level, who) in Level::ALL.into_iter().flat_map(|it| Walker::ALL.map(|who| (it, who))) {
-            for number in 0..=u8::MAX {
-                let is_safe = safe.contains(&model(level, who, number));
-                assert!(!(is_safe && who.can_fall(number)), "{who:?} {number} on {level:?}");
-            }
         }
     }
 

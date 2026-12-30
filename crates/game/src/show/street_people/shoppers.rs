@@ -3,7 +3,7 @@
 
 use benskin_sim::{
     map::Lot,
-    market_day::{BEFORE_THE_GOODS, MAKES_ROOM, Shopper, share_at, shoppers},
+    market_day::{BEFORE_THE_GOODS, Shopper, share_at, shoppers},
     noise::Hearer,
     quality::Level,
     slip,
@@ -37,10 +37,10 @@ use crate::{
 const DRAWN: f32 = 12.0;
 /// Nobody stands this near to a wall, a pole or a parked car, in metres.
 const NEEDS: f32 = 0.35;
-/// They make room for a bike that is this near and this fast, in metres and in metres per second.
-const MAKES_ROOM_AT: f32 = 9.0;
+/// They stop and look at a bike that is this near and this fast, in metres and in metres per second.
+const LOOKS_UP_AT: f32 = 9.0;
 const FAST: f32 = 1.5;
-/// How quickly they turn and step aside, per second.
+/// How quickly they turn, per second.
 const TURNS: f32 = 6.0;
 
 /// Who shops at a market.
@@ -58,14 +58,6 @@ const WHO: [Model; 10] = [
     Model::Pedestrian(Pedestrian::DressGirl),
 ];
 
-/// Whether a fast bike may knock them over: no child, and nobody with a baby.
-fn can_fall(who: Model) -> bool {
-    match who {
-        Model::Pedestrian(it) => matches!(it, Pedestrian::StreetSeller | Pedestrian::OldWoman),
-        _ => true,
-    }
-}
-
 /// Someone who shops, as a body on the ground.
 #[derive(Component, Debug, Clone)]
 struct Shops {
@@ -76,15 +68,14 @@ struct Shops {
     deep: f32,
     /// Tells them apart from the others at this stall.
     number: usize,
-    /// From the goods to their feet, in metres.
-    before: f32,
 }
 
 impl Shops {
     /// Where they stand, and which way they look, seen from above.
     fn place(&self) -> (Vec2, Vec2) {
         let doing = self.rule.does();
-        let at = self.stall.transform_point(Vec3::new(doing.along, 0.0, self.deep + self.before));
+        let at =
+            self.stall.transform_point(Vec3::new(doing.along, 0.0, self.deep + BEFORE_THE_GOODS));
         let looks = if doing.looks == 0.0 { Vec3::NEG_Z } else { Vec3::X * doing.looks };
         (at.xz(), (self.stall.rotation * looks).xz())
     }
@@ -158,8 +149,8 @@ fn come_and_go(
         .flat_map(|(stall, size)| {
             let seed = seeds.with(Behaviour::Shoppers, number_of(stall.translation));
             let all = shoppers(size.x, seed).into_iter().enumerate();
-            let (deep, before) = (size.z / 2.0, BEFORE_THE_GOODS);
-            all.map(move |(number, rule)| Shops { rule, stall, deep, number, before })
+            let deep = size.z / 2.0;
+            all.map(move |(number, rule)| Shops { rule, stall, deep, number })
         })
         .filter(|one| one.rule.comes(share))
         .filter(|one| {
@@ -195,7 +186,7 @@ fn come_and_go(
             Going::default(),
             DrawnNear(DRAWN),
             Hears::new(Hearer::Person, number.into()),
-            Bystander { can_fall: can_fall(model), has_own_way: false },
+            Bystander { has_own_way: false },
         ));
         body.with_child((StandIn, plain.0.clone(), plain.1.clone()));
         let model = (model, Variant { coat: number / 10, number });
@@ -221,8 +212,8 @@ fn facing(looks: Vec2) -> Quat {
 
 type OnlyTheBike = (With<Bike>, Without<Shops>);
 
-/// They go from heap to heap. When a bike comes, they stop and step closer to the goods. Nobody walks
-/// into a bike that stands there.
+/// They go from heap to heap. When a bike comes, they stop. Nobody walks into a bike that
+/// stands there.
 fn stroll(
     (time, shape, footing): (Res<Time>, Res<Shape>, Footing),
     bike: Single<(&Transform, &Driven), OnlyTheBike>,
@@ -234,11 +225,9 @@ fn stroll(
     let blend = 1.0 - (-TURNS * seconds).exp();
     let ground = footing.now();
     for (mut shops, mut place) in &mut people {
-        let near = place.translation.distance(bike.translation) < MAKES_ROOM_AT;
-        let makes_room = near && came.0.length() > FAST;
-        let before = if makes_room { MAKES_ROOM } else { BEFORE_THE_GOODS };
-        shops.before += (before - shops.before) * blend;
-        if !makes_room {
+        let near = place.translation.distance(bike.translation) < LOOKS_UP_AT;
+        let stops = near && came.0.length() > FAST;
+        if !stops {
             let careful = slip::on_foot(ground.grip(place.translation));
             let before = near.then(|| shops.rule.clone());
             shops.rule.step(seconds * careful);
@@ -267,17 +256,6 @@ mod tests {
             let (under, over) = (limits(pair[0]), limits(pair[1]));
             assert!(under.0 <= over.0 && under.1 <= over.1);
         }
-    }
-
-    #[test]
-    fn children_and_a_mother_with_her_baby_never_fall() {
-        let safe = WHO.into_iter().filter(|it| !can_fall(*it));
-        let safe: Vec<_> = safe.collect();
-        assert_eq!(
-            safe,
-            [Pedestrian::Mother, Pedestrian::Schoolboy, Pedestrian::DressGirl]
-                .map(Model::Pedestrian)
-        );
     }
 
     #[test]

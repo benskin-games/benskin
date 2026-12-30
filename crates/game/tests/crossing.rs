@@ -97,7 +97,7 @@ fn crossers(app: &mut App) -> Vec<(Who, Vec3)> {
     crossers.into_iter().map(|(_, crosser, place)| (crosser.who, place.translation)).collect()
 }
 
-/// Rides straight at pupils who cross at `z` until one has to jump away, and returns the mood of the client then.
+/// Rides straight at pupils who cross at `z` until one is hit, and returns the mood of the client then.
 fn mood_after_a_scare(throttle: f32, z: f32) -> Option<Mood> {
     (0..8).find_map(|seed| {
         let mut app = street_with(Kind::Pupils, seed, z);
@@ -113,12 +113,14 @@ fn mood_after_a_scare(throttle: f32, z: f32) -> Option<Mood> {
 }
 
 #[test]
-fn someone_who_jumps_away_at_full_speed_worries_the_client() {
-    assert_eq!(mood_after_a_scare(1.0, HERE), Some(Mood::Worried));
+fn a_hit_at_full_speed_worries_the_client() {
+    let mut app = street_with(Kind::Walker, SELLER, HERE);
+    assert!(ride_into_a_walker(&mut app, 13.0).unwrap().0);
+    assert_eq!(mood(&mut app), Some(Mood::Worried));
 }
 
 #[test]
-fn someone_who_jumps_away_from_a_slow_bike_leaves_the_client_calm() {
+fn a_hit_by_a_slow_bike_leaves_the_client_calm() {
     assert_eq!(mood_after_a_scare(0.3, -32.0), Some(Mood::Calm));
 }
 
@@ -245,9 +247,16 @@ fn ride_into_a_walker(app: &mut App, speed: f32) -> Option<(bool, f32)> {
     let mut bikes = world.query_filtered::<(&mut Transform, &mut LinearVelocity), With<Bike>>();
     let (mut place, mut velocity) = bikes.single_mut(world).ok()?;
     place.translation = Vec3::new(walker.x, 0.55, walker.z + 5.0);
-    velocity.0 = Vec3::NEG_Z * speed;
+    velocity.0 = Vec3::ZERO;
     app.insert_resource(Controls { throttle: 1.0, steer: 0.0 });
     let (mut falls, mut slowest) = (false, f32::MAX);
+    // A client who is pulled away at once gets off.
+    for step in 1..=speed as u8 {
+        let world = app.world_mut();
+        let mut bikes = world.query_filtered::<&mut LinearVelocity, With<Bike>>();
+        bikes.single_mut(world).ok()?.0 = Vec3::NEG_Z * f32::from(step);
+        app.update();
+    }
     for _ in 0..STEPS_PER_SECOND {
         app.update();
         let world = app.world_mut();
@@ -282,7 +291,7 @@ fn a_fast_bike_knocks_a_seller_over_who_gets_up_again() {
 }
 
 #[test]
-fn nobody_rides_into_a_mother_with_her_baby() {
+fn a_fast_bike_knocks_a_mother_with_her_baby_over_too() {
     let mut app = street_with(Kind::Walker, MOTHER, HERE);
-    assert!(!ride_into_a_walker(&mut app, 13.0).unwrap().0);
+    assert!(ride_into_a_walker(&mut app, 13.0).unwrap().0);
 }

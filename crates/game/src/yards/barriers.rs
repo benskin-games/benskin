@@ -48,26 +48,26 @@ pub(super) fn close(
             }
         }
         let Ok((mut owner, mut body)) = owners.get_mut(owner) else { continue };
-        let places = owners_places(yard, player);
-        if owner.places != places {
-            owner.places = places;
-            owner.looks_at = if wanted.is_some() { player } else { places[0] * 2.0 - places[1] };
-            *body = standing(&shape, places[0], owner.looks_at);
+        let (stands, looks_at) = owners_place(yard, player);
+        if owner.stands != stands {
+            owner.stands = stands;
+            *body = standing(&shape, stands, looks_at);
         }
     }
 }
 
-/// Behind the opening nearest to the player when it is closed, and in the yard when it is open.
-fn owners_places(yard: &Yard, player: Vec2) -> [Vec2; 2] {
+/// Behind the opening nearest to the player when it is closed, and in the yard when it is open. Then
+/// where they look.
+fn owners_place(yard: &Yard, player: Vec2) -> (Vec2, Vec2) {
     if yard.temper.barrier().is_none() {
-        let (stands, aside) = yard.place.owner();
-        return [stands, aside].map(Vec2::from);
+        let (stands, looks_at) = yard.place.owner();
+        return (stands.into(), looks_at.into());
     }
     let [first, last] = [0, 1].map(|it| yard.opening(it).distance(player));
     let nearest = usize::from(last < first);
     let along =
         yard.place.openings[nearest].along + if nearest == 0 { BEHIND.0 } else { -BEHIND.0 };
-    [Vec2::from(yard.place.way().point(along, BEHIND.1)); 2]
+    (yard.place.way().point(along, BEHIND.1).into(), player)
 }
 
 /// Puts a barrier into an opening, from one end of its wall to the other.

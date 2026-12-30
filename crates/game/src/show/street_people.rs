@@ -30,7 +30,7 @@ use bevy::{
 use turns::Turns;
 
 use crate::{
-    bystanders::{Bystander, BystandersPlugin},
+    bystanders::Bystander,
     counter,
     figure::someone,
     ground::Shape,
@@ -151,9 +151,6 @@ pub struct StreetPeoplePlugin;
 
 impl Plugin for StreetPeoplePlugin {
     fn build(&self, app: &mut App) {
-        if !app.is_plugin_added::<BystandersPlugin>() {
-            app.add_plugins(BystandersPlugin);
-        }
         app.add_systems(Startup, prepare)
             .add_systems(Update, come_and_go.run_if(on_timer(LOOKS_EVERY)))
             .add_systems(
@@ -312,7 +309,7 @@ fn come_and_go(
             body.insert(Transform::from_translation(foot).with_rotation(upright));
             // The mechanic and the one who washes go to the bike.
             if !sits && !matches!(who, Worker::Washer | Worker::Mechanic) {
-                body.insert(Bystander { can_fall: true, has_own_way: false });
+                body.insert(Bystander { has_own_way: false });
             }
         }
         // The one who washes never looks like the mechanic.

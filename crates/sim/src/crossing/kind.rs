@@ -141,7 +141,7 @@ impl Who {
         }
     }
 
-    /// Whether a bike runs into them like into a wall. The others step aside.
+    /// Whether a bike runs into them like into a wall. The others fall, or get away.
     #[must_use]
     pub fn is_solid(self) -> bool {
         matches!(self, Self::Zebu | Self::Handcart)
@@ -163,15 +163,9 @@ impl Who {
         }
     }
 
-    /// Whether the one with this number has a baby on her back.
-    #[must_use]
-    pub fn has_a_baby(self, number: u8) -> bool {
-        self == Self::Adult && number.is_multiple_of(self.looks())
-    }
-
-    /// Whether a fast bike may knock them over. No child, and nobody with one.
+    /// Whether a bike may knock them over: every person, and a hen.
     pub(super) fn may_fall(self) -> bool {
-        matches!(self, Self::Adult | Self::Herder | Self::Hen)
+        self.is_person() || self == Self::Hen
     }
 
     /// How close to the end of a vehicle, along the road, it is still in their way. Negative when
