@@ -7,7 +7,8 @@ use bevy::{
 };
 
 use crate::{
-    mirror::Eye, photo::takes_pictures, quality::QualityChoice, settings_page::Page, ui::SMALL,
+    mirror::Eye, photo::takes_pictures, play::one_thread::wants_few_threads,
+    quality::QualityChoice, settings_page::Page, ui::SMALL,
 };
 
 mod computer;
@@ -170,7 +171,9 @@ impl Drawing<'_, '_> {
         };
         let size = smaller.map_or(screen, Image::size);
         let platform = self.choice.as_ref().map_or("", |choice| choice.platform.name());
-        Some(drawing_line(drawing, chip, size, platform))
+        let line = drawing_line(drawing, chip, size, platform);
+        let threads = if wants_few_threads() { ", few threads" } else { "" };
+        Some(line + &clock_words(computer::clock_ghz()) + threads)
     }
 }
 
@@ -179,6 +182,11 @@ impl Drawing<'_, '_> {
 fn drawing_line(drawing: f32, chip: Option<f64>, size: UVec2, platform: &str) -> String {
     let chip = chip.map_or("unknown".into(), |chip| format!("{chip:.0} ms"));
     format!("drawing {drawing:.0} ms, chip {chip}, {}x{}, {platform}", size.x, size.y)
+}
+
+/// Such as `, 2.8 GHz`: how fast the processor runs. Nothing where nobody can say.
+fn clock_words(gigahertz: Option<f32>) -> String {
+    gigahertz.map_or(String::new(), |it| format!(", {it:.1} GHz"))
 }
 
 /// Such as `58 fps, slowest 24 ms, game 6 ms, medium, vulkan`. The slowest is the 99th percentile.
@@ -271,6 +279,12 @@ mod tests {
             drawing_line(9.4, None, size, "phone"),
             "drawing 9 ms, chip unknown, 640x360, phone"
         );
+    }
+
+    #[test]
+    fn the_clock_of_the_processor_shows_where_it_is_known() {
+        assert_eq!(clock_words(Some(2.807)), ", 2.8 GHz");
+        assert_eq!(clock_words(None), "");
     }
 
     #[test]

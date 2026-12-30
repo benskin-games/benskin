@@ -16,6 +16,18 @@ fn in_words(processors: &str, memory: &str, threads: usize) -> Option<String> {
     Some(format!("{}, {threads} threads, {gigabytes:.1} GB of RAM", name.trim()))
 }
 
+/// How fast the fastest core runs now, in GHz. A computer that saves power, or is hot, slows its cores
+/// down, and then everything takes longer. Only Linux and Android write it in a file.
+pub(super) fn clock_ghz() -> Option<f32> {
+    let cores = std::thread::available_parallelism().map_or(1, usize::from);
+    let clock = |core: usize| {
+        let file = format!("/sys/devices/system/cpu/cpu{core}/cpufreq/scaling_cur_freq");
+        std::fs::read_to_string(file).ok()?.trim().parse().ok()
+    };
+    let kilohertz: f32 = (0..cores).filter_map(clock).reduce(f32::max)?;
+    Some(kilohertz / 1e6)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
