@@ -44,7 +44,7 @@ pub(super) fn show(
         let Some(light) = copies.mesh(body, Cut::Light, (&assets.0, &assets.1, &assets.2)) else {
             continue;
         };
-        let welded = body.part.is_none().then(|| copies.weld(&light, &mut shapes)).flatten();
+        let welded = body.part.is_none().then(|| copies.weld(&light, true, &mut shapes)).flatten();
         let light = welded.unwrap_or(light);
         let mut copy = commands.spawn((
             Name::new("Copy in the water"),

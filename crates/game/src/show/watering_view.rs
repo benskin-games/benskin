@@ -10,6 +10,7 @@ use bevy::prelude::*;
 use crate::{
     chase_view::Looks,
     crossing_view,
+    small::Small,
     walking::{DRINK, DrawnNear, Going, Model, StandIn, Standing, Variant, WALLOW, ZEBU},
     watering::Drinker,
 };
@@ -51,10 +52,11 @@ fn dress(
         let on_the_ground = Transform::from_xyz(0.0, -guest.size()[1] / 2.0, 0.0)
             .with_rotation(model.ahead())
             .with_scale(Vec3::splat(scale));
+        let small = Small::animal(guest.size()[1]);
         commands
             .entity(body)
             .insert((Going::default(), DrawnNear(NEAR_ON_LOW)))
-            .with_child((StandIn, looks, Transform::from_scale(size)))
+            .with_child((StandIn, looks, Transform::from_scale(size), small))
             .with_child((model, Variant { number, coat: number }, Standing("idle"), on_the_ground));
     }
 }
