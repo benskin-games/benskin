@@ -233,9 +233,7 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     let out = in.uv.y;
     let salt = smoothstep(AT_SEA.x, AT_SEA.y, out);
     let bed = in.uv.x + risen(out, in.color.z);
-    var lake = 0.0;
-@if(!DULL)
-    lake = is_lake(in.color.z);
+    let lake = is_lake(in.color.z);
     let pixel = max(length(dpdx(place)), length(dpdy(place)));
     // Each wave runs up the sand and back.
     let run = salt * (0.09 * sin(seconds * COMES * 6.2831853 + noise(place * 0.06).x * 9.0) - 0.05);
@@ -325,10 +323,8 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     let joined = joins(surface.eddies, place, in.color, pace, flowed);
     let two_rivers = mix(river, river * BROOK, joined.x * (1.0 - surface.eddies.flood.w));
     turned = max(turned, joined.y * near);
-    // Where the mirror brings light of its own, calm brown water is darker.
-    var dark = 1.0;
-@if(!DULL)
-    dark = mix(0.55, 1.0, max(wild, surface.eddies.flood.w));
+    // The mirror brings light of its own, so calm brown water is darker.
+    let dark = mix(0.55, 1.0, max(wild, surface.eddies.flood.w));
     let still = mix(LAKE_SHALLOW, LAKE_DEEP, smoothstep(0.1, 1.5, depth)) * (0.9 + 0.2 * drift);
     let sea = mix(SEA_SHALLOW, SEA_DEEP, smoothstep(0.3, 3.2, depth + (drift - 0.5) * 0.8));
     // The brown water of a river goes on into the sea.
@@ -354,11 +350,7 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     pbr_input.material.base_color = vec4(colour, 1.0);
     pbr_input.material.perceptual_roughness = mix(pbr_input.material.perceptual_roughness, 0.9, foam);
     // Mud in the water makes it dull, so a river shows its own colour more than the sky.
-    var bare = 0.45;
-@if(!DULL)
-    // The mirror below brings the sky.
-    bare = 0.3;
-    pbr_input.material.reflectance *= mix(bare, 1.0, clear);
+    pbr_input.material.reflectance *= mix(0.3, 1.0, clear);
     pbr_input.material.perceptual_roughness = mix(max(pbr_input.material.perceptual_roughness, 0.34),
         pbr_input.material.perceptual_roughness, max(salt, lake));
     var out_color: FragmentOutput;
@@ -368,8 +360,10 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     out_color.color = apply_pbr_lighting(pbr_input);
 
     // Rough water never lies quite flat to the eye. A calm river mirrors more than a wild one.
-    let mirror = mirrors(dot(pbr_input.N, eye) + 0.8 * rough_far) * (1.0 - 0.85 * foam) * smoothstep(0.0, 0.12, depth)
+    var mirror = mirrors(dot(pbr_input.N, eye) + 0.8 * rough_far) * (1.0 - 0.85 * foam) * smoothstep(0.0, 0.12, depth)
         * mix(mix(mix(0.85, 0.3, wild), 0.95, lake), 0.62, salt * (1.0 - 0.6 * fan.x));
+@if(DULL)
+    mirror *= mix(0.75, 1.0, salt);
     let ray = reflect(-eye, pbr_input.N);
     var above = sky_in(ray);
     // Trees and houses stand on both sides of a river, and only the sky over the sea.
@@ -383,6 +377,9 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     } else {
         above *= overcast(ray, far);
     }
+@if(DULL)
+    // Without a picture, the pale light of the horizon would make all of it white.
+    above *= mix(vec3(0.5, 0.63, 0.72), vec3(1.0), salt);
     above = blurred(above, surface.rain, far);
     // The sea lies wide open: its light changes less from one wave to the next.
     let shine = above * mix(mix(TINT, LAKE_TINT, lake), vec3(1.0), clear) * mix(glitter(eye, pbr_input.N, ray), 1.0, max(0.45 * salt, 0.75 * lake));

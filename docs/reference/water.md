@@ -82,7 +82,7 @@ one sees its own brown colour.
 
 | Level | What the mirror shows | Where it looks for water |
 |---|---|---|
-| Least and Light | No mirror, only the light of the sky | Nowhere |
+| Least and Light | Only the light of the sky | Nowhere |
 | Medium, and high on a phone | Simple copies of near houses | Straight ahead, up to 22 m |
 | High on a computer | Houses up to 320 m away, and boardwalks | Ahead and to both sides, up to 50 m |
 
