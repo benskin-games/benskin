@@ -97,9 +97,11 @@ mod tests {
         let mut app = App::new();
         app.add_plugins(BloomPlugin);
         app.world_mut().spawn(Camera3d::default());
-        for (platform, expected) in
-            [(Platform::Computer, [false, true, true]), (Platform::Phone, [false; 3])]
-        {
+        for (platform, expected) in [
+            (Platform::Computer, [false, true, true]),
+            (Platform::BuiltInChip, [false, false, true]),
+            (Platform::Phone, [false; 3]),
+        ] {
             let shines = Quality::ALL.map(|tier| {
                 app.insert_resource(QualityChoice { tier, platform });
                 app.update();

@@ -80,21 +80,21 @@ and takes over again near the end of their reach.
 ## The soft shade where things meet
 
 Little light reaches the ground under a table, the corner of two walls, or the earth around a foot. The
-`medium` and `high` tiers of a computer darken such places: `show/folds.rs`. It reads how far away each pixel is, so it draws nothing a second
-time and costs the processor nothing. The `low` tier has no
-time for it, because it must run on weak computers. A phone does not have it either.
+levels Strong and Full of a computer darken such places: `show/folds.rs`. It reads how far away each pixel is, so it draws nothing a second
+time and costs the processor nothing. The lower levels have
+no time for it, because they must run on weak computers. A phone does not have it either.
 
-| Tier of a computer | Directions for each pixel | Steps in each | Fades out between |
+| Level | Directions for each pixel | Steps in each | Fades out between |
 |---|---|---|---|
-| `medium` | 2 | 3 | 35 m and 70 m |
-| `high` | 3 | 5 | 70 m and 140 m |
+| Strong | 2 | 3 | 35 m and 70 m |
+| Full | 3 | 5 | 70 m and 140 m |
 
 The engine joins the 4 edge samples of each pixel after every pass. `show/folds/opaque.rs` paints what hides
 things behind it, and leaves this join to the last pass. The picture stays the same.
 
 ## Bright things shine over their edges
 
-On `medium` and `high` on a computer, bright things spread some of their light over what is beside them:
+On the levels Strong and Full of a computer, bright things spread some of their light over what is beside them:
 `show/bloom.rs`. Such things are a lit window, a lamp on a wet road, or the sun on chrome. It takes what is
 nearly white in the finished picture, and blurs it in 5 steps. By day it is weak, because the eye is used to
 the light. It adds no triangle.

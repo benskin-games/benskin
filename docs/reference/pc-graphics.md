@@ -1,8 +1,9 @@
 # The picture on a computer
 
-What each technique does today on the three tiers of a computer, and what is still missing. Update the line in
-the pull request that changes it. [How to improve the picture](../how-to/improve-the-picture.md) says how
-the next line is picked. [Quality](quality.md) has the numbers of each level.
+What each technique does today on the three tiers of a computer with a graphics card, and what is still
+missing. Update the line in the pull request that changes it.
+[How to improve the picture](../how-to/improve-the-picture.md) says how the next line is picked.
+[Quality](quality.md) has the numbers of each level, and says what weaker computers draw.
 
 | Technique | `low` | `medium` | `high` | Missing |
 |---|---|---|---|---|

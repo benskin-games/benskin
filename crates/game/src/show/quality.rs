@@ -65,10 +65,10 @@ impl QualityChoice {
         self.level() == Level::Medium || self.platform == Platform::Phone
     }
 
-    /// Whether the graphics chip has time to work on the finished picture. The lowest tier must run on weak
-    /// computers, and a phone has no time either.
+    /// Whether the graphics chip has time to work on the finished picture. Weak computers draw a
+    /// lower level, and a phone has no time either.
     fn has_time_for_the_whole_picture(self) -> bool {
-        self.platform == Platform::Computer && self.level() >= Level::Strong
+        self.platform.is_computer() && self.level() >= Level::Strong
     }
 
     /// How the picture gets its soft shade where things meet.

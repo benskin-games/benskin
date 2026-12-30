@@ -42,7 +42,7 @@ fn the_soft_shade_steps_back_where_sharp_shadows_fall_every_day() {
     let far = shader.split("const FAR_REACHING: f32 = ").nth(1).unwrap().split(';').next().unwrap();
     let far: u16 = far.trim_end_matches(".0").parse().unwrap();
     let on = |platform| Quality::ALL.map(|tier| QualityChoice { tier, platform }.settings());
-    for settings in [on(Platform::Computer), on(Platform::Phone)].concat() {
+    for settings in Platform::ALL.map(on).concat() {
         match settings.everyday_shadow_distance {
             Some(everyday) => {
                 assert!(everyday > far && settings.shadow_distance > far, "{settings:?}")
