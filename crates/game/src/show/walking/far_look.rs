@@ -46,15 +46,19 @@ enum Pose {
     Taken(Box<Mesh>, Handle<Gltf>),
 }
 
-/// The bits of the place and the size of a model on its body, to compare them.
-type Spot = [u32; 4];
+/// A zebu at a puddle stands 5 cm lower in its body than one on the road. From this far, both share a
+/// shape, and so a draw call.
+const SHARES: f32 = 0.06;
+
+/// The place of a model in its body, and its shape. `None` when nobody can make it.
+type Look = (Transform, Option<Handle<Mesh>>);
 
 /// Every pose, coat and look so far.
 #[derive(Resource, Default)]
 struct FarLooks {
     poses: HashMap<Model, Pose>,
     coats: HashMap<(Model, usize), Handle<Image>>,
-    looks: HashMap<(Model, usize, Spot), Option<Handle<Mesh>>>,
+    looks: HashMap<(Model, usize), Vec<Look>>,
 }
 
 /// Whether the boxes of this model give way. On a phone each more shape is one more draw call, and
@@ -165,9 +169,8 @@ impl FarLooks {
         most: usize,
         (shapes, assets): (&Shapes, &AssetServer),
     ) -> Option<Option<Handle<Mesh>>> {
-        let Vec3 { x, y, z } = place.translation;
-        let name = (model, coat, [x, y, z, place.scale.x].map(f32::to_bits));
-        if let Some(known) = self.looks.get(&name) {
+        let mut known = self.looks.get(&(model, coat)).into_iter().flatten();
+        if let Some((_, known)) = known.find(|it| shares(&it.0, &place)) {
             return Some(known.clone());
         }
         let Some(Pose::Taken(mesh, file)) = self.poses.get(&model) else { return None };
@@ -192,9 +195,14 @@ impl FarLooks {
             whole.add(&own, place);
             assets.add(slim(&whole, most).mesh())
         });
-        self.looks.insert(name, look.clone());
+        self.looks.entry((model, coat)).or_default().push((place, look.clone()));
         Some(look)
     }
+}
+
+/// Whether two of the same model stand so much alike in their bodies that one shape does for both.
+fn shares(one: &Transform, other: &Transform) -> bool {
+    one.scale == other.scale && one.translation.distance(other.translation) < SHARES
 }
 
 /// This one has shown its pose.
@@ -236,6 +244,8 @@ fn can_read(
 
 #[cfg(test)]
 mod tests {
+    use benskin_sim::{crossing::Who, watering::Guest};
+
     use super::*;
 
     #[test]
@@ -246,6 +256,14 @@ mod tests {
             assert!((most / 4..=most).contains(&slim.len()), "{} of {most}", slim.len());
             assert!(slim.middle().length() < 0.1);
         }
+    }
+
+    #[test]
+    fn a_zebu_at_a_puddle_shares_its_shape_with_one_on_the_road_and_a_chick_has_its_own() {
+        let on_the_ground = |height: f32| Transform::from_xyz(0.0, -height / 2.0, 0.0);
+        let [guest, crosser] = [Guest::Zebu.size()[1], Who::Zebu.size()[1]].map(on_the_ground);
+        assert!(shares(&guest, &crosser));
+        assert!(!shares(&crosser, &crosser.with_scale(Vec3::splat(0.5))));
     }
 
     #[test]

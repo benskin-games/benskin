@@ -295,7 +295,7 @@ nothing hides them. The whole model of a house on stilts shows up to 30 m.
 On Full, some buildings show a detailed model with a picture 4096 pixels wide. They do so at every distance, so
 nobody sees one change while they come closer. The model holds a picture 1024 pixels wide, which shows at once. The
 large one is in `<model>.jpg`. `show/town_view/large.rs` loads one to four of them at a time, the nearest
-first. So the memory to unpack them does not grow with the number of buildings. The whole model shows up to 45 m. It has up to 75,000 triangles.
+first. So the memory to unpack them does not grow with the number of buildings. The whole model shows up to 45 m, and up to 36 m on Medium. It has up to 75,000 triangles.
 A villa with the wall of its yard has up to 100,000, and so has a building longer or higher than 20 m. The tests of
 `benskin-assets` check these limits. Its light copy has 20,000, wears the same picture and shows
 up to 260 m. From there up to 880 m, `<model>-afar.glb` shows, with about 3,000 triangles and a small picture of its
@@ -337,6 +337,9 @@ Farther away still, people and animals keep only about half of the triangles of 
 game joins the points that lie within about 6 cm. This starts at 11 m on Least and Light, at 22 m on
 Medium and at 70 m on Strong.
 
+On Medium, whoever is farther than 45 m keeps even fewer: their points lie about 9 cm apart there. The water shows
+this copy too. People who cross hold the light copy of their bag or box, as on the levels below.
+
 The road looks the same from far as from near, up to this distance. Farther away, it has its colours and its
 paint, but no ruts and no holes.
 
@@ -373,8 +376,9 @@ its fine model.
 The other riders sit on the light copy of the player's bike. On Full, the bike of a rider within 14 m
 is the whole one.
 
-On Least and Light, small things stop where nobody makes them out. A football goes at 40 m, a hen at 65 m
-and a speed bump at 120 m. Each kind of thing in a picture is a draw call: `crates/game/src/show/small.rs`.
+On Least and Light, small things stop where nobody makes them out. A football goes at 40 m, a hen at 65 m,
+and a speed bump at 120 m. A goat, a dog or a pig goes at 100 to 125 m. Luggage on the ground goes at 112 m, also on
+Medium. Each kind of thing in a picture is a draw call: `crates/game/src/show/small.rs`.
 
 Up to Medium, the parts of the player's bike that share a material are drawn at once. Each part
 still moves, bends and breaks by itself: `crates/game/src/show/bike_joined.rs`. On Medium, the water shows the
