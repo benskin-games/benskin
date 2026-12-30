@@ -15,10 +15,7 @@ use bevy::{
     prelude::*,
 };
 
-use super::{
-    Model,
-    weld::{welded, welded_for_a_still},
-};
+use super::{Model, weld::welded};
 use crate::{
     mirror::Eye,
     quality::{self, QualityChoice},
@@ -31,8 +28,6 @@ const FAR_WHEN_STRONG: f32 = 40.0;
 /// Whoever is nearer than this wears their fine copy, in metres: on the Strong level, and on the Full one.
 const FINE_WHEN_STRONG: f32 = 25.0;
 const FINE_WHEN_FULL: f32 = 30.0;
-/// From here on, the welded copy on the Medium level has points about 9 cm apart, in metres: two pixels.
-const THIN: f32 = 45.0;
 /// Someone who comes back is near only this much closer, so that nobody flickers, in metres.
 const COMES_BACK: f32 = 2.0;
 
@@ -55,12 +50,6 @@ fn is_fine(level: Level, was_fine: bool, distance: f32) -> bool {
         Level::Least | Level::Light | Level::Medium => return false,
     };
     distance < if was_fine { near + COMES_BACK } else { near }
-}
-
-/// Whether someone at this distance loses even more, on the level that is near its limit of triangles. A
-/// phone has no room for one more shape of everyone.
-fn is_thin(level: Level, was_thin: bool, distance: f32) -> bool {
-    level == Level::Medium && distance > if was_thin { THIN - COMES_BACK } else { THIN }
 }
 
 /// Whether someone at this distance wears the welded copy. On the highest level, nobody does.
@@ -92,12 +81,11 @@ pub(crate) struct Body {
     pub(super) part: Option<String>,
     pub(super) whole: Handle<Mesh>,
     is_fine: bool,
-    is_thin: bool,
 }
 
 impl Body {
     pub(crate) fn new(model: Model, part: Option<String>, whole: Handle<Mesh>) -> Self {
-        Self { model, part, whole, is_fine: false, is_thin: false }
+        Self { model, part, whole, is_fine: false }
     }
 }
 
@@ -121,8 +109,8 @@ impl Cut {
 #[derive(Resource, Default)]
 pub(super) struct Copies {
     files: HashMap<(Model, Cut), Handle<Gltf>>,
-    /// The welded copy of each light copy, and the thin one. `None` when it cannot be made.
-    welded: HashMap<(AssetId<Mesh>, bool), Option<Handle<Mesh>>>,
+    /// The welded copy of each light copy. `None` when it cannot be made.
+    welded: HashMap<AssetId<Mesh>, Option<Handle<Mesh>>>,
 }
 
 impl Copies {
@@ -157,16 +145,13 @@ impl Copies {
     pub(super) fn weld(
         &mut self,
         light: &Handle<Mesh>,
-        is_thin: bool,
         shapes: &mut Assets<Mesh>,
     ) -> Option<Handle<Mesh>> {
-        let name = (light.id(), is_thin);
-        if let Some(known) = self.welded.get(&name) {
+        if let Some(known) = self.welded.get(&light.id()) {
             return known.clone();
         }
-        let weld = if is_thin { welded_for_a_still } else { welded };
-        let copy = weld(shapes.get(light)?).map(|it| shapes.add(it));
-        self.welded.insert(name, copy.clone());
+        let copy = welded(shapes.get(light)?).map(|it| shapes.add(it));
+        self.welded.insert(light.id(), copy.clone());
         copy
     }
 }
@@ -190,10 +175,6 @@ pub(super) fn wear_the_right_copy(
         if body.is_fine != fine.is_some() {
             body.is_fine = fine.is_some();
         }
-        let is_thin = is_thin(level, body.is_thin, distance);
-        if body.is_thin != is_thin {
-            body.is_thin = is_thin;
-        }
         let light = if fine.is_some() || body.model == Model::Driver {
             None
         } else if level.is_light() {
@@ -209,7 +190,7 @@ pub(super) fn wear_the_right_copy(
         let light = light.map(|light| {
             let was_welded = mesh.0 != light && mesh.0 != body.whole;
             let welded = (body.part.is_none() && is_welded(level, was_welded, distance))
-                .then(|| copies.weld(&light, is_thin, &mut shapes))
+                .then(|| copies.weld(&light, &mut shapes))
                 .flatten();
             welded.unwrap_or(light)
         });
@@ -266,16 +247,6 @@ mod tests {
             }
         }
         assert!(!is_welded(Level::Full, true, 500.0));
-    }
-
-    #[test]
-    fn whoever_is_thin_is_welded_already() {
-        for level in Level::ALL {
-            for distance in (0..200_u8).map(f32::from).filter(|&it| is_thin(level, true, it)) {
-                assert!(is_welded(level, false, distance), "{level:?} at {distance}");
-            }
-        }
-        assert!(is_thin(Level::Medium, false, 60.0) && !is_thin(Level::Light, false, 60.0));
     }
 
     #[test]

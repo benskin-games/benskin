@@ -337,8 +337,7 @@ Farther away still, people and animals keep only about half of the triangles of 
 game joins the points that lie within about 6 cm. This starts at 11 m on Least and Light, at 22 m on
 Medium and at 70 m on Strong.
 
-On Medium, whoever is farther than 45 m keeps even fewer: their points lie about 9 cm apart there. The water shows
-this copy too. People who cross hold the light copy of their bag or box, as on the levels below.
+On Medium too, people who cross hold the light copy of their bag or box.
 
 The road looks the same from far as from near, up to this distance. Farther away, it has its colours and its
 paint, but no ruts and no holes.
