@@ -17,6 +17,7 @@ use crate::{
     drunk::HowDrunk,
     ground::{Shape, Town},
     headlamp::{self, HeadlampSwitch},
+    in_view::InView,
     parts::{self, Damage},
     purse::Purse,
     rivals::Respected,
@@ -309,14 +310,15 @@ fn answer(
 /// first check.
 fn pack_up(
     mut commands: Commands,
-    bike: Single<&Transform, With<Bike>>,
+    (bike, seen): (Single<&Transform, With<Bike>>, Option<Res<InView>>),
     checks: Query<(Entity, &Check, &Transform)>,
 ) {
     let first_is_done = checks.iter().any(|(_, it, _)| !it.is_second && it.answer.is_some());
+    let is_seen = |line: &Transform| seen.as_ref().is_some_and(|it| it.sees(line.translation.xz()));
     for (entity, check, line) in &checks {
         let far = bike.translation.distance(line.translation);
         let is_done = check.answer.is_some() || (check.is_second && first_is_done);
-        if far > GONE || (is_done && far > LEFT_BEHIND) {
+        if far > GONE || (is_done && far > LEFT_BEHIND && !is_seen(line)) {
             commands.entity(entity).despawn();
         }
     }

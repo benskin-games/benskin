@@ -50,6 +50,9 @@ pub(crate) const STRAIGHT: f32 = 0.5;
 /// the bike, in metres. The first one sits right behind the rider.
 const CLIENTS: [(Passenger, f32); 3] =
     [(Passenger::LateStudent, 0.57), (Passenger::Grandfather, 0.85), (Passenger::GoatOwner, 1.11)];
+/// Where the first client sits, from the middle of the bike, at the height of the ground.
+pub(crate) const FIRST_SEAT: Vec3 =
+    Vec3::new(0.0, -bike::SIZE.y / 2.0, CLIENTS[0].1 - BETWEEN_THE_AXLES);
 /// Height of the feet of a goat on a lap, above the ground, in metres.
 const LAP: f32 = 0.72;
 

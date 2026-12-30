@@ -56,6 +56,9 @@ struct Body {
     spine: Option<Entity>,
 }
 
+/// Someone who waits and moves faster than this walks to a bike, in metres per second.
+const WALKS_FROM: f32 = 0.3;
+
 /// The passenger whose model this body has.
 #[derive(Component, PartialEq)]
 struct Dressed(Passenger);
@@ -141,14 +144,14 @@ type WhereTheyGo =
 type OfSomeoneOnFoot = (&'static Model, &'static ChildOf, &'static mut Transform);
 
 /// Whoever waits looks at the player, and the others look where they go.
-fn look_around(
+pub(crate) fn look_around(
     bike: Query<&Transform, With<Bike>>,
     people: Query<WhereTheyGo, (OnFoot, Without<Bike>)>,
     mut models: Query<OfSomeoneOnFoot, (Without<Going>, Without<Bike>)>,
 ) {
     for (model, body, mut place) in &mut models {
         let Ok((there, going, waits, home)) = people.get(body.parent()) else { continue };
-        let turned = if waits.is_some_and(Waving::waits) {
+        let turned = if waits.is_some_and(Waving::waits) && going.speed < WALKS_FROM {
             let to_the_bike = |bike: &Transform| (bike.translation - there.translation).xz();
             bike.iter().next().map(|bike| looking(to_the_bike(bike)))
         } else {

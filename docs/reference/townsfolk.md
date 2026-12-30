@@ -62,6 +62,20 @@ The [level](quality.md) sets the limit. A group has one to three people.
 
 Nobody stands within 25 m of a police check, so nobody hides it.
 
+## Who may leave
+
+Nobody vanishes while the camera shows them. `play/in_view.rs` keeps where the camera is and which way it looks, also when
+the player looks back. It does not know about walls.
+
+| Who | In the picture | Elsewhere |
+|---|---|---|
+| People of the town | Stay up to 1.8 times the distance in the table above | Leave from 1.12 times, or behind the player |
+| Sellers and buyers | Stay up to 1.6 times their distance, before others who are nearer | The ones farthest away leave first |
+| Sellers and buyers who are new | Come from half their distance on | Come at once |
+| A client whom another rider takes | Walks to the bike and rides away on it, up to 150 m | Is gone at once |
+
+A rider with three clients or a mattress has no seat left, so they do not stop for anyone.
+
 ## Try it
 
 `just demo people morning`, `noon`, `evening` or `night`. `noon` starts at the lycée. Add `--at bar`, `--at market` or another place.

@@ -92,6 +92,7 @@ pub mod pebbles;
 pub mod pedestrians;
 pub mod photo;
 pub(crate) mod photos;
+pub mod pillion_view;
 pub mod pitch_view;
 pub(crate) mod plain_film;
 pub mod poles_view;

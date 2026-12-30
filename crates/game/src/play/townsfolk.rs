@@ -25,6 +25,7 @@ use crate::{
     floored::Floored,
     footing::Footing,
     games::OpenGame,
+    in_view::InView,
     noise::{self, Hears},
     on_foot::{OnFoot, Player},
     seeds::{Behaviour, ReadSeeds, Seeds},
@@ -44,6 +45,8 @@ const LOOKS_EVERY: Duration = Duration::from_millis(250);
 const EDGE: f32 = 0.8;
 /// They leave once they are this much further than the reach.
 const LEAVES: f32 = 1.12;
+/// Nobody leaves while the camera sees them, up to this share of the reach.
+const SEEN_LEAVES: f32 = 1.8;
 /// Behind the player, people come and go from this distance, in metres.
 const BEHIND: f32 = 16.0;
 /// A player who moved further than this between two looks has jumped, in metres.
@@ -114,6 +117,7 @@ impl Plugin for TownsfolkPlugin {
         }
         app.init_resource::<Townsfolk>()
             .init_resource::<Seeds>()
+            .init_resource::<InView>()
             .init_resource::<Life>()
             .makes_ahead::<Haunts>()
             .on_each_map(MapStage::Now, || {
@@ -155,7 +159,7 @@ type Everyone<'w, 's> = Query<'w, 's, (Entity, &'static mut Together)>;
 fn choose(
     mut commands: Commands,
     (time, folk): (Res<Time>, Res<Townsfolk>),
-    day: Option<Res<Day>>,
+    (day, seen): (Option<Res<Day>>, Res<InView>),
     player: Player,
     mut life: ResMut<Life>,
     things: Option<Res<Things>>,
@@ -181,7 +185,8 @@ fn choose(
         }
         // Nobody vanishes from the ground.
         let shall_stay = wanted.contains(&company.haunt) || company.rule.misses_someone();
-        if away > folk.reach * LEAVES || (!shall_stay && is_behind(&player, at)) {
+        let leaves = if seen.sees(at) { SEEN_LEAVES } else { LEAVES };
+        if away > folk.reach * leaves || (!shall_stay && is_behind(&player, &seen, at)) {
             leave(&mut commands, entity, &company);
         } else if !shall_stay && away < folk.reach {
             company.rule.go_home();
@@ -203,9 +208,10 @@ fn is_broken(things: Option<&Things>, haunt: &Haunt) -> bool {
         && things.is_some_and(|things| things.broken().any(|it| it.contains(x, z)))
 }
 
-fn is_behind(player: &Player, at: Vec2) -> bool {
+/// Whether nobody sees who comes or goes there. The camera may look back.
+fn is_behind(player: &Player, seen: &InView, at: Vec2) -> bool {
     let to = at - player.place().translation.xz();
-    to.length() > BEHIND && player.ahead().dot(to) < -0.4 * to.length()
+    !seen.sees(at) && to.length() > BEHIND && player.ahead().dot(to) < -0.4 * to.length()
 }
 
 /// One company comes in each step, because it takes time to find a way. After a jump they all come at
@@ -214,7 +220,7 @@ fn come(
     mut commands: Commands,
     (time, folk, seeds): (Res<Time>, Res<Townsfolk>, Res<Seeds>),
     (ways, floor): (Res<WaysHome>, Floor),
-    day: Option<Res<Day>>,
+    (day, seen): (Option<Res<Day>>, Res<InView>),
     player: Player,
     mut life: ResMut<Life>,
     there: Query<&Together>,
@@ -230,7 +236,7 @@ fn come(
         let haunt = life.haunts.all()[number];
         let (count, since) = life.past.get(&number).copied().unwrap_or_default();
         let at = Vec2::from(haunt.at);
-        let is_unseen = at.distance(here) > EDGE * folk.reach || is_behind(&player, at);
+        let is_unseen = at.distance(here) > EDGE * folk.reach || is_behind(&player, &seen, at);
         if now < since && !jumped {
             continue;
         }
