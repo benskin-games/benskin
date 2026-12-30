@@ -89,9 +89,12 @@ fn seen_from_afar(manner: Manner) -> (App, Entity, Entity) {
     let mut app = new_app(Traffic { seed: 5, clients: 1, ..Traffic::EMPTY }, Shape(Relief::flat()));
     let world = app.world_mut();
     world.insert_resource(InView::from(Vec3::new(0.0, 4.0, 40.0), Vec3::NEG_Z));
-    let client = world.query_filtered::<Entity, With<Waving>>().single(world).unwrap();
-    let mut place = world.get_mut::<Transform>(client).unwrap();
-    (place.translation.x, place.translation.z) = (5.0, -40.0);
+    let mut clients = world.query_filtered::<(Entity, &mut Transform), With<Waving>>();
+    let client = clients.iter_mut(world).map(|(client, mut place)| {
+        (place.translation.x, place.translation.z) = (5.0, -40.0);
+        client
+    });
+    let client = client.last().unwrap_or(Entity::PLACEHOLDER);
     let rider = add_the_same_way(&mut app, manner, 1, 0.0);
     (app, rider, client)
 }
