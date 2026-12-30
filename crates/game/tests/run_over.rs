@@ -45,7 +45,7 @@ fn on_foot_at(app: &mut App, x: f32, z: f32) -> Entity {
     run(app, 2 * STEPS_PER_SECOND);
     let world = app.world_mut();
     let mut walkers = world.query_filtered::<(Entity, &mut Position), With<OnFoot>>();
-    let (walker, mut place) = walkers.single_mut(world).unwrap();
+    let Ok((walker, mut place)) = walkers.single_mut(world) else { unreachable!("he sits") };
     place.0 = Vec3::new(x, HEIGHT / 2.0, z);
     app.update();
     walker
@@ -54,7 +54,9 @@ fn on_foot_at(app: &mut App, x: f32, z: f32) -> Entity {
 /// How long he lies there, in seconds, and how far he slides, in metres. While he lies he cannot do anything
 /// else.
 fn lies(app: &mut App, walker: Entity) -> (f32, f32) {
-    let place = |app: &App| app.world().get::<Transform>(walker).unwrap().translation;
+    let place = |app: &App| {
+        app.world().get::<Transform>(walker).map_or(Vec3::NAN, |place| place.translation)
+    };
     let from = place(app);
     let mut steps = 0;
     while app.world().get::<Floored>(walker).is_some() && steps < 20 * STEPS_PER_SECOND {
