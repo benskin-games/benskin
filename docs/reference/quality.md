@@ -187,8 +187,10 @@ its own side, and both show what is right behind.
 
 For the real street, the game draws it a second time while a mirror is close to the camera. The picture
 has no shadows, and leaves out the player and what looks small: a rider beyond 45 metres, or 30
-on Medium. A smashed mirror shows nothing. On Medium and on a phone, the water mirrors only the sky while the mirrors show
-the real street, so that the game never draws the street three times. The code is in `crates/game/src/show/bike_mirrors.rs`. Try it with
+on Medium. A smashed mirror shows nothing.
+
+The game never draws the street three times. So, on Medium and on a phone, the water mirrors only
+the sky while the mirrors show the real street. The code is in `crates/game/src/show/bike_mirrors.rs`. Try it with
 `just demo bike mirrors`.
 
 To make something stir the water, send `Stirs`, or give it `Wades` when it walks. Both are in
