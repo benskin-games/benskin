@@ -2,11 +2,16 @@
 //! them. `ground/decks.rs` makes them solid.
 
 use benskin_sim::{quality::Level, water::Waters};
-use bevy::{camera::visibility::VisibilityRange, light::NotShadowCaster, prelude::*};
+use bevy::{
+    camera::visibility::{RenderLayers, VisibilityRange},
+    light::NotShadowCaster,
+    prelude::*,
+    render::render_resource::Face,
+};
 
 use crate::{
     ground::{Shape, Town},
-    mirror::not_mirrored,
+    mirror::{not_mirrored, only_mirrored},
     quality::{self, QualityChoice},
     travel::{MakesAhead, MapStage, OfAMap, OnEachMap, ThisMap},
 };
@@ -24,20 +29,33 @@ const POSTS: f32 = 40.0;
 enum Part {
     Planks,
     Posts,
+    /// The dark side of the planks, which only the water sees. Without it, the light under a house shines
+    /// through them.
+    Below,
 }
 
 impl Part {
     /// How far away its middle shows, in metres.
     fn range(self, level: Level) -> VisibilityRange {
         let until = match (self, level) {
-            (Self::Planks, Level::Least | Level::Light) => 260.0,
-            (Self::Planks, Level::Medium) => 420.0,
-            (Self::Planks, _) => 700.0,
+            (Self::Planks | Self::Below, Level::Least | Level::Light) => 260.0,
+            (Self::Planks | Self::Below, Level::Medium) => 420.0,
+            (Self::Planks | Self::Below, _) => 700.0,
             (Self::Posts, Level::Least | Level::Light) => 60.0,
             (Self::Posts, Level::Medium) => 110.0,
             (Self::Posts, _) => 190.0,
         };
         VisibilityRange::abrupt(0.0, until)
+    }
+
+    /// A graphics card also shows the boardwalks in the water under them.
+    fn layers(self, level: Level) -> RenderLayers {
+        match (self, level) {
+            (Self::Below, Level::Full) => only_mirrored(),
+            (Self::Below, _) => RenderLayers::none(),
+            (_, Level::Full) => RenderLayers::default(),
+            _ => not_mirrored(),
+        }
     }
 }
 
@@ -98,27 +116,47 @@ fn spawn(
         reflectance: 0.2,
         ..default()
     });
+    let shade = materials.add(StandardMaterial {
+        base_color: Color::linear_rgb(0.02, 0.016, 0.012),
+        unlit: true,
+        cull_mode: Some(Face::Front),
+        ..default()
+    });
     for (part, middle, mesh) in parts {
+        let mesh = meshes.add(mesh);
+        if part == Part::Planks {
+            commands.spawn((
+                Name::new("Planks from below"),
+                Part::Below,
+                Mesh3d(mesh.clone()),
+                MeshMaterial3d(shade.clone()),
+                Transform::from_xyz(middle.x, 0.0, middle.y),
+                Part::Below.range(level),
+                NotShadowCaster,
+                Part::Below.layers(level),
+            ));
+        }
         commands.spawn((
             Name::new("Planks and posts"),
             part,
-            Mesh3d(meshes.add(mesh)),
+            Mesh3d(mesh),
             MeshMaterial3d(paint.clone()),
             Transform::from_xyz(middle.x, 0.0, middle.y),
             part.range(level),
             NotShadowCaster,
-            not_mirrored(),
+            part.layers(level),
         ));
     }
 }
 
 fn follow_the_level(
     choice: Option<Res<QualityChoice>>,
-    mut parts: Query<(&Part, &mut VisibilityRange)>,
+    mut parts: Query<(&Part, &mut VisibilityRange, &mut RenderLayers)>,
 ) {
     let level = quality::now(choice);
-    for (part, mut shown) in &mut parts {
+    for (part, mut shown, mut seen_by) in &mut parts {
         *shown = part.range(level);
+        *seen_by = part.layers(level);
     }
 }
 

@@ -83,7 +83,9 @@ impl Plugin for OpenWaterPlugin {
         if app.world().contains_resource::<AssetServer>() {
             // The test of the settings page loads assets, but it has no shaders.
             if app.world().contains_resource::<Assets<Shader>>() {
+                load_shader_library!(app, "adrift.wesl");
                 load_shader_library!(app, "eddies.wesl");
+                load_shader_library!(app, "still_water.wesl");
             }
             embedded_asset!(app, "open_water.wesl");
             app.add_plugins(MaterialPlugin::<OpenWater>::default());

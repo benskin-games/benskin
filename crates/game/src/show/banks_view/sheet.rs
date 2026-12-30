@@ -53,6 +53,8 @@ const UPSTREAM: (u8, u8) = (3, 9);
 const BROOK: f32 = 3.5;
 /// Where the wind pushes the water of a lake, and how fast, as a share of the speed of a river.
 const LAKE_WIND: Vec2 = Vec2::new(0.35, 0.2);
+/// So far aside is no river: `still_water.wesl` knows a lake by it.
+const ON_A_LAKE: f32 = 9.0;
 /// Some flat pieces of ground or of water.
 #[derive(Default)]
 pub(super) struct Sheet {
@@ -173,10 +175,9 @@ pub(super) fn water(waters: &Waters, river: Option<Reach>, at: Vec3, bed: f32) -
     let out = waters.out_at_sea(at.x, at.z).clamp(OUT.0, OUT.1);
     let marks = Vec2::new(LEVEL - bed, out);
     let on_a_lake = || {
-        let is_lake = waters.out_on_the_lake(at.x, at.z) > -1.0;
-        // The wind moves its water. Each place of a lake is a place of the shader's river too, but far
-        // from its banks.
-        if is_lake { (LAKE_WIND, Vec4::new(at.x, at.z, 0.9, 0.0)) } else { default() }
+        // The wind moves its water, of which some corners lie on the land.
+        let is_lake = waters.out_on_the_lake(at.x, at.z) > -8.0;
+        if is_lake { (LAKE_WIND, Vec4::new(at.x, at.z, ON_A_LAKE, 0.0)) } else { default() }
     };
     let (flow, place) = river.map_or_else(on_a_lake, |river| {
         let stream = river.at(at.x, at.z);

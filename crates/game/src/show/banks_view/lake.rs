@@ -116,6 +116,17 @@ mod tests {
         sheet.triangles.iter().map(triangle).sum()
     }
 
+    /// `still_water.wesl` takes a smaller share for the water of a river: `is_lake`.
+    #[test]
+    fn all_water_of_a_lake_tells_its_shader_that_it_is_a_lake() {
+        let waters = Map::of(Region::LakeTown, 1).waters;
+        let squares: Vec<Area> =
+            waters.squares().iter().filter(|it| is_lake(&waters, it)).copied().collect();
+        let mut sheets = default();
+        lake(&waters, &squares, &mut sheets);
+        assert!(sheets.1.places.iter().all(|it| it.z > 8.0));
+    }
+
     #[test]
     fn far_ground_and_far_water_cover_each_square_once() {
         let waters = Map::of(Region::LakeTown, 1).waters;
