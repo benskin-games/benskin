@@ -9,6 +9,7 @@
 mod mechanic;
 mod seller;
 mod shoppers;
+mod turns;
 mod waiting;
 mod washer;
 mod worker;
@@ -26,11 +27,14 @@ use bevy::{
     transform::TransformSystems,
 };
 
+use turns::Turns;
+
 use crate::{
     bystanders::{Bystander, BystandersPlugin},
     counter,
     figure::someone,
     ground::Shape,
+    in_view::InView,
     noise::{self, Hears},
     on_foot::Player,
     parts::Workshop,
@@ -218,18 +222,20 @@ type Workplace = (
 type AnyWorkplace = Or<(With<Built>, With<Beside>, With<Kiosk>, With<Workshop>)>;
 
 /// The nearest ones come, and those far away go. Someone whose hours are over stays until the player
-/// is far.
+/// is far. Nobody leaves while the camera sees them.
 fn come_and_go(
     mut commands: Commands,
     looks: Res<Looks>,
     (shape, day): (Res<Shape>, Res<Day>),
     tier: Option<Res<QualityChoice>>,
-    player: Player<Without<AtWork>>,
+    (player, in_the_picture): (Player<Without<AtWork>>, Option<Res<InView>>),
     places: Query<Workplace, AnyWorkplace>,
     there: Query<(Entity, &AtWork, &GlobalTransform)>,
 ) {
     let (most, seen) = limits(tier.map_or(Level::Medium, |tier| tier.level()));
-    let (eye, ahead) = (player.place().translation.xz(), player.ahead());
+    let eye = player.place().translation.xz();
+    let there_now = there.iter().map(|it| it.2.translation().xz());
+    let turns = Turns::new(&player, in_the_picture, seen, there_now);
     let has_a_place = |work: &AtWork| places.contains(work.workplace);
     let body_at = |place: Entity, at: Vec3| {
         let mine = there.iter().find(|(_, work, _)| work.workplace == place);
@@ -253,10 +259,13 @@ fn come_and_go(
             };
             let at = place.transform_point(Vec3::new(post.at.x, 0.0, post.at.y));
             let body = body_at(entity, at);
-            // Where few people are drawn, the one who washes still comes to their water.
-            let is_wanted = body.is_some() || post.who == Worker::Washer;
-            let bonus = if is_wanted { STAYS_FOR } else { 0.0 };
-            let away = shoppers::rank(at.xz(), eye, ahead) - bonus;
+            let away = if body.is_some() {
+                turns.of_who_stays(at.xz())
+            } else {
+                // Where few people are drawn, the one who washes still comes to their water.
+                let bonus = if post.who == Worker::Washer { STAYS_FOR } else { 0.0 };
+                turns.of_who_comes(at.xz())? - bonus
+            };
             let works = body.is_some() || post.who.is_at_work(day.hour());
             (away < seen && works).then_some((away, entity, body, post, at, place))
         })

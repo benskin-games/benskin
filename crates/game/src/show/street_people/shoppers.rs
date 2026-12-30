@@ -10,7 +10,7 @@ use benskin_sim::{
 };
 use bevy::{prelude::*, time::common_conditions::on_timer};
 
-use super::{LOOKS_EVERY, STAYS_FOR, Worker};
+use super::{LOOKS_EVERY, Worker, turns::Turns};
 use crate::{
     bike::{Bike, Driven},
     bystanders::{Astray, Bystander, ground_of},
@@ -18,6 +18,7 @@ use crate::{
     figure::someone,
     footing::Footing,
     ground::Shape,
+    in_view::InView,
     neighbours::Neighbour,
     noise::Hears,
     on_foot::Player,
@@ -39,9 +40,6 @@ const NEEDS: f32 = 0.35;
 /// They make room for a bike that is this near and this fast, in metres and in metres per second.
 const MAKES_ROOM_AT: f32 = 9.0;
 const FAST: f32 = 1.5;
-/// Someone this far behind the player counts as this many times further away, in metres.
-const BEHIND: f32 = 6.0;
-const COUNTS_BEHIND: f32 = 3.0;
 /// How quickly they turn and step aside, per second.
 const TURNS: f32 = 6.0;
 
@@ -131,20 +129,20 @@ type Place =
     (&'static Transform, Option<(&'static Built, &'static Edition)>, Option<&'static Beside>);
 type AnyStall = (Or<(With<Built>, With<Beside>)>, Without<Shops>);
 
-/// The nearest ones come, and those far away go. Nobody leaves while the player is near.
+/// The nearest ones come, and those far away go. Nobody leaves while the camera sees them.
 fn come_and_go(
     mut commands: Commands,
     (plain, seeds): (Res<Plain>, Res<Seeds>),
     (shape, day, things): (Res<Shape>, Res<Day>, Res<Things>),
     tier: Option<Res<QualityChoice>>,
-    player: Player<Without<Shops>>,
+    (player, in_the_picture): (Player<Without<Shops>>, Option<Res<InView>>),
     stalls: Query<Place, AnyStall>,
     there: Query<(Entity, &Shops, &Transform)>,
 ) {
     let (most, seen) = limits(tier.map_or(Level::Medium, |tier| tier.level()));
     let eye = player.place().translation.xz();
-    let ahead = player.ahead();
-    let turn = |at: Vec2| rank(at, eye, ahead);
+    let there_now = there.iter().map(|it| it.2.translation.xz());
+    let turns = Turns::new(&player, in_the_picture, seen, there_now);
     let share = share_at(day.hour());
     let new = stalls
         .iter()
@@ -168,9 +166,9 @@ fn come_and_go(
             let is_same = |it: &Shops| it.number == one.number && it.stall == one.stall;
             !there.iter().any(|(_, it, _)| is_same(it))
         })
-        .map(|one| (turn(one.place().0), Err(one)));
+        .filter_map(|one| Some((turns.of_who_comes(one.place().0)?, Err(one))));
     let stay =
-        there.iter().map(|(body, _, place)| (turn(place.translation.xz()) - STAYS_FOR, Ok(body)));
+        there.iter().map(|(body, _, place)| (turns.of_who_stays(place.translation.xz()), Ok(body)));
     let mut all: Vec<(f32, Result<Entity, Shops>)> = stay.chain(new).collect();
     all.sort_by(|one, other| one.0.total_cmp(&other.0));
     let few = all.iter().take(most).take_while(|it| it.0 < seen).count();
@@ -208,12 +206,6 @@ fn come_and_go(
             body.with_child(model);
         }
     }
-}
-
-/// Who comes first: the nearest ones. Those behind the player go first, because nobody sees them leave.
-pub(super) fn rank(at: Vec2, eye: Vec2, ahead: Vec2) -> f32 {
-    let away = at.distance(eye);
-    if (at - eye).dot(ahead) < -BEHIND { away * COUNTS_BEHIND } else { away }
 }
 
 /// Another number for each place.

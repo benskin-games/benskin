@@ -9,9 +9,10 @@ use benskin::{
     client::Client,
     ground::Shape,
     hazard::{pothole, puddle},
+    in_view::InView,
     riders::{
-        Far, OtherRider, RidersPlugin, RidersRoad, Touched, Traffic, Waving, from_the_front,
-        the_same_way,
+        Far, OtherRider, RidersPlugin, RidersRoad, RidesWith, Touched, Traffic, Waving,
+        from_the_front, the_same_way,
     },
 };
 use benskin_sim::{

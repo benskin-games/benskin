@@ -178,7 +178,8 @@ pub(super) fn choose(
             speed: velocity.dot(bike::heading(place)),
             hazards: &hazards,
             bikes: &others,
-            client,
+            // Nobody finds a seat behind three clients or a mattress.
+            client: client.filter(|_| rider.manner().has_a_seat()),
         };
         rider.rider.rides_on(ground.grip(place.translation));
         let cuts_in = respected.cuts_in(rider.rider.temper());

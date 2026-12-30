@@ -83,3 +83,49 @@ fn the_clients_follow_the_player_into_the_lanes_and_back() {
     let waiting = waiting_after_a_while(0.0);
     assert!(waiting.iter().any(|at| at.x.abs() < 6.0), "{waiting:?}");
 }
+
+/// A rider with this load 40 m before the only client, on flat ground, while the camera sees all of it.
+fn seen_from_afar(manner: Manner) -> (App, Entity, Entity) {
+    let mut app = new_app(Traffic { seed: 5, clients: 1, ..Traffic::EMPTY }, Shape(Relief::flat()));
+    let world = app.world_mut();
+    world.insert_resource(InView::from(Vec3::new(0.0, 4.0, 40.0), Vec3::NEG_Z));
+    let client = world.query_filtered::<Entity, With<Waving>>().single(world).unwrap();
+    let mut place = world.get_mut::<Transform>(client).unwrap();
+    (place.translation.x, place.translation.z) = (5.0, -40.0);
+    let rider = add_the_same_way(&mut app, manner, 1, 0.0);
+    (app, rider, client)
+}
+
+#[test]
+fn the_player_sees_where_a_client_goes_whom_someone_else_takes() {
+    let (mut app, rider, client) = seen_from_afar(Manner::Ordinary);
+    let mut before = place_of(&app, client);
+    while app.world().get::<Waving>(client).unwrap().waits() {
+        app.update();
+        let now = place_of(&app, client);
+        assert!(now.distance(before) < 0.05, "they walk, from {before} to {now}");
+        before = now;
+        assert!(app.world().get::<Transform>(rider).unwrap().translation.z > -80.0, "rode past");
+    }
+    let aside = (before.x - place_of(&app, rider).x).abs();
+    assert!(aside < 1.0, "they get on from {aside} m beside the bike");
+    for _ in 0..2 * STEPS_PER_SECOND {
+        app.update();
+        assert_eq!(app.world().get::<RidesWith>(client).unwrap().bike, rider);
+        assert_ne!(app.world().get::<Visibility>(client), Some(&Visibility::Hidden));
+    }
+    // Then the player looks away.
+    app.insert_resource(InView::default());
+    app.update();
+    assert!(app.world().get::<RidesWith>(client).is_none());
+    assert_eq!(app.world().get::<Visibility>(client), Some(&Visibility::Hidden));
+}
+
+#[test]
+fn a_rider_without_a_seat_left_takes_nobody() {
+    let (mut app, _, client) = seen_from_afar(Manner::WithMattress);
+    for _ in 0..20 * STEPS_PER_SECOND {
+        app.update();
+    }
+    assert!(app.world().get::<Waving>(client).unwrap().waits());
+}

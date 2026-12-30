@@ -24,6 +24,7 @@ use crate::{
     flora::Leafy,
     ground::Shape,
     hazard::Puddle,
+    in_view::InView,
     mirror_copies::{self, Mirrored, WaterCopy},
     river_level::RiverLevel,
     smaller_picture::OverTheScreen,
@@ -118,6 +119,8 @@ pub(crate) struct MirrorPlugin;
 impl Plugin for MirrorPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<Mirror>()
+            .init_resource::<InView>()
+            .add_systems(PostUpdate, tell_what_is_seen.after(TransformSystems::Propagate))
             .add_systems(
                 Update,
                 (fit_the_picture, look_up)
@@ -138,6 +141,13 @@ impl Plugin for MirrorPlugin {
                 ),
             );
     }
+}
+
+/// The rules ask what the player sees before they take someone away.
+fn tell_what_is_seen(eye: Query<&GlobalTransform, Eye>, mut seen: ResMut<InView>) {
+    let eye = eye.iter().next();
+    let now = eye.map(|eye| InView::from(eye.translation(), eye.forward().into()));
+    seen.set_if_neq(now.unwrap_or_default());
 }
 
 fn spawn(commands: &mut Commands, picture: Handle<Image>) {

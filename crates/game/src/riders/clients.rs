@@ -3,10 +3,14 @@
 use benskin_sim::{destination::is_urgent, traffic::waiting_place, waiting::WaitingPlaces};
 use bevy::prelude::*;
 
-use super::{END, Far, OtherRider, Place, RidersRoad, Traffic};
+use super::{
+    END, Far, OtherRider, Place, RidersRoad, Traffic,
+    pillion::{RidesWith, StoodAt},
+};
 use crate::{
     client::{self, Passenger},
     ground::{Shape, Town},
+    in_view::InView,
     on_foot::Player,
     rides::Places,
     rivals::Taken,
@@ -19,7 +23,9 @@ const TOO_FAR_TO_WAIT: f32 = END + 60.0;
 /// The same for one who waits beside a lane, or while the player rides through the lanes.
 const TOO_FAR_IN_THE_LANES: f32 = 180.0;
 /// How far a rider can stop from the client they take, along the street, in metres.
-const NEXT_TO: f32 = 8.0;
+pub(super) const NEXT_TO: f32 = 8.0;
+/// Whoever rides away with someone is gone once they are this far from the player, in metres.
+const RODE_AWAY: f32 = 150.0;
 /// How long a place stays empty after a client left, in seconds.
 const NOBODY_WAITS: f32 = 20.0;
 /// Nobody appears closer to the player than this, in metres.
@@ -50,12 +56,6 @@ impl Waving {
     /// Comes to a bike that stopped. `climbing` hides them once they sit.
     pub(crate) fn comes(&mut self) {
         self.away = Some(0.0);
-    }
-
-    /// Gets on a bike, and leaves the side of the street.
-    pub(crate) fn leaves(&mut self, visibility: &mut Mut<Visibility>) {
-        self.comes();
-        visibility.set_if_neq(Visibility::Hidden);
     }
 
     /// The turn of this person among all those who wait on the street.
@@ -93,17 +93,22 @@ impl OtherRider {
 
 type NearRider = (Without<Far>, Without<Waving>);
 
-type WhoWaits = (&'static mut Waving, &'static mut Transform, &'static mut Visibility);
+type WhoWaits = (Entity, &'static mut Waving, &'static Transform);
 
-type WhoIsNext = (WhoWaits, &'static mut Passenger);
+type WhoIsNext = (
+    (Entity, &'static mut Waving, &'static mut Transform, &'static mut Visibility),
+    &'static mut Passenger,
+    Has<RidesWith>,
+);
 
 /// The other riders only see the clients of the main street, and not the ones of the lanes.
 pub(super) fn is_on_the_main_street(client: &Transform) -> bool {
     client.translation.x.abs() < NEXT_TO
 }
 
-/// The nearest client gets on the bike that stopped. They cross the road for it.
+/// The nearest client gets on the bike that stopped, and rides away with it.
 pub(super) fn board(
+    mut commands: Commands,
     mut riders: Query<(Entity, &mut OtherRider, Place), NearRider>,
     mut clients: Query<WhoWaits>,
     mut taken: MessageWriter<Taken>,
@@ -120,12 +125,14 @@ pub(super) fn board(
         let distance = |client: &Transform| (client.translation.z - bike.translation.z).abs();
         let nearest = clients
             .iter_mut()
-            .filter(|(client, place, _)| client.waits() && is_on_the_main_street(place))
-            .filter(|(_, place, _)| distance(place) < NEXT_TO)
-            .min_by(|one, other| distance(&one.1).total_cmp(&distance(&other.1)));
-        if let Some((mut client, place, mut visibility)) = nearest {
+            .filter(|(_, client, place)| client.waits() && is_on_the_main_street(place))
+            .filter(|(.., place)| distance(place) < NEXT_TO)
+            .min_by(|one, other| distance(one.2).total_cmp(&distance(other.2)));
+        if let Some((entity, mut client, place)) = nearest {
             taken.write(Taken { at: place.translation, by });
-            client.leaves(&mut visibility);
+            client.comes();
+            let rides = RidesWith { bike: by, from: place.translation };
+            commands.entity(entity).insert(rides).remove::<StoodAt>();
         }
     }
 }
@@ -147,7 +154,8 @@ pub(super) fn find_the_lanes(mut commands: Commands, map: ThisMap) {
 /// Some time after a client left, someone else waits somewhere else: near the player when they
 /// ride through the lanes. The player never sees them appear.
 pub(super) fn wait_somewhere_else(
-    time: Res<Time>,
+    mut commands: Commands,
+    (time, view): (Res<Time>, Option<Res<InView>>),
     (traffic, seeds): (Res<Traffic>, Res<Seeds>),
     shape: Res<Shape>,
     road: Res<RidersRoad>,
@@ -160,7 +168,7 @@ pub(super) fn wait_somewhere_else(
     let follow = *road != RidersRoad::STREET;
     let road = road.now(player.translation.z);
     let driver = (player.translation.x, player.translation.z);
-    for ((mut client, mut place, mut visibility), mut who) in &mut clients {
+    for ((entity, mut client, mut place, mut visibility), mut who, rides) in &mut clients {
         // The player left them behind, on a long road or in the lanes.
         let away = (place.translation - player.translation).xz();
         let alone = if lanes.0.is_beside_a_lane(driver) || !is_on_the_main_street(&place) {
@@ -175,6 +183,15 @@ pub(super) fn wait_somewhere_else(
         let Some(away) = client.away else { continue };
         let away = away + time.delta_secs();
         client.away = Some(away);
+        if rides {
+            let at = place.translation;
+            let is_seen = view.as_ref().is_some_and(|it| it.sees(at.xz()));
+            if is_seen && at.distance(player.translation) < RODE_AWAY {
+                continue;
+            }
+            commands.entity(entity).remove::<RidesWith>();
+            visibility.set_if_neq(Visibility::Hidden);
+        }
         let next = Waving { number: client.number, turn: client.turn + 1, away: None };
         let beside_a_lane = lanes.0.near(driver, seed, next.turn_of_all(&traffic));
         let there = beside_a_lane.map_or_else(
