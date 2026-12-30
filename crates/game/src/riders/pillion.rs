@@ -7,7 +7,7 @@ use super::{
     Far, OtherRider,
     clients::{NEXT_TO, Waving, is_on_the_main_street},
 };
-use crate::{client, ground::Shape};
+use crate::{bike::Bike, client, ground::Shape, rides, second_client::Seats};
 
 /// How fast they go to the bike, in metres per second: they are there when the bargain ends.
 const WALKS: f32 = 1.7;
@@ -36,12 +36,15 @@ type WhoWaits<'w, 's> = Query<
     Without<OtherRider>,
 >;
 
+type PlayersBike = (With<Bike>, Without<Waving>);
+
 /// The client nearest to a rider who bargains goes across the road to the bike. When the rider leaves without
-/// them, they go back.
+/// them, they go back. Whoever can get on the player's bike stands still for it.
 pub(super) fn walk_to_the_bike(
     mut commands: Commands,
     (time, shape): (Res<Time>, Res<Shape>),
     riders: Query<(&OtherRider, &Transform), Without<Far>>,
+    (player, seats): (Query<&Transform, PlayersBike>, Seats),
     mut clients: WhoWaits,
 ) {
     let step = WALKS * time.delta_secs();
@@ -53,6 +56,11 @@ pub(super) fn walk_to_the_bike(
             continue;
         }
         let here = place.translation;
+        if seats.has_a_free_one()
+            && player.iter().any(|it| it.translation.distance(here) < rides::NEXT_TO)
+        {
+            continue;
+        }
         let away = |bike: &&Vec3| (bike.z - here.z).abs();
         let bike = bikes
             .iter()
