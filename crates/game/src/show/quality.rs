@@ -17,7 +17,8 @@ use bevy::{
 };
 
 use crate::{
-    bindings::fixed, mirror::Eye, pieces::MostPieces, ports::TextStore, sky, textures::TextureTier,
+    bindings::fixed, folds::Folds, mirror::Eye, pieces::MostPieces, ports::TextStore, sky,
+    textures::TextureTier,
 };
 
 /// So many fragments of a broken bike are there at once on the levels of the weakest devices.
@@ -64,8 +65,25 @@ impl QualityChoice {
         self.level() == Level::Medium || self.platform == Platform::Phone
     }
 
+    /// Whether the graphics chip has time to work on the finished picture. Weak computers draw a
+    /// lower level, and a phone has no time either.
+    fn has_time_for_the_whole_picture(self) -> bool {
+        self.platform.is_computer() && self.level() >= Level::Strong
+    }
+
+    /// How the picture gets its soft shade where things meet.
+    pub(crate) fn folds(self) -> Option<Folds> {
+        let is_quick = self.level() < Level::Full;
+        self.has_time_for_the_whole_picture().then_some(Folds { is_quick })
+    }
+
+    /// Whether bright things shine over their edges.
+    pub(crate) fn blooms(self) -> bool {
+        self.has_time_for_the_whole_picture()
+    }
+
     /// What the renderer draws. On its highest tier, a phone takes the edges and the sharp shadows of Medium.
-    fn settings(self) -> RenderSettings {
+    pub(crate) fn settings(self) -> RenderSettings {
         let level = self.level().settings();
         if !self.has_cheaper_shadows() {
             return level;
@@ -76,6 +94,7 @@ impl QualityChoice {
             shadow_map_size: medium.shadow_map_size,
             cascades: medium.cascades,
             shadow_distance: medium.shadow_distance,
+            everyday_shadow_distance: None,
             ..level
         }
     }

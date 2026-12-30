@@ -4,9 +4,9 @@
 //! The engine has one too, but it cannot smooth the edges of cables and leaves at the same time, and
 //! draws the whole street once more for it. This one reads how far away everything is from what the
 //! camera of the player drew anyway. So it costs the graphics chip some work and the processor none.
-//! Only the level for a computer with a graphics card shows it.
+//! The medium and high tiers of a computer show it. Medium looks into fewer directions, and less far
+//! away.
 
-use benskin_sim::quality::Level;
 use bevy::{
     asset::{embedded_asset, load_embedded_asset},
     core_pipeline::{
@@ -23,18 +23,18 @@ use bevy::{
     shader::Shader,
 };
 
-use crate::{
-    mirror::Eye,
-    quality::{self, QualityChoice},
-};
+use crate::{mirror::Eye, quality::QualityChoice};
 
 mod draw;
 mod opaque;
 
 /// The camera of the player, while the shade shows.
-#[derive(Component, ExtractComponent, Debug, Clone, Copy, Default)]
+#[derive(Component, ExtractComponent, Debug, Clone, Copy, PartialEq, Eq)]
 #[extract_app(RenderApp)]
-struct Folds;
+pub(crate) struct Folds {
+    /// Whether it saves work for a weaker graphics chip.
+    pub(crate) is_quick: bool,
+}
 
 /// Darkens the folds of the picture.
 pub(crate) struct FoldsPlugin;
@@ -86,25 +86,20 @@ fn shader(assets: &AssetServer) -> Handle<Shader> {
     load_embedded_asset!(assets, "folds.wesl")
 }
 
-/// Whether this level shows the shade.
-fn shows_on(level: Level) -> bool {
-    level.settings().folds
-}
-
 fn choose(
     mut commands: Commands,
     choice: Option<Res<QualityChoice>>,
-    mut camera: Query<(Entity, &mut Camera3d, Has<Folds>), Eye>,
+    mut camera: Query<(Entity, &mut Camera3d, Option<&Folds>), Eye>,
 ) {
-    let wanted = shows_on(quality::now(choice));
+    let wanted = choice.and_then(|choice| choice.folds());
     for (entity, mut camera, has) in &mut camera {
-        if wanted == has {
+        if wanted.as_ref() == has {
             continue;
         }
         let mut usages = TextureUsages::RENDER_ATTACHMENT;
-        if wanted {
+        if let Some(folds) = wanted {
             usages |= TextureUsages::TEXTURE_BINDING;
-            commands.entity(entity).insert(Folds);
+            commands.entity(entity).insert(folds);
         } else {
             commands.entity(entity).remove::<Folds>();
         }
@@ -117,29 +112,30 @@ mod tests {
     use super::*;
     use benskin_sim::quality::{Platform, Quality};
 
-    fn has_folds(app: &mut App) -> bool {
+    fn folds(app: &mut App) -> Option<Folds> {
         app.update();
-        app.world_mut().query::<Has<Folds>>().iter(app.world()).any(|has| has)
+        app.world_mut().query::<&Folds>().iter(app.world()).next().copied()
     }
 
     #[test]
-    fn the_shade_comes_and_goes_with_the_highest_level() {
+    fn the_shade_follows_the_level_of_a_computer() {
         let mut app = App::new();
         app.add_plugins(FoldsPlugin);
-        let on = |tier| QualityChoice { tier, platform: Platform::Computer };
-        app.insert_resource(on(Quality::Medium));
         app.world_mut().spawn(Camera3d::default());
-        assert!(!has_folds(&mut app));
-        app.insert_resource(on(Quality::High));
-        assert!(has_folds(&mut app));
-        app.insert_resource(on(Quality::Low));
-        assert!(!has_folds(&mut app));
+        assert_eq!(folds(&mut app), None, "nobody has picked a tier");
+        for (tier, is_quick) in [(Quality::Medium, true), (Quality::High, false)] {
+            app.insert_resource(QualityChoice { tier, platform: Platform::Computer });
+            assert_eq!(folds(&mut app), Some(Folds { is_quick }), "{tier:?}");
+        }
+        app.insert_resource(QualityChoice { tier: Quality::Low, platform: Platform::Computer });
+        assert_eq!(folds(&mut app), None, "a weak computer has no time for it");
     }
 
     #[test]
     fn a_phone_never_pays_for_it() {
         for tier in Quality::ALL {
-            assert!(!shows_on(tier.on(Platform::Phone)), "{tier:?}");
+            let choice = QualityChoice { tier, platform: Platform::Phone };
+            assert_eq!(choice.folds(), None, "{tier:?}");
         }
     }
 }

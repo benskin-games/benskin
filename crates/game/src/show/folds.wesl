@@ -21,13 +21,22 @@ const REACH: f32 = 1.6;
 // From very close, that would be the whole picture. It never is more than this share of its height.
 const WIDEST: f32 = 0.22;
 // In so many directions, and so many steps along each, to both sides.
+@if(QUICK)
+const SLICES: i32 = 2;
+@else
 const SLICES: i32 = 3;
+@if(QUICK)
+const STEPS: i32 = 3;
+@else
 const STEPS: i32 = 5;
 // One pixel of the small pictures stands for so many of the whole one, in each direction.
 const COARSE: i32 = 2;
 // How dark the deepest fold gets: the light of the sun and of lamps reaches in too.
 const STRENGTH: f32 = 0.85;
 // The shade fades out between these distances from the camera, in metres.
+@if(QUICK)
+const FADES: vec2<f32> = vec2(35.0, 70.0);
+@else
 const FADES: vec2<f32> = vec2(70.0, 140.0);
 // Farther than anything, for the sky.
 const SKY: f32 = 30000.0;
@@ -63,17 +72,24 @@ fn place(at: vec2<i32>) -> vec3<f32> {
     return vec3(clip / vec2(view.clip_from_view[0][0], view.clip_from_view[1][1]) * far, -far);
 }
 
-// Which way the surface looks. The nearer of the two neighbours on each axis is on the same surface.
+// 1 for a place in the small picture, and 0 beside it, where nobody knows what stands there.
+fn is_seen(at: vec2<i32>) -> f32 {
+    return f32(all(at >= vec2(0)) && all(at < vec2<i32>(textureDimensions(last))));
+}
+
+// Which way the surface looks. The nearer of the two neighbours on each axis is on the same surface. At the
+// edge of the picture there is only one.
 fn looks(at: vec2<i32>, here: vec3<f32>) -> vec3<f32> {
     let right = place(at + vec2(1, 0)) - here;
     let left = here - place(at - vec2(1, 0));
     let down = place(at + vec2(0, 1)) - here;
     let up = here - place(at - vec2(0, 1));
-    let across = select(left, right, abs(right.z) < abs(left.z));
-    let along = select(up, down, abs(down.z) < abs(up.z));
+    let edge = vec2<i32>(textureDimensions(last)) - 1;
+    let across = select(left, right, at.x < edge.x && (at.x == 0 || abs(right.z) < abs(left.z)));
+    let along = select(up, down, at.y < edge.y && (at.y == 0 || abs(down.z) < abs(up.z)));
     let out = cross(along, across);
     let size = length(out);
-    // At the edge of the picture two neighbours can be the same place. Then it looks at the camera.
+    // Two neighbours in the sky can be the same place. Then it looks at the camera.
     return select(-normalize(here), out / max(size, 1e-12), size > 1e-12);
 }
 
@@ -125,7 +141,8 @@ fn measure(in: FullscreenVertexOutput) -> @location(0) vec4<f32> {
             let rises = vec2(dot(one, to_the_eye), dot(other, to_the_eye)) / max(long, vec2(0.0001));
             // What is far in front hides nothing: the light goes around it.
             let counts = clamp(1.0 - (long / wide) * (long / wide), vec2(0.0), vec2(1.0));
-            highest = max(highest, mix(low, rises, counts));
+            let seen = vec2(is_seen(at + offset), is_seen(at - offset));
+            highest = max(highest, mix(low, rises, counts * seen));
         }
         let up = vec2(1.0, -1.0) * acos(clamp(highest, vec2(-1.0), vec2(1.0)));
         let ends = lean + clamp(up - lean, vec2(-HALF_PI), vec2(HALF_PI));

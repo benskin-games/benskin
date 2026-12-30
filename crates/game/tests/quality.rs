@@ -141,7 +141,8 @@ fn every_tier_of_every_platform_reaches_the_camera_the_light_and_the_shadow_map(
     let sharpest = (4, true, 4096, 4);
     let platforms = [
         (Platform::Browser, [plain, shadows, sharp]),
-        (Platform::Phone, [plain, shadows, sharp]),
+        // On its highest tier, a phone takes the edges and the shadow map of Medium.
+        (Platform::Phone, [plain, shadows, shadows]),
         (Platform::BuiltInChip, [plain, shadows, sharpest]),
         (Platform::Computer, [shadows, sharp, sharpest]),
     ];

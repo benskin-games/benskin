@@ -25,6 +25,7 @@ use crate::{
     riders::TaxiLook,
     runaway::Runner,
     settings_page::{self, PageInput},
+    show::bloom::BloomPlugin,
     show::{
         draw_order::DrawOrderPlugin, dry_ground::DryGroundPlugin, dull_light::DullLightPlugin,
         engine_paint::EnginePaintPlugin, hard_edges::HardEdgesPlugin, plain_film::PlainFilmPlugin,
@@ -138,7 +139,7 @@ impl Plugin for ViewPlugin {
                 PlainFilmPlugin,
                 DullLightPlugin,
                 (SmallerPicturePlugin, SharedNotePlugin),
-                FoldsPlugin,
+                (FoldsPlugin, BloomPlugin),
                 (DrawOrderPlugin, DryGroundPlugin, EnginePaintPlugin),
             ))
             .init_resource::<jolt::Jolt>()
