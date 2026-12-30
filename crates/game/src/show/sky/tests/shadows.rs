@@ -1,7 +1,6 @@
 //! The sharp shadows of ordinary days, and where the soft shade of the sun map takes over.
 
 use super::*;
-use benskin_sim::quality::Quality;
 
 fn sun_after(key: KeyCode, weather: Weather) -> App {
     let mut app = street_with_tiers(weather, Platform::Computer);
