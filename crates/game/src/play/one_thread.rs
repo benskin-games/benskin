@@ -28,6 +28,9 @@ pub(crate) fn run_fixed_step_on_one_thread(app: &mut App) {
 /// On a Pixel 10, a frame on the low level took 60 ms with every core and takes 40 ms this way. On a
 /// computer with an i7-13700KF, a frame in a full market took 8.4 ms and takes 6.9 ms this way.
 pub fn run_frames_on_one_thread(app: &mut App) {
+    if std::env::var("BENSKIN_ROWS").is_ok() {
+        return;
+    }
     keep_on_one_thread(app, PreUpdate);
     keep_on_one_thread(app, Update);
     keep_on_one_thread(app, PostUpdate);
