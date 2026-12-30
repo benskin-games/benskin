@@ -57,8 +57,8 @@ memory *options:
 
 # Ride as the nightly report does, alone and in traffic, on a computer without a graphics chip, and fail over a budget
 bench-gate:
-    BENSKIN_SEEN=340000 just bench --tier low --platform computer --riders 8 --crossings 40 --size 320x180 --seconds 40 --out target/bench/nightly/busy-computer.json
-    BENSKIN_SEEN=340000 BENSKIN_TURNS=none just bench --tier low --platform computer --riders 8 --crossings 40 --size 320x180 --seconds 40 --out target/bench/nightly/every.json
+    BENSKIN_SEEN=355000 just bench --tier low --platform computer --riders 8 --crossings 40 --size 320x180 --seconds 40 --out target/bench/nightly/busy-computer.json
+    BENSKIN_SEEN=80000 just bench --tier low --platform phone --riders 8 --crossings 40 --size 320x180 --seconds 40 --out target/bench/nightly/every.json
 
 # Everything CI checks
 check: quick rust

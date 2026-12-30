@@ -79,6 +79,7 @@ fn count_triangles(
     whole: Extract<Query<(Entity, &Mesh3d)>>,
     names: Extract<Query<&Name>>,
     parents: Extract<Query<&ChildOf>>,
+    (places, eyes): (Extract<Query<&GlobalTransform>>, Extract<Query<(&Camera, &GlobalTransform), With<Camera3d>>>),
 ) {
     let triangles = cameras
         .iter()
@@ -90,7 +91,8 @@ fn count_triangles(
     drawn.0.triangles.store(triangles, Ordering::Relaxed);
     let most = std::env::var("BENSKIN_SEEN").ok().and_then(|it| it.parse::<u32>().ok());
     if most.is_some_and(|most| triangles > most) {
-        let mut all = std::collections::HashMap::<String, (u32, u32)>::new();
+        let mut all = std::collections::HashMap::<String, (u32, u32, Vec<u32>)>::new();
+        let eye = eyes.iter().find(|it| it.0.is_active).map_or(Vec3::ZERO, |it| it.1.translation());
         for (_, visible) in cameras.iter().filter(|(camera, _)| camera.is_active) {
             for (entity, mesh) in whole.iter_many(visible.get(TypeId::of::<Mesh3d>())).flatten() {
                 let Some(mesh) = meshes.get(&mesh.0) else { continue };
@@ -99,12 +101,13 @@ fn count_triangles(
                 let place = all.entry(name.join("<")).or_default();
                 place.0 += triangles_of(mesh);
                 place.1 += 1;
+                place.2.push(places.get(entity).map_or(0.0, |it| it.translation().distance(eye)) as u32);
             }
         }
         let mut all: Vec<_> = all.into_iter().collect();
         all.sort_by_key(|it| std::cmp::Reverse(it.1.0));
-        let list: Vec<String> = all.iter().take(45).map(|(name, (tri, n))| format!("{name}={tri}/{n}")).collect();
-        println!("SEEN {triangles} {}", list.join(" | "));
+        let list: Vec<String> = all.iter().take(90).map(|(name, (tri, n, far))| format!("{name}={tri}/{n}@{far:?}")).collect();
+        println!("SEEN {triangles} {eye:?} {}", list.join(" | "));
     }
 }
 

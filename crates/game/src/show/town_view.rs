@@ -272,6 +272,7 @@ fn dress(
                 let better = better.copy(look, grade).filter(|_| detail == 0);
                 let mut thing = thing.spawn((
                     Detail(detail),
+                    Name::new(format!("{look:?}#{detail}{}", if better.is_some() { "fine" } else { "" })),
                     Streamed,
                     Mesh3d(better.unwrap_or(mesh).clone()),
                     range(look, detail, level, drives),
