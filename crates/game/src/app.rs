@@ -1,5 +1,6 @@
 //! Builds the Bevy app for desktop, web and Android.
 
+use benskin_sim::quality::Platform;
 use bevy::{
     asset::AssetMetaCheck,
     prelude::*,
@@ -26,7 +27,7 @@ use crate::{
     hud::HintWordsPlugin,
     kick_view::KickButtonPlugin,
     lamp_button::LampButtonPlugin,
-    look::LookPlugin,
+    look::{Device, LookPlugin},
     mini_map::MiniMapPlugin,
     minister::{KeepRiversPlugin, RiverTalkPlugin},
     money_plate::MoneyPlatePlugin,
@@ -110,6 +111,10 @@ fn build_with<Store: TextStore>(store: impl Fn(&str) -> Store, graphics: WgpuSet
     app.add_plugins(frame_log::FrameLogPlugin);
     #[cfg(target_arch = "wasm32")]
     app.insert_resource(bevy::render::error_handler::RenderErrorHandler(tell_the_page));
+    // Nobody has touched anything yet. A finger on the screen of a computer still brings the hints for thumbs.
+    if Platform::of_this_build().is_computer() {
+        app.insert_resource(Device::Keys);
+    }
     add_game_plugins(&mut app, store("quality"));
     let games = Games::new(&store);
     app.add_plugins((

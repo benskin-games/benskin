@@ -20,7 +20,7 @@ const TEXEL: usize = 4;
 /// download.
 fn side(platform: Platform) -> u32 {
     match platform {
-        Platform::Computer => 1024,
+        Platform::BuiltInChip | Platform::Computer => 1024,
         // `just web` leaves the large ones out.
         Platform::Phone | Platform::Browser => 512,
     }

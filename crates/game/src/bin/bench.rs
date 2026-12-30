@@ -116,6 +116,8 @@ fn bench() -> Result<AppExit, Box<dyn std::error::Error>> {
         return Err("--platform says what a tier draws, so it needs --tier".into());
     }
     let platform = platform.unwrap_or(Platform::of_this_build());
+    // One column of the budgets is for every computer.
+    let budgets = if platform.is_computer() { "computer" } else { platform.name() };
     let options = BenchOptions::from_args(args)?;
     let mut app = App::new();
     if has_picture {
@@ -174,7 +176,7 @@ fn bench() -> Result<AppExit, Box<dyn std::error::Error>> {
     travel::start_on(&mut app, region.unwrap_or_default());
     app.add_plugins((
         RidePlugin { in_the_market, ..default() },
-        BenchPlugin::for_platform(options, platform.name())?,
+        BenchPlugin::for_platform(options, budgets)?,
     ))
     // With no picture too, so that the path of the ride stays the same.
     .add_observer(fit_everything);
@@ -267,7 +269,12 @@ fn take_tier(args: &mut Vec<String>) -> Result<Option<Quality>, &'static str> {
 
 /// Takes `--platform NAME` out of the command line. Without it, a tier draws what it draws here.
 fn take_platform(args: &mut Vec<String>) -> Result<Option<Platform>, &'static str> {
-    take(args, "--platform", Platform::from_name, "--platform needs browser, phone or computer")
+    take(
+        args,
+        "--platform",
+        Platform::from_name,
+        "--platform needs browser, phone, built-in-chip or computer",
+    )
 }
 
 /// Takes `--camera NAME` out of the command line. Without it, the camera is behind the bike.

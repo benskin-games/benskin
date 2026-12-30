@@ -289,7 +289,7 @@ because a steep one stops a slow bike.
 |---|---|
 | `--only bike,shop-0` | Only the models whose name holds one of these words |
 | `--tier low` | The quality tier: `low`, `medium` or `high` |
-| `--platform phone` | The platform whose tier it shows: `browser`, `phone` or `computer` |
+| `--platform phone` | The platform whose tier it shows: `browser`, `phone`, `built-in-chip` or `computer` |
 | `--hours 12,18.3,21` | The hours of the day. When the last one is 19 or later, it adds a picture under a bulb |
 | `--relief on`, `--relief off` | The relief, whatever the level |
 | `--round on`, `--round off` | The rounder shapes, whatever the level |

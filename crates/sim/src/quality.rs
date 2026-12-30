@@ -20,15 +20,23 @@ pub enum Platform {
     Browser,
     /// The Android or iPhone app.
     Phone,
+    /// A computer whose graphics chip is built into its processor, as in most laptops.
+    BuiltInChip,
     /// The game installed on a computer.
     Computer,
 }
 
 impl Platform {
     /// Every platform, from the one that can draw the least.
-    pub const ALL: [Self; 3] = [Self::Browser, Self::Phone, Self::Computer];
+    pub const ALL: [Self; 4] = [Self::Browser, Self::Phone, Self::BuiltInChip, Self::Computer];
 
-    /// The platform of this build.
+    /// Whether this is a computer, with any graphics chip.
+    #[must_use]
+    pub fn is_computer(self) -> bool {
+        matches!(self, Self::BuiltInChip | Self::Computer)
+    }
+
+    /// The platform of this build. A computer finds out later which graphics chip it has.
     #[must_use]
     pub const fn of_this_build() -> Self {
         if cfg!(target_arch = "wasm32") {
@@ -46,6 +54,7 @@ impl Platform {
         match self {
             Self::Browser => "browser",
             Self::Phone => "phone",
+            Self::BuiltInChip => "built-in-chip",
             Self::Computer => "computer",
         }
     }
@@ -105,11 +114,11 @@ pub struct RenderSettings {
 /// The tier a start begins with: the saved one, or the first-start default.
 ///
 /// The first start takes the lowest tier in a browser and on a phone: no phone has held 60 fps yet.
-/// A computer takes the middle tier.
+/// A computer takes the middle tier, unless its graphics chip is built into the processor.
 #[must_use]
 pub fn initial_tier(saved: Option<Quality>, platform: Platform) -> Quality {
     saved.unwrap_or(match platform {
-        Platform::Browser | Platform::Phone => Quality::Low,
+        Platform::Browser | Platform::Phone | Platform::BuiltInChip => Quality::Low,
         Platform::Computer => Quality::Medium,
     })
 }
@@ -156,12 +165,14 @@ impl Quality {
     pub fn on(self, platform: Platform) -> Level {
         match (self, platform) {
             (Self::Low, Platform::Browser) => Level::Least,
-            (Self::Low, Platform::Phone) => Level::Light,
+            (Self::Low, Platform::Phone | Platform::BuiltInChip) => Level::Light,
             (Self::Low, Platform::Computer)
-            | (Self::Medium, Platform::Browser | Platform::Phone) => Level::Medium,
+            | (Self::Medium, Platform::Browser | Platform::Phone | Platform::BuiltInChip) => {
+                Level::Medium
+            }
             (Self::Medium, Platform::Computer)
             | (Self::High, Platform::Browser | Platform::Phone) => Level::Strong,
-            (Self::High, Platform::Computer) => Level::Full,
+            (Self::High, Platform::BuiltInChip | Platform::Computer) => Level::Full,
         }
     }
 }
@@ -264,7 +275,7 @@ mod tests {
     #[test]
     fn the_lowest_tier_draws_more_on_a_phone_and_most_on_a_computer() {
         let lowest = Platform::ALL.map(|platform| Quality::Low.on(platform));
-        assert_eq!(lowest, [Level::Least, Level::Light, Level::Medium]);
+        assert_eq!(lowest, [Level::Least, Level::Light, Level::Light, Level::Medium]);
     }
 
     #[test]

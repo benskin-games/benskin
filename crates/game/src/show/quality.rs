@@ -11,7 +11,7 @@ use bevy::{
     render::{
         camera::MipBias,
         render_resource::TextureFormat,
-        renderer::{RenderAdapter, RenderDevice},
+        renderer::{RenderAdapter, RenderAdapterInfo, RenderDevice},
         settings::WgpuFeatures,
     },
 };
@@ -40,7 +40,7 @@ impl QualityChoice {
         self.tier.on(self.platform)
     }
 
-    /// Whether the graphics chip works out a cheaper light for each pixel: `dull_light.rs`. A computer
+    /// Whether the graphics chip works out a cheaper light for each pixel: `dull_light.rs`. A graphics card
     /// that draws the same level as a phone can pay for the one of the engine.
     pub(crate) fn has_cheaper_light(self) -> bool {
         self.level().is_light() || self.has_cheaper_shadows()
@@ -48,7 +48,11 @@ impl QualityChoice {
 
     /// Whether that light also looks for the sharp shadows of the sun, with one read of their map.
     fn has_cheaper_shadows(self) -> bool {
-        self.platform == Platform::Phone && !self.level().is_light()
+        match self.platform {
+            Platform::Phone => !self.level().is_light(),
+            Platform::BuiltInChip => self.level() == Level::Medium,
+            Platform::Browser | Platform::Computer => false,
+        }
     }
 
     /// Whether smooth things mirror the real street, which a small camera draws again and again.
@@ -105,6 +109,35 @@ pub(crate) fn now(choice: Option<Res<QualityChoice>>) -> Level {
 #[derive(Resource, Debug, Clone, Copy, PartialEq, Eq)]
 pub struct AwaitingFirstChoice(pub bool);
 
+/// Whether the graphics chip decides what a tier draws on this computer. Whoever asks for a platform by its
+/// name takes this away.
+#[derive(Resource)]
+pub(crate) struct ChipDecides;
+
+/// Whether the graphics chip is a part of the processor and shares its memory. Those of Apple are too, but
+/// they are as strong as a graphics card. `kind` is the word of the driver: Bevy does not pass on its type.
+fn is_built_in(kind: &str, name: &str) -> bool {
+    kind == "IntegratedGpu" && !name.starts_with("Apple")
+}
+
+/// Draws less on each tier but the highest where the graphics chip is a part of the processor.
+fn ask_the_chip(
+    info: Option<Res<RenderAdapterInfo>>,
+    first: Res<AwaitingFirstChoice>,
+    mut choice: ResMut<QualityChoice>,
+) {
+    let Some(info) = info else { return };
+    let kind = format!("{:?}", info.device_type);
+    if choice.platform != Platform::Computer || !is_built_in(&kind, &info.name) {
+        return;
+    }
+    choice.platform = Platform::BuiltInChip;
+    if first.0 {
+        choice.tier = initial_tier(None, choice.platform);
+    }
+    info!("the graphics chip is built into the processor: low and medium draw less");
+}
+
 /// The store the systems read and save through.
 #[derive(Resource, Clone)]
 struct Store(Arc<dyn TextStore>);
@@ -113,18 +146,19 @@ struct Store(Arc<dyn TextStore>);
 pub struct QualityPlugin {
     store: Arc<dyn TextStore>,
     platform: Platform,
+    chip_decides: bool,
 }
 
 impl QualityPlugin {
     /// The plugin keeping the player's choice in `store`.
     pub fn new(store: impl TextStore) -> Self {
-        Self { store: Arc::new(store), platform: Platform::of_this_build() }
+        Self { store: Arc::new(store), platform: Platform::of_this_build(), chip_decides: true }
     }
 
     /// The same, drawing what `platform` draws.
     #[must_use]
     pub fn on(self, platform: Platform) -> Self {
-        Self { platform, ..self }
+        Self { platform, chip_decides: false, ..self }
     }
 }
 
@@ -132,10 +166,14 @@ impl Plugin for QualityPlugin {
     fn build(&self, app: &mut App) {
         let saved = self.store.load().and_then(|name| Quality::from_name(&name));
         let platform = self.platform;
+        if self.chip_decides {
+            app.insert_resource(ChipDecides);
+        }
         app.insert_resource(QualityChoice { tier: initial_tier(saved, platform), platform })
             .insert_resource(AwaitingFirstChoice(saved.is_none()))
             .insert_resource(Store(Arc::clone(&self.store)))
             .add_systems(PreUpdate, limit_pieces.run_if(resource_changed::<QualityChoice>))
+            .add_systems(PreStartup, ask_the_chip.run_if(resource_exists::<ChipDecides>))
             .add_systems(PostStartup, (apply_quality, announce_first_start).chain())
             .add_systems(
                 Update,
@@ -290,6 +328,14 @@ mod tests {
     }
 
     #[test]
+    fn only_a_chip_inside_the_processor_is_built_in() {
+        assert!(is_built_in("IntegratedGpu", "Intel(R) UHD Graphics 630 (CFL GT2)"));
+        assert!(!is_built_in("IntegratedGpu", "Apple M3"));
+        assert!(!is_built_in("DiscreteGpu", "NVIDIA GeForce RTX 4070"));
+        assert!(!is_built_in("Cpu", "llvmpipe"));
+    }
+
+    #[test]
     fn only_the_upper_levels_of_a_phone_read_a_shadow_once() {
         for platform in Platform::ALL {
             for tier in Quality::ALL {
@@ -300,7 +346,11 @@ mod tests {
                 app.update();
                 let edges = app.world().get::<ShadowFilteringMethod>(camera);
                 let reads_once = edges == Some(&ShadowFilteringMethod::Hardware2x2);
-                let is_it = platform == Platform::Phone && tier != Quality::Low;
+                let is_it = match platform {
+                    Platform::Phone => tier != Quality::Low,
+                    Platform::BuiltInChip => tier == Quality::Medium,
+                    Platform::Browser | Platform::Computer => false,
+                };
                 assert_eq!(reads_once, is_it, "{tier:?} on {platform:?}");
             }
         }

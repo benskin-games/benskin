@@ -1,14 +1,19 @@
 # Quality
 
-The player picks one of three quality tiers. What a tier draws depends on the platform:
-a computer draws more on `low` than a phone does, and a browser draws the least.
+The player picks one of three quality tiers. What a tier draws depends on the platform.
+On `low`, a phone draws less than the graphics card of a computer, and a browser draws the least.
 [Nobody publishes the browser version](budgets.md#no-browser-version) any more.
 
-| Tier | Browser | Phone | Computer |
-|---|---|---|---|
-| `low` | Least | Light | Medium |
-| `medium` | Medium | Medium | Strong |
-| `high` | Strong | Strong | Full |
+| Tier | Browser | Phone | Computer, chip in the processor | Computer, graphics card |
+|---|---|---|---|---|
+| `low` | Least | Light | Light | Medium |
+| `medium` | Medium | Medium | Medium | Strong |
+| `high` | Strong | Strong | Full | Full |
+
+At the start, the game asks the driver of the graphics chip whether it is a part of the processor, as in
+most laptops. Those chips share the memory and the heat of the processor. Apple's chips count as graphics
+cards, because they are as strong. To see what the other kind of computer draws, use
+`just demo place garage --platform built-in-chip`, or `--platform computer`.
 
 A browser on a computer counts as a browser. The code asks for the level, never for the tier:
 `QualityChoice::level` in `crates/game/src/show/quality.rs`.
@@ -112,10 +117,11 @@ pixel in place of 12 or more, and leaves out small stones, moss and patches of t
 People, bikes, small things, water and mud have the same cheaper light. What is smooth there still shows a bright spot
 from the sun and a little of the sky. `show/engine_paint.rs` puts `engine_paint.wesl` in the place of the shader of the engine for that.
 
-The `medium` and `high` tiers of a phone have this light too, but keep the whole ground. There, the light also reads the sharp
+The `medium` and `high` tiers of a phone have this light too, but keep the whole ground. So does `medium` on a
+computer whose chip is in the processor. There, the light also reads the sharp
 shadows of the sun, once for each pixel. The engine reads them nine times or more. On a Pixel 10, a frame
 took 35 ms with the light of the engine. It took 23 ms with the light, the ground and the missing shadows of
-`low`. A computer that draws Medium keeps the light of the engine.
+`low`. A graphics card that draws Medium keeps the light of the engine.
 
 ## The finest ground
 
@@ -147,7 +153,7 @@ Every level shows the light that the ground sends back to walls, and the pale ho
 Every level shows the same sky: soft clouds that open and close, a sunset, the moon, the stars, and
 lightning far away in the rain. More steps give the clouds more volume.
 
-The lowest level of a computer shows the town up to 700 m away. The levels above it show it to the edge
+The lowest level of a graphics card shows the town up to 700 m away. The levels above it show it to the edge
 of the map.
 
 Each level also decides how much [detail the models show](model-look.md).
@@ -378,7 +384,7 @@ phone and no computer with integrated graphics has measured it yet.
 ## Pick a tier
 
 The first start asks the player for a tier, before the first ride. It suggests `medium` on a
-computer and `low` elsewhere, so one touch on the button to play is enough. A button there changes the
+computer with a graphics card and `low` elsewhere, so one touch on the button to play is enough. A button there changes the
 language, and another opens [all the settings](layout.md#the-settings-page). The next starts do not ask.
 
 Later, the player picks another tier on [the settings page](layout.md#the-settings-page) or with a

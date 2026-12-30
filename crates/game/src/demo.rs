@@ -107,6 +107,7 @@ pub fn main() -> AppExit {
             let mut app = app::build(store);
             if let Some(platform) = options.platform {
                 app.world_mut().resource_mut::<crate::quality::QualityChoice>().platform = platform;
+                app.world_mut().remove_resource::<crate::quality::ChipDecides>();
             }
             if let Some(sharpness) = options.sharpness {
                 app.insert_resource(sharpness);
