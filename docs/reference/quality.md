@@ -233,7 +233,9 @@ With three clients, the still copy stands in for the models up close too. Until 
 makes plain shapes: round people and bikes.
 
 The people, the animals and the handcart that cross the street are plain shapes
-beyond 40 metres. Nearer, light copies with about half the triangles show everyone but the goats and
+beyond 40 metres, and those that chase or drink beyond 18. `walking/far_look.rs` makes the shape from their own
+model, in their own coat: at most 450 triangles on a computer. On a phone it has at most 160, and only
+animals have it; people are plain boxes there. Nearer, light copies with about half the triangles show everyone but the goats and
 the cart. The officers and the bandit are models from 50 metres, before they ask the player to stop.
 The other levels draw the whole models of people and animals: up to 120 metres on Medium, 200 on Strong and
 350 on Full. Beyond that, a person is a plain shape a few pixels high.

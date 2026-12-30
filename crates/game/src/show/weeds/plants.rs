@@ -30,6 +30,8 @@ const MOWN: (f32, f32) = (0.12, 0.27);
 const DRIEST: f32 = 0.75;
 /// Tufts of a lawn are not made for places that are further apart than this, in metres.
 const WIDEST: f32 = 0.6;
+/// How wide a tuft of a lawn is that stands alone, as a share of its height.
+const ALONE: f32 = 1.5;
 /// How deep the foot of a tuft is in the ground, in metres.
 const SINKS: f32 = 0.02;
 const STRAW: Color = Color::srgb_u8(0x9c, 0x98, 0x4e);
@@ -151,9 +153,13 @@ impl Plants {
         let tall = rng.f32();
         // On a light level the next one is far away: a tuft that reaches it would be a long line.
         let wide = growth.apart.min(WIDEST) * (1.4 + 0.6 * rng.f32());
-        let size = Vec2::new(wide, low + (high - low) * tall);
+        let high = low + (high - low) * tall;
+        // One that stands alone is as wide as high, or a rider would see a dark line on the green.
+        let is_alone = growth.kind == Kind::Plain;
+        let size = Vec2::new(if is_alone { wide.min(ALONE * high) } else { wide }, high);
         // Little light reaches the short blades between the tall ones.
-        let color = LinearRgba::WHITE * (0.72 + 0.4 * tall + 0.16 * rng.f32());
+        let shade = if is_alone { 1.0 } else { 0.72 + 0.4 * tall };
+        let color = LinearRgba::WHITE * (shade + 0.16 * rng.f32());
         self.tufts(foot, (Cell::Lawn, size), color, (0.3, 0.8), growth.pictures, rng);
     }
 
