@@ -10,7 +10,9 @@ use std::{
 };
 
 use benskin_sim::{map::BuildingKind, quality::Level};
-use bevy::{camera::visibility::VisibilityRange, light::NotShadowCaster, prelude::*, shape::Aabb3d};
+use bevy::{
+    camera::visibility::VisibilityRange, light::NotShadowCaster, prelude::*, shape::Aabb3d,
+};
 use fastrand::Rng;
 
 use crate::{
@@ -39,8 +41,8 @@ const EVERY: f32 = 0.25;
 const SETTLED: f32 = 15.0;
 /// Plants grow where the moss is so far over the place where it begins.
 const THICK: f32 = 0.06;
-/// The mirrors of the bike look from this close to the camera of the player, in metres.
-const BESIDE_THE_EYE: f32 = 10.0;
+/// The camera moves on after a square was looked at, by less than this until the picture is drawn, in metres.
+const BESIDE_THE_EYE: f32 = 3.0;
 /// Mushrooms show up to this share of the distance of the ferns.
 const SMALL: f32 = 0.45;
 
