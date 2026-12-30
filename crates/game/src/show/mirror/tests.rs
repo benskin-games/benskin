@@ -106,6 +106,25 @@ fn the_water_shows_a_part_of_the_town_only_when_it_is_near_or_has_a_tower() {
 }
 
 #[test]
+fn a_lake_shows_the_houses_on_its_far_side_only_on_the_level_that_pays_for_them() {
+    for (is_open, shows_copies, is_shown) in
+        [(true, false, true), (true, true, false), (false, false, false)]
+    {
+        let mut world = World::new();
+        world.insert_resource(Mirror { is_open, shows_copies, ..default() });
+        let half = Vec3::new(65.0, 3.0, 65.0);
+        let place = GlobalTransform::from_xyz(0.0, 0.0, -300.0);
+        let part = world.spawn((FarTown(None), Aabb::from_min_max(-half, half), place)).id();
+        let mut seen = VisibleEntities::default();
+        seen.get_mut(TypeId::of::<Mesh3d>()).push(part);
+        let camera = world.spawn((GlobalTransform::IDENTITY, seen, UnderWater)).id();
+        world.run_system_once(save_triangles).unwrap();
+        let seen = world.get::<VisibleEntities>(camera).unwrap();
+        assert_eq!(seen.get(TypeId::of::<Mesh3d>()).len(), usize::from(is_shown));
+    }
+}
+
+#[test]
 fn a_far_part_of_a_town_on_a_slope_is_as_high_as_its_houses() {
     let mut world = World::new();
     world.init_resource::<Mirror>();
