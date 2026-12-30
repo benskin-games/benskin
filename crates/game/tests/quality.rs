@@ -142,6 +142,7 @@ fn every_tier_of_every_platform_reaches_the_camera_the_light_and_the_shadow_map(
     let platforms = [
         (Platform::Browser, [plain, shadows, sharp]),
         (Platform::Phone, [plain, shadows, sharp]),
+        (Platform::BuiltInChip, [plain, shadows, sharpest]),
         (Platform::Computer, [shadows, sharp, sharpest]),
     ];
     for (platform, tiers) in platforms {
@@ -161,7 +162,7 @@ fn every_tier_of_every_platform_reaches_the_camera_the_light_and_the_shadow_map(
 
 #[test]
 fn a_new_player_in_a_browser_or_on_a_phone_starts_on_the_lowest_tier() {
-    for platform in [Platform::Browser, Platform::Phone] {
+    for platform in [Platform::Browser, Platform::Phone, Platform::BuiltInChip] {
         let (app, _) = rendered_app(MemoryStore::default(), platform);
         assert_eq!(chosen(&app), Quality::Low, "{platform:?}");
     }

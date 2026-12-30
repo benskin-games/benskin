@@ -189,7 +189,7 @@ fn carve(
 ) {
     // The bench can stand for a phone, so ask the choice first.
     let platform = choice.as_ref().map_or_else(Platform::of_this_build, |it| it.platform);
-    let has_room = platform == Platform::Computer;
+    let has_room = platform.is_computer();
     let carved = f32::from(u8::from(has_room && quality::now(choice) >= Level::Strong));
     let is_new = |leaf: &Leafy| leaf.extension.bark.x.to_bits() != carved.to_bits();
     if leaves.get(&paint.leaves).is_some_and(is_new)
@@ -269,7 +269,7 @@ impl PlantPaint {
 impl FromWorld for PlantPaint {
     fn from_world(world: &mut World) -> Self {
         let side = match Platform::of_this_build() {
-            Platform::Computer => 2048,
+            Platform::BuiltInChip | Platform::Computer => 2048,
             Platform::Phone | Platform::Browser => 1024,
         };
         let picture = world.get_resource_mut::<Assets<Image>>().map(|mut images| {

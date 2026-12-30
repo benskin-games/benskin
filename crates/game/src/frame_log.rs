@@ -1,8 +1,19 @@
 //! Frame times for debug and test builds, in the log and on the screen.
 
-use bevy::{platform::time::Instant, prelude::*, render::renderer::RenderAdapterInfo, time::Real};
+use bevy::{
+    camera::RenderTarget, diagnostic::DiagnosticsStore, ecs::system::SystemParam,
+    platform::time::Instant, prelude::*, render::renderer::RenderAdapterInfo, time::Real,
+    window::PrimaryWindow,
+};
 
-use crate::{photo::takes_pictures, quality::QualityChoice, settings_page::Page, ui::SMALL};
+use crate::{
+    mirror::Eye, photo::takes_pictures, quality::QualityChoice, settings_page::Page, ui::SMALL,
+};
+
+mod computer;
+mod drawing;
+
+use drawing::{DrawingTimesPlugin, Drawn, chip_ms};
 
 const FRAME_BUDGET_MS: f32 = 16.7;
 const LOG_EVERY_SECONDS: f32 = 10.0;
@@ -53,7 +64,8 @@ pub struct FrameLogPlugin;
 
 impl Plugin for FrameLogPlugin {
     fn build(&self, app: &mut App) {
-        app.init_resource::<FrameLog>()
+        app.add_plugins(DrawingTimesPlugin)
+            .init_resource::<FrameLog>()
             .add_systems(Startup, add_readout)
             .add_systems(First, start_work)
             .add_systems(Update, (log_adapter, record_frame, show_readout))
@@ -108,6 +120,7 @@ fn show_readout(
     info: Option<Res<RenderAdapterInfo>>,
     quality: Option<Res<QualityChoice>>,
     page: Option<Res<Page>>,
+    drawing: Drawing,
     readout: Single<(&mut Readout, &mut Text, &mut Visibility)>,
 ) {
     let (mut readout, mut text, mut visibility) = readout.into_inner();
@@ -125,10 +138,47 @@ fn show_readout(
         let backend = info.map(|info| info.backend.to_string()).unwrap_or_default();
         let work = summarize(&mut readout.work).map_or(0.0, |work| work.median_ms);
         text.0 = readout_line(&summary, work, quality, &backend);
+        if let Some(more) = drawing.describe() {
+            text.0 = format!("{}\n{more}", text.0);
+        }
     }
     readout.samples.clear();
     readout.work.clear();
     readout.seconds = 0.0;
+}
+
+/// What the drawing costs, and how many pixels the street has.
+#[derive(SystemParam)]
+struct Drawing<'w, 's> {
+    drawn: Option<Res<'w, Drawn>>,
+    times: Option<Res<'w, DiagnosticsStore>>,
+    choice: Option<Res<'w, QualityChoice>>,
+    images: Option<Res<'w, Assets<Image>>>,
+    window: Query<'w, 's, &'static Window, With<PrimaryWindow>>,
+    street: Query<'w, 's, &'static RenderTarget, Eye>,
+}
+
+impl Drawing<'_, '_> {
+    fn describe(&self) -> Option<String> {
+        let mut took = self.drawn.as_ref()?.take();
+        let drawing = summarize(&mut took)?.median_ms;
+        let chip = self.times.as_ref().and_then(|times| chip_ms(times));
+        let screen = self.window.single().map(Window::physical_size).unwrap_or_default();
+        let smaller = match self.street.single() {
+            Ok(RenderTarget::Image(image)) => self.images.as_ref()?.get(&image.handle),
+            _ => None,
+        };
+        let size = smaller.map_or(screen, Image::size);
+        let platform = self.choice.as_ref().map_or("", |choice| choice.platform.name());
+        Some(drawing_line(drawing, chip, size, platform))
+    }
+}
+
+/// Such as `drawing 9 ms, chip 14 ms, 1280x720, built-in-chip`. `drawing` is the work of the processor for the
+/// picture, beside the game. The longest of the game, the drawing and the chip sets the frame rate.
+fn drawing_line(drawing: f32, chip: Option<f64>, size: UVec2, platform: &str) -> String {
+    let chip = chip.map_or("unknown".into(), |chip| format!("{chip:.0} ms"));
+    format!("drawing {drawing:.0} ms, chip {chip}, {}x{}, {platform}", size.x, size.y)
 }
 
 /// Such as `58 fps, slowest 24 ms, game 6 ms, medium, vulkan`. The slowest is the 99th percentile.
@@ -156,6 +206,9 @@ fn log_adapter(info: Option<Res<RenderAdapterInfo>>, mut logged: Local<bool>) {
         return;
     };
     *logged = true;
+    if let Some(computer) = computer::describe() {
+        info!("computer: {computer}");
+    }
     info!("renderer: backend={} gpu={} driver={}", info.backend, info.name, info.driver);
 }
 
@@ -206,6 +259,17 @@ mod tests {
         assert_eq!(
             readout_line(&summary, 6.2, "low", "vulkan"),
             "50 fps, slowest 33 ms, game 6 ms, low, vulkan"
+        );
+    }
+
+    #[test]
+    fn the_second_line_names_the_drawing_the_chip_and_the_pixels() {
+        let size = UVec2::new(640, 360);
+        let line = drawing_line(9.4, Some(14.2), size, "built-in-chip");
+        assert_eq!(line, "drawing 9 ms, chip 14 ms, 640x360, built-in-chip");
+        assert_eq!(
+            drawing_line(9.4, None, size, "phone"),
+            "drawing 9 ms, chip unknown, 640x360, phone"
         );
     }
 

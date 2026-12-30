@@ -14,7 +14,7 @@ use bevy::{
 
 use super::leafy::{Leafy, PlantPaint, Wind};
 use crate::{quality::QualityChoice, show::dull_light::Dull};
-use benskin_sim::quality::{Level, Platform};
+use benskin_sim::quality::Level;
 
 /// The shader leaves the light out for this word.
 pub(crate) const SHAPES: &str = "SHAPES";
@@ -100,7 +100,7 @@ impl Plugin for HiddenPlugin {
 
 /// Whether these plants are drawn twice. A phone has no time for twice as many corners.
 fn pays(choice: Option<&QualityChoice>) -> bool {
-    choice.is_some_and(|it| it.platform == Platform::Computer && it.level() == Level::Full)
+    choice.is_some_and(|it| it.platform.is_computer() && it.level() == Level::Full)
 }
 
 /// Keeps both halves like the whole: the wind, the shade and what the player bends.
@@ -184,7 +184,7 @@ fn split(
 
 #[cfg(test)]
 mod tests {
-    use benskin_sim::quality::Quality;
+    use benskin_sim::quality::{Platform, Quality};
 
     use super::*;
 
