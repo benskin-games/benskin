@@ -64,7 +64,8 @@ impl Brings {
     }
 
     /// Whether they have any.
-    pub(crate) fn something(&self) -> bool {
+    #[must_use]
+    pub fn something(&self) -> bool {
         self.luggage.is_some()
     }
 }
