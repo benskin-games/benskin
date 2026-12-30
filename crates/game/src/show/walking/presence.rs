@@ -4,7 +4,10 @@
 //! everything in the game, and a phone spent most of each frame on moving parts that nobody could see.
 
 use benskin_sim::quality::Level;
-use bevy::prelude::*;
+use bevy::{
+    prelude::*,
+    world_serialization::{WorldInstance, WorldInstanceSpawner},
+};
 
 use super::{Going, Model, NEAR_WHEN_LIGHT, Shown, StandIn, fingers::KeepStill};
 use crate::{
@@ -86,10 +89,23 @@ pub(super) fn come_and_go(
                 for held in children.iter_descendants(*part).filter(|&it| scenes.contains(it)) {
                     commands.entity(held).try_despawn();
                 }
-                commands.entity(*part).remove::<(Shown, KeepStill, WorldAssetRoot)>().insert(Away);
+                commands.entity(*part).queue(send_away);
             }
         }
     }
+}
+
+/// Takes the scene of a model away with all its parts. When only [`WorldAssetRoot`] goes, the engine
+/// forgets the parts but leaves them there: a phone moved the bones of everyone it had ever met.
+fn send_away(mut model: EntityWorldMut) {
+    if let Some(parts) = model.get::<WorldInstance>().map(|it| **it) {
+        model.world_scope(|world| {
+            world.try_resource_scope(|world, mut scenes: Mut<WorldInstanceSpawner>| {
+                scenes.despawn_instance_sync(world, &parts);
+            });
+        });
+    }
+    model.remove::<(Shown, KeepStill, WorldAssetRoot)>().remove::<WorldInstance>().insert(Away);
 }
 
 #[cfg(test)]
@@ -175,5 +191,43 @@ mod tests {
         assert!(has_a_scene(&mut app, model));
         app.world_mut().entity_mut(model).insert(Shown::default());
         assert!(!has_a_scene(&mut app, model));
+    }
+
+    /// One part of a skeleton.
+    #[derive(Component, Reflect, Clone, Default)]
+    #[reflect(Component)]
+    struct Bone;
+
+    #[test]
+    fn the_skeleton_leaves_with_the_model_and_comes_back_only_once() {
+        let mut app = street(Quality::Low);
+        app.add_plugins((
+            TaskPoolPlugin::default(),
+            AssetPlugin::default(),
+            bevy::world_serialization::WorldSerializationPlugin,
+        ))
+        .register_type::<Bone>();
+        let mut skeleton = World::new();
+        skeleton.spawn_batch([Bone, Bone]);
+        let skeleton =
+            app.world_mut().resource_mut::<Assets<WorldAsset>>().add(WorldAsset::new(skeleton));
+        let (body, model) = someone(&mut app, 60.0);
+        app.world_mut().spawn((StandIn, ChildOf(body)));
+        app.world_mut().entity_mut(model).insert(WorldAssetRoot(skeleton.clone()));
+        let bones = |app: &mut App| {
+            app.update();
+            app.update();
+            app.world_mut().query::<&Bone>().iter(app.world()).count()
+        };
+        for _ in 0..3 {
+            assert_eq!(bones(&mut app), 2);
+            go_to(&mut app, body, 100.0);
+            assert_eq!(bones(&mut app), 0);
+            go_to(&mut app, body, 30.0);
+            app.update();
+            // As `show` does.
+            let mut model = app.world_mut().entity_mut(model);
+            model.insert((WorldAssetRoot(skeleton.clone()), Shown::default()));
+        }
     }
 }
