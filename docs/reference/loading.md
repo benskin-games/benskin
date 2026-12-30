@@ -56,9 +56,8 @@ house shows its nearer looks only after that, so nobody sees a plain house throu
 The graphics chip draws each mesh by itself. So a computer shows four neighbouring parts as one mesh once
 they are more than 300 m away. The mesh is made of the same houses, so the player sees no change.
 
-Other threads make the models, so the ride goes on. Work of a
-tenth of a second or more, such as the growth of plants, has threads of its own: a computer with four
-cores has one shared thread, and all models would wait behind it.
+Other threads make the models, so the ride goes on. A computer with four cores has one shared thread for
+that. Longer work, such as the growth of plants, has threads of its own, or all models would wait behind it.
 
 ## The next map
 
