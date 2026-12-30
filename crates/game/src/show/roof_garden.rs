@@ -10,11 +10,11 @@ use std::{
 };
 
 use benskin_sim::{map::BuildingKind, quality::Level};
-use bevy::{camera::visibility::VisibilityRange, light::NotShadowCaster, prelude::*};
+use bevy::{camera::visibility::VisibilityRange, light::NotShadowCaster, prelude::*, shape::Aabb3d};
 use fastrand::Rng;
 
 use crate::{
-    flora::{Detail, Net, OnRoof, PlantPaint, RoofNursery, RoofPlants},
+    flora::{Detail, Net, OnRoof, PlantPaint, RoofNursery, RoofPlants, Span},
     ground::Town,
     measured::measured,
     mirror::{Eye, not_mirrored},
@@ -39,6 +39,8 @@ const EVERY: f32 = 0.25;
 const SETTLED: f32 = 15.0;
 /// Plants grow where the moss is so far over the place where it begins.
 const THICK: f32 = 0.06;
+/// The mirrors of the bike look from this close to the camera of the player, in metres.
+const BESIDE_THE_EYE: f32 = 10.0;
 /// Mushrooms show up to this share of the distance of the ferns.
 const SMALL: f32 = 0.45;
 
@@ -47,7 +49,7 @@ pub(crate) fn add_to(app: &mut App) {
         .init_resource::<Gardens>()
         .on_each_map(MapStage::Now, || forget)
         .add_systems(RidesOver, keep)
-        .add_systems(Update, (plant, show).chain());
+        .add_systems(Update, (plant, show, leave_out).chain());
 }
 
 /// Whether moss may grow on this look. Nobody cleans the roof of a home, a shop or a shed. A statue, a
@@ -153,9 +155,20 @@ pub(crate) struct Gardens {
     growing: Option<(IVec2, Houses, Work<Option<Mesh>>)>,
 }
 
-/// The plants of a square.
+/// The plants of a square, in the box around them as its mesh has it, and how far away the last of them goes.
 #[derive(Component)]
-struct OnRoofs;
+struct OnRoofs {
+    around: Aabb3d,
+    until: f32,
+}
+
+impl OnRoofs {
+    /// Whether the shader could still show one of them to a camera here, on the metres of the mesh.
+    fn may_show(&self, eye: Vec3) -> bool {
+        let nearest = self.around.closest_point(eye);
+        Vec3::from(nearest).xz().distance(eye.xz()) < self.until + BESIDE_THE_EYE
+    }
+}
 
 fn middle(square: IVec2) -> Vec2 {
     (square.as_vec2() + 0.5) * SQUARE
@@ -308,10 +321,11 @@ fn show(
     let Some((square, houses, work)) = gardens.growing.take_if(|it| it.2.is_ready()) else {
         return;
     };
-    let shown = work.finish().map(|mesh| {
+    let until = gardens.level.and_then(reach).map_or(0.0, |(reach, _)| Span::new(0.0, reach).end());
+    let shown = work.finish().and_then(|mesh| {
         let plants = (
             Name::new("Plants on roofs"),
-            OnRoofs,
+            OnRoofs { around: mesh.final_aabb?, until },
             Mesh3d(meshes.add(mesh)),
             MeshMaterial3d(paint.leaves.clone()),
             Net::over(town.0.region).place(middle(square)),
@@ -320,11 +334,25 @@ fn show(
             not_mirrored(),
             NotShadowCaster,
         );
-        commands.spawn(plants).id()
+        Some(commands.spawn(plants).id())
     });
     let before = gardens.squares.insert(square, Garden { houses, shown });
     if let Some(entity) = before.and_then(|it| it.shown) {
         commands.entity(entity).despawn();
+    }
+}
+
+/// The shader hides each plant that is far away. Where all of a square are, the graphics chip need not work
+/// out their corners at all.
+fn leave_out(
+    eyes: Query<&GlobalTransform, Eye>,
+    mut squares: Query<(&OnRoofs, &GlobalTransform, &mut Visibility)>,
+) {
+    let Some(eye) = eyes.iter().next() else { return };
+    for (plants, place, mut visibility) in &mut squares {
+        let eye = place.affine().inverse().transform_point3(eye.translation());
+        let right = if plants.may_show(eye) { Visibility::Inherited } else { Visibility::Hidden };
+        visibility.set_if_neq(right);
     }
 }
 
