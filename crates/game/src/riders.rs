@@ -29,11 +29,13 @@ use crate::{
 
 mod choosing;
 mod clients;
+mod pillion;
 mod start;
 
 use choosing::{BikesNearby, choose, look_around, steer};
 pub use clients::Waving;
 use clients::{board, find_the_lanes, wait_somewhere_else};
+pub use pillion::RidesWith;
 use start::{clear, measure_the_road, spawn};
 
 /// Distance to the player under which a rider has physics and makes choices, and distance over
@@ -217,6 +219,7 @@ impl Plugin for RidersPlugin {
                     start_again,
                     come_near,
                     slide,
+                    pillion::walk_to_the_bike,
                     board,
                     wait_somewhere_else,
                     look_around,

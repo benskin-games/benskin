@@ -104,6 +104,12 @@ impl Manner {
     pub const ALL: [Self; 5] =
         [Self::ThreeClients, Self::WithGoat, Self::WithMattress, Self::Ordinary, Self::Hurried];
 
+    /// Whether a client who waits still finds a seat behind the rider.
+    #[must_use]
+    pub fn has_a_seat(self) -> bool {
+        !matches!(self, Self::ThreeClients | Self::WithMattress)
+    }
+
     /// The speed the rider likes on a clear road.
     #[must_use]
     pub fn pace(self) -> f32 {

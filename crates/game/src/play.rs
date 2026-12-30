@@ -30,6 +30,7 @@ pub mod ground;
 pub mod groves;
 pub mod hazard;
 pub mod headlamp;
+pub mod in_view;
 pub mod kick;
 pub mod knock;
 pub mod look;

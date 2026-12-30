@@ -38,10 +38,11 @@ pub use play::climbing;
 pub use play::drenched;
 pub use play::games;
 pub use play::good_name;
+pub use play::in_view;
 pub use play::seeds;
 pub use play::soiled;
 pub use play::washing;
-pub use show::{duck, lens_drops, rain_sign, wet_clothes};
+pub use show::{duck, lens_drops, pillion_view, rain_sign, wet_clothes};
 
 // The modules that moved keep their names here.
 pub use play::bar;
@@ -239,7 +240,11 @@ pub fn add_game_plugins(app: &mut App, store: impl ports::TextStore) {
                 ),
                 (cables::CablesPlugin, pitch_view::PitchPlugin),
             ),
-            (passenger_view::PassengerViewPlugin, climbing_view::ClimbingViewPlugin),
+            (
+                passenger_view::PassengerViewPlugin,
+                pillion_view::PillionViewPlugin,
+                climbing_view::ClimbingViewPlugin,
+            ),
             (chase::ChasePlugin, chase_view::ChaseViewPlugin),
         ),
         (

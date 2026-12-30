@@ -7,6 +7,7 @@ use super::{News, What};
 use crate::{
     bike::{self, Bike},
     ground::Shape,
+    in_view::InView,
     on_foot::{HEIGHT, OnFoot},
     stir::Wades,
 };
@@ -20,6 +21,8 @@ const WALKS: f32 = 1.44;
 const RUNS: f32 = 5.02;
 /// He is gone after this long, in seconds.
 const RUNS_FOR: f32 = 9.0;
+/// The same while the camera shows him: from there he is a few pixels high.
+const SEEN_RUNS_FOR: f32 = 24.0;
 /// How many ways to the bike he looks at.
 const WAYS: u16 = 12;
 
@@ -100,7 +103,7 @@ pub(super) fn come(
 pub(super) fn walk(
     mut commands: Commands,
     time: Res<Time>,
-    shape: Res<Shape>,
+    (shape, seen): (Res<Shape>, Option<Res<InView>>),
     parked: Query<(), With<super::Waits>>,
     mut thieves: Query<(Entity, &mut Thief, &mut Transform)>,
 ) {
@@ -113,7 +116,9 @@ pub(super) fn walk(
         let at = place.translation.xz();
         let next = if let Some(since) = &mut thief.leaves {
             *since += seconds;
-            if *since > RUNS_FOR {
+            // He runs on while the player still looks at him.
+            let is_seen = seen.as_ref().is_some_and(|it| it.sees(at));
+            if *since > if is_seen { SEEN_RUNS_FOR } else { RUNS_FOR } {
                 commands.entity(entity).despawn();
                 continue;
             }
