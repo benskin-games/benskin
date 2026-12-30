@@ -1,6 +1,7 @@
 use benskin_sim::region::Region;
 
 use super::*;
+use bevy::ecs::system::RunSystemOnce;
 
 const HALF: i32 = 13;
 
@@ -71,4 +72,25 @@ fn a_parasol_has_no_old_roof_and_a_detailed_house_has_one() {
     assert!(!has_an_old_roof(Look::Building(BuildingKind::Terrace, 0)));
     let house = Look::Building(BuildingKind::House, 0);
     assert!(has_an_old_roof(house) && has_an_old_roof(house.on(Level::Full)));
+}
+
+/// Whether a square of plants, 40 m wide, stays in the picture when the camera is this far from its side.
+fn stays_at(away: f32) -> bool {
+    let mut world = World::new();
+    let around =
+        Aabb3d { min: Vec3::new(-20.0, 0.0, -20.0).into(), max: Vec3::new(20.0, 9.0, 20.0).into() };
+    let square = OnRoofs { around, until: 38.0 };
+    let place = GlobalTransform::from_xyz(300.0, 5.0, -80.0);
+    let square = world.spawn((square, place, Visibility::Inherited)).id();
+    world.spawn((Camera3d::default(), GlobalTransform::from_xyz(320.0 + away, 90.0, -80.0)));
+    world.run_system_once(leave_out).unwrap();
+    world.get::<Visibility>(square) == Some(&Visibility::Inherited)
+}
+
+#[test]
+fn a_square_goes_only_when_all_its_plants_are_out_of_sight() {
+    assert!(stays_at(-20.0), "the camera is over it");
+    assert!(stays_at(30.0));
+    assert!(stays_at(38.0), "the last plant just fades");
+    assert!(!stays_at(45.0));
 }
