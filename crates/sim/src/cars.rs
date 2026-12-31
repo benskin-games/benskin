@@ -155,13 +155,11 @@ pub fn gives_way(before: f32, others: impl IntoIterator<Item = Crosses>) -> Opti
     waits.then_some(InFront { gap, speed: 0.0, is_expected: true })
 }
 
-/// The bend in front of a car that turns into another road, or around it. It slows down for that.
+/// The sharp bend in front of a car. It slows down for that.
 #[must_use]
 pub fn bend(lane: &Lane, along: f32) -> Option<InFront> {
-    let (start, end) = lane.bend?;
-    // Such a lane always goes on towards the higher places.
-    let gap = (start - along).max(0.0) + WAITS_AT;
-    (along < end).then_some(InFront { gap, speed: TURNS_AT, is_expected: true })
+    let gap = lane.next_bend(along)? + WAITS_AT;
+    Some(InFront { gap, speed: TURNS_AT, is_expected: true })
 }
 
 /// Someone who drives a car.

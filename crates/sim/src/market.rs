@@ -153,6 +153,7 @@ pub(crate) fn pitches(
             pitches.iter().filter(is_near).map(|it| it.area.grown(APART)).collect();
         let is_free = |lot: &Lot| {
             near.is_open(lot, &crossings)
+                && near.sells_beside_the_roads(lot)
                 && taken.iter().chain(&before).all(|it| !it.overlaps(*lot))
                 // The slowest question comes last.
                 && near.waters.leaves(lot)

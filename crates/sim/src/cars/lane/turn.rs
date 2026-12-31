@@ -38,6 +38,19 @@ fn on(from: Point, way: Point, far: f32) -> Point {
     (from.0 + way.0 * far, from.1 + way.1 * far)
 }
 
+/// A part of a lane, from one place along it to another one.
+type Part = (f32, f32);
+
+/// The pieces of these parts between two places along a lane, as metres from the first one.
+fn between(parts: &[Part], from: f32, to: f32) -> impl Iterator<Item = Part> {
+    let (low, high) = (from.min(to), from.max(to));
+    parts.iter().filter_map(move |&(start, end)| {
+        let (start, end) = (start.max(low), end.min(high));
+        let (one, other) = ((start - from).abs(), (end - from).abs());
+        (start < end).then_some((one.min(other), one.max(other)))
+    })
+}
+
 impl Lane {
     /// The place along it where its cars come to its end, and how far that is from here.
     fn end(&self, along: f32) -> (f32, f32) {
@@ -58,16 +71,6 @@ impl Lane {
         points
     }
 
-    /// The parts of the main street between two places along it, as metres from the first one.
-    fn main_between(&self, from: f32, to: f32) -> impl Iterator<Item = (f32, f32)> {
-        let (low, high) = (from.min(to), from.max(to));
-        self.main.iter().filter_map(move |&(start, end)| {
-            let (start, end) = (start.max(low), end.min(high));
-            let (one, other) = ((start - from).abs(), (end - from).abs());
-            (start < end).then_some((one.min(other), one.max(other)))
-        })
-    }
-
     /// The bend from the end of this lane into another one, if they meet there.
     fn bend_into(&self, along: f32, other: &Self) -> Option<Bend> {
         let end = self.end(along).0 + self.towards * BEFORE_THE_END;
@@ -82,7 +85,9 @@ impl Lane {
             let to_it = (on_it.0 - at.0, on_it.1 - at.1);
             let corner = on(at, ahead, (to_it.0 * its_way.1 - to_it.1 * its_way.0) / across);
             let (from, to) = (on(corner, ahead, -CORNER), on(corner, its_way, CORNER));
+            // Cars drive on a road only from a few metres after its start.
             let (from, to) = (self.locate(from).0, other.locate(to).0);
+            let to = to.clamp(other.ends.0, other.ends.1);
             Bend { from, to, curve: [self.at(from), corner, corner, other.at(to)] }
         } else {
             // It goes on nearly straight, or it turns around before the end.
@@ -98,10 +103,23 @@ impl Lane {
         (is_ahead && other.goes_on(bend.to) && other.end(bend.to).1 > LEFT).then_some(bend)
     }
 
+    /// The place a little behind a car, where its way through a bend starts.
+    fn behind(&self, along: f32) -> f32 {
+        let (first, last) = (self.points[0].1, self.points[self.points.len() - 1].1);
+        (along - self.towards * BEHIND).clamp(first, last)
+    }
+
+    /// Whether the other lane leads over this place again after the bend.
+    fn is_met_again(&self, along: f32, bend: &Bend, other: &Self) -> bool {
+        [self.behind(along), along].into_iter().any(|here| {
+            let (there, far) = other.locate(self.at(here));
+            far < 1.0 && (there - bend.to) * other.towards > 0.0
+        })
+    }
+
     /// The way of a car from here through a bend, and on along the other lane.
     fn through(&self, along: f32, bend: &Bend, other: &Self) -> Option<Self> {
-        let low = self.points.first()?.1;
-        let start = (along - self.towards * BEHIND).clamp(low, self.points.last()?.1);
+        let start = self.behind(along);
         let last = if other.towards > 0.0 { other.points.last()? } else { other.points.first()? };
         let [one, two, three, four] = bend.curve;
         let mut points = self.between(start, bend.from);
@@ -119,7 +137,7 @@ impl Lane {
             };
             (mix(|it| it.0), mix(|it| it.1))
         }));
-        let bends = points.len();
+        let joins = points.len();
         points.extend(other.between(bend.to, last.1));
         let mut far = 0.0;
         let mut before = points[0];
@@ -131,17 +149,20 @@ impl Lane {
                 (at, far)
             })
             .collect();
-        let (enters, leaves) = ((bend.from - start).abs(), points.get(bends)?.1);
+        let (enters, leaves) = ((bend.from - start).abs(), points.get(joins)?.1);
         let end = leaves + other.end(bend.to).1;
-        let main = self.main_between(start, bend.from).chain(
-            other.main_between(bend.to, last.1).map(|(one, two)| (one + leaves, two + leaves)),
-        );
+        let both = |own: &[Part], its: &[Part]| -> Vec<Part> {
+            let its = between(its, bend.to, last.1).map(|(one, two)| (one + leaves, two + leaves));
+            between(own, start, bend.from).chain(its).collect()
+        };
+        let mut bends = both(&self.bends, &other.bends);
+        bends.push((enters, leaves));
         Some(Self {
             towards: 1.0,
-            main: main.collect(),
+            main: both(&self.main, &other.main).into(),
             points: points.into(),
             ends: (0.0, end),
-            bend: Some((enters, leaves)),
+            bends: bends.into(),
         })
     }
 }
@@ -157,6 +178,10 @@ pub fn turns(lanes: &[Lane], lane: &Lane, along: f32, rng: &mut Rng) -> Option<L
     let comes = lane.ahead(lane.end(along).0);
     let (back, on): (Vec<_>, Vec<_>) =
         ways.partition(|(it, bend)| dot(comes, it.ahead(bend.to)) < -0.7);
-    let (other, bend) = rng.choice(if on.is_empty() { back } else { on })?;
+    // Around a few houses, the other lane may soon lead back to here. A way with the same place twice would
+    // confuse the car, so it decides a little later.
+    let mut ways = if on.is_empty() { back } else { on };
+    ways.retain(|(it, bend)| !lane.is_met_again(along, bend, it));
+    let (other, bend) = rng.choice(ways)?;
     lane.through(along, &bend, other)
 }

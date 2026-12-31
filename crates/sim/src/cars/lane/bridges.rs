@@ -9,7 +9,7 @@ use crate::{
 /// A driver starts to go aside this far before the bridge, in metres.
 const BEFORE: f32 = 12.0;
 /// More room than a driver wants beside the rail, in metres. The car still turns at the start of the bridge.
-const SPARE: f32 = 0.15;
+const SPARE: f32 = 0.25;
 /// The lane of a bridge is this much further from it than from the middle of the road at most, in metres.
 const ON_IT: f32 = 0.5;
 
@@ -18,6 +18,12 @@ fn aside(bridge: &Bridge) -> Option<f32> {
     let widest = DRIVES.iter().map(|it| it.size().1 / 2.0).fold(0.0, f32::max);
     let aside = bridge.half_width - widest - BESIDE - SPARE;
     (aside < LINE).then_some(aside)
+}
+
+/// Whether the bridge is as wide as two of the widest cars. Those of planks are not.
+pub(super) fn has_two_lanes(bridge: &Bridge) -> bool {
+    let widest = DRIVES.iter().map(|it| it.size().1).fold(0.0, f32::max);
+    bridge.half_width > widest
 }
 
 impl Lane {

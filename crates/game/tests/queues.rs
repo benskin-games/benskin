@@ -63,7 +63,13 @@ fn a_car_gets_through_the_bend_at_the_end_of_every_road() {
     for region in [Region::LakeTown, Region::MarketTown, Region::LargeTown] {
         let (mut app, lanes) = start(region, 1);
         for (number, lane) in lanes.iter().enumerate() {
-            let from = end(lane).unwrap() - lane.towards * 40.0;
+            let last = end(lane).unwrap();
+            // Behind a gate, a car is so far away that it goes before the end of its road.
+            let (x, z) = lane.at(last);
+            if !app.world().resource::<Town>().0.has_ground(x, z) {
+                continue;
+            }
+            let from = last - lane.towards * 40.0;
             let player = Vec2::from(lane.at(from));
             step(&mut app, player);
             let (car, ..) = cars(&mut app)[0];
@@ -71,7 +77,8 @@ fn a_car_gets_through_the_bend_at_the_end_of_every_road() {
             let mut stood = 0;
             for _ in 0..25 * STEPS_PER_SECOND {
                 step(&mut app, player);
-                let is_slow = app.world().get::<Car>(car).is_some_and(|it| it.speed() < 0.1);
+                let is_slow =
+                    app.world().get::<Car>(car).is_some_and(|it| it.is_here() && it.speed() < 0.1);
                 stood = if is_slow { stood + 1 } else { 0 };
             }
             let at = cars(&mut app)[0].1;
