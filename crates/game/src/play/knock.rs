@@ -31,7 +31,7 @@ pub struct Knocked {
     /// How the bike came, in metres per second.
     pub came: Vec3,
     /// How the hit leaves the bike, along the ground, in metres per second. Two bikes share their speed at
-    /// once. Anything else holds the bike until its metal has given way.
+    /// once, and so do a bike and someone on foot. Anything else holds the bike until its metal has given way.
     pub goes: Vec3,
     /// How long ago, in seconds.
     pub seconds: f32,
@@ -44,13 +44,13 @@ pub struct Knocked {
 
 impl Knocked {
     /// A bike that points `ahead` and came with this velocity.
-    fn new(shock: Shock, away: Vec3, came: Vec3, ahead: Vec3) -> Self {
+    pub(crate) fn new(shock: Shock, away: Vec3, came: Vec3, ahead: Vec3) -> Self {
         // Pushed to the left, the front goes to the left. A hit from behind pushes the back.
         let end = if ahead.dot(away) > 0.0 { -1.0 } else { 1.0 };
         let aside = end * ahead.cross(away).y;
         let side = if aside < 0.0 { -1.0 } else { 1.0 };
         let spin = shock.spin(aside);
-        let goes = if shock.obstacle == Obstacle::Bike {
+        let goes = if matches!(shock.obstacle, Obstacle::Bike | Obstacle::Person) {
             came.with_y(0.0) + away * shock.lost()
         } else {
             Vec3::ZERO
@@ -110,8 +110,8 @@ impl Plugin for KnockPlugin {
 type Rides = (With<Bike>, Without<Knocked>, Without<OnStand>);
 type OnTheWay = (With<OtherRider>, Without<Bike>, Without<Knocked>);
 
-/// The worst of what the bike hits at one moment knocks it. Benches, and animals that jump aside,
-/// have their own rules. The bike rides over a bump. Two bikes that only touch wobble, in
+/// The worst of what the bike hits at one moment knocks it. Benches, animals that jump aside and
+/// people on foot, in [`floored`](crate::floored), have their own rules. The bike rides over a bump. Two bikes that only touch wobble, in
 /// [`riders`](crate::riders): a hard hit throws both riders off.
 pub(crate) fn hit(
     mut commands: Commands,
@@ -132,7 +132,7 @@ pub(crate) fn hit(
         })
         .filter(|(other, _, shock)| match shock.obstacle {
             Obstacle::Bike => shock.falls() && others.contains(*other),
-            Obstacle::Wood | Obstacle::Animal | Obstacle::Road => false,
+            Obstacle::Wood | Obstacle::Animal | Obstacle::Person | Obstacle::Road => false,
             _ => shock.is_felt(),
         })
         .max_by(|(.., one), (.., other)| one.lost().total_cmp(&other.lost()));

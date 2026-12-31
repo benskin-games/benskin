@@ -2,18 +2,23 @@
 //! `benskin_sim::crossing`. How they fall is only for the eyes, in [`floored_view`](crate::floored_view).
 
 use avian3d::prelude::LinearVelocity;
-use benskin_sim::{contact::Wobble, crash::Obstacle, crossing::graze, lying::Lying};
+use benskin_sim::{contact::Wobble, crash::Obstacle, crossing::graze, lying::Lying, shock::Shock};
 use bevy::prelude::*;
 
 use crate::{
-    bike::{self, Motorbike, Wobbling},
+    bike::{self, Bike, Motorbike, Wobbling},
+    client::Client,
     crossing::{self, Crossing},
-    knock::Struck,
+    knock::{Knocked, Struck},
     noise::Clash,
+    parts::Smashed,
 };
 
 /// How fast a kicked animal slides at first, as a share of the speed at which it runs.
 const SLIDES: f32 = 0.6;
+
+/// Share of the speed of a bike that a client feels like a jolt when it falls over someone.
+const FALLS: f32 = 0.5;
 
 /// Someone who is not on their feet after a hit.
 #[derive(Component, Debug, Clone, Copy, PartialEq)]
@@ -51,6 +56,8 @@ impl Floored {
 pub struct KnockedOver {
     /// Who fell.
     pub who: Entity,
+    /// A person or an animal.
+    pub what: Obstacle,
     /// The bike.
     pub bike: Entity,
     /// How fast the bike went, in metres per second.
@@ -64,6 +71,7 @@ impl Plugin for FlooredPlugin {
     fn build(&self, app: &mut App) {
         app.add_message::<KnockedOver>()
             .add_message::<Struck>()
+            .add_message::<Smashed>()
             .add_message::<Clash>()
             .add_systems(
                 FixedUpdate,
@@ -72,26 +80,65 @@ impl Plugin for FlooredPlugin {
     }
 }
 
-type Shaken = (&'static Transform, &'static mut LinearVelocity, &'static mut Wobbling);
+type Shaken = (
+    &'static Transform,
+    &'static mut LinearVelocity,
+    &'static mut Wobbling,
+    Has<Bike>,
+    Has<Knocked>,
+);
 
-/// The bike goes on, a little slower, and its handlebars shake.
+/// An animal only makes the bike a little slower. A person takes more of its speed, and breaks parts of the
+/// player's bike. A fast bike falls, and its clients mind that.
 fn shake(
+    mut commands: Commands,
     mut falls: MessageReader<KnockedOver>,
     people: Query<&Transform, Without<Motorbike>>,
     mut bikes: Query<Shaken, With<Motorbike>>,
+    mut clients: Query<&mut Client>,
+    mut smashed: MessageWriter<Smashed>,
 ) {
     for fall in falls.read() {
-        let Ok((bike, mut velocity, mut wobbling)) = bikes.get_mut(fall.bike) else { continue };
+        let Ok((bike, mut velocity, mut wobbling, is_the_players, lies)) = bikes.get_mut(fall.bike)
+        else {
+            continue;
+        };
         let Ok(who) = people.get(fall.who) else { continue };
         let ahead = bike::heading(bike);
-        let slower = graze(velocity.dot(ahead));
+        let to = who.translation - bike.translation;
+        let clients_on_board = if is_the_players { clients.iter().count() as u8 } else { 0 };
+        let shock = Shock { obstacle: fall.what, closing: fall.speed, clients: clients_on_board };
+        if is_the_players && fall.what == Obstacle::Person {
+            smashed.write(Smashed { obstacle: fall.what, closing: fall.speed });
+        }
+        // A bike that slides on its side already goes on sliding.
+        if lies {
+            continue;
+        }
+        if fall.what == Obstacle::Person && shock.falls() {
+            // Whoever stands ahead pushes the bike back, and a little to the other side.
+            let away = (-ahead - to.with_y(0.0).normalize_or_zero()).normalize_or(-ahead);
+            let knocked = Knocked::new(shock, away, velocity.0, ahead);
+            commands.entity(fall.bike).insert(knocked);
+            if is_the_players {
+                let jolt = FALLS * fall.speed;
+                clients.iter_mut().for_each(|mut it| it.comfort_mut().jolt(jolt));
+            }
+            info!("the bike falls over someone");
+            continue;
+        }
+        let speed = velocity.dot(ahead);
+        let slower = if fall.what == Obstacle::Person {
+            shock.lost().min(speed.abs()).copysign(speed)
+        } else {
+            graze(speed)
+        };
         velocity.0 -= ahead * slower;
-        let is_left = (who.translation - bike.translation).dot(*bike.right()) < 0.0;
-        wobbling.0 = Wobble::after_a_touch(fall.speed, is_left);
+        wobbling.0 = Wobble::after_a_touch(fall.speed, to.dot(*bike.right()) < 0.0);
     }
 }
 
-/// Everyone near hears the hit. A person is as soft as a goat.
+/// Everyone near hears the hit.
 fn thud(
     mut falls: MessageReader<KnockedOver>,
     bikes: Query<&Transform, With<Motorbike>>,
@@ -99,7 +146,7 @@ fn thud(
 ) {
     clashes.write_batch(falls.read().filter_map(|fall| {
         let at = bikes.get(fall.bike).ok()?.translation;
-        Some(Clash { at, one: Obstacle::Bike, other: Obstacle::Animal, closing: fall.speed })
+        Some(Clash { at, one: Obstacle::Bike, other: fall.what, closing: fall.speed })
     }));
 }
 

@@ -153,7 +153,7 @@ fn rings(thing: Obstacle) -> f32 {
         Obstacle::Cart => -2.0,
         // Light, but the goods and the planks fly around.
         Obstacle::Wood => 4.0,
-        Obstacle::Animal | Obstacle::Cattle => -14.0,
+        Obstacle::Animal | Obstacle::Person | Obstacle::Cattle => -14.0,
         // Tyres.
         Obstacle::Road => -20.0,
     }
