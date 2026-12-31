@@ -271,9 +271,8 @@ fn answer(
     bike: Single<Ridden, With<Bike>>,
     mut checks: Query<(&mut Check, &Transform)>,
     mut clients: Query<&mut Client>,
-    (mut purse, mut day): (ResMut<Purse>, ResMut<Day>),
-    (mut luck, mut witnesses): (ResMut<Luck>, ResMut<Witnesses>),
-    mut checked: MessageWriter<Checked>,
+    (mut purse, mut day, mut luck): (ResMut<Purse>, ResMut<Day>, ResMut<Luck>),
+    (mut witnesses, mut checked): (ResMut<Witnesses>, MessageWriter<Checked>),
 ) {
     let luck = luck.0.of(seeds.of(Behaviour::Police));
     let (place, velocity, damage, switch, fitted) = *bike;
