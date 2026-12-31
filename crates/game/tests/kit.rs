@@ -102,7 +102,8 @@ fn is_seen(app: &mut App, name: &str) -> bool {
 fn pole_is_seen(app: &mut App) -> bool {
     let world = app.world_mut();
     let mut extras = world.query::<(Entity, &Extra)>();
-    let umbrella = extras.iter(world).find(|(_, extra)| extra.0 == Item::Umbrella).unwrap().0;
+    let mut umbrellas = extras.iter(world).filter(|(_, extra)| extra.0 == Item::Umbrella);
+    let Some((umbrella, _)) = umbrellas.next() else { return false };
     let mut frames = world.query::<(Entity, &Name, &InheritedVisibility)>();
     let holders =
         |at| std::iter::successors(Some(at), |&at| world.get::<ChildOf>(at).map(ChildOf::parent));
