@@ -6,6 +6,7 @@
 use avian3d::prelude::LinearVelocity;
 use benskin_sim::{
     bystander::{self, JUMPS, Meets, meets},
+    crash::Obstacle,
     crossing::scare,
     lying::Lying,
     map::Lot,
@@ -110,7 +111,7 @@ fn meet(
                 let lying = Lying::person((at.x * 0.37 + at.y * 0.73).rem_euclid(1.0));
                 let thrown = Vec3::new(x, 0.0, z);
                 commands.entity(body).insert(Floored { seconds: 0.0, thrown, lying });
-                falls.write(KnockedOver { who: body, bike, speed });
+                falls.write(KnockedOver { who: body, what: Obstacle::Person, bike, speed });
                 if is_the_players {
                     scared.write(Scared { speed });
                     clients.iter_mut().for_each(|mut it| it.comfort_mut().jolt(scare(speed)));

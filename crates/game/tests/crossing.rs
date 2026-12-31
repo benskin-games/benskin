@@ -10,7 +10,9 @@ use benskin::{
     crossing::{Crosser, Crossing, CrossingPlugin, Crossings, Scared, add_party},
     floored::Floored,
     ground::Shape,
+    knock::Knocked,
     noise::Clash,
+    parts::Damage,
     riders::{OtherRider, RidersPlugin, Traffic, from_the_front},
 };
 use benskin_sim::{
@@ -89,6 +91,19 @@ fn mood(app: &mut App) -> Option<Mood> {
     world.query::<&Client>().single(world).ok().map(Client::mood)
 }
 
+/// How many parts of the bike are broken.
+fn broken(app: &mut App) -> usize {
+    let world = app.world_mut();
+    let damage = world.query_filtered::<&Damage, With<Bike>>().single(world);
+    damage.map_or(0, |it| it.0.parts().count())
+}
+
+/// Whether the bike lies on its side.
+fn lies(app: &mut App) -> bool {
+    let world = app.world_mut();
+    world.query_filtered::<(), (With<Bike>, With<Knocked>)>().iter(world).next().is_some()
+}
+
 fn crossers(app: &mut App) -> Vec<(Who, Vec3)> {
     let world = app.world_mut();
     let mut crossers = world.query::<(Entity, &Crosser, &Transform)>();
@@ -113,10 +128,22 @@ fn mood_after_a_scare(throttle: f32, z: f32) -> Option<Mood> {
 }
 
 #[test]
-fn a_hit_at_full_speed_worries_the_client() {
+fn a_hit_at_full_speed_costs_the_client_and_a_part() {
     let mut app = street_with(Kind::Walker, SELLER, HERE);
+    assert_eq!(broken(&mut app), 0);
     assert!(ride_into_a_walker(&mut app, 13.0).unwrap().0);
-    assert_eq!(mood(&mut app), Some(Mood::Worried));
+    assert_eq!(mood(&mut app), None, "the client stays after the fall");
+    assert!(broken(&mut app) > 0, "nothing breaks");
+}
+
+/// At 20 km/h the bike loses speed, but nobody falls off it.
+#[test]
+fn a_softer_hit_slows_the_bike_and_leaves_it_upright() {
+    let mut app = street_with(Kind::Walker, SELLER, HERE);
+    let (falls, _, lost) = ride_into_a_walker(&mut app, 5.0).unwrap();
+    assert!(falls, "the seller stays on his feet");
+    assert!((1.0..5.0).contains(&lost), "it loses {lost} m/s");
+    assert!(!lies(&mut app), "the bike falls");
 }
 
 #[test]
@@ -230,9 +257,9 @@ fn another_rider_waits_for_a_herd_and_a_handcart_then_goes_on() {
 }
 
 /// Lets a walker step on the road, and puts the bike 5 m before them, at this speed. The number of the
-/// walker is `seed % 7`. Returns whether they fell, and the slowest the bike went, or nothing when nobody
-/// steps on the road.
-fn ride_into_a_walker(app: &mut App, speed: f32) -> Option<(bool, f32)> {
+/// walker is `seed % 7`. Returns whether they fell, the slowest the bike went, and the most speed it lost at
+/// once, or nothing when nobody steps on the road.
+fn ride_into_a_walker(app: &mut App, speed: f32) -> Option<(bool, f32, f32)> {
     let on_the_road = |app: &mut App| {
         let world = app.world_mut();
         let mut walkers = world.query_filtered::<&Transform, With<Crosser>>();
@@ -249,7 +276,8 @@ fn ride_into_a_walker(app: &mut App, speed: f32) -> Option<(bool, f32)> {
     place.translation = Vec3::new(walker.x, 0.55, walker.z + 5.0);
     velocity.0 = Vec3::ZERO;
     app.insert_resource(Controls { throttle: 1.0, steer: 0.0 });
-    let (mut falls, mut slowest) = (false, f32::MAX);
+    let (mut falls, mut slowest, mut lost) = (false, f32::MAX, 0.0_f32);
+    let mut before = speed;
     // A client who is pulled away at once gets off.
     for step in 1..=speed as u8 {
         let world = app.world_mut();
@@ -262,9 +290,10 @@ fn ride_into_a_walker(app: &mut App, speed: f32) -> Option<(bool, f32)> {
         let world = app.world_mut();
         falls |= world.query::<&Floored>().iter(world).next().is_some();
         let mut bikes = world.query_filtered::<&LinearVelocity, With<Bike>>();
-        slowest = slowest.min(bikes.single(world).ok()?.length());
+        let now = bikes.single(world).ok()?.length();
+        (slowest, lost, before) = (slowest.min(now), lost.max(before - now), now);
     }
-    Some((falls, slowest))
+    Some((falls, slowest, lost))
 }
 
 /// Another seed gives another look: this one is a seller.
@@ -275,16 +304,19 @@ const MOTHER: u64 = 7;
 fn a_fast_bike_knocks_a_seller_over_who_gets_up_again() {
     let mut app = street_with(Kind::Walker, SELLER, HERE);
     // Nobody steps on the road far from the player.
-    let (falls, slowest) = ride_into_a_walker(&mut app, 13.0).unwrap();
+    let (falls, slowest, _) = ride_into_a_walker(&mut app, 13.0).unwrap();
     assert!(falls, "the seller stays on his feet");
-    assert!(slowest > 10.0, "it stops the bike: {slowest} m/s");
+    assert!(slowest < 6.0, "the bike rides on as if nothing happened: {slowest} m/s");
     let thuds = &app.world().resource::<Thuds>().0;
     assert_eq!(thuds.len(), 1, "{thuds:?}");
     assert!(thuds[0].crash().loudness() > 90.0, "nobody hears it: {thuds:?}");
     // A party that the player leaves behind stands still.
     app.insert_resource(Controls { throttle: 0.0, steer: 0.0 });
     run(&mut app, 4);
-    let lie = |app: &mut App| app.world_mut().query::<&Floored>().iter(app.world()).count();
+    let lie = |app: &mut App| {
+        let world = app.world_mut();
+        world.query_filtered::<(), (With<Floored>, With<Crosser>)>().iter(world).count()
+    };
     assert_eq!(lie(&mut app), 1, "he jumps up at once");
     run(&mut app, 9);
     assert_eq!(lie(&mut app), 0, "he never gets up");

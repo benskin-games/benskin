@@ -68,7 +68,8 @@ fn fall(
     let by_a_bike = bikes.iter().find_map(|(bike, by, velocity, fitted)| {
         let half = Vec2::new(bike::half_width(bike::kind_of(fitted)), bike::SIZE.z / 2.0);
         let thrown = hits(by, velocity.0, half)?;
-        falls.write(KnockedOver { who: body, bike, speed: velocity.length() });
+        let (what, speed) = (Obstacle::Person, velocity.length());
+        falls.write(KnockedOver { who: body, what, bike, speed });
         Some(thrown)
     });
     let by_a_car = || {
@@ -77,7 +78,7 @@ fn fall(
             clashes.write(Clash {
                 at: place.translation,
                 one: Obstacle::Vehicle,
-                other: Obstacle::Animal,
+                other: Obstacle::Person,
                 closing: velocity.length(),
             });
             Some(thrown)
