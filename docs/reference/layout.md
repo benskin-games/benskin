@@ -600,6 +600,9 @@ delay away. It never helps a drunk one. The rules are in `crates/sim/src/focus.r
 
 The game loads the model of a thing only when the bike has it.
 
+The pole of the umbrella does not show from the driver's eyes, or from any camera closer to it than 0.75 m. It
+would cover the middle of the road. The open cloth stays over his head.
+
 ## Rain without an umbrella
 
 People who wait make up their mind once the bike is within 30 m. Their answer comes from the seed of the
