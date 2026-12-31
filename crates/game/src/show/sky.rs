@@ -241,6 +241,11 @@ pub(crate) fn reach_of_the_shadows(
     let is_hard = air.shadow_strength(&Daylight::at(day.hour())) > PALEST_SHADOWS;
     let reach = f32::from(if is_hard { settings.shadow_distance } else { everyday });
     let steps = if is_hard { settings.cascades } else { EVERYDAY_CASCADES };
+    let steps = match std::env::var("BENSKIN_PROBE").as_deref() {
+        Ok("one") => 1,
+        Ok("four") => 4,
+        _ => steps,
+    };
     let wanted = near_shadows(steps, reach);
     for mut shadows in &mut suns {
         // The reach can be the same on both kinds of day.
