@@ -242,7 +242,13 @@ pub(crate) fn reach_of_the_shadows(
     let reach = f32::from(if is_hard { settings.shadow_distance } else { everyday });
     for mut shadows in &mut suns {
         if shadows.bounds.last().is_none_or(|last| (last - reach).abs() > 0.01) {
-            let steps = if is_hard { settings.cascades } else { EVERYDAY_CASCADES };
+            let steps = if is_hard {
+                settings.cascades
+            } else if crate::quality::probe("one") {
+                1
+            } else {
+                EVERYDAY_CASCADES
+            };
             *shadows = near_shadows(steps, reach);
         }
     }

@@ -33,6 +33,15 @@ pub struct QualityChoice {
     pub platform: Platform,
 }
 
+/// Trial switches: words of BENSKIN_PROBE.
+pub(crate) fn probe(word: &str) -> bool {
+    static WORDS: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+    WORDS
+        .get_or_init(|| std::env::var("BENSKIN_PROBE").unwrap_or_default())
+        .split(',')
+        .any(|it| it == word)
+}
+
 impl QualityChoice {
     /// What the game draws now.
     #[must_use]
@@ -74,17 +83,23 @@ impl QualityChoice {
     /// How the picture gets its soft shade where things meet.
     pub(crate) fn folds(self) -> Option<Folds> {
         let is_quick = self.level() < Level::Full;
-        self.has_time_for_the_whole_picture().then_some(Folds { is_quick })
+        (self.has_time_for_the_whole_picture() && !probe("nofolds")).then_some(Folds { is_quick })
     }
 
     /// Whether bright things shine over their edges.
     pub(crate) fn blooms(self) -> bool {
-        self.has_time_for_the_whole_picture()
+        self.has_time_for_the_whole_picture() && !probe("nobloom")
     }
 
     /// What the renderer draws. On its highest tier, a phone takes the edges and the sharp shadows of Medium.
     pub(crate) fn settings(self) -> RenderSettings {
-        let level = self.level().settings();
+        let mut level = self.level().settings();
+        if probe("noshadows") && self.level() == Level::Strong {
+            level.everyday_shadow_distance = None;
+        }
+        if probe("near") && self.level() == Level::Strong {
+            level.everyday_shadow_distance = Some(35);
+        }
         if !self.has_cheaper_shadows() {
             return level;
         }
