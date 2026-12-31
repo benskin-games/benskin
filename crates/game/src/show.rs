@@ -1,7 +1,7 @@
 //! What the player sees, hears and touches. It reads what moves in `play`, and never the other way around.
 
 pub mod air_wave;
-pub(crate) mod asleep;
+pub mod asleep;
 pub(crate) mod banks_view;
 pub mod bar_view;
 pub(crate) mod beams;
@@ -80,6 +80,7 @@ pub mod moving_view;
 pub mod mud_view;
 pub(crate) mod needless_shadows;
 pub mod neighbours;
+pub(crate) mod notice;
 pub mod officers;
 pub mod on_foot_view;
 pub mod onlookers_view;
@@ -159,4 +160,5 @@ pub(crate) mod waves;
 pub mod weeds;
 pub(crate) mod wet;
 pub mod wet_clothes;
+pub mod witnesses_view;
 pub mod yards_view;

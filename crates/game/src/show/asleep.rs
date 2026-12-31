@@ -17,7 +17,8 @@ struct Bed;
 #[derive(Component)]
 struct Asleep;
 
-pub(crate) struct AsleepPlugin;
+/// Lets the hidden parts of the interface sleep.
+pub struct AsleepPlugin;
 
 impl Plugin for AsleepPlugin {
     fn build(&self, app: &mut App) {

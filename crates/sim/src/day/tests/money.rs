@@ -57,6 +57,7 @@ fn a_purchase_is_still_on_the_bike_the_next_day() {
         broken: evening.broken,
         respect: evening.respect,
         closed: evening.closed,
+        is_wanted: evening.is_wanted,
         ..umbrella_buyer()
     };
     assert_eq!(next, play(owner, &tariffs, seed), "paid for it again");
@@ -151,8 +152,12 @@ fn a_purchase_leaves_the_rest_of_the_savings() {
 #[test]
 fn savings_are_not_earned_again_and_only_cash_is_at_risk() {
     let tariffs = Tariffs::shipped().unwrap();
-    let driver =
-        |cash, mobile| Driver { wallet: Wallet { cash, mobile }, ..Rider::ReadsClues.into() };
+    // Only a driver with money can pay after a hit, so neither of them does.
+    let driver = |cash, mobile| Driver {
+        wallet: Wallet { cash, mobile },
+        after_a_hit: AfterAHit::Flees,
+        ..Rider::ReadsClues.into()
+    };
     for seed in 0..DAYS {
         let [saver, poor] =
             [driver(0, 10_000), driver(0, 0)].map(|it| play(it, &tariffs, seed.into()));

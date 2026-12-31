@@ -661,6 +661,7 @@ The player can keep three games. [The settings](#the-settings-page), the control
 | How the owners of the yards feel about the driver | `yards` |
 | The ridden roads, the places and the point on the map | `map` |
 | What [the other riders](#rivals-and-colleagues) think of the driver | `riders` |
+| Whether [the police look for the driver](crashes.md#what-people-want-for-it) after a hit | `witnesses` |
 | [The seed](#the-seed-of-a-game), and how often the player started the game | `seed` |
 
 The first game uses these names, and the others add their number: `savings-2`, `map-3`. The text `games` says

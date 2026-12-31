@@ -14,10 +14,8 @@ use crate::{
     bandit::Payment,
     checkpoint::{self, Fault, Officer},
     colleagues::Respect,
-    comfort::Comfort,
     drench::refuses,
     fallen_pole::Down,
-    pair,
     parts::{Broken, Part},
     passenger::{self, RunawayResponse},
     shop::{self, Item, Kit},
@@ -25,11 +23,14 @@ use crate::{
     tariffs::Tariffs,
     theft::loan::Loan,
     wallet::{Pays, Wallet},
-    weather::{Sky, Weather},
+    weather::Sky,
+    witnesses::Witnesses,
 };
 
+mod arrival;
 mod average;
 mod drinks;
+mod hits;
 mod looks;
 mod moving;
 mod others;
@@ -40,8 +41,10 @@ mod shortcuts;
 mod strangers;
 mod ways;
 
+use arrival::on_arrival;
 pub use average::{average_net, average_net_in, average_net_in_a_row, play_in_a_row};
 pub use drinks::Drinks;
+pub use hits::AfterAHit;
 use looks::Looks;
 pub use looks::{Care, Washes};
 pub use moving::Moves;
@@ -64,10 +67,6 @@ const CATCH_CHANCE_TOGETHER: f32 = 0.85;
 const CLUE_READING_CHANCE: f32 = 0.8;
 /// The same at a check that nobody warned about: there is less time to look at the officers.
 const CLUE_READING_CHANCE_IN_A_HURRY: f32 = 0.6;
-const ROUGH_ROAD_CHANCE: f32 = 0.25;
-const ROUGH_ROAD_CHANCE_IN_THE_RAIN: f32 = 0.35;
-const CARELESS_CHANCE: f32 = 0.3;
-const BUMPS_ON_A_ROUGH_ROAD: u32 = 6;
 const RIDES_BETWEEN_DEPOSITS: u32 = 4;
 /// Keeps the sky apart from what happens on the road, which has the same seed.
 const SKY_SEED: u64 = 0x5EED_0F5C_1E5A_11AD;
@@ -128,6 +127,10 @@ pub struct Driver {
     pub pole: FallenPole,
     /// The pole that closes a street in the morning.
     pub closed: Option<Down>,
+    /// What they do after they knocked someone over.
+    pub after_a_hit: AfterAHit,
+    /// Whether the police look for them in the morning.
+    pub is_wanted: bool,
 }
 
 /// How a day ended.
@@ -154,38 +157,12 @@ pub struct DayReport {
     pub owners: [Temper; shortcuts::OWNERS],
     /// The pole that still closes a street the next morning.
     pub closed: Option<Down>,
+    /// Whether the police still look for the driver.
+    pub is_wanted: bool,
 }
 
 fn random_officer(rng: &mut Rng) -> Officer {
     Officer::picked(f32::from(rng.u8(0..10)) / 10.0)
-}
-
-/// A client on arrival, on a bike with this many clients. Drivers here differ by how they decide,
-/// not by how they ride.
-fn on_arrival(
-    rng: &mut Rng,
-    weather: Weather,
-    sheltered: bool,
-    broken: Broken,
-    turned_off: bool,
-    is_dark: bool,
-    clients: usize,
-) -> Comfort {
-    let chance = match weather {
-        _ if turned_off => 1.0,
-        Weather::Rain => ROUGH_ROAD_CHANCE_IN_THE_RAIN,
-        Weather::Dry | Weather::StrongSun => ROUGH_ROAD_CHANCE,
-    };
-    let rough = rng.f32() < chance * broken.holes_hit(is_dark);
-    let careless = rng.f32() < CARELESS_CHANCE;
-    let mut client = Comfort::with_patience(
-        weather.patience(sheltered) * broken.patience() * pair::patience(clients),
-    );
-    for _ in 0..BUMPS_ON_A_ROUGH_ROAD {
-        let hardest = if rough && careless { 4.0 } else { 1.5 };
-        client.jolt(broken.felt(pair::felt(rng.f32() * hardest, clients)));
-    }
-    client
 }
 
 fn apply(outcome: Outcome, wallet: &mut Wallet, elapsed: &mut u32) {
@@ -215,6 +192,7 @@ pub fn play_under(sky: &Sky, driver: impl Into<Driver>, tariffs: &Tariffs, seed:
         ..
     } = driver;
     let morning = wallet.total();
+    let mut seen = Witnesses::of(driver.is_wanted);
     let mut rng = Rng::with_seed(seed);
     let mut refusals = Rng::with_seed(seed ^ REFUSAL_SEED);
     let mut parts = Rng::with_seed(seed ^ PARTS_SEED);
@@ -305,8 +283,10 @@ pub fn play_under(sky: &Sky, driver: impl Into<Driver>, tariffs: &Tariffs, seed:
                 let papers_valid = checkpoint::papers_are_valid(rng.f32());
                 let fault = Fault::found(papers_valid, clients, lacks_light, drunk);
                 let escaped = checkpoint::gets_away(rng.f32(), drunk);
-                let tariffs = &tariffs.checkpoint;
-                let outcome = checkpoint::resolve(officer, response, fault, escaped, tariffs);
+                let prices = &tariffs.checkpoint;
+                let outcome = checkpoint::resolve(officer, response, fault, escaped, prices);
+                let met = (officer, response);
+                let (outcome, _) = seen.at_a_check(met, escaped, outcome, tariffs);
                 apply(outcome, &mut wallet, &mut elapsed);
             }
         }
@@ -355,6 +335,7 @@ pub fn play_under(sky: &Sky, driver: impl Into<Driver>, tariffs: &Tariffs, seed:
         if parts.f32() < drunk.crash_chance(CRASH_CHANCE * exposure * broken.holes_hit(is_dark)) {
             let crash = poles::crash(&mut parts, clients);
             broken = broken.and(crash.breaks(parts.f32(), std::array::from_fn(|_| parts.f32())));
+            driver.after_a_hit.crash(crash, &mut seen, tariffs, &mut wallet, &mut elapsed);
             if poles::knocks_over(crash, &mut poles) {
                 closed = Some(Down::default());
             }
@@ -392,7 +373,19 @@ pub fn play_under(sky: &Sky, driver: impl Into<Driver>, tariffs: &Tariffs, seed:
     owners.iter_mut().for_each(Temper::sleep);
     let (respect, net) = (others.respect, wallet.total() - morning);
     let closed = closed.and_then(Down::sleep);
-    DayReport { rides, net, kit, broken, wallet, respect, loan, stolen, owners, closed }
+    DayReport {
+        rides,
+        net,
+        kit,
+        broken,
+        wallet,
+        respect,
+        loan,
+        stolen,
+        owners,
+        closed,
+        is_wanted: seen.is_wanted(),
+    }
 }
 
 #[cfg(test)]

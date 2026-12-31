@@ -38,6 +38,40 @@ fn a_key_switches_the_headlamp_during_the_ride_only() {
     assert!(lamp_is_on(&mut app), "the page takes the keys");
 }
 
+/// What the line under the money says, while the player sees it.
+fn line_of_the_people(app: &mut App) -> Option<String> {
+    let world = app.world_mut();
+    let mut rows = world.query::<(Entity, &Name, &InheritedVisibility)>();
+    let row = rows.iter(world).find(|it| it.1.as_str() == "What people want" && it.2.get())?.0;
+    let mut texts = world.query::<(Entity, &Text)>();
+    let texts: Vec<_> = texts.iter(world).map(|(it, text)| (it, text.0.clone())).collect();
+    let mut parents = world.query::<&ChildOf>();
+    let parents = parents.query(world);
+    texts.into_iter().find(|it| parents.root_ancestor(it.0) == row).map(|it| it.1)
+}
+
+/// The key also mends the bike, and must do only one of the two.
+#[test]
+fn the_key_pays_people_after_a_hit_before_it_does_anything_else() {
+    let mut app = new_app();
+    app.insert_resource(Purse::with(Wallet { cash: 5_000, mobile: 0 }));
+    // By now, everything that is hidden sleeps.
+    frames(&mut app, 70);
+    assert!(!button(&mut app, Press::PayWitnesses).1);
+    let world = app.world_mut();
+    let bike = *world.query_filtered::<&Transform, With<Bike>>().single(world).unwrap();
+    world.resource_mut::<Witnesses>().0.see_a_hit(bike.translation.xz().into());
+    frames(&mut app, 10);
+    assert!(button(&mut app, Press::PayWitnesses).1);
+    assert_eq!(line_of_the_people(&mut app), Some("La foule demande 500\u{a0}FCFA".into()));
+    tap(&mut app, KeyCode::KeyR);
+    frames(&mut app, 5);
+    let price = app.world().resource::<Prices>().0.hits.crowd;
+    assert_eq!(app.world().resource::<Purse>().wallet().cash, 5_000 - price);
+    assert!(!button(&mut app, Press::PayWitnesses).1);
+    assert_eq!(line_of_the_people(&mut app), None);
+}
+
 #[test]
 fn the_ride_goes_on_behind_the_page_without_hands() {
     let mut app = new_app();

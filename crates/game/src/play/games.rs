@@ -34,18 +34,21 @@ pub enum Kept {
     Poles,
     /// [What the rivers remember](crate::minister).
     Rivers,
+    /// [Whether the police look for the player](crate::witnesses).
+    Witnesses,
     /// [What decides everything that is left to chance](crate::seeds).
     Seed,
 }
 
 impl Kept {
-    const ALL: [Self; 7] = [
+    const ALL: [Self; 8] = [
         Self::Savings,
         Self::Yards,
         Self::Map,
         Self::Riders,
         Self::Poles,
         Self::Rivers,
+        Self::Witnesses,
         Self::Seed,
     ];
 
@@ -59,6 +62,7 @@ impl Kept {
             Self::Riders => "riders",
             Self::Poles => "poles",
             Self::Rivers => "rivers",
+            Self::Witnesses => "witnesses",
             Self::Seed => "seed",
         };
         if game == 0 { name.into() } else { format!("{name}-{}", game + 1) }

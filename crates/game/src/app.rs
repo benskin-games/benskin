@@ -54,6 +54,8 @@ use crate::{
     turbo_button::TurboButtonPlugin,
     wash_button::WashButtonPlugin,
     weather::FirstHour,
+    witnesses::KeepWitnessesPlugin,
+    witnesses_view::WitnessesButtonPlugin,
     yards::YardsMemoryPlugin,
 };
 
@@ -136,12 +138,19 @@ fn build_with<Store: TextStore>(store: impl Fn(&str) -> Store, graphics: WgpuSet
         (HintWordsPlugin, TiredPlugin, FocusViewPlugin),
         (FirstStartPlugin, TitlePlugin, GamesPlugin(games.clone())),
         (MoneyPlatePlugin, BarPagePlugin),
-        (SeatButtonPlugin, TheftButtonsPlugin, PoleButtonPlugin, WashButtonPlugin),
+        (
+            SeatButtonPlugin,
+            TheftButtonsPlugin,
+            PoleButtonPlugin,
+            WashButtonPlugin,
+            WitnessesButtonPlugin,
+        ),
         (
             SeedsPlugin::new(games.store(Kept::Seed), unforeseen).asked(asked_seed()),
             SavingsPlugin::new(games.store(Kept::Savings)),
             KeepRespectPlugin::new(games.store(Kept::Riders)),
             KeepRiversPlugin::new(games.store(Kept::Rivers)),
+            KeepWitnessesPlugin::new(games.store(Kept::Witnesses)),
         ),
         CounterPagePlugin,
         (

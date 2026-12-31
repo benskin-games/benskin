@@ -30,17 +30,21 @@ use benskin::{
     ports::TextStore,
     purse::Purse,
     quality::{QualityChoice, QualityPlugin},
+    runaway::Prices,
     settings::{SettingsPlugin, Spoken},
     settings_page::{Page, Press, SettingsPagePlugin, Sheet, Tab},
+    show::asleep::AsleepPlugin,
     sound::Volumes,
     touch::Halves,
     turbo::Turbo,
     turbo_button::TurboButtonPlugin,
     view::ViewPlugin,
+    witnesses::Witnesses,
+    witnesses_view::WitnessesButtonPlugin,
 };
 use benskin_sim::{
     checkpoint::Officer, known::Road, parts::Part, quality::Quality, relief::Relief,
-    story::Language,
+    story::Language, wallet::Wallet,
 };
 use bevy::{
     a11y::AccessibilityPlugin,
@@ -121,7 +125,7 @@ fn fill(mut app: App, tier: MemoryStore, map: MemoryStore, asks: bool) -> App {
             HintWordsPlugin,
             MiniMapPlugin::new(map),
             (MoneyPlatePlugin, BikePlatePlugin),
-            SeatButtonPlugin,
+            (SeatButtonPlugin, WitnessesButtonPlugin, AsleepPlugin),
         ))
         .insert_resource(TimeUpdateStrategy::ManualDuration(Duration::from_millis(16)))
         .insert_resource(Shape(Relief::flat()))

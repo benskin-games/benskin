@@ -13,7 +13,7 @@ mod time;
 mod wash;
 
 pub use bar::BarTariffs;
-pub use damage::{PoleTariffs, YardTariffs};
+pub use damage::{HitTariffs, PoleTariffs, YardTariffs};
 pub use fish::FishTariffs;
 pub use income::{Income, Standards, Variation};
 pub use moving::MovingTariffs;
@@ -61,6 +61,9 @@ pub enum TariffError {
     /// Nobody puts up a pole for nothing.
     #[error("the price in poles must be greater than zero")]
     FreePole,
+    /// Whoever falls gets something, and a flight never pays off.
+    #[error("hits.crowd must be greater than zero, and hits.fled greater than hits.crowd")]
+    FreeHit,
     /// A crew that needs no time would divide by zero, and a closed street always costs time.
     #[error("time.raise_pole and time.around_pole must be greater than zero")]
     PoleInNoTime,
@@ -98,6 +101,8 @@ pub struct Tariffs {
     pub moving: MovingTariffs,
     /// What a driver pays for a pole that he knocked over.
     pub poles: PoleTariffs,
+    /// What a driver pays for someone whom he knocked over.
+    pub hits: HitTariffs,
     /// What a driver pays beside the road for a clean bike.
     pub wash: WashTariffs,
     /// What the fish that speaks takes.
@@ -255,6 +260,9 @@ impl Tariffs {
         }
         if tariffs.poles.repair <= 0 {
             return Err(TariffError::FreePole);
+        }
+        if !tariffs.hits.is_valid() {
+            return Err(TariffError::FreeHit);
         }
         if tariffs.time.raise_pole == 0 || tariffs.time.around_pole == 0 {
             return Err(TariffError::PoleInNoTime);
