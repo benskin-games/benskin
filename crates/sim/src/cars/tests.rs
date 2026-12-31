@@ -1,7 +1,10 @@
+use std::sync::Arc;
+
 use super::*;
 use crate::{
     clutter::clutter,
     map::{HALF_WIDTH, Lot, Map, Street},
+    region::Gate,
     riding::TOP_SPEED,
     slip::DRY,
     water::Bridge,
@@ -37,7 +40,9 @@ fn cars_drive_on_the_right_of_every_large_road() {
             let (x, z) = (x + ahead_z * LINE, z - ahead_x * LINE);
             let far = |it: &Street| (it.locate(x, z).across.abs()).max(it.locate(x, z).beyond);
             let far = map.streets.iter().map(far).fold(f32::MAX, f32::min);
-            assert!(far < 1.0, "{far} m from the middle of the road at {x}, {z}");
+            // In a sharp bend, a car takes the corner a little shorter than the road.
+            let most = if lane.next_bend(along) == Some(0.0) { 2.0 } else { 1.0 };
+            assert!(far < most, "{far} m from the middle of the road at {x}, {z}");
         }
     }
 }
@@ -231,7 +236,11 @@ fn a_car_always_has_a_way_on_at_the_end_of_its_road() {
                 let first = if lane.towards > 0.0 { places.next() } else { places.next_back() };
                 let mut along = first.unwrap();
                 let (mut before, mut turned) = (lane.at(along), 0);
-                for _ in 0..5_000 {
+                for step in 0..12_000 {
+                    // The longest roads are more than 5 km long.
+                    if step > 5_000 && turned > 0 {
+                        break;
+                    }
                     if let Some(next) = turns(&lanes, &lane, along, &mut rng) {
                         lane = next;
                         turned += 1;
@@ -273,6 +282,40 @@ fn every_car_has_room_along_its_whole_way() {
                 let near = solid.iter().filter(|(_, it)| it.distance(at.0, at.1) < 3.0);
                 let hit = near.into_iter().find(|(_, it)| it.overlaps(car));
                 assert!(hit.is_none(), "{:?}: {hit:?} at {at:?}", map.region);
+            }
+        }
+    }
+}
+
+/// A car that turned around in the middle of the road looked as if it had come for that only.
+#[test]
+fn no_car_turns_around_where_the_player_can_see_it() {
+    let maps: Vec<_> = maps().map(Arc::new).collect();
+    for map in &maps {
+        let map = Map::clone(map).beside(&maps);
+        let lanes = lanes(&map);
+        for (number, lane) in lanes.iter().enumerate() {
+            let mut places = (-16_000..16_000_i16).map(|it| f32::from(it) / 2.0);
+            let mut goes_on = |it: &f32| lane.goes_on(*it);
+            let last = if lane.towards > 0.0 {
+                places.rfind(&mut goes_on)
+            } else {
+                places.find(&mut goes_on)
+            };
+            let end = lane.at(last.unwrap());
+            let away = |gate: &Gate| (gate.at.0 - end.0).hypot(gate.at.1 - end.1);
+            // The game changes the map at a gate. So far behind it, the picture shows no car.
+            if !map.shown().is_own(end) && map.gates.iter().all(|it| away(it) > SHOWS) {
+                continue;
+            }
+            let along = last.unwrap() - lane.towards * 15.0;
+            let comes = lane.ahead(last.unwrap());
+            for seed in 0..10 {
+                let next = turns(&lanes, lane, along, &mut Rng::with_seed(seed));
+                let goes = next.map(|it| it.ahead(it.locate(end).0 + 25.0));
+                let straight = goes.map(|goes| goes.0 * comes.0 + goes.1 * comes.1);
+                let place = format!("{:?}, lane {number}, at {end:?}", map.region);
+                assert!(straight.is_some_and(|it| it > -0.8), "{straight:?}: {place}");
             }
         }
     }

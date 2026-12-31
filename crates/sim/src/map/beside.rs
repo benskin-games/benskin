@@ -18,10 +18,16 @@ const POLE_TRIES: [f32; 5] = [0.0, 5.0, -5.0, 10.0, -10.0];
 pub(crate) const BEHIND_GOODS: f32 = 3.0;
 /// The same as [`GOODS`] beside a main street. People wait and police stop riders nearer to its road.
 const GOODS_BESIDE_THE_MAIN_STREET: f32 = 9.1;
+/// The same beside a road between two towns: the cars pass on it.
+const GOODS_BESIDE_A_HIGHWAY: f32 = 4.8;
 
 /// From the middle of a street to the middle of the goods that traders lay out beside it, in metres.
 pub(crate) fn goods_beside(street: &Street) -> f32 {
-    if street.main { GOODS_BESIDE_THE_MAIN_STREET } else { GOODS }
+    match street {
+        Street { main: true, .. } => GOODS_BESIDE_THE_MAIN_STREET,
+        Street { highway: true, .. } => GOODS_BESIDE_A_HIGHWAY,
+        _ => GOODS,
+    }
 }
 /// No pole of a street stands closer than this to a crossing.
 const POLE_FREE: f32 = 14.0;
