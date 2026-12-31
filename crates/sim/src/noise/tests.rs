@@ -34,6 +34,7 @@ fn a_crash_is_louder_with_the_speed_of_each_of_the_two() {
 fn a_crash_is_louder_with_the_weight_of_the_two_and_hollow_steel_rings() {
     let from_soft = [
         Obstacle::Animal,
+        Obstacle::Person,
         Obstacle::Cattle,
         Obstacle::Wood,
         Obstacle::Cart,
@@ -44,7 +45,7 @@ fn a_crash_is_louder_with_the_weight_of_the_two_and_hollow_steel_rings() {
     let loud = from_soft.map(|other| crash(Obstacle::Bike, other, 10.0).loudness());
     assert!(loud.is_sorted(), "{loud:?}");
     let cars = crash(Obstacle::Vehicle, Obstacle::Vehicle, 10.0);
-    assert!(cars.loudness() > loud[6] && cars.pitch() < 1.0);
+    assert!(cars.loudness() > loud[7] && cars.pitch() < 1.0);
     assert!(crash(Obstacle::Bike, Obstacle::Animal, 10.0).pitch() > 1.0);
 }
 

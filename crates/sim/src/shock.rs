@@ -23,6 +23,9 @@ const GIVES: f32 = 0.0231;
 const MOST_GIVEN: f32 = 0.2;
 /// Nobody keeps a bike upright that loses more speed at once, in metres per second.
 const UPRIGHT: f32 = 5.0;
+/// Someone on foot gets under the front wheel: a bike that hits them faster than this falls, in metres per
+/// second. That is 29 km/h.
+const OVER_SOMEONE: f32 = 8.0;
 /// A slower touch only stops the bike, in metres per second.
 const TOUCH: f32 = 2.0;
 /// Distance between the middle of the bike and its front, in metres.
@@ -50,6 +53,7 @@ pub fn weight(obstacle: Obstacle) -> f32 {
     match obstacle {
         Obstacle::Wood => 20.0,
         Obstacle::Animal => 30.0,
+        Obstacle::Person => 60.0,
         Obstacle::Bike => 185.0,
         Obstacle::Cart => 250.0,
         Obstacle::Cattle => 350.0,
@@ -126,7 +130,7 @@ impl Shock {
     /// Whether the bike falls on its side.
     #[must_use]
     pub fn falls(&self) -> bool {
-        self.lost() > UPRIGHT
+        self.lost() > UPRIGHT || self.obstacle == Obstacle::Person && self.closing > OVER_SOMEONE
     }
 
     /// How fast the hit first turns the bike, in radians per second. `aside` is the sine of the
@@ -296,6 +300,7 @@ mod tests {
         let from_light = [
             Obstacle::Wood,
             Obstacle::Animal,
+            Obstacle::Person,
             Obstacle::Bike,
             Obstacle::Cart,
             Obstacle::Cattle,
@@ -322,6 +327,14 @@ mod tests {
         assert!(shock(Obstacle::Wall, TOP_SPEED).falls());
         assert!(shock(Obstacle::Cattle, TOP_SPEED).falls());
         assert!(!shock(Obstacle::Wall, 3.0).falls());
+    }
+
+    #[test]
+    fn a_fast_bike_falls_over_someone_on_foot_and_a_slow_one_does_not() {
+        assert!(!shock(Obstacle::Person, 6.0).falls());
+        for clients in 0..=2 {
+            assert!(Shock { clients, ..shock(Obstacle::Person, 9.0) }.falls());
+        }
     }
 
     #[test]

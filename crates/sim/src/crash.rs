@@ -24,6 +24,8 @@ pub enum Obstacle {
     Animal,
     /// A bench, which gives way.
     Wood,
+    /// Someone on foot: soft, but as heavy as a wheel can take.
+    Person,
     /// A zebu.
     Cattle,
     /// A loaded handcart.
@@ -36,11 +38,12 @@ pub enum Obstacle {
 
 impl Obstacle {
     /// Every obstacle, from the softest to the hardest.
-    pub const ALL: [Self; 8] = [
+    pub const ALL: [Self; 9] = [
         Self::Bike,
         Self::Road,
         Self::Animal,
         Self::Wood,
+        Self::Person,
         Self::Cattle,
         Self::Cart,
         Self::Vehicle,
@@ -54,6 +57,7 @@ impl Obstacle {
             Self::Road => 0.19,
             Self::Animal => 0.2,
             Self::Wood => 0.3,
+            Self::Person => 0.35,
             Self::Cattle | Self::Cart => 0.5,
             Self::Vehicle => 0.7,
             Self::Wall => 1.0,
@@ -143,7 +147,7 @@ mod tests {
     fn a_harder_obstacle_never_breaks_less() {
         let broken = Obstacle::ALL.map(|obstacle| parts(crash(obstacle, TOP_SPEED, 1)));
         assert!(broken.is_sorted(), "{broken:?}");
-        assert!(broken[0] < broken[3] && broken[3] < broken[7], "{broken:?}");
+        assert!(broken[0] < broken[3] && broken[3] < broken[8], "{broken:?}");
     }
 
     #[test]
@@ -157,11 +161,19 @@ mod tests {
     #[test]
     fn a_careful_driver_breaks_nothing_on_the_road() {
         for clients in 0..=2 {
-            for obstacle in [Obstacle::Road, Obstacle::Animal, Obstacle::Wood] {
+            for obstacle in [Obstacle::Road, Obstacle::Animal, Obstacle::Wood, Obstacle::Person] {
                 assert!(!crash(obstacle, CAREFUL, clients).is_hard(), "{obstacle:?}");
             }
             assert!(!crash(Obstacle::Bike, 2.0 * CAREFUL, clients).is_hard());
         }
+    }
+
+    #[test]
+    fn someone_on_foot_costs_a_fast_driver_a_part() {
+        let hit = |closing| parts(crash(Obstacle::Person, closing, 1));
+        assert_eq!(hit(5.0), 0.0);
+        assert!((0.5..1.5).contains(&hit(TOP_SPEED)), "{}", hit(TOP_SPEED));
+        assert!(hit(crate::turbo::TOP_SPEED) > 3.0, "{}", hit(crate::turbo::TOP_SPEED));
     }
 
     #[test]

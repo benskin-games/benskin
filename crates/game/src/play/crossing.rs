@@ -311,7 +311,13 @@ pub(crate) fn cross(
                     if let Some((bike, _, velocity, _)) =
                         down.by.and_then(|by| near_bikes().nth(by))
                     {
-                        falls.write(KnockedOver { who: id, bike, speed: velocity.length() });
+                        let what = if member.who.is_person() {
+                            Obstacle::Person
+                        } else {
+                            Obstacle::Animal
+                        };
+                        let speed = velocity.length();
+                        falls.write(KnockedOver { who: id, what, bike, speed });
                     }
                 }
                 (None, Some(_)) => {

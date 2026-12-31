@@ -36,12 +36,14 @@ fn clashes(mut clashes: MessageReader<Clash>, mut heard: MessageWriter<Heard>) {
 
 /// The files that play together for a crash: how strong and how high each one is.
 fn sounds_of(crash: &Crash) -> &'static [(Sound, f32, f32)] {
-    let is_hit = |things: [Obstacle; 2]| crash.things.iter().any(|it| things.contains(it));
+    let is_hit = |things: &[Obstacle]| crash.things.iter().any(|it| things.contains(it));
     match crash.blow() {
         // Bodies are soft, so they are never as loud as metal.
-        _ if is_hit([Obstacle::Animal, Obstacle::Cattle]) => &[(Sound::CrashThud, 1.0, 1.0)],
+        _ if is_hit(&[Obstacle::Animal, Obstacle::Person, Obstacle::Cattle]) => {
+            &[(Sound::CrashThud, 1.0, 1.0)]
+        }
         Blow::Scrape => &[(Sound::CrashScrape, 1.0, 1.0)],
-        _ if is_hit([Obstacle::Wood, Obstacle::Cart]) => &[(Sound::CrashWood, 1.0, 1.0)],
+        _ if is_hit(&[Obstacle::Wood, Obstacle::Cart]) => &[(Sound::CrashWood, 1.0, 1.0)],
         Blow::Knock => &[(Sound::HitLight, 1.5, 0.9)],
         Blow::Crunch => &[(Sound::CrashCrunch, 1.0, 1.0)],
         Blow::Smash => &[(Sound::CrashSmash, 1.0, 1.0), (Sound::HitHard, 0.8, 0.85)],
@@ -74,7 +76,7 @@ mod tests {
     fn wood_breaks_and_a_body_only_thuds() {
         assert_eq!(first(Obstacle::Wood, 8.0), Sound::CrashWood);
         assert_eq!(first(Obstacle::Cart, 8.0), Sound::CrashWood);
-        for body in [Obstacle::Animal, Obstacle::Cattle] {
+        for body in [Obstacle::Animal, Obstacle::Person, Obstacle::Cattle] {
             assert!([2.0, 14.0].map(|closing| first(body, closing)) == [Sound::CrashThud; 2]);
         }
     }

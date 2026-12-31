@@ -12,6 +12,7 @@ people and animals who cross in `crates/sim/src/crossing/down.rs`. People elsewh
 | One client | 65 |
 | Bench | 20 |
 | Goat | 30 |
+| Someone on foot | 60 |
 | Another moto-taxi | 185 |
 | Loaded handcart | 250 |
 | Zebu | 350 |
@@ -27,6 +28,7 @@ These are estimates, not measures. The lighter of two things gets more of the sp
 | Slower than 2 m/s | The bike stops |
 | Takes 5 m/s or less from the bike | It bounces back, turns along the obstacle and wobbles for 0.4 s |
 | Takes more than 5 m/s | It falls on its side, slides, and the driver is thrown off |
+| Someone on foot, faster than 8 m/s (29 km/h) | It falls in the same way |
 
 A bump, a pothole, a bench and a goat do not knock the bike: they have their own rules.
 
@@ -57,7 +59,17 @@ A hen gets away from a bike slower than 8 m/s (29 km/h). Above that, she jumps l
 | Zebu | Stops the bike, sways and stays on its feet. The herd hurries away |
 | Handcart | Stops the bike and sways |
 
-Someone who falls takes 0.8 m/s from the bike, and its handlebars shake. It costs no money. Everyone near hears it.
+An animal that falls takes 0.8 m/s from the bike, and its handlebars shake. It breaks nothing. Everyone near hears it.
+
+A person costs the driver more:
+
+| Speed of the bike | What it does to the bike |
+|---|---|
+| 2 to 8 m/s (7 to 29 km/h) | It loses about a third of its speed and wobbles. From 7.2 m/s on, or 5.8 m/s with a client, a part can break |
+| More than 8 m/s | It falls, everyone on it is thrown off, and parts can break. The faster and the heavier, the more. The client can walk away |
+
+Each broken part costs its price under `[repairs]` in `data/tariffs.toml`. Other riders who hit someone fall too, but
+their bikes do not break.
 
 ### People at the markets
 
