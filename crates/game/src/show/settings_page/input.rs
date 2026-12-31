@@ -61,6 +61,8 @@ pub enum Press {
     Guard,
     /// Pays the crew for the fallen pole beside the player.
     RaisePole,
+    /// Pays the people around the bike after a hit.
+    PayWitnesses,
     /// Pays for a clean bike.
     Wash,
     /// Goes back to the ride.
@@ -223,6 +225,7 @@ pub(super) fn drive(
                 | Press::Mend
                 | Press::Guard
                 | Press::RaisePole
+                | Press::PayWitnesses
                 | Press::Wash),
             ) if !page.covers_the_ride() => {
                 beside_the_bike.ask(press);

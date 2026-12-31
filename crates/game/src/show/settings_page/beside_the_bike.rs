@@ -12,6 +12,7 @@ use crate::{
     on_foot::{ChangeSeat, Steps},
     theft::Guard,
     washing::Wash,
+    witnesses::{PayWitnesses, Witnesses},
 };
 
 /// Everything that a press on one of these buttons can change.
@@ -23,6 +24,8 @@ pub(super) struct BesideTheBike<'w> {
     guards: MessageWriter<'w, Guard>,
     poles: MessageWriter<'w, RaisePole>,
     washes: MessageWriter<'w, Wash>,
+    pays: MessageWriter<'w, PayWitnesses>,
+    witnesses: Res<'w, Witnesses>,
     steps: ResMut<'w, Steps>,
     stands: Option<ResMut<'w, StandAsked>>,
 }
@@ -36,6 +39,10 @@ impl BesideTheBike<'_> {
             }
             Press::Kick => {
                 self.kicks.write(Kick);
+            }
+            // Nobody turns to the bike while people want their money.
+            Press::Mend | Press::PayWitnesses if self.witnesses.0.wait_for_money() => {
+                self.pays.write(PayWitnesses);
             }
             Press::Mend => {
                 // One key repairs what there is: a part of the bike first, then a pole, then the

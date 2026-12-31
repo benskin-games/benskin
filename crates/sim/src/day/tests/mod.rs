@@ -1,5 +1,5 @@
 use super::*;
-use crate::{checkpoint::Response, comfort::Mood};
+use crate::{checkpoint::Response, comfort::Mood, weather::Weather};
 
 mod drinks;
 mod looks;

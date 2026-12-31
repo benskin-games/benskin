@@ -19,6 +19,7 @@ use crate::{
     purse::Purse,
     runaway::Prices,
     town::Placed,
+    witnesses::Witnesses,
 };
 
 /// How near the player must be to the pole or to one of its cables, in metres.
@@ -36,20 +37,27 @@ type Walker = (&'static Transform, Has<Busy>);
 pub(crate) struct Hands<'w, 's> {
     bike: Option<Single<'w, 's, OnBike, With<Bike>>>,
     walker: Option<Single<'w, 's, Walker, With<OnFoot>>>,
+    witnesses: Res<'w, Witnesses>,
 }
 
 impl Hands<'_, '_> {
-    /// Where the player stands with free hands. A small part of the bike goes first: the same key
-    /// mends it.
-    pub(crate) fn free_at(&self) -> Option<Vec2> {
-        let (bike, velocity, damage, is_knocked) = **self.bike.as_ref()?;
+    /// Where the player stands, or sits on the bike at rest, and does nothing else.
+    pub(crate) fn rests_at(&self) -> Option<Vec2> {
+        let (bike, velocity, _, is_knocked) = **self.bike.as_ref()?;
         match self.walker.as_deref() {
-            Some(&(walker, is_busy)) => {
-                let is_free = !is_busy && busy::offer(bike, walker, damage.0).is_none();
-                is_free.then(|| walker.translation.xz())
-            }
+            Some(&(walker, is_busy)) => (!is_busy).then(|| walker.translation.xz()),
             None => (!is_knocked && velocity.length() < STOPPED).then(|| bike.translation.xz()),
         }
+    }
+
+    /// The same with free hands. People who want money after a hit go first, and then a small part of the
+    /// bike: the same key pays them, and mends it.
+    pub(crate) fn free_at(&self) -> Option<Vec2> {
+        let (bike, _, damage, _) = **self.bike.as_ref()?;
+        let mends = |walker| busy::offer(bike, walker, damage.0).is_some();
+        let is_taken = self.witnesses.0.wait_for_money()
+            || self.walker.as_deref().is_some_and(|&(walker, _)| mends(walker));
+        self.rests_at().filter(|_| !is_taken)
     }
 
     /// The number of the pole that the player can pay for now: near enough, with the money.

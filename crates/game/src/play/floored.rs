@@ -90,7 +90,7 @@ type Shaken = (
 
 /// An animal only makes the bike a little slower. A person takes more of its speed, and breaks parts of the
 /// player's bike. A fast bike falls, and its clients mind that.
-fn shake(
+pub(crate) fn shake(
     mut commands: Commands,
     mut falls: MessageReader<KnockedOver>,
     people: Query<&Transform, Without<Motorbike>>,

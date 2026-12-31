@@ -25,6 +25,7 @@ use crate::{
     seeds::{Behaviour, Dice, Seeds},
     travel::{MakesAhead, MapStage, OfAMap, OnEachMap, ThisMap},
     weather::Day,
+    witnesses::Witnesses,
 };
 
 mod car;
@@ -174,6 +175,7 @@ impl Plugin for PolicePlugin {
             .add_observer(car::park)
             .init_resource::<Respected>()
             .init_resource::<HowDrunk>()
+            .init_resource::<Witnesses>()
             .add_message::<Checked>()
             .makes_ahead::<Spots>()
             .on_each_map(MapStage::Now, || find_the_spots)
@@ -269,7 +271,8 @@ fn answer(
     bike: Single<Ridden, With<Bike>>,
     mut checks: Query<(&mut Check, &Transform)>,
     mut clients: Query<&mut Client>,
-    (mut purse, mut day, mut luck): (ResMut<Purse>, ResMut<Day>, ResMut<Luck>),
+    (mut purse, mut day): (ResMut<Purse>, ResMut<Day>),
+    (mut luck, mut witnesses): (ResMut<Luck>, ResMut<Witnesses>),
     mut checked: MessageWriter<Checked>,
 ) {
     let luck = luck.0.of(seeds.of(Behaviour::Police));
@@ -297,11 +300,13 @@ fn answer(
         let escaped = checkpoint::gets_away(luck.f32(), drunk.0);
         let tariffs = &prices.0.checkpoint;
         let outcome = checkpoint::resolve(officer, response, fault, escaped, tariffs);
+        let met = (officer, response);
+        let (outcome, fled) = witnesses.0.at_a_check(met, escaped, outcome, &prices.0);
         purse.update(|wallet| wallet.settle(outcome));
         clients.iter_mut().for_each(|mut client| client.comfort_mut().wait(outcome.delay));
         day.lose(outcome.delay);
         let smells = drunk.0.smells();
-        checked.write(Checked { officer, response, lacks_light, smells, outcome });
+        checked.write(Checked { officer, response, lacks_light, smells, fled, outcome });
         info!("a check by an officer ({officer:?}): {response:?}, {outcome:?}");
     }
 }

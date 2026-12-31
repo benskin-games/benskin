@@ -11,7 +11,7 @@ Use this table when a form asks a question that this page does not list.
 |---|---|
 | Bribery | Yes. A corrupt officer wants a bribe, and the player can pay it |
 | Theft | Yes. A thief in uniform takes the cash. Clients flee without paying. A bandit who poses as a client takes the cash, and the picture goes black first |
-| Violence | Slapstick. A hard crash throws the driver off the bike, and he gets up after two seconds. Other riders and clients fall too. A bike can knock over anyone on foot, children and mothers with a baby included, and hens and goats. They lie there for some seconds, get up and complain. Cars and other bikes can knock over the driver too. The player can kick an animal away, such as a dog that bites. It rolls over, lies there for some seconds, stands up and runs off. No blood, wound, death or weapon, and no reward for a crash or a kick |
+| Violence | Slapstick. A hard crash throws the driver off the bike, and he gets up after two seconds. Other riders and clients fall too. A bike can knock over anyone on foot, children and mothers with a baby included, and hens and goats. They lie there for some seconds, get up and complain. Cars and other bikes can knock over the driver too. The player can kick an animal away, such as a dog that bites. It rolls over, lies there for some seconds, stands up and runs off. No blood, wound, death or weapon, and no reward for a crash or a kick. Whoever knocks over a person can fall too, breaks parts of the bike, and pays people on the spot or a higher price to the police |
 | Alcohol | Bars stand along the street. Nobody drinks |
 | Tobacco, drugs, sex, swearing, gambling | None |
 | Player contact, accounts, shared content | None |

@@ -2,6 +2,7 @@
 //! comes and how long they stay is in `benskin_sim::onlookers`.
 
 use benskin_sim::{
+    crash::Obstacle,
     noise::{Hearer, Reaction, Source},
     onlookers::{Crowd, Does, Onlooker, come_for, comes_for_help},
     slip,
@@ -20,6 +21,7 @@ use crate::{
     travel::{MapStage, OnEachMap},
     way_home::{self, WaysHome},
     weather::Day,
+    witnesses::{Gather, Witnesses},
 };
 
 /// How fast they walk, in metres per second.
@@ -31,7 +33,13 @@ const RODE_OFF: f32 = 9.0;
 /// What happened this near to the bike happened to the player, in metres.
 const NEAR_THE_BIKE: f32 = 3.5;
 
-/// How many people may come out at once.
+/// How many times more people come to a player who knocked someone over, also at night.
+const CROWD: usize = 2;
+
+/// How many of them come through one door.
+const FAMILY: usize = 3;
+
+/// How many people may come out at once to look.
 #[derive(Resource, Debug, Clone, Copy, PartialEq, Eq)]
 pub struct MostOnlookers(pub usize);
 
@@ -95,6 +103,8 @@ impl Plugin for OnlookersPlugin {
             .init_resource::<Seeds>()
             .add_message::<Noise>()
             .add_message::<Clash>()
+            .add_message::<Gather>()
+            .init_resource::<Witnesses>()
             .on_each_map(MapStage::Before, || stay_at_home)
             .add_systems(
                 FixedUpdate,
@@ -122,17 +132,34 @@ fn hear(
     day: Option<Res<Day>>,
     bike: Single<&Transform, With<Bike>>,
     there: Query<(), With<Watches>>,
-    (mut clashes, mut noises): (MessageReader<Clash>, MessageReader<Noise>),
+    (mut clashes, mut noises, mut gather): (
+        MessageReader<Clash>,
+        MessageReader<Noise>,
+        MessageReader<Gather>,
+    ),
     mut coming: ResMut<ComingOut>,
 ) {
+    let crowd = CROWD * most.0;
     // At night most people sleep.
     let sleeps = day.is_some_and(|day| is_dark(&day));
     let most = if sleeps { most.0.div_ceil(2) } else { most.0 };
-    let crashes = clashes.read().map(|clash| (come_for(clash.crash().blow(), most), clash.at));
+    // Whoever saw the player knock someone over comes to where the bike stops.
+    let is_a_hit = |it: &&Clash| {
+        it.other == Obstacle::Person && it.at.distance(bike.translation) < NEAR_THE_BIKE
+    };
+    let gather = gather.read().map(|gather| (crowd, gather.0));
+    let crashes = clashes
+        .read()
+        .filter(|it| !is_a_hit(it))
+        .map(|clash| (come_for(clash.crash().blow(), most), clash.at));
     let calls = noises.read().filter(|noise| noise.source == Source::Robbery);
     let calls = calls.map(|noise| (comes_for_help(most), noise.at));
     let near = |at: Vec3| at.distance(bike.translation) < MATTERS;
-    let loudest = crashes.chain(calls).filter(|it| near(it.1)).max_by_key(|&(wanted, _)| wanted);
+    let loudest = crashes
+        .chain(calls)
+        .chain(gather)
+        .filter(|it| near(it.1))
+        .max_by_key(|&(wanted, _)| wanted);
     let Some((wanted, at)) = loudest else { return };
     let new = wanted.saturating_sub(there.iter().count());
     if new == 0 || coming.now.is_some() {
@@ -141,6 +168,7 @@ fn hear(
     coming.number = coming.number.wrapping_add(1);
     let seed = seeds.with(Behaviour::Onlookers, coming.number.into());
     let crowd = Crowd::new(ways.ways(), at.xz().into(), new, there.is_empty(), seed);
+    let crowd = if wanted > most { crowd.around(FAMILY) } else { crowd };
     let is_the_players = at.distance(bike.translation) < NEAR_THE_BIKE;
     coming.now = Some(Coming { crowd, at: at.xz(), is_the_players });
 }
@@ -180,13 +208,20 @@ pub(crate) fn watch(
     mut commands: Commands,
     (time, floor, footing): (Res<Time>, Floor, Footing),
     bike: Single<&Transform, (With<Bike>, Without<Watches>)>,
+    witnesses: Res<Witnesses>,
+    mut waited: Local<bool>,
     mut people: Query<Watcher, Without<Astray>>,
 ) {
+    let waits = witnesses.0.wait_for_money();
+    let is_settled = std::mem::replace(&mut *waited, waits) && !waits;
     let ground = footing.now();
     let seconds = time.delta_secs();
     for (entity, mut watches, mut place, mut look, hears) in &mut people {
-        if watches.is_the_players && bike.translation.xz().distance(watches.at) > RODE_OFF {
+        let rode_off = bike.translation.xz().distance(watches.at) > RODE_OFF;
+        if watches.is_the_players && (rode_off || is_settled) {
             watches.rule.loses_interest();
+        } else if watches.is_the_players && waits {
+            watches.rule.stays_on();
         }
         let afraid = hears.0.begins(seconds).is_some_and(|it| it.reaction == Reaction::Flees);
         if afraid {

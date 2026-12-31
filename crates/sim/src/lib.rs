@@ -88,6 +88,7 @@ pub mod water;
 pub mod watering;
 pub mod way_home;
 pub mod weather;
+pub mod witnesses;
 mod yards;
 
 /// What an encounter costs the rider.

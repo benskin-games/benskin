@@ -71,4 +71,5 @@ pub mod turbo;
 pub mod washing;
 pub mod watering;
 pub mod weather;
+pub mod witnesses;
 pub(crate) mod work;

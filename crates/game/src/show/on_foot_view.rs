@@ -14,6 +14,7 @@ use crate::{
     ui::PLATE,
     view::{CHARCOAL, CREAM, DRIVER_SIZE},
     walking::{Going, KNEEL, MEND, Model, PAY, StandIn, Standing},
+    witnesses::Witnesses,
 };
 
 // Sizes are in logical pixels.
@@ -155,6 +156,7 @@ fn show_the_buttons(
     page: Option<Res<Page>>,
     bike: Single<(&Transform, &LinearVelocity, &Damage, Has<Knocked>), With<Bike>>,
     walker: Option<Single<Off, With<OnFoot>>>,
+    witnesses: Res<Witnesses>,
     mut buttons: Query<(&Press, &mut Visibility)>,
     mut signs: Query<(&Sign, &mut Visibility), Without<Press>>,
 ) {
@@ -162,7 +164,9 @@ fn show_the_buttons(
     let (walker, is_busy) = walker.map_or((None, false), |it| (Some(it.0), it.1));
     let free = riding(page) && !is_busy && !is_knocked;
     let seat = on_foot::offer(place, velocity.length(), walker).filter(|_| free);
-    let part = walker.and_then(|walker| busy::offer(place, walker, damage.0)).filter(|_| free);
+    // The same key pays the people around the bike first.
+    let mends = free && !witnesses.0.wait_for_money();
+    let part = walker.and_then(|walker| busy::offer(place, walker, damage.0)).filter(|_| mends);
     let seen = |yes| if yes { Visibility::Inherited } else { Visibility::Hidden };
     for (press, mut visibility) in &mut buttons {
         match press {

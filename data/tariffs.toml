@@ -114,6 +114,12 @@ lost_heavy = 1500
 # The crew of the power company puts a fallen pole up at once.
 repair = 700
 
+[hits]
+# People around someone whom the driver knocked over ask for this at once.
+crowd = 500
+# Whoever rides away from them pays this at the next check, on top of what the check costs.
+fled = 1500
+
 [wash]
 # Someone beside the road washes the bike, and the shoes of everyone on it.
 bike = 200

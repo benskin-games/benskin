@@ -12,6 +12,8 @@ const COME_FROM: f32 = 34.0;
 /// How far from it those stand who help, and those who look, in metres.
 const HELPS: [f32; 2] = [1.3, 1.7];
 const LOOKS: [f32; 5] = [2.8, 3.8, 4.8, 5.8, 6.8];
+/// The same for those who stand around someone and want something.
+const AROUND: [f32; 4] = [2.4, 3.4, 4.4, 5.4];
 /// They run there: this many times faster than they walk.
 const HURRIES: f32 = 2.5;
 /// They go out of the door after this long, at least and at most, in seconds.
@@ -60,6 +62,7 @@ pub struct Crowd {
     /// How many still come.
     left: usize,
     needs_help: bool,
+    stands_around: bool,
     doors: std::vec::IntoIter<usize>,
     taken: Vec<Place>,
     dice: fastrand::Rng,
@@ -71,16 +74,30 @@ impl Crowd {
     pub fn new(ways: &Ways, at: Place, many: usize, needs_help: bool, seed: u64) -> Self {
         let doors = ways.doors_near(at, COME_FROM).into_iter();
         let dice = fastrand::Rng::with_seed(seed);
-        Self { at, left: many, needs_help, doors, taken: Vec::new(), dice }
+        Self { at, left: many, needs_help, stands_around: false, doors, taken: Vec::new(), dice }
+    }
+
+    /// They want something from the one who stands there, so they stand all around, also on the road. Up to
+    /// this many people come through each door.
+    #[must_use]
+    pub fn around(mut self, people: usize) -> Self {
+        self.stands_around = true;
+        self.doors = self.doors.as_slice().repeat(people).into_iter();
+        self
     }
 
     /// The next one of them. To find a way takes time, so ask for one in each step.
     pub fn next(&mut self, ways: &Ways) -> Option<Onlooker> {
         self.left = self.left.checked_sub(1)?;
-        let rings: &[f32] = if self.needs_help { &HELPS } else { &LOOKS };
+        let rings: &[f32] = match (self.needs_help, self.stands_around) {
+            (true, _) => &HELPS,
+            (false, true) => &AROUND,
+            (false, false) => &LOOKS,
+        };
+        let on_the_road = self.needs_help || self.stands_around;
         let (at, helps, taken) = (self.at, self.needs_help, &self.taken);
         let way = self.doors.by_ref().find_map(|door| {
-            let place = ways.view(door, at, rings, helps, taken)?;
+            let place = ways.view(door, at, rings, on_the_road, taken)?;
             ways.visit(door, place)
         })?;
         self.taken.extend(way.last());
@@ -138,6 +155,14 @@ impl Onlooker {
             self.does = Does::Looks(left.min(LOOKS_AFTER));
         }
         self.stays = self.stays.min(LOOKS_AFTER);
+    }
+
+    /// They wait for something, and stay.
+    pub fn stays_on(&mut self) {
+        if let Does::Looks(left) = self.does {
+            self.does = Does::Looks(left.max(LOOKS_AFTER));
+        }
+        self.stays = self.stays.max(LOOKS_AFTER);
     }
 
     /// Something frightens them: they go home at once.
@@ -234,6 +259,20 @@ mod tests {
             assert!(there.iter().filter(|it| **it != *one).all(alone));
         }
         assert_eq!(all.iter().filter(|it| it.helps()).count(), 1);
+    }
+
+    #[test]
+    fn a_crowd_stands_all_around_with_room_between_them() {
+        let (map, ways) = town();
+        let at = map.streets[0].point(60.0, 0.0);
+        let mut crowd = Crowd::new(&ways, at, 8, true, 1).around(4);
+        let all: Vec<_> = std::iter::from_fn(|| crowd.next(&ways)).collect();
+        assert_eq!(all.len(), 8);
+        let ends: Vec<_> = all.iter().filter_map(|it| it.way.last().copied()).collect();
+        for (number, end) in ends.iter().enumerate() {
+            assert!(ends[..number].iter().all(|other| length(*other, *end) > 0.9), "{ends:?}");
+            assert!(length(*end, at) < 6.0, "{ends:?}");
+        }
     }
 
     #[test]

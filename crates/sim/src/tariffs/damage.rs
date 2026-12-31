@@ -20,6 +20,23 @@ pub struct PoleTariffs {
     pub repair: i64,
 }
 
+/// What a driver pays after he knocked someone over.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct HitTariffs {
+    /// The people around the one who fell ask for it at once.
+    pub crowd: i64,
+    /// At the next check, for whoever rode away from them.
+    pub fled: i64,
+}
+
+impl HitTariffs {
+    /// A hit always costs something, and to ride away never costs less than to pay.
+    pub(super) fn is_valid(&self) -> bool {
+        self.crowd > 0 && self.fled > self.crowd
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use crate::tariffs::{TariffError, Tariffs};
@@ -28,6 +45,15 @@ mod tests {
     fn refuses_a_pot_that_costs_nothing() {
         let text = include_str!("../../../../data/tariffs.toml").replace("pot = 150", "pot = 0");
         assert!(matches!(Tariffs::from_toml(&text), Err(TariffError::FreeBelonging)));
+    }
+
+    #[test]
+    fn refuses_a_free_hit_and_a_flight_that_pays_off() {
+        let shipped = include_str!("../../../../data/tariffs.toml");
+        for (price, wrong) in [("crowd = 500", "crowd = 0"), ("fled = 1500", "fled = 500")] {
+            let tariffs = Tariffs::from_toml(&shipped.replace(price, wrong));
+            assert!(matches!(tariffs, Err(TariffError::FreeHit)), "{wrong}");
+        }
     }
 
     #[test]

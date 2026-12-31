@@ -17,6 +17,8 @@ pub struct Checked {
     pub lacks_light: bool,
     /// Whether the driver smelt of alcohol.
     pub smells: bool,
+    /// Whether it took the price of a flight after a hit on someone.
+    pub fled: bool,
     /// What it cost.
     pub outcome: Outcome,
 }

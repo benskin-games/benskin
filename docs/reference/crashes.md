@@ -71,6 +71,26 @@ A person costs the driver more:
 Each broken part costs its price under `[repairs]` in `data/tariffs.toml`. Other riders who hit someone fall too, but
 their bikes do not break.
 
+### What people want for it
+
+Whoever saw the player knock someone over comes to the bike once it stops, day and night. They stay there until this ends.
+However many people fell at one place, they ask once.
+
+| The driver | What it costs |
+|---|---|
+| Pays with the button, or with the key R, at rest or on foot | `crowd` under `[hits]` in `data/tariffs.toml`, in cash first |
+| Goes 25 m away, or makes them wait for 60 s | Nothing now. The police look for him |
+| Leaves the game, or takes the way to another map | The same as riding away |
+| Does not have the money | He cannot pay, so he can only go |
+
+The next check takes `fled` under `[hits]`, on top of what the check costs. Then it is forgotten. A thief in uniform knows
+nothing about it. When the driver gets away from a corrupt officer or rides around the check, the officer after that one
+takes it.
+
+A line under the money says what people want, that the police look for the driver, and what the check took. Until the
+driver pays or goes, the key R does nothing else. Hens, goats and hits by other riders cost nothing. Each saved
+game keeps whether the police look for the driver, in the text `witnesses`.
+
 ### People at the markets
 
 The sellers behind the goods and the people who shop fall in the same way. So do clients who wait or walk home, people who
@@ -140,8 +160,8 @@ A pole turns solid only when no bike and no driver is under it.
 ### Pay for the repair
 
 A driver within 5 m of the pole or its cables can pay the crew of the power company. He is on foot, or
-on the bike at rest. A button shows the price. The key R does the same, but it mends a small part of the
-bike first. The crew takes 12 seconds, and the street opens once the pole stands. The price is
+on the bike at rest. A button shows the price. The key R does the same, but [people who want money](#what-people-want-for-it) and a small part of the
+bike go first. The crew takes 12 seconds, and the street opens once the pole stands. The price is
 `repair` under `[poles]` in `data/tariffs.toml`. Whoever cannot pay takes another street.
 
 Each saved game keeps the poles that lie in the text `poles`: where each one stood, where it points, its
@@ -164,6 +184,8 @@ Each map has its own part of that text. The nights pass on every map, also where
 | `play/floored.rs` | Says who is not on their feet after a hit |
 | `play/bystanders.rs` | Lets people beside the street fall and walk back |
 | `play/run_over.rs` | Lets others run over the driver on foot |
+| `play/witnesses.rs`, `show/witnesses_view.rs` | Ask for money after a hit, and show the line and the button |
+| `witnesses.rs` in `crates/sim/src` | Says who has to pay, and when |
 | `lying.rs` in `crates/sim/src` | Says how long they lie there |
 | `show/floored_view.rs` | Shows people and animals who fall, and clients who fall off for good |
 | `show/thrown.rs` | Shows those who are thrown off, on their way |

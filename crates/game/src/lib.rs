@@ -42,6 +42,9 @@ pub use play::in_view;
 pub use play::seeds;
 pub use play::soiled;
 pub use play::washing;
+pub use play::witnesses;
+pub(crate) use show::notice;
+pub use show::witnesses_view;
 pub use show::{duck, lens_drops, pillion_view, rain_sign, wet_clothes};
 
 // The modules that moved keep their names here.
@@ -164,7 +167,12 @@ impl Plugin for SimulationPlugin {
             (weather::WeatherPlugin, drenched::DrenchedPlugin, travel::TravelPlugin),
         ))
         .add_plugins((
-            (on_foot::OnFootPlugin, run_over::RunOverPlugin, bystanders::BystandersPlugin),
+            (
+                on_foot::OnFootPlugin,
+                run_over::RunOverPlugin,
+                bystanders::BystandersPlugin,
+                witnesses::WitnessesPlugin,
+            ),
             trunks::TrunksPlugin,
             (busy::BusyPlugin, deep_water::DeepWaterPlugin),
             (drunk::DrunkPlugin, bar::BarPlugin),

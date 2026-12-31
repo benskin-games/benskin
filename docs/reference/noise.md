@@ -140,6 +140,7 @@ People run out of the nearest doors, within 34 m. The rule is in `crates/sim/src
 | Scrape or knock | Nobody |
 | Crunch, or a call for help | Half of the most |
 | Smash | The most |
+| The player [knocked someone over](crashes.md#what-people-want-for-it), and stops | Twice the most, also at night. They stay until the player pays or goes |
 
 | Level of quality | The most by day | At night |
 |---|---|---|
@@ -148,7 +149,7 @@ People run out of the nearest doors, within 34 m. The rule is in `crates/sim/src
 | Strong, full | 5 | 3 |
 
 - The first one comes right up to it and bends down to help. The others stand beside the road, 3 to 7 m
-  away.
+  away. After a hit on someone, they stand all around the bike, also on the road.
 - They stay for 9 to 17 s, and go back to their own door.
 - They leave sooner when the player rides on, and at once when a dog barks near them.
 
