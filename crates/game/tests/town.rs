@@ -122,13 +122,15 @@ fn two_ways_lead_from_the_market_street_to_the_crossroads() {
             (0.0, 34.0),
             (-30.7, 31.2),
             (-87.0, 28.7),
-            // A wire hangs low over the lane that goes on.
             (-93.9, -48.7),
             (-97.9, -105.9),
             (-131.5, -97.4),
             (-170.0, -90.8),
             (-151.7, -12.8),
             (-199.5, -7.8),
+            // A wire hangs low over the lane. The side of its pole is free.
+            (-196.5, -28.0),
+            (-196.5, -46.0),
             (-199.0, -61.7),
             (-205.0, -96.6),
             (-217.7, -140.3),

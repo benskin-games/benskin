@@ -7,12 +7,11 @@ use fastrand::Rng;
 use super::{
     APART, APART_FROM_OPPOSITE, APPEARS, APPEARS_IN_VIEW, BEFORE_THE_END, FILLS_FROM, LINE,
 };
-use crate::{
-    country::Laid,
-    map::{HALF_WIDTH, Life, Map, Street},
-};
+use crate::{country::Laid, map::Map};
 
 mod bridges;
+mod dead_ends;
+mod roads;
 mod turn;
 
 pub use turn::turns;
@@ -21,6 +20,10 @@ type Point = (f32, f32);
 
 /// Two roads are one when a driver turns less than about 50 degrees between them: this is the cosine.
 const GOES_ON: f32 = 0.64;
+/// A sharper bend is round over this many metres before and after its corner.
+const ROUND: f32 = 4.0;
+/// A round bend is so many straight pieces.
+const PIECES: u8 = 6;
 /// Two ends this close are the same place, in metres.
 const SAME: f32 = 0.05;
 /// The most that a car goes aside in a bend, as a share of [`LINE`].
@@ -42,29 +45,45 @@ pub struct Lane {
     ends: (f32, f32),
     /// The parts of it that are the main street.
     main: Arc<[(f32, f32)]>,
-    /// The bend where a car turns into another road, if this is the way through one.
-    pub(super) bend: Option<(f32, f32)>,
+    /// Its sharp bends: from where to where a car turns there.
+    bends: Arc<[(f32, f32)]>,
 }
 
 impl Lane {
     /// One lane of the road through these points. `main` says which part is the main street.
     fn new(road: &[Point], towards: f32, main: Option<(f32, f32)>) -> Option<Self> {
         let middle = beside(road, towards * LINE);
-        let mut along = 0.0;
         let mut points: Vec<(Point, f32)> = Vec::with_capacity(middle.len());
-        for at in middle {
-            along += points.last().map_or(0.0, |(before, _)| away(*before, at));
+        let mut bends = Vec::new();
+        let place = |points: &mut Vec<(Point, f32)>, at: Point| {
+            let along = points.last().map_or(0.0, |(before, along)| along + away(*before, at));
             points.push((at, along));
+            along
+        };
+        let mut nodes = Vec::with_capacity(middle.len());
+        for (number, &at) in middle.iter().enumerate() {
+            let along = if let Some(round) = round(road, &middle, number) {
+                let all: Vec<f32> = round.into_iter().map(|it| place(&mut points, it)).collect();
+                bends.push((*all.first()?, *all.last()?));
+                None
+            } else {
+                Some(place(&mut points, at))
+            };
+            nodes.push(along);
         }
-        if let Some((low, _)) = main {
-            // Its first end may be in a bend, where the lane is a little aside.
-            let known = road.iter().position(|it| away(*it, (0.0, low)) < SAME)? + 1;
-            let by = road.get(known)?.1 - points.get(known)?.1;
+        if let Some((low, high)) = main {
+            // An end may be in a bend, where the lane is a little aside. A place between them is not.
+            let on_it = |it: &Point| it.0.abs() < SAME && it.1 > low - SAME && it.1 < high + SAME;
+            let first = road.iter().position(on_it)?;
+            let mut known =
+                road.iter().zip(&nodes).skip(first + 1).chain(road.iter().zip(&nodes).skip(first));
+            let by = known.find_map(|(it, along)| on_it(it).then_some(it.1 - (*along)?))?;
             points.iter_mut().for_each(|(_, along)| *along += by);
+            bends.iter_mut().for_each(|(low, high)| (*low, *high) = (*low + by, *high + by));
         }
         let ends = (points.first()?.1 + BEFORE_THE_END, points.last()?.1 - BEFORE_THE_END);
         let main = main.into_iter().collect();
-        Some(Self { towards, points: points.into(), ends, main, bend: None })
+        Some(Self { towards, points: points.into(), ends, main, bends: bends.into() })
     }
 
     /// The same lane on the metres of another map, for a car that is still on it when the map changes.
@@ -104,11 +123,13 @@ impl Lane {
         let mut nearest = (0.0, f32::MAX);
         for two in self.points.windows(2) {
             let [(from, start), (to, end)] = [two[0], two[1]];
-            let long = end - start;
-            let way = ((to.0 - from.0) / long, (to.1 - from.1) / long);
-            let along = (at.0 - from.0) * way.0 + (at.1 - from.1) * way.1;
-            let along = along.clamp(0.0, long);
-            let far = away(at, (from.0 + way.0 * along, from.1 + way.1 * along));
+            let part = (to.0 - from.0, to.1 - from.1);
+            // Beside a bridge, a part is not exactly as long as its metres along the lane. A car that counted
+            // on it would step back as far as it drives, and stand there for ever.
+            let share = (at.0 - from.0) * part.0 + (at.1 - from.1) * part.1;
+            let share = (share / (part.0 * part.0 + part.1 * part.1)).clamp(0.0, 1.0);
+            let far = away(at, (from.0 + part.0 * share, from.1 + part.1 * share));
+            let along = share * (end - start);
             if far < nearest.1 {
                 nearest = (start + along, far);
             }
@@ -120,6 +141,15 @@ impl Lane {
     #[must_use]
     pub fn goes_on(&self, along: f32) -> bool {
         (self.ends.0..=self.ends.1).contains(&along)
+    }
+
+    /// How far ahead the next sharp bend starts for a car at this place, in metres: 0 in the bend.
+    pub(super) fn next_bend(&self, along: f32) -> Option<f32> {
+        let ahead = |&(low, high): &(f32, f32)| {
+            let (one, other) = ((low - along) * self.towards, (high - along) * self.towards);
+            (one.max(other) > 0.0).then_some(one.min(other).max(0.0))
+        };
+        self.bends.iter().filter_map(ahead).reduce(f32::min)
     }
 
     /// Whether this place is on the main street.
@@ -171,111 +201,52 @@ fn beside(road: &[Point], far: f32) -> Vec<Point> {
     road.iter().enumerate().map(place).collect()
 }
 
-/// Whether cars drive on a street. The others are too narrow, or too bad.
-fn is_driven(street: &Street) -> bool {
-    street.main || matches!(street.life, Life::Axis | Life::Avenue)
-}
-
-/// The streets that `takes` wants, as roads: one for each row of streets that follow each other.
-fn rows(map: &Map, takes: impl Fn(&Street) -> bool) -> Vec<Vec<Point>> {
-    let mut rows: Vec<Vec<Point>> = Vec::new();
-    let mut last = None;
-    // The main street comes first, so each road that goes on from it is the same one.
-    for street in map.streets.iter().filter(|it| takes(it)) {
-        match rows.last_mut() {
-            Some(road) if last == Some(street.lane) && road.last() == Some(&street.from) => {
-                road.push(street.to);
-            }
-            _ => rows.push(vec![street.from, street.to]),
-        }
-        last = Some(street.lane);
+/// The round bend of a lane at one of its corners, if the road turns sharply there.
+fn round(road: &[Point], lane: &[Point], number: usize) -> Option<Vec<Point>> {
+    let [before, here, after] = *road.get(number.checked_sub(1)?..number + 2)? else { return None };
+    let (comes, goes) = (way(before, here), way(here, after));
+    if comes.0 * goes.0 + comes.1 * goes.1 > GOES_ON {
+        return None;
     }
-    rows
-}
-
-/// The large roads. Where one goes on as another one, both are one road.
-fn roads(map: &Map) -> Vec<Vec<Point>> {
-    let mut left = rows(map, is_driven);
-    if left.is_empty() {
-        return left;
-    }
-    // Between two quarters, a large road is an open road. It never starts there.
-    let mut open = rows(map, |it| !is_driven(it) && it.life == Life::OpenRoad);
-    // Through a quarter, it can be a street like the others there, as wide as itself. The stalls of a market
-    // stand on the road.
-    let is_wide = |it: &Street| it.half_width >= HALF_WIDTH && it.life != Life::Trade;
-    let mut wide = rows(map, |it| !is_driven(it) && it.life != Life::OpenRoad && is_wide(it));
-    let mut roads = Vec::new();
-    while !left.is_empty() {
-        let mut road = left.remove(0);
-        // First on from its end, then on from its start.
-        for _ in 0..2 {
-            loop {
-                if let Some(next) = goes_on_as(&road, &left) {
-                    join(&mut road, left.remove(next));
-                } else if let Some(next) = goes_on_as(&road, &open) {
-                    join(&mut road, open.remove(next));
-                } else if let Some(next) = goes_on_as(&road, &wide) {
-                    let mut through = road.clone();
-                    join(&mut through, wide[next].clone());
-                    let is_over =
-                        [&left, &open].iter().all(|it| goes_on_as(&through, it).is_none());
-                    if is_over {
-                        break;
-                    }
-                    wide.remove(next);
-                    road = through;
-                } else {
-                    break;
-                }
-            }
-            road.reverse();
-        }
-        roads.push(road);
-    }
-    roads
-}
-
-/// Goes on from the end of a road as another one, which starts or ends there.
-fn join(road: &mut Vec<Point>, mut next: Vec<Point>) {
-    if road.last().is_some_and(|end| away(next[0], *end) > SAME) {
-        next.reverse();
-    }
-    road.extend(next.into_iter().skip(1));
-}
-
-/// Which of the other roads starts or ends where this one ends, and is the straightest way on.
-fn goes_on_as(road: &[Point], others: &[Vec<Point>]) -> Option<usize> {
-    let [.., before, end] = road else { return None };
-    let ahead = way(*before, *end);
-    let straight = |other: &Vec<Point>| {
-        let ends = [(other.first(), other.get(1)), (other.last(), other.iter().nth_back(1))];
-        let ways = ends.into_iter().filter_map(|(first, second)| {
-            let next = way(*first?, *second?);
-            (away(*first?, *end) < SAME).then_some(next.0 * ahead.0 + next.1 * ahead.1)
-        });
-        ways.fold(-1.0, f32::max)
+    let corner = lane[number];
+    let towards = |other: Point| {
+        let share = (ROUND / away(corner, other)).min(0.5);
+        (corner.0 + (other.0 - corner.0) * share, corner.1 + (other.1 - corner.1) * share)
     };
-    let next = others.iter().enumerate().map(|(at, other)| (at, straight(other)));
-    next.max_by(|one, other| one.1.total_cmp(&other.1)).filter(|it| it.1 > GOES_ON).map(|it| it.0)
+    let (from, to) = (towards(lane[number - 1]), towards(lane[number + 1]));
+    let point = |piece: u8| {
+        let share = f32::from(piece) / f32::from(PIECES);
+        let left = 1.0 - share;
+        let mix = |from: f32, corner: f32, to: f32| {
+            left * left * from + 2.0 * left * share * corner + share * share * to
+        };
+        (mix(from.0, corner.0, to.0), mix(from.1, corner.1, to.1))
+    };
+    Some((0..=PIECES).map(point).collect())
 }
 
-/// The lanes of the large roads, two for each. The first two are those of the main street, on a map
-/// that has one.
+/// The lanes of the large roads, two for each, also behind the gates that the map shows. The first two are
+/// those of the main street, on a map that has one.
 #[must_use]
 pub fn lanes(map: &Map) -> Vec<Lane> {
     let ends = map.main_street();
-    let both_ways = |mut road: Vec<Point>| {
-        let place = |z: f32| road.iter().position(|it| away(*it, (0.0, z)) < SAME);
-        let main = ends.and_then(|(low, high)| Some((place(low)?, place(high)?)));
-        if main.is_some_and(|(low, high)| high < low) {
-            road.reverse();
+    let both_ways = |mut points: Vec<Point>| {
+        // The main street lies along `z`, at `x` 0. Its end may be missing, where cars have no way on.
+        let on_it = |it: &Point| {
+            it.0.abs() < SAME && ends.is_some_and(|(low, high)| (low..=high).contains(&it.1))
+        };
+        // Another road may start and end there.
+        let parts = points.windows(2).filter(|it| it.iter().all(on_it));
+        let main = parts.map(|it| (it[0].1.min(it[1].1), it[0].1.max(it[1].1)));
+        let main = main.reduce(|one, other| (one.0.min(other.0), one.1.max(other.1)));
+        let place = |z: f32| points.iter().position(|it| away(*it, (0.0, z)) < SAME);
+        if main.is_some_and(|(low, high)| place(high) < place(low)) {
+            points.reverse();
         }
-        let main = main.and(ends);
-        let lane = move |towards| Lane::new(&road, towards, main);
-        [1.0, -1.0].into_iter().filter_map(lane).map(|it| it.over(&map.waters.bridges))
+        let lane = move |towards| Lane::new(&points, towards, main);
+        [1.0, -1.0].into_iter().filter_map(lane).map(|it| it.over(&map.shown().waters.bridges))
     };
-    roads(map).into_iter().flat_map(both_ways).collect()
+    roads::roads(map).into_iter().flat_map(both_ways).collect()
 }
 
 /// Where a car appears next: a lane, and the place along it. It is away from the other cars. It is

@@ -1,7 +1,7 @@
 //! Which ground belongs to the roads. A rectangle beside each street leaves a gap on the outer side of a
 //! bend: whoever only asks for those puts a tree on the road there.
 
-use super::{Building, BuildingKind, Lot, Map, Street};
+use super::{Building, BuildingKind, Life, Lot, Map, Street};
 
 /// Between the edge of a road and the foot of a tree or a sign, at least, in metres.
 const FROM_THE_EDGE: f32 = 0.6;
@@ -21,10 +21,20 @@ impl Street {
 }
 
 impl Map {
-    /// Whether a building leaves every road free. Only traders lay out their goods on a road.
+    /// Whether a building leaves every road free. Traders lay out their goods on their own roads.
     pub(super) fn leaves_the_roads(&self, building: &Building) -> bool {
-        building.kind == BuildingKind::Goods
-            || !self.streets.iter().any(|street| street.carries(&building.area))
+        if building.kind == BuildingKind::Goods {
+            return self.sells_beside_the_roads(&building.area);
+        }
+        !self.streets.iter().any(|street| street.carries(&building.area))
+    }
+
+    /// Whether the goods of a trader leave the road of every street free that is not one of traders. Cars
+    /// drive there.
+    pub(crate) fn sells_beside_the_roads(&self, goods: &Lot) -> bool {
+        let is_of_traders = |it: &&Street| matches!(it.life, Life::Trade | Life::Crafts);
+        let mut others = self.streets.iter().filter(|it| !is_of_traders(it));
+        !others.any(|street| street.carries(goods))
     }
 
     /// Whether the foot of something narrow is beside the roads, and on none of them.

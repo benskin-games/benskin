@@ -83,7 +83,10 @@ fn lets_pass(stands: &Other, car: &Other) -> bool {
     let to_it = car.at - stands.at;
     let is_blocked = to_it.length() < BLOCKS && to_it.dot(stands.way()) > 0.0;
     let crosses = car.way().dot(stands.way()) < SAME_WAY;
-    stands.gives_up && is_blocked && crosses && car.entity < stands.entity
+    // Where two roads join, both may look nearly the same way, each with the other one in front.
+    let blocks_each_other = to_it.dot(car.way()) < 0.0;
+    let has_to_go = crosses || blocks_each_other;
+    stands.gives_up && is_blocked && has_to_go && car.entity < stands.entity
 }
 
 /// The cars that this one meets on its way after a bend, where the feeler does not look. One that already

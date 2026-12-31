@@ -368,9 +368,19 @@ narrowest: a passage with a bench. The others are yards, with a pot on its fire,
 
 Taxis, minibuses, cars, a pickup, a truck and tricycles drive slowly on the main roads. These are the main
 street, the avenues, and the open roads that go on from them. The [quality level](quality.md) sets
-how many. At the end of its road, a car slows down and turns into the next road, or turns around.
+how many. Cars also drive on the road between two towns, through its villages.
 
-No car drives through a market street, because its stalls stand on the road. On a stone bridge, the cars go nearer
+No car turns around in the middle of a road. Each road of the cars leads on at both ends:
+
+1. Into another large road.
+2. Else through the wide streets of the quarter, up to the next large road.
+3. At a gate, onto the road of the next map. A car goes away there once the player is far enough.
+
+Where no such way exists, the cars turn off at the last crossing before the end. They never take a path, a bridge of
+planks or a street of traders or craftsmen. `crates/sim/src/cars/lane/dead_ends.rs` finds the ways.
+
+No car drives through a market street, because its stalls stand on the road. In a village on the road between two
+towns, the stalls stand beside the road. On a stone bridge, the cars go nearer
 to the middle, so that a truck passes the rails. A driver stops only for what stands on the way of the car. When
 two cars block each other for 4 seconds, one of them goes on through the other one.
 
