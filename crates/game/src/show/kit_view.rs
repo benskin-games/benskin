@@ -17,6 +17,7 @@ use crate::{
     bike::{Bike, Fitted},
     bike_motion::MovingPart,
     bike_view::{BikeFile, BikeModel, HasParts},
+    mirror::Eye,
     parts::Damage,
     parts_view::Smashed,
     weather::Day,
@@ -32,6 +33,12 @@ const MODELS: [(Item, &str, Vec3); 2] = [
     (Item::Finish, "models/bike-luxury.glb", Vec3::new(0.071, 0.28, 0.0)),
 ];
 
+/// The pole of the umbrella, from its foot to its tip, on its model, in metres.
+const POLE: (Vec3, Vec3) = (Vec3::new(-0.394, 0.0, 0.0), Vec3::new(-0.394, 1.15, 0.0));
+/// Closer than this to the eye, the pole would cover the road, in metres. The driver has it half a metre
+/// before him. With two eyes he would see past it, and the picture has only one.
+const IN_THE_WAY: f32 = 0.75;
+
 /// The model of something that the bike has.
 #[derive(Component, Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Extra(pub Item);
@@ -41,6 +48,10 @@ pub struct Extra(pub Item);
 struct Cloth {
     open: bool,
 }
+
+/// The pole of the umbrella.
+#[derive(Component)]
+struct Pole;
 
 /// The red seat of the finish, with its backrest.
 #[derive(Component)]
@@ -55,7 +66,7 @@ pub struct KitViewPlugin;
 
 impl Plugin for KitViewPlugin {
     fn build(&self, app: &mut App) {
-        app.add_systems(Update, (fit, open_the_umbrella)).add_systems(
+        app.add_systems(Update, (fit, show_the_umbrella)).add_systems(
             PostUpdate,
             // A break and a repair of the seat change what shows, in `Update`.
             show_one_seat.before(VisibilitySystems::VisibilityPropagate),
@@ -144,6 +155,9 @@ fn put_in_place(
                 commands.entity(cloth).insert((Cloth { open }, Visibility::Hidden));
             }
         }
+        if let Some(pole) = named(thing, "frame") {
+            commands.entity(pole).insert(Pole);
+        }
         return;
     }
 
@@ -198,18 +212,31 @@ fn show_one_seat(
     black.iter_mut().for_each(|mut seat| _ = seat.set_if_neq(seen(is_long)));
 }
 
-fn open_the_umbrella(
+/// Opens the umbrella in the rain. Before the eyes of the driver, only the open cloth over his head shows.
+fn show_the_umbrella(
     day: Res<Day>,
     bikes: Query<&Fitted, With<Bike>>,
-    mut cloths: Query<(&Cloth, &mut Visibility)>,
+    eye: Query<&GlobalTransform, Eye>,
+    mut poles: Query<(&GlobalTransform, &mut Visibility), With<Pole>>,
+    mut cloths: Query<(&Cloth, &mut Visibility), Without<Pole>>,
 ) {
-    if cloths.is_empty() {
-        return;
-    }
+    let Ok((pole, mut visibility)) = poles.single_mut() else { return };
+    let seen = |yes| if yes { Visibility::Inherited } else { Visibility::Hidden };
+    // Both places are those of the last picture, or a fast bike would leave the eye behind.
+    let is_clear = eye.single().map_or(true, |eye| is_clear(eye.translation(), pole));
+    visibility.set_if_neq(seen(is_clear));
+
     let kit = bikes.single().map_or_else(|_| Kit::default(), |fitted| fitted.0);
     let is_open = kit.opens_the_umbrella(day.weather());
     for (cloth, mut visibility) in &mut cloths {
-        let shown = if cloth.open == is_open { Visibility::Inherited } else { Visibility::Hidden };
-        visibility.set_if_neq(shown);
+        // The closed cloth is around the pole.
+        visibility.set_if_neq(seen(cloth.open == is_open && (is_open || is_clear)));
     }
+}
+
+/// Whether the pole is far enough from the eye.
+fn is_clear(eye: Vec3, pole: &GlobalTransform) -> bool {
+    let (foot, tip) = (pole.transform_point(POLE.0), pole.transform_point(POLE.1));
+    let along = (eye - foot).dot(tip - foot) / foot.distance_squared(tip);
+    eye.distance(foot.lerp(tip, along.clamp(0.0, 1.0))) > IN_THE_WAY
 }

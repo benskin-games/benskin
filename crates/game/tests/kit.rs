@@ -7,6 +7,7 @@ use benskin::{
     bike::{Bike, Controls, Fitted},
     bike_motion::BikeMotionPlugin,
     bike_view::{BikeBoxes, BikeViewPlugin},
+    camera::CameraMode,
     ground::Shape,
     kit_view::{Extra, KitViewPlugin},
     parts::Damage,
@@ -97,6 +98,19 @@ fn is_seen(app: &mut App, name: &str) -> bool {
     parts(app, name).iter().any(|(_, seen)| *seen)
 }
 
+/// Whether the player sees the pole of the umbrella. The bike has a part named `frame` too.
+fn pole_is_seen(app: &mut App) -> bool {
+    let world = app.world_mut();
+    let mut extras = world.query::<(Entity, &Extra)>();
+    let umbrella = extras.iter(world).find(|(_, extra)| extra.0 == Item::Umbrella).unwrap().0;
+    let mut frames = world.query::<(Entity, &Name, &InheritedVisibility)>();
+    let holders =
+        |at| std::iter::successors(Some(at), |&at| world.get::<ChildOf>(at).map(ChildOf::parent));
+    frames.iter(world).any(|(part, name, seen)| {
+        name.as_str() == "frame" && seen.get() && holders(part).any(|at| at == umbrella)
+    })
+}
+
 #[test]
 fn a_bare_bike_loads_nothing_more_and_keeps_its_black_seat() {
     let mut app = game(Kit::default().with(Item::Padlock));
@@ -116,6 +130,32 @@ fn the_umbrella_opens_in_the_rain_and_in_no_other_weather() {
         app.update();
         assert_eq!(is_seen(&mut app, "umbrella_open"), open, "{weather:?}");
         assert_eq!(is_seen(&mut app, "umbrella_closed"), !open, "{weather:?}");
+    }
+}
+
+#[test]
+fn the_pole_of_the_umbrella_never_stands_before_the_eyes_of_the_driver() {
+    let mut app = game(Kit::default().with(Item::Umbrella));
+    // At full speed too, where the eye and the pole are elsewhere in each picture.
+    app.add_systems(FixedPreUpdate, |mut controls: ResMut<Controls>| {
+        *controls = Controls { throttle: 1.0, steer: 0.0 };
+    });
+    for weather in [Weather::Rain, Weather::Dry] {
+        app.insert_resource(Day::under(Sky::always(weather)));
+        for mode in CameraMode::ALL {
+            app.insert_resource(mode);
+            // The camera takes its new place in the first picture, and the pole follows in the second.
+            (0..3).for_each(|_| app.update());
+            for picture in 0..60 {
+                app.update();
+                let is_his = mode == CameraMode::Driver;
+                let is_open = weather == Weather::Rain;
+                let at = format!("{mode:?}, {weather:?}, picture {picture}");
+                assert_eq!(pole_is_seen(&mut app), !is_his, "{at}");
+                assert_eq!(is_seen(&mut app, "umbrella_open"), is_open, "{at}");
+                assert_eq!(is_seen(&mut app, "umbrella_closed"), !is_open && !is_his, "{at}");
+            }
+        }
     }
 }
 
