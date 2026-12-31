@@ -95,18 +95,27 @@ const BESIDE_THE_CAMERA: f32 = 2.6;
 const BESIDE_THE_PLAYER: f32 = 0.5;
 const STAYS: f32 = 0.6;
 
-// Whether a place covers the player, or stands right before the camera. The camera looks at the player.
-fn is_in_the_way(at: vec3<f32>, pixel: vec2<f32>) -> bool {
+// How much of a place stays, from 0 to 1: less where it covers the player, or stands right before the
+// camera. The camera looks at the player.
+fn stays(at: vec3<f32>) -> f32 {
     let far = wind.bark.y;
     let from_camera = at - view.world_position.xyz;
     let ahead = -normalize(view.world_from_view[2].xyz);
     let along = max(dot(from_camera, ahead), 0.0);
     if (along >= far) {
-        return false;
+        return 1.0;
     }
     let beside = length(from_camera - ahead * along);
     let wide = mix(BESIDE_THE_CAMERA, BESIDE_THE_PLAYER, along / far);
-    return is_of_the_other(pixel, i32(round(16.0 - 16.0 * smoothstep(STAYS * wide, wide, beside))));
+    return smoothstep(STAYS * wide, wide, beside);
+}
+
+// How much of this pixel a leaf covers when only this share of it stays. The samples of the pixel show
+// the share. They know only a few steps, so pixels side by side take a little more or less.
+@if(!MAY_DISCARD)
+fn thinned(share: f32, pixel: vec2<f32>) -> f32 {
+    let grain = fract(52.9829189 * fract(dot(floor(pixel), vec2(0.06711056, 0.00583715))));
+    return saturate(share + select(0.0, 0.25 * (grain - 0.5), share < 1.0));
 }
 
 // The `VertexOutput` of the engine, with a place that comes out the same in both drawings of a plant,
@@ -168,8 +177,15 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
 @if(VISIBILITY_RANGE_DITHER)
     visibility_range_dither(in.position, in.visibility_range_dither);
 
-    if (is_in_the_way(in.world_position.xyz, in.position.xy)) {
+    let share = stays(in.world_position.xyz);
+    if (share <= 0.0) {
         discard;
+    }
+    // With one sample in a pixel, a leaf covers all of it or nothing.
+    @if(MAY_DISCARD) {
+        if (is_of_the_other(in.position.xy, i32(round(16.0 - 16.0 * share)))) {
+            discard;
+        }
     }
     var pbr_input = pbr_input_from_standard_material(in, is_front);
     let right = dpdx(in.world_position.xyz);
@@ -178,6 +194,9 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     // light there.
     if (pbr_input.material.base_color.a <= 0.0) {
         discard;
+    }
+    @if(!MAY_DISCARD) {
+        pbr_input.material.base_color.a *= thinned(share, in.position.xy);
     }
     // The first of two drawings: `hidden.rs`.
     @if(SHAPES) {
