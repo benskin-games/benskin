@@ -240,10 +240,12 @@ pub(crate) fn reach_of_the_shadows(
     let Some(everyday) = settings.everyday_shadow_distance else { return };
     let is_hard = air.shadow_strength(&Daylight::at(day.hour())) > PALEST_SHADOWS;
     let reach = f32::from(if is_hard { settings.shadow_distance } else { everyday });
+    let steps = if is_hard { settings.cascades } else { EVERYDAY_CASCADES };
+    let wanted = near_shadows(steps, reach);
     for mut shadows in &mut suns {
-        if shadows.bounds.last().is_none_or(|last| (last - reach).abs() > 0.01) {
-            let steps = if is_hard { settings.cascades } else { EVERYDAY_CASCADES };
-            *shadows = near_shadows(steps, reach);
+        // The reach can be the same on both kinds of day.
+        if shadows.bounds != wanted.bounds {
+            *shadows = wanted.clone();
         }
     }
 }

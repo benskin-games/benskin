@@ -34,6 +34,19 @@ fn shadows_reach_less_far_without_a_strong_sun() {
     }
 }
 
+/// Each step draws the town again, and on medium the shadows reach equally far on both kinds of day.
+#[test]
+fn an_ordinary_day_draws_the_town_fewer_times_than_a_strong_sun() {
+    for key in [KeyCode::Digit2, KeyCode::Digit3] {
+        for (weather, expected) in [(Weather::Dry, EVERYDAY_CASCADES), (Weather::StrongSun, 4)] {
+            let mut app = sun_after(key, weather);
+            let world = app.world_mut();
+            let mut suns = world.query_filtered::<&CascadeShadowConfig, Without<Scattered>>();
+            assert_eq!(suns.single(world).unwrap().bounds.len(), expected, "{key:?}, {weather:?}");
+        }
+    }
+}
+
 /// The shader knows these levels only by how far its shadows reach.
 #[test]
 fn the_soft_shade_steps_back_where_sharp_shadows_fall_every_day() {
