@@ -66,6 +66,10 @@ const DUSK: Vec3 = Vec3::new(0.42, 0.5, 0.78);
 #[require(Stays)]
 pub(crate) struct Dome;
 
+/// How far the wind took the low clouds over the country, in heights of these clouds.
+#[derive(Resource, Debug, Clone, Copy, Default)]
+pub(crate) struct CloudDrift(pub(crate) Vec2);
+
 /// How the sky looks now. `dome.wesl` says what each number is.
 #[derive(Asset, AsBindGroup, TypePath, Debug, Clone, Default)]
 pub(crate) struct Heaven {
@@ -129,7 +133,7 @@ impl Plugin for DomePlugin {
         } else {
             app.init_resource::<Assets<Heaven>>();
         }
-        app.add_systems(Startup, spawn);
+        app.init_resource::<CloudDrift>().add_systems(Startup, spawn);
     }
 }
 
@@ -163,7 +167,7 @@ pub(crate) fn color(
     time: Res<Time>,
     (light, air, day, turn): (Res<StreetLight>, Res<Air>, Res<Day>, Option<Res<SkyTurn>>),
     (days, seeds): (Option<Res<DaysBefore>>, Option<Res<Seeds>>),
-    tier: Option<Res<QualityChoice>>,
+    (tier, mut moved): (Option<Res<QualityChoice>>, ResMut<CloudDrift>),
     camera: Single<&Transform, (Eye, Without<Dome>)>,
     (mut heavens, mut clouds_of, mut waited): (ResMut<Assets<Heaven>>, Local<LastSeen>, Local<f32>),
     mut domes: Query<(&MeshMaterial3d<Heaven>, &mut Transform), With<Dome>>,
@@ -194,6 +198,7 @@ pub(crate) fn color(
         let Some(mut heaven) = heavens.get_mut(&material.0) else { continue };
         let [drift, living] = fresh.unwrap_or([heaven.look.drift, heaven.look.living]);
         let drift = drifted(drift, air.wind(), seconds);
+        moved.0 = drift.xy();
         let living = living + Vec4::from((BENDS, EDGES)) * seconds;
         let hour = Daylight::at(day.hour());
         heaven.look = Look { drift, living, ..Look::of(&hour, &light, &air) };

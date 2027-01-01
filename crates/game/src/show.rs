@@ -23,6 +23,7 @@ pub(crate) mod chair;
 pub mod chase_view;
 pub(crate) mod chip;
 pub mod climbing_view;
+pub(crate) mod cloud_shade;
 pub mod coats;
 pub mod counter_page;
 pub(crate) mod country_net;

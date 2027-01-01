@@ -92,6 +92,15 @@ no time for it, because they must run on weak computers. A phone does not have i
 The engine joins the 4 edge samples of each pixel after every pass. `show/folds/opaque.rs` paints what hides
 things behind it, and leaves this join to the last pass. The picture stays the same.
 
+## The shade of the clouds
+
+On `medium` and `high` on a computer with a graphics card, the shade of the low clouds goes over the land by
+day. It moves as fast as the clouds in the sky. It is larger when the sky has more clouds, and a storm has none.
+It takes up to 50% of the sunlight and 15% of all the light that is left. Water does not show it.
+
+`show/cloud_shade.rs` says where the shade lies, and `sun_map.wesl` draws it. No picture and no draw call comes
+with it. The numbers travel in the colour settings of the camera that this game does not use.
+
 ## Bright things shine over their edges
 
 On the levels Strong and Full of a computer, bright things spread some of their light over what is beside them:

@@ -77,6 +77,11 @@ impl QualityChoice {
         self.has_time_for_the_whole_picture().then_some(Folds { is_quick })
     }
 
+    /// Whether the shade of the clouds goes over the land.
+    pub(crate) fn shades_the_land_with_clouds(self) -> bool {
+        self.has_time_for_the_whole_picture()
+    }
+
     /// Whether bright things shine over their edges.
     pub(crate) fn blooms(self) -> bool {
         self.has_time_for_the_whole_picture()

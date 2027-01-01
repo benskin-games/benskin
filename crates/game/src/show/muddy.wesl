@@ -7,6 +7,8 @@
 @if(DULL)
 import benskin::show::dull_light::glossy_light;
 import benskin::show::haze::developed;
+@if(!DULL)
+import benskin::show::sun_map::under_the_clouds;
 import bevy_pbr::render::{
     forward_io::{VertexOutput, FragmentOutput},
     pbr_fragment::pbr_input_from_standard_material,
@@ -91,7 +93,7 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
 @if(DULL)
     out.color = glossy_light(pbr_input);
 @if(!DULL)
-    out.color = apply_pbr_lighting(pbr_input);
+    out.color = under_the_clouds(apply_pbr_lighting(pbr_input), pbr_input);
     out.color = developed(out.color, pbr_input.world_position.xyz);
     return out;
 }
