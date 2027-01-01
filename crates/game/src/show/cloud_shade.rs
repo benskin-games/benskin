@@ -10,7 +10,7 @@ use crate::{daylight::Daylight, dome::CloudDrift, quality::QualityChoice, sky::A
 /// The height of the low clouds, in metres. So fast does their shade go over the ground.
 const HEIGHT: f32 = 260.0;
 /// The share of the sunlight that a cloud takes.
-const TAKES: f32 = 0.55;
+const TAKES: f32 = 0.5;
 
 /// Tells every camera where the shade of the clouds lies. This game never grades dark and light colours
 /// each on their own, so the numbers for that are free.

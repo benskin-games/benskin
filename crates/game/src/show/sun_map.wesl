@@ -37,6 +37,8 @@ const SOFT_FROM: f32 = 0.95;
 // How wide the shade of a cloud is, in metres, and how soft its edge, as a share of the noise.
 const CLOUD_WIDE: f32 = 85.0;
 const CLOUD_SOFT: f32 = 0.07;
+// Less light comes back from the land under a cloud, so what faces away from the sun darkens a little too.
+const CLOUD_DIMS: f32 = 0.3;
 
 fn hash(at: vec2<f32>) -> f32 {
     var p = fract(vec3<f32>(at.xyx) * vec3<f32>(0.1031, 0.1030, 0.0973));
@@ -152,8 +154,13 @@ fn cloud_shade(place: vec2<f32>) -> f32 {
         return 0.0;
     }
     let at = (in_the_country(place) + clouds.xy) / CLOUD_WIDE;
-    let thick = noise(at) * 0.68 + noise(at * 2.7 + 9.0) * 0.32;
     let cut = view.color_grading.gain.x;
+    var thick = noise(at) * 0.68;
+    // The finer noise adds 0.32 at most. Where that is not enough for a cloud, nobody needs it.
+    if thick + 0.32 <= cut - CLOUD_SOFT {
+        return 0.0;
+    }
+    thick += noise(at * 2.7 + 9.0) * 0.32;
     return clouds.z * smoothstep(cut - CLOUD_SOFT, cut + CLOUD_SOFT, thick);
 }
 
@@ -175,7 +182,7 @@ fn under_the_clouds(lit: vec4<f32>, it: PbrInput) -> vec4<f32> {
     }
     let least = min(lit.rgb, it.material.base_color.rgb * lights.ambient_color.rgb * view.exposure);
     let left = max(lit.rgb - sunlight_on(it) * shade, least);
-    return vec4(left * mix(vec3(1.0), SKY_TINT, shade), lit.a);
+    return vec4(left * mix(vec3(1.0), SKY_TINT, shade) * (1.0 - CLOUD_DIMS * shade), lit.a);
 }
 
 // Takes the light of the sun from what lies in the shade. `strength` is the share that it takes.
@@ -196,9 +203,10 @@ fn under_the_sun(lit: vec4<f32>, it: PbrInput, strength: f32) -> vec4<f32> {
     let base = it.material.base_color.rgb;
     let taken = sunlight_on(it) * shade;
     // Where a sharp shadow of the engine took the light before, nothing is left to take.
-    // A cloud leaves all the light of the sky.
+    // A cloud leaves the light of the sky.
     let of_the_sky = mix(1.0, 0.7, near / max(shade, 0.001));
     let least = min(color.rgb, base * lights.ambient_color.rgb * view.exposure * of_the_sky);
     let left = max(color.rgb - taken, least);
-    return vec4(left * mix(vec3(1.0), SKY_TINT, shade) * (1.0 - CLOSED_IN * found.z * (0.45 + 0.55 * shade)), color.a);
+    let dims = (1.0 - CLOUD_DIMS * clouds) * (1.0 - CLOSED_IN * found.z * (0.45 + 0.55 * shade));
+    return vec4(left * mix(vec3(1.0), SKY_TINT, shade) * dims, color.a);
 }
