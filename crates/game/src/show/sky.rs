@@ -8,7 +8,7 @@ use bevy::{
 
 use crate::{
     bindings::fixed,
-    bounce,
+    bounce, cloud_shade,
     daylight::{Daylight, MORNING, SKY_DAY},
     dome::{self, DomePlugin},
     glow::GlowPlugin,
@@ -122,7 +122,7 @@ impl Plugin for SkyPlugin {
                     reach_of_the_shadows,
                     (
                         haze,
-                        dome::color,
+                        (dome::color, cloud_shade::lay).chain(),
                         horizon::color,
                         bounce::light_from_below,
                         wet_the_ground,

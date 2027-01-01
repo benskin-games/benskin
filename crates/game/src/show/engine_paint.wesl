@@ -6,6 +6,8 @@
 @if(DULL)
 import benskin::show::dull_light::glossy_light;
 import benskin::show::haze::developed;
+@if(!DULL)
+import benskin::show::sun_map::under_the_clouds;
 import bevy_pbr::render::{
     forward_io::{VertexOutput, FragmentOutput},
     mesh_view_bindings::view,
@@ -32,7 +34,7 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
 @if(DULL)
         color = glossy_light(pbr_input);
 @if(!DULL)
-        color = apply_pbr_lighting(pbr_input);
+        color = under_the_clouds(apply_pbr_lighting(pbr_input), pbr_input);
     }
     // Something without haze is never far away for the haze.
     let is_in_the_haze = (flags & STANDARD_MATERIAL_FLAGS_FOG_ENABLED_BIT) != 0u;

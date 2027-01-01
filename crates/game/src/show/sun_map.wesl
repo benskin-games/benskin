@@ -34,6 +34,9 @@ const CLOSED_IN: f32 = 0.42;
 const FAR_REACHING: f32 = 30.0;
 const SHARP_UNTIL: f32 = 0.6;
 const SOFT_FROM: f32 = 0.95;
+// How wide the shade of a cloud is, in metres, and how soft its edge, as a share of the noise.
+const CLOUD_WIDE: f32 = 85.0;
+const CLOUD_SOFT: f32 = 0.07;
 
 fn hash(at: vec2<f32>) -> f32 {
     var p = fract(vec3<f32>(at.xyx) * vec3<f32>(0.1031, 0.1030, 0.0973));
@@ -141,10 +144,45 @@ fn without_needless_shadows(flags: u32, normal: vec3<f32>) -> u32 {
     return select(flags & ~MESH_FLAGS_SHADOW_RECEIVER_BIT, flags, is_lit);
 }
 
+// How much of the sunlight a cloud takes here. `cloud_shade.rs` writes the numbers into the camera: how far
+// the wind took the clouds, in metres, what a cloud takes, and where the noise becomes one.
+fn cloud_shade(place: vec2<f32>) -> f32 {
+    let clouds = view.color_grading.lift;
+    if clouds.z <= 0.0 {
+        return 0.0;
+    }
+    let at = (in_the_country(place) + clouds.xy) / CLOUD_WIDE;
+    let thick = noise(at) * 0.68 + noise(at * 2.7 + 9.0) * 0.32;
+    let cut = view.color_grading.gain.x;
+    return clouds.z * smoothstep(cut - CLOUD_SOFT, cut + CLOUD_SOFT, thick);
+}
+
+// What the sun gives to this surface without any shade.
+fn sunlight_on(it: PbrInput) -> vec3<f32> {
+    var sun = vec3(0.0);
+    for (var number = 0u; number < lights.n_directional_lights; number++) {
+        let light = lights.directional_lights[number];
+        sun += light.color.rgb * max(dot(it.N, light.direction_to_light), 0.0);
+    }
+    return it.material.base_color.rgb * (1.0 - it.material.metallic) * sun * (view.exposure / 3.14159);
+}
+
+// The same for what has no place in the picture of the shade: people, bikes and detailed models.
+fn under_the_clouds(lit: vec4<f32>, it: PbrInput) -> vec4<f32> {
+    let shade = cloud_shade(it.world_position.xz);
+    if shade <= 0.0 {
+        return lit;
+    }
+    let least = min(lit.rgb, it.material.base_color.rgb * lights.ambient_color.rgb * view.exposure);
+    let left = max(lit.rgb - sunlight_on(it) * shade, least);
+    return vec4(left * mix(vec3(1.0), SKY_TINT, shade), lit.a);
+}
+
 // Takes the light of the sun from what lies in the shade. `strength` is the share that it takes.
 fn under_the_sun(lit: vec4<f32>, it: PbrInput, strength: f32) -> vec4<f32> {
     let color = not_dazzled(lit);
-    if strength <= 0.0 {
+    let clouds = cloud_shade(it.world_position.xz);
+    if strength <= 0.0 && clouds <= 0.0 {
         return color;
     }
     let light = lights.directional_lights[0].direction_to_light;
@@ -153,16 +191,14 @@ fn under_the_sun(lit: vec4<f32>, it: PbrInput, strength: f32) -> vec4<f32> {
     let normal = vec3(turned_to_the_country(it.world_normal.xz), it.world_normal.y).xzy;
     let away = distance(it.world_position.xz, view.world_position.xz);
     let found = shades(place, normal, to_sun, away);
-    let shade = max(found.x, found.y) * strength * left_to_do(it.world_position.xyz);
-    var sun = vec3(0.0);
-    for (var number = 0u; number < lights.n_directional_lights; number++) {
-        let light = lights.directional_lights[number];
-        sun += light.color.rgb * max(dot(it.N, light.direction_to_light), 0.0);
-    }
+    let near = max(found.x, found.y) * strength * left_to_do(it.world_position.xyz);
+    let shade = max(near, clouds);
     let base = it.material.base_color.rgb;
-    let taken = base * sun * (view.exposure / 3.14159) * shade;
+    let taken = sunlight_on(it) * shade;
     // Where a sharp shadow of the engine took the light before, nothing is left to take.
-    let least = min(color.rgb, base * lights.ambient_color.rgb * view.exposure * 0.7);
+    // A cloud leaves all the light of the sky.
+    let of_the_sky = mix(1.0, 0.7, near / max(shade, 0.001));
+    let least = min(color.rgb, base * lights.ambient_color.rgb * view.exposure * of_the_sky);
     let left = max(color.rgb - taken, least);
     return vec4(left * mix(vec3(1.0), SKY_TINT, shade) * (1.0 - CLOSED_IN * found.z * (0.45 + 0.55 * shade)), color.a);
 }
