@@ -80,6 +80,7 @@ impl QualityChoice {
     /// Whether the shade of the clouds goes over the land.
     pub(crate) fn shades_the_land_with_clouds(self) -> bool {
         self.has_time_for_the_whole_picture()
+            && std::env::var("BENSKIN_PROBE").as_deref() != Ok("noclouds")
     }
 
     /// Whether bright things shine over their edges.
