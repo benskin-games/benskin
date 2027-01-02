@@ -57,6 +57,9 @@ const EARTH: i32 = 2;
 const PAVING: i32 = 3;
 const TURF: i32 = 4;
 const TAR_WIDE: f32 = 2.3;
+// From the middle of the road to the middle of a lane, and from there to the wheels of a car, in metres.
+const LANE_MIDDLE: f32 = 1.8;
+const HALF_AN_AXLE: f32 = 0.75;
 const BROKEN_WIDE: f32 = 2.9;
 const EARTH_WIDE: f32 = 2.1;
 const PAVING_WIDE: f32 = 1.35;
@@ -299,9 +302,11 @@ fn ground(map_place: vec2<f32>, place: vec2<f32>, wet: f32, worn: f32) -> vec4<f
             tar = water.asphalt.rgb * grains.x;
             tar *= 1.0 + ((wide.r - 0.5) * 0.35 + (broad.r - 0.5) * 0.5) * stains;
             tar *= between_grains(TAR, TAR_WIDE, place, grains.y, DEEP.y, step_right, step_down);
-            // The sun bleaches old asphalt. Wheels polish it, and oil drips between them.
-            tar *= mix(1.45, 1.2, kept) + wheels * 0.55;
-            rough = 0.88 - 0.16 * smoothstep(0.0, 0.3, wheels) * kept;
+            // The sun bleaches old asphalt. Wheels polish two paths in each lane, and oil drips between them.
+            // A strong shine in patches would look like spilled paint against the sun or the moon.
+            let path = 1.0 - smoothstep(0.1, 0.7, abs(abs(across - LANE_MIDDLE) - HALF_AN_AXLE) + (streak.r - 0.5) * 0.5);
+            tar *= mix(1.45, 1.2, kept) + (path - 0.4) * 0.16 + wheels * 0.2;
+            rough = 0.88 - 0.05 * path * kept;
             lies = grains.zw * 1.3;
             high = grains.y;
             // It breaks into small slabs in some places first, and earth fills the cracks.
