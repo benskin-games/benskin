@@ -26,6 +26,9 @@ pub(crate) fn lay(
         if takes == 0.0 && view.highlights.lift == 0.0 {
             continue;
         }
+        // The camera under the water has no film. Bevy warns about each change of these numbers on such a
+        // camera, which fills the log. It draws with the newest numbers without being told of a change.
+        let view = view.bypass_change_detection();
         view.shadows.lift = moved.x;
         view.midtones.lift = moved.y;
         view.highlights.lift = takes;
@@ -77,6 +80,31 @@ mod tests {
     fn the_shade_goes_with_the_clouds_of_the_sky() {
         let seen = camera(Quality::High, Platform::Computer);
         assert_eq!((seen.shadows.lift, seen.midtones.lift), (2.0 * HEIGHT, HEIGHT));
+    }
+
+    #[test]
+    fn the_shade_does_not_fill_the_log() {
+        #[derive(Resource, Default)]
+        struct Changes(usize);
+        let count = |seen: Query<(), Changed<ColorGrading>>, mut changes: ResMut<Changes>| {
+            changes.0 += seen.iter().count();
+        };
+        let mut app = App::new();
+        app.insert_resource(Day::under(Sky::always(Weather::Dry)).at_hour(12.0))
+            .insert_resource(Air::dry())
+            .insert_resource(CloudDrift(Vec2::new(2.0, 1.0)))
+            .insert_resource(QualityChoice { tier: Quality::High, platform: Platform::Computer })
+            .init_resource::<Changes>()
+            .add_systems(Update, (lay, count).chain());
+        app.world_mut().spawn(ColorGrading::default());
+        for _ in 0..3 {
+            app.update();
+        }
+        assert_eq!(
+            app.world().resource::<Changes>().0,
+            1,
+            "only the new camera itself is a change"
+        );
     }
 
     #[test]
